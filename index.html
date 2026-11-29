@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Try a cited answer, save a follow-up in Markdown and schedule it on a calendar. A bilingual interactive walkthrough of Inkstone with fictional notes.">
+<meta name="description" content="Explore a reading night through a photo and a Markdown note, trace citations, and schedule a follow-up. Try the bilingual Inkstone walkthrough in your browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Inkstone · From a note to a scheduled task</title>
 <meta property="og:type" content="website">
@@ -41,12 +41,28 @@
 .sample-links {display:flex; flex-wrap:wrap; align-items:center; gap:9px 20px; font-size:14px; margin-top:15px}
 .sample-links a {padding-block:5px}
 .desktop-map{display:grid;grid-template-columns:minmax(15rem,1fr) minmax(0,1.6fr);gap:clamp(18px,4vw,44px);align-items:center;margin:38px 0;scroll-margin-top:18px}.desktop-map h2{font:700 clamp(24px,3vw,36px)/1.15 var(--serif);margin:0}.desktop-map p{color:var(--muted)}.desktop-map img{display:block;width:100%;height:auto;border:1px solid var(--rule);border-radius:10px}@media(max-width:720px){.desktop-map{grid-template-columns:1fr}.navlinks{gap:10px}}
+
+.intro-jumps {display:flex; flex-wrap:wrap; gap:0 22px}
+.photo-note {margin:30px 0; padding:clamp(18px,3vw,30px); border:1px solid var(--rule); border-radius:14px; background:var(--surface); scroll-margin-top:18px}
+.photo-note h2 {font:700 clamp(25px,3.6vw,36px)/1.2 var(--serif); margin:0}
+.photo-note p {margin:8px 0 0; color:var(--muted)}
+.photo-sources {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(14px,3vw,32px); margin:20px 0; align-items:start}
+.photo-sources figure {margin:0; min-width:0}
+.photo-sources figcaption {font-weight:650; margin-bottom:6px}
+.photo-sources img {display:block; max-width:100%; max-height:200px; height:auto; width:auto; border-radius:6px}
+.pickup-line {margin:0; padding:14px 16px; border-inline-start:3px solid var(--accent); background:var(--soft); overflow-wrap:anywhere}
+.photo-key summary {cursor:pointer; padding-block:8px; font-weight:650; color:var(--accent); width:fit-content}
+.photo-key summary:focus-visible {outline:3px solid var(--focus); outline-offset:2px}
+.photo-key p {margin:0 0 10px}
+.photo-note .desktop-instructions {border-top:1px solid var(--rule); padding-top:16px}
+.photo-note .sample-links {margin-top:5px}
+@media(max-width:570px){.photo-sources{grid-template-columns:1fr}.photo-sources img{max-height:170px}}
 </style>
 </head>
 <body>
 <header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#desktop-map" data-i="desktopNav">Desktop app</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
-  <div class="intro"><p class="eyebrow" data-i="eyebrow">Interactive walkthrough</p><h1 data-i="heading">Ask your notes.<br>Open the source.</h1><p data-i="lead">Try two questions about a fictional reading program. One has a clear answer in the notes. The other remains open.</p><a class="jump" href="#task-demo" data-i="jump">Try the task and calendar demo ↓</a></div>
+  <div class="intro"><p class="eyebrow" data-i="eyebrow">Interactive walkthrough</p><h1 data-i="heading">Ask your notes.<br>Open the source.</h1><p data-i="lead">Try two questions about a fictional reading program. One has a clear answer in the notes. The other remains open.</p><div class="intro-jumps"><a class="jump" href="#photo-note" data-i="photoJump">Try the photo + note example ↓</a><a class="jump" href="#task-demo" data-i="jump">Try the task and calendar demo ↓</a></div></div>
   <div class="questions" id="questions" role="group" aria-label="Choose a question">
     <button class="question" type="button" aria-pressed="true" aria-controls="response" data-mode="attendance"><span class="ordinal" aria-hidden="true">01</span><span data-i="attendance">Compare attendance</span></button>
     <button class="question" type="button" aria-pressed="false" aria-controls="response" data-mode="satisfaction"><span class="ordinal" aria-hidden="true">02</span><span data-i="satisfaction">Which event had higher satisfaction?</span></button>
@@ -92,6 +108,17 @@
       <a id="sample-source" href="https://github.com/raistlinsha-plus/inkstone/tree/cf517ab64509bbf18d24b8d6e7d0dfb874f551f6/examples/quick-tour/en/" data-i="browse">Browse the notes on GitHub</a>
     </nav>
   </section>
+  <section class="photo-note" id="photo-note" aria-labelledby="photo-title">
+    <h2 id="photo-title" data-i="photoTitle">One photo, one meeting note</h2>
+    <p data-i="photoQuestion">You’re helping at a fictional reading night. Which room should you go to, and when should you pick up the supplies?</p>
+    <div class="photo-sources">
+      <figure><figcaption data-i="roomLabel">Room card</figcaption><img id="room-photo" src="downloads/photo-note/room-card.png" loading="lazy" alt="A reading night room card marked ROOM B12"></figure>
+      <figure><figcaption data-i="noteLabel">Meeting note</figcaption><blockquote class="pickup-line" data-i="pickupLine">09:40 — Pick up the reading night supplies.</blockquote></figure>
+    </div>
+    <details class="photo-key"><summary data-i="checkBoth">Check your answer</summary><p data-i="photoAnswer">Head to Room B12 and pick up the supplies at 09:40. The room comes from the card. The time comes from the note.</p></details>
+    <p class="desktop-instructions" data-i="photoSteps">Try the same question on your Mac. Import either image file and the note into one space. Add both to a chat, choose the image’s locally recognized text (OCR), and ask your configured chat model for a citation to each file.</p>
+    <div class="sample-links"><a download href="downloads/photo-note/room-card.heic" data-i="getCard">Download room card (HEIC)</a><a download href="downloads/photo-note/room-card.png" data-i="getPng">Download room card (PNG)</a><a download id="get-pickup" href="downloads/photo-note/pickup.en.md" data-i="getPickup">Download meeting note (Markdown)</a></div>
+  </section>
   <section class="desktop-map" id="desktop-map" aria-labelledby="map-title">
     <div><h2 id="map-title" data-i="mapHeading">Plan a reading night on the canvas</h2><p data-i="mapBody">Open the sample in Inkstone on your Mac. Double-click a topic to rename it, drag a branch to move its children, then save and reopen the map.</p>
     <a id="map-download" href="downloads/en/reading-night.mmd" download="reading-night.mmd" data-i="mapDownload">Download the editable map (.mmd)</a></div>
@@ -107,6 +134,13 @@ const copy={
   'zh-CN':{repo:'GitHub',eyebrow:'交互演示',heading:'向笔记提问，<br>打开原文核对。',lead:'试问两条关于虚构阅读活动的问题。一条能从笔记里找到答案，另一条还缺少依据。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'本演示使用虚构笔记和固定回答，刷新页面后演示任务会重置。要处理自己的笔记，可在配备 Apple 芯片、运行 macOS 13 或更高版本的 Mac 上从源码构建桌面稳定版。',release:'获取 1.4.0 源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone · 从笔记引用到任务排期',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
 };
 Object.assign(copy.en, {
+  photoJump:'Try the photo + note example ↓', photoTitle:'One photo, one meeting note',
+  photoQuestion:'You’re helping at a fictional reading night. Which room should you go to, and when should you pick up the supplies?',
+  roomLabel:'Room card', noteLabel:'Meeting note', roomAlt:'A reading night room card marked ROOM B12',
+  pickupLine:'09:40 — Pick up the reading night supplies.', checkBoth:'Check your answer',
+  photoAnswer:'Head to Room B12 and pick up the supplies at 09:40. The room comes from the card. The time comes from the note.',
+  photoSteps:'Try the same question on your Mac. Import either image file and the note into one space. Add both to a chat, choose the image’s locally recognized text (OCR), and ask your configured chat model for a citation to each file.',
+  getCard:'Download room card (HEIC)', getPng:'Download room card (PNG)', getPickup:'Download meeting note (Markdown)',
   desktopNav:'Desktop app',mapHeading:'Plan a reading night on the canvas',mapBody:'Open the sample in Inkstone on your Mac. Double-click a topic to rename it, drag a branch to move its children, then save and reopen the map.',mapDownload:'Download the editable map (.mmd)',mapAlt:'The sample reading night mind map open in Inkstone',
   jump:'Try the task and calendar demo ↓', taskHeading:'Turn a follow-up into a task',
   messageLabel:'A message from the reading group', taskTitle:'Send the satisfaction survey', capture:'Save as a Markdown task',
@@ -115,6 +149,13 @@ Object.assign(copy.en, {
   sampleLinks:'Sample notes', download:'Download sample notes (.zip)', browse:'Browse the notes on GitHub'
 });
 Object.assign(copy['zh-CN'], {
+  photoJump:'体验照片与笔记联合问答 ↓', photoTitle:'一张路线卡，一份会议笔记',
+  photoQuestion:'假设你要去读书会帮忙。活动在哪间屋子？几点去领物料？',
+  roomLabel:'路线卡', noteLabel:'会议笔记', roomAlt:'读书会路线卡，上面印有 ROOM B12',
+  pickupLine:'09:40 领取读书会物料。', checkBoth:'核对我的答案',
+  photoAnswer:'去 B12 房间，09:40 领物料。房间号来自路线卡，取件时间来自会议笔记。',
+  photoSteps:'要在 Mac 上试问同一个问题，可以将任一格式的图片和笔记导入同一空间，在通用问答中添加这两份资料。图片选择本机识别的文字（OCR），请自己配置的聊天模型分别引用出处。',
+  getCard:'下载路线卡（HEIC）', getPng:'下载路线卡（PNG）', getPickup:'下载会议笔记（Markdown）',
   desktopNav:'桌面稳定版',mapHeading:'用一张脑图筹备读书会',mapBody:'在 Mac 上用砚台打开示例。双击节点改名，拖动分支时子节点会一起移动。保存后重新打开，就能接着整理。',mapDownload:'下载可编辑脑图（.mmd）',mapAlt:'砚台桌面应用中打开的社区阅读之夜示例脑图',
   jump:'体验任务与日历 ↓', taskHeading:'把后续行动存成任务',
   messageLabel:'读书会的一条消息', taskTitle:'发放满意度问卷', capture:'保存为 Markdown 任务',
@@ -202,6 +243,8 @@ function render(){
   document.querySelectorAll('[data-i]').forEach(node=>{if(node.dataset.i==='heading'){const [first,second]=t('heading').split('<br>');node.replaceChildren(first,document.createElement('br'),second);}else node.textContent=t(node.dataset.i)});
   el('language').lang=lang==='en'?'zh-CN':'en';el('language').textContent=lang==='en'?'中文':'English';el('language').setAttribute('aria-label',t('switchLang'));
   el('resources').setAttribute('aria-label',t('resources'));
+  el('room-photo').alt=t('roomAlt');
+  el('get-pickup').href='downloads/photo-note/pickup.'+lang+'.md';
   el('map-download').href='downloads/'+lang+'/reading-night.mmd';
   el('map-preview').src='downloads/'+lang+'/mind-map.png';el('map-preview').alt=t('mapAlt');
   el('manual').href='https://github.com/raistlinsha-plus/inkstone/blob/v1.4.0/docs/USER-MANUAL.'+lang+'.md';
