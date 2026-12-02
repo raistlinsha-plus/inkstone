@@ -1,6 +1,6 @@
 {
   "name": "inkstone",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "tauri": "tauri",
     "desktop": "node scripts/desktop.mjs dev",
-    "bundle": "node scripts/desktop.mjs build --bundles app",
+    "bundle": "node scripts/desktop.mjs build",
     "test": "vitest run && node scripts/check-worker.mjs",
     "docs:check": "node scripts/check-public-docs.mjs",
     "licenses": "node scripts/collect-licenses.mjs",

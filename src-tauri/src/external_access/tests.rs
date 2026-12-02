@@ -50,6 +50,7 @@ fn same_title_scope_version_reindex_trash_and_revocation() {
         search(data, &other.id, &token, "活动"),
         Err(AccessError::Denied)
     ));
+    library::rename_project(data, "inbox", "新空间名称").unwrap();
     let result = search(data, "inbox", &token, "阅读活动").unwrap();
     assert_eq!(result.results.len(), 1);
     let hit = &result.results[0];

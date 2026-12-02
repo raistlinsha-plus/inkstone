@@ -483,11 +483,7 @@ pub async fn library_export(
 #[tauri::command]
 pub async fn library_reveal(state: State<'_, AppState>, project_id: String) -> Result<(), String> {
     let root = library::project_root(&state.data_dir, &project_id)?;
-    std::process::Command::new("/usr/bin/open")
-        .arg(root)
-        .spawn()
-        .map_err(|_| "无法在访达中打开".to_string())?;
-    Ok(())
+    crate::desktop_open::open_folder(&root)
 }
 
 #[tauri::command]

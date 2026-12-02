@@ -1,6 +1,7 @@
 //! Opt-in live scoring input. All content comes from the frozen synthetic fixture.
 mod batch;
 mod independent;
+mod v150;
 #[path = "evaluation_rc4.rs"]
 pub(crate) mod rc4;
 
@@ -585,6 +586,18 @@ async fn run_fixture(
     fixture: Fixture,
     target: ReportTarget<'_>,
 ) -> Result<(), &'static str> {
+    run_fixture_with_history(suite, mode, config, credentials, fixture, target, None).await
+}
+
+async fn run_fixture_with_history(
+    suite: &Suite,
+    mode: &str,
+    config: Settings,
+    credentials: Option<crate::credentials::CredentialReader>,
+    fixture: Fixture,
+    target: ReportTarget<'_>,
+    history: Option<&v150::RecordedHistory>,
+) -> Result<(), &'static str> {
     let live = credentials.is_some();
     let ReportTarget {
         path,
@@ -682,7 +695,11 @@ async fn run_fixture(
             let prepared = assistant::grounding::prepare(data.path(), ws, &started)
                 .map_err(|_| "fixture-grounding-prepare-failed")?;
             let mut offline_hits = None;
-            let (answer, clarification, failure) = if let Some(text) = prepared.clarification {
+            let (answer, clarification, failure) = if let Some(previous) = history.and_then(|h| h.first_turns.get(&case.id)) {
+                let (response, _) = offline_context(&state, ws, &started, &prepared, config.chat.context_chars)
+                    .await.map_err(|_| "seed-source-lookup-failed")?;
+                (Some(v150::rebind(previous, case, paths, response)?), None, None)
+            } else if let Some(text) = prepared.clarification {
                 if !live {
                     offline_stages.clarified_before_search += 1;
                 }
@@ -867,6 +884,10 @@ async fn run_fixture(
             "httpAttempts": report["usage"]["httpAttempts"],
             "questions": offline_stages,
         });
+    }
+    if let Some(h) = history {
+        report["replayedFromSha256"] = json!(&h.report_hash);
+        report["replayedTurnIds"] = json!(["2-1","4-1"]);
     }
     save_report(&path, &report, &keys)?;
     result

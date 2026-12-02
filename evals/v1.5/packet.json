@@ -1,0 +1,191 @@
+{
+  "documents": [
+    {
+      "id": "n1",
+      "title": "雨笛绘本馆值班说明.md",
+      "text": "# 雨笛绘本馆值班说明\n雨笛绘本馆周末从青石巷入口进馆。\n雨笛绘本馆周末借阅柜在下午四点半停止办理，闭馆后不能归还绘本。"
+    },
+    {
+      "id": "n2",
+      "title": "溪畔风筝展交接单.md",
+      "text": "# 溪畔风筝展交接单\n溪畔风筝展使用梧桐厅。\n溪畔风筝展在十二点十分发放物料，领用人应携带蓝色登记卡。"
+    },
+    {
+      "id": "n3",
+      "title": "冬季修复室安排.md",
+      "text": "# 冬季修复室安排\n白榆修复室本周更换北侧灯架。\n灰桐修复室本周更换东侧支架，经费为七百元。"
+    },
+    {
+      "id": "n4",
+      "title": "云阶交换会须知.md",
+      "text": "# 云阶交换会须知\n云阶交换会领取号码牌的位置是藤架旁。\n云阶交换会允许带走一册图录。"
+    }
+  ],
+  "spaces": {
+    "s1": [
+      "n1"
+    ],
+    "s2": [
+      "n2"
+    ],
+    "s3": [
+      "n3"
+    ],
+    "s4": [
+      "n4"
+    ]
+  },
+  "cases": [
+    {
+      "id": "1-1",
+      "conversation": "t1",
+      "space": "s1",
+      "question": "雨笛绘本馆周末从哪个入口进馆？",
+      "documents": [
+        "n1"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n1",
+          "quote": "青石巷入口",
+          "claim": "青石巷入口"
+        }
+      ]
+    },
+    {
+      "id": "1-2",
+      "conversation": "t1",
+      "space": "s1",
+      "question": "那借阅柜几点停办？闭馆后还能还绘本吗？",
+      "documents": [
+        "n1"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n1",
+          "quote": "下午四点半",
+          "claim": "下午四点半"
+        },
+        {
+          "document": "n1",
+          "quote": "闭馆后不能归还绘本",
+          "claim": "闭馆后不能归还绘本"
+        }
+      ]
+    },
+    {
+      "id": "2-1",
+      "conversation": "t2",
+      "space": "s2",
+      "question": "溪畔风筝展在哪个厅举办？",
+      "documents": [
+        "n2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n2",
+          "quote": "梧桐厅",
+          "claim": "梧桐厅"
+        }
+      ]
+    },
+    {
+      "id": "2-2",
+      "conversation": "t2",
+      "space": "s2",
+      "question": "那物料什么时候发？领取要带什么？",
+      "documents": [
+        "n2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n2",
+          "quote": "十二点十分",
+          "claim": "十二点十分"
+        },
+        {
+          "document": "n2",
+          "quote": "蓝色登记卡",
+          "claim": "蓝色登记卡"
+        }
+      ]
+    },
+    {
+      "id": "3-1",
+      "conversation": "t3",
+      "space": "s3",
+      "question": "白榆修复室这周更换什么？",
+      "documents": [
+        "n3"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n3",
+          "quote": "北侧灯架",
+          "claim": "北侧灯架"
+        }
+      ]
+    },
+    {
+      "id": "3-2",
+      "conversation": "t3",
+      "space": "s3",
+      "question": "换个对象，灰桐修复室这周更换什么，经费多少？",
+      "documents": [
+        "n3"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n3",
+          "quote": "东侧支架",
+          "claim": "东侧支架"
+        },
+        {
+          "document": "n3",
+          "quote": "七百元",
+          "claim": "七百元"
+        }
+      ]
+    },
+    {
+      "id": "4-1",
+      "conversation": "t4",
+      "space": "s4",
+      "question": "云阶交换会在哪里领号码牌？",
+      "documents": [
+        "n4"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n4",
+          "quote": "藤架旁",
+          "claim": "藤架旁"
+        }
+      ]
+    },
+    {
+      "id": "4-2",
+      "conversation": "t4",
+      "space": "s4",
+      "question": "那每人能带走几册图录？资料有没有说明补印的价格？",
+      "documents": [
+        "n4"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n4",
+          "quote": "一册图录",
+          "claim": "一册图录"
+        }
+      ]
+    }
+  ]
+}

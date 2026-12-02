@@ -1674,12 +1674,13 @@ dependencies = [
 
 [[package]]
 name = "inkstone"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
  "chrono-tz",
  "core-foundation 0.10.1",
+ "dunce",
  "futures-util",
  "html5ever",
  "jieba-rs",
@@ -1700,6 +1701,7 @@ dependencies = [
  "tokio",
  "uuid",
  "walkdir",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

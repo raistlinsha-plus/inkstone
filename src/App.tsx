@@ -25,7 +25,6 @@ import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOpti
 import WikiPanel from "./knowledge/WikiPanel";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDownToLine,
@@ -57,7 +56,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
 import Answer from "./Answer";
 import CompanionDock from "./companion/CompanionDock";
 import { useCompactWindow } from "./platform/useCompactWindow";
@@ -1013,91 +1012,93 @@ export default function App() {
     }, 3500);
     return () => clearInterval(timer);
   }, [document?.path]);
+  const quit = useEffectEvent(async () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    try {
+      const imageGuard = imageQuitGuard.current;
+      if (imageGuard && !(await imageGuard.confirmExit())) {
+        closingRef.current = false;
+        return;
+      }
+      const pendingCalendar = calendarWrite.current,
+        pendingName = nameMutation.current;
+      if (pendingCalendar || pendingName)
+        notify({ key: "正在完成文档保存，随后退出…" });
+      await libraryMutation.current?.done;
+      await pendingCalendar?.done;
+      await pendingName?.done;
+      try {
+        await persistDraft();
+      } catch (e) {
+        fail(`无法保存恢复草稿，已取消退出：${displayError(e)}`);
+        closingRef.current = false;
+        return;
+      }
+      try {
+        await saveCurrent();
+      } catch {
+        /* Conflict drafts are retained. */
+      }
+      if (indexBusy || chatBusy || importBusyRef.current) {
+        const leave = await confirm(
+          msg("正在进行的导入、建库或问答将停止，已完成内容会保留。确定退出？"),
+          { title: msg("退出砚台"), kind: "warning" },
+        );
+        if (!leave) {
+          closingRef.current = false;
+          return;
+        }
+      }
+      if (importBusyRef.current)
+        await invoke("cancel_import").catch(() => {});
+      if (chatInFlight.current && requestRef.current) {
+        stoppedRequest.current = requestRef.current;
+        await invoke("cancel_chat", { requestId: stoppedRequest.current });
+      }
+      if (
+        questionRef.current.trim() ||
+        Object.keys(draftContextRef.current).length
+      )
+        saveAssistantDraft(
+          assistantScopeResolver.current(),
+          questionRef.current,
+        );
+      // A failed assistant draft must cancel exit, just like a document draft.
+      await assistantRef.current.flushDraft();
+      cancelSearch();
+      const ws = workspaceRef.current;
+      const current = docRef.current;
+      if (ws && current && editorHandle.current) {
+        try {
+          const lastPosition = editorHandle.current.capturePosition();
+          if (lastPosition)
+            saveEditorSession(ws.root, current.path, editorModeRef.current, lastPosition);
+        } catch {
+          // The view can already be tearing down. Document and drafts were saved above.
+        }
+      }
+      await imageGuard?.cancelGeneration();
+      await invoke("quit_app");
+    } catch (e) {
+      closingRef.current = false;
+      fail(e);
+    } finally {
+      if (!closingRef.current) await invoke("cancel_app_quit").catch(fail);
+    }
+  });
   useEffect(() => {
     if (!native) return;
-    const quit = async () => {
-      if (closingRef.current) return;
-      closingRef.current = true;
-      try {
-        const imageGuard = imageQuitGuard.current;
-        if (imageGuard && !(await imageGuard.confirmExit())) {
-          closingRef.current = false;
-          return;
-        }
-        const pendingCalendar = calendarWrite.current,
-          pendingName = nameMutation.current;
-        if (pendingCalendar || pendingName)
-          notify({ key: "正在完成文档保存，随后退出…" });
-        await libraryMutation.current?.done;
-        await pendingCalendar?.done;
-        await pendingName?.done;
-        try {
-          await persistDraft();
-        } catch (e) {
-          fail(`无法保存恢复草稿，已取消退出：${displayError(e)}`);
-          closingRef.current = false;
-          return;
-        }
-        try {
-          await saveCurrent();
-        } catch {
-          /* Conflict drafts are retained. */
-        }
-        if (indexBusy || chatBusy || importBusyRef.current) {
-          const leave = await confirm(
-            msg("正在进行的导入、建库或问答将停止，已完成内容会保留。确定退出？"),
-            { title: msg("退出砚台"), kind: "warning" },
-          );
-          if (!leave) {
-            closingRef.current = false;
-            return;
-          }
-        }
-        if (importBusyRef.current)
-          await invoke("cancel_import").catch(() => {});
-        if (chatInFlight.current && requestRef.current) {
-          stoppedRequest.current = requestRef.current;
-          await invoke("cancel_chat", { requestId: stoppedRequest.current });
-        }
-        if (
-          questionRef.current.trim() ||
-          Object.keys(draftContextRef.current).length
-        )
-          saveAssistantDraft(
-            assistantScopeResolver.current(),
-            questionRef.current,
-          );
-        // A failed assistant draft must cancel exit, just like a document draft.
-        await assistantRef.current.flushDraft();
-        cancelSearch();
-        const ws = workspaceRef.current;
-        const current = docRef.current;
-        if (ws && current && editorHandle.current) {
-          try {
-            const lastPosition = editorHandle.current.capturePosition();
-            if (lastPosition)
-              saveEditorSession(ws.root, current.path, editorModeRef.current, lastPosition);
-          } catch {
-            // The view can already be tearing down. Document and drafts were saved above.
-          }
-        }
-        await imageGuard?.cancelGeneration();
-        await invoke("quit_app");
-      } catch (e) {
-        closingRef.current = false;
-        fail(e);
-      }
-    };
-    const listener = getCurrentWindow().onCloseRequested(async (event) => {
-      event.preventDefault();
-      await quit();
-    });
-    const exitListener = listen("request-close", () => void quit());
+    let mounted = true;
+    const listener = listen("request-quit", quit);
+    void listener.then(() => {
+      if (mounted) return invoke("quit_guard_ready");
+    }).catch(fail);
     return () => {
-      void listener.then((fn) => fn());
-      void exitListener.then((fn) => fn());
+      mounted = false;
+      void listener.then((unlisten) => unlisten());
     };
-  }, [indexBusy, chatBusy, importBusy]);
+  }, [native]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isImeEvent(e)) return;
@@ -3580,7 +3581,7 @@ export default function App() {
                             }).catch(fail)
                           }
                         >
-                          {msg("在访达中显示空间")}
+                          {msg("打开空间文件夹")}
                         </button>
                         <button onClick={() => openKnowledgePanel("search")}>
                           {msg("搜索空间资料")}

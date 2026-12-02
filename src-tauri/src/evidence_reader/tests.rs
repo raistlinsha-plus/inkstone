@@ -668,3 +668,50 @@ fn current_inventory_preserves_unit_owner_and_period_in_a_partial_answer() {
     );
     assert!(points[1].quotes.is_empty());
 }
+
+#[test]
+fn scoped_followup_uses_current_clause_and_keeps_negative_source() {
+    let hit=source("board.md", 8, "# 运行说明\n晨星车在夜间检修时停靠北库。\n夜间检修的晨星车不允许充电。\n晨星车在白天检修时允许充电。\n晨星车二号在夜间检修时允许充电。\n# 草案\n## 夜间安排\n晨星车在夜间检修时允许充电。");
+    let originals = concordance::originals(
+        "晨星车在夜间检修时，停靠哪里，可以充电吗？",
+        &hit,
+        Some("晨星车"),
+    )
+    .unwrap();
+    let mut ids = originals.iter().map(|s| s.start_line).collect::<Vec<_>>();
+    ids.sort();
+    assert_eq!(ids, [9, 10]);
+    assert!(originals
+        .iter()
+        .all(|s| s.start_line == s.end_line && !s.evidence));
+}
+
+#[test]
+fn ambiguous_identification_never_anchors_to_one_name() {
+    let hit = source(
+        "desk.md",
+        1,
+        "桂台本轮登记的是青原号。\n桂台本轮登记的是海原号。\n青原号周末发车。\n海原号周末发车。",
+    );
+    let results = concordance::originals("桂台本轮登记的是哪辆车？", &hit, None);
+    assert!(!results
+        .unwrap_or_default()
+        .iter()
+        .any(|s| s.match_kind == "subject-anchor"));
+}
+
+#[test]
+fn a_transition_after_the_referenced_noun_keeps_the_new_stage() {
+    let hit = source(
+        "pump.md",
+        5,
+        "灰羽泵例行保养由蓝组签字。\n灰羽泵交接复验由青组签字。",
+    );
+    let results =
+        concordance::originals("灰羽泵 那台泵到交接复验，谁来签字？", &hit, Some("灰羽泵"))
+            .unwrap();
+    assert_eq!(
+        results.iter().map(|s| s.start_line).collect::<Vec<_>>(),
+        [6]
+    );
+}

@@ -1,6 +1,6 @@
 # 从其他 AI 工具检索 Inkstone 资料
 
-此命令行工具随 v1.2.0-beta.1 源码提供。它在本机对已建索引的受管理文档执行 BM25 检索，外部工具可以用取回的原句完成自己的写作。支持中文。默认没有授权连接，桌面关闭后已授权的查询仍可运行。
+Inkstone v1.5 源码包含只读命令行工具 `inkstone-cli`。它在本机对已建索引的受管理文档执行 BM25 检索，外部工具可以用取回的原句完成自己的写作。支持中文。默认没有授权连接，桌面关闭后已授权的查询仍可运行。
 
 [English CLI guide](EXTERNAL-TOOLS.en.md) · [中文操作手册](USER-MANUAL.zh-CN.md)
 
@@ -28,6 +28,23 @@ src-tauri/target/release/inkstone-cli search --space "$SPACE_ID" --query '活动
 ```sh
 read -r 'REF_ID?搜索结果中的 ref：'
 src-tauri/target/release/inkstone-cli read --space "$SPACE_ID" --ref "$REF_ID" --json
+```
+
+## Windows 工程预览
+
+Windows 桌面端和生产 CLI 都在当前用户的 Roaming AppData 定位资料库，通常为 `%APPDATA%\local.inkstone.desktop`。空间重命名后，「外部工具」显示的空间 ID 继续有效。使用该空间的 ID 和对应连接凭据即可查询。隔离测试版本使用独立资料目录。
+
+在 Windows 源码构建中，先按步骤 1–2 在桌面端建立连接，再从仓库根目录打开 PowerShell。下面的命令使用 Cargo 默认的产物目录。
+
+```powershell
+cargo build --locked --release --manifest-path src-tauri/Cargo.toml -p inkstone-cli
+$cli = '.\src-tauri\target\release\inkstone-cli.exe'
+$spaceId = Read-Host '空间 ID'
+$env:INKSTONE_CLI_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host '连接凭据' -AsSecureString)).Password
+& $cli search --space $spaceId --query '活动安排' --json
+$refId = Read-Host '搜索结果中的 ref'
+& $cli read --space $spaceId --ref $refId --json
+Remove-Item Env:INKSTONE_CLI_TOKEN
 ```
 
 ## 结果与权限

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.5.0 · 连续问答 / Follow-up questions
+
+中文单篇文档问答可以承接上一问的对象，并为新问题的每个条件查找原句。Windows 新增工程验证入口。[中文实测](docs/DELIVERY-v1.5.0.md) · [English release notes](docs/DELIVERY-v1.5.0.en.md) · [Windows 工程说明](docs/WINDOWS-ENGINEERING.zh-CN.md)
+
+## v1.4.1 · macOS
+
+Close the main window to minimize to the Dock. Quit explicitly from the Dock or application menu. [关窗说明](docs/DELIVERY-v1.4.1.md)
+
 ## v1.4.0 · Stable
 
 图片问答支持单独使用已有 OCR、描述或经确认的 JPEG。生成后可重新读取目标文件夹并保存本次结果。任务与日历保留同一空间的草稿，归档空间保护原文。另修复脑图节点上限与 Wiki 范围审阅。 [交付说明](docs/DELIVERY-v1.4.0.md) · [English notes](docs/DELIVERY-v1.4.0.en.md)

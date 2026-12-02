@@ -4,7 +4,9 @@
 
 Inkstone is a local Markdown workspace for Apple Silicon Macs. Keep notes, iPhone photos and mind maps in project folders. Ask your own model what the material says, check its citations, then turn the next step into a task you can schedule in Calendar.
 
-[**Get v1.4.0 source**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.4.0) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+[**Get the v1.5.0 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.5.0) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+
+**Ask a follow-up in v1.5.0.** Ask which room hosts the morning session, then ask “What about the afternoon? Do I need to register?” Inkstone checks the current note for each detail. Open a citation to see the original lines. If the note gives a room but no registration policy, the answer can identify the missing detail. On a Mac, close the window to minimize it to the Dock and return to the same conversation. [How to ask a follow-up](docs/USER-MANUAL.en.md#ask-a-follow-up-about-your-notes) · [Evaluation results and limits](docs/DELIVERY-v1.5.0.en.md)
 
 ![A reading night planned on the Inkstone canvas, with three colored branches for choosing a book, preparing the event and following up](docs/assets/v1.2.0-beta.3/en/mind-map.png)
 
@@ -12,7 +14,7 @@ Inkstone is a local Markdown workspace for Apple Silicon Macs. Keep notes, iPhon
 
 **Try Q&A in your browser.** Compare attendance at two fictional reading events. Open the cited lines, then schedule the follow-up. The interactive demo uses sample notes and preset answers and works without a model key. [Open the demo](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Use the same note on your Mac](examples/quick-tour/README.md)
 
-Pair a whiteboard photo with a meeting note in chat, or generate an illustration with your own provider and save it in the project. [What’s new in 1.4](docs/DELIVERY-v1.4.0.en.md)
+Pair a whiteboard photo with a meeting note in chat, or generate an illustration with your own provider and save it in the project. [Photo and image generation guide](docs/USER-MANUAL.en.md)
 
 ## Work with your notes
 
@@ -29,10 +31,10 @@ Pair a whiteboard photo with a meeting note in chat, or generate an illustration
 
 ## Try it from source
 
-Version 1.4.0 is available as a stable source release. On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
+Version 1.5.0 is available as a stable source release. On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v1.4.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.5.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -55,7 +57,7 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v1.4.0.en.md) | [交付与验证](docs/DELIVERY-v1.4.0.md) |
+| Release notes and verification | [Release notes](docs/DELIVERY-v1.5.0.en.md) | [交付与验证](docs/DELIVERY-v1.5.0.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
 [Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions/11) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)

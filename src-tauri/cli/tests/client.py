@@ -14,6 +14,17 @@ def digest(value):
     return sha256(value.encode()).hexdigest()
 
 
+def index_filename(root):
+    # The desktop hashes Rust's canonical path, including its Windows verbatim prefix.
+    path = str(root.resolve())
+    if os.name == "nt" and not path.startswith("\\\\?\\"):
+        if path.startswith("\\\\"):
+            path = "\\\\?\\UNC\\" + path[2:]
+        else:
+            path = "\\\\?\\" + path
+    return digest(path) + ".sqlite3"
+
+
 def fixture(data):
     token = str(uuid.uuid4())
     lib = data / "library"
@@ -35,9 +46,9 @@ def fixture(data):
             root = lib / "projects" / space
             target = root / rel
             target.parent.mkdir(parents=True)
-            target.write_text(text)
+            target.write_text(text, encoding="utf-8")
             catalog.execute("INSERT INTO documents VALUES(?,?,?,'Dates.md','ready')", (doc, space, rel))
-            with sqlite3.connect(workspaces / (digest(str(root.resolve())) + ".sqlite3")) as index:
+            with sqlite3.connect(workspaces / index_filename(root)) as index:
                 index.executescript("""
                     PRAGMA journal_mode=WAL;
                     PRAGMA user_version=3;
@@ -94,5 +105,6 @@ def verify(binary, data, token):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
-        data = Path(temp)
+        data = Path(temp) / "Inkstone 临时资料"
+        data.mkdir()
         print(verify(sys.argv[1], data, fixture(data)))

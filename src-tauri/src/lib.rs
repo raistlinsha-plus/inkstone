@@ -14,6 +14,7 @@ mod credentials;
 mod db;
 #[cfg(feature = "desktop-e2e")]
 mod desktop_test;
+mod desktop_open;
 mod documents;
 #[cfg(test)]
 mod eval_trace;
@@ -56,6 +57,8 @@ mod retrieval;
 mod web_retrieval;
 mod wiki;
 mod workbench;
+#[cfg(target_os = "macos")]
+mod window_lifecycle;
 
 use models::*;
 use serde::{Deserialize, Serialize};
@@ -2840,25 +2843,41 @@ mod v05_io_tests {
 }
 #[tauri::command]
 async fn open_external(url: String) -> Result<(), String> {
-    let parsed = reqwest::Url::parse(&url).map_err(|_| "链接无效")?;
-    if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
-        return Err("仅支持 HTTP/HTTPS 外部链接".into());
-    }
-    std::process::Command::new("/usr/bin/open")
-        .arg(parsed.as_str())
-        .spawn()
-        .map_err(|_| "无法打开链接")?;
-    Ok(())
+    desktop_open::open_external_url(&url)
 }
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
     state.credentials.invalidate();
     state.allow_quit.store(true, Ordering::SeqCst);
+    #[cfg(target_os = "macos")]
+    if window_lifecycle::reply_to_quit(true) {
+        return;
+    }
     app.exit(0);
+}
+
+#[derive(Default)]
+struct QuitGuardReady(AtomicBool);
+
+#[tauri::command]
+fn quit_guard_ready(state: State<'_, QuitGuardReady>) {
+    state.0.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn cancel_app_quit() {
+    #[cfg(target_os = "macos")]
+    window_lifecycle::reply_to_quit(false);
 }
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(QuitGuardReady::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                webview.state::<QuitGuardReady>().0.store(false, Ordering::SeqCst);
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -3039,16 +3058,42 @@ pub fn run() {
             export_svg,
             export_png,
             open_external,
+            quit_guard_ready,
+            cancel_app_quit,
             quit_app
         ])
         .build(tauri::generate_context!())
         .expect("无法启动砚台桌面应用")
-        .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event {
-                if !app.state::<AppState>().allow_quit.load(Ordering::SeqCst) {
+        .run(|app, event| match event {
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Ready => {
+                window_lifecycle::install(app).expect("macOS quit handler");
+            }
+            tauri::RunEvent::WindowEvent {
+                label, event: tauri::WindowEvent::CloseRequested { api, .. }, ..
+            } if label == "main" => {
+                #[cfg(not(target_os = "macos"))]
+                if !app.state::<QuitGuardReady>().0.load(Ordering::SeqCst) {
+                    return;
+                }
+                api.prevent_close();
+                #[cfg(target_os = "macos")]
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.minimize();
+                }
+                #[cfg(not(target_os = "macos"))]
+                let _ = app.emit("request-quit", ());
+            }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => window_lifecycle::restore(app),
+            tauri::RunEvent::ExitRequested { api, .. } => {
+                if app.state::<QuitGuardReady>().0.load(Ordering::SeqCst) && !app.state::<AppState>().allow_quit.load(Ordering::SeqCst) {
                     api.prevent_exit();
-                    let _ = app.emit("request-close", ());
+                    #[cfg(target_os = "macos")]
+                    window_lifecycle::restore(app);
+                    let _ = app.emit("request-quit", ());
                 }
             }
+            _ => {}
         });
 }

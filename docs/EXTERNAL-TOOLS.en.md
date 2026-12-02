@@ -1,6 +1,6 @@
 # Search Inkstone notes from a local AI tool
 
-The v1.2.0-beta.1 source includes `inkstone-cli`. A terminal or local assistant can use it to search one space’s keyword index and read passages with their document version and line numbers. Queries work with the desktop app closed once the space has a ready index and an active connection. [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
+The Inkstone v1.5 source includes `inkstone-cli`. A terminal or local assistant can use it to search one space’s keyword index and read passages with their document version and line numbers. Queries work with the desktop app closed once the space has a ready index and an active connection. [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
 
 ## Connect a tool to one space
 
@@ -26,6 +26,23 @@ src-tauri/target/release/inkstone-cli search --space "$SPACE_ID" --query 'readin
 ```zsh
 read -r 'REF_ID?ref from search result: '
 src-tauri/target/release/inkstone-cli read --space "$SPACE_ID" --ref "$REF_ID" --json
+```
+
+## Windows engineering preview
+
+The desktop app and production CLI locate the same current-user library under Windows Roaming AppData, normally `%APPDATA%\local.inkstone.desktop`. The space ID shown in **External tools** remains valid after a rename. Use that ID with its connection credential. The isolated test build has its own data directory.
+
+On a Windows source build, create the desktop connection as in steps 1–2. In PowerShell, from the repository root with Cargo’s default target directory:
+
+```powershell
+cargo build --locked --release --manifest-path src-tauri/Cargo.toml -p inkstone-cli
+$cli = '.\src-tauri\target\release\inkstone-cli.exe'
+$spaceId = Read-Host 'Space ID'
+$env:INKSTONE_CLI_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Connection credential' -AsSecureString)).Password
+& $cli search --space $spaceId --query 'reading activity' --json
+$refId = Read-Host 'ref from search result'
+& $cli read --space $spaceId --ref $refId --json
+Remove-Item Env:INKSTONE_CLI_TOKEN
 ```
 
 ## Read the JSON result
