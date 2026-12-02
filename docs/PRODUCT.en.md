@@ -1,12 +1,12 @@
 # Inkstone product tour
 
-**v1.5.0, local release.** Follow up on a subject in the current document and open the original lines behind each answer. Close the main Mac window to keep the session in the Dock. [User manual](USER-MANUAL.en.md)
+**New in v1.5.0.** Follow up on a subject in the current document and open the original lines behind each answer. Close the main Mac window to keep the session in the Dock. [User manual](USER-MANUAL.en.md)
 
-**v1.4.0 stable.** Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
+Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
 
 **English** · [简体中文](PRODUCT.md) · [User manual](USER-MANUAL.en.md)
 
-**v1.4.0** runs on Apple Silicon Macs with macOS 13 or later. Inkstone brings together Markdown notes, questions about the source material, and the actions you decide to take. You can write, schedule tasks and search your notes offline. Add your own compatible model to ask questions or compile a project Wiki.
+**Inkstone** runs on Apple Silicon Macs with macOS 13 or later. Inkstone brings together Markdown notes, questions about the source material, and the actions you decide to take. You can write, schedule tasks and search your notes offline. Add your own compatible model to ask questions or compile a project Wiki.
 
 Suppose you promise on Monday to send a draft by Friday. Select the promise in chat, choose the note where it belongs, and set Friday as the due date. Reserve a writing session for Wednesday in Calendar. When Wednesday comes, open the task from the calendar to jump to the checklist line in your note. The interface supports English and Simplified Chinese. You can set the language for new answers independently. [Changelog](../CHANGELOG.md)
 
@@ -48,4 +48,4 @@ A managed space holds copies, so importing notes from different locations preser
 
 Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-GitHub provides the source release and its checksum. Follow the guide to build the desktop app locally. [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md) · [Changelog](../CHANGELOG.md)
+GitHub provides the source release and its checksum. Build the desktop app locally on an Apple Silicon Mac. [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md) · [Changelog](../CHANGELOG.md)

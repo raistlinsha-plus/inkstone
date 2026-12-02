@@ -31,7 +31,7 @@ JPEG 预览失败时，仍可选择这张图片已有的 OCR 或描述。画面�
 
 在 Mac 上打开 Inkstone 后，可以从一篇笔记开始，提问、核对原文，再回到写到一半的位置。这份手册使用中文版界面里的按钮名称。首次从 GitHub 安装，请先看[从源码运行](QUICKSTART.md)。
 
-[English manual](USER-MANUAL.en.md) · [本机版本说明](DELIVERY-v1.4.0.md)
+[English manual](USER-MANUAL.en.md) · [v1.5.0 更新与评测](DELIVERY-v1.5.0.md)
 
 ## 图片、独立脑图与目录
 

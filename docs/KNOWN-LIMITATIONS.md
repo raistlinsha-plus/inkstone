@@ -1,6 +1,6 @@
-# Known limitations · v1.5.0 local build
+# Known limitations · v1.5.0
 
-Version 1.4 supports one library image in a general chat turn. Vision sends a confirmed JPEG preview. Generation requires an image-capable provider returning inline image data. [Current delivery and verification](DELIVERY-v1.4.0.en.md)
+Version 1.4 supports one library image in a general chat turn. Vision sends a confirmed JPEG preview. Generation requires an image-capable provider returning inline image data. [Image workflows in v1.4](DELIVERY-v1.4.0.en.md)
 
 ## Document Q&A
 
@@ -8,7 +8,7 @@ Version 1.5 improves Chinese follow-ups about a single selected note. A pronoun 
 
 An independent AI grader reviewed eight anonymized turns from four two-turn conversations against the synthetic Chinese notes and the passages actually cited. All four first answers were fully correct. Of the four follow-ups, one was fully correct, one was partially correct and two incorrectly declined to answer. Six turns reached the configured model and two stopped locally. These eight turns give a small-sample result of five fully correct answers. Human grading remains pending.
 
-After a fix, the two previously missed follow-ups were retried with their original first turns restored. The answers cited all three available facts and identified the absent price. One also repeated an irrelevant fact from the first turn. The final change asking the model to stay on the current question received offline regression testing. The retries concern known cases and are reported separately from the blind score. Offline evidence coverage measures which source passages reach the answer model. [Evaluation details (Chinese)](DELIVERY-v1.5.0.md)
+After a fix, the two previously missed follow-ups were retried with their original first turns restored. The answers cited all three available facts and identified the absent price. One also repeated an irrelevant fact from the first turn. The final change asking the model to stay on the current question received offline regression testing. The retries concern known cases and are reported separately from the blind score. Offline evidence coverage measures which source passages reach the answer model. [Evaluation details](DELIVERY-v1.5.0.en.md)
 
 ### Earlier baseline
 
@@ -18,7 +18,7 @@ In the frozen offline keyword replay, version 1.4.0 supplied 21 of 53 annotated 
 
 The v1.5 Windows engineering workflow covers an x64 build, per-user installation and reopening a note. This build was developed on macOS. Installation and startup on Windows still require native verification. [Windows engineering scope (Chinese)](WINDOWS-ENGINEERING.zh-CN.md)
 
-The public v1.4.0 source release targets macOS 13 or later on Apple Silicon. A public app download still needs Developer ID signing, Apple notarization, a clean-Mac install test and a binary license review. The local beta.2 build passed native macOS text-composition checks in the editor and space rename field. Additional input methods, manual VoiceOver use and long writing sessions still need testing. Browser tests exercise selected editor and task workflows with fixture data. [Distribution runbook](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
+The public v1.5.0 source release targets macOS 13 or later on Apple Silicon. A public app download still needs Developer ID signing, Apple notarization, a clean-Mac install test and a binary license review. The local beta.2 build passed native macOS text-composition checks in the editor and space rename field. Additional input methods, manual VoiceOver use and long writing sessions still need testing. Browser tests exercise selected editor and task workflows with fixture data. [Distribution runbook](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
 
 The interface and the first companion season support English and Simplified Chinese. System dialogs, older messages and provider errors can follow their original language. Independent cross-language retrieval measurements remain pending. Tasks live in managed Markdown notes. An undated task appears in Tasks; a due date, follow-up date or scheduled work session gives it a place in Calendar. [User manual](USER-MANUAL.en.md)
 

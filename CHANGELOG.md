@@ -2,7 +2,7 @@
 
 ## v1.5.0 · 连续问答 / Follow-up questions
 
-文档问答改进了追问取证。每项覆盖与局限见[本版实测](docs/DELIVERY-v1.5.0.md)。Windows 新增独立工程验证入口。[Windows 工程说明](docs/WINDOWS-ENGINEERING.zh-CN.md)
+中文单篇文档问答可以承接上一问的对象，并为新问题的每个条件查找原句。Windows 新增工程验证入口。[中文实测](docs/DELIVERY-v1.5.0.md) · [English release notes](docs/DELIVERY-v1.5.0.en.md) · [Windows 工程说明](docs/WINDOWS-ENGINEERING.zh-CN.md)
 
 ## v1.4.1 · macOS
 

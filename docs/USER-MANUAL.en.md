@@ -39,7 +39,7 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ![A generated reading-event poster, ready to save in the Event posters folder](assets/v1.4.0/en/create-image.png)
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.5 local delivery and evaluation (Chinese)](DELIVERY-v1.5.0.md) · [v1.4 public source release](DELIVERY-v1.4.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.5.0 release notes and evaluation](DELIVERY-v1.5.0.en.md)
 
 ## Images, mind maps and folders
 
