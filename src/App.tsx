@@ -25,7 +25,6 @@ import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOpti
 import WikiPanel from "./knowledge/WikiPanel";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowDownToLine,
@@ -1086,17 +1085,12 @@ export default function App() {
       } catch (e) {
         closingRef.current = false;
         fail(e);
+      } finally {
+        if (!closingRef.current) await invoke("cancel_app_quit", {}).catch(fail);
       }
     };
-    const listener = getCurrentWindow().onCloseRequested(async (event) => {
-      event.preventDefault();
-      await quit();
-    });
-    const exitListener = listen("request-close", () => void quit());
-    return () => {
-      void listener.then((fn) => fn());
-      void exitListener.then((fn) => fn());
-    };
+    const exitListener = listen("request-quit", quit);
+    return () => { void exitListener.then((unlisten) => unlisten()); };
   }, [indexBusy, chatBusy, importBusy]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

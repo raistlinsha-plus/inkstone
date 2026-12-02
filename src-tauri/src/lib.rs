@@ -56,6 +56,8 @@ mod retrieval;
 mod web_retrieval;
 mod wiki;
 mod workbench;
+#[cfg(target_os = "macos")]
+mod window_lifecycle;
 
 use models::*;
 use serde::{Deserialize, Serialize};
@@ -2854,7 +2856,17 @@ async fn open_external(url: String) -> Result<(), String> {
 fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
     state.credentials.invalidate();
     state.allow_quit.store(true, Ordering::SeqCst);
+    #[cfg(target_os = "macos")]
+    if window_lifecycle::reply_to_quit(true) {
+        return;
+    }
     app.exit(0);
+}
+
+#[tauri::command]
+fn cancel_app_quit() {
+    #[cfg(target_os = "macos")]
+    window_lifecycle::reply_to_quit(false);
 }
 
 pub fn run() {
@@ -3039,16 +3051,37 @@ pub fn run() {
             export_svg,
             export_png,
             open_external,
+            cancel_app_quit,
             quit_app
         ])
         .build(tauri::generate_context!())
         .expect("无法启动砚台桌面应用")
-        .run(|app, event| {
-            if let tauri::RunEvent::ExitRequested { api, .. } = event {
+        .run(|app, event| match event {
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Ready => {
+                window_lifecycle::install(app).expect("macOS quit handler");
+            }
+            tauri::RunEvent::WindowEvent {
+                label, event: tauri::WindowEvent::CloseRequested { api, .. }, ..
+            } if label == "main" => {
+                api.prevent_close();
+                #[cfg(target_os = "macos")]
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.minimize();
+                }
+                #[cfg(not(target_os = "macos"))]
+                let _ = app.emit("request-quit", ());
+            }
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => window_lifecycle::restore(app),
+            tauri::RunEvent::ExitRequested { api, .. } => {
                 if !app.state::<AppState>().allow_quit.load(Ordering::SeqCst) {
                     api.prevent_exit();
-                    let _ = app.emit("request-close", ());
+                    #[cfg(target_os = "macos")]
+                    window_lifecycle::restore(app);
+                    let _ = app.emit("request-quit", ());
                 }
             }
+            _ => {}
         });
 }

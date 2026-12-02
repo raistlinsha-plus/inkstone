@@ -25,9 +25,7 @@ const api = vi.hoisted(() => ({
   invoke: vi.fn(),
   confirm: vi.fn(),
   realLibrary: false,
-  events: new Map<string, (event: any) => void>(),
-  close: undefined as
-    undefined | ((event: { preventDefault: () => void }) => Promise<void>),
+  events: new Map<string, (event: any) => void | Promise<void>>(),
   drop: undefined as
     | undefined
     | ((event: { payload: { type: string; paths: string[]; position?: {x:number;y:number} } }) => void),
@@ -43,14 +41,6 @@ vi.mock("@tauri-apps/api/event", () => ({
       if (api.events.get(name) === callback) api.events.delete(name);
     });
   },
-}));
-vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({
-    onCloseRequested: (callback: typeof api.close) => {
-      api.close = callback;
-      return Promise.resolve(() => {});
-    },
-  }),
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({
@@ -802,7 +792,6 @@ test("a late summary response cannot replace stats from the newly selected space
 });
 beforeEach(() => {
   api.events.clear();
-  api.close = undefined;
   api.realLibrary = false;
   localStorage.clear();
   disk.clear();
@@ -2085,7 +2074,7 @@ test("normal quit snapshots the live writing selection for the next launch", asy
   fireEvent.click(screen.getByRole("button", { name: "源码" }));
   const editor = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
   editor.setSelectionRange(1, 4);
-  await act(async () => { await api.close?.({ preventDefault() {} }); });
+  await act(async () => { await api.events.get("request-quit")?.({}); });
   expect(calls("quit_app")).toHaveLength(1);
   const saved = JSON.parse(localStorage.getItem("inkstone:session:/library/p1")!);
   expect(saved).toMatchObject({ path: "a.md", mode: "source", anchor: 1, selection: 4 });
@@ -2513,7 +2502,7 @@ test("exit stops generation then durably flushes the next question before quitti
     answer.resolve(syntheticAnswer);
   });
   await act(async () => {
-    await api.close?.({ preventDefault() {} });
+    await api.events.get("request-quit")?.({});
   });
   expect(calls("cancel_chat")).toHaveLength(1);
   expect(calls("quit_app")).toHaveLength(1);
@@ -2532,7 +2521,7 @@ test("exit preserves the latest single-document draft scope without starting gen
     target: { value: "单文档的未发送问题" },
   });
   await act(async () => {
-    await api.close?.({ preventDefault() {} });
+    await api.events.get("request-quit")?.({});
   });
   expect(calls("quit_app")).toHaveLength(1);
   expect(mockConversation.draft).toBe("单文档的未发送问题");
@@ -2627,12 +2616,13 @@ test("native quit keeps or discards an unsaved generated image by explicit choic
   await startGeneratedImage(() => "data:image/png;base64,AA");
   await screen.findByRole("img", { name: "Synthetic poster" });
   api.confirm.mockResolvedValueOnce(false);
-  await act(async () => { await api.close?.({ preventDefault() {} }); });
+  await act(async () => { await api.events.get("request-quit")?.({}); });
   expect(api.confirm).toHaveBeenCalledWith(expect.stringContaining("尚未保存"), expect.objectContaining({ cancelLabel: "返回预览" }));
   expect(calls("quit_app")).toHaveLength(0);
   expect(screen.getByRole("img", { name: "Synthetic poster" })).toBeTruthy();
+  expect(calls("cancel_app_quit")).toHaveLength(1);
   api.confirm.mockResolvedValueOnce(true);
-  act(() => { api.events.get("request-close")?.({}); });
+  act(() => { api.events.get("request-quit")?.({}); });
   await waitFor(() => expect(calls("quit_app")).toHaveLength(1));
   expect(calls("image_generation_save")).toHaveLength(0);
 });
@@ -2641,12 +2631,12 @@ test("native quit keeps an ongoing generation on return and cancels it on confir
   await startGeneratedImage(() => new Promise(() => {}));
   await screen.findByText("正在生成…");
   api.confirm.mockResolvedValueOnce(false);
-  await act(async () => { await api.close?.({ preventDefault() {} }); });
+  await act(async () => { await api.events.get("request-quit")?.({}); });
   expect(calls("quit_app")).toHaveLength(0);
   expect(calls("image_generation_cancel")).toHaveLength(0);
   expect(api.confirm).toHaveBeenCalledWith(expect.stringContaining("生图结果"), expect.objectContaining({ cancelLabel: "继续生成" }));
   api.confirm.mockResolvedValueOnce(true);
-  await act(async () => { await api.close?.({ preventDefault() {} }); });
+  await act(async () => { await api.events.get("request-quit")?.({}); });
   expect(calls("image_generation_cancel")).toHaveLength(1);
   expect(calls("quit_app")).toHaveLength(1);
 });
@@ -2658,8 +2648,8 @@ test("native quit waits for image persistence and needs no discard decision afte
   await screen.findByRole("img", { name: "Synthetic poster" });
   fireEvent.click(screen.getByRole("button", { name: "保存到空间" }));
   await screen.findByText("正在保存…");
-  let quit: Promise<void> | undefined;
-  act(() => { quit = api.close?.({ preventDefault() {} }); });
+  let quit: Promise<void> | void;
+  act(() => { quit = api.events.get("request-quit")?.({}); });
   expect(calls("quit_app")).toHaveLength(0);
   await act(async () => {
     save.resolve({ document: libraryDoc("Poster.png.md"), actualFolder: null, existing: false });
