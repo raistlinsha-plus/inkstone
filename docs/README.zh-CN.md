@@ -4,7 +4,9 @@
 
 砚台是一款面向 Apple Silicon Mac 的本地 Markdown 工作台。把笔记、iPhone 照片和脑图收进项目文件夹，用自己的模型向资料提问，点开引用核对原文，再把聊定的下一步变成任务，排进日历。
 
-[**获取 v1.4.0 源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.4.0) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
+[**获取已公开的 v1.4.0 源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.4.0) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
+
+本地 v1.5.0 改进了围绕单篇文档的连续追问，关闭主窗口可收至程序坞。[本地 v1.5 连续问答说明](DELIVERY-v1.5.0.md)
 
 ![在砚台的彩色脑图上筹备社区阅读之夜，从选书、筹备活动一直到读者反馈](assets/v1.2.0-beta.3/zh-CN/mind-map.png)
 

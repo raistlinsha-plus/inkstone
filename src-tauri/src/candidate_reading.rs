@@ -233,9 +233,10 @@ pub(crate) fn workspace_candidates(
     // A frozen, short single-document scope can be read even before its index is ready.
     // A direct read has no rerank score. A resolved weekday continuation must also
     // match its prior document identity and hash before the reader checks the new day.
-    if let Some(path) = scope
-        .filter(|_| found.strict_reader_floor.is_none() && gate.is_none_or(|g| g.recheck_weekday))
-    {
+    if let Some(path) = scope.filter(|_| {
+        found.strict_reader_floor.is_none()
+            && gate.is_none_or(|g| g.recheck_weekday || g.named_subject.is_some())
+    }) {
         let doc = catalogue
             .as_ref()
             .map(|docs| docs.get(path).ok_or("所选文档已移除"))
@@ -603,7 +604,15 @@ pub(crate) async fn scoped_context(
         fast_context(ws, found, n, scope, gate)
     });
     let current_question = retrieval::knowledge_query(question);
-    let facets = if gate.is_some_and(|g| g.named_subject.is_some()) {
+    let compound_scope = allow_related
+        && scope.is_some()
+        && found.strict_reader_floor.is_none()
+        && gate.is_none()
+        && current_question
+            .trim_end_matches(['？', '?'])
+            .contains(['，', ',', '？', '?', '；', ';'])
+        && fast.iter().any(|hit| hit.end_line > hit.start_line);
+    let facets = if gate.is_some_and(|g| g.named_subject.is_some()) || compound_scope {
         evidence_reader::split_facets(&current_question)
     } else {
         unresolved(&current_question, &fast)
@@ -679,7 +688,26 @@ pub(crate) async fn scoped_context(
     }
     let mut used_related = false;
     if allow_related && review.reading.facets().iter().all(|f| f.quotes.is_empty()) {
-        let related = related_originals(ws, found, budget, scope, gate, question);
+        let mut concordance = None;
+        if scope.is_some()
+            && found.strict_reader_floor.is_none()
+            && gate.is_none_or(|g| g.named_subject.is_some())
+        {
+            if let [hit] = passages.as_slice() {
+                concordance = evidence_reader::concordance::originals(
+                    question,
+                    hit,
+                    gate.and_then(|g| g.named_subject.as_deref()),
+                );
+            }
+        }
+        let mut related = concordance
+            .unwrap_or_else(|| related_originals(ws, found, budget, scope, gate, question));
+        if providers::chat_source_text(&related).chars().count() + RELATED_NOTE.chars().count()
+            > budget
+        {
+            related.clear();
+        }
         if !related.is_empty() {
             check(state, &|| {
                 same_workspace() && crate::sources_current(state, ws, &related)

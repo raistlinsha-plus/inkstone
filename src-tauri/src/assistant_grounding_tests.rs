@@ -266,3 +266,77 @@ fn a_bare_weekday_followup_uses_the_previous_request_and_preserves_ambiguity_che
     assert_eq!(day_pointer("周三的票价是多少？"), None);
     assert_eq!(day_pointer("周三或周四呢？"), None);
 }
+
+#[test]
+fn bare_period_reuses_the_previous_question_only_for_a_single_time_slot() {
+    assert!(
+        matches!(temporal_question("那下午呢？", &["青莲馆上午几点开门？".into()]),Some(Ok(q)) if q=="青莲馆下午几点开门？")
+    );
+    assert!(matches!(
+        temporal_question("那下午呢？", &["上午两馆的场地和费用分别是多少？".into()]),
+        Some(Err(_))
+    ));
+    assert!(temporal_question("下午场有什么？", &[]).is_none());
+}
+
+#[test]
+fn omitted_subject_keeps_only_the_current_original_and_requested_maintenance_field() {
+    let data = tempfile::tempdir().unwrap();
+    let body="# 赤榆滤机\n设备装在南侧支架。\n清洗滤芯需要温水，每三周做一次。\n## 雾青压机\n清洗滤芯只用冷水，每周一次。";
+    let doc = library::create_document(data.path(), "inbox", "轮组检修手册.md", body).unwrap();
+    let ws = crate::documents::library_workspace(data.path(), "inbox").unwrap();
+    let space = workspace_id(data.path(), &ws);
+    let c = create(
+        data.path(),
+        &space,
+        Some(doc.path.clone()),
+        "单文档".into(),
+        None,
+    )
+    .unwrap();
+    let start = begin_with_mode(
+        data.path(),
+        &space,
+        &c.id,
+        c.revision,
+        "赤榆滤机装在哪里？",
+        None,
+        None,
+        "anchor",
+        "keyword",
+    )
+    .unwrap();
+    let hit=serde_json::from_value(serde_json::json!({"id":1,"path":doc.path,"documentId":doc.id,"title":doc.title,"text":body,"heading":"","hash":files::hash(body),"startLine":2,"endLine":2,"score":1.0,"evidence":true,"matchKind":"keyword"})).unwrap();
+    let c = finish(data.path(), &space, &start, Ok(&response(vec![hit])), false).unwrap();
+    let next = follow(
+        data.path(),
+        &ws,
+        &c,
+        &start.turn_id,
+        "那多久清洗滤芯，保修费用是多少？",
+    );
+    let prepared = prepare(data.path(), &ws, &next).unwrap();
+    let gate = prepared.gate.unwrap();
+    assert_eq!(gate.named_subject.as_deref(), Some("赤榆滤机"));
+    let mut original = crate::candidate_reading::explicit_passage(
+        &doc.path,
+        &doc.title,
+        &files::hash(body),
+        1,
+        body.lines().count(),
+        body.into(),
+    );
+    original.document_id = Some(doc.id);
+    assert!(in_followup_range(&gate, &original));
+    let actual = crate::evidence_reader::concordance::originals(
+        &prepared.retrieval_question,
+        &original,
+        gate.named_subject.as_deref(),
+    )
+    .unwrap();
+    assert_eq!(actual.iter().map(|s| s.start_line).collect::<Vec<_>>(), [3]);
+    assert!(!actual[0].evidence);
+    original.path = "其他手册.md".into();
+    assert!(!in_followup_range(&gate, &original));
+    assert!(!is_followup("那雾青压机的保修费用是多少？", true));
+}

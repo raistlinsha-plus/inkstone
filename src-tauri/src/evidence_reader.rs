@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 mod binding;
 mod calculation;
+pub(crate) mod concordance;
 pub(crate) use calculation::calculation_note;
 pub(crate) mod named_value;
 mod quantity;

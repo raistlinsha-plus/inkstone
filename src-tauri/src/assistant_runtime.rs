@@ -664,7 +664,7 @@ pub async fn general(
     let day_query = if selection.is_empty() {
         None
     } else {
-        assistant::grounding::weekday_question(
+        assistant::grounding::temporal_question(
             &started.grounded_question,
             &started.previous_questions,
         )
@@ -1075,22 +1075,36 @@ pub async fn general(
             && single_selected
             && clock.is_none()
             && resolved_day.is_none()
-            && started.followup_sources.is_none()
         {
-            if let Some(frame) = crate::evidence_reader::scoped_clause::Frame::parse(question) {
-                for (original, passage) in evidence.iter().zip(&passages) {
-                    for excerpt in frame.related(passage) {
-                        let item = local_excerpt(original, &excerpt)?;
-                        if related.len() < 6
-                            && !related.iter().any(|r| r.metadata.id == item.metadata.id)
-                        {
-                            related.push(item);
-                        }
+            for (original, passage) in evidence.iter().zip(&passages) {
+                let prior_topic = if started.followup_sources.is_some() {
+                    if !assistant::grounding::attribute_continuation(question) {
+                        continue;
                     }
-                    if related.len() == 6 {
-                        break;
+                    let Some((id, _, _)) = local_range(&original.metadata) else { continue };
+                    let Some((title, body)) = self::original(data, &started.conversation_id, &original.metadata) else { continue };
+                    if !prior_local_source_matches(&started.previous_local_sources, id, original.metadata.project_id.as_deref(), &body) {
+                        continue;
+                    }
+                    let Some(topic) = started.previous_questions.last().and_then(|previous|
+                        crate::evidence_reader::concordance::previous_topic(previous, &title, &body)
+                    ) else { continue };
+                    Some(topic)
+                } else {
+                    None
+                };
+                let qualified = prior_topic.as_ref().map(|topic| format!("{topic} {question}"));
+                let query = qualified.as_deref().unwrap_or(question);
+                let excerpts = crate::evidence_reader::concordance::originals(query, passage, prior_topic.as_deref())
+                    .unwrap_or_else(|| crate::evidence_reader::scoped_clause::Frame::parse(query)
+                        .map_or_else(Vec::new, |frame| frame.related(passage)));
+                for excerpt in excerpts {
+                    let item = local_excerpt(original, &excerpt)?;
+                    if related.len() < 6 && !related.iter().any(|r| r.metadata.id == item.metadata.id) {
+                        related.push(item);
                     }
                 }
+                if related.len() == 6 { break }
             }
         }
         if selected.is_empty() && !related.is_empty() {

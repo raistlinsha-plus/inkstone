@@ -4,7 +4,9 @@
 
 Inkstone is a local Markdown workspace for Apple Silicon Macs. Keep notes, iPhone photos and mind maps in project folders. Ask your own model what the material says, check its citations, then turn the next step into a task you can schedule in Calendar.
 
-[**Get v1.4.0 source**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.4.0) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+[**Get the public v1.4.0 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.4.0) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+
+The local v1.5.0 build improves how follow-up questions retrieve evidence from a selected note and minimizes the main Mac window to the Dock on close. [Local v1.5 guide](docs/USER-MANUAL.en.md#ask-a-follow-up-about-your-notes)
 
 ![A reading night planned on the Inkstone canvas, with three colored branches for choosing a book, preparing the event and following up](docs/assets/v1.2.0-beta.3/en/mind-map.png)
 

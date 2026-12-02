@@ -1,4 +1,18 @@
-# Inkstone desktop guide · v1.4.0
+# Inkstone desktop guide · v1.5.0
+
+## Ask a follow-up about your notes
+
+1. Open a note, choose **Ask about this document**, and name the subject in your first question. For example, “Which entrance does the Rain Flute Picture Book Library use on weekends?”
+2. Stay in the same conversation and ask what you still need to know. For example, “When does its lending desk close? Can I return books after closing?” In the Chinese test note behind this example, the desk closes at 4:30 p.m. and returns are unavailable after closing.
+3. Open the citation beside each claim and check the subject, time and condition against the original lines. If the note gives a quantity but omits the price, expect the answer to give the quantity and identify the missing price. If it skips an item, ask for that item by name.
+
+Inkstone uses the previous question to resolve an omitted subject or time. It checks earlier citations against the current note and looks for lines that support each part of your new question. An earlier answer still needs support from the current source. If the previous turn mentioned two places, name the one you mean. When changing subjects, use the new name.
+
+The strongest test coverage is for Chinese follow-ups about one selected note. Standalone chat with one selected note shares some of this behavior. English follow-ups, comparisons across notes and long tables still need separate evaluation. [Evaluation results and limits](KNOWN-LIMITATIONS.md#document-qa)
+
+## Close or quit on a Mac
+
+Closing the main window minimizes it to the Dock. Click the Dock icon to resume. Choose **Quit** from the Dock menu or press **Command-Q** to exit.
 
 ## Switch between documents, tasks and calendar
 
@@ -25,7 +39,7 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ![A generated reading-event poster, ready to save in the Event posters folder](assets/v1.4.0/en/create-image.png)
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [Local release notes](DELIVERY-v1.4.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.5 local delivery and evaluation (Chinese)](DELIVERY-v1.5.0.md) · [v1.4 public source release](DELIVERY-v1.4.0.en.md)
 
 ## Images, mind maps and folders
 

@@ -1,5 +1,7 @@
 # Inkstone roadmap
 
+**v1.5.0 (10227), local delivery.** Follow-up evidence retrieval and Mac window lifecycle changes have landed. Windows 11 x64 enters engineering validation for a planned 1.6 release. Multi-image comparison is a candidate for 1.7.
+
 **1.4.0 stable · build 10225.** The release brings project images into chat and lets you save generated pictures. Near-term work focuses on follow-up evidence retrieval and independent Mac distribution testing. The milestones below preserve the planning history. [Stable release](DELIVERY-v1.4.0.en.md)
 
 **v1.2.0-beta.3 · build 10218.** Browse project folders, search text in photos and edit mind maps on a canvas. Markdown-backed tasks and calendar entries stay linked to their source notes. [Release notes](DELIVERY-v1.2.0-beta.3.en.md) · [简体中文](ROADMAP.zh-CN.md)

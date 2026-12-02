@@ -676,7 +676,7 @@ fn queries(question: &str, history: &[String]) -> (String, String) {
     let prompt = if history.is_empty() {
         question.into()
     } else {
-        format!("此前用户问题（仅作会话指代语境，不是资料事实或证据）：\n{}\n\n当前用户问题：{question}\n只以本轮资料作为事实依据；此前问题里的断言也必须核对资料。",history.iter().enumerate().map(|(i,q)|format!("{}：{}",i+1,q)).collect::<Vec<_>>().join("\n"))
+        format!("此前用户问题（仅作会话指代语境，不是资料事实或证据）：\n{}\n\n当前用户问题：{question}\n仅回答当前用户问题。此前的问题已经处理，仅用于解析指代。对历史问题无需再次回答，也不要为它另列缺证项。当前问题里的每项断言均须核对本轮资料。",history.iter().enumerate().map(|(i,q)|format!("{}：{}",i+1,q)).collect::<Vec<_>>().join("\n"))
     };
     (grounded, prompt)
 }
@@ -872,17 +872,22 @@ pub fn begin_with_sources(
     }
     let clock = grounding::followup_clock(&question, history.last().map(String::as_str));
     let (grounded_question, prompt_question) = queries(&question, &history);
-    let followup_sources = if grounding::is_followup(&question, parent.is_some()) || clock.is_some()
-    {
-        Some(grounding::prior_sources(&tx, id, parent.as_deref())?)
-    } else {
-        None
-    };
     let scope: Option<String> = tx
         .query_row("SELECT scope FROM conversations WHERE id=?", [id], |r| {
             r.get(0)
         })
         .map_err(err)?;
+    // A newly inferred attribute can reuse one explicitly selected original.
+    // Workspace-wide conversations keep their ordinary search and source range.
+    let one_document = scope.is_some() || sources.as_ref().is_some_and(|s|
+        s.document_ids.len()+s.attachments.len()==1
+            && !(s.project_id.is_some() && s.document_ids.is_empty()));
+    let inherited_property = parent.is_some() && one_document && grounding::attribute_continuation(&question);
+    let followup_sources = if grounding::is_followup(&question, parent.is_some()) || clock.is_some() || inherited_property {
+        Some(grounding::prior_sources(&tx, id, parent.as_deref())?)
+    } else {
+        None
+    };
     tx.execute("INSERT INTO candidates(id,turn_id,request_id,status,created_at,process_id,requested_mode) VALUES(?,?,?,'generating',?,?,?)",params![candidate_id,turn_id,request,time,process_id(),requested_mode]).map_err(err)?;
     tx.execute(
         "UPDATE turns SET selected_candidate_id=? WHERE id=?",

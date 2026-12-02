@@ -249,6 +249,17 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         assert!(resolve(d.path(), "../secret.md", true).is_err());
         assert!(resolve(d.path(), "/etc/passwd", false).is_err());
+        #[cfg(windows)]
+        {
+            assert!(validate_relative(r"C:\notes\entry.md").is_err());
+            assert!(validate_relative(r"..\secret.md").is_err());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn directory_link_outside_workspace_is_rejected() {
+        let d = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
         fs::write(outside.path().join("secret.md"), "secret").unwrap();
         std::os::unix::fs::symlink(outside.path(), d.path().join("link")).unwrap();
@@ -260,6 +271,8 @@ mod tests {
         let p = d.path().join("中文.md");
         write_atomic(&p, "# 你好\r\n世界".as_bytes()).unwrap();
         assert_eq!(read_text(&p).unwrap(), "# 你好\r\n世界");
+        write_atomic(&p, "替换原文".as_bytes()).unwrap();
+        assert_eq!(read_text(&p).unwrap(), "替换原文");
     }
     #[test]
     fn json_requires_explicit_file_scope_but_mmd_is_indexable() {

@@ -1,5 +1,7 @@
 # Inkstone product tour
 
+**v1.5.0, local release.** Follow up on a subject in the current document and open the original lines behind each answer. Close the main Mac window to keep the session in the Dock. [User manual](USER-MANUAL.en.md)
+
 **v1.4.0 stable.** Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
 
 **English** · [简体中文](PRODUCT.md) · [User manual](USER-MANUAL.en.md)

@@ -168,16 +168,81 @@ pub fn is_followup(question: &str, has_parent: bool) -> bool {
     ]
     .iter()
     .any(|p| q.starts_with(p));
+    let singular = [
+        "那支",
+        "那座",
+        "那一",
+        "那本",
+        "那张",
+        "那件",
+        "那台",
+        "那套",
+        "该项",
+        "该对象",
+    ];
     let continuation = ["分别", "再问", "再比较", "再列", "再给", "再解释", "再看"]
         .iter()
         .any(|p| q.starts_with(p));
     pointer
         || day_pointer(q).is_some()
-        || (has_parent && (continuation || followup_clock(q, None).is_some()))
+        || (has_parent
+            && (continuation
+                || singular.iter().any(|p| q.contains(p))
+                || period_pointer(q).is_some()
+                || followup_clock(q, None).is_some()))
 }
 
-/// Resolve a bounded, explicit service-time paraphrase without treating an
-/// arbitrary question starting in "那" or a changed date as a continuation.
+/// An omitted subject followed by a new property or action. Explicitly named
+/// alternatives start a new retrieval.
+pub(crate) fn attribute_continuation(question: &str) -> bool {
+    let Some(tail) = question.trim().strip_prefix('那') else {
+        return false;
+    };
+    let tail = tail.trim_start_matches(['，', ',', ' ']);
+    let first = tail
+        .split(['，', ',', '；', ';', '？', '?', '、'])
+        .next()
+        .unwrap_or(tail)
+        .trim();
+    if first.is_empty() || first.chars().count() > 180 {
+        return false;
+    }
+    // "那" is a discourse marker even before a compound noun or an adverb.
+    // A named owner ("那青禾方案的…") and a deliberate switch start a new
+    // lookup. Do not require the first property to have a particular POS tag.
+    if [
+        "换成",
+        "改问",
+        "换个",
+        "换一个",
+        "换一家",
+        "另一",
+        "另外一个",
+        "另一个",
+    ]
+    .iter()
+    .any(|p| first.starts_with(p))
+    {
+        return false;
+    }
+    if first.starts_with(['「', '“', '《']) {
+        return false;
+    }
+    if let Some((owner, _)) = first.split_once('的') {
+        let owner = owner.trim();
+        if !owner.is_empty() && owner != "它" && !owner.contains(['和', '及', '与', '或']) {
+            let tags = db::segmenter().tag(owner, true);
+            if !tags
+                .iter()
+                .any(|t| t.tag.starts_with('v') || t.tag == "d" || t.tag == "p" || t.tag == "r")
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 pub(crate) fn followup_clock(question: &str, previous: Option<&str>) -> Option<&'static str> {
     let question = question.trim().trim_end_matches(['？', '?', '。']);
     [
@@ -275,7 +340,10 @@ pub fn prior_sources(
                 .filter(|&n| {
                     n > 0
                         && source["endLine"].as_u64() == Some(n as u64)
-                        && source["matchKind"].as_str() == Some("selected-quote")
+                        && matches!(
+                            source["matchKind"].as_str(),
+                            Some("selected-quote" | "subject-anchor")
+                        )
                 });
             if let Some(existing) = out.iter_mut().find(|s: &&mut PriorSource| {
                 s.path == path && s.document_id == document_id && s.hash == hash
@@ -337,6 +405,40 @@ fn attributes(question: &str) -> Vec<String> {
         .filter(|s| s.chars().count() > 1 || s.chars().any(|c| c.is_ascii_digit()))
         .collect()
 }
+fn period_pointer(question: &str) -> Option<&str> {
+    let period = question
+        .trim()
+        .trim_end_matches(['？', '?'])
+        .trim_start_matches('那')
+        .trim_end_matches('呢');
+    ["上午", "下午", "晚上", "早上"]
+        .contains(&period)
+        .then_some(period)
+}
+
+pub(crate) fn temporal_question(
+    question: &str,
+    history: &[String],
+) -> Option<Result<String, String>> {
+    period_pointer(question)
+        .and_then(|period| {
+            let Some(previous) = history.last() else {
+                return Some(Err("请明确要继续核对的对象和时段。".into()));
+            };
+            let old: Vec<_> = ["上午", "下午", "晚上", "早上"]
+                .into_iter()
+                .filter(|s| previous.contains(s))
+                .collect();
+            match old.as_slice() {
+                [old] if !previous.contains(['；', ';', '，', ',', '和', '与', '或']) => {
+                    Some(Ok(previous.replacen(old, period, 1)))
+                }
+                _ => Some(Err("请明确要继续核对的对象和时段。".into())),
+            }
+        })
+        .or_else(|| weekday_question(question, history))
+}
+
 pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepared, String> {
     let Some(referents) = &started.followup_sources else {
         return Ok(Prepared {
@@ -345,7 +447,7 @@ pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepare
             clarification: None,
         });
     };
-    let day_query = match weekday_question(&started.grounded_question, &started.previous_questions)
+    let day_query = match temporal_question(&started.grounded_question, &started.previous_questions)
     {
         Some(Ok(q)) => Some(q),
         Some(Err(message)) => {
@@ -357,6 +459,20 @@ pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepare
         }
         None => None,
     };
+    if referents.is_empty()
+        && started.scope.is_some()
+        && attribute_continuation(&started.grounded_question)
+        && !is_followup(&started.grounded_question, true)
+        && day_query.is_none()
+    {
+        // With no current parent evidence, search the user's explicit document
+        // afresh. Never infer an object from an unsupported previous response.
+        return Ok(Prepared {
+            retrieval_question: started.grounded_question.clone(),
+            gate: None,
+            clarification: None,
+        });
+    }
     let mut recovered = Vec::new();
     // On a new conversation there is no previous source to resolve. A fixed
     // single-document range or an explicitly named current document is enough
@@ -520,12 +636,34 @@ pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepare
         if content.as_ref().ok().map(files::hash).as_deref() != Some(prior.hash.as_str()) {
             return clarify("此前引用的资料已变化，请明确文档重新提问以核对最新内容。");
         }
-        if let (Some(naming), Ok(body)) = (&naming, &content) {
+        if let (Some(previous), Ok(body)) = (started.previous_questions.last(), &content) {
             // Re-read a previously bound quote from the unchanged original.
             // The prior model's reply supplies neither the name nor any evidence.
             for line in &prior.quote_lines {
-                if let Some(value) = body.lines().nth(line - 1).and_then(|s| naming.value(s)) {
-                    named_values.insert(value.to_owned());
+                if let Some(value) = body.lines().nth(line - 1).and_then(|s| {
+                    naming
+                        .as_ref()
+                        .and_then(|n| n.value(s))
+                        .map(str::to_owned)
+                        .or_else(|| {
+                            crate::evidence_reader::concordance::lookup_subject(previous, s, body)
+                        })
+                }) {
+                    named_values.insert(value);
+                }
+            }
+        }
+        if clock.is_none()
+            && day_query.is_none()
+            && referents.len() == 1
+            && named_values.is_empty()
+            && attribute_continuation(&started.grounded_question)
+        {
+            if let (Some(previous), Ok(body)) = (started.previous_questions.last(), &content) {
+                if let Some(subject) =
+                    crate::evidence_reader::concordance::previous_topic(previous, &name, body)
+                {
+                    named_values.insert(subject);
                 }
             }
         }
@@ -550,19 +688,23 @@ pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepare
         .flatten()
         .and_then(|name| {
             let q = started.grounded_question.trim();
-            let rest = ["接着说它", "它", "该项目", "该文档", "该物品", "该对象"]
-                .iter()
-                .find_map(|p| q.strip_prefix(p))?;
-            if rest.starts_with('们') {
+            if q.contains("它们") || q.contains("这两") || q.contains("那两") {
                 return None;
             }
-            let rest = rest.trim_start_matches(['，', ',', ' ']);
-            let join = if rest.starts_with(['的', '在', '由', '是']) {
-                ""
-            } else {
-                "在"
-            };
-            Some((format!("{name}{join}{rest}"), name))
+            let replaced = ["接着说它", "它", "该项目", "该文档", "该物品", "该对象"]
+                .iter()
+                .find_map(|p| q.strip_prefix(p))
+                .map(|rest| {
+                    let rest = rest.trim_start_matches(['，', ',', ' ']);
+                    let join = if rest.starts_with(['的', '在', '由', '是']) {
+                        ""
+                    } else {
+                        "在"
+                    };
+                    format!("{name}{join}{rest}")
+                })
+                .unwrap_or_else(|| format!("{name} {q}"));
+            Some((replaced, name))
         });
     Ok(Prepared {
         retrieval_question: day_query
@@ -585,7 +727,12 @@ pub(crate) fn in_followup_range(gate: &FollowupGate, result: &SearchResult) -> b
         s.path == result.path && s.document_id == result.document_id && s.hash == result.hash
     });
     if let Some(subject) = &gate.named_subject {
-        return identity && result.text.contains(subject);
+        return identity
+            && (result.text.contains(subject)
+                || result
+                    .title
+                    .as_ref()
+                    .is_some_and(|title| title.contains(subject)));
     }
     if gate.recheck_weekday {
         // The reader will bind the new weekday, object and predicate within each sentence.
