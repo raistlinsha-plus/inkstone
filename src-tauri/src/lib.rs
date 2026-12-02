@@ -2863,6 +2863,14 @@ fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
     app.exit(0);
 }
 
+#[derive(Default)]
+struct QuitGuardReady(AtomicBool);
+
+#[tauri::command]
+fn quit_guard_ready(state: State<'_, QuitGuardReady>) {
+    state.0.store(true, Ordering::SeqCst);
+}
+
 #[tauri::command]
 fn cancel_app_quit() {
     #[cfg(target_os = "macos")]
@@ -2871,6 +2879,12 @@ fn cancel_app_quit() {
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(QuitGuardReady::default())
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
+                webview.state::<QuitGuardReady>().0.store(false, Ordering::SeqCst);
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -3051,6 +3065,7 @@ pub fn run() {
             export_svg,
             export_png,
             open_external,
+            quit_guard_ready,
             cancel_app_quit,
             quit_app
         ])
@@ -3064,6 +3079,10 @@ pub fn run() {
             tauri::RunEvent::WindowEvent {
                 label, event: tauri::WindowEvent::CloseRequested { api, .. }, ..
             } if label == "main" => {
+                #[cfg(not(target_os = "macos"))]
+                if !app.state::<QuitGuardReady>().0.load(Ordering::SeqCst) {
+                    return;
+                }
                 api.prevent_close();
                 #[cfg(target_os = "macos")]
                 if let Some(w) = app.get_webview_window("main") {
@@ -3075,7 +3094,7 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => window_lifecycle::restore(app),
             tauri::RunEvent::ExitRequested { api, .. } => {
-                if !app.state::<AppState>().allow_quit.load(Ordering::SeqCst) {
+                if app.state::<QuitGuardReady>().0.load(Ordering::SeqCst) && !app.state::<AppState>().allow_quit.load(Ordering::SeqCst) {
                     api.prevent_exit();
                     #[cfg(target_os = "macos")]
                     window_lifecycle::restore(app);

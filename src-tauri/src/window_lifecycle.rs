@@ -4,14 +4,23 @@ use tauri::{AppHandle, Manager};
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 extern "C" {
-    fn inkstone_install_quit_handler(callback: extern "C" fn()) -> bool;
+    fn inkstone_install_quit_handler(callback: extern "C" fn() -> bool) -> bool;
     fn inkstone_reply_to_quit(allow: bool) -> bool;
 }
 
-extern "C" fn request_quit() {
+extern "C" fn request_quit() -> bool {
     if let Some(app) = APP.get() {
+        if !app
+            .state::<super::QuitGuardReady>()
+            .0
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return false; // Before the UI subscribes there are no edits to flush.
+        }
         app.exit(0); // Queue Tauri's preventable ExitRequested event.
+        return true;
     }
+    false
 }
 
 pub fn install(app: &AppHandle) -> Result<(), &'static str> {

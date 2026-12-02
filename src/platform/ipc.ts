@@ -150,6 +150,7 @@ export interface Commands {
   cancel_import: Command<undefined, void>;
   cancel_index: Command<undefined, void>;
   clear_index: Command<undefined, void>;
+  quit_guard_ready: Command<undefined, void>;
   cancel_app_quit: Command<undefined, void>;
   quit_app: Command<undefined, void>;
 }

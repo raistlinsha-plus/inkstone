@@ -3,18 +3,18 @@
 
 // Tao owns the application delegate, but doesn't implement AppKit's pre-quit
 // hook. Keep its delegate and let Inkstone finish the user's pending edits.
-static void (*requestQuit)(void);
+static bool (*requestQuit)(void);
 static BOOL awaitingReply;
 
 static NSApplicationTerminateReply shouldTerminate(id delegate, SEL action, NSApplication *app) {
   if (!awaitingReply) {
+    if (!requestQuit()) return NSTerminateNow;
     awaitingReply = YES;
-    requestQuit();
   }
   return NSTerminateLater;
 }
 
-bool inkstone_install_quit_handler(void (*callback)(void)) {
+bool inkstone_install_quit_handler(bool (*callback)(void)) {
   id<NSApplicationDelegate> delegate = NSApp.delegate;
   SEL action = @selector(applicationShouldTerminate:);
   struct objc_method_description method =
