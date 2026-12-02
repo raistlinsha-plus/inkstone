@@ -14,6 +14,7 @@ mod credentials;
 mod db;
 #[cfg(feature = "desktop-e2e")]
 mod desktop_test;
+mod desktop_open;
 mod documents;
 #[cfg(test)]
 mod eval_trace;
@@ -2842,15 +2843,7 @@ mod v05_io_tests {
 }
 #[tauri::command]
 async fn open_external(url: String) -> Result<(), String> {
-    let parsed = reqwest::Url::parse(&url).map_err(|_| "链接无效")?;
-    if !matches!(parsed.scheme(), "https" | "http") || parsed.host_str().is_none() {
-        return Err("仅支持 HTTP/HTTPS 外部链接".into());
-    }
-    std::process::Command::new("/usr/bin/open")
-        .arg(parsed.as_str())
-        .spawn()
-        .map_err(|_| "无法打开链接")?;
-    Ok(())
+    desktop_open::open_external_url(&url)
 }
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {

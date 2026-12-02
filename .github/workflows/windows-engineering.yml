@@ -48,6 +48,17 @@ jobs:
         run: cargo check --locked --workspace --manifest-path src-tauri/Cargo.toml
       - name: Run native file, scope and UTF-8 replacement tests
         run: 'cargo test --locked --manifest-path src-tauri/Cargo.toml --lib files::tests::'
+      - name: Check default-browser URLs and managed folder targets
+        run: 'cargo test --locked --manifest-path src-tauri/Cargo.toml --lib desktop_open::tests::'
+      - name: Verify CLI directory, space grants and read-only external client
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml -p inkstone-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib external_access::tests::
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --manifest-path src-tauri/Cargo.toml -p inkstone-cli --features isolated-fixture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python src-tauri/cli/tests/client.py src-tauri/target/debug/inkstone-cli.exe
       - name: Build the isolated per-user NSIS package
         run: npm run tauri -- build --debug --features desktop-e2e --config src-tauri/tauri.e2e.conf.json --bundles nsis
       - name: Install browser test client

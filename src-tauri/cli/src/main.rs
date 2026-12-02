@@ -72,3 +72,21 @@ fn main() -> ExitCode {
         }
     }
 }
+
+#[cfg(all(test, not(feature = "isolated-fixture")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cli_uses_the_production_desktop_data_directory() {
+        let desktop: Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let windows: Value =
+            serde_json::from_str(include_str!("../../tauri.windows.conf.json")).unwrap();
+        assert!(windows.get("identifier").is_none());
+        for config in [&desktop, &windows] {
+            assert!(config.pointer("/app/appDirectoriesOverride").is_none());
+        }
+        let id = desktop["identifier"].as_str().unwrap();
+        assert_eq!(data_dir().unwrap(), dirs::data_dir().unwrap().join(id));
+    }
+}

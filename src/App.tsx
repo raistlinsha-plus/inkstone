@@ -3581,7 +3581,7 @@ export default function App() {
                             }).catch(fail)
                           }
                         >
-                          {msg("在访达中显示空间")}
+                          {msg("打开空间文件夹")}
                         </button>
                         <button onClick={() => openKnowledgePanel("search")}>
                           {msg("搜索空间资料")}

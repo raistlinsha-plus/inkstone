@@ -1107,7 +1107,7 @@ export default function LibraryBrowser({
                   }
                 >
                   <FolderOpen size={14} />
-                  {msg("在访达中显示")}
+                  {msg("打开文件夹")}
                 </button>
               </>
             )}
