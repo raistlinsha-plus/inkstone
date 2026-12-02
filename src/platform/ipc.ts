@@ -150,6 +150,7 @@ export interface Commands {
   cancel_import: Command<undefined, void>;
   cancel_index: Command<undefined, void>;
   clear_index: Command<undefined, void>;
+  cancel_app_quit: Command<undefined, void>;
   quit_app: Command<undefined, void>;
 }
 export function invoke<K extends keyof Commands>(

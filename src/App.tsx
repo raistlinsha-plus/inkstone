@@ -1086,7 +1086,7 @@ export default function App() {
         closingRef.current = false;
         fail(e);
       } finally {
-        if (!closingRef.current) await invoke("cancel_app_quit", {}).catch(fail);
+        if (!closingRef.current) await invoke("cancel_app_quit").catch(fail);
       }
     };
     const exitListener = listen("request-quit", quit);
