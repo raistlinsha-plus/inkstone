@@ -115,6 +115,7 @@ async fn scoped_unindexed_short_file_answers_one_facet_without_sending_candidate
                 None,
                 None,
                 WebAccess::LocalOnly,
+                None,
             ),
         )
         .await
@@ -598,6 +599,7 @@ async fn indexed_space_and_general_project_keep_only_the_exact_supported_facet()
                 None,
                 None,
                 WebAccess::LocalOnly,
+                None,
             ),
         )
         .await
@@ -805,6 +807,7 @@ async fn explicit_unknown_is_quotable_while_an_absent_facet_is_named_without_cit
                 None,
                 None,
                 WebAccess::LocalOnly,
+                None,
             ),
         )
         .await
@@ -936,6 +939,7 @@ async fn previous_no_evidence_can_recover_a_user_named_subject_on_another_day() 
         None,
         None,
         WebAccess::LocalOnly,
+        None,
     )
     .await
     .unwrap();
@@ -969,6 +973,7 @@ async fn previous_no_evidence_can_recover_a_user_named_subject_on_another_day() 
         None,
         None,
         WebAccess::LocalOnly,
+        None,
     )
     .await
     .unwrap();
@@ -1096,6 +1101,7 @@ async fn all_unresolved_facets_can_reuse_authorized_search_context_without_claim
                         None,
                         None,
                         WebAccess::LocalOnly,
+                        None,
                     ),
                 )
                 .await
@@ -1333,4 +1339,77 @@ async fn image_reader_rechecks_consent_and_sends_only_the_confirmed_jpeg() {
     assert_eq!(content[0]["text"], "Shape?");
     assert_eq!(content[1]["image_url"]["url"], refreshed.url);
     assert!(!request.to_string().contains("_LOCAL"));
+}
+
+#[tokio::test]
+async fn notification_revision_uses_one_generation_and_keeps_the_current_brief() {
+    let temp = tempfile::tempdir().unwrap();
+    let (state, listener) = setup(temp.path(), false);
+    let mut conversation = assistant::create(
+        temp.path(),
+        assistant::GENERAL_OWNER,
+        None,
+        "写通知".into(),
+        None,
+    )
+    .unwrap();
+    let mut parent = None;
+    let initial = "起草例会通知，限 150 字。会议定于周五九点。";
+    let revision = "改给客户，语气放软。";
+    for (question, reply) in [
+        (initial, "各位同事，周五九点例会。"),
+        (revision, "诚邀您周五九点参会。"),
+    ] {
+        let request = uuid::Uuid::new_v4().to_string();
+        let turn = assistant::begin_with_sources(
+            temp.path(),
+            assistant::GENERAL_OWNER,
+            &conversation.id,
+            conversation.revision,
+            question,
+            parent.as_deref(),
+            None,
+            &request,
+            "keyword",
+            None,
+            Some(WebAccess::Auto),
+        )
+        .unwrap();
+        let server = serve(listener.try_clone().unwrap(), 200, reply, || {});
+        let trace = crate::eval_trace::Trace::new(1, 8);
+        let answer = crate::eval_trace::TRACE
+            .scope(
+                trace.clone(),
+                assistant_runtime::general(
+                    None,
+                    &state,
+                    &turn,
+                    &request,
+                    "keyword",
+                    &Default::default(),
+                ),
+            )
+            .await
+            .unwrap();
+        let body = server.join().unwrap();
+        assert_eq!(trace.snapshot()["httpAttempts"], 1);
+        assert_eq!(answer.retrieval_mode, "direct");
+        if question == revision {
+            let messages = body["messages"].as_array().unwrap();
+            let roles: Vec<_> = messages.iter().map(|m| m["role"].as_str().unwrap()).collect();
+            assert_eq!(roles, ["system", "user", "assistant", "user"]);
+            assert_eq!(messages[1]["content"], initial);
+            assert_eq!(messages[2]["content"], "各位同事，周五九点例会。");
+            assert!(messages[3]["content"].as_str().unwrap().contains(revision));
+        }
+        conversation = assistant::finish(
+            temp.path(),
+            assistant::GENERAL_OWNER,
+            &turn,
+            Ok(&answer),
+            false,
+        )
+        .unwrap();
+        parent = Some(turn.turn_id);
+    }
 }

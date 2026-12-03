@@ -971,3 +971,120 @@ fn language_preferences_are_allowlisted_and_missing_or_skipped_preferences_leave
     );
     snapshot::validate_snapshot(&path.join("assistant.sqlite3")).unwrap();
 }
+
+#[test]
+fn a_revision_keeps_the_original_brief_after_removing_a_weekly_report() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let doc = library::create_document(data, "inbox", "周报.md", "周报独有事实").unwrap();
+    let mut convo = make(data, GENERAL_OWNER);
+    let mut plain = response("面向同事的第一稿");
+    plain.retrieval_mode = "direct".into();
+    let first = begin(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        "写给同事，限 150 字",
+        None,
+        None,
+        "a",
+    )
+    .unwrap();
+    convo = finish(data, GENERAL_OWNER, &first, Ok(&plain), false).unwrap();
+    let selection = Selection {
+        project_id: Some("inbox".into()),
+        document_ids: vec![doc.id],
+        ..Default::default()
+    };
+    let scoped = begin_with_sources(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        "参考周报的私有项目名",
+        Some(&first.turn_id),
+        None,
+        "b",
+        "keyword",
+        Some(selection),
+        Some(WebAccess::LocalOnly),
+    )
+    .unwrap();
+    assert_eq!(scoped.drafting_requests, ["写给同事，限 150 字"]);
+    assert_eq!(scoped.previous_answer.as_deref(), Some("面向同事的第一稿"));
+    let mut grounded = response("客户预算属于受限资料");
+    grounded.retrieval_mode = "selected".into();
+    convo = finish(data, GENERAL_OWNER, &scoped, Ok(&grounded), false).unwrap();
+    let last = begin_with_sources(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        "改给客户，语气放软",
+        Some(&scoped.turn_id),
+        None,
+        "c",
+        "keyword",
+        Some(Selection::default()),
+        Some(WebAccess::LocalOnly),
+    )
+    .unwrap();
+    assert_eq!(last.drafting_requests, ["写给同事，限 150 字"]);
+    assert!(last.previous_answer.is_none());
+    assert!(last.previous_questions.is_empty());
+    convo = finish(data, GENERAL_OWNER, &last, Ok(&plain), false).unwrap();
+    let sibling = begin(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        "另起一稿",
+        None,
+        None,
+        "d",
+    )
+    .unwrap();
+    assert!(sibling.drafting_requests.is_empty());
+}
+
+#[test]
+fn long_rewrites_retain_the_tail_of_the_draft_and_respect_the_model_budget() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let convo = make(data, GENERAL_OWNER);
+    let original = format!("翻译这篇草稿：{}给客户，限 150 字", "示例".repeat(2600));
+    let first = begin(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        &original,
+        None,
+        None,
+        "long",
+    )
+    .unwrap();
+    let draft = format!("尊敬的客户{}落款日期十二月三日", "正文\\\"".repeat(1500));
+    let mut answer = response(&draft);
+    answer.retrieval_mode = "direct".into();
+    let convo = finish(data, GENERAL_OWNER, &first, Ok(&answer), false).unwrap();
+    let next = begin(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        "改一下措辞",
+        Some(&first.turn_id),
+        None,
+        "shorten",
+    )
+    .unwrap();
+    let prompt = brief::prompt(
+        &next.drafting_requests,
+        next.previous_answer.as_deref(),
+        1400,
+    );
+    assert!(prompt.contains("尊敬的客户") && prompt.contains("落款日期十二月三日"));
+    assert!(prompt.contains("给客户，限 150 字") && prompt.chars().count() <= 1400);
+}

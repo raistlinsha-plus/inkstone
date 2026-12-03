@@ -12,6 +12,7 @@ import { layout, empty, FolderTree } from "./library/Organization";
 
 import { Image as Photo, Network, Layers, Folder } from "lucide-react";
 import ModalDialog from "./ModalDialog";
+import SpaceNameDialog from "./library/SpaceNameDialog";
 import { translate as t, msg, documentCount } from "./i18n";
 import {
   dismissDetailsOnOutside,
@@ -55,7 +56,7 @@ import {
 } from "lucide-react";
 import SourceReviewDialog from "./SourceReviewDialog";
 import RelinkDialog from "./RelinkDialog";
-import type { LibraryView, LibraryDocument, ImportTask } from "./library";
+import type { LibraryView, LibraryDocument, LibraryProject, ImportTask } from "./library";
 interface Props {
   view: LibraryView;
   projectId: string;
@@ -116,8 +117,6 @@ export default function LibraryBrowser({
 }: Props) {
   const [query, setQuery] = useState(""),
     [tab, setTab] = useState<LibraryTab>("all"),
-    [projectName, setProjectName] = useState(""),
-    [adding, setAdding] = useState(false),
     [menu, setMenu] = useState(""),
     [rename, setRename] = useState<LibraryDocument | null>(null),
     [title, setTitle] = useState("");
@@ -125,9 +124,8 @@ export default function LibraryBrowser({
     document: LibraryDocument;
     tab: "source" | "history";
   } | null>(null);
-  const [renamingSpace, setRenamingSpace] = useState(false);
-  const [spaceSaving, setSpaceSaving] = useState(false);
-  const spaceFlight = useRef(false);
+  const [naming, setNaming] = useState<"new" | LibraryProject | null>(null);
+  const spaceSelector = useRef<HTMLSelectElement>(null);
   const {
     preferences,
     update: updateView,
@@ -769,10 +767,9 @@ export default function LibraryBrowser({
           e.stopPropagation();
           menuTrigger.current?.focus({ preventScroll: true });
           setMenu("");
-        } else if (e.key === "Escape" && (rename || adding)) {
+        } else if (e.key === "Escape" && rename) {
           e.stopPropagation();
           setRename(null);
-          setAdding(false);
           menuTrigger.current?.focus();
         }
       }}
@@ -1049,6 +1046,7 @@ export default function LibraryBrowser({
         {compact && (
           <div className="library-project">
             <select
+              ref={spaceSelector}
               aria-label={compact ? msg("当前空间") : msg("文档空间")}
               disabled={busy}
               value={projectId}
@@ -1069,11 +1067,7 @@ export default function LibraryBrowser({
               title={msg("新建空间")}
               aria-label={msg("新建空间")}
               disabled={busy}
-              onClick={() => {
-                setRenamingSpace(false);
-                setProjectName("");
-                setAdding(!adding);
-              }}
+              onClick={() => setNaming("new")}
             >
               <FolderPlus size={16} />
             </button>
@@ -1081,12 +1075,8 @@ export default function LibraryBrowser({
               className="icon-button"
               title={msg("重命名空间")}
               aria-label={msg("重命名空间")}
-              disabled={busy}
-              onClick={() => {
-                setRenamingSpace(true);
-                setProjectName(project?.title ?? "");
-                setAdding(true);
-              }}
+              disabled={busy || !project}
+              onClick={() => project && setNaming(project)}
             >
               <Pencil size={16} />
             </button>
@@ -1113,65 +1103,21 @@ export default function LibraryBrowser({
             )}
           </div>
         )}
-        {adding && (
-          <form
-            className="library-inline-form"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (spaceFlight.current) return;
-              spaceFlight.current = true;
-              setSpaceSaving(true);
-              let committed = false;
-              try {
-                if (!(await onBeforeAction())) return;
-                onMutationBusy?.(true);
-                const p = await invoke<{ id: string }>(
-                  renamingSpace
-                    ? "library_rename_project"
-                    : "library_create_project",
-                  {
-                    ...(renamingSpace ? { id: projectId } : {}),
-                    title: projectName,
-                  },
-                );
-                committed = true;
-                setAdding(false);
-                setProjectName("");
-                await onRefresh();
-                onMutationBusy?.(false);
-                if (renamingSpace) onSpaceRename?.(p.id, projectName.trim());
-                else onProject(p.id, true);
-              } catch (e) {
-                onError(
-                  committed
-                    ? `空间已保存，列表刷新失败，请刷新后查看：${String(e)}`
-                    : e,
-                );
-              } finally {
-                spaceFlight.current = false;
-                setSpaceSaving(false);
-                onMutationBusy?.(false);
-              }
+        {naming && (
+          <SpaceNameDialog
+            projects={view.projects}
+            project={naming === "new" ? undefined : naming}
+            returnFocus={spaceSelector.current ?? undefined}
+            onClose={() => setNaming(null)}
+            onBeforeAction={onBeforeAction}
+            onMutationBusy={onMutationBusy}
+            onRefresh={onRefresh}
+            onSaved={(id, title) => {
+              setNaming(null);
+              if (naming !== "new") onSpaceRename?.(id, title);
+              else onProject(id, true);
             }}
-          >
-            <input
-              autoFocus
-              aria-label={msg("空间名称")}
-              placeholder={msg("空间名称")}
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={spaceSaving}
-              onClick={() => setAdding(false)}
-            >
-              {msg("取消")}
-            </button>
-            <button type="submit" disabled={spaceSaving || busy}>
-              {renamingSpace ? msg("保存名称") : msg("创建")}
-            </button>
-          </form>
+          />
         )}
         {compact && (
           <div className="library-shortcuts">

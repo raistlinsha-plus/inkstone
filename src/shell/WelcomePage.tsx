@@ -94,11 +94,12 @@ export default function WelcomePage({
   onIndex: () => void;
   guide: ReactNode;
 }) {
+  const windows = /^Win/.test(navigator.platform);
   return (
     <div className="welcome-page">
       <div className="welcome-top">
         <span className="eyebrow">{msg("INKSTONE · 本地工作台")}</span>
-        <span className="version-pill">v{appVersion} · macOS</span>
+        <span className="version-pill">v{appVersion} · {windows ? "Windows" : "macOS"}</span>
       </div>
       <div className="welcome-heading">
         <div className="ink-mark">
@@ -116,7 +117,7 @@ export default function WelcomePage({
         <button className="button" disabled={disabled} onClick={onOpen}>
           <FolderOpen size={16} />
           {workspace ? msg("打开本地目录") : msg("选择本地目录")}
-          <span className="shortcut">⌘O</span>
+          <span className="shortcut">{windows ? "Ctrl+O" : "⌘O"}</span>
         </button>
         {workspace && (
           <button className="button" disabled={disabled} onClick={onNew}>

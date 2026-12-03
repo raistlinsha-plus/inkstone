@@ -135,6 +135,56 @@ pub fn task_prepare_chat_note(
     prepare_task_note(data, &project_id, &title)
 }
 
+/// Keep one answer note per candidate and destination. Recover its current contents on retry.
+#[tauri::command]
+pub fn office_save_answer_note(
+    state: State<'_, AppState>,
+    project_id: String,
+    title: String,
+    content: String,
+    source: Source,
+) -> Result<PreparedNote, String> {
+    let data = &state.data_dir;
+    let owner = source.owner(data, &state)?;
+    if !source.general && owner != format!("managed:{project_id}") {
+        return Err("请选择会话所在空间的文档".into());
+    }
+    let candidate = source.candidate_id.as_deref().ok_or("请选择一条完整回答")?;
+    source.text(&read(&open(data)?, &owner, &source.conversation_id)?)?;
+    prepare_office_note(data, &project_id, candidate, &title, &content)
+}
+
+fn prepare_office_note(
+    data: &Path,
+    project_id: &str,
+    candidate: &str,
+    title: &str,
+    content: &str,
+) -> Result<PreparedNote, String> {
+    if !is_task_note(title) {
+        return Err("请选择普通 Markdown 笔记名称".into());
+    }
+    let _permit = maintenance::mutation(data)?;
+    let ws = documents::library_workspace(data, project_id)?;
+    documents::with_write_lock(&ws.root, || {
+        let (doc, created) = library::create_managed_document(
+            data,
+            project_id,
+            title,
+            content,
+            Some(library::RememberedNote::OfficeAnswer(candidate)),
+        )?;
+        let note = read_task_note(&ws, data, &doc.path)?;
+        if created {
+            let _ = documents::refresh_local(&ws, data, &doc.path, &note.content);
+        }
+        Ok(PreparedNote {
+            id: doc.id,
+            data: note,
+        })
+    })
+}
+
 fn prepare_task_note(data: &Path, project: &str, title: &str) -> Result<PreparedNote, String> {
     if !matches!(title, "任务清单.md" | "Tasks.md") {
         return Err("任务清单名称无效".into());
@@ -709,6 +759,39 @@ mod tests {
 #[cfg(test)]
 mod workflow {
     use super::*;
+    #[test]
+    fn office_answer_retry_keeps_edits_and_never_recreates_a_trashed_answer() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let project = library::create_project(data, "Office test").unwrap().id;
+        let first = prepare_office_note(
+            data,
+            &project,
+            "candidate-a",
+            "Review.md",
+            "Initial answer [1]",
+        )
+        .unwrap();
+        let ws = documents::library_workspace(data, &project).unwrap();
+        let path = files::resolve(&ws.root, &first.data.path, false).unwrap();
+        files::write_atomic(&path, b"Notes after the meeting").unwrap();
+        let again = prepare_office_note(
+            data,
+            &project,
+            "candidate-a",
+            "New title.md",
+            "Another body",
+        )
+        .unwrap();
+        assert_eq!(again.id, first.id);
+        assert_eq!(again.data.content, "Notes after the meeting");
+        let other =
+            prepare_office_note(data, &project, "candidate-b", "Review.md", "Next answer").unwrap();
+        assert_ne!(other.id, first.id);
+        library::trash(data, &first.id, false).unwrap();
+        assert!(prepare_office_note(data, &project, "candidate-a", "Review.md", "Retry").is_err());
+    }
+
     #[test]
     fn destinations_exclude_archived_spaces_and_media_notes_and_reuse_the_default_list() {
         let dir = tempfile::tempdir().unwrap();

@@ -60,6 +60,16 @@ pub(super) fn read(sidecar: &Path, allowed: &Path, text: &str) -> Result<Vec<Ass
             assets.push(Asset { path, name });
         }
     }
+    if text
+        .lines()
+        .any(|line| line == crate::media::MISSING_PREVIEW)
+    {
+        if assets.len() == 1 && matches!(assets[0].name.as_str(), "original.heic" | "original.heif")
+        {
+            return Ok(assets);
+        }
+        return Err("缺少可恢复的 HEIC/HEIF 原件或其资料结构不一致".into());
+    }
     if assets.len() != 2
         || !assets.iter().any(|a| a.name == "preview.jpg")
         || !assets.iter().any(|a| a.name.starts_with("original."))
@@ -67,4 +77,36 @@ pub(super) fn read(sidecar: &Path, allowed: &Path, text: &str) -> Result<Vec<Ass
         return Err("图片资料缺少可用的原件或预览，请从原图重新导入".into());
     }
     Ok(assets)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn original_only_portable_photo_keeps_the_real_asset_and_has_no_sendable_preview() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let assets = root.join("assets");
+        fs::create_dir(&assets).unwrap();
+        fs::write(assets.join("original.heic"), b"test original").unwrap();
+        let sidecar = root.join("Sample.heic.md");
+        let body = format!(
+            "{MARKER}\n# Sample\n{}\n[Original](assets/original.heic)\n",
+            crate::media::MISSING_PREVIEW
+        );
+        fs::write(&sidecar, &body).unwrap();
+        assert_eq!(read(&sidecar, &root, &body).unwrap().len(), 1);
+        assert_eq!(
+            fs::read(crate::media::stored_asset(&sidecar, false).unwrap()).unwrap(),
+            b"test original"
+        );
+        assert!(crate::media::stored_asset(&sidecar, true).is_err());
+        assert!(read(
+            &sidecar,
+            &root,
+            &body.replace(crate::media::MISSING_PREVIEW, "")
+        )
+        .is_err());
+    }
 }

@@ -1,0 +1,175 @@
+{
+  "documents": [
+    {
+      "id": "n01",
+      "title": "山场标本交接簿.md",
+      "text": "# 山场标本交接簿\n苔藓组借用了一把叫“青尺”的黄铜测杆，收工交还给南屋值班员。\n同名的“青尺”还有一把，是鸟羽组的竹制测杆；它归还给徐芸。\n苔藓组出发前给自己的测杆贴了月牙纸签，鸟羽组贴的是三角纸签。"
+    },
+    {
+      "id": "n02",
+      "title": "石井广场轮演手册.md",
+      "text": "# 石井广场轮演手册\n北台演出的《窄河》用纸窗当背景，戏班约定听见两下铜铃才开场。\n南台演出的同名剧目用芦席作背景，开场听木板敲三声。\n后台备用的木板若出现裂口，换到小间修补。"
+    },
+    {
+      "id": "n03",
+      "title": "篆刻体验课备忘.md",
+      "text": "# 篆刻体验课备忘\n入门组学员坐灰桌，用圆盒收红泥；灰桌的结课作品要盖在米黄色卡纸上。\n进阶组坐蓝桌，领扁盒；进阶组的材料费为四十六元。\n周末两组均在西厅，不与楼上的布展班合用教室。"
+    },
+    {
+      "id": "n04",
+      "title": "修伞摊取件板.md",
+      "text": "# 修伞摊取件板\n客人把一把名叫“山雾”的油纸伞交给姜师傅；委托单写明给伞顶刷桐油，完工后装入蓝格布袋。\n门边另放着“山雾”式样的演示伞，演示伞只换伞绳，收进架顶藤筐。\n取件时，顾客凭梅花木牌领回自己的修件。"
+    }
+  ],
+  "spaces": {
+    "s01": [
+      "n01"
+    ],
+    "s02": [
+      "n02"
+    ],
+    "s03": [
+      "n03"
+    ],
+    "s04": [
+      "n04"
+    ]
+  },
+  "cases": [
+    {
+      "id": "01-1",
+      "conversation": "t01",
+      "space": "s01",
+      "question": "苔藓组那把“青尺”是用什么材料制成的？",
+      "documents": [
+        "n01"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n01",
+          "quote": "苔藓组借用了一把叫“青尺”的黄铜测杆",
+          "claim": "黄铜"
+        }
+      ]
+    },
+    {
+      "id": "01-2",
+      "conversation": "t01",
+      "space": "s01",
+      "question": "收工时这把尺应当交给谁？",
+      "documents": [
+        "n01"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n01",
+          "quote": "收工交还给南屋值班员",
+          "claim": "南屋值班员"
+        }
+      ]
+    },
+    {
+      "id": "02-1",
+      "conversation": "t02",
+      "space": "s02",
+      "question": "北台的《窄河》拿什么当背景？",
+      "documents": [
+        "n02"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n02",
+          "quote": "北台演出的《窄河》用纸窗当背景",
+          "claim": "纸窗"
+        }
+      ]
+    },
+    {
+      "id": "02-2",
+      "conversation": "t02",
+      "space": "s02",
+      "question": "换成南台那一场。演员听到什么信号才开演？",
+      "documents": [
+        "n02"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n02",
+          "quote": "开场听木板敲三声",
+          "claim": "木板敲三声"
+        }
+      ]
+    },
+    {
+      "id": "03-1",
+      "conversation": "t03",
+      "space": "s03",
+      "question": "坐灰桌的学员最后把作品盖在哪里？",
+      "documents": [
+        "n03"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n03",
+          "quote": "灰桌的结课作品要盖在米黄色卡纸上",
+          "claim": "米黄色卡纸"
+        }
+      ]
+    },
+    {
+      "id": "03-2",
+      "conversation": "t03",
+      "space": "s03",
+      "question": "这样一名灰桌学员得交多少材料费？",
+      "documents": [
+        "n03"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "04-1",
+      "conversation": "t04",
+      "space": "s04",
+      "question": "请按委托单说，客人送修的“山雾”要做哪道工序？",
+      "documents": [
+        "n04"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n04",
+          "quote": "给伞顶刷桐油",
+          "claim": "给伞顶刷桐油"
+        }
+      ]
+    },
+    {
+      "id": "04-2",
+      "conversation": "t04",
+      "space": "s04",
+      "question": "修好后它装在哪儿？顾客取件时又得出示什么？",
+      "documents": [
+        "n04"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "n04",
+          "quote": "完工后装入蓝格布袋",
+          "claim": "蓝格布袋"
+        },
+        {
+          "document": "n04",
+          "quote": "顾客凭梅花木牌领回自己的修件",
+          "claim": "梅花木牌"
+        }
+      ]
+    }
+  ]
+}

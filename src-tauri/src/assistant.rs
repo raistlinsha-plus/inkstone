@@ -19,12 +19,15 @@ pub(crate) const SCHEMA: i64 = 5;
 pub const GENERAL_OWNER: &str = "general";
 #[path = "assistant_attachments.rs"]
 pub mod attachments;
+#[path = "assistant_brief.rs"]
+pub(crate) mod brief;
 #[path = "assistant_memory.rs"]
 pub mod memory;
 #[path = "assistant_tasks.rs"]
 pub mod tasks;
 const MAX_TURNS: i64 = 200;
 const MAX_CANDIDATES: i64 = 12;
+
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Candidate {
@@ -141,6 +144,7 @@ pub struct Started {
     pub sources: Option<Selection>,
     pub web_access: WebAccess,
     pub previous_answer: Option<String>,
+    pub drafting_requests: Vec<String>,
     pub previous_questions: Vec<String>,
     pub previous_local_sources: Vec<ExternalSource>,
 }
@@ -805,6 +809,7 @@ pub fn begin_with_sources(
     let history;
     let mut sources = None;
     let mut previous_answer = None;
+    let mut drafting_requests = Vec::new();
     let mut previous_local_sources = Vec::new();
     if workspace == GENERAL_OWNER {
         let selection = if regenerate.is_some() {
@@ -840,8 +845,9 @@ pub fn begin_with_sources(
             )
             .map_err(err)?;
         }
+        (drafting_requests, previous_answer) = brief::load(&tx, id, parent.as_deref())?;
         history = prior_questions(&tx, id, parent.as_deref(), Some(&selection))?;
-        if let Some(parent) = parent.as_ref().filter(|_| !history.is_empty()) {
+        if let Some(parent) = parent.as_ref().filter(|_| !selection.is_empty() && !history.is_empty()) {
             let response = tx.query_row(
                 "SELECT c.response FROM turns t JOIN candidates c ON c.id=t.selected_candidate_id
                    WHERE t.id=? AND c.status='complete'",
@@ -850,20 +856,15 @@ pub fn begin_with_sources(
             ).optional().map_err(err)?.flatten()
                 .and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
             if let Some(response) = response {
-                previous_answer = response["text"]
-                    .as_str()
-                    .map(|v| v.chars().take(1200).collect());
-                if !selection.is_empty() {
-                    previous_local_sources = response["externalSources"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|source| {
-                            serde_json::from_value::<ExternalSource>(source.clone()).ok()
-                        })
-                        .filter(|source| source.kind == "document" || source.kind == "attachment")
-                        .collect();
-                }
+                previous_local_sources = response["externalSources"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|source| {
+                        serde_json::from_value::<ExternalSource>(source.clone()).ok()
+                    })
+                    .filter(|source| source.kind == "document" || source.kind == "attachment")
+                    .collect();
             }
         }
         sources = Some(selection);
@@ -920,6 +921,7 @@ pub fn begin_with_sources(
         sources,
         web_access,
         previous_answer,
+        drafting_requests,
         previous_questions: history,
         previous_local_sources,
     })

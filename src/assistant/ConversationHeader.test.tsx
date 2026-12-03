@@ -142,11 +142,9 @@ test("document questions share one header while named and archived threads keep 
   expect(screen.getByRole("button", { name: "会话历史" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "新建会话" })).toBeTruthy();
   const more = screen.getByLabelText("更多会话操作");
-  fireEvent.click(more);
   fireEvent.click(screen.getByRole("button", { name: "展开问答" }));
   expect(onExpand).toHaveBeenCalledOnce();
   expect(more.closest("details")?.open).toBe(false);
-  expect(document.activeElement).toBe(more);
   rerender(
     <ConversationHeader
       {...common}

@@ -11,7 +11,7 @@ fn normalized(s: &str) -> String {
         .replace("礼拜", "周")
 }
 
-fn grams(text: &str, min: usize, max: usize) -> BTreeSet<String> {
+pub(super) fn grams(text: &str, min: usize, max: usize) -> BTreeSet<String> {
     let mut spans = BTreeSet::new();
     for token in text.split(|c: char| !c.is_alphanumeric()) {
         let chars = token.chars().collect::<Vec<_>>();
@@ -39,17 +39,9 @@ fn eligible(line: &str) -> bool {
         && !line.starts_with(['#', '|', '>', '<', '`', '~'])
         && !line.contains(['？', '?'])
         && !binding::speculative(line)
-        && ![
-            "已退回",
-            "已被退回",
-            "未通过",
-            "未获批准",
-            "未作决定",
-            "试制稿",
-            "意见稿",
-        ]
-        .iter()
-        .any(|s| line.contains(s))
+        && !["已退回", "已被退回", "未通过", "未获批准", "未作决定"]
+            .iter()
+            .any(|s| line.contains(s))
 }
 
 fn lines(hit: &SearchResult) -> Vec<(usize, &str)> {
@@ -368,16 +360,160 @@ fn shared_context<'a>(question: &'a str, topic: &str) -> Option<&'a str> {
     Some(condition)
 }
 
-pub(crate) fn originals(
+/// Requests of the form “请把 X 在 Y 的 A 和 B 告诉我” identify the
+/// subject and the shared condition explicitly even without a question mark.
+/// Match each field against its own original line within that exact scope.
+fn coordinated_fields(
     question: &str,
     hit: &SearchResult,
-    known: Option<&str>,
+    rows: &[(usize, &str)],
 ) -> Option<Vec<SearchResult>> {
-    // This reader works with literal prose, not conditional requests, comparisons
-    // across entities, tabular data or user-supplied exclusion rules.
-    if question.chars().count() > 220
-        || hit.text.chars().count() > 4000
-        || [
+    let request = question.trim_end_matches(['。', '？', '?', '.']);
+    let request = ["请把", "请列出", "请告诉我", "请说明", "列出"]
+        .into_iter()
+        .find_map(|prefix| request.strip_prefix(prefix))?;
+    let (subject, body) = request.split_once('在')?;
+    let (condition, fields) = body.split_once('的')?;
+    let fields = fields.strip_suffix("告诉我").unwrap_or(fields);
+    let (first, second) = fields.split_once(['和', '与', '及'])?;
+    if ![subject, condition, first, second]
+        .iter()
+        .all(|s| (2..=18).contains(&s.chars().count()) && s.chars().all(char::is_alphanumeric))
+        || second.contains(['和', '与', '及'])
+    {
+        return None;
+    }
+    let weather = |text: &str| {
+        normalized(text)
+            .replace("遇雨", "雨天")
+            .replace("下雨天", "雨天")
+    };
+    let condition = weather(condition);
+    let field_terms: BTreeSet<_> = [first, second]
+        .into_iter()
+        .flat_map(|field| grams(field, 2, 6))
+        .collect();
+    let scope_phrases: Vec<_> = ["", "在", "于", "的"]
+        .iter()
+        .map(|join| format!("{subject}{join}{condition}"))
+        .chain(
+            ["", "的", "时的"]
+                .iter()
+                .map(|join| format!("{condition}{join}{subject}")),
+        )
+        .collect();
+    let mut chosen = Vec::new();
+    for &(line, original) in rows {
+        let text = weather(original);
+        let sentence = text.trim_end_matches(['。', '！', '!', '.']);
+        if sentence.contains(['。', '！', '!', '.', '；', ';']) || !bounded_topic(sentence, subject)
+        {
+            continue;
+        }
+        // A different clause may name an unrelated condition on the same line.
+        // Require a literal connection between the condition and its subject.
+        if scope_phrases.iter().any(|scope| sentence.contains(scope))
+            && field_terms.iter().any(|word| sentence.contains(word))
+        {
+            chosen.push(excerpt(hit, line, original, "related-original"));
+        }
+    }
+    (chosen.len() <= 4).then_some(chosen)
+}
+
+/// A title in book brackets or the object of an explicit switch is unambiguous.
+/// For location requests, recover only original lines with a matching placement
+/// verb immediately after the named object or the item being placed.
+fn named_location(
+    question: &str,
+    hit: &SearchResult,
+    rows: &[(usize, &str)],
+) -> Option<Vec<SearchResult>> {
+    let q = question.trim().trim_end_matches(['？', '?', '。']);
+    let (subject, detail, title) = if let Some(rest) = q.strip_prefix('《') {
+        let (title, detail) = rest.split_once('》')?;
+        if detail.contains(['《', '》']) {
+            return None;
+        }
+        (&q[..title.len() + "《》".len()], detail, true)
+    } else {
+        let rest = ["换到", "改问", "我改问", "换成", "改看"]
+            .iter()
+            .find_map(|p| q.strip_prefix(p))?;
+        let (topic, detail) = rest.split_once(['？', '?', '，', ','])?;
+        let topic = topic.trim_end_matches('呢');
+        if !topic.chars().all(char::is_alphanumeric) {
+            return None;
+        }
+        (topic, detail, false)
+    };
+    if !(2..=24).contains(&subject.chars().count())
+        || !["在哪", "放哪", "摆哪", "存哪", "挂哪", "位于何处"]
+            .iter()
+            .any(|p| detail.contains(p))
+        || detail.contains(['，', ',', '；', ';', '？', '?', '和', '与', '、'])
+    {
+        return None;
+    }
+    let item_end = detail.find(['该', '应', '要', '放', '摆', '挂', '存', '在'])?;
+    let item = detail[..item_end].trim_start_matches('的');
+    if !title
+        && (!(1..=12).contains(&item.chars().count()) || !item.chars().all(char::is_alphanumeric))
+    {
+        return None;
+    }
+    let locates = |tail: &str| {
+        [
+            "保存在",
+            "存放在",
+            "寄存在",
+            "收纳在",
+            "放在",
+            "摆在",
+            "挂在",
+            "置于",
+            "位于",
+            "靠",
+            "固定在",
+        ]
+        .iter()
+        .any(|p| tail.starts_with(p))
+    };
+    let conditions = semantic::Request::new(q, q);
+    let mut found = Vec::new();
+    for &(i, row) in rows {
+        let Some((_, after)) = row.split_once(subject) else {
+            continue;
+        };
+        if !bounded_topic(row, subject)
+            || !conditions.compatible_original_conditions(row, &hit.heading)
+        {
+            continue;
+        }
+        if after
+            .trim_end_matches(['。', '.'])
+            .contains(['。', '.', '；', ';'])
+            || after.contains(['《', '》'])
+        {
+            continue;
+        }
+        let relation = if title {
+            locates(after) || after.strip_prefix(item).is_some_and(locates)
+        } else {
+            after
+                .match_indices(item)
+                .any(|(at, noun)| locates(&after[at + noun.len()..]))
+        };
+        if relation {
+            found.push(excerpt(hit, i, row, "related-original"));
+        }
+    }
+    (!found.is_empty() && found.len() <= 3).then_some(found)
+}
+
+fn literal_request(question: &str) -> bool {
+    question.chars().count() <= 220
+        && ![
             "只看",
             "只根据",
             "排除",
@@ -392,10 +528,113 @@ pub(crate) fn originals(
         ]
         .iter()
         .any(|s| question.contains(s))
+}
+
+/// A short selected original can still contain useful reading material when
+/// none of its lines proves the requested value. Select verbatim rows using
+/// independent words from the question and a term distinguishing that row
+/// from its neighbours. The caller labels these as related, not as claims.
+pub(crate) fn short_related(question: &str, hit: &SearchResult) -> Vec<SearchResult> {
+    // workspace_candidates sets id=0 for its hash-checked whole-file read.
+    if hit.id != 0
+        || hit.start_line != 1
+        || hit.match_kind != "scoped-original"
+        || hit.text.chars().count() > 2800
+        || !literal_request(question)
     {
+        return vec![];
+    }
+    let rows = lines(hit);
+    let mut words = crate::db::query_terms(question);
+    let mut quoted = Vec::new();
+    for (left, right) in [('《', '》'), ('“', '”'), ('「', '」')] {
+        if let Some((_, tail)) = question.split_once(left) {
+            let Some((name, remainder)) = tail.split_once(right) else {
+                return vec![];
+            };
+            if remainder.contains(left) {
+                return vec![];
+            }
+            if (2..=30).contains(&name.chars().count()) {
+                quoted.push(name);
+            }
+        }
+    }
+    words.extend(quoted.iter().map(|name| name.to_string()));
+    words.retain(|s| s.chars().count() >= 2 && s.chars().all(char::is_alphanumeric));
+    words.sort_by_key(|s| std::cmp::Reverse(s.chars().count()));
+    words.dedup();
+    let unique: BTreeSet<_> = words
+        .iter()
+        .filter(|word| {
+            rows.iter()
+                .filter(|(_, text)| text.contains(word.as_str()))
+                .take(2)
+                .count()
+                == 1
+        })
+        .collect();
+    let conditions = semantic::Request::new(question, question);
+    let mut ranked = Vec::new();
+    for &(i, raw) in &rows {
+        if quoted.iter().any(|name| !bounded_topic(raw, name))
+            || !conditions.compatible_original_conditions(raw, &hit.heading)
+        {
+            continue;
+        }
+        let mut rest = raw.to_lowercase();
+        let mut matches = 0;
+        let mut distinguishing = false;
+        for word in &words {
+            if bounded_topic(&rest, word) {
+                rest = rest.replace(word, " ");
+                matches += 1;
+                distinguishing |= unique.contains(word);
+            }
+        }
+        if matches >= 2 {
+            ranked.push((i, raw, distinguishing));
+        }
+    }
+    let mut selected = Vec::new();
+    for &(i, raw, distinct) in &ranked {
+        // Attach an adjacent, otherwise non-distinctive row only if both
+        // originals start with the same explicit name in this question.
+        if distinct
+            || ranked.iter().any(|&(n, anchor, seed)| {
+                seed && i.abs_diff(n) == 1
+                    && words.iter().any(|w| {
+                        w.chars().count() >= 3 && raw.starts_with(w) && anchor.starts_with(w)
+                    })
+            })
+        {
+            selected.push(excerpt(hit, i, raw, "related-original"));
+        }
+    }
+    if selected.len() > 4 {
+        vec![]
+    } else {
+        selected
+    }
+}
+
+pub(crate) fn originals(
+    question: &str,
+    hit: &SearchResult,
+    known: Option<&str>,
+) -> Option<Vec<SearchResult>> {
+    if !literal_request(question) || hit.text.chars().count() > 4000 {
         return None;
     }
     let rows = lines(hit);
+    if known.is_none() {
+        if let Some(excerpts) = named_location(question, hit, &rows) {
+            return Some(excerpts);
+        }
+    }
+    if let Some(excerpts) = coordinated_fields(question, hit, &rows) {
+        return Some(excerpts);
+    }
     let named: Vec<_> = rows
         .iter()
         .filter_map(|&(i, line)| lookup_subject(question, line, &hit.text).map(|s| (s, i, line)))
@@ -419,16 +658,43 @@ pub(crate) fn originals(
     let subject = if let Some(value) = known {
         value
     } else {
-        inferred = grams(&q, 3, 10)
+        let candidates: Vec<_> = grams(&q, 3, 10)
             .into_iter()
             .filter_map(|s| {
-                let freq = texts.iter().filter(|text| bounded_topic(text, &s)).count();
+                // Count literal mentions when identifying the longest name. An
+                // excluded derivative ("…抄件") still spells the complete name.
+                // Counting only eligible rows here rewards a shortened prefix
+                // that evades the derivative check. Admission below still
+                // requires the full bound name in an eligible original.
+                let freq = texts.iter().filter(|text| text.contains(&s)).count();
                 (freq >= 2).then(|| (freq, s.chars().count(), s))
             })
-            .max();
-        let Some((_, _, s)) = &inferred else {
-            return None;
-        };
+            .collect();
+        let (_, _, frequent) = candidates.iter().max()?;
+        // A frequent suffix can belong to several similar devices. Restore its
+        // left boundary when the question and originals repeat a longer name.
+        let before = q.split_once(frequent)?.0;
+        inferred = candidates
+            .iter()
+            .filter(|(_, _, s)| {
+                s == frequent
+                    || (!before.ends_with(['季', '班', '期', '月', '年']) && s.ends_with(frequent))
+            })
+            .max_by_key(|(_, length, _)| length)
+            .map(|(_, _, s)| s.clone())?;
+        let s = &inferred;
+        // A repeated condition can outnumber the explicitly named owner.
+        // Keep the original owner and its condition together in that case.
+        if let Some(frame) = super::scoped_clause::Frame::parse(question) {
+            if frame.inferred_condition(s)
+                && question
+                    .trim()
+                    .split_once(['在', '的'])
+                    .is_some_and(|(owner, _)| hit.text.contains(owner))
+            {
+                return Some(frame.related(hit));
+            }
+        }
         // A location shortened to a common suffix is ambiguous. Leave the
         // existing authorized document reader in charge of implicit references.
         if hit.title.as_ref().is_some_and(|title| {
@@ -451,10 +717,21 @@ pub(crate) fn originals(
         // An ordinal starts a condition even after a verb such as “预约首次办理”.
         prefix.find("首次").map_or(prefix, |at| &prefix[at..])
     });
+    // “给新装的设备校准时” carries two independent restrictions. Both
+    // apply to all requested fields, including who signed or reviewed them.
+    let modifier = q.split_once(subject).and_then(|(prefix, _)| {
+        let prefix = prefix.strip_suffix('的')?;
+        let value = prefix
+            .strip_prefix(['给', '对', '把', '将'])
+            .unwrap_or(prefix);
+        ((2..=10).contains(&value.chars().count()) && value.chars().all(char::is_alphanumeric))
+            .then_some(value)
+    });
     let conditions = semantic::Request::new(&q, &q);
     let mut picks = Vec::new();
     for ((i, raw), text) in rows.iter().zip(&texts) {
-        if context_key.is_some_and(|key| !text.contains(key))
+        if modifier.is_some_and(|value| !text.contains(value))
+            || context_key.is_some_and(|key| !text.contains(key))
             || !(bounded_topic(text, subject) || (inherited && heading_owns_line(hit, *i, subject)))
             || !conditions.compatible_original_conditions(text, &hit.heading)
         {

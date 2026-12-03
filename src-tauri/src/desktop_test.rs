@@ -6,9 +6,25 @@ pub fn paths(
     data: PathBuf,
     config: PathBuf,
 ) -> Result<(PathBuf, PathBuf), String> {
+    let parent = std::env::var_os("INKSTONE_E2E_PARENT");
+    paths_in(identifier, data, config, parent.as_deref().map(Path::new))
+}
+
+fn paths_in(
+    identifier: &str,
+    data: PathBuf,
+    config: PathBuf,
+    parent: Option<&Path>,
+) -> Result<(PathBuf, PathBuf), String> {
     if identifier != IDENTIFIER {
         return Err("测试feature必须使用隔离identifier，拒绝启动生产身份".into());
     }
+    let (data, config) = if let Some(parent) = parent {
+        let isolated = temporary_data(parent)?;
+        (isolated.clone(), isolated)
+    } else {
+        (data, config)
+    };
     for path in [&data, &config] {
         if path.file_name().and_then(|x| x.to_str()) != Some(IDENTIFIER) {
             return Err("测试数据目录不匹配隔离身份".into());
@@ -29,6 +45,19 @@ pub fn paths(
     }
     Ok((data, config))
 }
+// Optional per-run data for the E2E build. Require an existing directory below
+// the OS temp root; the application's own identifier is always the last component.
+fn temporary_data(parent: &Path) -> Result<PathBuf, String> {
+    let root = std::env::temp_dir()
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let parent = parent.canonicalize().map_err(|e| e.to_string())?;
+    if !parent.is_dir() || parent == root || !parent.starts_with(root) {
+        return Err("隔离测试必须使用临时目录内的专用子目录".into());
+    }
+    Ok(parent.join(IDENTIFIER))
+}
+
 pub fn workspace(data: &Path, root: &Path) -> Result<(), String> {
     if !root
         .canonicalize()
@@ -60,9 +89,9 @@ mod tests {
     fn rejects_production_identifier_and_symlink_alias() {
         let tmp = tempfile::tempdir().unwrap();
         let p = tmp.path().join(IDENTIFIER);
-        assert!(paths("local.inkstone.desktop", p.clone(), p.clone()).is_err());
-        assert!(paths(IDENTIFIER, tmp.path().into(), p.clone()).is_err());
-        let (a, b) = paths(IDENTIFIER, p.clone(), p.clone()).unwrap();
+        assert!(paths_in("local.inkstone.desktop", p.clone(), p.clone(), None).is_err());
+        assert!(paths_in(IDENTIFIER, tmp.path().into(), p.clone(), None).is_err());
+        let (a, b) = paths_in(IDENTIFIER, p.clone(), p.clone(), None).unwrap();
         assert_eq!(a, b);
         let outside = tempfile::tempdir().unwrap();
         assert!(workspace(&a, outside.path()).is_err());
@@ -70,8 +99,20 @@ mod tests {
         {
             let alias = outside.path().join(IDENTIFIER);
             std::os::unix::fs::symlink(&a, &alias).unwrap();
-            assert!(paths(IDENTIFIER, alias.clone(), alias).is_err());
+            assert!(paths_in(IDENTIFIER, alias.clone(), alias, None).is_err());
         }
+    }
+    #[test]
+    fn temporary_test_parent_is_dedicated_and_cannot_be_the_temp_root() {
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(
+            temporary_data(t.path()).unwrap(),
+            t.path().canonicalize().unwrap().join(IDENTIFIER)
+        );
+        let paths = paths_in(IDENTIFIER, PathBuf::new(), PathBuf::new(), Some(t.path())).unwrap();
+        assert_eq!(paths.0, paths.1);
+        assert!(paths.0.is_dir());
+        assert!(temporary_data(&std::env::temp_dir()).is_err());
     }
     #[test]
     fn rejects_remote_dns_and_non_http_destinations() {

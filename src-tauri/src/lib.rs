@@ -1147,17 +1147,25 @@ async fn save_draft(
     documents::draft(&ws, &state.data_dir, &path, content, base_hash)
 }
 #[tauri::command]
-async fn discard_draft(state: State<'_, AppState>, path: String) -> Result<(), String> {
+async fn discard_draft(
+    state: State<'_, AppState>,
+    path: String,
+    workspace_root: Option<String>,
+    expected: Option<Draft>,
+) -> Result<(), String> {
     let ws = workspace(&state)?;
+    if workspace_root.is_some_and(|root| std::path::Path::new(&root) != ws.root) {
+        return Err("工作区已变化，保留原草稿。".into());
+    }
     let _permit = maintenance::mutation_scope(
         &state.data_dir,
         maintenance::is_managed_root(&state.data_dir, &ws.root),
     )?;
-    let p = files::draft_path(&state.data_dir, &ws, &path);
-    if p.exists() {
-        fs::remove_file(p).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    documents::remove_draft(
+        files::draft_path(&state.data_dir, &ws, &path),
+        expected.as_ref().map(|draft| draft.content.as_str()),
+        expected.as_ref().map(|draft| draft.base_hash.as_str()),
+    )
 }
 #[tauri::command]
 async fn create_file(
@@ -1911,6 +1919,7 @@ async fn ask_question(
         None,
         None,
         assistant_sources::WebAccess::Auto,
+        None,
     )
     .await
 }
@@ -1939,6 +1948,7 @@ async fn ask_pipeline(
     memory: Option<assistant::memory::Run>,
     web_question: Option<&str>,
     web_access: assistant_sources::WebAccess,
+    previous_user: Option<&str>,
 ) -> Result<ChatResponse, String> {
     use assistant_runtime::AnswerRoute;
 
@@ -2004,6 +2014,7 @@ async fn ask_pipeline(
         generation,
         true,
         !weekday_continuation,
+        (web_question.unwrap_or(retrieval_question), previous_user),
     )
     .await?;
     let sources = reviewed.sources;
@@ -2012,9 +2023,11 @@ async fn ask_pipeline(
     let mut trace = assistant_sources::Trace::default();
     trace.steps.extend(reviewed.step);
 
-    trace
-        .steps
-        .push(format!("文档原文 · {} 条证据", sources.len()));
+    trace.steps.push(if sources.iter().any(|s| s.match_kind == "reading-original") {
+        format!("已选文档 · {} 处原文供核对", sources.len())
+    } else {
+        format!("文档原文 · {} 条证据", sources.len())
+    });
     if sources.iter().any(|s| s.match_kind.contains("wiki")) {
         trace.steps.push("Wiki · 按主题和章节定位原文".into());
     }
@@ -2224,6 +2237,7 @@ async fn ask_pipeline(
         usage
     });
     let prompt = format!("资料开始\n{context}\n资料结束\n\n问题：{question_for_model}");
+    let check_numbers = answer_validation::measurement_question(retrieval_question);
     let mut output = crate::request_receipt::with_sources(&sources, &external, providers::stream_chat(
         &state.client,
         &config,
@@ -2231,7 +2245,7 @@ async fn ask_pipeline(
         providers::ANSWER_SYSTEM,
         &prompt,
         &state.cancel_chat,
-        app,
+        app.filter(|_| !check_numbers),
         request_id,
     ))
     .await;
@@ -2254,6 +2268,14 @@ async fn ask_pipeline(
         return Ok(ChatResponse { external_sources: vec![], trace: None, memory: None, finish_reason: "source_changed".into(), text: "生成期间所用资料发生变化或已被移除，已撤回过期答案和引用。请重新提问以核对最新原文。".into(), sources: vec![], warning: Some("原文已变化，请勿使用生成期间显示的旧内容。".into()), retrieval_mode:actual_mode, rerank_status, model:config.model.clone(), scope,chart_warnings:vec![],rejected_charts:vec![],citation_checks:vec![] });
     }
     let mut output = output?;
+    if check_numbers {
+        let originals = inputs.iter().copied()
+            .chain(external.iter().map(|s| (s.metadata.citation, s.text.as_str())))
+            .collect::<Vec<_>>();
+        if answer_validation::guard_measurements(retrieval_question, &mut output.text, &originals, &reviewed.coverage) {
+            trace.steps.push("按本轮原文核对答复中的数值，保留可核实部分".into());
+        }
+    }
     if output.finish_reason == "stop" {
         reviewed.coverage.complete_text(&mut output.text, |id| {
             sources.get(id - 1).map(|s| s.text.clone())
@@ -2620,7 +2642,7 @@ mod v05_io_tests {
         let draft = files::draft_path(&alias, &ws, &doc.path);
         fs::create_dir_all(draft.parent().unwrap()).unwrap();
         fs::write(&draft, b"retained draft").unwrap();
-        assert!(discard_draft(state.clone(), doc.path.clone())
+        assert!(discard_draft(state.clone(), doc.path.clone(), None, None)
             .await
             .is_err());
         assert!(draft.exists());
@@ -3020,6 +3042,7 @@ pub fn run() {
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
             assistant::tasks::task_prepare_chat_note,
+            assistant::tasks::office_save_answer_note,
             assistant::tasks::task_save_from_chat,
             assistant::tasks::task_origin,
             assistant::tasks::task_extract,

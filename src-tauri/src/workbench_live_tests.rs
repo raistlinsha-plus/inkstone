@@ -86,3 +86,104 @@ async fn live_workbench_notes() {
 async fn live_workbench_vision() {
     evaluate(true).await;
 }
+
+#[tokio::test]
+#[ignore = "Two synthetic turns against an explicitly started local model on port 19876"]
+async fn loopback_notification_revision() {
+    let path = std::env::var("INKSTONE_WRITING_REPORT").expect("set an unused report path");
+    let mut output = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .unwrap();
+    let mut config = crate::models::Settings::default();
+    config.chat.enabled = true;
+    config.chat.base_url = "http://127.0.0.1:19876/v1".into();
+    config.chat.model =
+        std::env::var("INKSTONE_LOOPBACK_MODEL").unwrap_or_else(|_| "qwen-local".into());
+    config.embedding.enabled = false;
+    config.rerank.enabled = false;
+    config.candidate_reading = false;
+    let temp = tempfile::tempdir().unwrap();
+    let state = evaluation_v086::isolated_state(
+        temp.path(),
+        config.clone(),
+        credentials::CredentialReader::default(),
+    )
+    .unwrap();
+    let mut convo = assistant::create(
+        temp.path(),
+        assistant::GENERAL_OWNER,
+        None,
+        "合成通知".into(),
+        None,
+    )
+    .unwrap();
+    let mut parent = None;
+    let mut rows = vec![];
+    let questions: Vec<String> = match std::env::var_os("INKSTONE_WRITING_PACKET") {
+        Some(path) => {
+            let packet: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            serde_json::from_value(packet["questions"].clone()).unwrap()
+        }
+        None => [
+        "请起草一封发给同事的会议通知。限 150 字，时间是周五上午九点，地点是桂花厅。只给通知正文。",
+        "改给客户，语气柔和一点，仍然只给正文。",
+    ].into_iter().map(str::to_owned).collect(),
+    };
+    assert_eq!(questions.len(), 2);
+    for question in &questions {
+        let request = uuid::Uuid::new_v4().to_string();
+        let started = assistant::begin_with_sources(
+            temp.path(),
+            assistant::GENERAL_OWNER,
+            &convo.id,
+            convo.revision,
+            question,
+            parent.as_deref(),
+            None,
+            &request,
+            "keyword",
+            None,
+            Some(WebAccess::LocalOnly),
+        )
+        .unwrap();
+        let trace = eval_trace::Trace::new(1, 60);
+        let result = eval_trace::TRACE
+            .scope(
+                trace.clone(),
+                assistant_runtime::general(
+                    None,
+                    &state,
+                    &started,
+                    &request,
+                    "keyword",
+                    &Default::default(),
+                ),
+            )
+            .await
+            .unwrap();
+        assert_eq!(trace.snapshot()["httpAttempts"], 1);
+        assert_eq!(result.finish_reason, "stop");
+        assert!(result.external_sources.is_empty());
+        rows.push(json!({"question":question,"answer":result.text,"chars":result.text.chars().count(),"httpAttempts":1}));
+        convo = assistant::finish(
+            temp.path(),
+            assistant::GENERAL_OWNER,
+            &started,
+            Ok(&result),
+            false,
+        )
+        .unwrap();
+        parent = Some(started.turn_id);
+    }
+    use std::io::Write;
+    output
+        .write_all(
+            &serde_json::to_vec_pretty(
+                &json!({"source":"isolated native app path","model":config.chat.model,"rows":rows}),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+}

@@ -31,3 +31,65 @@
   gap: 0.5rem;
   justify-content: flex-end;
 }
+.modal.office-review {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+  max-width: min(620px, 94vw);
+}
+.modal.office-review h2 {
+  color: var(--ui-text);
+}
+.office-review .office-note-choice {
+  display: grid;
+  padding: 12px 14px;
+  gap: 10px;
+  margin-block: 14px;
+  border-radius: 8px;
+  background: var(--ui-surface);
+}
+.office-note-choice label {
+  display: grid;
+  gap: 6px;
+}
+.office-note-choice label:first-child {
+  display: flex;
+  align-items: center;
+}
+.office-note-choice pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 200px;
+  overflow: auto;
+}
+.office-review :is(textarea, select, input:not([type="checkbox"])) {
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.office-review :is(label, small, q) {
+  overflow-wrap: anywhere;
+}
+.office-review .chat-task-actions button {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+}
+.office-review .chat-task-actions button.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+}
+.assistant-timeline .chat-action-row > button.organize-answer {
+  display: inline-flex;
+  width: auto;
+  inline-size: auto;
+  padding-inline: 8px;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}

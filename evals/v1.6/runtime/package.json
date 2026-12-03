@@ -1,0 +1,14 @@
+{
+  "name": "inkstone-runtime-comparison",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node compare.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0"
+  }
+}

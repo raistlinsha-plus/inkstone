@@ -94,7 +94,7 @@ test("the last row menu opens above its trigger within the dialog", () => {
   expect(screen.getByRole("menu").style.top).toBe("181px");
 });
 
-test("rename edits the original row, preselects its name and keeps duplicate errors and IME cancellation inside the field", async () => {
+test("rename opens a dialog for the selected row, preselects its name and keeps duplicate errors and IME cancellation inside the field", async () => {
   const close = show();
   fireEvent.click(button("已归档"));
   fireEvent.click(button("历史的更多操作"));
@@ -102,14 +102,14 @@ test("rename edits the original row, preselects its name and keeps duplicate err
   const input = screen.getByRole("textbox", {
     name: "空间名称",
   }) as HTMLInputElement;
-  const row = input.closest(".space-record")!;
+  const dialog = screen.getByRole("dialog", { name: "重命名空间" });
   expect(input.value).toBe("历史");
   expect(input.selectionStart).toBe(0);
   expect(input.selectionEnd).toBe(2);
   fireEvent.change(input, { target: { value: "阅读" } });
   fireEvent.submit(input.closest("form")!);
-  expect(within(row as HTMLElement).getByRole("alert").textContent).toBe(
-    "空间名称重复",
+  expect(within(dialog).getByRole("alert").textContent).toBe(
+    "已有同名空间，请换一个名称。",
   );
   expect(invoke).not.toHaveBeenCalled();
   fireEvent.compositionStart(input);

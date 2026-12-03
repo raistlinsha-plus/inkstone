@@ -1,4 +1,4 @@
-# Windows 工程验证 · v1.5
+# Windows 工程验证 · v1.6 开发版
 
 目标是让同一份 Inkstone 源码在 Windows x64 原生环境完成一次写作闭环。v1.5 的日常安装和已发布版本记录适用于 Mac。Windows 11 x64 的普通用户交付计划在 v1.6 验收。
 
@@ -11,7 +11,9 @@
 3. 实际启动安装后的应用，通过 WebView2 操作创建中文名笔记、修改内容并保存，再用 Windows 原生关窗请求退出。重新启动后打开同一份笔记核对内容，卸载后再核对资料保留。
 4. 记录失败的具体阶段。CI 构建仅用于工程验证，签名和公开安装包另行验收。
 
-也可在有 WebView2 与 Visual Studio C++ 工具的临时 Windows 测试账户上，按 [.github/workflows/windows-engineering.yml](../.github/workflows/windows-engineering.yml) 的步骤复验。脚本要求首次运行时使用空的隔离资料目录，只操作自己创建的笔记。
+也可在有 WebView2 与 Visual Studio C++ 工具的临时 Windows 测试账户上，按 [.github/workflows/windows-engineering.yml](../.github/workflows/windows-engineering.yml) 的步骤复验。脚本会检查测试账户中是否已有 Inkstone E2E 的注册安装或旧资料，并为每次运行创建独立的临时资料库。完成保存、重启、卸载和文件保留核对后会清理本次临时目录。
+
+在实际的 Windows 11 x64 客户端上构建同一份隔离安装包后，运行 `python scripts/windows-smoke.py --require-windows11-x64 --report windows11-x64.json`。脚本在安装前读取 Windows 内核版本、客户端或服务器产品类型，以及操作系统的原生架构。报告同时记录安装包 SHA-256 和每个已完成的阶段。Server 运行器可省略 `--require-windows11-x64`，其报告单独记录为服务器证据。
 
 ## 在 Windows 上打开链接和空间文件夹
 
@@ -27,4 +29,4 @@ Windows 的桌面应用和生产 CLI 均从当前用户的 Roaming AppData 定�
 
 本机开发环境为 macOS，当前没有 Windows 虚拟机或 Windows 原生运行记录。工程验证需在上述 Windows 环境执行后再记录通过状态。托管 Windows Server 的自动化也需另补独立 Windows 11 普通用户、微软拼音、显示缩放与实际升级回退的验收。
 
-Windows 的用户模型密钥存取、原图解码（含 HEIC/HEIF）、本地 OCR、双向资料迁移及签名分发仍是后续适配项。问答质量评测和 Windows 安装测试单独记录。
+v1.6.0-beta.1 已接入当前账户的 DPAPI 密钥存储、Windows 图像解码和系统语言 OCR。缺少 HEIC 编解码器时仍保留原件供导出。新增平台模块已交叉编译为 Windows x64 MSVC 库，相应测试已完成类型检查。NSIS 安装、系统编解码器与语言包组合、双向资料迁移和签名分发仍需 Windows 实机验收。

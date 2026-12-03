@@ -1,5 +1,13 @@
 # Inkstone desktop guide · v1.5.0
 
+## Ask about a selection and return to writing
+
+Select a passage in the editor or Markdown source and use the selection question action. Edit the quoted passage or your question before sending. Expand the document conversation to keep the same draft and scope. After checking a citation, return to the conversation and then to the editor. If the passage has changed, select it again in the current text.
+
+## Save an answer and selected tasks
+
+In the local v1.6 beta, open AI Q&A or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
+
 ## Ask a follow-up about your notes
 
 1. Open a note, choose **Ask about this document**, and name the subject in your first question. For example, “Which entrance does the Rain Flute Picture Book Library use on weekends?”

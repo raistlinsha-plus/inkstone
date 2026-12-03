@@ -195,7 +195,11 @@ pub fn is_followup(question: &str, has_parent: bool) -> bool {
 /// An omitted subject followed by a new property or action. Explicitly named
 /// alternatives start a new retrieval.
 pub(crate) fn attribute_continuation(question: &str) -> bool {
-    let Some(tail) = question.trim().strip_prefix('那') else {
+    let question = question.trim();
+    let Some(tail) = ["他们", "她们", "它们", "那"]
+        .iter()
+        .find_map(|prefix| question.strip_prefix(prefix))
+    else {
         return false;
     };
     let tail = tail.trim_start_matches(['，', ',', ' ']);
@@ -447,6 +451,20 @@ pub fn prepare(data: &Path, ws: &Workspace, started: &Started) -> Result<Prepare
             clarification: None,
         });
     };
+    if started
+        .previous_questions
+        .last()
+        .is_some_and(|q| ["哪两", "哪几", "哪些"].iter().any(|p| q.contains(p)))
+        && ["那台", "那位", "那件", "那本", "那座", "那一台"]
+            .iter()
+            .any(|p| started.grounded_question.trim().starts_with(p))
+    {
+        return Ok(Prepared {
+            retrieval_question: started.grounded_question.clone(),
+            gate: None,
+            clarification: Some("上一问涉及多个对象，请指明要核对的是哪一个。".into()),
+        });
+    }
     let day_query = match temporal_question(&started.grounded_question, &started.previous_questions)
     {
         Some(Ok(q)) => Some(q),

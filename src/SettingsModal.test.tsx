@@ -466,3 +466,14 @@ test.each(["chat", "embedding", "rerank"] as const)(
     expect(key.value).toBe("");
   },
 );
+
+test("Windows model settings explain current-user storage and omit the Mac import", () => {
+  const platform = vi.spyOn(window.navigator, "platform", "get").mockReturnValue("Win32");
+  try {
+    const ui = render(<SettingsModal value={{...settings, hasChatKey: false}} initialTab="chat" onClose={vi.fn()} onSave={vi.fn()} />);
+    expect(ui.getByText(/当前 Windows 用户加密/)).toBeTruthy();
+    expect(ui.queryByRole("button", { name: "从旧钥匙串导入" })).toBeNull();
+  } finally {
+    platform.mockRestore();
+  }
+});

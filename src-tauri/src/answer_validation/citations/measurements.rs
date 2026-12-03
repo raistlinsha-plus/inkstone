@@ -1,0 +1,528 @@
+//! Validate generated measurements against the excerpts actually sent for this turn.
+use super::{cited_numbers, normalize, number_spans, unit, MODIFIERS};
+use crate::candidate_reading::FacetCoverage;
+
+pub(crate) fn measurement_question(question: &str) -> bool {
+    let q = question.to_lowercase();
+    let has = |terms: &[&str]| terms.iter().any(|term| q.contains(term));
+    !has(&[
+        "建议预算多少",
+        "预算建议",
+        "给点建议",
+        "给出建议",
+        "请建议",
+        "建议给",
+        "建议留",
+        "假设",
+        "估算",
+        "预估一下",
+        "拟定",
+        "起草",
+        "写一",
+        "改写",
+        "草拟",
+        "编一",
+        "帮我设计",
+        "设计一个",
+        "推荐",
+        "合适",
+        "should we",
+        "recommend",
+        "draft ",
+        "estimate a budget",
+    ]) && has(&[
+        "多少",
+        "几枚",
+        "几件",
+        "几份",
+        "几台",
+        "几个",
+        "几人",
+        "几张",
+        "几元",
+        "几块",
+        "单价",
+        "总价",
+        "售价",
+        "数量",
+        "押金",
+        "租金",
+        "票价",
+        "估价",
+        "定价",
+        "价格",
+        "成本",
+        "费用",
+        "几折",
+        "多少钱",
+        "收费",
+        "how many",
+        "how much",
+        "unit price",
+        "total cost",
+    ])
+}
+
+fn measure_unit(s: &str) -> Option<&'static str> {
+    if s.trim_start().starts_with("块钱") {
+        return Some("cny");
+    }
+    unit(s).or_else(|| {
+        [
+            "枚",
+            "张",
+            "辆",
+            "台",
+            "套",
+            "瓶",
+            "本",
+            "箱",
+            "支",
+            "位",
+            "名",
+            "只",
+            "组",
+            "双",
+            "间",
+            "层",
+            "斤",
+            "盏",
+            "颗",
+            "公里",
+            "公顷",
+            "平方公里",
+            "盒",
+            "块",
+            "册",
+            "盎司",
+            "毫升",
+            "升",
+        ]
+        .into_iter()
+        .find(|u| s.trim_start().starts_with(u))
+    })
+}
+
+fn chinese_number(raw: &str) -> Option<u64> {
+    let mut total = 0u64;
+    let mut section = 0u64;
+    let mut digit = 0u64;
+    for c in raw.chars() {
+        match c {
+            '十' | '百' | '千' => {
+                let factor = match c {
+                    '十' => 10,
+                    '百' => 100,
+                    _ => 1000,
+                };
+                section = section.checked_add(digit.max(1).checked_mul(factor)?)?;
+                digit = 0;
+            }
+            '万' | '亿' => {
+                let factor = if c == '万' { 10000 } else { 100000000 };
+                total = total.checked_add(section.checked_add(digit)?.checked_mul(factor)?)?;
+                section = 0;
+                digit = 0;
+            }
+            _ => {
+                let n = if c == '两' {
+                    2
+                } else {
+                    "零一二三四五六七八九"
+                        .chars()
+                        .position(|x| x == c || x == '零' && c == '〇')? as u64
+                };
+                digit = digit.checked_mul(10)?.checked_add(n)?;
+            }
+        }
+    }
+    total.checked_add(section)?.checked_add(digit)
+}
+
+fn normalized_numbers(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((start, c)) = chars.next() {
+        if c == '[' {
+            if let Some((_, len)) = super::take_citation(&text[start..]) {
+                while chars.next_if(|(i, _)| *i < start + len).is_some() {}
+                continue;
+            }
+        }
+        if !"零〇一二两三四五六七八九十百千万亿".contains(c) {
+            out.push(c);
+            continue;
+        }
+        while chars
+            .next_if(|(_, c)| "零〇一二两三四五六七八九十百千万亿".contains(*c))
+            .is_some()
+        {}
+        let mut end = chars.peek().map_or(text.len(), |(i, _)| *i);
+        let raw = &text[start..end];
+        if matches!(raw, "万" | "亿") {
+            out.push_str(raw);
+            continue;
+        }
+        if text[end..].starts_with('元') {
+            if let Some((scale, head)) = ['万', '亿']
+                .into_iter()
+                .find_map(|c| raw.strip_suffix(c).map(|head| (c, head)))
+            {
+                if let Some(value) = chinese_number(head) {
+                    out.push_str(&value.to_string());
+                    out.push(scale);
+                    continue;
+                }
+            }
+        }
+        if text[end..].starts_with('点') {
+            let fraction: String = text[end + '点'.len_utf8()..]
+                .chars()
+                .map_while(|ch| "零一二三四五六七八九".chars().position(|d| d == ch))
+                .map(|n| char::from(b'0' + n as u8))
+                .collect();
+            if !fraction.is_empty() {
+                end += '点'.len_utf8() + fraction.len() * '一'.len_utf8();
+                if measure_unit(&text[end..]).is_some() {
+                    if let Some(whole) = chinese_number(raw) {
+                        out.push_str(&format!("{whole}.{fraction}"));
+                        while chars.next_if(|(i, _)| *i < end).is_some() {}
+                        continue;
+                    }
+                }
+            }
+        }
+
+        if let Some(number) = chinese_number(raw).filter(|_| measure_unit(&text[end..]).is_some()) {
+            out.push_str(&number.to_string());
+        } else {
+            out.push_str(raw);
+        }
+    }
+    out
+}
+
+#[derive(PartialEq)]
+struct Measurement<'a> {
+    value: String,
+    unit: Option<&'static str>,
+    before: &'a str,
+}
+fn values(text: &str) -> Vec<Measurement<'_>> {
+    number_spans(text, true)
+        .into_iter()
+        .filter_map(|(span, value)| {
+            let before = text[..span.start].trim();
+            let after = text[span.end..].trim();
+            let unit = if before.ends_with(['￥', '¥']) {
+                Some("cny")
+            } else if before.ends_with('$') {
+                Some("usd")
+            } else {
+                measure_unit(after)
+            };
+            let bare = after
+                .trim_matches(|c: char| !c.is_alphanumeric())
+                .is_empty()
+                && (before
+                    .trim_matches(|c: char| !c.is_alphanumeric())
+                    .is_empty()
+                    || [
+                        "数量", "押金", "租金", "票价", "估价", "定价", "价格", "成本", "总量",
+                        "单价", "总价", "售价", "价格", "费用", "共计", "合计", "金额", "price",
+                        "cost", "quantity",
+                    ]
+                    .iter()
+                    .any(|w| before.contains(w)));
+            (unit.is_some() || bare).then_some(Measurement {
+                value,
+                unit,
+                before,
+            })
+        })
+        .collect()
+}
+
+fn fragments(text: &str) -> impl Iterator<Item = &str> {
+    let mut start = 0;
+    let mut parts = Vec::new();
+    let mut chars = text.char_indices().peekable();
+    while let Some((i, ch)) = chars.next() {
+        let end = i + ch.len_utf8();
+        if !"。；;！？!?，,\n.".contains(ch)
+            || matches!(ch, ',' | '.') && text.as_bytes().get(end).is_some_and(u8::is_ascii_digit)
+        {
+            continue;
+        }
+        let mut end = end;
+        // A model can put the reference immediately after the sentence terminator.
+        loop {
+            let tail = text[end..].trim_start_matches([' ', '\t']);
+            let Some((_, size)) = super::take_citation(tail) else {
+                break;
+            };
+            end = text.len() - tail.len() + size;
+        }
+        while chars.next_if(|(j, _)| *j < end).is_some() {}
+        parts.push(&text[start..end]);
+        start = end;
+    }
+    if start < text.len() {
+        parts.push(&text[start..]);
+    }
+    parts.into_iter()
+}
+fn epistemic_only(segment: &str) -> bool {
+    [
+        "无法核实",
+        "不能确认",
+        "无法确认",
+        "没有证据表明",
+        "没有证据显示",
+        "无法证明",
+        "不能断定",
+        "并未确认",
+        "不确定是否",
+    ]
+    .iter()
+    .any(|s| segment.contains(s))
+        && !["但是", "不过", "然而", "但实际", "实为"]
+            .iter()
+            .any(|s| segment.contains(s))
+}
+
+/// On an unverified clause, keep independently supported clauses, quote only numbered
+/// originals bound by the reader, and use the application's checked arithmetic if present.
+pub(crate) fn guard_measurements(
+    question: &str,
+    text: &mut String,
+    sources: &[(usize, &str)],
+    coverage: &FacetCoverage,
+) -> bool {
+    let mut retained = String::new();
+    let mut rejected = false;
+    let mut unverified_price = false;
+    let mut unverified_count = false;
+    let originals: Vec<_> = sources
+        .iter()
+        .map(|(id, s)| (*id, normalized_numbers(s)))
+        .collect();
+    for chunk in fragments(text) {
+        let plain = normalized_numbers(chunk);
+        let claims = values(&plain);
+        if claims.is_empty() || epistemic_only(&plain) {
+            retained.push_str(chunk);
+            continue;
+        }
+        let cites = cited_numbers(chunk);
+        let literal = normalize(&plain);
+        let matched = originals
+            .iter()
+            .filter(|(id, _)| cites.is_empty() || cites.contains(id))
+            .flat_map(|(_, s)| fragments(s))
+            .any(|s| {
+                let orig = normalize(s);
+                if !literal.is_empty() && orig == literal {
+                    return true;
+                }
+                let facts = values(s);
+                claims.iter().all(|claim| {
+                    facts.iter().any(|fact| {
+                        if claim.value != fact.value || claim.unit != fact.unit {
+                            return false;
+                        }
+                        let prefix = normalize(claim.before);
+                        let source_prefix = normalize(fact.before);
+                        if MODIFIERS
+                            .iter()
+                            .any(|m| prefix.contains(m) != source_prefix.contains(m))
+                        {
+                            return false;
+                        }
+                        !prefix.is_empty() && super::aligned_quantity(&prefix, &source_prefix)
+                    })
+                })
+            });
+        if matched {
+            retained.push_str(chunk)
+        } else {
+            rejected = true;
+            for claim in claims {
+                if claim
+                    .unit
+                    .is_some_and(|unit| unit.starts_with("cny") || unit == "usd")
+                {
+                    unverified_price = true;
+                } else {
+                    unverified_count = true;
+                }
+            }
+        }
+    }
+    if !rejected {
+        // If the caller asked for a price alongside another fact, an otherwise
+        // correct answer can silently omit that part. State the precise gap in
+        // the excerpts only when neither the answer nor a source discusses it.
+        if !sources.is_empty()
+            && !text.trim().is_empty()
+            && crate::evidence_reader::inspection::compound_price_question(question)
+        {
+            let mentions_cost = |s: &str| {
+                [
+                    "价",
+                    "钱",
+                    "元",
+                    "押金",
+                    "金额",
+                    "美元",
+                    "费用",
+                    "收费",
+                    "免收",
+                    "免费",
+                    "无需支付",
+                    "面议",
+                    "无偿",
+                    "付费",
+                    "成本",
+                    "租金",
+                    "块钱",
+                    "一分",
+                    "¥",
+                    "￥",
+                    "$",
+                ]
+                .iter()
+                .any(|term| s.contains(term))
+            };
+            if !mentions_cost(text) && sources.iter().all(|(_, s)| !mentions_cost(s)) {
+                text.push_str("\n\n关于所问金额，本轮引文未给出可核实的数额。");
+                return true;
+            }
+        }
+        return false;
+    }
+    let mut result = retained
+        .trim()
+        .trim_end_matches(['，', ',', '；', ';'])
+        .to_string();
+    if !result.is_empty() {
+        result.push_str("\n\n");
+    }
+    if let Some(note) = crate::evidence_reader::calculation_note(question, sources) {
+        result.push_str(&note);
+    } else {
+        let mut used = std::collections::HashSet::new();
+        for (_, ids) in &coverage.0 {
+            for id in ids {
+                if !used.insert(*id) {
+                    continue;
+                }
+                if let Some((_, original)) = sources.iter().find(|(i, _)| i == id) {
+                    if !values(&normalized_numbers(original)).is_empty() {
+                        result.push_str(&format!(
+                            "原文记载：{} [{}]。\n",
+                            crate::candidate_reading::display_literal(original.trim()),
+                            id
+                        ));
+                    }
+                }
+            }
+        }
+        result.push_str(match (unverified_price, unverified_count) {
+            (true, false) => "所问金额缺少可核实的原文依据。",
+            (false, true) => "所问数值缺少可核实的原文依据。",
+            _ => "所问数量和金额中，缺少本轮原文依据的部分无法核实。",
+        });
+    }
+    *text = result;
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn identifies_an_omitted_price_only_when_no_original_addresses_it() {
+        let question = "什么时候交回？还要交多少押金？";
+        assert!(
+            guard(question, "应于闭馆前交回。", &[(1, "器材应于闭馆前交回。")])
+                .contains("本轮引文未给出")
+        );
+        assert_eq!(
+            guard(
+                question,
+                "应于闭馆前交回，免收押金。",
+                &[(1, "器材应于闭馆前交回，免收押金。")]
+            ),
+            "应于闭馆前交回，免收押金。"
+        );
+    }
+    fn guard(q: &str, answer: &str, evidence: &[(usize, &str)]) -> String {
+        let mut text = answer.to_string();
+        if measurement_question(q) {
+            guard_measurements(q, &mut text, evidence, &FacetCoverage::default());
+        }
+        text
+    }
+    #[test]
+    fn unverified_count_and_price_are_not_saved_as_facts() {
+        let result = guard(
+            "成品要交几套？单价是多少？",
+            "外套是棉布。成品交92套，单件收88元。",
+            &[(1, "外套是棉布。另一个班的材料费是88元。")],
+        );
+        assert!(result.contains("棉布") && result.contains("无法核实"));
+        assert!(!result.contains("92") && !result.contains("88"));
+    }
+    #[test]
+    fn preserves_a_supported_measurement_and_its_citation_without_borrowing_another_price() {
+        let result = guard(
+            "甲组的数量和费用是多少？",
+            "甲组的数量为32件 [1]。甲组单价为16元 [2]。",
+            &[(1, "甲组的数量是三十二件。"), (2, "乙组单价为16元。")],
+        );
+        assert!(
+            result.contains("32件 [1]") && !result.contains("16元") && result.contains("核实"),
+            "{result}"
+        );
+        let result = guard("溶液有多少升？", "溶液为5升。", &[(1, "溶液为三点五升。")]);
+        assert!(!result.contains("5升"), "{result}");
+    }
+    #[test]
+    fn computed_values_use_the_verified_calculation_and_creative_requests_remain_free() {
+        let q = "甲方与乙方的库存合计多少件？";
+        let evidence = [(1, "甲方的库存为15件。"), (2, "乙方的库存为9件。")];
+        let result = guard(q, "库存合计99件。", &evidence);
+        assert!(
+            result.contains("= 24") && !result.contains("99"),
+            "{result}"
+        );
+        for q in ["请建议首期预算多少合适？", "帮我起草报价邮件，推荐单价。"]
+        {
+            assert_eq!(guard(q, "不妨预算68元。", &[]), "不妨预算68元。");
+        }
+        assert_eq!(
+            guard("押金多少钱？", "无法确认押金为50元。", &[]),
+            "无法确认押金为50元。"
+        );
+    }
+    #[test]
+    fn scaled_and_decimal_currency_do_not_create_smaller_values() {
+        let evidence = [(1, "蓝组的成本为3万元。")];
+        assert!(!guard("成本是多少？", "蓝组的成本为30元。", &evidence).contains("30元"));
+        assert_eq!(
+            guard("成本是多少？", "蓝组的成本为三万元 [1]。", &evidence),
+            "蓝组的成本为三万元 [1]。"
+        );
+        assert!(measurement_question("设计组的成本是多少？"));
+    }
+    #[test]
+    fn uses_the_claims_own_reference_and_last_condition() {
+        let result = guard(
+            "蓝组收取的费用是多少？",
+            "蓝组费用为48元。 [2]",
+            &[(1, "蓝组费用为48元。"), (2, "蓝组费用为77元。")],
+        );
+        assert!(!result.contains("48元"));
+    }
+}

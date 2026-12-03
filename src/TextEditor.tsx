@@ -110,6 +110,8 @@ const sourceHighlight = HighlightStyle.define([
 export interface EditorHandle {
   focus: () => void;
   capturePosition: () => EditorPosition | undefined;
+  selectedText: () => string;
+  restorePosition: (position: EditorPosition) => void;
   getContent: () => string;
   insertBlock: (kind: BlockKind, calendarView?: "agenda" | "month") => void;
   runInsertCommand: (id: string) => void;
@@ -133,6 +135,7 @@ interface Props {
   onError: (error: string) => void;
   session?: DocumentSession;
   onPosition?: (selection: number, scroll: number) => void;
+  onRange?: (selected: boolean) => void;
   onOpenDoc?: (path: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
 }
@@ -149,6 +152,7 @@ export default function TextEditor({
   toolbarHost,
   session,
   onPosition,
+  onRange,
   onOpenDoc,
   onOpenAnswerSource,
 }: Props) {
@@ -158,6 +162,7 @@ export default function TextEditor({
   const latest = useRef({
     content,
     onPosition,
+    onRange,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -165,6 +170,7 @@ export default function TextEditor({
   latest.current = {
     content,
     onPosition,
+    onRange,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -204,6 +210,42 @@ export default function TextEditor({
               scroll: root.current?.scrollTop ?? 0,
             };
           });
+      },
+      selectedText: () => {
+        const code = source.current;
+        if (code) {
+          const range = code.state.selection.main;
+          return code.state.sliceDoc(range.from, range.to);
+        }
+        if (visual.current?.editor.status === "Created")
+          return visual.current.editor.action(ctx => {
+            const { doc, selection } = ctx.get(editorViewCtx).state;
+            return doc.textBetween(selection.from, selection.to, "\n");
+          });
+        return "";
+      },
+      restorePosition: position => {
+        const code = source.current;
+        if (code) {
+          const clamp = (offset: number) => Math.max(0, Math.min(code.state.doc.length, offset));
+          code.dispatch({selection: {anchor: clamp(position.anchor ?? position.selection), head: clamp(position.selection)}});
+          code.focus();
+          code.scrollDOM.scrollTop = position.scroll;
+        } else if (visual.current?.editor.status === "Created") {
+          visual.current.editor.action(ctx => {
+            const view = ctx.get(editorViewCtx);
+            const range = position.visual;
+            if (range && (range.anchor !== view.state.selection.anchor || range.head !== view.state.selection.head)) {
+              const doc = view.state.doc;
+              const size = doc.content.size;
+              view.dispatch(view.state.tr.setSelection(TextSelection.between(
+                doc.resolve(Math.min(size, range.anchor)), doc.resolve(Math.min(size, range.head)),
+              )));
+            }
+            view.focus();
+            if (root.current) root.current.scrollTop = position.scroll;
+          });
+        }
       },
       captureSelection: () => {
         if (visual.current?.editor.status === "Created")
@@ -398,6 +440,7 @@ export default function TextEditor({
               if (update.docChanged && !applying.current && !composing)
                 publish(update.state.doc.toString());
               if (update.selectionSet || update.docChanged) {
+                latest.current.onRange?.(!update.state.selection.main.empty);
                 if (session) {
                   session.selection = update.state.selection.main.head;
                   session.selectionAnchor = update.state.selection.main.anchor;
@@ -681,7 +724,9 @@ export default function TextEditor({
         () =>
           new Plugin({
             view: () => ({
-              update(view) {
+              update(view, previous) {
+                if (ready && !cancelled && view.state.selection.empty !== previous.selection.empty)
+                  latest.current.onRange?.(!view.state.selection.empty);
                 if (session && ready && !cancelled) {
                   session.visualAnchor = view.state.selection.anchor;
                   session.visualSelection =

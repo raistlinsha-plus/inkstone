@@ -109,6 +109,30 @@ pub fn draft(
         )
     })
 }
+pub fn remove_draft(
+    target: PathBuf,
+    content: Option<&str>,
+    base_hash: Option<&str>,
+) -> Result<(), String> {
+    with_lock_key(target.clone(), || {
+        if let Some(content) = content {
+            let bytes = match fs::read(&target) {
+                Ok(bytes) => bytes,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+                Err(error) => return Err(error.to_string()),
+            };
+            let draft: Draft = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            if draft.content != content || base_hash.is_some_and(|hash| draft.base_hash != hash) {
+                return Ok(());
+            }
+        }
+        match fs::remove_file(target) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    })
+}
 pub fn save(
     ws: &Workspace,
     data_dir: &Path,
@@ -185,16 +209,7 @@ fn save_inner(
         };
         let draft_path = files::draft_path(data_dir, ws, path);
         // A newer autosave may already contain text typed while this save was pending.
-        let _ = with_lock_key(draft_path.clone(), || {
-            if fs::read(&draft_path)
-                .ok()
-                .and_then(|b| serde_json::from_slice::<Draft>(&b).ok())
-                .is_some_and(|draft| draft.content == content)
-            {
-                let _ = fs::remove_file(&draft_path);
-            }
-            Ok(())
-        });
+        let _ = remove_draft(draft_path, Some(content), None);
         library::saved(data_dir, &ws.root, path);
         Ok(SaveResult {
             hash: files::hash(content),
@@ -278,6 +293,23 @@ pub fn refresh_project(data_dir: &Path, project: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn copied_draft_is_removed_only_when_its_text_and_base_still_match() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("draft.json");
+        let draft = Draft {
+            content: "new edit".into(),
+            base_hash: "current".into(),
+        };
+        fs::write(&target, serde_json::to_vec(&draft).unwrap()).unwrap();
+        remove_draft(target.clone(), Some("earlier edit"), Some("current")).unwrap();
+        remove_draft(target.clone(), Some("new edit"), Some("older base")).unwrap();
+        assert!(target.exists());
+        remove_draft(target.clone(), Some("new edit"), Some("current")).unwrap();
+        assert!(!target.exists());
+        remove_draft(target, Some("new edit"), Some("current")).unwrap();
+    }
+
     #[test]
     fn runtime_catalog_failure_does_not_write_body_or_draft() {
         let data = tempfile::tempdir().unwrap();

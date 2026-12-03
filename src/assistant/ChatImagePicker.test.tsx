@@ -40,6 +40,21 @@ const preview = {
   hasDescription: false,
 };
 
+test("removing a draft source explains previously sent history and clears the notice in another conversation", async () => {
+  invoke.mockResolvedValue([]);
+  const props = {
+    view: { projects: [{id: "work", title: "Work"}], documents: [note], pendingImports: [] },
+    selected: {projectId: "work", documentIds: ["note"]},
+    onChange: vi.fn(), onBusy: vi.fn(), ensureConversation: vi.fn(), disabled: false,
+  };
+  const {rerender} = render(<QuestionSources {...props} conversationId="first" />);
+  fireEvent.click(screen.getByRole("button", {name: /Work/}));
+  expect(props.onChange).toHaveBeenCalledWith({projectId: null, documentIds: []});
+  expect(screen.getByRole("status").textContent).toContain("以往的消息、回答和引用摘录仍保留在会话历史中");
+  rerender(<QuestionSources {...props} conversationId="next" selected={{}} />);
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+});
+
 test("an existing selected note and an image share one turn and only selected local pixels are previewed", async () => {
   invoke.mockResolvedValue(preview);
   const change = vi.fn();

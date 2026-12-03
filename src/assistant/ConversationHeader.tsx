@@ -163,6 +163,7 @@ export function ConversationHeader({
   }
   const expandAction = (
     <button
+      type="button"
       onClick={onExpand}
       aria-pressed={expanded}
       aria-label={expanded ? msg("返回编辑") : msg("展开问答")}
@@ -210,7 +211,7 @@ export function ConversationHeader({
               <span>{msg("新建")}</span>
             </button>
           )}
-          {(!dock || expanded) && expandAction}
+          {expandAction}
           {!dock && onPreferences && (
             <button
               disabled={disabled}
@@ -261,7 +262,6 @@ export function ConversationHeader({
                   details.querySelector("summary")?.focus();
                 }}
               >
-                {dock && !expanded && expandAction}
                 {dock?.onGeneral && (
                   <button
                     disabled={!dock.canOpenGeneral}

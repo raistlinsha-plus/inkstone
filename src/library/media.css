@@ -186,7 +186,6 @@
 .workspace-manager h2,
 .workspace-manager .space-tools,
 .workspace-manager .space-list-tools,
-.space-name-controls,
 .space-list-tools [role="group"],
 .workspace-manager button {
   display: flex;
@@ -369,31 +368,6 @@
 .workspace-manager .space-action-menu button:focus-visible {
   background: var(--ui-selected);
   outline-offset: -2px;
-}
-.workspace-manager .space-name-form {
-  display: grid;
-  grid-column: 1 / -1;
-  gap: 6px;
-  padding: 9px 5px;
-}
-.workspace-manager .space-name-form label {
-  color: var(--ui-muted);
-}
-.workspace-manager .space-name-controls input {
-  min-width: 0;
-  flex: 1;
-  padding: 5px 8px;
-  height: 32px;
-  border: 1px solid var(--ui-control-line);
-  border-radius: 6px;
-  background: var(--ui-field);
-  color: var(--ui-text);
-  font: inherit;
-}
-.workspace-manager .space-name-controls input:focus-visible {
-  border-color: var(--ui-focus);
-  outline: 1px solid var(--ui-focus);
-  outline-offset: 0;
 }
 .workspace-manager [role="alert"] {
   margin: 0;

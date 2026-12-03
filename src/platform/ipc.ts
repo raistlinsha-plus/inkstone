@@ -95,7 +95,10 @@ export interface Commands {
   file_hash: Command<{ path: string }, string>;
   read_file: Command<{ path: string }, FileData>;
   create_file: Command<{ path: string; content?: string }, void>;
-  discard_draft: Command<{ path: string }, void>;
+  discard_draft: Command<
+    { path: string; workspaceRoot?: string; expected?: { content: string; baseHash: string } },
+    void
+  >;
   rename_file: Command<{ oldPath: string; newPath: string }, void>;
   library_trash: Command<{ id: string; restore: boolean }, void>;
   library_rename: Command<{ id: string; title: string }, void>;

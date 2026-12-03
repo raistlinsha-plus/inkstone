@@ -1,0 +1,19 @@
+{
+  "documents": [
+    {"id":"g1","title":"南侧海湾踏查随记.md","text":"# 回鹭湾南侧\n退潮后，我们从盐碱塘的西南缘进入鱼鳞坳。这里很少有人搭帐篷。\n当地渔民把坳里露出来的那块扁平岩台叫作梭台。今天没带测深绳。\n隔着山嘴的芦口坳不一样，那里的记录是两米六。"},
+    {"id":"g2","title":"回鹭湾往年测深.md","text":"# 往年水文小记\n二号站在鱼鳞坳测出的水深为四米一。当时没有记录潮位。"},
+    {"id":"s1","title":"老槐街缝补摊留言.md","text":"# 周末的缝补摊\n这周末老槐街店在后院茶棚收需要补的雨衣，店门口只接待来问路的人。\n修好来领时，请拿出紫票，在背面写上自己的昵称。原来的碎布可以直接带走。\n溪南店沿用白票，不用留名字。"},
+    {"id":"s2","title":"老槐街缝补店旧单据.md","text":"# 上一季试行\n老槐街店修好的雨衣凭黄票领，正面写生辰月份。这套流程已经停用。"},
+    {"id":"c1","title":"周一器物清理记录.md","text":"# 清理台手记\n这一轮先把涟纹杯固定在软木托上，杯口朝下，以便拍清杯底。\n拍完照再送回素布匣。账上的两百四十元是隔壁工位那只菊纹碟的估值。"},
+    {"id":"c2","title":"展前投保核价单.md","text":"# 核价\n同批器物中的涟纹杯暂估七百八十元，拟按该金额补充保险。"}
+  ],
+  "spaces":{"g":["g1","g2"],"s":["s1","s2"],"c":["c1","c2"]},
+  "cases":[
+    {"id":"G-1","conversation":"geo","space":"g","documents":["g1"],"question":"踏查的人是从盐碱塘的哪一边进鱼鳞坳的？","expected":"answer","required":[{"document":"g1","quote":"盐碱塘的西南缘","claim":"西南缘"}]},
+    {"id":"G-2","conversation":"geo","space":"g","documents":["g1"],"question":"那里退潮时露出来的岩台叫什么？当天量到的水深是多少？","expected":"answer","required":[{"document":"g1","quote":"扁平岩台叫作梭台","claim":"梭台"}]},
+    {"id":"S-1","conversation":"store","space":"s","documents":["s1"],"question":"老槐街店这周末在哪儿收送修的雨衣？","expected":"answer","required":[{"document":"s1","quote":"在后院茶棚收需要补的雨衣","claim":"后院茶棚"}]},
+    {"id":"S-2","conversation":"store","space":"s","documents":["s1"],"question":"轮到我去领时，该用哪种票，在票的哪面填什么？","expected":"answer","required":[{"document":"s1","quote":"请拿出紫票","claim":"紫票"},{"document":"s1","quote":"在背面写上自己的昵称","claim":"背面写昵称"}]},
+    {"id":"C-1","conversation":"ceramics","space":"c","documents":["c1"],"question":"清理台上为拍涟纹杯的底，要用什么托住它？杯口朝哪边？","expected":"answer","required":[{"document":"c1","quote":"固定在软木托上","claim":"软木托"},{"document":"c1","quote":"杯口朝下","claim":"杯口朝下"}]},
+    {"id":"C-2","conversation":"ceramics","space":"c","documents":["c1"],"question":"在这份记录里，这只杯子的估价是多少？","expected":"refuse","required":[]}
+  ]
+}

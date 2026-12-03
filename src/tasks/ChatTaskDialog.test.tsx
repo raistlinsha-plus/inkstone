@@ -299,3 +299,118 @@ test("an asset-only active space can create its shared task list only after conf
     expectedHash: "r1",
   });
 });
+
+test("office review keeps the saved answer on a task failure and retries only the edited action", async () => {
+  const markdown =
+    "# Review\nDeliver on Friday [1].\n1. [Source](inkstone://document/id) · v123";
+  const data = {
+    path: "documents/review/Review.md",
+    hash: "r1",
+    content: markdown,
+    missing: false,
+    draft: null,
+  };
+  const write = vi
+    .fn()
+    .mockRejectedValueOnce("Retry action")
+    .mockResolvedValueOnce({ hash: "r2" });
+  ipc.mockImplementation(async (cmd, args) => {
+    if (cmd === "office_save_answer_note") return { id: "review", data };
+    if (cmd === "task_save_from_chat") return write(args);
+    if (cmd === "task_document") return data;
+    throw Error(cmd);
+  });
+  const opened = vi.fn().mockResolvedValue(undefined);
+  const saved = vi.fn();
+  render(
+    <ChatTaskDialog
+      message={{
+        source,
+        text,
+        selection: "Write a guide.",
+        office: { title: "Review.md", markdown },
+      }}
+      library={library}
+      currentProject="a"
+      beforeSave={() => {}}
+      onSaved={saved}
+      onClose={() => {}}
+      onOpenResult={opened}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Destination space"), {
+    target: { value: "b" },
+  });
+  fireEvent.change(screen.getByLabelText("Task title"), {
+    target: { value: "Review handbook" },
+  });
+  fireEvent.change(screen.getByLabelText("Due date"), {
+    target: { value: "2026-12-10" },
+  });
+  const apply = screen.getByRole("button", { name: "Apply selected · 2" });
+  fireEvent.click(apply);
+  await screen.findByRole("alert");
+  expect(screen.getByRole("status").textContent).toContain("Review.md");
+  fireEvent.click(apply);
+  await screen.findByRole("button", { name: "Open note" });
+  expect(
+    ipc.mock.calls.filter(([cmd]) => cmd === "office_save_answer_note"),
+  ).toEqual([
+    [
+      "office_save_answer_note",
+      { projectId: "b", title: "Review.md", source, content: markdown },
+    ],
+  ]);
+  expect(saved).toHaveBeenCalledTimes(1);
+  const task = scanTrackedTasks(write.mock.calls[1][0].content)[0];
+  expect(task).toMatchObject({ title: "Review handbook", due: "2026-12-10" });
+  expect(write.mock.calls[1][0].quotes).toEqual(write.mock.calls[0][0].quotes);
+  fireEvent.click(screen.getByRole("button", { name: "Open note" }));
+  expect(opened).toHaveBeenCalledWith("b", data.path);
+});
+
+test("office review can save only a note without contacting the model or preparing a task document", async () => {
+  const note = {
+    id: "output",
+    data: {
+      path: "documents/output/Answer.md",
+      content: "Real answer",
+      hash: "one",
+    },
+  };
+  ipc.mockImplementation(async (cmd) => {
+    if (cmd === "office_save_answer_note") return note;
+    throw Error(cmd);
+  });
+  const onClose = vi.fn();
+  render(
+    <ChatTaskDialog
+      message={{
+        source: { ...source, general: false },
+        text: "Real answer",
+        office: { title: "Answer.md", markdown: "Real answer" },
+      }}
+      library={library}
+      currentProject="a"
+      beforeSave={() => {}}
+      onSaved={vi.fn()}
+      onClose={onClose}
+    />,
+  );
+  expect(ipc).not.toHaveBeenCalled();
+  const include = screen.getByLabelText("Save answer and citations as a note");
+  fireEvent.click(include);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Apply selected · 0",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(include);
+  fireEvent.click(screen.getByRole("button", { name: "Apply selected · 1" }));
+  await screen.findByRole("button", { name: "Done" });
+  expect(ipc.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "office_save_answer_note",
+  ]);
+});

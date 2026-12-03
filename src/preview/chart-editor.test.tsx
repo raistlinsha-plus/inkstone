@@ -27,6 +27,8 @@ vi.mock("../TextEditor", () => ({
     useImperativeHandle(handleRef, () => ({
       getContent: () => content,
       focus() {},
+      selectedText: () => "",
+      restorePosition: vi.fn(),
       capturePosition: () => undefined,
       insertBlock() {},
       runInsertCommand() {},

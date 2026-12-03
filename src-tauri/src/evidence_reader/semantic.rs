@@ -87,6 +87,13 @@ fn qualifiers(text: &str) -> Vec<String> {
     for (at, unit) in text.match_indices(['年', '月', '日', '号', '版']) {
         let digits = text[..at].rsplit(|c| !numeric_char(c)).next().unwrap_or("");
         if !digits.is_empty() {
+            // 这一版 / 那一版 refer to a previously named edition, not version 1.
+            if unit == "版"
+                && digits == "一"
+                && text[..at - digits.len()].ends_with(['这', '那', '哪', '每', '同'])
+            {
+                continue;
+            }
             // A room, route, platform or asset number is not a second calendar
             // date. An explicit month still establishes an ordinary day.
             let after = &text[at + unit.len()..];
@@ -308,6 +315,50 @@ impl Request {
         })
     }
 
+    // In “周三讲座什么时候截止报名”, 周三 qualifies the lecture. An
+    // explicitly attributed deadline can fall on a different weekday.
+    fn event_deadline(&self, day: &str, row: &str, label: &str) -> bool {
+        let question = normalized_time(&self.text);
+        if !question.contains("截止") && !question.contains("最晚") {
+            return false;
+        }
+        let label = normalized_time(label);
+        let row = normalized_time(row);
+        if DAYS
+            .iter()
+            .any(|other| *other != day && label.contains(other))
+        {
+            return false;
+        }
+        if DAYS
+            .iter()
+            .filter(|weekday| row.contains(**weekday))
+            .count()
+            != 1
+        {
+            return false;
+        }
+        row.split(['，', ',', '；', ';', '。']).any(|clause| {
+            ["报名", "申请", "提交", "登记"].iter().any(|action| {
+                let Some((event, tail)) = clause.split_once(action) else {
+                    return false;
+                };
+                if !(2..=16).contains(&event.chars().count())
+                    || !event.chars().all(char::is_alphanumeric)
+                    || !question.contains(action)
+                {
+                    return false;
+                }
+                let named = format!("{day}{event}");
+                let tail = tail.trim_start_matches(['在', '于', '至']);
+                question.contains(&named)
+                    && label.contains(&named)
+                    && DAYS.iter().any(|deadline| tail.starts_with(deadline))
+                    && (tail.contains("截止") || tail.contains("结束"))
+            })
+        })
+    }
+
     pub(super) fn compatible_original_conditions(&self, text: &str, label: &str) -> bool {
         if self.conditions.is_empty() {
             return true;
@@ -328,6 +379,10 @@ impl Request {
                 })
                 .collect::<Vec<_>>()
         };
+        let event_day = self
+            .conditions
+            .iter()
+            .find(|day| DAYS.contains(&day.as_str()) && self.event_deadline(day, text, label));
         let required = canonical(self.conditions.clone());
         let seen = canonical(qualifiers(&normalized_time(text).to_lowercase()));
         let label = canonical(qualifiers(&normalized_time(label).to_lowercase()));
@@ -355,7 +410,8 @@ impl Request {
                 .chain(&label)
                 .filter(|v| family(v) == group)
                 .collect();
-            !scope.is_empty() && scope.iter().all(|v| required.contains(v))
+            (!scope.is_empty() && scope.iter().all(|v| required.contains(v)))
+                || event_day.is_some_and(|day| day == condition)
         })
     }
 

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { translate as t } from "../i18n";
 import { ArchivedSpace } from "./ArchivedSpace";
+import SpaceNameDialog from "./SpaceNameDialog";
 import { imeBoundary, isImeEvent } from "../platform/ime";
 import type { LibraryProject, LibraryView } from "../library";
 export interface Layout {
@@ -124,8 +125,7 @@ export function SpaceManager({
   const [browsing, setBrowsing] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
-  const [editing, setEditing] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<LibraryProject | "new" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<LibraryProject | null>(null);
@@ -134,7 +134,6 @@ export function SpaceManager({
   const search = useRef<HTMLInputElement>(null);
   const newSpace = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
   const firstKey = useRef("Home");
   const returnTo = useRef<string | null>(null);
   const pending = useRef(false);
@@ -162,13 +161,6 @@ export function SpaceManager({
   useLayoutEffect(() => {
     if (!browsing) search.current?.focus();
   }, [browsing]);
-  useLayoutEffect(() => {
-    if (editing) {
-      nameInput.current?.focus();
-      nameInput.current?.select();
-    }
-  }, [editing]);
-
   useLayoutEffect(() => {
     if (busy || editing || !returnTo.current) return;
     const target = returnTo.current;
@@ -218,18 +210,17 @@ export function SpaceManager({
     };
   }, [menu]);
 
-  function begin(id: string, title: string) {
+  function begin(target: LibraryProject | "new") {
     setMenu(null);
     setError("");
-    setName(title);
-    setEditing(id);
+    setEditing(target);
   }
   function escape() {
     if (menu) {
       returnTo.current = menu.id;
       setMenu(null);
     } else if (editing) {
-      returnTo.current = editing;
+      returnTo.current = editing === "new" ? editing : editing.id;
       setEditing(null);
       setError("");
     } else onClose();
@@ -248,76 +239,6 @@ export function SpaceManager({
       pending.current = false;
       setBusy(false);
     }
-  }
-  async function saveName() {
-    const title = name.trim();
-    if (!editing || !title || pending.current) return;
-    if (view.projects.some((p) => p.id !== editing && p.title === title)) {
-      setError(t("空间名称重复", "A space with this name already exists"));
-      nameInput.current?.focus();
-      return;
-    }
-    await mutate(async () => {
-      if (editing === "new") {
-        const created = await invoke<LibraryProject>("library_create_project", {
-          title,
-        });
-        returnTo.current = created.id;
-        setArchived(false);
-      } else {
-        await invoke("library_rename_project", { id: editing, title });
-        returnTo.current = editing;
-        onRename?.(editing, title);
-      }
-      if (!title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-        setQuery("");
-      setEditing(null);
-    });
-  }
-  function nameForm() {
-    return (
-      <form
-        className="space-name-form"
-        {...imeBoundary}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void saveName();
-        }}
-      >
-        <label htmlFor="space-manager-name">
-          {t("空间名称", "Space name")}
-        </label>
-        <div className="space-name-controls">
-          <input
-            id="space-manager-name"
-            ref={nameInput}
-            disabled={busy}
-            value={name}
-            aria-invalid={!!error}
-            aria-describedby={error ? "space-name-error" : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              setError("");
-            }}
-          />
-          <button
-            type="submit"
-            className="space-primary"
-            disabled={!name.trim() || busy}
-          >
-            {editing === "new" ? t("创建", "Create") : t("保存", "Save")}
-          </button>
-          <button type="button" disabled={busy} onClick={escape}>
-            {t("取消", "Cancel")}
-          </button>
-        </div>
-        {error && (
-          <p role="alert" id="space-name-error">
-            {error}
-          </p>
-        )}
-      </form>
-    );
   }
   function change(
     p: LibraryProject,
@@ -421,13 +342,28 @@ export function SpaceManager({
           ref={newSpace}
           className="space-primary"
           disabled={unavailable}
-          onClick={() => begin("new", "")}
+          onClick={() => begin("new")}
         >
           <Plus />
           {t("新建空间", "New space")}
         </button>
       </div>
-      {editing === "new" && nameForm()}
+      {editing && (
+        <SpaceNameDialog
+          projects={view.projects}
+          project={editing === "new" ? undefined : editing}
+          returnFocus={(editing === "new" ? newSpace.current : trigger.current) ?? undefined}
+          onClose={escape}
+          onRefresh={onRefresh}
+          onSaved={(id, title) => {
+            returnTo.current = id;
+            if (editing === "new") setArchived(false);
+            else onRename?.(id, title);
+            if (!title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) setQuery("");
+            setEditing(null);
+          }}
+        />
+      )}
       <div className="space-list-tools">
         <div role="group" aria-label={t("空间范围", "Space scope")}>
           <button
@@ -465,51 +401,45 @@ export function SpaceManager({
           const updated = stats.get(p.id)?.updated;
           return (
             <div key={p.id} className="space-record">
-              {editing === p.id ? (
-                nameForm()
-              ) : (
-                <>
-                  <button
-                    className="space-name"
-                    disabled={unavailable}
-                    onClick={() =>
-                      archived ? setBrowsing(p.id) : onEnter(p.id)
-                    }
-                  >
-                    <FolderOpen />
-                    <span>{p.title}</span>
-                    {p.pinned && <Pin aria-label={t("已置顶", "Pinned")} />}
-                  </button>
-                  <small>{stats.get(p.id)?.count ?? 0}</small>
-                  <small>
-                    {updated
-                      ? new Date(updated * 1000).toLocaleDateString()
-                      : "—"}
-                  </small>
-                  <button
-                    className="space-icon"
-                    data-space-actions={p.id}
-                    disabled={unavailable}
-                    aria-label={p.title + t("的更多操作", " actions")}
-                    aria-haspopup="menu"
-                    aria-expanded={menu?.id === p.id}
-                    onClick={(e) => {
-                      trigger.current = e.currentTarget;
-                      firstKey.current = "Home";
-                      setMenu(menu?.id === p.id ? null : p);
-                    }}
-                    onKeyDown={(e) => {
-                      if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
-                      e.preventDefault();
-                      firstKey.current = e.key === "ArrowUp" ? "End" : "Home";
-                      trigger.current = e.currentTarget;
-                      setMenu(p);
-                    }}
-                  >
-                    <MoreHorizontal />
-                  </button>
-                </>
-              )}
+              <button
+                className="space-name"
+                disabled={unavailable}
+                onClick={() =>
+                  archived ? setBrowsing(p.id) : onEnter(p.id)
+                }
+              >
+                <FolderOpen />
+                <span>{p.title}</span>
+                {p.pinned && <Pin aria-label={t("已置顶", "Pinned")} />}
+              </button>
+              <small>{stats.get(p.id)?.count ?? 0}</small>
+              <small>
+                {updated
+                  ? new Date(updated * 1000).toLocaleDateString()
+                  : "—"}
+              </small>
+              <button
+                className="space-icon"
+                data-space-actions={p.id}
+                disabled={unavailable}
+                aria-label={p.title + t("的更多操作", " actions")}
+                aria-haspopup="menu"
+                aria-expanded={menu?.id === p.id}
+                onClick={(e) => {
+                  trigger.current = e.currentTarget;
+                  firstKey.current = "Home";
+                  setMenu(menu?.id === p.id ? null : p);
+                }}
+                onKeyDown={(e) => {
+                  if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+                  e.preventDefault();
+                  firstKey.current = e.key === "ArrowUp" ? "End" : "Home";
+                  trigger.current = e.currentTarget;
+                  setMenu(p);
+                }}
+              >
+                <MoreHorizontal />
+              </button>
             </div>
           );
         })}
@@ -544,7 +474,7 @@ export function SpaceManager({
             <Pin />
             {menu.pinned ? t("取消置顶", "Unpin") : t("置顶", "Pin")}
           </button>
-          <button role="menuitem" onClick={() => begin(menu.id, menu.title)}>
+          <button role="menuitem" onClick={() => begin(menu)}>
             <Pencil />
             {t("重命名", "Rename")}
           </button>

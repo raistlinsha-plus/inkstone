@@ -139,7 +139,8 @@ export default function SettingsModal({
   const savedAddress = tab === "rerank" ? value.rerank?.endpoint : value[tab].baseUrl;
   const sameAddress = !!address && address === savedAddress;
   const hasKey = sameAddress && form[keyFlags[tab]];
-  const canImport = sameAddress && !hasKey && !keys[tab].trim() && !clear[tab]
+  const windows = /^Win/.test(navigator.platform);
+  const canImport = !windows && sameAddress && !hasKey && !keys[tab].trim() && !clear[tab]
     && !(tab === "rerank" && selectedReuse);
   async function importLegacyKey() {
     if (busy || !canImport) return;
@@ -681,7 +682,9 @@ export default function SettingsModal({
             {tab === "rerank"
               ? msg("远程重排会把问题和候选片段发送到你配置的服务；默认关闭。")
               : msg("远程向量化发送所选文本，问答发送问题与命中的片段。")}{" "}
-            {msg("API 密钥保存在当前 Mac 用户的本地配置中。更换服务地址后需重新填写。")}
+            {windows
+              ? msg("API 密钥由当前 Windows 用户加密保存在本机。更换服务地址后需重新填写。")
+              : msg("API 密钥保存在当前 Mac 用户的本地配置中。更换服务地址后需重新填写。")}
             {canImport && (
               <div>
                 <button type="button" className="button small" onClick={importLegacyKey}>

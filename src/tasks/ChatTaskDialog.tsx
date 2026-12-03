@@ -19,6 +19,7 @@ export interface ChatTaskMessage {
   text: string;
   selection?: string;
   question?: string;
+  office?: { title: string; markdown: string };
 }
 type Destination = { id: string; data: FileData };
 export interface TaskSave {
@@ -37,6 +38,8 @@ export default function ChatTaskDialog({
   onClose,
   beforeSave,
   onSaved,
+  onNoteSaved,
+  onOpenResult,
 }: {
   message: ChatTaskMessage;
   library: LibraryView;
@@ -45,8 +48,25 @@ export default function ChatTaskDialog({
   onClose: () => void;
   beforeSave: (documentId: string) => void;
   onSaved: (save: TaskSave) => void;
+  onNoteSaved?: () => void;
+  onOpenResult?: (projectId: string, path: string) => Promise<void>;
 }) {
   const { t } = useLocale();
+  const office = message.office;
+  const [saveAnswer, setSaveAnswer] = useState(!!office);
+  const [noteTitle, setNoteTitle] = useState(office?.title ?? "");
+  const [savedNote, setSavedNote] = useState<{
+    id: string;
+    path: string;
+  } | null>(null);
+  const savedPath = savedNote?.path;
+  const [receipt, setReceipt] = useState<{
+    path: string;
+    tasks: number;
+  } | null>(null);
+  const heading = office
+    ? t("整理到工作台", "Organize answer")
+    : t("从聊天创建任务", "Create tasks from chat");
   const [includeQuestion, setIncludeQuestion] = useState(false);
   const sourceText = useRef<HTMLTextAreaElement>(null);
   const [project, setProject] = useState(
@@ -92,7 +112,7 @@ export default function ChatTaskDialog({
     let current = true;
     setTarget(null);
     setError("");
-    if (selectedNote)
+    if (selectedNote && !saveAnswer)
       void invoke<FileData>("task_document", { projectId: project, documentId })
         .then((data) => {
           if (current) setTarget({ id: documentId, data });
@@ -103,7 +123,7 @@ export default function ChatTaskDialog({
     return () => {
       current = false;
     };
-  }, [project, documentId, selectedNote, generation]);
+  }, [project, documentId, selectedNote, generation, saveAnswer]);
   function add(item: ActionChoice, selected: boolean) {
     setRows((old) =>
       old.some(
@@ -194,6 +214,7 @@ export default function ChatTaskDialog({
   }
   const selected = rows.filter((r) => r.selected);
   const ready =
+    (saveAnswer && activeProject && !!noteTitle.trim()) ||
     createTaskList ||
     (selectedNote &&
       target?.id === documentId &&
@@ -201,19 +222,53 @@ export default function ChatTaskDialog({
       !target.data.missing &&
       !target.data.draft);
   async function save() {
-    if (!ready || lock.current || !selected.length) return;
+    if (!ready || lock.current || (!selected.length && !saveAnswer)) return;
     lock.current = true;
     setWorking(true);
     setError("");
     try {
-      if (createTaskList) beforeSave("");
-      const destination = createTaskList
-        ? await invoke<Destination>("task_prepare_chat_note", {
+      let destination = target;
+      if (saveAnswer && office) {
+        if (
+          !activeProject ||
+          !/\.(md|markdown)$/i.test(noteTitle.trim()) ||
+          /[\\/\r\n]/.test(noteTitle)
+        )
+          throw Error(
+            t(
+              "请输入有效的 Markdown 文件名。",
+              "Enter a valid Markdown filename.",
+            ),
+          );
+        beforeSave("");
+        if (savedNote) {
+          const data = await invoke<FileData>("task_document", {
             projectId: project,
-            title: t("任务清单.md", "Tasks.md"),
+            documentId: savedNote.id,
+          });
+          destination = { id: savedNote.id, data };
+        } else {
+          destination = await invoke<Destination>("office_save_answer_note", {
+            projectId: project,
+            title: noteTitle.trim(),
+            content: office.markdown,
             source: message.source,
-          })
-        : target;
+          });
+          setSavedNote({ id: destination.id, path: destination.data.path });
+          onNoteSaved?.();
+        }
+        if (!selected.length) {
+          setReceipt({ path: destination.data.path, tasks: 0 });
+          return;
+        }
+      } else if (createTaskList) {
+        beforeSave("");
+        destination = await invoke<Destination>("task_prepare_chat_note", {
+          projectId: project,
+          title: t("任务清单.md", "Tasks.md"),
+          source: message.source,
+        });
+      }
       if (!destination) return;
       const { id, data } = destination;
       if (data.missing || data.draft)
@@ -253,7 +308,8 @@ export default function ChatTaskDialog({
         after,
         result,
       });
-      onClose();
+      if (office) setReceipt({ path: data.path, tasks: tasks.length });
+      else onClose();
     } catch (e) {
       setError(String(e));
     } finally {
@@ -264,14 +320,87 @@ export default function ChatTaskDialog({
   function update(index: number, patch: Partial<ActionChoice>) {
     setRows((old) => old.map((r, i) => (i === index ? { ...r, ...patch } : r)));
   }
+  if (receipt)
+    return (
+      <ModalDialog
+        label={heading}
+        className="chat-task-dialog office-review"
+        onClose={onClose}
+      >
+        <h2>{heading}</h2>
+        <p role="status">
+          {t("已写入", "Saved to")}{" "}
+          {projects.find((p) => p.id === project)?.title} /{" "}
+          {receipt.path.split("/").at(-1)}
+        </p>
+        {receipt.tasks > 0 && (
+          <p>
+            {t("已确认任务", "Confirmed tasks")} · {receipt.tasks}
+          </p>
+        )}
+        <div className="chat-task-actions">
+          <button onClick={onClose}>{t("完成", "Done")}</button>
+          {onOpenResult && (
+            <button
+              className="primary"
+              onClick={() =>
+                void onOpenResult(project, receipt.path).catch((e) =>
+                  setError(String(e)),
+                )
+              }
+            >
+              {t("打开笔记", "Open note")}
+            </button>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </ModalDialog>
+    );
   return (
     <ModalDialog
-      label={t("从聊天创建任务", "Create tasks from chat")}
+      label={heading}
       onClose={onClose}
       busy={working}
-      className="chat-task-dialog"
+      className={office ? "chat-task-dialog office-review" : "chat-task-dialog"}
     >
-      <h2>{t("从聊天创建任务", "Create tasks from chat")}</h2>
+      <h2>{heading}</h2>
+      {office && (
+        <div className="office-note-choice">
+          <label>
+            <input
+              type="checkbox"
+              checked={saveAnswer}
+              disabled={working || !!savedPath}
+              onChange={(e) => setSaveAnswer(e.target.checked)}
+            />{" "}
+            {t("保存回答与引用为笔记", "Save answer and citations as a note")}
+          </label>
+          {saveAnswer && (
+            <>
+              <label>
+                {t("笔记文件名", "Note filename")}
+                <input
+                  value={noteTitle}
+                  disabled={working || !!savedPath}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                />
+              </label>
+              <details>
+                <summary>
+                  {t("预览笔记与引用", "Preview note and citations")}
+                </summary>
+                <pre>{office.markdown}</pre>
+              </details>
+              <small>
+                {t(
+                  "勾选的行动项会追加到这篇笔记。同一回答在同一空间重复保存会沿用原笔记。",
+                  "Selected tasks will be added to this note. Saving this answer again in the same space reuses the original note.",
+                )}
+              </small>
+            </>
+          )}
+        </div>
+      )}
       <label>
         {message.source.candidateId
           ? t("AI 建议 · 选择原话", "Assistant suggestion · select a passage")
@@ -369,7 +498,7 @@ export default function ChatTaskDialog({
       <label>
         {t("目标空间", "Destination space")}
         <select
-          disabled={working || !message.source.general}
+          disabled={working || !!savedPath || !message.source.general}
           value={project}
           onChange={(e) => {
             setProject(e.target.value);
@@ -384,26 +513,46 @@ export default function ChatTaskDialog({
           ))}
         </select>
       </label>
-      <label>
-        {t("目标 Markdown 文档", "Destination Markdown note")}
-        <select
-          disabled={working || !activeProject || createTaskList}
-          value={documentId}
-          onChange={(e) => setDocumentId(e.target.value)}
-        >
-          <option value="">
-            {createTaskList
-              ? t("任务清单（确认保存时创建）", "Task list (created on save)")
-              : t("选择文档", "Choose a note")}
-          </option>
-          {docs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.title}
+      {!saveAnswer && (
+        <label>
+          {t("目标 Markdown 文档", "Destination Markdown note")}
+          <select
+            disabled={working || !activeProject || createTaskList}
+            value={documentId}
+            onChange={(e) => setDocumentId(e.target.value)}
+          >
+            <option value="">
+              {createTaskList
+                ? t("任务清单（确认保存时创建）", "Task list (created on save)")
+                : t("选择文档", "Choose a note")}
             </option>
-          ))}
-        </select>
-      </label>
-      {target && !ready && (
+            {docs.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {savedPath && (
+        <p role="status">
+          {t("回答笔记已保存", "Answer note saved")} ·{" "}
+          {savedPath.split("/").at(-1)}{" "}
+          {error && onOpenResult && (
+            <button
+              disabled={working}
+              onClick={() =>
+                void onOpenResult(project, savedPath).catch((e) =>
+                  setError(String(e)),
+                )
+              }
+            >
+              {t("打开已保存笔记", "Open saved note")}
+            </button>
+          )}
+        </p>
+      )}
+      {!saveAnswer && target && !ready && (
         <p role="alert">
           {t(
             "该文档有待恢复的编辑或已移除，请先打开核对。",
@@ -414,7 +563,7 @@ export default function ChatTaskDialog({
       {error && (
         <div role="alert">
           {error}{" "}
-          {documentId && (
+          {!saveAnswer && documentId && (
             <button disabled={working} onClick={() => reload((v) => v + 1)}>
               {t("重读目标文档", "Reload destination")}
             </button>
@@ -431,12 +580,16 @@ export default function ChatTaskDialog({
           disabled={
             !ready ||
             working ||
-            selected.length === 0 ||
+            (!saveAnswer && selected.length === 0) ||
+            (saveAnswer && (!activeProject || !noteTitle.trim())) ||
             selected.some((r) => !r.title.trim())
           }
           onClick={() => void save()}
         >
-          {t("保存到文档", "Save to note")} · {selected.length}
+          {office
+            ? t("应用所选", "Apply selected")
+            : t("保存到文档", "Save to note")}{" "}
+          · {selected.length + Number(saveAnswer)}
         </button>
       </div>
     </ModalDialog>

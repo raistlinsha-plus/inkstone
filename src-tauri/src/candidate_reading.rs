@@ -241,17 +241,7 @@ pub(crate) fn workspace_candidates(
             .as_ref()
             .map(|docs| docs.get(path).ok_or("所选文档已移除"))
             .transpose()?;
-        let body = files::read_text(&files::resolve(&ws.root, path, false)?)?;
-        if !body.trim().is_empty() && body.chars().count() <= 2800 {
-            let mut hit = explicit_passage(
-                path,
-                doc.map_or(path, |(_, title)| title),
-                &files::hash(&body),
-                1,
-                body.lines().count(),
-                body.lines().collect::<Vec<_>>().join("\n"),
-            );
-            hit.document_id = doc.map(|(id, _)| id.clone());
+        if let Some(hit) = short_original(ws, path, doc)? {
             if gate.is_none_or(|g| crate::assistant::grounding::in_followup_range(g, &hit)) {
                 passages.clear();
                 passages.push(hit);
@@ -260,6 +250,30 @@ pub(crate) fn workspace_candidates(
     }
     Ok(passages)
 }
+
+fn short_original(
+    ws: &Workspace,
+    path: &str,
+    doc: Option<&(String, String)>,
+) -> Result<Option<SearchResult>, String> {
+    let body = files::read_text(&files::resolve(&ws.root, path, false)?)?;
+    if body.trim().is_empty() || body.chars().count() > 2800 {
+        return Ok(None);
+    }
+    let mut hit = explicit_passage(
+        path,
+        doc.map_or(path, |(_, title)| title),
+        &files::hash(&body),
+        1,
+        body.lines().count(),
+        body.lines().collect::<Vec<_>>().join("\n"),
+    );
+    hit.document_id = doc.map(|(id, _)| id.clone());
+    Ok(Some(hit))
+}
+
+const INSPECT_NOTE: &str = "以下为当前选定文档的原文，尚未逐项核实。逐项依原行回答并就近引用。对象、时段、版本不同的原文不得互借；仅有预计或条件时保留其限定。文中确无当前所问就说明不足。历史用户问题只用于理解指代。";
+const INSPECT_STATUS: &str = "已提供选定短文原行，由回答模型核对";
 
 pub(crate) fn explicit_passage(
     id: &str,
@@ -504,7 +518,7 @@ pub(crate) fn add_calculation(
 #[derive(Default)]
 pub(crate) struct FacetCoverage(pub Vec<(String, Vec<usize>)>);
 
-fn display_literal(text: &str) -> String {
+pub(crate) fn display_literal(text: &str) -> String {
     // Source or question text can itself contain Markdown links, citations and fences.
     if !text.contains(['[', ']', '<', '>', '\n', '`', '*', '|', '#', '_', '~', '\\']) {
         return text.to_string();
@@ -599,6 +613,7 @@ pub(crate) async fn scoped_context(
     generation: u64,
     allow_model: bool,
     allow_related: bool,
+    intent: (&str, Option<&str>),
 ) -> Result<ScopedContext, String> {
     let fast = crate::assistant_runtime::local_first(budget, has_web, |n| {
         fast_context(ws, found, n, scope, gate)
@@ -687,6 +702,7 @@ pub(crate) async fn scoped_context(
         context.coverage.0.push((facet.question.clone(), citations));
     }
     let mut used_related = false;
+    let mut explicit_veto = false;
     if allow_related && review.reading.facets().iter().all(|f| f.quotes.is_empty()) {
         let mut concordance = None;
         if scope.is_some()
@@ -701,8 +717,18 @@ pub(crate) async fn scoped_context(
                 );
             }
         }
+        // An empty result from a recognized named-subject pattern vetoes rows
+        // that failed its object/condition checks.
+        explicit_veto = concordance.as_ref().is_some_and(Vec::is_empty);
+        let try_short = concordance.is_none() && gate.is_none();
         let mut related = concordance
             .unwrap_or_else(|| related_originals(ws, found, budget, scope, gate, question));
+        if try_short && related.is_empty() && scope.is_some() && found.strict_reader_floor.is_none()
+        {
+            if let [hit] = passages.as_slice() {
+                related = evidence_reader::concordance::short_related(&current_question, hit);
+            }
+        }
         if providers::chat_source_text(&related).chars().count() + RELATED_NOTE.chars().count()
             > budget
         {
@@ -716,6 +742,162 @@ pub(crate) async fn scoped_context(
             context.coverage.0.clear();
             context.guidance = format!("\n{RELATED_NOTE}");
             used_related = true;
+        }
+    }
+    let incomplete =
+        context.sources.is_empty() && context.coverage.0.iter().any(|(_, ids)| ids.is_empty());
+    let partial = intent.1.is_some() && evidence_reader::inspection::compound_price_question(intent.0);
+    if let Some(path) = scope.filter(|_| {
+        allow_related
+            && ((incomplete && !explicit_veto) || partial)
+            && !has_web
+            && found.strict_reader_floor.is_none()
+    }) {
+        let extra;
+        let whole = if let Some(hit) = passages
+            .first()
+            .filter(|h| passages.len() == 1 && h.id == 0)
+        {
+            Some(hit)
+        } else {
+            let docs = crate::managed_sources(&state.data_dir, ws)?;
+            let doc = docs
+                .as_ref()
+                .map(|all| all.get(path).ok_or("所选文档已移除"))
+                .transpose()?;
+            extra = short_original(ws, path, doc)?;
+            extra.as_ref()
+        };
+        if let Some(hit) = whole.filter(|h| {
+            gate.is_none_or(|g| {
+                g.sources
+                    .iter()
+                    .any(|p| p.path == h.path && p.hash == h.hash && p.document_id == h.document_id)
+            })
+        }) {
+            let reading = if partial {
+                evidence_reader::inspection::compound_rows(intent.0, intent.1.unwrap_or_default(), hit)
+            } else {
+                evidence_reader::inspection::lines(intent.0, intent.1, hit)
+            };
+            let mut combined = context.sources.clone();
+            for row in reading {
+                if !combined.iter().any(|s| {
+                    s.path == row.path
+                        && s.start_line <= row.start_line
+                        && s.end_line >= row.end_line
+                }) {
+                    combined.push(row);
+                }
+            }
+            if combined.len() > context.sources.len()
+                && providers::chat_source_text(&combined).chars().count()
+                    + INSPECT_NOTE.chars().count()
+                    <= budget
+            {
+                check(state, &|| {
+                    same_workspace() && crate::sources_current(state, ws, &combined)
+                })?;
+                context.sources = combined;
+                context.guidance = format!("\n{INSPECT_NOTE}");
+                context.coverage.0.clear();
+                context.step = Some(format!("{} · {INSPECT_STATUS}", review.step));
+                context.warning = Some(INSPECT_STATUS.into());
+                context.stats = Some(review.stats);
+                return Ok(context);
+            }
+        }
+    }
+    if scope.is_none()
+        && allow_related
+        && incomplete
+        && !has_web
+        && found.strict_reader_floor.is_none()
+    {
+        // A workspace search may inspect only current ranked originals. A
+        // second local keyword lookup can recover a noun omitted in a follow-up.
+        let mut candidates = passages;
+        if let Some(previous) = intent.1.filter(|_| gate.is_none()) {
+            let query = format!(
+                "{} {}",
+                previous.chars().take(220).collect::<String>(),
+                intent.0
+            );
+            let extra = crate::search_inner(
+                state,
+                &query,
+                None,
+                false,
+                Some("keyword"),
+                &state.cancel_chat,
+                None,
+            )
+            .await?;
+            for hit in workspace_candidates(state, ws, None, &extra, None)? {
+                if candidates.len() >= 8 {
+                    break;
+                }
+                if !candidates.iter().any(|s| {
+                    s.path == hit.path
+                        && s.start_line == hit.start_line
+                        && s.end_line == hit.end_line
+                }) {
+                    candidates.push(hit);
+                }
+            }
+        }
+        let mut ranked = Vec::new();
+        for passage in &candidates {
+            for (score, mut row) in
+                evidence_reader::inspection::ranked_lines(intent.0, intent.1, passage)
+            {
+                // Workspace-wide originals have not been selected by the user.
+                // Demand at least one substantial or several short query words.
+                if score >= 6
+                    && gate.is_none_or(|g| crate::assistant::grounding::in_followup_range(g, &row))
+                {
+                    row.match_kind = "reading-original".into();
+                    ranked.push((score, row));
+                }
+            }
+        }
+        ranked.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+        let mut per_doc = HashMap::<String, usize>::new();
+        for (_, row) in ranked {
+            let count = per_doc.entry(row.path.clone()).or_default();
+            if *count >= 2
+                || context
+                    .sources
+                    .iter()
+                    .any(|s| s.path == row.path && s.start_line == row.start_line)
+            {
+                continue;
+            }
+            context.sources.push(row);
+            if providers::chat_source_text(&context.sources)
+                .chars()
+                .count()
+                + RELATED_NOTE.chars().count()
+                > budget
+            {
+                context.sources.pop();
+                continue;
+            }
+            *count += 1;
+            if context.sources.len() == 5 {
+                break;
+            }
+        }
+        if !context.sources.is_empty() {
+            check(state, &|| {
+                same_workspace() && crate::sources_current(state, ws, &context.sources)
+            })?;
+            context.coverage.0.clear();
+            context.guidance = format!("\n{RELATED_NOTE}");
+            context.stats = Some(review.stats);
+            context.step = Some(format!("{} · 已从空间检索结果补读相关原行", review.step));
+            context.warning = Some("空间候选原文需逐项核对".into());
+            return Ok(context);
         }
     }
     context.stats = Some(review.stats);

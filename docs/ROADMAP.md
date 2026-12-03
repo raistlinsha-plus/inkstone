@@ -1,5 +1,7 @@
 # Inkstone roadmap
 
+**Local desktop progress.** The Mac workbench supports conversations with or without selected documents, follow-up edits, cited notes and individually confirmed tasks. Windows 11 x64 remains an engineering candidate. Version 1.7 will focus on turning selected progress reports into a review agenda and sourced actions. [Local Mac stable release notes (Chinese)](DELIVERY-v1.6.0.md)
+
 **v1.5.0 (10227), stable source release.** Follow-up evidence retrieval and Mac window lifecycle changes have landed. Windows 11 x64 enters engineering validation for a planned 1.6 release. Multi-image comparison is a candidate for 1.7.
 
 **1.4.0 stable · build 10225.** The release brings project images into chat and lets you save generated pictures. Near-term work focuses on follow-up evidence retrieval and independent Mac distribution testing. The milestones below preserve the planning history. [Stable release](DELIVERY-v1.4.0.en.md)

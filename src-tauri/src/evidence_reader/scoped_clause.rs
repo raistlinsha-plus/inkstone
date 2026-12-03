@@ -42,6 +42,11 @@ impl<'a> Frame<'a> {
         })
     }
 
+    /// A repeated condition (e.g. a maintenance period) is not the owner.
+    pub(crate) fn inferred_condition(&self, candidate: &str) -> bool {
+        self.subject != candidate && self.condition.contains(candidate)
+    }
+
     /// Read only lines which repeat the complete subject *and* condition.
     /// Keep each as an unverified original for normal grounded generation.
     /// A second named subject or condition must not inherit this frame.
