@@ -2708,9 +2708,13 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
   await screen.findByAltText("Board.heic");
   fireEvent.change(screen.getByLabelText("视觉模型"),{target:{value:"vision-test"}});
+  // A user can keep the review open until their first draft is saved.
+  await waitFor(() => expect(mockConversation?.draft).toBe("请比较白板和会议笔记。"));
+  expect(calls("assistant_ask")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button",{name:"发送图片"}));
   await waitFor(() => expect(calls("assistant_ask")).toHaveLength(1));
   expect(calls("assistant_ask")[0][1]).toMatchObject({
+    conversationId: mockConversation.id,
     sources:{projectId:"p1",documentIds:["a.md",photo.id],image:{documentId:photo.id,mode:"vision"}},
     visionConsent:{documentId:photo.id,model:"vision-test",baseUrl,previewHash:"viewed-digest"},
   });

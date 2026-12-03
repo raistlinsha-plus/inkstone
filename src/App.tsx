@@ -2629,8 +2629,9 @@ export default function App() {
       return;
     }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
-    const intent = JSON.stringify([generalAsk, assistant.conversation?.id, epoch, navigation, plan, prompt, options?.retry?.id]);
-    if (consent && (intent !== reviewedIntent || !generalAsk || plan?.image?.mode !== "vision" ||
+    const reviewIntent = (conversationId?: string) =>
+      JSON.stringify([generalAsk, conversationId, epoch, navigation, plan, prompt, options?.retry?.id]);
+    if (consent && (reviewIntent(assistant.conversation?.id) !== reviewedIntent || !generalAsk || plan?.image?.mode !== "vision" ||
       plan.image.documentId !== consent.documentId || settings.chat.baseUrl !== consent.baseUrl)) {
       fail(t("图片、问题或发送范围已变化，请重新确认。", "The image, question or source selection changed. Review before sending."));
       return;
@@ -2638,7 +2639,32 @@ export default function App() {
     if (generalAsk && plan?.image?.mode === "vision" && !consent) {
       const photo = libraryView.documents.find(d => d.id === plan.image?.documentId && d.projectId === plan.projectId && d.status === "ready");
       if (!photo) {fail(t("所选图片已不可用。","The selected image is unavailable.")); return;}
-      setVisionReview({ photo, retry: options?.retry, baseUrl: settings.chat.baseUrl, model: settings.chat.model, intent });
+      let conversationId = assistant.conversation?.id;
+      if (!conversationId || assistant.conversation?.archived) {
+        // The first autosave assigns an ID. Bind consent to that durable conversation.
+        newConversationInFlight.current = true;
+        setOpeningConversation(true);
+        try {
+          conversationId = (await assistant.ensureGeneral()).id;
+        } catch (error) {
+          fail(error);
+          return;
+        } finally {
+          newConversationInFlight.current = false;
+          setOpeningConversation(false);
+        }
+        if (
+          epoch !== workspaceEpoch.current ||
+          navigation !== openSequence.current ||
+          !assistantRef.current.general ||
+          navigationBlocked() ||
+          (!options?.retry && (prompt !== questionRef.current || plan !== draftContextRef.current.sources))
+        ) return;
+      }
+      setVisionReview({
+        photo, retry: options?.retry, baseUrl: settings.chat.baseUrl,
+        model: settings.chat.model, intent: reviewIntent(conversationId),
+      });
       return;
     }
     const id = crypto.randomUUID(),
