@@ -9,7 +9,7 @@ use crate::{
 use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use tauri::Emitter;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -92,6 +92,11 @@ fn transforms_text(request: &str) -> bool {
     .any(|term| request.contains(term))
 }
 
+fn revises_draft(request: &str) -> bool {
+    ["改给", "改成", "改为", "翻成", "换成", "压缩到", "语气放", "结合这", "加入周报", "make it shorter", "make it more formal", "adapt it for", "rewrite for", "change it to", "address it to"]
+        .iter().any(|term| request.contains(term))
+}
+
 fn web_route(question: &str, access: WebAccess) -> WebRoute {
     let (request, quoted) = request_text(question);
     let has = |terms: &[&str]| terms.iter().any(|term| request.contains(term));
@@ -141,7 +146,7 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
         "fact-check",
         "look up",
     ]);
-    let revision = transforms_text(&request);
+    let revision = transforms_text(&request) || revises_draft(&request);
     let writing = has(&["写一", "写封", "拟一", "draft a", "write a"]);
     let needs_source = revision && public_source && !quoted;
     if (revision || writing)
@@ -588,6 +593,63 @@ fn selected_passages(
     Ok(out)
 }
 
+/// Read only the explicitly selected short documents, preserving the original
+/// IDs and hashes. The current and prior user questions locate candidate
+/// sentences; answers from the previous turn never supply factual values.
+fn selected_note_lines(
+    data: &std::path::Path,
+    started: &assistant::Started,
+    documents: &[Evidence],
+    passages: &[SearchResult],
+) -> Result<Vec<Evidence>, String> {
+    let question = &started.grounded_question;
+    let previous = started.previous_questions.last().map(String::as_str);
+    let mut candidates = Vec::new();
+    for (index, (item, passage)) in documents.iter().zip(passages).enumerate() {
+        let (title, body) =
+            original(data, &started.conversation_id, &item.metadata).ok_or("已选文档已移除")?;
+        let hash = files::hash(&body);
+        if item.metadata.content_hash.as_deref() != Some(&hash) {
+            return Err("已选文档已变化".into());
+        }
+        // Never promote a chunk of a larger note into a complete original.
+        if body.chars().count() > 2800
+            || passage.start_line != 1
+            || passage.end_line != body.lines().count()
+        {
+            continue;
+        }
+        let mut whole = crate::candidate_reading::explicit_passage(
+            &passage.path,
+            &title,
+            &hash,
+            1,
+            body.lines().count(),
+            body,
+        );
+        whole.document_id.clone_from(&passage.document_id);
+        for (score, row) in
+            crate::evidence_reader::inspection::ranked_lines(question, previous, &whole)
+        {
+            candidates.push((score, index, row));
+        }
+    }
+    candidates.sort_by_key(|(score, doc, row)| (std::cmp::Reverse(*score), *doc, row.start_line));
+    let mut result = Vec::new();
+    let mut per_note = std::collections::HashMap::new();
+    for (_, index, row) in &candidates {
+        let count = per_note.entry(*index).or_insert(0);
+        if *count < 3 {
+            result.push(local_excerpt(&documents[*index], row)?);
+            *count += 1;
+        }
+        if result.len() >= 8 {
+            break;
+        }
+    }
+    Ok(result)
+}
+
 pub fn record_web_search(trace: &mut Trace, web: &WebTurn) {
     if let Some(examined) = web.examined {
         trace
@@ -968,8 +1030,12 @@ pub async fn general(
     let selected_scope = !selection.is_empty();
     let expect_web = web.expected || !web.evidence.is_empty();
     let grounded = selected_scope || expect_web;
+    let revision = !grounded && started.previous_answer.is_some()
+        && (revises_draft(&request_body) || transforms_text(&request_body));
     let system = if grounded {
         providers::ANSWER_SYSTEM
+    } else if revision {
+        "你是写作编辑，依据用户提供的材料完成当前委托。"
     } else {
         GENERAL_SYSTEM
     };
@@ -993,27 +1059,37 @@ pub async fn general(
             question.to_owned()
         }
     } else {
-        let original = serde_json::to_string(question).unwrap_or_default();
-        let prior = started
-            .previous_answer
-            .as_deref()
-            .map(|answer| serde_json::to_string(answer).unwrap_or_default())
-            .unwrap_or_default();
-        let previous = serde_json::to_string(
-            &started
-                .previous_questions
-                .iter()
-                .rev()
-                .take(3)
-                .map(|q| q.chars().take(350).collect::<String>())
-                .collect::<Vec<_>>(),
-        )
-        .unwrap_or_default();
-        format!("前几轮问题（由近到远，仅供对话）：{previous}\n上轮回答摘录（仅供编辑与追问）：{prior}\n当前问题：{original}")
+        question.to_owned()
     };
+    let new_recipient = ["改给", "改为给", "改成给", "改成发给", "改为面向", "改成面向", "rewrite for", "adapt it for", "address it to", "address this to"].iter().any(|term| request_body.contains(term));
+    if revision && new_recipient {
+        prompt = format!("重写上一份成品，使全文能直接交给本轮指定的读者。按行动人区分每件事：新收件人要做什么，原参与者仍须做什么。保留上稿中仍有效的行动、时间、地点和篇幅限制。逐项核对此次新增的要求。按用户要求的形式输出。\n\n最新委托：{prompt}");
+    } else if revision {
+        prompt = format!("按最新委托编辑上稿。以更新后的事实为准，核对每个时间对应的事件，保留其余条件。检查最终正文的语言、长度和句数。\n\n最新委托：{prompt}");
+    }
+    let available = config.context_chars.saturating_sub(system.chars().count() + prompt.chars().count() + 400);
+    let mut exchange = None;
+    if !grounded && !started.drafting_requests.is_empty() && available >= 160 {
+        if let Some(answer) = &started.previous_answer {
+            let (last, older) = started.drafting_requests.split_last().expect("nonempty drafting history");
+            let historical = assistant::brief::prompt(older, None, available / 5);
+            let user = historical + &assistant::brief::excerpt(last, (available / 3).min(6000));
+            let remaining = available.saturating_sub(user.chars().count()).min(12000);
+            exchange = Some((user, assistant::brief::excerpt(answer, remaining)));
+        } else {
+            let prior = assistant::brief::prompt(&started.drafting_requests, None, available);
+            prompt = format!("{prior}当前用户请求：{prompt}");
+        }
+    } else if selected_scope && (transform || revises_draft(&request_body)) {
+        let prior = assistant::brief::prompt(&started.drafting_requests, started.previous_answer.as_deref(), available / 4);
+        if !prior.is_empty() {
+            prompt = format!("{prior}当前用户请求：{prompt}\n核对项目事实时只用本轮原文。");
+        }
+    }
+    let conversation_cost = system.chars().count() + exchange.as_ref().map_or(0, |(q, a)| q.chars().count() + a.chars().count());
     let budget = config
         .context_chars
-        .saturating_sub(system.chars().count() + prompt.chars().count() + 300);
+        .saturating_sub(conversation_cost + prompt.chars().count() + 300);
     // Selected text transformations need their whole input. For a factual request
     // only the selected original sentences become evidence, just as in a scoped ask.
     let mut review_failed = false;
@@ -1105,6 +1181,15 @@ pub async fn general(
                     }
                 }
                 if related.len() == 6 { break }
+            }
+        }
+        if selected.is_empty() && related.is_empty() && selection.attachments.is_empty()
+            && (2..=5).contains(&selection.document_ids.len()) && image.is_none()
+            && clock.is_none() && resolved_day.is_none() {
+            related = selected_note_lines(data, started, &evidence, &passages)?;
+            if !related.is_empty() {
+                trace.steps.push(format!("已选笔记 · {} 处原行供核对", related.len()));
+                prompt.push_str("\n每项答案都须核对当前选择的笔记。跨文档关联需要两个原文中的对象和条件相符，不能把另一对象的数值借给当前对象。");
             }
         }
         if selected.is_empty() && !related.is_empty() {
@@ -1232,17 +1317,17 @@ pub async fn general(
             .map(|e| (e.metadata.citation, e.text.as_str()))
             .collect::<Vec<_>>();
         let available = config.context_chars.saturating_sub(
-            system.chars().count() + context.chars().count() + prompt.chars().count() + 120,
+            conversation_cost + context.chars().count() + prompt.chars().count() + 120,
         );
         crate::candidate_reading::add_calculation(question, &inputs, &mut prompt, available);
     }
     let remaining = config.context_chars.saturating_sub(
-        system.chars().count() + prompt.chars().count() + context.chars().count() + 120,
+        conversation_cost + prompt.chars().count() + context.chars().count() + 120,
     );
     let (preferences, usage) =
         assistant::memory::compose(data, assistant::GENERAL_OWNER, None, memory, remaining);
     prompt.push_str(&preferences);
-    let user = format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}");
+    let user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
     let partial = if !has_web {
         coverage.partial_text(|id| external.get(id - 1).map(|e| e.text.clone()))
     } else {
@@ -1298,18 +1383,20 @@ pub async fn general(
     let user = if let Some((_, citation)) = &pixels {
         format!("{user}\n附图对应来源 [{citation}]。请引用该编号说明从图中观察到的内容，读不清处注明不确定。")
     } else { user };
+    let check_numbers = grounded && factual && pixels.is_none() && answer_validation::measurement_question(question);
     let mut output = crate::request_receipt::with_sources(
         &[],
         &external,
-        providers::stream_chat_with_image(
+        providers::stream_conversation(
             &state.client,
             &config,
             key.as_deref(),
             system,
+            exchange.as_ref().map(|(q, a)| (q.as_str(), a.as_str())),
             &user,
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
             &state.cancel_chat,
-            app,
+            app.filter(|_| !check_numbers),
             request,
         ),
     )
@@ -1340,6 +1427,12 @@ pub async fn general(
     } else {
         &output.finish_reason
     };
+    if check_numbers {
+        let originals = external.iter().map(|s| (s.metadata.citation, s.text.as_str())).collect::<Vec<_>>();
+        if answer_validation::guard_measurements(question, &mut output.text, &originals, &coverage) {
+            trace.steps.push("按本轮原文核对答复中的数值，保留可核实部分".into());
+        }
+    }
     if finish == "stop" {
         coverage.complete_text(&mut output.text, |id| {
             external.get(id - 1).map(|e| e.text.clone())

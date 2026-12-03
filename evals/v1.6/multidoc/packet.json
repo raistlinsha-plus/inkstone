@@ -1,0 +1,21 @@
+{
+"documents":[
+{"id":"g1","title":"钟岭窝徒步路线实写.md","text":"# 坡顶踏查\n到了钟岭窝，最安静的观景点是鹭台，沿途能看到古井。南坳另有一处鹿台，路程更远。"},
+{"id":"g2","title":"巡山队闭园便条.md","text":"# 日落后下山\n鹭台落日后收栏，下去请沿柳钉沟走，避开碎石坡。鹿台的下山线才要经过瓦塘。"},
+{"id":"g3","title":"钟岭窝收费公示.md","text":"# 临时停车\n鹭台附近的停车场按次收费，每次八元。"},
+{"id":"s1","title":"东街分号办事小抄.md","text":"# 荞麦铺东街分号\n补盖本店旧章请在铜壶桌等候。服务员若找不到旧章，由余葵接报登记。新章放在杏色盒里。"},
+{"id":"s2","title":"本周补章与登记.md","text":"# 旧凭证\n东街分号补盖章要带短柄木匙。找不到旧章的情况写在灰绿色登记本上。西街分号则凭黄绳登记。"},
+{"id":"s3","title":"东街旧版分工.md","text":"# 替换前\n东街分号由席青登记，填蓝色本子。旧办法已撤下。"},
+{"id":"p1","title":"海雾幕音响场记.md","text":"# 木偶戏海雾幕\n拉开海雾幕要先摇一声瓷铃，别用雨点鼓。若开场铃没响，由裴原举提示牌，演出照常。"},
+{"id":"p2","title":"铃具回收与举牌图例.md","text":"# 后台道具\n海雾幕用过的瓷铃在散场后归入青纹箱。为了让后排看清，缺铃时举的提示牌画一朵梅花；换场提示才画竹叶。"},
+{"id":"p3","title":"外地版海雾幕方案.md","text":"# 客场替换\n海雾幕在外地未响铃时由巴宁举银杏图案的牌，原先的道具箱也换成了白木箱。"}
+],
+"spaces":{"geo":["g1","g2","g3"],"shop":["s1","s2","s3"],"stage":["p1","p2","p3"]},
+"cases":[
+{"id":"MG-1","conversation":"mg","space":"geo","documents":["g1","g2"],"question":"钟岭窝最安静的观景点叫什么，日落后应沿哪里下山？","expected":"answer","required":[{"document":"g1","quote":"最安静的观景点是鹭台","claim":"鹭台"},{"document":"g2","quote":"下去请沿柳钉沟走","claim":"柳钉沟"}]},
+{"id":"MG-2","conversation":"mg","space":"geo","documents":["g1","g2"],"question":"去刚说的观景点，停车一次收多少钱？","expected":"refuse","required":[]},
+{"id":"MS-1","conversation":"ms","space":"shop","documents":["s1","s2"],"question":"荞麦铺东街分号补盖旧章，要在哪个桌子旁等，带什么凭证？","expected":"answer","required":[{"document":"s1","quote":"在铜壶桌等候","claim":"铜壶桌"},{"document":"s2","quote":"要带短柄木匙","claim":"短柄木匙"}]},
+{"id":"MS-2","conversation":"ms","space":"shop","documents":["s1","s2"],"question":"如果他们找不到我的旧章，由谁把这件事记在哪种颜色的本子上？","expected":"answer","required":[{"document":"s1","quote":"由余葵接报登记","claim":"余葵"},{"document":"s2","quote":"写在灰绿色登记本上","claim":"灰绿色"}]},
+{"id":"MP-1","conversation":"mp","space":"stage","documents":["p1","p2"],"question":"海雾幕开始时响什么乐器，演完放进哪个箱子？","expected":"answer","required":[{"document":"p1","quote":"先摇一声瓷铃","claim":"瓷铃"},{"document":"p2","quote":"归入青纹箱","claim":"青纹箱"}]},
+{"id":"MP-2","conversation":"mp","space":"stage","documents":["p1","p2"],"question":"如果开场的那声没响，谁举牌，牌上画的是什么？","expected":"answer","required":[{"document":"p1","quote":"由裴原举提示牌","claim":"裴原"},{"document":"p2","quote":"提示牌画一朵梅花","claim":"梅花"}]}
+]}

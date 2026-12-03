@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "inkstone"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1701,6 +1701,7 @@ dependencies = [
  "tokio",
  "uuid",
  "walkdir",
+ "windows",
  "windows-sys 0.61.2",
  "zip",
 ]

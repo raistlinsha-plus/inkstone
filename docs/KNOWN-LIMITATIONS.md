@@ -1,8 +1,14 @@
-# Known limitations · v1.5.0
+# Known limitations · v1.6.0
 
 Version 1.4 supports one library image in a general chat turn. Vision sends a confirmed JPEG preview. Generation requires an image-capable provider returning inline image data. [Image workflows in v1.4](DELIVERY-v1.4.0.en.md)
 
 ## Document Q&A
+
+In v1.6 a follow-up can still miss an available answer when it switches to another event or asks for an equipment return point documented in another note. Name the event or item, check the selected sources and open the cited lines. In a separate test with two selected notes, the model answered both turns and identified a missing fee. This single conversation has limited coverage. [v1.6 evaluation and sample sizes](DELIVERY-v1.6.0.en.md)
+
+In general writing, changing the recipient can lose an original participant’s action. In the tested handoff, the model kept the changed time and badge distribution but omitted speaker check-in. Review the actors, dates and actions before sending a revision.
+
+### v1.5 results
 
 Version 1.5 improves Chinese follow-ups about a single selected note. A pronoun may still refer to several people or places, and a question with several conditions may receive an incomplete answer. If that happens, name the subject, ask for the missing item and check the cited lines. English questions, comparisons across multiple documents and long tables need their own evaluations. [How to ask a follow-up](USER-MANUAL.en.md#ask-a-follow-up-about-your-notes)
 
@@ -18,7 +24,7 @@ In the frozen offline keyword replay, version 1.4.0 supplied 21 of 53 annotated 
 
 The v1.5 Windows engineering workflow covers an x64 build, per-user installation and reopening a note. This build was developed on macOS. Installation and startup on Windows still require native verification. [Windows engineering scope (Chinese)](WINDOWS-ENGINEERING.zh-CN.md)
 
-The public v1.5.0 source release targets macOS 13 or later on Apple Silicon. A public app download still needs Developer ID signing, Apple notarization, a clean-Mac install test and a binary license review. The local beta.2 build passed native macOS text-composition checks in the editor and space rename field. Additional input methods, manual VoiceOver use and long writing sessions still need testing. Browser tests exercise selected editor and task workflows with fixture data. [Distribution runbook](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
+The public v1.6.0 source release targets macOS 13 or later on Apple Silicon. The separately distributed test DMG contains an ad hoc signed app with no Developer ID signature or Apple notarization. macOS may block first launch. Acceptance on a clean Mac remains pending. [Test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445) Native tests verified AppKit marked-text input and recovery after saving a conflicting document as a copy. System input-method candidate windows, manual VoiceOver use and long writing sessions still need testing. [Distribution procedure](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
 
 The interface and the first companion season support English and Simplified Chinese. System dialogs, older messages and provider errors can follow their original language. Independent cross-language retrieval measurements remain pending. Tasks live in managed Markdown notes. An undated task appears in Tasks; a due date, follow-up date or scheduled work session gives it a place in Calendar. [User manual](USER-MANUAL.en.md)
 

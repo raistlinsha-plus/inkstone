@@ -253,6 +253,7 @@ export default function App() {
     savePanePreference("sidebar-closed", sidebarClosed);
   }, [panelOpen, sidebarClosed]);
   const sidebarDrag = useRef<{ x: number; width: number } | null>(null);
+  const [nameBusy, setNameBusy] = useState(false);
   const [libraryMutationBusy, setLibraryMutationBusy] = useState(false);
   const libraryMutation = useRef<PendingMutation | null>(null);
   const libraryGeneration = useRef(0);
@@ -373,11 +374,19 @@ export default function App() {
     saveAssistantDraft(currentAssistantScope(), questionRef.current);
   }
   const [assistantExpanded, setAssistantExpanded] = useState(false);
+  const expandedOrigin = useRef<{
+    root: string;
+    path: string;
+    mode: EditorMode;
+    position: EditorPosition;
+    content: string;
+  } | null>(null);
+  const [rangeOwner, setRangeOwner] = useState("");
   const compactWindow = useCompactWindow();
   const focusedKnowledge =
     panelOpen &&
     (compactWindow || ((assistantExpanded || generalAsk) && panel === "ask"));
-  const standaloneAskOpen = generalAsk && panelOpen && panel === "ask";
+  const workbenchOpen = (generalAsk || assistantExpanded) && panelOpen && panel === "ask";
   const [assistantScopeChanged, setAssistantScopeChanged] = useState(false);
   const assistantScopeResolver = useRef(currentAssistantScope);
   assistantScopeResolver.current = currentAssistantScope;
@@ -400,8 +409,7 @@ export default function App() {
     restoreDraftContext();
     setAssistantScopeChanged(false);
     setAssistantRunError(undefined);
-    setCitationPreview(undefined);
-    setCitationReturn(false);
+    clearDocumentWorkbench();
   }, [assistant.workspaceKey]);
 
   useEffect(() => {
@@ -533,12 +541,13 @@ export default function App() {
     saveWarning,
     setSaveWarning,
     saveInFlight,
+    draftInFlight,
     syncEditor,
     persistDraft,
     saveCurrent,
   } = useDocumentPersistence({
     workspaceRef,
-    libraryMutationBusy,
+    libraryMutationBusy: libraryMutationBusy || nameBusy,
     formatError: displayError,
     onError: fail,
     onSaved(warning) {
@@ -558,7 +567,6 @@ export default function App() {
   >(null);
   const [fileName, setFileName] = useState("");
   const [nameError, setNameError] = useState("");
-  const [nameBusy, setNameBusy] = useState(false);
   const nameMutation = useRef<PendingMutation | null>(null);
   const [fileMenu, setFileMenu] = useState(false);
   const fileMenuRoot = useRef<HTMLDivElement>(null);
@@ -1278,6 +1286,7 @@ export default function App() {
     return true;
   }
   function revealDocumentPane() {
+    if (expandedOrigin.current) clearDocumentWorkbench();
     if (focusedKnowledge) {
       setPanelOpen(false);
       setAssistantExpanded(false);
@@ -1544,7 +1553,7 @@ export default function App() {
     path: string,
     target?: OpeningSource,
     skipLeave = false,
-    restore?: EditorPosition & { mode?: EditorMode },
+    restore?: EditorPosition & { mode?: EditorMode; expectedContent?: string },
   ): Promise<boolean> {
     if (
       calendarWrite.current ||
@@ -1623,6 +1632,15 @@ export default function App() {
           target = undefined;
         }
       }
+      if (restore?.expectedContent !== undefined && file.missing) {
+        expandedOrigin.current = null;
+        fail(t("原文已移除，可在问答中查看引用摘录。", "The original note was removed. The quoted excerpt is still available in the conversation."));
+        return false;
+      }
+      if (restore?.expectedContent !== undefined && restore.expectedContent !== content) {
+        restore = {mode: restore.mode, selection: 0, scroll: 0};
+        fail(t("原文已更新，已打开当前内容。请重新选择段落。", "The original note changed. The current version is open; select the passage again."));
+      }
       const conflict =
         file.missing ||
         (!!file.draft && recovered && file.draft.baseHash !== file.hash);
@@ -1640,6 +1658,10 @@ export default function App() {
       setDraftError("");
       setSaveWarning("");
       setWritingReturn(undefined);
+      setRangeOwner("");
+      if (expandedOrigin.current && !citationOpenInFlight.current && !restore) {
+        clearDocumentWorkbench();
+      }
       setPosition(restore);
       setDocument(next);
       docRef.current = next;
@@ -1787,7 +1809,26 @@ export default function App() {
       nameMutation.current === operation &&
       operation.epoch === workspaceEpoch.current &&
       workspaceRef.current?.root === ws.root;
+    const copied = action === "copy" ? syncEditor() : null;
+    const copyWorkspace = ws.root;
+    async function clearCopiedDraft() {
+      if (!copied || !current()) return;
+      const latest = syncEditor();
+      if (latest?.path === copied.path && latest.content !== copied.content) {
+        await persistDraft();
+        return;
+      }
+      await draftInFlight.current.catch(() => {});
+      await invoke("discard_draft", {
+        path: copied.path,
+        workspaceRoot: copyWorkspace,
+        expected: { content: copied.content, baseHash: copied.hash },
+      }).catch(() => {});
+    }
     try {
+      // Persist restored edits on their current base before copying. A draft write
+      // failure must still allow Save As to recover the editor contents.
+      if (copied) await persistDraft().catch(() => {});
       if (action !== "copy" && !(await mayLeave())) return;
       if (!current()) return;
       if (ws.managedProjectId) {
@@ -1804,9 +1845,10 @@ export default function App() {
           const created = await invoke("library_create_document", {
             projectId: ws.managedProjectId,
             title: path,
-            content: action === "copy" ? (syncEditor()?.content ?? "") : "",
+            content: copied?.content ?? "",
             folder: action === "new" ? createFolder.current : undefined,
           });
+          await clearCopiedDraft();
           window.dispatchEvent(new Event("inkstone-folders"));
           if (!current()) return;
           await refreshLibrary();
@@ -1827,10 +1869,9 @@ export default function App() {
         } else {
           await invoke("create_file", {
             path,
-            content: action === "copy" ? (live?.content ?? "") : "",
+            content: copied?.content ?? "",
           });
-          if (action === "copy" && live)
-            await invoke("discard_draft", { path: live.path }).catch(() => {});
+          await clearCopiedDraft();
         }
         if (!current()) return;
         await refreshFiles();
@@ -2398,7 +2439,13 @@ export default function App() {
     }
   }
   async function leaveGeneralForDocument() {
-    if (!generalAsk) return true;
+    if (!generalAsk) {
+      if (expandedOrigin.current || assistantExpanded) {
+        clearDocumentWorkbench();
+        setPanelOpen(false);
+      }
+      return true;
+    }
     if (!(await switchGeneral(false))) return false;
     setPanelOpen(false);
     return true;
@@ -2436,6 +2483,7 @@ export default function App() {
   }
   function closeKnowledge() {
     if (citationOpenInFlight.current) return;
+    if (assistantExpanded && !generalAsk) return returnFromDocumentChat();
     setCitationPreview(undefined);
     if (generalAsk) {
       void leaveGeneralForDocument().then((left) => {
@@ -2455,6 +2503,67 @@ export default function App() {
     }
     closeKnowledge();
   }
+  function expandDocumentChat() {
+    if (citationOpenInFlight.current || generalAsk) return;
+    const current = syncEditor();
+    if (current && visibleDocument && workspace) {
+      expandedOrigin.current = {
+        root: workspace.root,
+        path: current.path,
+        content: current.content,
+        mode,
+        position: editorHandle.current?.capturePosition() ?? { selection: 0, scroll: 0 },
+      };
+    }
+    setCompanionOpen(false);
+    setPanel("ask");
+    setPanelOpen(true);
+    setAssistantExpanded(true);
+    setFocusQuestion(true);
+  }
+  function clearDocumentWorkbench() {
+    expandedOrigin.current = null;
+    setCitationPreview(undefined);
+    setCitationReturn(false);
+    setAssistantExpanded(false);
+  }
+  function returnFromDocumentChat() {
+    const origin = expandedOrigin.current;
+    clearDocumentWorkbench();
+    setPanelOpen(false);
+    if (!origin || workspaceRef.current?.root !== origin.root || docRef.current?.path !== origin.path) {
+      focusWritingSurface();
+      return;
+    }
+    requestAnimationFrame(() => {
+      const live = docRef.current;
+      if (!live || workspaceRef.current?.root !== origin.root || live.path !== origin.path ||
+          globalThis.document.querySelector('[role="dialog"]')) return;
+      if (live.content === origin.content && editorModeRef.current === origin.mode)
+        editorHandle.current?.restorePosition(origin.position);
+      else editorHandle.current?.focus();
+    });
+  }
+  function askFromSelection() {
+    const current = syncEditor();
+    const selected = editorHandle.current?.selectedText();
+    if (!selected?.trim() || !current || navigationBlocked() || generalAsk) return;
+    const excerpt = selected.split(/\r?\n/).map(line => "> " + line).join("\n");
+    const block = t("文档选段", "Selected passage") + " · " + titleOf(current.path) + "\n" + excerpt;
+    const previous = questionRef.current;
+    const draft = previous.endsWith(block) ? previous : [previous, block].filter(Boolean).join("\n\n");
+    if ([...draft].length > 16000) {
+      fail(t("加入选段后草稿超过 16000 字。请缩短选区或当前问题。", "The draft would exceed 16,000 characters. Shorten the selection or the current question."));
+      return;
+    }
+    const useCurrent = !assistant.conversation && !assistantScopeChanged && !questionRef.current.trim();
+    const scopePath = useCurrent ? current.path : currentAssistantScope();
+    if (useCurrent) setScope("current");
+    questionRef.current = draft;
+    setQuestion(draft);
+    saveAssistantDraft(scopePath, draft);
+    expandDocumentChat();
+  }
   function openCompanion() {
     if (citationOpenInFlight.current || companionOpen) return;
     syncEditor();
@@ -2472,6 +2581,7 @@ export default function App() {
   }
   function openKnowledgePanel(next: "ask" | "search", focusComposer = false) {
     const openPanel = () => {
+      if (next === "search") clearDocumentWorkbench();
       setCompanionOpen(false);
       setPanel(next);
       setPanelOpen(true);
@@ -2519,8 +2629,9 @@ export default function App() {
       return;
     }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
-    const intent = JSON.stringify([generalAsk, assistant.conversation?.id, epoch, navigation, plan, prompt, options?.retry?.id]);
-    if (consent && (intent !== reviewedIntent || !generalAsk || plan?.image?.mode !== "vision" ||
+    const reviewIntent = (conversationId?: string) =>
+      JSON.stringify([generalAsk, conversationId, epoch, navigation, plan, prompt, options?.retry?.id]);
+    if (consent && (reviewIntent(assistant.conversation?.id) !== reviewedIntent || !generalAsk || plan?.image?.mode !== "vision" ||
       plan.image.documentId !== consent.documentId || settings.chat.baseUrl !== consent.baseUrl)) {
       fail(t("图片、问题或发送范围已变化，请重新确认。", "The image, question or source selection changed. Review before sending."));
       return;
@@ -2528,7 +2639,32 @@ export default function App() {
     if (generalAsk && plan?.image?.mode === "vision" && !consent) {
       const photo = libraryView.documents.find(d => d.id === plan.image?.documentId && d.projectId === plan.projectId && d.status === "ready");
       if (!photo) {fail(t("所选图片已不可用。","The selected image is unavailable.")); return;}
-      setVisionReview({ photo, retry: options?.retry, baseUrl: settings.chat.baseUrl, model: settings.chat.model, intent });
+      let conversationId = assistant.conversation?.id;
+      if (!conversationId || assistant.conversation?.archived) {
+        // The first autosave assigns an ID. Bind consent to that durable conversation.
+        newConversationInFlight.current = true;
+        setOpeningConversation(true);
+        try {
+          conversationId = (await assistant.ensureGeneral()).id;
+        } catch (error) {
+          fail(error);
+          return;
+        } finally {
+          newConversationInFlight.current = false;
+          setOpeningConversation(false);
+        }
+        if (
+          epoch !== workspaceEpoch.current ||
+          navigation !== openSequence.current ||
+          !assistantRef.current.general ||
+          navigationBlocked() ||
+          (!options?.retry && (prompt !== questionRef.current || plan !== draftContextRef.current.sources))
+        ) return;
+      }
+      setVisionReview({
+        photo, retry: options?.retry, baseUrl: settings.chat.baseUrl,
+        model: settings.chat.model, intent: reviewIntent(conversationId),
+      });
       return;
     }
     const id = crypto.randomUUID(),
@@ -3166,7 +3302,7 @@ export default function App() {
     citedDocument && externalCitation
       ? documentCitation(externalCitation, citedDocument.path)
       : undefined;
-  const inlineCitation = standaloneAskOpen && !compactWindow;
+  const inlineCitation = workbenchOpen && !compactWindow;
   const citationSelection = citationPreview
     ? citationPreview.choices.indexOf(citationPreview.source)
     : -1;
@@ -3197,7 +3333,24 @@ export default function App() {
     if (inlineCitation)
       citationPreview?.trigger?.focus({ preventScroll: true });
   }
-  function returnToCitation() {
+  async function returnToCitation() {
+    if (citationOpenInFlight.current) return;
+    const origin = !generalAsk && expandedOrigin.current;
+    if (origin && origin.root === workspaceRef.current?.root) {
+      const sequence = openSequence.current + 1;
+      citationOpenInFlight.current = true;
+      setCitationOpening(true);
+      try {
+        const reopened = await openPath(origin.path, undefined, false, {
+          ...origin.position, mode: origin.mode, expectedContent: origin.content,
+        });
+        if (!reopened && (expandedOrigin.current || openSequence.current !== sequence ||
+          workspaceRef.current?.root !== origin.root)) return;
+      } finally {
+        citationOpenInFlight.current = false;
+        setCitationOpening(false);
+      }
+    }
     setCitationReturn(false);
     setPanel("ask");
     setPanelOpen(true);
@@ -3220,7 +3373,7 @@ export default function App() {
     setCitationOpening(true);
     try {
       const originPosition =
-        !standaloneAskOpen && visibleDocument && !writingReturn
+        !workbenchOpen && visibleDocument && !writingReturn
           ? editorHandle.current?.capturePosition()
           : undefined;
       const returnPoint = writingReturn ?? (
@@ -3234,16 +3387,16 @@ export default function App() {
           (await openLibraryDocument(
             citedDocument,
             citedTarget,
-            standaloneAskOpen,
+            workbenchOpen,
           ))
         : await openPath(
             citedSource.path,
-            standaloneAskOpen
+            workbenchOpen
               ? { ...citedSource, requireVersion: true }
               : citedSource,
           );
       if (!opened) return;
-      if (standaloneAskOpen) {
+      if (workbenchOpen) {
         setCitationReturn(true);
         setPanelOpen(false);
       } else {
@@ -3283,7 +3436,8 @@ export default function App() {
           onClose={closeCitation}
           onError={fail}
           onOpenDocument={
-            citedDocument && citedTarget
+            citedDocument && citedTarget &&
+            (generalAsk || !workbenchOpen || citedDocument.projectId === workspace?.managedProjectId)
               ? () => void showCitedDocument().catch(fail)
               : undefined
           }
@@ -3308,11 +3462,11 @@ export default function App() {
       )}
     </SourcePreviewFrame>
   );
-  const planningVisible = calendarOpen && !companionOpen && !standaloneAskOpen;
+  const planningVisible = calendarOpen && !companionOpen && !workbenchOpen;
   const showTaskNavigation = planningVisible && planningView === "tasks";
   const hasContextSidebar = !planningVisible || showTaskNavigation;
   const contextClosed = showTaskNavigation ? taskSidebarClosed : sidebarClosed;
-  const sidebarTitle = companionOpen ? t("同伴列表", "companions") : standaloneAskOpen
+  const sidebarTitle = companionOpen ? t("同伴列表", "companions") : workbenchOpen
     ? t("会话列表", "conversations") : showTaskNavigation ? t("任务视图", "task views") : t("文档列表", "documents");
   const sidebarToggleLabel = contextClosed
     ? t("展开" + sidebarTitle, "Show " + sidebarTitle)
@@ -3398,9 +3552,9 @@ export default function App() {
           </div>
         )}
       <div
-        className={`main-layout ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${standaloneAskOpen && !companionOpen ? "ask-workbench" : ""}`}
+        className={`main-layout ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
       >
-        <WorkspaceRail location={[planningView, companionOpen, wikiOpen, standaloneAskOpen, panelOpen, panel, settingsOpen, indexOpen, workspace?.managedProjectId].join("/")}>
+        <WorkspaceRail location={[planningView, companionOpen, wikiOpen, workbenchOpen, panelOpen, panel, settingsOpen, indexOpen, workspace?.managedProjectId].join("/")}>
           <SpaceNavigation
             disabled={busy || booting || citationOpening}
             generalDisabled={generalBusy || citationOpening || !settings}
@@ -3411,10 +3565,10 @@ export default function App() {
               !wikiOpen &&
               !(panelOpen && panel === "search")
             }
-            generalOpen={!companionOpen && standaloneAskOpen && !wikiOpen}
+            generalOpen={!companionOpen && workbenchOpen && !wikiOpen}
             homeOpen={
               !companionOpen &&
-              !standaloneAskOpen &&
+              !workbenchOpen &&
               !wikiOpen &&
               !calendarOpen &&
               !(panelOpen && panel === "search")
@@ -3426,16 +3580,17 @@ export default function App() {
             canIndex={!!workspace && !busy && !citationOpening}
             indexDirty={indexDirty}
             onHome={() => {
+              if (workbenchOpen && !generalAsk) { returnFromDocumentChat(); return; }
               void leaveGeneralForDocument().then((ready) => {
                 if (!ready) return;
                 setCompanionOpen(false);
-                if (standaloneAskOpen && docRef.current) setPlanningView(null);
+                if (workbenchOpen && docRef.current) setPlanningView(null);
                 else void showLibraryHome();
               });
             }}
             onTasks={() => void openPlanning("tasks")}
             onCalendar={() => void openPlanning("calendar")}
-            onGeneralAsk={enableGeneralAsk ? openGeneralAsk : undefined}
+            onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => setFocusQuestion(true) : openGeneralAsk) : undefined}
             onWiki={
               workspace?.managedProjectId
                 ? () => {
@@ -3470,7 +3625,7 @@ export default function App() {
           aria-label={
             companionOpen
               ? msg("同伴导航")
-              : standaloneAskOpen
+              : workbenchOpen
                 ? msg("会话导航")
                 : msg("文档空间导航")
           }
@@ -3478,7 +3633,7 @@ export default function App() {
         >
           {!companionOpen && (
             <div className="space-sidebar-heading">
-              <strong>{standaloneAskOpen ? msg("问答") : msg("文档")}</strong>
+              <strong>{workbenchOpen ? msg("问答") : msg("文档")}</strong>
             </div>
           )}
           {companionOpen ? (
@@ -3486,7 +3641,7 @@ export default function App() {
               className="companion-navigation-slot"
               ref={setCompanionNavigation}
             />
-          ) : standaloneAskOpen ? (
+          ) : workbenchOpen ? (
             <ConversationSidebar
               conversations={assistant.summaries}
               activeId={assistant.conversation?.id}
@@ -3605,7 +3760,7 @@ export default function App() {
             aria-label={
               companionOpen
                 ? msg("调整同伴列表宽度")
-                : standaloneAskOpen
+                : workbenchOpen
                   ? msg("调整会话列表宽度")
                   : showTaskNavigation
                     ? t("调整任务视图宽度", "Resize task views")
@@ -3765,6 +3920,7 @@ export default function App() {
                     type="button"
                     className="workbench-return-citation"
                     onClick={returnToCitation}
+                    disabled={citationOpening}
                   >
                     <ArrowLeft size={15} /> {msg("返回本轮问答")}
                   </button>
@@ -3811,6 +3967,12 @@ export default function App() {
                   </button>}
                 </div>}
                 <div className="file-actions">
+                  {!citationReturn && !generalAsk && !isPhoto && rangeOwner === document.path + ":" + document.revision + ":" + mode && (
+                    <button className="button small" type="button" disabled={busy || composerLocked}
+                      onMouseDown={e => e.preventDefault()} onClick={askFromSelection}>
+                      <Sparkles size={15} />{t("问选区", "Ask about selection")}
+                    </button>
+                  )}
                   {!citationReturn && !generalAsk && (
                     <button
                       className="button small"
@@ -3988,6 +4150,7 @@ export default function App() {
                   }}
                   onError={fail}
                   position={position}
+                  onRange={selected => setRangeOwner(selected ? document.path + ":" + document.revision + ":" + mode : "")}
                   onPosition={(selection, scroll) => {
                     // A previous editor reports its final location while it unmounts.
                     if (
@@ -4069,7 +4232,7 @@ export default function App() {
               activityText={assistantActivityText}
               surface={{
                 open: companionOpen,
-                returnLabel: standaloneAskOpen ? t("返回问答", "Back to chat")
+                returnLabel: workbenchOpen ? t("返回问答", "Back to chat")
                   : planningView === "tasks" ? t("返回任务", "Back to tasks")
                   : planningView === "calendar" ? t("返回日历", "Back to calendar")
                   : t("返回文档", "Back to documents"),
@@ -4090,7 +4253,7 @@ export default function App() {
         {(panelOpen || citationReturn) && (
           <aside
             hidden={!panelOpen || companionOpen}
-            className={`knowledge-panel ${standaloneAskOpen ? "" : "contextual-panel"} ${panel === "ask" ? "ask-panel" : ""}`}
+            className={`knowledge-panel ${workbenchOpen ? "" : "contextual-panel"} ${panel === "ask" ? "ask-panel" : ""}`}
             style={{ "--knowledge-width": `${panelWidth}px` } as CSSProperties}
           >
             <KnowledgePanelResizer preferredWidth={panelWidth} onResize={updatePanelWidth} />
@@ -4251,7 +4414,7 @@ export default function App() {
             ) : (
               <>
                 <ConversationHeader
-                  dock={standaloneAskOpen ? undefined : {
+                  dock={workbenchOpen ? undefined : {
                     modes: knowledgeModes,
                     onClose: closeKnowledge,
                     onGeneral: enableGeneralAsk ? openGeneralAsk : undefined,
@@ -4259,16 +4422,10 @@ export default function App() {
                   }}
                   controller={assistant}
                   disabled={chatBusy || composerLocked || sourceBusy}
-                  expanded={focusedKnowledge}
-                  onExpand={() => {
-                    if (generalAsk || compactWindow) closeKnowledge();
-                    else {
-                      setAssistantExpanded(!assistantExpanded);
-                      if (assistantExpanded) focusWritingSurface();
-                    }
-                  }}
+                  expanded={workbenchOpen}
+                  onExpand={workbenchOpen ? closeKnowledge : expandDocumentChat}
                   onNew={() => void newConversation()}
-                  showNew={!standaloneAskOpen || sidebarClosed}
+                  showNew={!workbenchOpen || sidebarClosed}
                   onActivate={activateConversation}
                   onError={fail}
                   onUseHistory={
@@ -4345,7 +4502,7 @@ export default function App() {
                           }
                         : null
                     }
-                    workbench={standaloneAskOpen}
+                    workbench={workbenchOpen}
                     onOpen={(source, choices, trigger) => {
                       if (citationOpenInFlight.current) return;
                       const selected =
@@ -4363,6 +4520,20 @@ export default function App() {
                     allowInsert={!generalAsk}
                     onCopy={(record) => void copyAnswer(record)}
                     onTransfer={prepareAnswerTransfer}
+                    onOrganize={generalAsk || workspace?.managedProjectId ? (turn, candidate, record) => {
+                      if (!assistant.conversation || navigationBlocked()) return;
+                      setChatTask({
+                        source: { conversationId: assistant.conversation.id, turnId: turn.id, candidateId: candidate.id, general: generalAsk },
+                        text: candidate.response?.text ?? record.text,
+                        question: turn.question,
+                        office: {
+                          title: answerFileName(turn.question),
+                          markdown: answerMarkdown(record.text, record.question, record.sources, record.snapshot,
+                            "documents/new/回答.md", true, { incomplete: !record.complete, rejectedCharts: record.rejectedCharts,
+                              externalSources: record.externalSources ?? [], citationChecks: record.citationChecks }),
+                        },
+                      });
+                    } : undefined}
                     onCreateTasks={(turn, candidate, selection) => {
                       if (!assistant.conversation || navigationBlocked()) return;
                       setChatTask({
@@ -4635,7 +4806,7 @@ export default function App() {
                 </form>
               </>
             )}
-            {!standaloneAskOpen && (
+            {!workbenchOpen && (
               <div className="panel-bottom">
                 <span
                   className={`status-dot ${stats.documents ? "online" : ""}`}
@@ -4750,6 +4921,14 @@ export default function App() {
           currentProject={workspace?.managedProjectId ?? ""}
           currentPath={generalAsk ? undefined : visibleDocument?.path}
           onClose={() => setChatTask(null)}
+          onNoteSaved={() => { setIndexDirty(true); void refreshLibrary().catch(fail); }}
+          onOpenResult={async (projectId, path) => {
+            if (!(await switchGeneral(false))) return;
+            setChatTask(null);
+            setPanelOpen(false);
+            if (projectId !== workspaceRef.current?.managedProjectId) await useLibrary(projectId, path);
+            else await openPath(path);
+          }}
           beforeSave={(id) => {
             if (navigationBlocked() || assistant.conversation?.id !== chatTask.source.conversationId)
               throw Error(msg("会话已变化，请重新预览。"));

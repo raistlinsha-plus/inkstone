@@ -67,6 +67,7 @@ vi.mock("./Editor", () => ({
     path,
     line,
     position,
+    onRange,
     onOpenAnswerSource,
   }: {
     handleRef: Ref<EditorHandle>;
@@ -74,15 +75,26 @@ vi.mock("./Editor", () => ({
     onChange: (s: string) => void;
     path: string;
     line?: number;
-    position?: { selection: number; anchor?: number };
+    position?: { selection: number; anchor?: number; scroll: number };
+    onRange?: (selected: boolean) => void;
     onOpenAnswerSource?: (source: AnswerSourceLink) => void;
   }) => {
     const surface = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
-      if (position) surface.current?.setSelectionRange(position.anchor ?? position.selection, position.selection);
+      if (position && surface.current) {
+        surface.current.setSelectionRange(position.anchor ?? position.selection, position.selection);
+        surface.current.scrollTop = position.scroll;
+      }
     }, []);
     useImperativeHandle(handleRef, () => ({
       focus: () => surface.current?.focus(),
+      selectedText: () => content.slice(surface.current?.selectionStart, surface.current?.selectionEnd),
+      restorePosition: ({ anchor, selection, scroll }) => {
+        if (!surface.current) return;
+        surface.current.focus();
+        surface.current.setSelectionRange(anchor ?? selection, selection);
+        surface.current.scrollTop = scroll;
+      },
       capturePosition: () => surface.current ? {
         selection: surface.current.selectionEnd,
         anchor: surface.current.selectionStart,
@@ -119,6 +131,7 @@ vi.mock("./Editor", () => ({
         <textarea
           ref={surface}
           aria-label="测试正文"
+          onSelect={({ currentTarget }) => onRange?.(currentTarget.selectionStart !== currentTarget.selectionEnd)}
           value={content}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -970,16 +983,15 @@ test("a committed space creation switches the real App while the LibraryBrowser 
     ).toBe(false),
   );
   fireEvent.click(within(sidebar).getByRole("button", { name: "新建空间" }));
-  fireEvent.change(within(sidebar).getByLabelText("空间名称"), {
+  const nameDialog = screen.getByRole("dialog", { name: "新建空间" });
+  fireEvent.change(within(nameDialog).getByLabelText("空间名称"), {
     target: { value: "新空间" },
   });
-  fireEvent.click(within(sidebar).getByRole("button", { name: /^创建$/ }));
+  fireEvent.click(within(nameDialog).getByRole("button", { name: /^创建$/ }));
   await waitFor(() => expect(calls("library_create_project")).toHaveLength(1));
   expect(
     (
-      within(sidebar).getByRole("combobox", {
-        name: "当前空间",
-      }) as HTMLSelectElement
+      within(sidebar).getByLabelText("当前空间") as HTMLSelectElement
     ).disabled,
   ).toBe(true);
   expect(
@@ -1319,6 +1331,26 @@ test("changing search scope leaves the question draft bound to the selected docu
   expect(composer.disabled).toBe(true);
   fireEvent.submit(composer.closest("form")!);
   expect(calls("assistant_ask")).toHaveLength(0);
+});
+
+test("saving a conflicted managed note as a copy clears only the copied recovery draft", async () => {
+  await boot();
+  await openDocument("a.md");
+  overrides.set("save_file", () => Promise.reject(Error("CONFLICT:原文已变化")));
+  overrides.set("library_create_document", ({ content }) => {
+    disk.set("copy.md", file("copy.md", content));
+    return libraryDoc("copy.md");
+  });
+  fireEvent.change(screen.getByLabelText("测试正文"), { target: { value: "另存的编辑" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存文件" }));
+  fireEvent.click(await screen.findByRole("button", { name: "另存为" }));
+  const dialog = await screen.findByRole("dialog", { name: "文件名称" });
+  fireEvent.submit(within(dialog).getByRole("textbox").closest("form")!);
+  await waitFor(() => expect(calls("discard_draft").at(-1)?.[1]).toMatchObject({
+    path: "a.md", workspaceRoot: expect.any(String),
+    expected: { content: "另存的编辑", baseHash: "hash-a.md" },
+  }));
+  expect(calls("library_create_document").at(-1)?.[1]).toMatchObject({ content: "另存的编辑" });
 });
 
 test("cancelled date navigation neither reports success nor starts a fallback RAG request", async () => {
@@ -2046,6 +2078,96 @@ test("save answer creates a separate managed Markdown document without replacing
 
 });
 
+test("a first selected passage starts an editable document draft without making a model request", async () => {
+  enableTestChat();
+  await boot();
+  await openDocument("a.md");
+  const editor = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  editor.focus();
+  editor.setSelectionRange(0, 2);
+  fireEvent.select(editor);
+  fireEvent.click(await screen.findByRole("button", { name: "问选区" }));
+  const composer = await readyComposer("向当前文档提问");
+  expect(composer.value).toBe("文档选段 · a.md\n> " + editor.value.slice(0, 2));
+  expect(document.activeElement).toBe(composer);
+  expect(calls("ask_question")).toHaveLength(0);
+});
+
+test("asking about a selected passage keeps the existing question, retrieval scope and writing position", async () => {
+  await askSynthetic(syntheticAnswer);
+  await screen.findByRole("heading", { name: "季度分析" });
+  const question = await readyComposer("向当前文档提问");
+  fireEvent.change(question, { target: { value: "请缩短这段" } });
+  const editor = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  editor.focus();
+  editor.scrollTop = 113;
+  editor.setSelectionRange(1, 4);
+  fireEvent.select(editor);
+  const original = editor.value;
+  const count = calls("assistant_create").length;
+  fireEvent.click(await screen.findByRole("button", { name: "问选区" }));
+  const expanded = await readyComposer("向当前文档提问");
+  expect(document.querySelector(".main-layout.ask-workbench")).toBeTruthy();
+  expect(expanded.value).toBe("请缩短这段\n\n文档选段 · a.md\n> " + original.slice(1, 4));
+  expect((screen.getByLabelText("资料范围") as HTMLSelectElement).value).toBe("current");
+  expect((screen.getByLabelText("检索方式") as HTMLSelectElement).value).toBe("keyword");
+  expect(calls("ask_question")).toHaveLength(1);
+  expect(calls("assistant_create")).toHaveLength(count);
+  fireEvent.click(screen.getByRole("button", { name: "返回编辑" }));
+  await waitFor(() => expect(document.activeElement).toBe(editor));
+  expect([editor.selectionStart, editor.selectionEnd, editor.scrollTop]).toEqual([1, 4, 113]);
+  expect(editor.value).toBe(original);
+});
+
+test.each(["original", "changed", "removed", "switch"])("document workbench handles source edits and navigation when reading a citation (%s)", async scenario => {
+  const evidence = file("b.md", "引用内容");
+  disk.set("b.md", evidence);
+  await askSynthetic({
+    ...syntheticAnswer,
+    text: "## 引用答复\n\n参考 [1]。",
+    sources: [{ id: 1, path: "b.md", title: "b.md", heading: "", hash: evidence.hash,
+      startLine: 1, endLine: 1, text: "引用内容", score: 1 }],
+  });
+  await screen.findByRole("heading", { name: "引用答复" });
+  const editor = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  editor.setSelectionRange(1, 3);
+  editor.scrollTop = 77;
+  fireEvent.change(await readyComposer("向当前文档提问"), { target: { value: "保留这条追问" } });
+  fireEvent.click(screen.getByRole("button", { name: "展开问答" }));
+  expect(document.querySelector(".main-layout.ask-workbench")).toBeTruthy();
+  fireEvent.click(screen.getByTitle(/查看来源 1/));
+  const preview = await screen.findByRole("complementary", { name: "本轮来源预览" });
+  fireEvent.click(within(preview).getByRole("button", { name: "打开原文并核对版本" }));
+  const back = await screen.findByRole("button", { name: "返回本轮问答" });
+  expect(screen.getByTestId("opened-path").textContent?.trim()).toBe("b.md:1");
+  fireEvent.change(screen.getByLabelText("测试正文"), {target: {value: "我在核对引文时修改了原件"}});
+  if (scenario === "switch") {
+    await openDocument("a.md");
+    expect(screen.queryByRole("button", { name: "返回本轮问答" })).toBeNull();
+    expect(document.querySelector(".main-layout.ask-workbench")).toBeNull();
+    expect(disk.get("b.md")?.content).toBe("我在核对引文时修改了原件");
+    return;
+  }
+  if (scenario === "changed") disk.set("a.md", file("a.md", "外部更新的正文"));
+  if (scenario === "removed") disk.set("a.md", {...file("a.md", ""), missing: true});
+  fireEvent.click(back);
+  const returned = await screen.findByRole("complementary", { name: "本轮来源预览" });
+  expect((await readyComposer(scenario === "removed" ? "向会话文档 a.md 提问" : "向当前文档提问")).value).toBe("保留这条追问");
+  expect(disk.get("b.md")?.content).toBe("我在核对引文时修改了原件");
+  fireEvent.click(within(returned).getByRole("button", { name: "收起引用侧栏" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回编辑" }));
+  const restored = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  await waitFor(() => expect(document.activeElement).toBe(restored));
+  if (scenario === "removed") {
+    expect(restored.value).toBe("我在核对引文时修改了原件");
+  } else {
+    expect([restored.selectionStart, restored.selectionEnd, restored.scrollTop]).toEqual(
+      scenario === "changed" ? [0, 0, 0] : [1, 3, 77]);
+    if (scenario === "changed") expect(restored.value).toBe("外部更新的正文");
+  }
+  expect(calls("ask_question")).toHaveLength(1);
+});
+
 test("after opening a cited passage, resume writing restores the original selection and focus", async () => {
   await askSynthetic({
     ...syntheticAnswer,
@@ -2586,9 +2708,13 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
   await screen.findByAltText("Board.heic");
   fireEvent.change(screen.getByLabelText("视觉模型"),{target:{value:"vision-test"}});
+  // A user can keep the review open until their first draft is saved.
+  await waitFor(() => expect(mockConversation?.draft).toBe("请比较白板和会议笔记。"));
+  expect(calls("assistant_ask")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button",{name:"发送图片"}));
   await waitFor(() => expect(calls("assistant_ask")).toHaveLength(1));
   expect(calls("assistant_ask")[0][1]).toMatchObject({
+    conversationId: mockConversation.id,
     sources:{projectId:"p1",documentIds:["a.md",photo.id],image:{documentId:photo.id,mode:"vision"}},
     visionConsent:{documentId:photo.id,model:"vision-test",baseUrl,previewHash:"viewed-digest"},
   });

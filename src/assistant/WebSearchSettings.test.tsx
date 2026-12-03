@@ -126,3 +126,14 @@ test("Brave imports only on request, handles denial and leaves search disabled",
   expect((screen.getByLabelText("Brave Search API 密钥") as HTMLInputElement).value).toBe("");
   expect(close).not.toHaveBeenCalled();
 });
+
+test("Windows search settings use current-user credentials", async () => {
+  const platform = vi.spyOn(window.navigator, "platform", "get").mockReturnValue("Win32");
+  try {
+    await openSettings(false);
+    expect(screen.getByText(/当前 Windows 用户加密/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "从旧钥匙串导入" })).toBeNull();
+  } finally {
+    platform.mockRestore();
+  }
+});

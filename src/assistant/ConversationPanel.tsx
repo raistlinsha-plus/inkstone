@@ -140,6 +140,7 @@ export function ConversationTimeline({
   onCopy,
   onTransfer,
   onCreateTasks,
+  onOrganize,
   onRetry,
   onEdit,
   onSelect,
@@ -167,6 +168,7 @@ export function ConversationTimeline({
     candidate: Candidate | null,
     selection: string,
   ) => void;
+  onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   onRetry: (turn: Turn) => void;
   onEdit: (turn: Turn) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
@@ -419,6 +421,8 @@ export function ConversationTimeline({
             onInsert={
               allowInsert ? () => onTransfer("insert", transferable) : undefined
             }
+            onOrganize={onOrganize && turn && candidate?.status === "complete" && record.text
+              ? () => onOrganize(turn, candidate, transferable) : undefined}
             onRetry={retry}
             onCreateTask={
               onCreateTasks &&
@@ -635,6 +639,7 @@ function ReplyActions({
   workbench,
   onCopy,
   onSave,
+  onOrganize,
   onInsert,
   onRetry,
   onCreateTask,
@@ -646,6 +651,7 @@ function ReplyActions({
   workbench: boolean;
   onCopy: () => void;
   onSave: () => void;
+  onOrganize?: () => void;
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
@@ -720,6 +726,11 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
+            {onOrganize && (
+              <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
+                <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
+              </button>
+            )}
             {workbench && onRetry && (
               <button
                 type="button"

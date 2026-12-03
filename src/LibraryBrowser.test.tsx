@@ -47,6 +47,38 @@ function renderLibrary(
   );
   return { onProject, onError, onMutationBusy };
 }
+test("sidebar rename selects the current title and cancellation returns focus to the space selector", () => {
+  renderLibrary(async () => {});
+  const selector = screen.getByRole("combobox", { name: "当前空间" });
+  fireEvent.click(screen.getByRole("button", { name: "重命名空间" }));
+  const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
+  expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("旧空间");
+  fireEvent.change(input, { target: { value: " " } });
+  expect((screen.getByRole("button", { name: "保存名称" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(selector);
+  expect(api.invoke.mock.calls.some(([name]) => name === "library_rename_project")).toBe(false);
+});
+
+test("a name taken concurrently leaves the sidebar draft editable and lets the user retry", async () => {
+  const rename = vi.fn().mockRejectedValueOnce("空间名称重复").mockResolvedValueOnce({ id: "s1" });
+  api.invoke.mockImplementation(async name => name === "library_rename_project" ? rename() : {});
+  renderLibrary(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "重命名空间" }));
+  const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
+  fireEvent.change(input, {target:{value:"晚课"}});
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
+  expect(screen.getByRole("alert").textContent).toContain("已有同名空间");
+  expect(input.value).toBe("晚课");
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, {target:{value:"晚课手记"}});
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(rename).toHaveBeenCalledTimes(2);
+});
+
 test("space creation is single flight and stays guarded until its list refresh completes", async () => {
   let commit!: (v: unknown) => void, refresh!: () => void;
   const creation = new Promise((r) => {
@@ -96,16 +128,17 @@ test("a failed refresh after a committed space never leaves a repeatable create 
       ? { id: "s2" }
       : { version: 1, sort: "nameAsc", pinnedCollapsed: false },
   );
-  const props = renderLibrary(async () => {
-    throw Error("刷新中断");
-  });
+  const refresh = vi.fn().mockRejectedValueOnce(Error("刷新中断")).mockResolvedValueOnce(undefined);
+  const props = renderLibrary(refresh);
   fireEvent.click(screen.getByRole("button", { name: "新建空间" }));
   fireEvent.change(screen.getByLabelText("空间名称"), {
     target: { value: "新空间" },
   });
   fireEvent.submit(screen.getByLabelText("空间名称").closest("form")!);
-  await waitFor(() => expect(props.onError).toHaveBeenCalled());
-  expect(String(props.onError.mock.calls[0][0])).toContain("空间已保存");
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("刷新中断"));
+  expect(screen.getByRole("status").textContent).toContain("空间已保存");
+  fireEvent.click(screen.getByRole("button", {name:"重新加载列表"}));
+  await waitFor(() => expect(props.onProject).toHaveBeenCalledWith("s2", true));
   expect(screen.queryByLabelText("空间名称")).toBeNull();
   expect(
     api.invoke.mock.calls.filter(([name]) => name === "library_create_project"),

@@ -319,7 +319,11 @@ pub async fn library_archived_preview(
         let root = library::project_root(&data, &project_id)?;
         let source = crate::files::resolve(&root, &doc.path, false)?;
         let content = crate::files::read_text(&source)?;
-        let image = if content.starts_with("<!-- inkstone-image:v1 -->") {
+        let image = if content.starts_with("<!-- inkstone-image:v1 -->")
+            && !content
+                .lines()
+                .any(|line| line == crate::media::MISSING_PREVIEW)
+        {
             use base64::Engine;
             let asset = crate::media::stored_asset(&source, true)?;
             if std::fs::metadata(&asset).map_err(|e| e.to_string())?.len() > 8 * 1024 * 1024 {

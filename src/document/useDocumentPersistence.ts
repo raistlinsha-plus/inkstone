@@ -183,6 +183,7 @@ export function useDocumentPersistence({
     saveWarning,
     setSaveWarning,
     saveInFlight,
+    draftInFlight,
     syncEditor,
     persistDraft,
     saveCurrent,

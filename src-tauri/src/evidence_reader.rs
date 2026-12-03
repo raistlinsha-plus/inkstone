@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 mod binding;
 mod calculation;
+pub(crate) mod inspection;
 pub(crate) mod concordance;
 pub(crate) use calculation::calculation_note;
 pub(crate) mod named_value;
@@ -264,6 +265,54 @@ pub(crate) fn compatible_original_lines(question: &str, hit: &SearchResult) -> V
             (Question::new(body), records::Request::parse(body, &[]))
         })
         .collect();
+    // Separate questions can name different shifts or dates. A condition on
+    // the second question does not discard an independently matched answer to
+    // the first. Require two literal, substantive words from that question
+    // in the same original line before using this narrower check.
+    let separate = facets.len() > 1 && question.contains(['？', '?', '；', ';']);
+    let facet_checks: Vec<_> = facets
+        .iter()
+        .zip(&checks)
+        .filter(|_| separate)
+        .map(|(facet, (binding, record))| {
+            let tokens = crate::db::segmenter().tag(facet, true);
+            let first_noun = tokens
+                .iter()
+                .find(|t| t.word.chars().count() >= 2 && t.tag.starts_with('n'))
+                .map(|t| t.word);
+            let words: BTreeSet<_> = tokens
+                .into_iter()
+                .filter(|t| t.word.chars().count() >= 2 && t.tag.starts_with(['n', 'v']))
+                .map(|t| t.word)
+                .filter(|w| !matches!(*w, "需要" | "可以" | "应该" | "时候" | "时间" | "是否"))
+                .collect();
+            (
+                semantic::Request::new(facet, facet),
+                binding,
+                record,
+                first_noun,
+                words,
+            )
+        })
+        .collect();
+    let matches_facet = |text: &str, heading: &str| {
+        facet_checks
+            .iter()
+            .any(|(conditions, binding, record, first_noun, words)| {
+                conditions.compatible_original_conditions(text, heading)
+                    && first_noun.is_some_and(|noun| text.contains(noun) || heading.contains(noun))
+                    && !binding.conflicts_with_original(text)
+                    && !record
+                        .as_ref()
+                        .is_some_and(|r| r.conflicting_field_owner(text))
+                    && words
+                        .iter()
+                        .filter(|word| text.contains(**word))
+                        .take(2)
+                        .count()
+                        == 2
+            })
+    };
     let label = format!("{} {}", hit.title.as_deref().unwrap_or(""), hit.heading);
     let mut allowed: Vec<SearchResult> = Vec::new();
     let mut current_section = String::new();
@@ -299,16 +348,20 @@ pub(crate) fn compatible_original_lines(question: &str, hit: &SearchResult) -> V
         let check_text = text
             .replace("未注明是否", "未注明")
             .replace("未说明是否", "未说明");
-        if binding::speculative(&check_text)
-            || text.contains(['？', '?'])
-            || !conditions.compatible_original_conditions(text, &heading)
+        if binding::speculative(&check_text) || text.contains(['？', '?']) {
+            excluded = true;
+            continue;
+        }
+        if !conditions.compatible_original_conditions(text, &heading)
             || checks.iter().any(|(q, r)| {
                 q.conflicts_with_original(text)
                     || r.as_ref().is_some_and(|r| r.conflicting_field_owner(text))
             })
         {
             excluded = true;
-            continue;
+            if !hit.evidence || !matches_facet(text, &heading) {
+                continue;
+            }
         }
         let mut exact = hit.clone();
         exact.start_line = hit.start_line + i;
@@ -328,7 +381,7 @@ pub(crate) fn compatible_original_lines(question: &str, hit: &SearchResult) -> V
         let mut probe = s.clone();
         probe.match_kind = hit.match_kind.clone();
         crate::retrieval::mark_lexical_evidence(question, std::slice::from_mut(&mut probe));
-        probe.evidence
+        probe.evidence || hit.evidence && matches_facet(&s.text, &label)
     });
     allowed
 }

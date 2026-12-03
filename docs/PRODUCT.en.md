@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-**New in v1.5.0.** Follow up on a subject in the current document and open the original lines behind each answer. Close the main Mac window to keep the session in the Dock. [User manual](USER-MANUAL.en.md)
+**New in v1.6.0.** Draft directly in AI chat with your own model. Select a passage to ask about it, open a citation to check the source, and return to the same editing position. Save a completed answer as a cited note with the tasks you choose. [Workbench exercise](../examples/v1.6-workbench/README.md) · [Desktop guide](USER-MANUAL.en.md)
 
 Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
 

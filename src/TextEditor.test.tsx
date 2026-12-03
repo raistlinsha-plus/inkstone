@@ -8,6 +8,29 @@ import TextEditor, { type EditorHandle } from "./TextEditor";
 
 afterEach(cleanup);
 
+test.each(["visual", "source"] as const)("restoring the %s editor preserves the selected passage, focus and scroll", async mode => {
+  const handleRef = createRef<EditorHandle>();
+  const onRange = vi.fn();
+  const { container } = render(
+    <TextEditor path="note.md" mode={mode} content="第一段正文" handleRef={handleRef}
+      onChange={vi.fn()} onError={vi.fn()} onRange={onRange} />,
+  );
+  await waitFor(() => expect(handleRef.current?.capturePosition()).toBeDefined());
+  const target = {
+    selection: 1, anchor: 4, scroll: 61,
+    ...(mode === "visual" ? {visual: {anchor: 5, head: 2}} : {}),
+  };
+  act(() => handleRef.current!.restorePosition(target));
+  expect(handleRef.current!.selectedText()).toBe("一段正");
+  expect(handleRef.current!.capturePosition()).toMatchObject({ scroll: 61, ...(mode === "source"
+    ? { selection: 1, anchor: 4 } : {visual: {anchor: 5, head: 2}}) });
+  expect(onRange).toHaveBeenCalledWith(true);
+  expect(container.querySelector(mode === "visual" ? ".ProseMirror" : ".cm-content")).toBe(document.activeElement);
+  act(() => handleRef.current!.restorePosition({selection: 0, scroll: 0, visual: {anchor: 1, head: 1}}));
+  expect(handleRef.current!.selectedText()).toBe("");
+  expect(onRange).toHaveBeenLastCalledWith(false);
+});
+
 test("visual editor opens a preserved source reference only on an explicit click", async () => {
   const source = {
     documentId: "93ecb94d-5701-4f61-a6e4-683fea2f3d43",

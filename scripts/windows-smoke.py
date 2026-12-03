@@ -1,4 +1,7 @@
 """Exercise the installed NSIS engineering build on a disposable Windows runner."""
+import argparse
+import ctypes
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,9 +11,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import urlopen
-
-from playwright.sync_api import expect, sync_playwright
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, build_opener
 
 IDENTIFIER = "local.inkstone.desktop.e2e"
 FILENAME = "Windows 中文验收.md"
@@ -28,6 +30,8 @@ def wait_until(check, message, seconds=40):
 
 
 def exercise(playwright, executable, data, scratch, create):
+    from playwright.sync_api import expect
+
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -35,27 +39,54 @@ def exercise(playwright, executable, data, scratch, create):
     marker = data / "bootstrap-probe.json"
     if marker.exists():
         marker.unlink()
-    env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}",
+    env = dict(os.environ, INKSTONE_E2E_PARENT=str(scratch),
+               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}",
                WEBVIEW2_USER_DATA_FOLDER=str(scratch / "webview"))
     proc = subprocess.Popen([str(executable)], env=env)
 
-    def ready():
+    # Connect to WebView2 before waiting for the app's frontend IPC.
+    # A failed navigation, missing CDP endpoint and failed bootstrap are
+    # independent failures, and require different fixes.
+    client = build_opener(ProxyHandler({}))
+    target_origins = []
+    cdp_seen = False
+
+    def desktop_page():
+        nonlocal cdp_seen, target_origins
         if proc.poll() is not None:
             raise RuntimeError(f"Installed application exited early ({proc.returncode})")
-        if not marker.is_file():
-            return False
         try:
-            with urlopen(endpoint + "/json/list", timeout=2) as response:
-                return any(target.get("type") == "page" and "tauri.localhost" in target.get("url", "")
-                           for target in json.load(response))
+            with client.open(endpoint + "/json/list", timeout=2) as response:
+                targets = json.load(response)
         except OSError:
             return False
+        cdp_seen = True
+        pages = [urlsplit(t.get("url", "")) for t in targets if t.get("type") == "page"]
+        target_origins = [f"{p.scheme}://{p.netloc}" for p in pages]
+        return any(p.hostname == "tauri.localhost" for p in pages)
 
     try:
-        wait_until(ready, "WebView2 did not bootstrap the isolated application", 90)
-        assert json.loads(marker.read_text(encoding="utf-8"))["identifier"] == IDENTIFIER
+        try:
+            wait_until(desktop_page, "WebView2 did not navigate to Inkstone", 90)
+        except RuntimeError:
+            print(f"CDP reachable={cdp_seen}; pages={target_origins}; bootstrap={marker.is_file()}", flush=True)
+            raise
         browser = playwright.chromium.connect_over_cdp(endpoint)
-        page = next(p for context in browser.contexts for p in context.pages if "tauri.localhost" in p.url)
+        page = next(p for context in browser.contexts for p in context.pages if urlsplit(p.url).hostname == "tauri.localhost")
+        page.bring_to_front()
+        try:
+            wait_until(marker.is_file, "Inkstone page loaded but did not invoke bootstrap", 30)
+        except RuntimeError:
+            print("Frontend state:", page.evaluate("""() => ({
+                readyState: document.readyState, title: document.title,
+                rootChildren: document.querySelector('#root')?.childElementCount,
+                scripts: [...document.scripts].map(s => s.src && new URL(s.src).pathname),
+                ipcAvailable: typeof window.__TAURI_INTERNALS__?.invoke === 'function'
+            })"""), flush=True)
+            for error in page.page_errors():
+                print("Frontend error:", error.message, flush=True)
+            raise
+        assert json.loads(marker.read_text(encoding="utf-8"))["identifier"] == IDENTIFIER
         if create:
             page.get_by_role("button", name=re.compile(r"^(新建|New)$")).first.click()
             dialog = page.get_by_role("dialog", name=re.compile(r"^(文件名称|File name)$"))
@@ -63,7 +94,9 @@ def exercise(playwright, executable, data, scratch, create):
             dialog.get_by_role("button", name=re.compile(r"^(确定|OK)$")).click()
         else:
             page.locator(f'.library-open[title="{FILENAME}"]').click()
-        page.get_by_role("button", name=re.compile(r"^(源码|Source)$")).click()
+        expect(page.locator(".document-title")).to_contain_text(FILENAME)
+        page.locator(".ProseMirror, .cm-content").first.wait_for(state="visible")
+        page.locator(".mode-switch").get_by_role("button", name=re.compile(r"^(源码|Source)$")).click()
         editor = page.locator(".cm-content[contenteditable=true]")
         if create:
             editor.fill(CONTENT)
@@ -85,33 +118,104 @@ def exercise(playwright, executable, data, scratch, create):
             proc.wait(timeout=20)
 
 
-def main():
-    if sys.platform != "win32":
-        raise SystemExit("Run on a disposable Windows account with WebView2.")
-    data = Path(os.environ["APPDATA"]) / IDENTIFIER
-    if data.exists():
-        raise SystemExit("Use a fresh test account; the isolated app directory already exists.")
-    output = REPO / "src-tauri" / "target" / "debug" / "bundle" / "nsis"
-    installers = list(output.glob("*E2E*x64*setup.exe"))
-    if len(installers) != 1:
-        raise SystemExit(f"Expected one isolated x64 installer in {output}")
+def host_details():
+    version = sys.getwindowsversion()
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = ctypes.c_void_p
+    query = kernel.IsWow64Process2
+    query.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_ushort), ctypes.POINTER(ctypes.c_ushort))
+    process_machine, native_machine = ctypes.c_ushort(), ctypes.c_ushort()
+    if not query(kernel.GetCurrentProcess(), ctypes.byref(process_machine), ctypes.byref(native_machine)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    arch = {0x8664: "x64", 0xAA64: "arm64", 0x014C: "x86"}.get(native_machine.value, hex(native_machine.value))
+    return {"platformVersion": list(version.platform_version), "productType": version.product_type,
+            "editionFamily": "client" if version.product_type == 1 else "server", "nativeArchitecture": arch}
+
+
+def is_windows11_x64(host):
+    major, _, build = host["platformVersion"]
+    return host["productType"] == 1 and major == 10 and build >= 22000 and host["nativeArchitecture"] == "x64"
+
+
+def require_clean_install():
+    import winreg
+
+    key = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+            try:
+                with winreg.OpenKey(root, key, 0, winreg.KEY_READ | view) as parent:
+                    for index in range(winreg.QueryInfoKey(parent)[0]):
+                        name = winreg.EnumKey(parent, index)
+                        try:
+                            with winreg.OpenKey(parent, name) as product:
+                                display = winreg.QueryValueEx(product, "DisplayName")[0]
+                        except FileNotFoundError:
+                            continue
+                        if display == "Inkstone E2E":
+                            raise RuntimeError("An existing Inkstone E2E installation was found. Use a clean test account.")
+            except FileNotFoundError:
+                continue
+
+
+def smoke(installer, report):
+    from playwright.sync_api import sync_playwright
+
+    require_clean_install()
     with tempfile.TemporaryDirectory(prefix="inkstone-win-test-") as folder:
         scratch = Path(folder)
+        data = scratch / IDENTIFIER
         install = scratch / "Installed"
         # NSIS requires the override to be the last, unquoted argument, including spaces.
-        subprocess.run(f'"{installers[0]}" /S /D={install}', check=True, timeout=240)
+        subprocess.run(f'"{installer}" /S /D={install}', check=True, timeout=240)
         uninstall = install / "uninstall.exe"
         if not uninstall.is_file():
             raise RuntimeError("Missing NSIS uninstaller in the selected destination")
-        exe, = [path for path in install.glob("*.exe") if path != uninstall]
-        with sync_playwright() as playwright:
-            exercise(playwright, exe, data, scratch, create=True)
-            exercise(playwright, exe, data, scratch, create=False)
-        subprocess.run([str(uninstall), "/S"], check=True, timeout=180)
+        report["completed"].append("install")
+        try:
+            exe, = [path for path in install.glob("*.exe") if path != uninstall]
+            with sync_playwright() as playwright:
+                exercise(playwright, exe, data, scratch, create=True)
+                report["completed"].append("create-save-close")
+                exercise(playwright, exe, data, scratch, create=False)
+                report["completed"].append("reopen-read-close")
+        finally:
+            subprocess.run([str(uninstall), "/S"], check=True, timeout=180)
         wait_until(lambda: not exe.exists(), "Uninstaller did not remove the executable")
         saved, = (data / "library" / "projects").rglob(FILENAME)
         assert saved.read_text(encoding="utf-8").strip() == CONTENT
-    print("Passed: per-user NSIS installation, two packaged WebView2 sessions, Chinese note save/read, native close, uninstall with data retained.")
+        report["completed"].append("uninstall-with-data-retained")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--require-windows11-x64", action="store_true", help="Require native x64 Windows 11 client before installing.")
+    parser.add_argument("--report", type=Path, help="Save host, installer SHA-256 and completed stages as JSON.")
+    args = parser.parse_args()
+    if sys.platform != "win32":
+        raise SystemExit("Run on a disposable Windows account with WebView2.")
+    report = {"host": host_details(), "completed": [], "passed": False}
+    try:
+        if args.require_windows11_x64 and not is_windows11_x64(report["host"]):
+            raise RuntimeError("Native Windows 11 x64 client required. Host: " + str(report["host"]))
+        if (Path(os.environ["APPDATA"]) / IDENTIFIER).exists():
+            raise RuntimeError("Use a clean test account; existing E2E app data found.")
+        output = REPO / "src-tauri" / "target" / "debug" / "bundle" / "nsis"
+        installers = list(output.glob("*E2E*x64*setup.exe"))
+        if len(installers) != 1:
+            raise RuntimeError(f"Expected one isolated x64 installer in {output}")
+        report["installer"] = installers[0].name
+        report["installerSHA256"] = hashlib.sha256(installers[0].read_bytes()).hexdigest()
+        smoke(installers[0], report)
+        report["passed"] = True
+    except Exception as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        evidence = json.dumps(report, ensure_ascii=False, indent=2)
+        print(evidence)
+        if args.report:
+            args.report.write_text(evidence + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

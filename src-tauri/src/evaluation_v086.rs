@@ -1,5 +1,7 @@
 //! Opt-in live scoring input. All content comes from the frozen synthetic fixture.
 mod batch;
+mod beta2;
+mod multidoc;
 mod independent;
 mod v150;
 #[path = "evaluation_rc4.rs"]
@@ -471,6 +473,7 @@ async fn offline_context(
             .load(std::sync::atomic::Ordering::SeqCst),
         false,
         assistant::grounding::day_pointer(&started.grounded_question).is_none(),
+        (&started.grounded_question, started.previous_questions.last().map(String::as_str)),
     )
     .await?;
     let sources = reviewed.sources;
@@ -510,6 +513,8 @@ struct OfflineQuestionStages {
     with_legacy_evidence: usize,
     with_selected_quotes: usize,
     with_admitted_evidence: usize,
+    with_related_only_context: usize,
+    with_inspection_context: usize,
     with_assembled_context: usize,
     clarified_before_search: usize,
 }
@@ -738,6 +743,7 @@ async fn run_fixture_with_history(
                         }),
                         Some(&started.grounded_question),
                         started.web_access,
+                        started.previous_questions.last().map(String::as_str),
                     )
                     .await
                 } else {
@@ -757,6 +763,12 @@ async fn run_fixture_with_history(
                                 usize::from(!hits.is_empty() || selected);
                             offline_stages.with_admitted_evidence +=
                                 usize::from(legacy || selected);
+                            let related_only = !legacy && !selected && !response.sources.is_empty()
+                                && response.sources.iter().all(|source| !source.evidence
+                                    && matches!(source.match_kind.as_str(), "related-original" | "subject-anchor"));
+                            offline_stages.with_related_only_context += usize::from(related_only);
+                            offline_stages.with_inspection_context += usize::from(!legacy && !selected
+                                && response.sources.iter().any(|s| !s.evidence && s.match_kind == "reading-original"));
                             offline_stages.with_assembled_context +=
                                 usize::from(!response.sources.is_empty());
                             offline_hits = Some(hits);
@@ -872,11 +884,15 @@ async fn run_fixture_with_history(
         "status":if result.is_ok() { "complete" } else { "incomplete" },
         "candidateReadingEnabled": config.candidate_reading,
         "stage":stage, "error":result.as_ref().err(), "mode":mode, "live":live, "usage":trace.snapshot(),
-        "models":{"chat":live.then_some(config.chat.model),"embedding":(mode != "keyword").then_some(config.embedding.model),
+        "models":{"chat":live.then_some(&config.chat.model),"embedding":(mode != "keyword").then_some(config.embedding.model),
                   "rerank":(mode == "rerank").then_some(config.rerank.model)},
         "syntheticOnly":true,"independentFixtureAuthor":true,"externalBlindReview":false,
         "manualReview":null,"records":rows
     });
+    if matches!(suite.id, "beta2-blind" | "fullread-cold") {
+        report["chatProfileSha256"] = json!(files::hash(serde_json::to_vec(&config.chat)
+            .map_err(|_| "invalid-chat-profile")?));
+    }
     if !live {
         report["offlineQuestionStages"] = json!({
             "fixtureSha256": fixture_hash,

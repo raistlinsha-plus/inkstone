@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.0 · 稳定源码 / Stable source release
+
+通用问答支持接续改稿，文档选区可直接进入工作台。核对引文后回到原处写作，或将回答和选定行动项保存到笔记与日历。Windows 保持工程候选。[中文更新与实测](docs/DELIVERY-v1.6.0.md) · [English release notes](docs/DELIVERY-v1.6.0.en.md)
+
+## v1.6.0-rc.3 · Mac 本机候选
+
+复合问题会分别核对可以回答的部分及缺少依据的金额。跨轮改稿会区分新收件人和原参与者仍要做的事。[本机交付说明](docs/DELIVERY-v1.6.0-rc.3.md)
+
+## v1.6.0-rc.2 · Mac 本机候选
+
+通用问答支持接续改稿。文档中的选区、未发草稿和引用可随会话往返。文档问答改进了按对象和条件定位原句、核对数量与金额的处理。另存冲突副本后重新打开应用，也能继续编辑已有笔记。[候选版说明](docs/DELIVERY-v1.6.0-rc.2.md) · [beta.2 说明](docs/DELIVERY-v1.6.0-beta.2.md)
+
+## v1.6.0-beta.1 · Local desktop beta
+
+完成的回答可保存成带引用的笔记，并写入逐项确认的任务。构建 10229 包含 v1.5.1 的空间命名窗口、全局字段和问答取证修复。 [办公操作](docs/DELIVERY-v1.6.0-beta.1.md) · [v1.5.1 交付](docs/DELIVERY-v1.5.1.md)
+
 ## v1.5.0 · 连续问答 / Follow-up questions
 
 中文单篇文档问答可以承接上一问的对象，并为新问题的每个条件查找原句。Windows 新增工程验证入口。[中文实测](docs/DELIVERY-v1.5.0.md) · [English release notes](docs/DELIVERY-v1.5.0.en.md) · [Windows 工程说明](docs/WINDOWS-ENGINEERING.zh-CN.md)

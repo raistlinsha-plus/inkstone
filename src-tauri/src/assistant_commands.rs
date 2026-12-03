@@ -384,6 +384,7 @@ pub async fn assistant_ask(
                     }),
                     Some(&started.grounded_question),
                     started.web_access,
+                    started.previous_questions.last().map(String::as_str),
                 )
                 .await
             }

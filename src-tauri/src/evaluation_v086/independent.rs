@@ -164,7 +164,13 @@ async fn offline_public_packet_preserves_scope_and_history() -> Result<(), &'sta
     );
     assert!(count("withCandidates") <= count("searched"));
     assert!(count("withAdmittedEvidence") <= count("withCandidates"));
-    assert!(count("withAssembledContext") <= count("withAdmittedEvidence"));
+    // Final context can also contain only explicitly attributed, related
+    // originals. These do not become verified evidence.
+    let related_only = count("withRelatedOnlyContext");
+    assert!(related_only <= count("withAssembledContext"));
+    let inspected = count("withInspectionContext");
+    assert!(related_only + inspected <= count("withAssembledContext"));
+    assert!(count("withAssembledContext") <= count("withAdmittedEvidence") + related_only + inspected);
     let mut histories: HashMap<String, Vec<String>> = HashMap::new();
     let mut followups = 0;
     for (row, (id, docs, root, question)) in records.iter().zip(scope_and_history) {

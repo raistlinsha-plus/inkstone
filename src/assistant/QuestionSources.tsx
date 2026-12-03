@@ -18,7 +18,7 @@ export default function QuestionSources({
   conversationId,
   disabled,
   selected,
-  onChange,
+  onChange: updateSelection,
   ensureConversation,
   onBusy,
   controls,
@@ -40,6 +40,7 @@ export default function QuestionSources({
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
+  const [showRemovalHistory, setShowRemovalHistory] = useState(false);
   const [browsingId, setBrowsingId] = useState("");
   const [documentQuery, setDocumentQuery] = useState("");
   const [imageProjectId, setImageProjectId] = useState("");
@@ -120,6 +121,19 @@ export default function QuestionSources({
     };
   }, [conversationId, revision]);
 
+  useEffect(() => setShowRemovalHistory(false), [conversationId]);
+
+  function onChange(next: AssistantSourcePlan) {
+    const removed = Boolean(
+      (selected.projectId && selected.projectId !== next.projectId) ||
+      (selected.image && selected.image.documentId !== next.image?.documentId) ||
+      documentIds.some(id => !next.documentIds?.includes(id)) ||
+      attachedIds.some(id => !next.attachments?.includes(id))
+    );
+    setShowRemovalHistory(removed);
+    updateSelection(next);
+  }
+
   async function attach() {
     setWorking(true);
     onBusy(true);
@@ -173,6 +187,7 @@ export default function QuestionSources({
         ...selected,
         attachments: attachedIds.filter((id) => id !== file.id),
       });
+      setShowRemovalHistory(true);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -319,6 +334,14 @@ export default function QuestionSources({
             {msg("移除失效选择")}
           </button>
         </div>
+      )}
+      {showRemovalHistory && (
+        <small role="status">
+          {translate(
+            "已发送给模型的内容无法撤回。以往的消息、回答和引用摘录仍保留在会话历史中。",
+            "Content already sent to the model cannot be recalled. Earlier messages, answers and quoted excerpts remain in the conversation history.",
+          )}
+        </small>
       )}
       {working && <p role="status">{msg("正在处理附件…")}</p>}
       {error && <p role="alert">{error}</p>}

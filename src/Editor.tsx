@@ -32,6 +32,8 @@ export interface InsertionTarget {
 export interface EditorHandle {
   focus: () => void;
   capturePosition: () => EditorPosition | undefined;
+  selectedText: () => string;
+  restorePosition: (position: EditorPosition) => void;
   getContent: () => string;
   undo: () => void;
   redo: () => void;
@@ -50,6 +52,7 @@ interface Props {
   onChange: (value: string) => void;
   onError: (e: string) => void;
   onPosition?: (selection: number, scroll: number) => void;
+  onRange?: (selected: boolean) => void;
   position?: EditorPosition;
   onOpenDoc?: (path: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
@@ -76,6 +79,7 @@ export default function Editor({
   onChange,
   onError,
   onPosition,
+  onRange,
   position,
   onOpenDoc,
   onOpenAnswerSource,
@@ -177,6 +181,8 @@ export default function Editor({
     getContent: sync,
     focus: () => inner.current?.focus(),
     capturePosition: () => inner.current?.capturePosition(),
+    selectedText: () => inner.current?.selectedText() ?? "",
+    restorePosition: position => inner.current?.restorePosition(position),
     undo,
     redo,
     captureInsertion: () => {
@@ -455,6 +461,7 @@ export default function Editor({
             mode={actualVisual ? "visual" : "source"}
             line={jump ?? line}
             session={doc}
+            onRange={onRange}
             onPosition={onPosition}
             onOpenDoc={onOpenDoc}
             onOpenAnswerSource={onOpenAnswerSource}

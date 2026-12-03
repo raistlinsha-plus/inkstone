@@ -48,6 +48,26 @@ jobs:
         run: cargo check --locked --workspace --manifest-path src-tauri/Cargo.toml
       - name: Run native file, scope and UTF-8 replacement tests
         run: 'cargo test --locked --manifest-path src-tauri/Cargo.toml --lib files::tests::'
+      - name: Inspect loader dependencies if the native harness failed to start
+        if: failure()
+        shell: pwsh
+        run: |
+          $testExe = Get-ChildItem src-tauri/target/debug/deps/inkstone_lib-*.exe -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $testExe) { return }
+          $sdk = Join-Path ${env:ProgramFiles(x86)} "Windows Kits/10/bin"
+          $mt = Get-ChildItem "$sdk/*/x64/mt.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if ($mt) {
+            $manifest = Join-Path $env:RUNNER_TEMP "inkstone-harness.manifest"
+            & $mt.FullName "-inputresource:$($testExe.FullName);#1" "-out:$manifest"
+            if (Test-Path $manifest) { Get-Content -Raw $manifest }
+          }
+          $readobj = Get-Command llvm-readobj -ErrorAction SilentlyContinue
+          if ($readobj) { & $readobj.Source --coff-imports $testExe.FullName }
+      - name: Check current-user credentials and installed image codecs
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib local_credentials::windows_store::tests::
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib media::windows_media::tests::
       - name: Check default-browser URLs and managed folder targets
         run: 'cargo test --locked --manifest-path src-tauri/Cargo.toml --lib desktop_open::tests::'
       - name: Verify CLI directory, space grants and read-only external client

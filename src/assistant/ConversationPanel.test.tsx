@@ -13,6 +13,7 @@ function timeline(
   onCreateTasks = vi.fn(),
   onCopy = vi.fn(),
   alternate = false,
+  onOrganize = vi.fn(),
 ) {
   const createdAt = "2026-01-01T00:00:00Z";
   const conversation: Conversation = {
@@ -65,6 +66,7 @@ function timeline(
       live={null}
       onOpen={onOpen}
       onCreateTasks={onCreateTasks}
+      onOrganize={onOrganize}
       onCopy={onCopy}
       onTransfer={noop}
       onRetry={noop}
@@ -261,4 +263,14 @@ test("labels multiple answers and their states in the active interface language"
   } finally {
     setLanguagePreference("zh-CN");
   }
+});
+
+
+test("organizing an answer carries its selected candidate and original provenance into review", () => {
+  const organize = vi.fn();
+  const external = { id: "web", kind: "web" as const, label: "Published note", citation: 1 };
+  timeline({ finishReason:"stop", text:"Review the plan [1].", externalSources:[external], sources:[] } as unknown as ChatResponse, vi.fn(), vi.fn(), false, organize);
+  fireEvent.click(screen.getByRole("button", {name:"整理到工作台"}));
+  expect(organize).toHaveBeenCalledWith(expect.objectContaining({id:"turn"}),expect.objectContaining({id:"answer"}),
+    expect.objectContaining({text:"Review the plan [1].", externalSources:[external]}));
 });

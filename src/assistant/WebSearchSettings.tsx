@@ -44,6 +44,7 @@ export default function WebSearchSettings({
 }) {
   const [settings, setSettings] = useState<WebSettings>();
   const [enabled, setEnabled] = useState(false);
+  const windows = /^Win/.test(navigator.platform);
   const [key, setKey] = useState("");
   const [clear, setClear] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -172,8 +173,10 @@ export default function WebSearchSettings({
               }}
             />
           </label>
-          <small>{msg("API 密钥保存在当前 Mac 用户的本地配置中。")}</small>
-          {!settings.hasKey && !key.trim() && !clear && (
+          <small>{windows
+            ? msg("API 密钥由当前 Windows 用户加密保存在本机。")
+            : msg("API 密钥保存在当前 Mac 用户的本地配置中。")}</small>
+          {!windows && !settings.hasKey && !key.trim() && !clear && (
             <div>
               <button type="button" className="button small" disabled={busy || testing} onClick={importLegacyKey}>
                 {msg("从旧钥匙串导入")}

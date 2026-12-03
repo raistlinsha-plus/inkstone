@@ -303,6 +303,7 @@ mod credential_tests {
 }
 fn status_message(code: reqwest::StatusCode) -> String {
     match code.as_u16() {
+        401 | 403 if cfg!(windows) => "API 鉴权失败。请到「模型与设置」保存此服务的 API 密钥，并核对服务权限。".into(),
         401 | 403 => "API 鉴权失败。请到「模型与设置」保存此服务的 API 密钥，或从旧钥匙串导入，并核对服务权限。".into(),
         404 => "找不到 API 或模型，请检查 Base URL 和模型名称".into(),
         413 => "API 输入过长，请减小切片或上下文长度".into(),
@@ -642,14 +643,15 @@ pub async fn stream_chat(
     app: Option<&tauri::AppHandle>,
     request_id: &str,
 ) -> Result<ChatOutput, String> {
-    stream_chat_with_image(client, provider, key, system, user, None, cancel, app, request_id).await
+    stream_conversation(client, provider, key, system, None, user, None, cancel, app, request_id).await
 }
 
-pub async fn stream_chat_with_image(
+pub async fn stream_conversation(
     client: &reqwest::Client,
     provider: &Provider,
     key: Option<&str>,
     system: &str,
+    previous: Option<(&str, &str)>,
     user: &str,
     image: Option<&str>,
     cancel: &AtomicBool,
@@ -660,7 +662,13 @@ pub async fn stream_chat_with_image(
         Some(url) => json!([{"type":"text","text":user},{"type":"image_url","image_url":{"url":url}}]),
         None => json!(user)
     };
-    let body = json!({"model":provider.model,"stream":true,"messages":[{"role":"system","content":system},{"role":"user","content":content}],"max_tokens":4096});
+    let mut messages = vec![json!({"role": "system", "content": system})];
+    if let Some((question, answer)) = previous {
+        messages.push(json!({"role": "user", "content": question}));
+        messages.push(json!({"role": "assistant", "content": answer}));
+    }
+    messages.push(json!({"role": "user", "content": content}));
+    let body = json!({"model":provider.model, "stream":true, "messages":messages, "max_tokens":4096});
     let attempts = if image.is_some() { 1 } else { 3 };
     let response = request(client, provider, key, "chat/completions", body, cancel, attempts).await?;
     let receipt = response

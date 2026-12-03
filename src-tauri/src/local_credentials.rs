@@ -1,15 +1,31 @@
 //! User-owned model credentials. Production preferences live outside the managed library.
+#[cfg(not(windows))]
 use serde::{Deserialize, Serialize};
 #[cfg(unix)]
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+#[cfg(windows)]
+use std::path::Path;
+#[cfg(not(windows))]
 use std::{
     collections::BTreeMap,
     fs::{self, File, Metadata, OpenOptions},
     io::{self, Write},
     path::{Component, Path, PathBuf},
 };
+#[cfg(not(windows))]
 use uuid::Uuid;
 
+#[cfg(windows)]
+#[path = "windows_credentials.rs"]
+mod windows_store;
+#[cfg(windows)]
+pub(crate) use windows_store::is_private_document_path;
+#[cfg(windows)]
+pub use windows_store::lookup;
+#[cfg(windows)]
+use windows_store::update;
+
+#[cfg(not(windows))]
 const STORE: &str = "credentials.json";
 const ACCESS: &str = "本机凭据配置无法访问，请检查当前用户的文件权限。";
 const UNSAFE: &str = "本机凭据配置路径或权限异常，已停止访问。";
@@ -32,6 +48,7 @@ impl std::fmt::Debug for LocalKey {
     }
 }
 
+#[cfg(not(windows))]
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Store {
@@ -39,6 +56,7 @@ struct Store {
     entries: BTreeMap<String, Option<String>>,
 }
 
+#[cfg(not(windows))]
 impl Store {
     fn get(&self, account: &str) -> LocalKey {
         match self.entries.get(account) {
@@ -94,6 +112,7 @@ fn account(kind: &str, address: &str) -> String {
     format!("{kind}:{}", crate::files::hash(address))
 }
 
+#[cfg(not(windows))]
 fn location(data: &Path) -> Result<PathBuf, String> {
     if !cfg!(unix) || !data.is_absolute() || data.components().any(|v| v == Component::ParentDir) {
         return Err(UNSAFE.into());
@@ -133,6 +152,7 @@ fn mac_location(data: &Path, home: &Path, isolated: bool) -> Result<PathBuf, Str
 
 /// Only the app's own preferences are private. A user can still import a
 /// credentials.json they authored elsewhere. Resolve links before reading.
+#[cfg(not(windows))]
 pub(crate) fn is_private_document_path(path: &Path) -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -187,6 +207,7 @@ pub(crate) fn is_private_document_path(path: &Path) -> bool {
     false
 }
 
+#[cfg(not(windows))]
 fn safe(meta: &Metadata, directory: bool) -> bool {
     #[cfg(unix)]
     {
@@ -209,6 +230,7 @@ fn safe(meta: &Metadata, directory: bool) -> bool {
 }
 
 // Check both the directory entry and the opened handle before reading any bytes.
+#[cfg(not(windows))]
 fn open_existing(path: &Path, directory: bool) -> Result<Option<File>, String> {
     let entry = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -227,6 +249,7 @@ fn open_existing(path: &Path, directory: bool) -> Result<Option<File>, String> {
     Ok(Some(file))
 }
 
+#[cfg(not(windows))]
 pub fn lookup(data: &Path, kind: &str, address: &str) -> Result<LocalKey, String> {
     let dir = location(data)?;
     let Some(handle) = open_existing(&dir, true)? else {
@@ -236,6 +259,7 @@ pub fn lookup(data: &Path, kind: &str, address: &str) -> Result<LocalKey, String
     Ok(Store::load(&dir)?.get(&account(kind, address)))
 }
 
+#[cfg(not(windows))]
 fn update(
     data: &Path,
     kind: &str,

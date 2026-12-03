@@ -1,0 +1,82 @@
+.modal.space-name-dialog {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  padding: 22px;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-overlay);
+  box-shadow: 0 12px 40px var(--ui-shadow);
+  font: 400 14px/1.5 var(--font-sans);
+}
+.modal.space-name-dialog h2 {
+  margin: 0 0 16px;
+  color: inherit;
+  font: 650 18px/1.4 var(--font-sans);
+}
+.space-name-dialog form {
+  display: grid;
+  gap: 8px;
+}
+.space-name-dialog label {
+  font-weight: 550;
+}
+.space-name-dialog input {
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  font: inherit;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  background: var(--ui-field);
+  box-shadow: none;
+}
+.modal.space-name-dialog input:is(:focus, :focus-visible) {
+  border-color: transparent;
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+.space-name-dialog input[aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+.space-name-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.space-name-dialog [role="alert"] {
+  color: var(--ui-danger);
+}
+.space-name-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.space-name-dialog-actions button {
+  min-height: 36px;
+  padding: 5px 14px;
+  border-radius: 8px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+}
+.space-name-dialog-actions button[type="submit"] {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+}
+.space-name-dialog-actions button:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.space-name-dialog-actions button[type="submit"]:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+@media (forced-colors: active) {
+  .modal.space-name-dialog input:focus {
+    outline-color: Highlight;
+  }
+  .space-name-dialog-actions button {
+    border: 1px solid ButtonText;
+  }
+}

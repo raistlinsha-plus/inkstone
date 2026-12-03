@@ -474,13 +474,15 @@ pub fn create_document(
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum RememberedNote {
+pub(crate) enum RememberedNote<'a> {
     OfflineExample,
     TaskList,
+    OfficeAnswer(&'a str),
 }
-impl RememberedNote {
+impl RememberedNote<'_> {
     fn key(self, project: &str) -> String {
         match self {
+            Self::OfficeAnswer(candidate) => format!("office.answer-note.v1:{project}:{candidate}"),
             Self::OfflineExample => format!("library.local-example.v1:{project}"),
             Self::TaskList => format!("tasks.default-note.v1:{project}"),
         }
@@ -492,7 +494,7 @@ pub(crate) fn create_managed_document(
     project: &str,
     name: &str,
     content: &str,
-    remembered: Option<RememberedNote>,
+    remembered: Option<RememberedNote<'_>>,
 ) -> Result<(Document, bool), String> {
     create_with_assets(data, project, name, content, remembered, None, "")
 }
@@ -502,7 +504,7 @@ pub(crate) fn create_with_assets(
     project: &str,
     name: &str,
     content: &str,
-    remembered: Option<RememberedNote>,
+    remembered: Option<RememberedNote<'_>>,
     assets: Option<(&Path, &str, crate::media::Duplicates)>,
     folder: &str,
 ) -> Result<(Document, bool), String> {
@@ -538,6 +540,9 @@ pub(crate) fn create_with_assets(
             match existing.status.as_str() {
                 "ready" => return Ok((existing, false)),
                 "trashed" if matches!(remembered, Some(RememberedNote::TaskList)) => {}
+                "trashed" if matches!(remembered, Some(RememberedNote::OfficeAnswer(_))) => {
+                    return Err("已保存的回答在回收站，请先恢复该笔记".into())
+                }
                 "trashed" => return Err("离线样例在回收站中，请先恢复该文档。".into()),
                 _ => return Err("文档仍在保存或清理中，请稍后重试。".into()),
             }

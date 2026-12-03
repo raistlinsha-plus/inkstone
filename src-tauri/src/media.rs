@@ -30,7 +30,12 @@ fn decode(src: &Path, preview: &Path, recognize: bool) -> Result<String, String>
     unsafe { inkstone_free(result) };
     Ok(text)
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+#[path = "windows_media.rs"]
+mod windows_media;
+#[cfg(windows)]
+use windows_media::decode;
+#[cfg(not(any(windows, target_os = "macos")))]
 fn decode(_: &Path, _: &Path, _: bool) -> Result<String, String> {
     Err("需要 macOS 图片解码服务".into())
 }
@@ -99,12 +104,22 @@ pub(crate) fn import_image(
                 return Ok(existing);
             }
         }
-        let text = decode(&original, &tmp.join("preview.jpg"), true)?;
+        let (text, preview) = match decode(&original, &tmp.join("preview.jpg"), true) {
+            Ok(text) => (text, true),
+            #[cfg(windows)]
+            Err(e) if e == windows_media::NEEDS_CODEC => (String::new(), false),
+            Err(e) => return Err(e),
+        };
         let name = source
             .file_name()
             .and_then(|s| s.to_str())
             .ok_or("无效图片名称")?;
-        let body=format!("<!-- inkstone-image:v1 -->\n# {name}\n\n![图片](assets/preview.jpg)\n\n[原始图片](assets/original.{ext})\n\n## 图中文字\n\n{text}\n");
+        let image = if preview {
+            "![图片](assets/preview.jpg)"
+        } else {
+            MISSING_PREVIEW
+        };
+        let body=format!("<!-- inkstone-image:v1 -->\n# {name}\n\n{image}\n\n[原始图片](assets/original.{ext})\n\n## 图中文字\n\n{text}\n");
         // OCR can run concurrently. Serialize the short catalog / asset publication so
         // another import in this space observes the completed document and its location.
         let (document, created) = documents::with_write_lock(&root, || {
@@ -129,9 +144,12 @@ pub(crate) fn import_image(
             document,
             existing: false,
             actual_folder: Some(folder.to_owned()),
-            warning: index
-                .err()
-                .map(|e| format!("图片已保存，本地索引待更新。{e}")),
+            warning: match (preview, index.err()) {
+                (true, None) => None,
+                (false, None) => Some(CODEC_MESSAGE.into()),
+                (true, Some(e)) => Some(format!("图片已保存，本地索引待更新。{e}")),
+                (false, Some(e)) => Some(format!("{CODEC_MESSAGE} 本地索引待更新。{e}")),
+            },
         })
     })();
     if tmp.exists() {
@@ -251,6 +269,10 @@ pub(crate) async fn describe_confirmed(
         .map(String::from)
         .ok_or("模型未返回描述".into())
 }
+pub(crate) const MISSING_PREVIEW: &str = "<!-- inkstone-preview:codec-unavailable -->";
+pub(crate) const CODEC_MESSAGE: &str =
+    "该图片仅保存了原件。可导出原件，用支持 HEIC/HEIF 的应用打开。";
+
 pub(crate) fn supported(path: &Path) -> bool {
     matches!(
         path.extension()
@@ -307,6 +329,13 @@ pub async fn media_preview(path: String) -> Result<String, String> {
 /// Older photo packages were copied through the generic Markdown importer,
 /// which prefixed local asset names with one or more path hashes.
 pub(crate) fn stored_asset(document: &Path, preview: bool) -> Result<std::path::PathBuf, String> {
+    if preview
+        && crate::files::read_text(document)?
+            .lines()
+            .any(|l| l == MISSING_PREVIEW)
+    {
+        return Err(CODEC_MESSAGE.into());
+    }
     let dir = document.parent().ok_or("无效图片目录")?;
     let assets = dir
         .join("assets")

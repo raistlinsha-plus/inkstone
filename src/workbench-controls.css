@@ -1,0 +1,92 @@
+/* Text-entry surfaces share geometry without changing editor internals,
+   checkbox hit areas or the OS-provided pickers for dates and selects. */
+:root {
+  --field-radius: 8px;
+  --field-height: 36px;
+  --field-focus-width: 2px;
+}
+
+:is(.modal, .calendar-event-editor, .question-source-picker, .picture-model,
+    .structure-form, .mind-node-tools, .companion-work-receipt, .companion-preference-form)
+  :is(input:not([type]), input[type="text"], input[type="url"], input[type="password"],
+      input[type="number"], input[type="search"], input[type="date"],
+      input[type="datetime-local"], input[type="time"], select, textarea),
+.workspace-shell .sidebar :is(.library-search, .library-project select) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--field-height);
+  padding: 6px 10px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--field-radius);
+  background-color: var(--ui-field);
+  color: var(--ui-text);
+  box-shadow: none;
+  font-size: max(13px, 1em);
+}
+:is(.modal, .calendar-event-editor, .question-source-picker, .structure-form, .mind-node-tools)
+  :is(input:not([type]), input[type="text"], input[type="password"], input[type="url"],
+      input[type="search"], textarea),
+.workspace-shell .sidebar .library-search {
+  appearance: none;
+}
+:root :is(.workspace-shell, .modal, .inkstone-calendar)
+  :is(input:not([type]), input[type="text"], input[type="url"], input[type="password"],
+      input[type="number"], input[type="search"], input[type="date"],
+      input[type="datetime-local"], input[type="time"], select, textarea):focus-visible {
+  outline: var(--field-focus-width) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--field-focus-width));
+  box-shadow: none;
+}
+:root .modal [aria-invalid="true"]:focus-visible {
+  outline-color: var(--ui-danger);
+}
+
+.workspace-shell .sidebar .library-shortcuts button {
+  border: 1px solid transparent;
+  border-radius: var(--field-radius);
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  padding-inline: 9px;
+}
+.workspace-shell .sidebar .library-shortcuts button + button {
+  color: var(--ui-text);
+  background: transparent;
+}
+.workspace-shell .sidebar .library-shortcuts button:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+
+:root .workspace-shell .knowledge-panel form.agent-composer:has(textarea:focus),
+:root .workspace-shell .knowledge-panel .search-form > div:has(input:focus),
+:root .workspace-manager .space-search:has(input:focus),
+:root .task-workspace .task-quick-control:has(input:focus) {
+  border-color: var(--ui-focus);
+  outline: var(--field-focus-width) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--field-focus-width));
+  box-shadow: none;
+}
+:root .workspace-shell .knowledge-panel .agent-composer textarea:focus-visible,
+:root .workspace-shell .knowledge-panel .search-form input:focus-visible,
+:root .workspace-shell .workspace-manager .space-search input:focus-visible,
+:root .workspace-shell .task-quick-title input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+:root .modal .modal-actions .button {
+  min-height: var(--field-height);
+  padding-inline: 14px;
+  border-radius: var(--field-radius);
+}
+:root .modal .modal-actions .button:not(.primary, .danger) {
+  border-color: transparent;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+:root .modal .modal-actions .button:not(.primary, .danger):hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+
+@media (forced-colors: active) {
+  :root { --ui-focus: Highlight; }
+  :root .modal [aria-invalid="true"]:focus-visible { outline-color: Highlight; }
+}

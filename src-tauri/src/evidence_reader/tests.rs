@@ -715,3 +715,109 @@ fn a_transition_after_the_referenced_noun_keeps_the_new_stage() {
         [6]
     );
 }
+
+#[test]
+fn independently_asked_questions_keep_their_own_shift_and_origin() {
+    let question = "展品破损几天内登记？夜班暂存区用哪种托盘？";
+    let mut hit = source(
+        "a.md",
+        8,
+        "展品破损需在两天内登记。\n托盘下周更换。\n草案建议展品破损暂缓登记。",
+    );
+    hit.evidence = true;
+    let lines = compatible_original_lines(question, &hit);
+    assert_eq!(lines.iter().map(|r| r.start_line).collect::<Vec<_>>(), [8]);
+    assert_eq!(lines[0].text, "展品破损需在两天内登记。");
+    assert_eq!(lines[0].match_kind, "related-original");
+
+    let mut other = source("other.md", 1, "大厅储物箱破损需在两天内登记。");
+    other.evidence = true;
+    assert!(compatible_original_lines(question, &other).is_empty());
+
+    let restricted = "只看周一，展品破损几天内登记？暂存区用哪种托盘？";
+    assert!(compatible_original_lines(restricted, &hit).is_empty());
+}
+
+#[test]
+fn deadline_weekday_can_differ_from_the_named_event_day() {
+    let question = "周三讲座什么时候截止报名？";
+    let query = semantic::Request::new(question, question);
+    assert!(query.compatible_original_conditions("讲座报名于周一17:00截止。", "青禾周三讲座通知"));
+    for (line, label) in [
+        ("周一讲座报名截止。", "青禾周三讲座通知"),
+        ("讲座报名于周一17:00截止。", "周三展览通知"),
+        ("展览报名于周一17:00截止。", "青禾周三讲座通知"),
+    ] {
+        assert!(!query.compatible_original_conditions(line, label));
+    }
+}
+
+#[test]
+fn requested_fields_share_the_condition_and_reject_similar_subjects() {
+    let doc = source("handoff.md", 10, "# 交接\n雪岭画册在夜班移交时于一层盖章。\n夜班移交雪岭画册使用铜色封皮。\n日班移交雪岭画册在前台盖章，使用金色封皮。\n夜班移交雪岭画册抄件用白色封皮。\n夜班移交雪岭画纸用绿色封皮。\n雪岭画册在日班归档，夜班移交另外一本时使用银色封皮。\n夜班移交雪岭画册。对面的书架使用黑色封皮。");
+    let result =
+        concordance::originals("请列出雪岭画册在夜班移交的盖章地点与封皮颜色。", &doc, None)
+            .unwrap();
+    assert_eq!(
+        result
+            .iter()
+            .map(|s| (s.start_line, s.end_line))
+            .collect::<Vec<_>>(),
+        [(11, 11), (12, 12)]
+    );
+    assert!(result
+        .iter()
+        .all(|s| !s.evidence && s.match_kind == "related-original"));
+}
+
+#[test]
+fn shared_name_prefix_does_not_attach_a_sibling_or_different_condition() {
+    let doc = source("notes.md", 1, "# 校对\n初版松月样册复核时，核对签字栏。\n松月样册抄件归档。\n修订的松月样册复核时，需要重新签字。\n初版松月样册的复核由夜班签字。\n杏月样册复核时，由印刷厂签字。");
+    let answer =
+        concordance::originals("给初版的松月样册复核时，要核对哪处，由谁签字？", &doc, None)
+            .unwrap();
+    assert!(answer.iter().any(|s| s.text.contains("夜班")));
+    assert!(!answer
+        .iter()
+        .any(|s| s.text.contains("修订") || s.text.contains("抄件") || s.text.contains("印刷厂")));
+}
+
+#[test]
+fn explicitly_named_locations_bind_the_item_and_the_full_subject() {
+    let doc = source("notes.md", 1, "# 暂存\n《晚潮》寄存在竹柜。\n《晚潮》副本寄存在铁架。\n《夜潮》寄存在木箱。\n《晚潮》印着银字，库房位于南坡。\n红柜接晚班，画卷放在左格。\n青柜接白班，画卷挂在二层。\n青柜抄件旁的画卷放在四层。\n青柜接夜班，围巾挂在门边。");
+    for (q, expected) in [
+        ("《晚潮》的样书放在哪个书柜？", 2),
+        ("换到青柜呢？画卷该放在哪里？", 7),
+    ] {
+        let result = concordance::originals(q, &doc, None).unwrap();
+        assert_eq!(
+            result.iter().map(|v| v.start_line).collect::<Vec<_>>(),
+            [expected]
+        );
+        assert!(result.iter().all(|v| !v.evidence));
+    }
+    assert!(concordance::originals("《晚潮》什么时候出版？", &doc, None).is_none());
+}
+
+#[test]
+fn short_scope_keeps_adjacent_named_rows_and_excludes_other_owners() {
+    let text = "# 原始记录\n设计院归档时，编号由领班填写。\n设计院归档用纸盒。\n技术部归档也用纸盒。\n## 意见稿\n设计院归档使用胶带和纸盒。";
+    let mut hit = crate::candidate_reading::explicit_passage(
+        "one",
+        "记录",
+        "hash",
+        1,
+        text.lines().count(),
+        text.into(),
+    );
+    let ask = "设计院归档要怎样使用纸盒与编号？";
+    let got = concordance::short_related(ask, &hit);
+    assert_eq!(got.iter().map(|s| s.start_line).collect::<Vec<_>>(), [2, 3]);
+    assert!(got
+        .iter()
+        .all(|s| !s.evidence && s.text == text.lines().nth(s.start_line - 1).unwrap()));
+    assert!(concordance::short_related("请对比设计院归档的纸盒与编号", &hit).is_empty());
+    assert!(concordance::short_related("未见过的“银塔”归档纸盒编号？", &hit).is_empty());
+    hit.id = 10;
+    assert!(concordance::short_related(ask, &hit).is_empty());
+}

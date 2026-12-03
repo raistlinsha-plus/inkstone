@@ -1,0 +1,86 @@
+{
+  "pi": "1.8.0",
+  "transport": "script",
+  "results": [
+    {
+      "case": "complete",
+      "status": "complete",
+      "requests": 4,
+      "tools": 3,
+      "drafts": 1,
+      "resumes": 0
+    },
+    {
+      "case": "direct",
+      "status": "complete",
+      "requests": 1,
+      "tools": 0,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "revoke-before-read",
+      "status": "revoked",
+      "requests": 2,
+      "tools": 1,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "revoke-after-read",
+      "status": "revoked",
+      "requests": 2,
+      "tools": 2,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "stop-after-search",
+      "status": "cancelled",
+      "requests": 1,
+      "tools": 1,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "cap-requests",
+      "status": "request-limit",
+      "requests": 2,
+      "tools": 2,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "pause-and-continue",
+      "status": "complete",
+      "requests": 4,
+      "tools": 3,
+      "drafts": 1,
+      "resumes": 1
+    },
+    {
+      "case": "cap-tools",
+      "status": "tool-limit",
+      "requests": 2,
+      "tools": 1,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "foreign-ref",
+      "status": "denied",
+      "requests": 1,
+      "tools": 0,
+      "drafts": 0,
+      "resumes": 0
+    },
+    {
+      "case": "repeat-proposal",
+      "status": "complete",
+      "requests": 5,
+      "tools": 4,
+      "drafts": 1,
+      "resumes": 0
+    }
+  ]
+}
