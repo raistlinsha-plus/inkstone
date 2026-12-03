@@ -1,6 +1,6 @@
 # Inkstone v1.6.0 · Stable source release
 
-Build 10234 targets Apple Silicon Macs running macOS 13 or later. Windows 11 x64 remains an engineering candidate pending native installation, input and upgrade tests. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [Build from source](QUICKSTART.en.md) · [简体中文](DELIVERY-v1.6.0.md)
+Public build 10235 targets Apple Silicon Macs running macOS 13 or later. When reviewing an image before its first send in a new conversation, you can leave the confirmation open while Inkstone saves the draft. Windows 11 x64 remains an engineering candidate pending native installation, input and upgrade tests. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [Build from source](QUICKSTART.en.md) · [简体中文](DELIVERY-v1.6.0.md)
 
 A separate **test DMG** is available for Apple Silicon Macs with macOS 13 or later. The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [Download the preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445)
 

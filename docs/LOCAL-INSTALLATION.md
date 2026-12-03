@@ -1,6 +1,6 @@
 # 本机应用、版本与资料管理
 
-v1.6.0 的 Mac 构建号为 10234。此次在 Apple Silicon Mac 上从 v1.6.0-beta.1（10229）升级，保留原应用和资料快照，并验证了便携备份恢复。自行构建的应用使用本机临时签名。[获取源码与构建步骤](QUICKSTART.md) · [本版发布记录](DELIVERY-v1.6.0.md)
+v1.6.0 的公开 Mac 构建号为 10235。此前已在 Apple Silicon Mac 上从 v1.6.0-beta.1（10229）升级到本地验收构建 10234，保留原应用和资料快照，并验证了便携备份恢复。自行构建的应用使用本机临时签名。[获取源码与构建步骤](QUICKSTART.md) · [本版发布记录](DELIVERY-v1.6.0.md)
 
 本机升级工具从 **v0.8.5** 起复用同一套预检、备份与回退流程。日常使用 `/Applications/Inkstone.app`，Bundle ID 为 `local.inkstone.desktop`。
 

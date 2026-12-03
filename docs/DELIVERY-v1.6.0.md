@@ -1,6 +1,6 @@
 # Inkstone v1.6.0 · 稳定源码发布
 
-v1.6.0 的稳定源码适用于 macOS 13 或更高版本的 Apple Silicon Mac，构建号为 10234。Windows 11 x64 保留为工程候选。[GitHub Release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [源码运行指南](QUICKSTART.md) · [English](DELIVERY-v1.6.0.en.md)
+v1.6.0 的稳定源码适用于 macOS 13 或更高版本的 Apple Silicon Mac，公开构建号为 10235。在新对话里发送图片时，可以停在确认框核对内容。后台保存同一份草稿后，原确认仍有效。Windows 11 x64 保留为工程候选。[GitHub Release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [源码运行指南](QUICKSTART.md) · [English](DELIVERY-v1.6.0.en.md)
 
 另有适用于 macOS 13 及以上 Apple Silicon Mac 的测试版 DMG，以预发布形式提供下载。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[下载测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)
 
