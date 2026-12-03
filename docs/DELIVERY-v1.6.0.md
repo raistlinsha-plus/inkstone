@@ -1,12 +1,14 @@
-# Inkstone v1.6.0 · Mac 本机稳定版
+# Inkstone v1.6.0 · 稳定源码发布
 
-适用于 Apple Silicon Mac，构建 10234。Windows 11 x64 保留为工程候选。
+v1.6.0 的稳定源码适用于 macOS 13 或更高版本的 Apple Silicon Mac，构建号为 10234。Windows 11 x64 保留为工程候选。[GitHub Release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [源码运行指南](QUICKSTART.md) · [English](DELIVERY-v1.6.0.en.md)
 
 ## 在日常工作中使用
 
 - **直接对话和改稿。** 在「AI 问答」使用自己的问答 API 拟通知、翻译或改写。接着说“换个收件人，保留时间和地点”即可沿用上文。重要交接稿应核对每位参与者的动作，本轮实测仍有遗漏原动作的情况。
 - **带着原文提问。** 在编辑器中选段，点「问选区」，可修改问题并展开工作台。点击引文核对文档，再用「返回编辑」继续写作。资料有变时会提示重新选择。可指定一篇或多篇笔记，也可在当前空间内提问。
 - **把答复留下来。** 在回答的整理操作中预览带引文的笔记与行动项，勾选需要的任务和截止日后确认。之后可从日历回到笔记。草稿与磁盘内容冲突时可另存副本，重开能分别回到原件和副本。
+
+[用两篇示例笔记试一遍](../examples/v1.6-workbench/README.md) · [操作手册](USER-MANUAL.zh-CN.md)
 
 ## 验收记录
 

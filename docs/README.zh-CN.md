@@ -2,11 +2,11 @@
 
 **简体中文** · [English](../README.md)
 
-砚台是一款面向 Apple Silicon Mac 的本地 Markdown 工作台。把笔记、iPhone 照片和脑图收进项目文件夹，用自己的模型向资料提问，点开引用核对原文，再把聊定的下一步变成任务，排进日历。
+砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。你可以用自己的模型起草通知、翻译和改稿，也可以选几篇笔记，让模型带着出处回答。核对原文后，把回答存成笔记，把选中的行动项放进日历。
 
-[**获取 v1.5.0 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.5.0) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
+[**获取 v1.6.0 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
 
-**v1.5.0 可以接着上一问查原文。** 在一份活动笔记里先问「上午场在哪个厅？」，再问「那下午呢？要提前登记吗？」。砚台会回到当前笔记，分别查找场地和登记要求。点开每条引用就能核对；资料只写了一项时，回答会指出还缺哪一项。在 Mac 上可随时把窗口收进程序坞，再回来接着问。[中文手册](USER-MANUAL.zh-CN.md) · [实测结果和局限](DELIVERY-v1.5.0.md)
+**试一次 v1.6 工作台。** 打开「AI 问答」，直接起草通知，再追问「改发给客户，保留时间和地点」。查资料时，在文档中选一段文字，点「问选区」；核对引文后，点「返回编辑」回到原处。回答完成后点「整理到工作台」，预览要保存的笔记，勾选需要跟进的任务。[用两篇示例笔记试一遍](../examples/v1.6-workbench/README.md) · [发布说明与实测结果](DELIVERY-v1.6.0.md)
 
 ![在砚台的彩色脑图上筹备社区阅读之夜，从选书、筹备活动一直到读者反馈](assets/v1.2.0-beta.3/zh-CN/mind-map.png)
 
@@ -22,6 +22,7 @@
 | --- | --- |
 | 收集资料，写一篇笔记 | 将不同目录的 Markdown、TXT、JSON 或 Mermaid 文件复制导入一个空间。可以用正文编辑，也可以分栏对照源码。表格、脑图、流程图和数据图表都能放在正文里。 |
 | 收集照片，用文字找图 | 导入 HEIC/HEIF、JPEG 或 PNG，在空间中按名称翻看。macOS 在本机识别图中文字。需要理解画面时，可主动发送预览给视觉模型，把描述保存下来供检索和问答使用。 |
+| 日常问答与改稿 | 打开「AI 问答」直接提问，也可以给出一段草稿，让模型翻译、压缩或换个收件人重写。 |
 | 核对一个说法 | 在编辑器点「问这篇文档」，从回答引用跳到原段落，查看本轮实际使用的资料。需要换个话题时，进入「AI 问答」并为本轮单独添加文件。 |
 | 跟进对话里的行动项 | 从对话选取原话，核对任务标题并选定目标笔记。在「任务」设截止日、安排执行时段，在「日历」拖动时段即可改期，点击来源可回到 Markdown 原行。 |
 | 长期整理一个主题 | 选择允许 Wiki 使用的笔记，逐条核对拟修改的内容和引文。可以发布主题，也可以只发布已核验的摘录。笔记变化后可重新整理。 |
@@ -31,10 +32,10 @@
 
 ## 从源码开始
 
-v1.5.0 稳定版提供源码。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
+v1.6.0 稳定版提供源码。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v1.5.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.6.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -57,7 +58,7 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v1.5.0.md) | [Release notes](DELIVERY-v1.5.0.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v1.6.0.md) | [Release notes](DELIVERY-v1.6.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
 [架构说明](ARCHITECTURE-4A.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions/11) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)

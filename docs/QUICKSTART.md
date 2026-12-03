@@ -1,21 +1,21 @@
-# 从源码试用 Inkstone v1.5.0
+# 从源码试用 Inkstone v1.6.0
 
 面向 macOS 13 及以上的 Apple Silicon Mac，界面可选择简体中文或英语，也可以跟随系统语言。GitHub 版提供源码归档和 SHA-256 校验文件。已经安装 Inkstone 的读者可以从下文的离线样例开始，也可以直接打开[用户操作手册](USER-MANUAL.zh-CN.md)。
 
-[English quick start](QUICKSTART.en.md) · [本版发布说明](DELIVERY-v1.5.0.md)
+[English quick start](QUICKSTART.en.md) · [本版发布说明](DELIVERY-v1.6.0.md)
 
 ## 运行应用
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v1.5.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.6.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。公开的公证安装包仍待完成发行验收。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.5.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。公开的公证安装包仍待完成发行验收。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先完成一次离线练习
 
@@ -23,11 +23,15 @@ npm run desktop
 2. 进入独立样例空间后，搜索“阅读活动”，从结果打开原文。到「离线问答练习」点击「体验模拟问答」，选择一道题，核对出处并保存示例回答。样例使用预设回答，无需模型密钥。
 3. 切回自己的空间。点「导入文档 → 选择文件（可多选）」，核对「导入到空间」后点「复制导入」。可以试用[阅读活动方案](../examples/v0.7/阅读活动方案.md)或[内容块演示](../examples/v0.7/内容块演示.md)。打开副本，切换「正文」和「源码」，修改并保存一处内容。
 
+## 用自己的模型改一份稿
+
+在「模型与设置」配置并测试问答服务。打开「AI 问答」，输入「周五下午两点在工作室有一场工作坊，请给参加者写条简短邀请」。接着说「改发给主持人，保留时间地点」。发送前核对每个人要做的事。[工作台双语练习](../examples/v1.6-workbench/README.md)
+
 ## 用自己的笔记完成一次真实问答
 
 1. 打开导入的文档，点「问这篇文档」。若首次发送时提示配置模型，点「连接问答模型」，填写兼容服务的地址、模型名称和所需密钥，测试后保存。回到原来的问题并发送。密钥随 Inkstone 私有配置保存在本机。升级用户可以在该服务的设置中导入旧钥匙串密钥，也可以输入新密钥后保存。
 2. 想比较多份笔记，可以从左侧「AI 问答 → 添加资料」勾选同一空间中的文档，或附加临时文件。例如选用[阅读活动计划](../examples/v0.7.3/阅读活动计划.md)和[活动复盘](../examples/v0.7.3/阅读活动复盘.md)，问“计划几场、完成几场？能确定满意度吗？”
-3. 打开「本轮依据」核对原文。两份示例分别写了计划 4 场、完成 2 场，满意度尚无记录。点「保存为文档」可以留下回答。借助「问这篇文档」从写作进入问答时，核对引用后点「返回写作位置」继续编辑。
+3. 打开「本轮依据」核对原文。两份示例分别写了计划 4 场、完成 2 场，满意度尚无记录。点「保存为文档」可以留下回答。借助「问这篇文档」从写作进入问答时，展开问答并核对引文后点「返回编辑」继续写作。
 
 真实问答会把问题、所需上下文和选定证据发送到你配置的问答服务。关键词搜索在本机工作，向量、重排及 Brave 网页搜索可以分别配置。[两份样例的完整练习](../examples/v0.7.3/README.md)
 

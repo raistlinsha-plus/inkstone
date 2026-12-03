@@ -1,12 +1,16 @@
-# Inkstone desktop guide · v1.5.0
+# Inkstone desktop guide · v1.6.0
+
+## Draft and revise without sources
+
+Open **AI chat** with your configured chat model and leave the source selection empty. Give the recipient, purpose and any length limit. Continue in the same conversation to change the tone, audience or language. Check that the revision preserves dates, names and each person’s actions.
 
 ## Ask about a selection and return to writing
 
-Select a passage in the editor or Markdown source and use the selection question action. Edit the quoted passage or your question before sending. Expand the document conversation to keep the same draft and scope. After checking a citation, return to the conversation and then to the editor. If the passage has changed, select it again in the current text.
+Select a passage in the editor or Markdown source and choose **Ask about selection**. Edit the quoted passage or your question before sending. Expand the document conversation to keep the same draft and scope. After checking a citation, return to the conversation and then to the editor. If the passage has changed, select it again in the current text.
 
 ## Save an answer and selected tasks
 
-In the local v1.6 beta, open AI Q&A or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
+Open **AI chat** or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
 
 ## Ask a follow-up about your notes
 
@@ -16,7 +20,7 @@ In the local v1.6 beta, open AI Q&A or ask a question about a managed note. On a
 
 Inkstone uses the previous question to resolve an omitted subject or time. It checks earlier citations against the current note and looks for lines that support each part of your new question. An earlier answer still needs support from the current source. If the previous turn mentioned two places, name the one you mean. When changing subjects, use the new name.
 
-The strongest test coverage is for Chinese follow-ups about one selected note. Standalone chat with one selected note shares some of this behavior. English follow-ups, comparisons across notes and long tables still need separate evaluation. [Evaluation results and limits](KNOWN-LIMITATIONS.md#document-qa)
+The strongest test coverage is for Chinese follow-ups about one selected note. Standalone chat with one selected note shares some of this behavior. Version 1.6 also exercised one new two-turn workflow spanning two selected notes. Broader multi-note use, English follow-ups and long tables still need evaluation. [Evaluation results and limits](KNOWN-LIMITATIONS.md#document-qa)
 
 ## Close or quit on a Mac
 
@@ -47,7 +51,7 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ![A generated reading-event poster, ready to save in the Event posters folder](assets/v1.4.0/en/create-image.png)
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.5.0 release notes and evaluation](DELIVERY-v1.5.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.6.0 release notes and evaluation](DELIVERY-v1.6.0.en.md)
 
 ## Images, mind maps and folders
 

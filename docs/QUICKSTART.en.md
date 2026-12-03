@@ -1,19 +1,19 @@
-# Run Inkstone v1.5.0 from source
+# Run Inkstone v1.6.0 from source
 
-The stable source release targets Apple Silicon Macs with macOS 13 or later. The interface supports English and Simplified Chinese. To change it after launch, open **Models and settings → Language / 语言**. [简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.5.0.en.md)
+The stable source release targets Apple Silicon Macs with macOS 13 or later. The interface supports English and Simplified Chinese. To change it after launch, open **Models and settings → Language / 语言**. [简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.6.0.en.md)
 
 ## Launch the app
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v1.5.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.6.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. The GitHub release provides source code. Developer ID signing and Apple notarization are pending. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.5.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. The GitHub release provides source code. Developer ID signing and Apple notarization are pending. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0)
 
 ## Try it without a model key
 
@@ -21,9 +21,13 @@ Leave the command running while you try Inkstone. For a standalone local build, 
 2. Under **Offline chat walkthrough**, choose **Try sample chat**, open a citation and save the sample answer. This walkthrough uses a prepared answer.
 3. Switch back to your own space. Select **Import documents** to copy a note into that space. Use **Editor** and **Source** to read or change the copy, then press ⌘S. The [chart sample](../examples/v0.6.6/首发体验.md) includes a column chart. Hover over it or Tab to the toolbar to compare the **Chart** and **Table** views.
 
+## Try a draft with your own model
+
+In **Models and settings**, configure and test your chat provider. Open **AI chat** and ask “Write a short invitation for a workshop on Friday at 2 p.m. in the studio.” In the same conversation ask “Make it a reminder for the hosts. Keep the time and place.” Check the participants and actions before sharing the draft. [Guided workbench exercise](../examples/v1.6-workbench/README.md)
+
 ## Ask your own question
 
-1. Open a note and choose **Ask about this document**. In **Models and settings**, configure the chat service’s address, model and API key. Test and save it, then return to the question. The key is stored in Inkstone’s private local settings.
+1. Open a note and choose **Ask about this document**. Highlight a passage and choose **Ask about selection** to start with just that passage in the question draft.
 2. To compare more than one note, use **AI chat → Add sources**. For example, import the [activity plan](../examples/v0.7.3/阅读活动计划.md) and [retrospective](../examples/v0.7.3/阅读活动复盘.md). Select both, then ask “How many sessions were planned, how many took place, and was satisfaction measured?”
 3. Open both citations. The sample plan specifies four sessions and the retrospective records two completed. Satisfaction is unreported. Use **Save as document** to keep your answer, or return to the source note and carry on writing.
 

@@ -1,8 +1,8 @@
 # Changelog
 
-## v1.6.0 · Apple Silicon Mac 本机稳定版
+## v1.6.0 · 稳定源码 / Stable source release
 
-通用问答支持接续改稿，文档选区可直接进入工作台。核对引文后回到原处写作，或将回答和选定行动项保存到笔记与日历。Windows 保持工程候选。[交付与实测](docs/DELIVERY-v1.6.0.md)
+通用问答支持接续改稿，文档选区可直接进入工作台。核对引文后回到原处写作，或将回答和选定行动项保存到笔记与日历。Windows 保持工程候选。[中文更新与实测](docs/DELIVERY-v1.6.0.md) · [English release notes](docs/DELIVERY-v1.6.0.en.md)
 
 ## v1.6.0-rc.3 · Mac 本机候选
 
