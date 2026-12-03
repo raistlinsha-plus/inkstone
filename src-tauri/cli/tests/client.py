@@ -1,4 +1,5 @@
 """An external JSON client. All inputs and credentials belong to its temporary fixture."""
+from contextlib import closing, contextmanager
 from hashlib import sha256
 import json
 import os
@@ -25,14 +26,22 @@ def index_filename(root):
     return digest(path) + ".sqlite3"
 
 
+@contextmanager
+def database(path):
+    # SQLite's transaction context commits on exit but leaves the handle open.
+    with closing(sqlite3.connect(path)) as connection:
+        with connection:
+            yield connection
+
+
 def fixture(data):
     token = str(uuid.uuid4())
     lib = data / "library"
     lib.mkdir()
-    with sqlite3.connect(data / "external-connections.sqlite3") as conn:
+    with database(data / "external-connections.sqlite3") as conn:
         conn.execute("CREATE TABLE grants(id TEXT, name TEXT, space TEXT, digest TEXT)")
         conn.execute("INSERT INTO grants VALUES('1','Synthetic client','inbox',?)", (digest(token),))
-    with sqlite3.connect(lib / "catalog.sqlite3") as catalog:
+    with database(lib / "catalog.sqlite3") as catalog:
         catalog.executescript("""
             PRAGMA journal_mode=WAL;
             PRAGMA user_version=4;
@@ -48,7 +57,7 @@ def fixture(data):
             target.parent.mkdir(parents=True)
             target.write_text(text, encoding="utf-8")
             catalog.execute("INSERT INTO documents VALUES(?,?,?,'Dates.md','ready')", (doc, space, rel))
-            with sqlite3.connect(workspaces / index_filename(root)) as index:
+            with database(workspaces / index_filename(root)) as index:
                 index.executescript("""
                     PRAGMA journal_mode=WAL;
                     PRAGMA user_version=3;
@@ -97,7 +106,7 @@ def verify(binary, data, token):
     assert (source["startLine"], source["endLine"], source["version"]) == (1, 1, hits[0]["version"])
     command("read", "--space", str(uuid.uuid4()), "--ref", citation, error="denied")
     assert before == fingerprints()
-    with sqlite3.connect(data / "external-connections.sqlite3") as grant_store:
+    with database(data / "external-connections.sqlite3") as grant_store:
         grant_store.execute("DELETE FROM grants")
     command("read", "--space", "inbox", "--ref", citation, error="denied")
     return f"{source['text']} [{source['title']} L{source['startLine']}]"
