@@ -2,21 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="favicon.ico">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Explore a reading night through a photo and a Markdown note, trace citations, and schedule a follow-up. Try the bilingual Inkstone walkthrough in your browser.">
+<meta name="description" content="Try the Inkstone workbench with sample notes. Draft a message, check a cited passage and save a follow-up task. Includes English and 简体中文 walkthroughs.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone · From a note to a scheduled task</title>
+<title>Inkstone 1.6 · Draft with AI and check your sources</title>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Try Inkstone · Ask your notes and schedule a follow-up">
-<meta property="og:description" content="Open the cited lines, turn a chat message into a Markdown task and schedule it. Try the English or 简体中文 demo in your browser.">
+<meta property="og:title" content="Inkstone 1.6 · Draft with AI and check your sources">
+<meta property="og:description" content="Try the Inkstone workbench with sample notes. Draft a message, check a cited passage and save a follow-up task. Includes English and 简体中文 walkthroughs.">
 <meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="Inkstone, a bilingual Markdown workspace for cited answers, tasks and calendars on macOS">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone · From a note to a scheduled task">
-<meta name="twitter:description" content="Try a cited answer and a Markdown task in the interactive English and 简体中文 demo.">
+<meta name="twitter:title" content="Inkstone 1.6 · Draft with AI and check your sources">
+<meta name="twitter:description" content="Try the Inkstone workbench with sample notes. Draft a message, check a cited passage and save a follow-up task. Includes English and 简体中文 walkthroughs.">
 <meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
 <style>
 :root{color-scheme:light;--paper:#f8f7f2;--surface:#fffefa;--ink:#192e25;--muted:#495d52;--rule:#d1d9ce;--accent:#1e624a;--soft:#e8f1e9;--warm:#f6eddb;--warn:#654a23;--focus:#994328;--serif:Georgia,"Songti SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
@@ -57,12 +58,46 @@
 .photo-note .desktop-instructions {border-top:1px solid var(--rule); padding-top:16px}
 .photo-note .sample-links {margin-top:5px}
 @media(max-width:570px){.photo-sources{grid-template-columns:1fr}.photo-sources img{max-height:170px}}
+
+.workbench-intro {display:grid; grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr); align-items:center; gap:clamp(22px,3vw,42px); padding:clamp(34px,6vw,74px) 0 36px}
+.workbench-intro .intro {padding:0}
+.workbench-intro h1 {font-size:clamp(38px,4vw,48px); line-height:1.07}
+.workbench-intro .lead {margin:0 0 17px; font-size:clamp(16px,1.65vw,19px); color:var(--muted); max-width:46ch}
+.workbench-intro .intro .platform {font-size:13px; color:var(--muted); margin:12px 0 0}
+.workbench-intro figure {margin:0; min-width:0}
+.workbench-intro figure img {display:block; width:100%; height:auto; background:var(--surface); border:1px solid var(--rule); border-radius:10px}
+.workbench-intro figure a {display:block; border-radius:10px}
+.workbench-intro figcaption {font-size:13px; color:var(--muted); margin-top:8px}
+.release-actions {display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center}
+.release-actions a {padding:8px 0; font-size:14px; font-weight:650}
+.release-actions .release-button {background:var(--accent); border:1px solid var(--accent); color:#fff; border-radius:8px; text-decoration:none; padding:9px 14px}
+.release-actions .release-button:hover {background:#164b39}
+.tour-intro {border-top:1px solid var(--rule); padding:26px 0 16px}
+.tour-intro h2 {margin:0; font:700 clamp(23px,3vw,34px)/1.2 var(--serif)}
+.tour-intro p {margin:7px 0 0; color:var(--muted)}
+@media(max-width:840px){.workbench-intro{grid-template-columns:1fr}.workbench-intro figure{max-width:660px}.workbench-intro .intro{max-width:680px}}
 </style>
 </head>
 <body>
-<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#desktop-map" data-i="desktopNav">Desktop app</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
+<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#browser-tour" data-i="desktopNav">Browser demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
-  <div class="intro"><p class="eyebrow" data-i="eyebrow">Interactive walkthrough</p><h1 data-i="heading">Ask your notes.<br>Open the source.</h1><p data-i="lead">Try two questions about a fictional reading program. One has a clear answer in the notes. The other remains open.</p><div class="intro-jumps"><a class="jump" href="#photo-note" data-i="photoJump">Try the photo + note example ↓</a><a class="jump" href="#task-demo" data-i="jump">Try the task and calendar demo ↓</a></div></div>
+  <section class="workbench-intro" aria-labelledby="workbench-title">
+    <div class="intro">
+      <p class="eyebrow" data-i="eyebrow">Inkstone 1.6 · Desktop workbench</p>
+      <h1 id="workbench-title" data-i="heading">Draft with AI.<br>Check the source.</h1>
+      <p class="lead" data-i="lead">Start a chat with your own model. Select a passage when you need evidence, open a citation, then return to the same spot in your draft. Save the answer and choose which tasks to keep.</p>
+      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0" data-i="release">Get v1.6.0 source</a><a href="https://github.com/raistlinsha-plus/inkstone/tree/v1.6.0/examples/v1.6-workbench" data-i="exercise">Try the workbench exercise</a></div>
+      <p class="platform" data-i="platform">Apple Silicon Mac · macOS 13 or later. Windows 11 x64 is in testing.</p>
+    </div>
+    <figure>
+      <a id="workbench-image" href="downloads/workbench/citation.png" aria-label="View the full workbench screenshot"><img id="workbench-preview" src="downloads/workbench/citation.png" width="1190" height="670" alt="Inkstone workbench comparing attendance, with the original note open beside the answer."></a>
+      <figcaption data-i="screenshotCaption">Desktop workbench · A fictional reading group’s attendance, shown in the Chinese interface.</figcaption>
+    </figure>
+  </section>
+  <section class="tour-intro" id="browser-tour" aria-labelledby="tour-title">
+    <h2 id="tour-title" data-i="tourTitle">Try a question about the reading group</h2><p data-i="tourLead">These two sample answers let you open the cited lines in your browser.</p>
+    <div class="intro-jumps"><a class="jump" href="#photo-note" data-i="photoJump">Try the photo + note example ↓</a><a class="jump" href="#task-demo" data-i="jump">Try the task and calendar demo ↓</a></div>
+  </section>
   <div class="questions" id="questions" role="group" aria-label="Choose a question">
     <button class="question" type="button" aria-pressed="true" aria-controls="response" data-mode="attendance"><span class="ordinal" aria-hidden="true">01</span><span data-i="attendance">Compare attendance</span></button>
     <button class="question" type="button" aria-pressed="false" aria-controls="response" data-mode="satisfaction"><span class="ordinal" aria-hidden="true">02</span><span data-i="satisfaction">Which event had higher satisfaction?</span></button>
@@ -124,16 +159,24 @@
     <a id="map-download" href="downloads/en/reading-night.mmd" download="reading-night.mmd" data-i="mapDownload">Download the editable map (.mmd)</a></div>
     <img id="map-preview" loading="lazy" width="1600" height="950" src="downloads/en/mind-map.png" alt="The sample reading night mind map open in Inkstone">
   </section>
-  <footer class="footer"><p data-i="scope">This walkthrough uses fictional notes and fixed answers. Demo tasks last until you reload the page. To use Inkstone with your own notes, build the desktop release on an Apple Silicon Mac running macOS 13 or later.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.5.0" data-i="release">Get 1.5.0 source</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="manual">User manual</a></nav></footer>
+  <footer class="footer"><p data-i="scope">The browser walkthrough uses fictional notes and fixed answers. Demo tasks reset when you reload the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0" data-i="release">Get v1.6.0 source</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions" data-i="feedback">Share workbench feedback</a></nav></footer>
   <noscript><p>This walkthrough needs JavaScript for switching questions and opening citations. <a href="https://github.com/raistlinsha-plus/inkstone">View the source project</a>.</p></noscript>
 </main>
 <script>
 'use strict';
 const copy={
-  en:{repo:'GitHub',eyebrow:'Interactive walkthrough',heading:'Ask your notes.<br>Open the source.',lead:'Try two questions about a fictional reading program. One has a clear answer in the notes. The other remains open.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'This walkthrough uses fictional notes and fixed answers. Demo tasks last until you reload the page. To use Inkstone with your own notes, build the desktop release on an Apple Silicon Mac running macOS 13 or later.',release:'Get 1.5.0 source',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone · From a note to a scheduled task',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
-  'zh-CN':{repo:'GitHub',eyebrow:'交互演示',heading:'向笔记提问，<br>打开原文核对。',lead:'试问两条关于虚构阅读活动的问题。一条能从笔记里找到答案，另一条还缺少依据。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'本演示使用虚构笔记和固定回答，刷新页面后演示任务会重置。要处理自己的笔记，可在配备 Apple 芯片、运行 macOS 13 或更高版本的 Mac 上从源码构建桌面稳定版。',release:'获取 1.5.0 源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone · 从笔记引用到任务排期',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
+  en:{repo:'GitHub',eyebrow:'Inkstone 1.6 · Desktop workbench',heading:'Draft with AI.<br>Check the source.',lead:'Start a chat with your own model. Select a passage when you need evidence, open a citation, then return to the same spot in your draft. Save the answer and choose which tasks to keep.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'The browser walkthrough uses fictional notes and fixed answers. Demo tasks reset when you reload the page.',release:'Get v1.6.0 source',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone 1.6 · Draft with AI and check your sources',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
+  'zh-CN':{repo:'GitHub',eyebrow:'砚台 1.6 · 桌面工作台',heading:'用 AI 起草，<br>回原文核对。',lead:'用自己的模型开始对话。需要依据时，选中笔记中的一段文字提问，打开引文核对，再回到草稿的原位置。保存回答时，可以逐项选择要跟进的任务。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会重置演示任务。',release:'获取 v1.6.0 源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone 1.6 · 用 AI 起草，回原文核对',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
 };
 Object.assign(copy.en, {
+  platform:'Apple Silicon Mac · macOS 13 or later. Windows 11 x64 is in testing.',
+  exercise:'Try the workbench exercise',
+  feedback:'Share workbench feedback',
+  tourTitle:'Try a question about the reading group',
+  tourLead:'These two sample answers let you open the cited lines in your browser.',
+  screenshotLabel:'View the full workbench screenshot',
+  screenshotAlt:'Inkstone workbench comparing attendance, with the original note open beside the answer.',
+  screenshotCaption:'Desktop workbench · A fictional reading group’s attendance, shown in the Chinese interface.',
   photoJump:'Try the photo + note example ↓', photoTitle:'One photo, one meeting note',
   photoQuestion:'You’re helping at a fictional reading night. Which room should you go to, and when should you pick up the supplies?',
   roomLabel:'Room card', noteLabel:'Meeting note', roomAlt:'A reading night room card marked ROOM B12',
@@ -141,7 +184,7 @@ Object.assign(copy.en, {
   photoAnswer:'Head to Room B12 and pick up the supplies at 09:40. The room comes from the card. The time comes from the note.',
   photoSteps:'Try the same question on your Mac. Import either image file and the note into one space. Add both to a chat, choose the image’s locally recognized text (OCR), and ask your configured chat model for a citation to each file.',
   getCard:'Download room card (HEIC)', getPng:'Download room card (PNG)', getPickup:'Download meeting note (Markdown)',
-  desktopNav:'Desktop app',mapHeading:'Plan a reading night on the canvas',mapBody:'Open the sample in Inkstone on your Mac. Double-click a topic to rename it, drag a branch to move its children, then save and reopen the map.',mapDownload:'Download the editable map (.mmd)',mapAlt:'The sample reading night mind map open in Inkstone',
+  desktopNav:'Browser demo',mapHeading:'Plan a reading night on the canvas',mapBody:'Open the sample in Inkstone on your Mac. Double-click a topic to rename it, drag a branch to move its children, then save and reopen the map.',mapDownload:'Download the editable map (.mmd)',mapAlt:'The sample reading night mind map open in Inkstone',
   jump:'Try the task and calendar demo ↓', taskHeading:'Turn a follow-up into a task',
   messageLabel:'A message from the reading group', taskTitle:'Send the satisfaction survey', capture:'Save as a Markdown task',
   destination:'Markdown · reading-activity.md', schedule:'Add to calendar', reschedule:'Update time',
@@ -149,6 +192,14 @@ Object.assign(copy.en, {
   sampleLinks:'Sample notes', download:'Download sample notes (.zip)', browse:'Browse the notes on GitHub'
 });
 Object.assign(copy['zh-CN'], {
+  platform:'适用于 Apple 芯片 Mac，需 macOS 13 或更高版本。Windows 11 x64 仍在验收。',
+  exercise:'试做工作台练习',
+  feedback:'反馈工作台体验',
+  tourTitle:'试问两场读书会的情况',
+  tourLead:'这两个示例回答可以直接在浏览器中打开引文，核对它们用到了笔记中的哪些内容。',
+  screenshotLabel:'打开完整工作台截图',
+  screenshotAlt:'砚台工作台正在比较两场活动的参与人数，回答右侧打开了被引用的笔记原文。',
+  screenshotCaption:'桌面工作台 · 比较虚构读书会的参与人数，并查看引用原文。',
   photoJump:'体验照片与笔记联合问答 ↓', photoTitle:'一张路线卡，一份会议笔记',
   photoQuestion:'假设你要去读书会帮忙。活动在哪间屋子？几点去领物料？',
   roomLabel:'路线卡', noteLabel:'会议笔记', roomAlt:'读书会路线卡，上面印有 ROOM B12',
@@ -156,7 +207,7 @@ Object.assign(copy['zh-CN'], {
   photoAnswer:'去 B12 房间，09:40 领物料。房间号来自路线卡，取件时间来自会议笔记。',
   photoSteps:'要在 Mac 上试问同一个问题，可以将任一格式的图片和笔记导入同一空间，在通用问答中添加这两份资料。图片选择本机识别的文字（OCR），请自己配置的聊天模型分别引用出处。',
   getCard:'下载路线卡（HEIC）', getPng:'下载路线卡（PNG）', getPickup:'下载会议笔记（Markdown）',
-  desktopNav:'桌面稳定版',mapHeading:'用一张脑图筹备读书会',mapBody:'在 Mac 上用砚台打开示例。双击节点改名，拖动分支时子节点会一起移动。保存后重新打开，就能接着整理。',mapDownload:'下载可编辑脑图（.mmd）',mapAlt:'砚台桌面应用中打开的社区阅读之夜示例脑图',
+  desktopNav:'浏览器演示',mapHeading:'用一张脑图筹备读书会',mapBody:'在 Mac 上用砚台打开示例。双击节点改名，拖动分支时子节点会一起移动。保存后重新打开，就能接着整理。',mapDownload:'下载可编辑脑图（.mmd）',mapAlt:'砚台桌面应用中打开的社区阅读之夜示例脑图',
   jump:'体验任务与日历 ↓', taskHeading:'把后续行动存成任务',
   messageLabel:'读书会的一条消息', taskTitle:'发放满意度问卷', capture:'保存为 Markdown 任务',
   destination:'Markdown · reading-activity.md', schedule:'安排到日历', reschedule:'更新时段',
@@ -243,6 +294,8 @@ function render(){
   document.querySelectorAll('[data-i]').forEach(node=>{if(node.dataset.i==='heading'){const [first,second]=t('heading').split('<br>');node.replaceChildren(first,document.createElement('br'),second);}else node.textContent=t(node.dataset.i)});
   el('language').lang=lang==='en'?'zh-CN':'en';el('language').textContent=lang==='en'?'中文':'English';el('language').setAttribute('aria-label',t('switchLang'));
   el('resources').setAttribute('aria-label',t('resources'));
+  el('workbench-image').setAttribute('aria-label',t('screenshotLabel'));
+  el('workbench-preview').alt=t('screenshotAlt');
   el('room-photo').alt=t('roomAlt');
   el('get-pickup').href='downloads/photo-note/pickup.'+lang+'.md';
   el('map-download').href='downloads/'+lang+'/reading-night.mmd';
