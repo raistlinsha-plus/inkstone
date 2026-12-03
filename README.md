@@ -4,7 +4,9 @@
 
 Inkstone is a local Markdown and AI workspace for Apple Silicon Macs. Use your own model to draft a message or work through an idea. When a question depends on your notes, choose the sources, check the cited lines and save the result with the tasks you want to follow up.
 
-[**Get the v1.6.0 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+[**Get the v1.6.0 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [**Download the Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+
+The DMG is a prerelease for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445)
 
 **Try the v1.6 workbench.** Open **AI chat** and draft a notice without attaching anything. Change its audience in a follow-up. To check a detail in a note, highlight a passage and choose **Ask about selection**. Open a citation and return to your writing position. On a completed answer, **Organize answer** lets you preview a note and choose which actions become tasks. [Try it with two sample notes](examples/v1.6-workbench/README.md) · [Release notes and test results](docs/DELIVERY-v1.6.0.en.md)
 

@@ -1,10 +1,16 @@
-# 从源码试用 Inkstone v1.6.0
+# 在 Mac 上开始使用 Inkstone v1.6.0
 
-面向 macOS 13 及以上的 Apple Silicon Mac，界面可选择简体中文或英语，也可以跟随系统语言。GitHub 版提供源码归档和 SHA-256 校验文件。已经安装 Inkstone 的读者可以从下文的离线样例开始，也可以直接打开[用户操作手册](USER-MANUAL.zh-CN.md)。
+面向 macOS 13 及以上的 Apple Silicon Mac，界面可选择简体中文或英语，也可以跟随系统语言。v1.6.0 稳定发布页提供源码归档和 SHA-256 校验文件。已经安装 Inkstone 的读者可以从下文的离线样例开始，也可以直接打开[用户操作手册](USER-MANUAL.zh-CN.md)。
 
 [English quick start](QUICKSTART.en.md) · [本版发布说明](DELIVERY-v1.6.0.md)
 
-## 运行应用
+## 试用 Mac 测试版 DMG
+
+打开预发布页，在 **Assets** 下下载 DMG。若已安装砚台，先备份现有空间，再打开磁盘映像，把 Inkstone 拖进「应用程序」。测试包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1)
+
+包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开；请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
+
+## 运行稳定版源码
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
@@ -15,7 +21,7 @@ npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。公开的公证安装包仍待完成发行验收。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先完成一次离线练习
 

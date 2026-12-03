@@ -2,6 +2,8 @@
 
 v1.6.0 的稳定源码适用于 macOS 13 或更高版本的 Apple Silicon Mac，构建号为 10234。Windows 11 x64 保留为工程候选。[GitHub Release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [源码运行指南](QUICKSTART.md) · [English](DELIVERY-v1.6.0.en.md)
 
+另有适用于 macOS 13 及以上 Apple Silicon Mac 的测试版 DMG，以预发布形式提供下载。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[下载测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)
+
 ## 在日常工作中使用
 
 - **直接对话和改稿。** 在「AI 问答」使用自己的问答 API 拟通知、翻译或改写。接着说“换个收件人，保留时间和地点”即可沿用上文。重要交接稿应核对每位参与者的动作，本轮实测仍有遗漏原动作的情况。
@@ -22,6 +24,6 @@ v1.6.0 的稳定源码适用于 macOS 13 或更高版本的 Apple Silicon Mac，
 
 本轮向已配置的服务实际发出 45 次普通文本请求，均返回 HTTP 200。定向重跑复用了已经看过的题，未重新盲跑整套 24 轮。文档和写作由一名独立代理按封存规则评分。新留出题样本量为两轮，这些结果只覆盖实际测试的模型配置与场景。
 
-本机安装包使用 ad hoc 签名。Developer ID 签名、Apple 公证与干净 Mac 上的首次启动验收留到公开分发阶段。Mac 的 VoiceOver 实际朗读及系统输入法候选窗仍待人工验证。
+后续提供正式公证安装包时，还需在干净 Mac 上验证下载文件的首次启动。Mac 的 VoiceOver 实际朗读及系统输入法候选窗仍待人工验证。
 
 [RC.3 说明](DELIVERY-v1.6.0-rc.3.md) · [beta.2 说明](DELIVERY-v1.6.0-beta.2.md) · [Windows 工程验收](WINDOWS-ENGINEERING.zh-CN.md)

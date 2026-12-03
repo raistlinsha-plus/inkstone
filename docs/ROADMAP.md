@@ -29,7 +29,7 @@ Plan dated 2026-11-28. **v1.2.0-rc.1** was the next planned milestone. It follow
 
 The frozen offline keyword replay placed 21 of 53 annotated answer points in the model context, including just 2 of 13 follow-up points. Trace where supporting passages disappear on follow-ups. Report evidence coverage, live-answer correctness and citation support separately. Investigate and retest any regression on the paired questions before release. [Evaluation record](../evals/v1.0/rc5/README.md) · [Known limitations](KNOWN-LIMITATIONS.md) · [Native UI regression checklist (Chinese)](design/v1.2-frontend-roadmap.zh-CN.md)
 
-**The downloadable Mac installer has its own release checks.** GitHub distributes the stable source and its checksum. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
+**Mac distribution.** The stable release provides source and its checksum. A separate [test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) contains an ad hoc signed app without Developer ID signing or Apple notarization. For a future notarized installer, the release checks are as follows. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
 
 ## Proposed releases after 1.2
 

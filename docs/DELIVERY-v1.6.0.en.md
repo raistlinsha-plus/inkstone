@@ -2,6 +2,8 @@
 
 Build 10234 targets Apple Silicon Macs running macOS 13 or later. Windows 11 x64 remains an engineering candidate pending native installation, input and upgrade tests. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [Build from source](QUICKSTART.en.md) · [简体中文](DELIVERY-v1.6.0.md)
 
+A separate **test DMG** is available for Apple Silicon Macs with macOS 13 or later. The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [Download the preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445)
+
 ## What you can do
 
 - **Draft with your own model.** Start **AI chat** with no sources selected. Ask for a notice or translation, then revise the audience, length or tone in the same conversation. Check each participant's actions before sending a handoff.
@@ -23,4 +25,4 @@ One independent AI grader scored the outputs against a sealed rubric. The 12-tur
 
 The frontend passed 533 tests and its browser worker check. The Mac desktop suite passed 415 tests. Native Mac checks covered Chinese marked-text input, saving a conflicting draft as a copy and reopening the original. The upgrade from beta.1 also included a verified portable backup and restore rehearsal. System input-method candidate windows and spoken VoiceOver navigation still await manual testing.
 
-Local Mac builds use ad hoc signing. Developer ID signing, Apple notarization and first launch of a distributed installer on a clean Mac remain pending. [Distribution procedure](MACOS_RELEASE.md) · [Known limitations](KNOWN-LIMITATIONS.md)
+First launch of a downloaded installer on a clean Mac remains a release check for a future notarized installer. [Distribution procedure](MACOS_RELEASE.md) · [Known limitations](KNOWN-LIMITATIONS.md)
