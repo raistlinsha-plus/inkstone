@@ -973,3 +973,14 @@ test("the active topic form displays native progress and stops the precise run",
   expect(api.invoke).toHaveBeenCalledWith("wiki_cancel",{projectId:"space",runId:activeId});
   expect((screen.getByLabelText("专题名称") as HTMLInputElement).value).toBe("慢速整理");
 });
+
+test("view topic resolves the requested page on entry, and reports a removed target", async () => {
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockImplementation(async (cmd) => cmd==="wiki_status" ? {...status,pages:[page]} : page);
+  const props={inline:true,projectId:"space",workspaceRoot:root,view,onClose:vi.fn(),onImport:vi.fn(),onOpenSource:vi.fn()};
+  const current=render(<WikiPanel {...props} initialPageId={page.id}/>);
+  await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("wiki_read",{pageId:page.id,changeId:null}));
+  current.unmount();
+  render(<WikiPanel {...props} initialPageId="removed"/>);
+  expect((await screen.findByRole("alert")).textContent).toContain("请在列表重新核对");
+});

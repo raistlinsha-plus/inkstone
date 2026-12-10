@@ -160,7 +160,7 @@ function InlineWiki({className,label,children}:ComponentProps<typeof ModalDialog
 export default function WikiPanel({
   projectId,
   workspaceRoot,
-  inline=false, initialSources, provider, onAskTopic,
+  inline=false, initialSources, initialPageId, provider, onAskTopic,
   view,
   onClose,
   onImport,
@@ -171,6 +171,7 @@ export default function WikiPanel({
   workspaceRoot: string;
   inline?: boolean;
   initialSources?: string[];
+  initialPageId?: string;
   provider?: {baseUrl:string;model:string};
   onAskTopic?: (pageId:string,revision:number)=>void;
   view: LibraryView;
@@ -344,6 +345,16 @@ export default function WikiPanel({
       });
     }
   }, [page, baseline, view.documents, refresh]);
+
+  const openedInitialPage = useRef<string>(undefined);
+  useEffect(() => {
+    if (!status || !initialPageId || openedInitialPage.current === initialPageId) return;
+    openedInitialPage.current = initialPageId;
+    setTab("pages");
+    const initialPage = status.pages.find(item => item.id === initialPageId);
+    if (initialPage && !initialPage.stale) void inspect(initialPageId);
+    else setError(translate("专题已更新或移除，请在列表重新核对。","The topic changed or was removed. Review the topics list."));
+  }, [status, initialPageId]);
 
   async function run(label: Message, task: () => Promise<unknown>) {
     setBusy(label);

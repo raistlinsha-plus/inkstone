@@ -643,3 +643,13 @@
 }
 .topic-progress { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
 .topic-progress p { margin: 0; font-weight: 600; }
+.source-selector { display:grid; gap:8px; min-width:0; }
+.source-selector .source-search { display:grid; gap:4px; }
+.topic-compose fieldset:has(.source-selector) { max-height:none; overflow:visible; min-width:0; border:1px solid var(--ui-control-line); border-radius:var(--field-radius); }
+.topic-main .source-search input { width:100%; min-height:var(--field-height); padding-inline:10px; box-sizing:border-box; border-radius:var(--field-radius); border:1px solid var(--ui-control-line); background:var(--ui-field); color:var(--ui-text); }
+.source-selector-summary { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.source-selector-summary button { min-height:28px; }
+.source-selector .wiki-document-list { max-height:clamp(96px, 24vh, 240px); overflow:auto; }
+.source-selector .wiki-document-list .source-choice { min-height:30px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:center; }
+.source-choice > span, .source-choice > small { overflow-wrap:anywhere; }
+.source-choice > small, .source-selector-summary small { color:var(--ui-muted); }

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { translate as t } from "../i18n";
 import type { LibraryDocument } from "../library";
 import { draftKey, readDraft, type Draft } from "./topicDraft";
+import WikiDocumentPicker from "./WikiDocumentPicker";
 import { imageName } from "../library/mediaTypes";
 
 export interface TopicRequest {
@@ -44,6 +45,7 @@ export default function TopicCreator({
   onCancel: () => void;
 }) {
   const keyFor = (id: string) => draftKey(workspaceRoot, projectId, id);
+  const [filter, setFilter] = useState("");
   const lastKey = keyFor("") + ":last-target";
   const [targetId, setTargetId] = useState(() => {
     if (initialTarget) return initialTarget;
@@ -234,25 +236,16 @@ export default function TopicCreator({
       </label>
       <fieldset disabled={busy}>
         <legend>{t("本次来源", "Sources for this topic")}</legend>
-        {eligible.map((d) => (
-          <label key={d.id}>
-            <input
-              type="checkbox"
-              checked={ids.includes(d.id)}
-              onChange={(e) =>
-                changeIds(
-                  e.target.checked
-                    ? [...ids, d.id]
-                    : ids.filter((id) => id !== d.id),
-                )
-              }
-            />
-            {d.title} ·{" "}
-            {authorized.includes(d.id)
-              ? t("已授权", "Authorized")
-              : t("新增授权", "New authorization")}
-          </label>
-        ))}
+        <WikiDocumentPicker
+          mode="topic"
+          documents={eligible}
+          selectedIds={ids}
+          authorized={authorized}
+          filter={filter}
+          onFilter={setFilter}
+          onChange={changeIds}
+          busy={busy}
+        />
       </fieldset>
       <small>
         {t(
