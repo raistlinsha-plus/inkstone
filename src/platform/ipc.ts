@@ -30,6 +30,7 @@ type Query = Scope & {
   requestId: string;
 };
 export interface Commands {
+  office_link_result: Command<{ jobId: string; kind: "tasks" | "cover"; documentId: string }, unknown>;
   bootstrap: Command<
     undefined,
     { settings: Settings; lastWorkspace: string | null; dataDir?: string }

@@ -1,0 +1,75 @@
+.office-workbench {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 56px);
+  display: flex;
+  flex-direction: column;
+}
+.office-workbench header,
+.office-fields {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.office-workbench header h2,
+.office-workbench section h3 {
+  margin: 0;
+}
+.office-workbench header p,
+.office-body p {
+  margin: 0.35rem 0;
+  color: var(--muted);
+}
+.office-body {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+}
+.office-body label:not(.office-check) {
+  display: grid;
+  gap: 5px;
+}
+.office-body :is(select, textarea, input[type="number"]) {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.office-body textarea {
+  resize: vertical;
+}
+.office-body fieldset {
+  max-height: 180px;
+  overflow: auto;
+}
+.office-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+}
+.office-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.55;
+}
+.office-body details details {
+  margin: 7px 0 0 12px;
+}
+.office-body section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.office-body button {
+  justify-self: start;
+}
+.office-ref {
+  display: block;
+  text-align: start;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}

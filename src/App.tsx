@@ -13,6 +13,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
+import OfficeWorkbench from "./assistant/OfficeWorkbench";
 import { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import QuestionSources from "./assistant/QuestionSources";
 import ConversationSidebar from "./assistant/ConversationSidebar";
@@ -3225,6 +3226,10 @@ export default function App() {
   const localOnlyTurn = draftContext.webAccess === "local-only";
   const turnControls = (
     <>
+      {generalAsk && <OfficeWorkbench library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+        initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
+        onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
+        taskOpen={!!chatTask} onTasks={setChatTask} />}
       {generalAsk && <ImageGenerationTool quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
         initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} />}
       <label
@@ -4940,7 +4945,7 @@ export default function App() {
             else await openPath(path);
           }}
           beforeSave={(id) => {
-            if (navigationBlocked() || assistant.conversation?.id !== chatTask.source.conversationId)
+            if (navigationBlocked() || (!chatTask.meeting && assistant.conversation?.id !== chatTask.source.conversationId))
               throw Error(msg("会话已变化，请重新预览。"));
             const target = libraryView.documents.find((doc) => doc.id === id);
             const live = syncEditor();
@@ -4950,6 +4955,7 @@ export default function App() {
             ) throw Error(msg("请先保存目标文档的编辑。"));
           }}
           onSaved={({ projectId, documentId, taskIds, before, after, result }) => {
+            if (chatTask.meeting) void invoke("office_link_result", { jobId: chatTask.meeting.jobId, kind: "tasks", documentId }).catch(fail);
             if (projectId === workspaceRef.current?.managedProjectId) {
               syncCalendarSave({ ...before, documentId, title: before.path }, after, result.hash);
               setIndexDirty(result.indexStale);

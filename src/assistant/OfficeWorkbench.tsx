@@ -1,0 +1,722 @@
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { invoke } from "@tauri-apps/api/core";
+import { BriefcaseBusiness, Check, X } from "lucide-react";
+import ModalDialog from "../ModalDialog";
+import { useLocale } from "../i18n";
+import type { LibraryDocument, LibraryView } from "../library";
+import { isTaskNote } from "../library/mediaTypes";
+import type { AnswerSourceLink } from "../content/answerSourceLink";
+import type { ChatTaskMessage } from "../tasks/ChatTaskDialog";
+import ImageGeneration, { type ImageQuitGuard } from "./ImageGeneration";
+import { documentCitation } from "./sourceDisplay";
+import type { ExternalSource } from "./types";
+import "./office-workbench.css";
+
+type Topic = { pageId: string; revision: number };
+type Page = { id: string; title: string; revision: number; stale: boolean };
+type Job = {
+  id: string;
+  projectId: string;
+  brief: string;
+  minutes: number;
+  english: boolean;
+  topic?: Topic;
+  model: string;
+  recipient: string;
+  status: string;
+  attempts: number;
+  requestId?: string;
+  reports: { id: string; title: string; text: string; truncated: boolean }[];
+  material?: {
+    agenda: string;
+    invitation: string;
+    actions: string[];
+    sources: ExternalSource[];
+    answer: string;
+    turnId: string;
+    candidateId: string;
+  };
+  edited?: Partial<Record<"agenda" | "invitation", string>>;
+  imageAttempts?: string[];
+  agendaId?: string;
+  invitationId?: string;
+  links: { kind: string; id: string }[];
+};
+type Props = {
+  library: LibraryView;
+  projectId: string;
+  initialBrief: string;
+  disabled: boolean;
+  taskOpen: boolean;
+  quitGuard: RefObject<ImageQuitGuard | null>;
+  onRefresh: () => Promise<unknown>;
+  onOpen: (doc: LibraryDocument) => void;
+  onSource: (source: AnswerSourceLink) => void;
+  onTasks: (message: ChatTaskMessage) => void;
+};
+
+export default function OfficeWorkbench({
+  library,
+  projectId,
+  initialBrief,
+  disabled,
+  taskOpen,
+  quitGuard,
+  onRefresh,
+  onOpen,
+  onSource,
+  onTasks,
+}: Props) {
+  const { t, language } = useLocale();
+  const [open, setOpen] = useState(false);
+  const [savedJobs, setSavedJobs] = useState<Job[]>([]);
+  const [job, setJob] = useState<Job | null>(null);
+  const projects = library.projects.filter((p) => !p.archived);
+  const [project, setProject] = useState("");
+  const [ids, setIds] = useState<string[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [topic, setTopic] = useState<Page | null>(null);
+  const [brief, setBrief] = useState("");
+  const [minutes, setMinutes] = useState(30);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const [cover, setCover] = useState(false);
+  const [editing, setEditing] = useState<"agenda" | "invitation" | null>(null);
+  const [draft, setDraft] = useState("");
+  const busy = useRef(false);
+  const request = useRef("");
+  const chosen = useRef("");
+  const dialogTitle = t("会议材料", "Meeting materials");
+  const docs = library.documents.filter(
+    (d) =>
+      d.projectId === project && d.status === "ready" && isTaskNote(d.path),
+  );
+  function install(j: Job | null) {
+    chosen.current = j?.id ?? "";
+    setJob(j);
+    if (j) setSavedJobs((old) => [j, ...old.filter((o) => o.id !== j.id)]);
+  }
+  async function reload() {
+    const jobs = await invoke<Job[]>("office_jobs");
+    setSavedJobs(jobs);
+    if (chosen.current)
+      setJob(jobs.find((j) => j.id === chosen.current) ?? null);
+  }
+  useEffect(() => {
+    if (!open || taskOpen) return;
+    let active = true;
+    void invoke<Job[]>("office_jobs")
+      .then((jobs) => {
+        if (!active) return;
+        setSavedJobs(jobs);
+        if (chosen.current)
+          setJob(jobs.find((j) => j.id === chosen.current) ?? null);
+      })
+      .catch((e) => {
+        if (active) setError(String(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, taskOpen]);
+  useEffect(() => {
+    let active = true;
+    setPages([]);
+    if (open && project && !job)
+      void invoke<Page[]>("wiki_topics", { projectId: project })
+        .then((list) => {
+          if (active) setPages(list.filter((p) => !p.stale));
+        })
+        .catch((e) => {
+          if (active) setError(String(e));
+        });
+    return () => {
+      active = false;
+    };
+  }, [open, project, job?.id]);
+  async function perform(f: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setWorking(true);
+    setError("");
+    try {
+      await f();
+    } catch (e) {
+      setError(String(e));
+      try {
+        await reload();
+      } catch {
+        /* keep the original failure visible */
+      }
+    } finally {
+      busy.current = false;
+      setWorking(false);
+    }
+  }
+  function start() {
+    setProject(projectId || projects[0]?.id || "");
+    setIds([]);
+    setTopic(null);
+    setBrief(
+      initialBrief.trim() ||
+        t(
+          "根据周报准备项目例会，列出需要讨论的事项和后续行动。",
+          "Prepare a project meeting from the reports, including discussion points and follow-up actions.",
+        ),
+    );
+    setError("");
+    setMinutes(30);
+    setOpen(true);
+  }
+  function close() {
+    if (!editing && !busy.current) {
+      setCover(false);
+      setOpen(false);
+    }
+  }
+  function prepare() {
+    void perform(async () =>
+      install(
+        await invoke<Job>("office_plan", {
+          projectId: project,
+          documentIds: ids,
+          topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
+          minutes,
+          brief,
+          english: language === "en",
+        }),
+      ),
+    );
+  }
+  function generate() {
+    if (!job) return;
+    void perform(async () => {
+      request.current = crypto.randomUUID();
+      try {
+        install(
+          await invoke<Job>("office_generate", {
+            jobId: job.id,
+            requestId: request.current,
+          }),
+        );
+      } finally {
+        request.current = "";
+      }
+    });
+  }
+  function stop() {
+    const id = request.current || job?.requestId;
+    if (id)
+      void invoke("cancel_chat", { requestId: id }).catch((e) =>
+        setError(String(e)),
+      );
+  }
+  function save(kind: "agenda" | "invitation") {
+    if (!job?.material) return;
+    const content = job.edited?.[kind] ?? job.material[kind];
+    const name =
+      kind === "agenda"
+        ? t("会议议程", "Meeting agenda")
+        : t("会议邀请", "Meeting invitation");
+    const title = name + " · " + job.id.slice(0, 8) + ".md";
+    void perform(async () => {
+      install(
+        await invoke<Job>("office_save_material", {
+          jobId: job.id,
+          kind,
+          title,
+          content,
+        }),
+      );
+      await onRefresh();
+    });
+  }
+  function openDoc(id: string) {
+    const doc = library.documents.find(
+      (d) => d.id === id && d.status === "ready",
+    );
+    if (!doc) {
+      setError(
+        t("文档已移走或删除。", "The document has moved or was removed."),
+      );
+      return;
+    }
+    close();
+    onOpen(doc);
+  }
+  function editButton(kind: "agenda" | "invitation") {
+    if (!job?.material || (kind === "agenda" ? job.agendaId : job.invitationId))
+      return null;
+    if (editing !== kind)
+      return (
+        <button
+          disabled={working || !!editing}
+          onClick={() => {
+            setEditing(kind);
+            setDraft(job.edited?.[kind] ?? job.material![kind]);
+          }}
+        >
+          {t("编辑草稿", "Edit draft")}
+        </button>
+      );
+    return (
+      <div>
+        <textarea
+          aria-label={t("编辑材料", "Edit material")}
+          rows={7}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button
+          disabled={working || !draft.trim()}
+          onClick={() =>
+            void perform(async () => {
+              install(
+                await invoke<Job>("office_edit_material", {
+                  jobId: job.id,
+                  kind,
+                  content: draft,
+                }),
+              );
+              setEditing(null);
+            })
+          }
+        >
+          {t("保留修改", "Keep changes")}
+        </button>
+        <button disabled={working} onClick={() => setEditing(null)}>
+          {t("取消编辑", "Cancel edit")}
+        </button>
+      </div>
+    );
+  }
+  const m = job?.material;
+  const projectTitle = (id: string) =>
+    library.projects.find((p) => p.id === id)?.title ?? id;
+  const stepLabel = t(
+    "核对资料 → 生成材料 → 确认写入",
+    "Review sources → Generate materials → Confirm saves",
+  );
+  const executing = !!request.current || job?.status === "running";
+  return (
+    <>
+      <button
+        type="button"
+        className="image-gen-trigger"
+        aria-label={t("办公任务", "Office tasks")}
+        title={t("办公任务", "Office tasks")}
+        disabled={disabled}
+        onClick={start}
+      >
+        <BriefcaseBusiness size={16} />
+      </button>
+      {open &&
+        !cover &&
+        !taskOpen &&
+        createPortal(
+          <ModalDialog
+            label={dialogTitle}
+            onClose={close}
+            busy={working}
+            className="office-workbench"
+          >
+            <header>
+              <div>
+                <h2>{dialogTitle}</h2>
+                <p>{stepLabel}</p>
+              </div>
+              <button
+                aria-label={t("关闭", "Close")}
+                disabled={working || !!editing}
+                onClick={close}
+              >
+                <X size={17} />
+              </button>
+            </header>
+            <div className="office-body">
+              {savedJobs.length > 0 && (
+                <label>
+                  {t("继续本机任务", "Resume a local task")}
+                  <select
+                    disabled={working || !!editing}
+                    value={job?.id ?? ""}
+                    onChange={(e) => {
+                      setError("");
+                      install(
+                        savedJobs.find((j) => j.id === e.target.value) ?? null,
+                      );
+                    }}
+                  >
+                    <option value="">{t("新任务", "New task")}</option>
+                    {savedJobs.map((j) => (
+                      <option value={j.id} key={j.id}>
+                        {j.brief.slice(0, 55)} · {projectTitle(j.projectId)} ·{" "}
+                        {j.id.slice(0, 5)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {!job && (
+                <>
+                  <label>
+                    {t("会议要求", "Meeting brief")}
+                    <textarea
+                      rows={3}
+                      value={brief}
+                      maxLength={1500}
+                      onChange={(e) => setBrief(e.target.value)}
+                    />
+                  </label>
+                  <div className="office-fields">
+                    <label>
+                      {t("资料和成果空间", "Source and destination space")}
+                      <select
+                        value={project}
+                        onChange={(e) => {
+                          setProject(e.target.value);
+                          setIds([]);
+                          setTopic(null);
+                          setError("");
+                        }}
+                      >
+                        {projects.map((p) => (
+                          <option value={p.id} key={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {t("会议时长（分钟）", "Duration (minutes)")}
+                      <input
+                        type="number"
+                        min={1}
+                        max={180}
+                        value={minutes || ""}
+                        onChange={(e) => setMinutes(Number(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                  {pages.length > 0 && (
+                    <label>
+                      {t("已发布专题", "Published topic")}
+                      <select
+                        value={topic?.id ?? ""}
+                        onChange={(e) => {
+                          setTopic(
+                            pages.find((p) => p.id === e.target.value) ?? null,
+                          );
+                          setIds([]);
+                        }}
+                      >
+                        <option value="">
+                          {t("自行选择文档", "Select documents")}
+                        </option>
+                        {pages.map((p) => (
+                          <option value={p.id} key={p.id}>
+                            {p.title} · v{p.revision}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {!topic && (
+                    <fieldset>
+                      <legend>
+                        {t("选择 1–5 篇资料", "Select 1–5 reports")}
+                      </legend>
+                      {docs.length === 0 && (
+                        <p>
+                          {t(
+                            "此空间没有可选的 Markdown 笔记。",
+                            "This space has no available Markdown notes.",
+                          )}
+                        </p>
+                      )}
+                      {docs.map((d) => (
+                        <label className="office-check" key={d.id}>
+                          <input
+                            type="checkbox"
+                            checked={ids.includes(d.id)}
+                            disabled={!ids.includes(d.id) && ids.length >= 5}
+                            onChange={(e) =>
+                              setIds((old) =>
+                                e.target.checked
+                                  ? [...old, d.id]
+                                  : old.filter((id) => id !== d.id),
+                              )
+                            }
+                          />
+                          {d.title}
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      working ||
+                      (!topic && !ids.length) ||
+                      !brief.trim() ||
+                      !Number.isInteger(minutes) ||
+                      minutes < 1 ||
+                      minutes > 180
+                    }
+                    onClick={prepare}
+                  >
+                    {t("准备并核对资料", "Prepare and review sources")}
+                  </button>
+                </>
+              )}
+              {job && (
+                <>
+                  <h3>{job.brief}</h3>
+                  <p>
+                    {projectTitle(job.projectId)} · {job.minutes} min
+                  </p>
+                  <details open={!m}>
+                    <summary>
+                      {t(
+                        "本次提供给模型的资料",
+                        "Material provided to the model",
+                      )}{" "}
+                      ({job.reports.length})
+                    </summary>
+                    {job.reports.map((r, i) => (
+                      <details key={i}>
+                        <summary>
+                          {r.title}
+                          {r.truncated &&
+                            t("（前 3000 字）", " (first 3,000 characters)")}
+                        </summary>
+                        <pre>{r.text}</pre>
+                      </details>
+                    ))}
+                  </details>
+                  <p>
+                    {t("文本模型", "Text model")} · {job.model || "—"} ·{" "}
+                    {job.recipient}
+                  </p>
+                  {!m && (
+                    <>
+                      {job.status === "interrupted" && (
+                        <p role="status">
+                          {t(
+                            "上次生成中断。请确认后重新发送。",
+                            "The previous run was interrupted. Confirm to send again.",
+                          )}
+                        </p>
+                      )}
+                      {executing ? (
+                        <button onClick={stop}>
+                          {t("停止生成", "Stop generation")}
+                        </button>
+                      ) : (
+                        <button disabled={working} onClick={generate}>
+                          {job.status === "ready"
+                            ? t(
+                                "发送所列资料，生成会议材料",
+                                "Send listed sources and generate",
+                              )
+                            : t("重新发送并生成", "Send again and regenerate")}
+                        </button>
+                      )}
+                      <p>
+                        {t(
+                          "一次文本请求生成议程、建议行动和邀请草稿。",
+                          "One text request generates the agenda, proposed actions and invitation draft.",
+                        )}
+                      </p>
+                    </>
+                  )}
+                  {(job.attempts > 0 || m) && (
+                    <p>
+                      {t("已发文本请求", "Text requests sent")} · {job.attempts}
+                    </p>
+                  )}
+                  {m && (
+                    <>
+                      <section>
+                        <h3>{t("会议议程", "Meeting agenda")}</h3>
+                        <pre>
+                          {
+                            (job.edited?.agenda ?? m.agenda).split(
+                              /\n## (?:资料原文|Verified excerpts)\n/,
+                            )[0]
+                          }
+                        </pre>
+                        {m.sources.map((s) => (
+                          <button
+                            className="office-ref"
+                            key={s.citation}
+                            onClick={() => {
+                              const doc = library.documents.find(
+                                (d) => d.id === s.documentId,
+                              );
+                              const cit = doc && documentCitation(s, doc.path);
+                              if (!cit || !s.documentId || !s.contentHash) {
+                                setError(
+                                  t(
+                                    "原文已不可用。",
+                                    "The source is unavailable.",
+                                  ),
+                                );
+                                return;
+                              }
+                              close();
+                              onSource({
+                                documentId: s.documentId,
+                                hash: s.contentHash,
+                                startLine: cit.startLine,
+                                endLine: cit.endLine,
+                              });
+                            }}
+                          >
+                            [{s.citation}] {s.label} · {s.excerpt}
+                          </button>
+                        ))}
+                        {editButton("agenda")}
+                        {job.agendaId ? (
+                          <button onClick={() => openDoc(job.agendaId!)}>
+                            <Check size={14} />
+                            {t("打开已存议程", "Open saved agenda")}
+                          </button>
+                        ) : (
+                          <button
+                            disabled={working || !!editing}
+                            onClick={() => save("agenda")}
+                          >
+                            {t("保存议程到笔记", "Save agenda to notes")}
+                          </button>
+                        )}
+                      </section>
+                      <section>
+                        <h3>{t("建议行动", "Proposed actions")}</h3>
+                        <ul>
+                          {m.actions.map((a) => (
+                            <li key={a}>{a}</li>
+                          ))}
+                        </ul>
+                        <button
+                          disabled={working || !!editing}
+                          onClick={() =>
+                            onTasks({
+                              source: {
+                                conversationId: job.id,
+                                turnId: m.turnId,
+                                candidateId: m.candidateId,
+                                general: true,
+                              },
+                              text: m.answer,
+                              meeting: {
+                                jobId: job.id,
+                                projectId: job.projectId,
+                                actions: m.actions,
+                              },
+                            })
+                          }
+                        >
+                          {t(
+                            "选择、编辑并创建任务",
+                            "Select, edit and create tasks",
+                          )}
+                        </button>
+                      </section>
+                      <section>
+                        <h3>{t("邀请草稿", "Invitation draft")}</h3>
+                        <pre>{job.edited?.invitation ?? m.invitation}</pre>
+                        {editButton("invitation")}
+                        {job.invitationId ? (
+                          <button onClick={() => openDoc(job.invitationId!)}>
+                            <Check size={14} />
+                            {t("打开已存邀请", "Open saved invitation")}
+                          </button>
+                        ) : (
+                          <button
+                            disabled={working || !!editing}
+                            onClick={() => save("invitation")}
+                          >
+                            {t("保存邀请到笔记", "Save invitation to notes")}
+                          </button>
+                        )}
+                      </section>
+                      <div>
+                        <button
+                          disabled={working || !!editing}
+                          onClick={() => setCover(true)}
+                        >
+                          {t("制作可选封面", "Create an optional cover")}
+                        </button>
+                      </div>
+                      {!!job.imageAttempts?.length && (
+                        <p>
+                          {t("已发起图片操作", "Image operations started")} ·{" "}
+                          {job.imageAttempts.length}
+                        </p>
+                      )}
+                      {job.links.map((l) => (
+                        <button
+                          className="office-ref"
+                          key={l.kind + l.id}
+                          onClick={() => openDoc(l.id)}
+                        >
+                          <Check size={14} />
+                          {l.kind === "cover"
+                            ? t("打开已存封面", "Open saved cover")
+                            : t("打开任务所在笔记", "Open task note")}
+                        </button>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+              {error && <p role="alert">{error}</p>}
+            </div>
+          </ModalDialog>,
+          document.body,
+        )}
+      {cover && job && m && (
+        <ImageGeneration
+          documents={library.documents}
+          quitGuard={quitGuard}
+          projects={projects}
+          projectId={job.projectId}
+          taskKey={job.id}
+          {...(job.topic
+            ? { topicScope: { projectId: job.projectId, ...job.topic } }
+            : {})}
+          initialPrompt={
+            t(
+              "为以下会议设计一张简洁的封面：",
+              "Design a simple cover for this meeting: ",
+            ) + job.brief
+          }
+          onClose={() => setCover(false)}
+          onRefresh={onRefresh}
+          onOpen={(doc) => {
+            setCover(false);
+            setOpen(false);
+            onOpen(doc);
+          }}
+          onAttempt={(_, requestId) => {
+            void invoke<Job>("office_image_attempt", {
+              jobId: job.id,
+              requestId,
+            }).catch((e) => setError(String(e)));
+          }}
+          onSaved={(r) => {
+            void invoke<Job>("office_link_result", {
+              jobId: job.id,
+              kind: "cover",
+              documentId: r.document.id,
+            })
+              .then(install)
+              .catch((e) => setError(String(e)));
+          }}
+        />
+      )}
+    </>
+  );
+}

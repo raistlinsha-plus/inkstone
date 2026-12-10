@@ -64,7 +64,7 @@ pub struct Quote {
     quote: String,
 }
 
-fn is_task_note(path: &str) -> bool {
+pub(crate) fn is_task_note(path: &str) -> bool {
     let path = Path::new(path);
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("");
     if ext.eq_ignore_ascii_case("markdown") {
@@ -115,7 +115,7 @@ fn read_task_note(ws: &Workspace, data: &Path, path: &str) -> Result<FileData, S
 }
 #[derive(Serialize)]
 pub struct PreparedNote {
-    id: String,
+    pub(super) id: String,
     data: FileData,
 }
 
@@ -154,7 +154,7 @@ pub fn office_save_answer_note(
     prepare_office_note(data, &project_id, candidate, &title, &content)
 }
 
-fn prepare_office_note(
+pub(super) fn prepare_office_note(
     data: &Path,
     project_id: &str,
     candidate: &str,

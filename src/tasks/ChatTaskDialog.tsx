@@ -18,6 +18,7 @@ export interface ChatTaskMessage {
   source: TaskSource;
   text: string;
   selection?: string;
+  meeting?: { jobId: string; projectId: string; actions: string[] };
   question?: string;
   office?: { title: string; markdown: string };
 }
@@ -70,9 +71,9 @@ export default function ChatTaskDialog({
   const [includeQuestion, setIncludeQuestion] = useState(false);
   const sourceText = useRef<HTMLTextAreaElement>(null);
   const [project, setProject] = useState(
-    message.source.general ? "" : currentProject,
+    message.meeting?.projectId ?? (message.source.general ? "" : currentProject),
   );
-  const projects = library.projects.filter((p) => !p.archived);
+  const projects = library.projects.filter((p) => !p.archived && (!message.meeting || p.id === message.meeting.projectId));
   const activeProject = projects.some((p) => p.id === project);
   const docs = library.documents.filter(
     (d) =>
@@ -86,6 +87,12 @@ export default function ChatTaskDialog({
   );
   const [target, setTarget] = useState<Destination | null>(null);
   const [rows, setRows] = useState<ActionChoice[]>(() => {
+    if (message.meeting) return message.meeting.actions.flatMap((quote) => {
+      const index = message.text.lastIndexOf("\n- " + quote) + 3;
+      if (index < 3) return [];
+      const row = choice(message.text, index, index + quote.length);
+      return row ? [row] : [];
+    });
     const selected = message.selection;
     if (
       !selected ||
