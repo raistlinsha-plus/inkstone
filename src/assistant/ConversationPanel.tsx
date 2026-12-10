@@ -1,4 +1,5 @@
 import "./transcript.css";
+import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
 import ContextReceipt from "./ContextReceipt";
@@ -419,6 +420,7 @@ export function ConversationTimeline({
         {!active && (
           <ReplyActions
             key={key}
+            source={record.text}
             hasText={!!record.text}
             retryDisabled={busy || switching || conversation?.archived}
             onCopy={() => onCopy(transferable)}
@@ -641,6 +643,7 @@ export function ConversationTimeline({
   );
 }
 function ReplyActions({
+  source,
   hasText,
   retryDisabled,
   taskDisabled,
@@ -654,6 +657,7 @@ function ReplyActions({
   followup,
   children,
 }: {
+  source: string;
   hasText: boolean;
   retryDisabled?: boolean;
   taskDisabled: boolean;
@@ -664,13 +668,13 @@ function ReplyActions({
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
-  followup: (selection: () => string) => ReactNode;
+  followup: (selection: () => PassageSelection) => ReactNode;
   children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const area = useId();
   const holder = useRef<HTMLDivElement>(null);
-  const passage = useRef("");
+  const passage = useRef<PassageSelection>({ text: "" });
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!expanded) return;
@@ -683,17 +687,8 @@ function ReplyActions({
 
   // Native button focus can clear the selected passage before a click fires.
   function rememberPassage() {
-    const selection = window.getSelection();
-    const answer = holder.current
-      ?.closest(".chat-reply")
-      ?.querySelector(".answer-text");
-    passage.current =
-      answer &&
-      selection &&
-      answer.contains(selection.anchorNode) &&
-      answer.contains(selection.focusNode)
-        ? selection.toString()
-        : "";
+    const answer = holder.current?.closest(".chat-reply")?.querySelector(".answer-text");
+    passage.current = capturePassage(answer ?? null, source);
   }
 
   function choose(action: () => void) {
@@ -784,7 +779,7 @@ function ReplyActions({
               <button
                 type="button"
                 disabled={taskDisabled}
-                onClick={() => choose(() => onCreateTask(passage.current))}
+                onClick={() => choose(() => onCreateTask(passage.current.insideAnswer ? passage.current.text : ""))}
               >
                 {msg("从回答创建任务")}
               </button>

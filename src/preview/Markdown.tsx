@@ -109,6 +109,7 @@ export default function Markdown({
   onOpenAnswerSource,
   viewKey = path,
   readOnly = false,
+  mapPassages = false,
   citations,
   citationChecks,
   onCitation,
@@ -125,6 +126,7 @@ export default function Markdown({
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
   viewKey?: string;
   readOnly?: boolean;
+  mapPassages?: boolean;
   citations?: (SearchResult | undefined)[];
   citationChecks?: import("../assistant/types").CitationCheck[];
   onCitation?: (source: SearchResult, trigger?: HTMLButtonElement) => void;
@@ -165,7 +167,7 @@ export default function Markdown({
     key: string | number,
     allowCitations: boolean,
   ): ReactNode {
-    if (!allowCitations || !citations || !onCitation) return value;
+    if (!allowCitations || !citations?.length || !onCitation) return value;
     return value.split(/(\[\d+\])/g).map((part, i) => {
       const m = part.match(/^\[([1-9]\d*)\]$/),
         index = m ? Number(m[1]) - 1 : -1;
@@ -254,13 +256,27 @@ export default function Markdown({
     allowCitations = true,
   ): ReactNode {
     const node = raw as ReadNode;
+    const offsets = mapPassages
+      ? { "data-md-from": node.position.start.offset, "data-md-to": node.position.end.offset }
+      : undefined;
+    const wrap = mapPassages ? { ...offsets, "data-md-wrap": "" } : undefined;
     const children = (allow = allowCitations) =>
       node.children?.map((n, i) => render(n, `${key}:${i}`, allow));
+    const independentLinkLabel = () => {
+      const last = node.children?.at(-1);
+      if (!mapPassages || !last || source[node.position.start.offset] !== "[") return undefined;
+      const suffix = source.slice(last.position.end.offset, node.position.end.offset);
+      return /^\](?:\(|\[[^\]]+\])/.test(suffix) ? "" : undefined;
+    };
     switch (node.type) {
       case "root":
         return <div key={key}>{children()}</div>;
-      case "text":
-        return text(node.value ?? "", key, allowCitations);
+      case "text": {
+        const content = text(node.value ?? "", key, allowCitations);
+        return mapPassages
+          ? <span key={key} data-md-text="" {...offsets}>{content}</span>
+          : content;
+      }
       case "heading": {
         const Tag = `h${node.depth ?? 1}` as "h1";
         return (
@@ -281,11 +297,11 @@ export default function Markdown({
       case "paragraph":
         return <p key={key}>{children()}</p>;
       case "strong":
-        return <strong key={key}>{children()}</strong>;
+        return <strong key={key} {...wrap}>{children()}</strong>;
       case "emphasis":
-        return <em key={key}>{children()}</em>;
+        return <em key={key} {...wrap}>{children()}</em>;
       case "delete":
-        return <del key={key}>{children()}</del>;
+        return <del key={key} {...wrap}>{children()}</del>;
       case "inlineCode":
         return <code key={key}>{node.value}</code>;
       case "break":
@@ -408,6 +424,7 @@ export default function Markdown({
         return (
           <a
             key={key}
+            data-md-edit-label={independentLinkLabel()}
             href={
               /^(https?:\/\/|#)/i.test(node.url ?? "") ||
               !/[:]/.test(node.url ?? "")
@@ -429,6 +446,7 @@ export default function Markdown({
         return def ? (
           <a
             key={key}
+            data-md-edit-label={independentLinkLabel()}
             href={
               /^(https?:\/\/|#)/i.test(def.url ?? "") ||
               !/[:]/.test(def.url ?? "")

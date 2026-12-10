@@ -24,7 +24,7 @@ const record: AnswerRecord = {
 };
 const base = {
   record,
-  selection: () => "服务周三恢复。",
+  selection: () => ({ text: "服务周三恢复。", insideAnswer: true }),
   provider: { model: "demo", baseUrl: "https://test.invalid/v1" },
   sources: [],
   onSave: vi.fn(),
@@ -92,7 +92,7 @@ it("allows evidence inspection locally and queues just the claim for a new scope
         ],
       }}
       sources={[source]}
-      selection={() => claim}
+      selection={() => ({ text: claim, insideAnswer: true })}
       onVerify={verify}
     />,
   );
@@ -101,4 +101,39 @@ it("allows evidence inspection locally and queues just the claim for a new scope
   fireEvent.click(screen.getByText("按当前资料追问…"));
   expect(verify).toHaveBeenCalledWith(claim);
   expect(invoke).not.toHaveBeenCalled();
+});
+
+it("requires an explicit paragraph after an ambiguous or missing selection", () => {
+  render(<AnswerFollowup {...base} />);
+  fireEvent.click(screen.getByText("定向改写"));
+  expect(screen.getByText("这段选区无法完整定位，请重新选一段。")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("改写要求"), {
+    target: { value: "简短" },
+  });
+  const submit = screen.getByRole("button", {
+    name: "生成改稿",
+  }) as HTMLButtonElement;
+  expect(submit.disabled).toBe(true);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+it("drops a proposed revision when the answer source changes", async () => {
+  vi.mocked(invoke).mockResolvedValue("新");
+  const view = render(<AnswerFollowup {...base} />);
+  fireEvent.click(screen.getByText("定向改写"));
+  fireEvent.change(screen.getByLabelText("改哪一段"), {
+    target: { value: "1" },
+  });
+  fireEvent.change(screen.getByLabelText("改写要求"), {
+    target: { value: "简短" },
+  });
+  fireEvent.click(screen.getByText("生成改稿"));
+  await screen.findByText("保存完整稿…");
+  view.rerender(
+    <AnswerFollowup {...base} record={{ ...record, text: "另一个版本" }} />,
+  );
+  expect(screen.queryByText("保存完整稿…")).toBeNull();
+  expect(
+    screen.getByText("回答已变化，请重新打开并核对当前回答。"),
+  ).toBeTruthy();
 });
