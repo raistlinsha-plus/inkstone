@@ -572,7 +572,7 @@ async fn live_published_topic_and_scoped_answer() {
     let compile_trace = Trace::new(1, 90);
     let chat_trace = Trace::new(1, 90);
     let result:Result<Value,String>=evaluation_v086::CREDENTIAL_DIRECTORY.scope(evaluation_v086::saved_credential_directory().unwrap(),async {
-        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None}))).await?;
+        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None}), None)).await?;
         let pending=store::changes(&db,&space)?.into_iter().find(|c|c.status=="pending").ok_or("缺少审阅草案")?;
         let action=if pending.content.summary_issues().is_empty(){"publish"}else{"publish-excerpts"};
         super::super::apply_review(&db,temp.path(),&ws,&space,&pending.id,action)?;

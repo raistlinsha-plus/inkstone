@@ -27,40 +27,68 @@ pub(super) mod live_eval;
 const PER_BATCH: usize = 5;
 const MAX_PAGES_PER_CALL: usize = 8;
 type JobId = (PathBuf, String);
-type RunningJobs = HashMap<JobId, Arc<AtomicBool>>;
+struct ActiveRun {
+    run_id: String,
+    cancelled: Arc<AtomicBool>,
+}
+type RunningJobs = HashMap<JobId, ActiveRun>;
 
 fn running_jobs() -> &'static Mutex<RunningJobs> {
     static RUNNING: OnceLock<Mutex<RunningJobs>> = OnceLock::new();
     RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub(super) fn running(data: &Path, space: &str) -> bool {
+pub(super) fn active_run(data: &Path, space: &str) -> Option<String> {
     running_jobs()
         .lock()
-        .is_ok_and(|jobs| jobs.contains_key(&(data.to_path_buf(), space.into())))
+        .ok()?
+        .get(&(data.to_path_buf(), space.into()))
+        .map(|run| run.run_id.clone())
 }
 
+pub(super) fn cancel_run(data: &Path, space: &str, expected: &str) -> Result<(), String> {
+    let jobs = running_jobs().lock().map_err(error)?;
+    let Some(run) = jobs.get(&(data.to_path_buf(), space.into())) else {
+        return Ok(());
+    };
+    if run.run_id != expected {
+        return Err("整理任务已变化，请重新核对".into());
+    }
+    run.cancelled.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+// Policy revocation intentionally invalidates any run in the space.
 pub(super) fn cancel(data: &Path, space: &str) {
     if let Ok(jobs) = running_jobs().lock() {
-        if let Some(cancel) = jobs.get(&(data.to_path_buf(), space.into())) {
-            cancel.store(true, Ordering::SeqCst);
+        if let Some(run) = jobs.get(&(data.to_path_buf(), space.into())) {
+            run.cancelled.store(true, Ordering::SeqCst);
         }
     }
 }
 
-struct Job {
+pub(super) struct Job {
     id: JobId,
     cancelled: Arc<AtomicBool>,
 }
 impl Job {
     fn start(data: &Path, space: &str) -> Result<Self, String> {
+        Self::reserve(data, space, uuid::Uuid::new_v4())
+    }
+    pub(super) fn reserve(data: &Path, space: &str, run_id: uuid::Uuid) -> Result<Self, String> {
         let id = (data.to_path_buf(), space.into());
         let mut jobs = running_jobs().lock().map_err(error)?;
         if jobs.contains_key(&id) {
             return Err("该空间正在整理 Wiki".into());
         }
         let cancelled = Arc::new(AtomicBool::new(false));
-        jobs.insert(id.clone(), cancelled.clone());
+        jobs.insert(
+            id.clone(),
+            ActiveRun {
+                run_id: run_id.to_string(),
+                cancelled: cancelled.clone(),
+            },
+        );
         Ok(Self { id, cancelled })
     }
 }
@@ -111,7 +139,18 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
         tokio::time::sleep(Duration::from_millis(900)).await;
         let state = app.state::<AppState>();
         for _ in 0..6 {
-            match run(Some(&app), &state, &ws, &space, generation, true, None).await {
+            match run(
+                Some(&app),
+                &state,
+                &ws,
+                &space,
+                generation,
+                true,
+                None,
+                None,
+            )
+            .await
+            {
                 Ok(true) => (),
                 Ok(false) | Err(_) => break,
             }
@@ -122,7 +161,7 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
 pub(super) async fn invoke(app: &tauri::AppHandle, state: &AppState) -> Result<Status, String> {
     let (ws, space) = active(state)?;
     let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let ran = run(Some(app), state, &ws, &space, generation, false, None).await?;
+    let ran = run(Some(app), state, &ws, &space, generation, false, None, None).await?;
     let mut view = status(&state.data_dir, &ws, &space)?;
     if !ran && view.job.status != "running" && view.job.message.is_empty() {
         view.job.status = "idle".into();
@@ -891,6 +930,7 @@ pub(super) async fn run(
     generation: u64,
     automatic: bool,
     selection: Option<TopicInput<'_>>,
+    reservation: Option<Job>,
 ) -> Result<bool, String> {
     if generation != state.workspace_generation.load(Ordering::SeqCst) {
         return Ok(false);
@@ -898,7 +938,10 @@ pub(super) async fn run(
     let provider = crate::settings(state)?.chat;
     let plan = prepare_selected(&state.data_dir, ws, space, &provider, automatic, selection)?;
     let Some(plan) = plan else { return Ok(false) };
-    let job = Job::start(&state.data_dir, space)?;
+    let job = match reservation {
+        Some(job) => job,
+        None => Job::start(&state.data_dir, space)?,
+    };
     if let Some(app) = app {
         let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
     }
@@ -965,6 +1008,20 @@ pub(super) async fn run(
 mod tests {
     use super::super::{allow_change_retry, displayed_original, reject_change, SourceRequest};
     use super::*;
+
+    #[test]
+    fn late_stop_cannot_cancel_a_new_run() {
+        let data = tempfile::tempdir().unwrap();
+        let first = Job::start(data.path(), "a").unwrap();
+        let old_id = active_run(data.path(), "a").unwrap();
+        drop(first);
+        let second = Job::start(data.path(), "a").unwrap();
+        assert!(cancel_run(data.path(), "a", &old_id).is_err());
+        assert!(!second.cancelled.load(Ordering::SeqCst));
+        let current_id = active_run(data.path(), "a").unwrap();
+        cancel_run(data.path(), "a", &current_id).unwrap();
+        assert!(second.cancelled.load(Ordering::SeqCst));
+    }
 
     fn fixture() -> (
         tempfile::TempDir,

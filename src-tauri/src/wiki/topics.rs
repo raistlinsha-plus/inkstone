@@ -75,6 +75,7 @@ pub(crate) async fn wiki_create_topic(
     state: State<'_, AppState>,
     project_id: String,
     title: String,
+    run_id: Option<String>,
     document_ids: Vec<String>,
     expected_revision: i64,
     target: Option<TopicScope>,
@@ -101,6 +102,12 @@ pub(crate) async fn wiki_create_topic(
     if !provider.enabled || provider.base_url != recipient || provider.model != model {
         return Err("问答模型或服务地址已变化，请重新核对".into());
     }
+    let run_id = run_id
+        .map(|id| uuid::Uuid::parse_str(&id))
+        .transpose()
+        .map_err(error)?
+        .unwrap_or_else(uuid::Uuid::new_v4);
+    let reservation = compile::Job::reserve(&state.data_dir, &space, run_id)?;
     {
         let _permit = crate::maintenance::mutation(&state.data_dir)?;
         let mut db = store::write(&state.data_dir)?;
@@ -162,6 +169,7 @@ pub(crate) async fn wiki_create_topic(
             ids: &document_ids,
             target: target.as_ref(),
         }),
+        Some(reservation),
     )
     .await?;
     status(&state.data_dir, &ws, &space)
@@ -169,6 +177,7 @@ pub(crate) async fn wiki_create_topic(
 
 #[derive(Serialize)]
 pub(crate) struct Overview {
+    running: bool,
     pending: usize,
     stale: usize,
     legacy: bool,
@@ -182,6 +191,7 @@ pub(crate) fn wiki_topic_overview(
     let ws = topic_workspace(&state.data_dir, &project_id)?;
     if !store::exists(&state.data_dir)? {
         return Ok(Overview {
+            running: false,
             pending: 0,
             stale: 0,
             legacy: false,
@@ -201,6 +211,7 @@ pub(crate) fn wiki_topic_overview(
     let legacy = pages.iter().any(|(id, _, _)| !id.starts_with("topic-"))
         || changes.iter().any(|c| !c.page_id.starts_with("topic-"));
     Ok(Overview {
+        running: compile::active_run(&state.data_dir, &project_id).is_some(),
         pending: store::pending_count(&db, &project_id)? as usize,
         stale,
         legacy,

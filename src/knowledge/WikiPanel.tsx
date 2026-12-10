@@ -6,7 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { BookOpen, ExternalLink, RefreshCw, X } from "lucide-react";
 import type { LibraryDocument, LibraryView } from "../library";
 import type { SearchResult } from "../types";
-import TopicCreator from "./TopicCreator";
+import TopicCreator, {type TopicRequest} from "./TopicCreator";
+import {clearSubmittedDraft, draftKey} from "./topicDraft";
 import type { ComponentProps } from "react";
 import ModalDialog from "../ModalDialog";
 import Markdown from "../preview/Markdown";
@@ -86,7 +87,7 @@ interface WikiStatus {
   policy: WikiPolicy;
   pages: WikiSummary[];
   changes: WikiChange[];
-  job: { status: string; message: string };
+  job: { status: string; message: string; runId?: string };
   currentPendingCount?: number;
   coverage?: WikiCoverage[];
 }
@@ -180,6 +181,9 @@ export default function WikiPanel({
 }) {
   const Container=inline?InlineWiki:ModalDialog;
   const [createTarget,setCreateTarget]=useState<string>();
+  const topicRequest = useRef("");
+  const [sourceCount,setSourceCount] = useState(0);
+  const [stopping,setStopping] = useState(false);
   const [creating,setCreating]=useState(!!initialSources);
   const pinKey = "inkstone:topic-pins:" + projectId;
   const [pins, setPins] = useState(() => readTopicPins(pinKey));
@@ -622,6 +626,55 @@ export default function WikiPanel({
     </details>
   );
 
+  async function prepareTopic(input: TopicRequest) {
+    if (!status || !provider || topicRequest.current || isRunning) return;
+    const matchingDraft = status.changes.find(c => c.status === "pending" && c.title === input.title);
+    if (matchingDraft) {
+      setCreating(false);
+      selectChange(matchingDraft);
+      return;
+    }
+    const runId = crypto.randomUUID();
+    topicRequest.current = runId;
+    setSourceCount(input.documentIds.length);
+    setStopping(false);
+    const key = draftKey(workspaceRoot, projectId, input.target?.pageId);
+    let snapshot: string | null = null;
+    try { snapshot = localStorage.getItem(key); } catch { /* A draft can be submitted without storage. */ }
+    await run("正在整理", async () => {
+      try {
+        const next = await invoke<WikiStatus>("wiki_create_topic", {
+          projectId, ...input, runId, expectedRevision: status.policy.revision,
+          recipient: provider.baseUrl, model: provider.model,
+        });
+        const proposal = next.changes.find(c => c.status === "pending" && c.title === input.title);
+        if (proposal) clearSubmittedDraft(key, snapshot);
+        if (!active.current) return;
+        applyStatus(next, true);
+        setCreating(false);
+        setTab("changes");
+        if (proposal) await inspect(proposal.pageId, proposal);
+      } catch (cause) {
+        if (active.current) await refresh(true).catch(() => {});
+        throw cause;
+      } finally {
+        topicRequest.current = "";
+        if (active.current) setStopping(false);
+      }
+    });
+  }
+  async function stopRun() {
+    if (!job?.runId || stopping || (topicRequest.current && topicRequest.current !== job.runId)) return;
+    setStopping(true);
+    try {
+      await invoke("wiki_cancel", { projectId, runId:job.runId });
+    } catch (cause) {
+      if (active.current) setError(String(cause));
+    } finally {
+      if (active.current) { await refresh().catch(() => {}); setStopping(false); }
+    }
+  }
+  const stopDisabled = stopping || !job?.runId || (!!topicRequest.current && topicRequest.current !== job.runId);
   function selectChange(item: WikiChange) {
     requestedReviewFocus.current = item.id;
     setTab("changes");
@@ -640,7 +693,7 @@ export default function WikiPanel({
           {spaceTitle && <p className="wiki-space-name">{spaceTitle}</p>}
         </div>
         <button
-          className="icon-button"
+          className={inline ? "button topic-return" : "icon-button"}
           type="button"
           aria-label={inline?translate("返回文档","Back to documents"):msg("关闭知识 Wiki")}
           disabled={!!busy && !isRunning}
@@ -650,14 +703,17 @@ export default function WikiPanel({
         </button>
       </div>
       {inline && !creating && <button className="topic-new" onClick={()=>{setCreateTarget(undefined);setCreating(true);}} disabled={!!busy}>{translate("选择文档创建专题","Create a topic from documents")}</button>}
-      {inline && creating && status && <TopicCreator docs={docs} initial={initialSources??[]} topics={status.pages} initialTarget={createTarget} authorized={status.policy.documentIds} automatic={status.policy.automatic} provider={provider} busy={!!busy}
-        onCancel={()=>setCreating(false)} onSubmit={input=>void run("正在整理",async()=>{
-          const next=await invoke<WikiStatus>("wiki_create_topic",{projectId,...input,expectedRevision:status.policy.revision,recipient:provider?.baseUrl,model:provider?.model});
-          if(!active.current)return;
-          applyStatus(next,true);setCreating(false);setTab("changes");
-          const proposal=next.changes.find(c=>c.title===input.title && c.status==="pending");
-          if(proposal)await inspect(proposal.pageId,proposal);
-        })}/>}
+      {inline && creating && status && <TopicCreator docs={docs} projectId={projectId} workspaceRoot={workspaceRoot}
+        initial={initialSources??[]} topics={status.pages} initialTarget={createTarget} authorized={status.policy.documentIds}
+        automatic={status.policy.automatic} provider={provider} busy={!!busy || isRunning}
+        progress={isRunning ? <div className="topic-progress">
+          <p role="status">{topicRequest.current
+            ? translate(`正在根据 ${sourceCount} 篇资料生成待审稿…`,`Preparing a draft from ${sourceCount} documents…`)
+            : translate("此空间正在整理资料…","Preparing topics in this space…")}</p>
+          <small>{translate("返回同空间文档后，整理会继续。","Preparation continues if you return to documents in this space.")}</small>
+          <button disabled={stopDisabled} onClick={() => void stopRun()}>{translate("停止整理","Stop preparation")}</button>
+        </div> : undefined}
+        onCancel={()=>setCreating(false)} onSubmit={input => void prepareTopic(input)} />}
       <div hidden={inline && creating}>
       <nav className="wiki-toolbar wiki-nav" aria-label={msg("Wiki 页面导航")}>
         <button
@@ -688,11 +744,8 @@ export default function WikiPanel({
         {isRunning ? (
           <button
             type="button"
-            onClick={() =>
-              void invoke("wiki_cancel").catch((reason) =>
-                setError(String(reason)),
-              )
-            }
+            disabled={stopDisabled}
+            onClick={() => void stopRun()}
           >
             {msg("取消整理")}
           </button>

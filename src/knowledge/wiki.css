@@ -634,3 +634,12 @@
 
 .document-title .topic-from-editor { flex: 0 0 auto; min-width: 0; white-space: nowrap; font-size: 12px; padding: 3px 6px; color: var(--ui-action); }
 @media (max-width:1100px) { .document-title .topic-from-editor { display:inline-flex; } }
+
+.topic-main .topic-return { min-height: var(--field-height); width: auto; white-space: nowrap; padding-inline: 12px; }
+.topic-compose > label > :is(input, select) {
+  min-height: var(--field-height); width: 100%; padding: 6px 10px;
+  border: 1px solid var(--ui-control-line); border-radius: var(--field-radius);
+  background: var(--ui-field); color: var(--ui-text); font: inherit;
+}
+.topic-progress { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+.topic-progress p { margin: 0; font-weight: 600; }

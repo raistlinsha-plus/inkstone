@@ -3075,6 +3075,7 @@ pub fn run() {
             wiki::topics::wiki_topics,
             wiki::topics::wiki_topic_overview,
             wiki::wiki_cancel,
+            wiki::wiki_active_run,
             wiki::wiki_review,
             wiki::wiki_read,
             wiki::wiki_source,

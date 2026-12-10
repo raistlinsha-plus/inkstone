@@ -920,3 +920,56 @@ test("pinned topics sort first and this device remembers them separately for eac
   fireEvent.click(await screen.findByRole("button", { name: "取消固定" }));
   expect(listed()).toEqual([page.title, later.title]);
 });
+
+test("topic preparation restores separate target drafts, and newly opened sources require opt-in", async () => {
+  const newDoc = {...view.documents[0], id:"extra", title:"复盘.md"};
+  const mount = (initialSources:string[]) => render(<WikiPanel inline projectId="space" workspaceRoot="/draft-test"
+    initialSources={initialSources} view={{...view,documents:[...view.documents,newDoc]}}
+    provider={{baseUrl:"https://fixture.invalid",model:"fixture"}} onClose={vi.fn()} onImport={vi.fn()} onOpenSource={vi.fn()} />);
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockResolvedValue({...status, pages:[page]});
+  const first = mount(["manual"]);
+  const name = await screen.findByLabelText("专题名称") as HTMLInputElement;
+  fireEvent.change(name,{target:{value:"季度回顾"}});
+  fireEvent.change(screen.getByLabelText("整理目标"), {target:{value:page.id}});
+  fireEvent.click(screen.getByRole("checkbox",{name:/复盘/}));
+  fireEvent.change(screen.getByLabelText("整理目标"), {target:{value:""}});
+  expect(name.value).toBe("季度回顾");
+  expect((screen.getByRole("checkbox",{name:/复盘/}) as HTMLInputElement).checked).toBe(false);
+  first.unmount();
+  mount(["extra"]);
+  expect((await screen.findByLabelText("专题名称") as HTMLInputElement).value).toBe("季度回顾");
+  expect((screen.getByRole("checkbox",{name:/复盘/}) as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(screen.getByRole("button",{name:"将当前文档加入草稿"}));
+  expect((screen.getByRole("checkbox",{name:/复盘/}) as HTMLInputElement).checked).toBe(true);
+  expect(api.invoke.mock.calls.some(([cmd])=>cmd==="wiki_create_topic")).toBe(false);
+});
+
+test("the active topic form displays native progress and stops the precise run", async () => {
+  let notify = () => {};
+  let runId = "";
+  let rejectRequest:(error:Error)=>void = ()=>{};
+  api.listen.mockImplementation(async (_event, callback) => {notify = () =>callback({payload:"/slow-test"}); return ()=>{};});
+  api.invoke.mockImplementation(async (cmd,args) => {
+    if(cmd==="wiki_status") return {...status,changes:[],job:runId?{status:"running",message:"",runId}:status.job};
+    if(cmd==="wiki_create_topic") {
+      runId=args.runId;
+      notify();
+      return new Promise((_resolve,reject)=>{rejectRequest=reject;});
+    }
+    if(cmd==="wiki_cancel") {runId="";rejectRequest(Error("整理已停止"));return;}
+    throw Error(cmd);
+  });
+  render(<WikiPanel inline projectId="space" workspaceRoot="/slow-test" initialSources={["manual"]} view={view}
+    provider={{baseUrl:"https://fixture.invalid",model:"fixture"}} onClose={vi.fn()} onImport={vi.fn()} onOpenSource={vi.fn()} />);
+  fireEvent.change(await screen.findByLabelText("专题名称"),{target:{value:"慢速整理"}});
+  fireEvent.click(screen.getByRole("button",{name:"确认资料并生成待审稿"}));
+  const activeId=runId;
+  expect(await screen.findByText("正在根据 1 篇资料生成待审稿…")).toBeTruthy();
+  const stop = screen.getByRole("button",{name:"停止整理"}) as HTMLButtonElement;
+  await waitFor(()=>expect(stop.disabled).toBe(false));
+  fireEvent.click(stop);
+  await screen.findByRole("alert");
+  expect(api.invoke).toHaveBeenCalledWith("wiki_cancel",{projectId:"space",runId:activeId});
+  expect((screen.getByLabelText("专题名称") as HTMLInputElement).value).toBe("慢速整理");
+});
