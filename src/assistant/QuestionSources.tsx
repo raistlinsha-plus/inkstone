@@ -1,3 +1,4 @@
+import ModalDialog from "../ModalDialog";
 import { msg, translate } from "../i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -22,6 +23,8 @@ export default function QuestionSources({
   ensureConversation,
   onBusy,
   controls,
+  publishedTopic,
+  onViewTopic,
 }: {
   view: LibraryView;
   currentDocument?: LibraryDocument;
@@ -33,6 +36,8 @@ export default function QuestionSources({
   ensureConversation: () => Promise<string>;
   onBusy: (busy: boolean) => void;
   controls?: ReactNode;
+  publishedTopic?: { title?: string; valid: boolean };
+  onViewTopic?: () => void;
 }) {
   const [files, setFiles] = useState<AssistantAttachment[]>([]);
   const [inventoryOwner, setInventoryOwner] = useState<string>();
@@ -44,7 +49,9 @@ export default function QuestionSources({
   const [browsingId, setBrowsingId] = useState("");
   type Topic = { id:string; title:string; revision:number; stale:boolean };
   const [topicList,setTopicList]=useState<{project:string;rows:Topic[]}>();
-  const [selectedTitle,setSelectedTitle]=useState("");
+  const [replacement, setReplacement] = useState<{ previous: string; next: AssistantSourcePlan; conversation?: string }>();
+  const selectedTitle = publishedTopic?.title;
+  const selectionKey = JSON.stringify(selected);
   const [topicQuery,setTopicQuery]=useState("");
   useEffect(()=>{
     let live=true;
@@ -53,33 +60,26 @@ export default function QuestionSources({
     },()=>{if(live)setTopicList(undefined);});
     return ()=>{live=false;};
   },[adding,browsingId]);
-  useEffect(()=>{
-    let live=true;setSelectedTitle("");
-    if(selected.topic && selected.projectId)void invoke<Topic[]>("wiki_topics",{projectId:selected.projectId}).then(rows=>{
-      if(live)setSelectedTitle(rows?.find(row=>row.id===selected.topic?.pageId)?.title??"");
-    },()=>{});
-    return ()=>{live=false;};
-  },[selected.topic?.pageId,selected.projectId]);
   const [documentQuery, setDocumentQuery] = useState("");
   const [imageProjectId, setImageProjectId] = useState("");
-  const imageButton = useRef<HTMLButtonElement>(null);
   const imageReturnFocus = useRef<HTMLElement | null>(null);
   const imageProject = view.projects.find((p) => p.id === imageProjectId);
   const pickerId = useId();
   const pickerButton = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!adding) return;
+    if (!adding || replacement) return;
     return dismissOnOutside(
       (event) =>
         event
           .composedPath()
           .some(
-            (node) => node === pickerButton.current || node === picker.current,
+            (node) => node === pickerButton.current || node === picker.current ||
+              (node instanceof Element && !!node.closest('[role="dialog"]')),
           ),
       () => setAdding(false),
     );
-  }, [adding]);
+  }, [adding, replacement]);
   useEffect(() => {
     if (disabled) setAdding(false);
   }, [disabled]);
@@ -147,6 +147,15 @@ export default function QuestionSources({
       next=remaining.attachments?.length && !remaining.documentIds?.length && !remaining.image
         ? {...remaining,projectId:null} : remaining;
     }
+    if (selected.topic && (next.topic?.pageId !== selected.topic.pageId || next.topic.revision !== selected.topic.revision)
+      && (next.projectId || next.attachments?.length || next.documentIds?.length || next.image)) {
+      setReplacement({ previous: selectionKey, next, conversation: conversationId });
+      return;
+    }
+    applySelection(next);
+  }
+
+  function applySelection(next: AssistantSourcePlan) {
     const removed = Boolean(
       (selected.topic && next.topic?.pageId!==selected.topic.pageId) ||
       (selected.projectId && selected.projectId !== next.projectId) ||
@@ -240,7 +249,12 @@ export default function QuestionSources({
         pickerButton.current?.focus();
       }}
     >
-      {selected.topic && <button className="question-source-chip" type="button" disabled={disabled||working} onClick={()=>onChange({})} title={translate("移除专题范围","Remove topic scope")}>{translate("专题","Topic")} · {selectedTitle||translate("已选专题","Selected topic")} · v{selected.topic.revision}<X size={14}/></button>}
+      {selected.topic && <div className="composer-selected-sources topic-selection">
+        <button className="question-source-chip" type="button" disabled={disabled||working} onClick={()=>onChange({})} title={translate("移除专题范围","Remove topic scope")}>{translate("专题","Topic")} · {selectedTitle || translate("已选专题","Selected topic")} · v{selected.topic.revision}<X size={14}/></button>
+        {publishedTopic && !publishedTopic.valid && <span role="alert">{translate("专题资料已变化或暂不可核对。", "Topic sources changed or cannot be verified.")}</span>}
+        {onViewTopic && <button type="button" disabled={disabled} onClick={onViewTopic}>{translate("查看专题","View topic")}</button>}
+        {publishedTopic && !publishedTopic.valid && <button type="button" disabled={disabled} onClick={() => { setBrowsingId(selected.projectId || ""); setAdding(true); }}>{translate("重新选择已发布版本","Choose a published version")}</button>}
+      </div>}
       {!selected.topic && (project || selectedFiles.length > 0) && (
         <div className="composer-selected-sources">
           {project && (!photo || remainingDocumentIds.length > 0) && (
@@ -388,26 +402,6 @@ export default function QuestionSources({
         <Plus size={16} />
         {adding ? msg("完成选择") : msg("添加资料")}
       </button>
-      {!!view.projects.length && (
-        <button
-          ref={imageButton}
-          className="composer-add-source composer-add-image"
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={translate("添加图片", "Add image")}
-          title={translate("添加图片", "Add image")}
-          disabled={disabled || working}
-          onClick={(e) => {
-            setAdding(false);
-            imageReturnFocus.current = e.currentTarget;
-            setImageProjectId(
-              project?.id ?? currentProjectId ?? view.projects[0].id,
-            );
-          }}
-        >
-          <ImagePlus size={16} />
-        </button>
-      )}
       {adding && (
         <div
           id={pickerId}
@@ -441,7 +435,7 @@ export default function QuestionSources({
                 }}
               >
                 <ImagePlus size={15} />
-                {translate("从空间选图", "Choose an image")}
+                {translate("从空间选图提问", "Ask about a space image")}
               </button>
             )}
             {currentDocument && (
@@ -620,7 +614,7 @@ export default function QuestionSources({
                 : undefined
             }
             returnFocus={
-              imageReturnFocus.current ?? imageButton.current ?? undefined
+              imageReturnFocus.current ?? pickerButton.current ?? undefined
             }
             onClose={() => setImageProjectId("")}
             onPick={(image) => {
@@ -654,6 +648,15 @@ export default function QuestionSources({
           />,
           document.body,
         )}
+      {replacement && selected.topic && replacement.previous === selectionKey && replacement.conversation === conversationId && createPortal(
+        <ModalDialog label={translate("更换本轮资料？", "Change sources for this turn?")} onClose={() => setReplacement(undefined)}>
+          <h2>{translate("更换本轮资料？", "Change sources for this turn?")}</h2>
+          <p>{translate("当前固定到已发布专题。更换后，本轮将使用新选择的资料。", "This turn is pinned to a published topic. Switching will use the newly selected sources.")}</p>
+          <div className="modal-actions">
+            <button className="button" data-autofocus type="button" onClick={() => setReplacement(undefined)}>{translate("保留当前专题", "Keep current topic")}</button>
+            <button className="button primary" type="button" onClick={() => { applySelection(replacement.next); setReplacement(undefined); }}>{translate("确认更换", "Switch sources")}</button>
+          </div>
+        </ModalDialog>, document.body)}
       {controls}
     </section>
   );

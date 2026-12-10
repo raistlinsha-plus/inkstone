@@ -16,6 +16,8 @@ import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
 import OfficeWorkbench from "./assistant/OfficeWorkbench";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
+import ComposerTools from "./assistant/ComposerTools";
+import { usePublishedTopic } from "./assistant/usePublishedTopic";
 import QuestionSources from "./assistant/QuestionSources";
 import ConversationSidebar from "./assistant/ConversationSidebar";
 import ExternalSourcePreview from "./assistant/ExternalSourcePreview";
@@ -335,6 +337,17 @@ export default function App() {
   const [generalAsk, setGeneralAsk] = useState(false);
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
+  const publishedTopic = usePublishedTopic(generalAsk ? draftContext.sources : undefined);
+  const topicScope = generalAsk ? draftContext.sources?.topic : undefined;
+  const invalidTopic = !!topicScope && !publishedTopic?.valid;
+  const [suggested, setSuggested] = useState<{ text: string; draft: string; scope: string; conversation?: string }>();
+  const suggestionScope = JSON.stringify(draftContext.sources ?? {});
+  function fillSuggestion(text: string) {
+    questionRef.current = text;
+    setQuestion(text);
+    questionInput.current?.focus();
+    saveAssistantDraft(currentAssistantScope(), text);
+  }
   const branchParent = draftContext.branch?.parentTurnId;
   const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; baseUrl: string; model: string; intent: string }>();
   const [sourceBusy, setSourceBusy] = useState(false);
@@ -354,7 +367,7 @@ export default function App() {
   const citationBack = useRef<HTMLButtonElement>(null);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
-  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[]}>();
+  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[];pageId?:string}>();
   const [pendingTopic,setPendingTopic]=useState<{projectId:string;topic:{pageId:string;revision:number}}>();
   const [spaceChangeDecision, setSpaceChangeDecision] = useState<((proceed: boolean) => void) | null>(null);
   const decidingSpaceChange = useRef(false);
@@ -2677,6 +2690,10 @@ export default function App() {
       return;
     const epoch = workspaceEpoch.current,
       navigation = openSequence.current;
+    if (!options?.retry && invalidTopic) {
+      notify(t("请先核对专题的发布版本。", "Review the published topic version first."));
+      return;
+    }
     if (!options?.retry && documentScopeMissing) {
       notify({ key: "请打开文档，或选择当前空间。" });
       return;
@@ -3295,15 +3312,15 @@ export default function App() {
   const localOnlyTurn = draftContext.webAccess === "local-only";
   const turnControls = (
     <>
-      {generalAsk && <OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+      {generalAsk && <ComposerTools><OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
-        taskOpen={!!chatTask} onTasks={setChatTask} />}
-      {generalAsk && <ImageGenerationTool conversationId={assistant.conversation?.id} documents={libraryView.documents}
+        taskOpen={!!chatTask} onTasks={setChatTask} />
+      <ImageGenerationTool conversationId={assistant.conversation?.id} documents={libraryView.documents}
         topicScope={draftContext.sources?.topic && draftContext.sources.projectId
           ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
         quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
-        initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} />}
+        initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} /></ComposerTools>}
       <label
         className="composer-web-toggle"
         title={
@@ -3602,6 +3619,10 @@ export default function App() {
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
+      {suggested && suggested.conversation === assistant.conversation?.id && suggested.scope === suggestionScope && suggested.draft === question && <ModalDialog label={t("替换当前问题？", "Replace the current question?")} onClose={() => setSuggested(undefined)}>
+        <h2>{t("替换当前问题？", "Replace the current question?")}</h2><p>{suggested.text}</p>
+        <div className="modal-actions"><button type="button" className="button" data-autofocus onClick={() => setSuggested(undefined)}>{t("保留草稿", "Keep draft")}</button><button type="button" className="button primary" onClick={() => { fillSuggestion(suggested.text); setSuggested(undefined); requestAnimationFrame(() => questionInput.current?.focus()); }}>{t("使用建议问题", "Use suggested question")}</button></div>
+      </ModalDialog>}
       {spaceChangeDecision && <ModalDialog label={t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")} onClose={() => spaceChangeDecision(false)}>
         <h2>{t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")}</h2>
         <p>{t("留在当前空间可以继续使用文档，整理完成后再查看待审稿。", "You can continue using documents in this space while the topic is being prepared.")}</p>
@@ -3922,7 +3943,7 @@ export default function App() {
         <div className="topic-host" hidden={!wikiOpen || workbenchOpen || companionOpen || calendarOpen}>
         <WikiPanel
           key={topicSession.key}
-          inline initialSources={topicSession.ids}
+          inline initialSources={topicSession.ids} initialPageId={topicSession.pageId}
           provider={settings?.chat.enabled?settings.chat:undefined}
           onAskTopic={(pageId,revision)=>{void askTopic(pageId,revision);}}
           projectId={workspace.managedProjectId}
@@ -4728,10 +4749,10 @@ export default function App() {
                   <div className="panel-scroll ask-scroll">
                     <div className="panel-empty">
                       <h3>
-                        {generalAsk ? msg("今天想做些什么？") : msg("问问这些资料")}
+                        {topicScope ? t("关于《" + (publishedTopic?.title || "已选专题") + "》", "About “" + (publishedTopic?.title || "selected topic") + "”") : generalAsk ? msg("今天想做些什么？") : msg("问问这些资料")}
                       </h3>
                       <p>
-                        {generalAsk
+                        {topicScope ? t("使用已发布版本 v" + topicScope.revision, "Using published version v" + topicScope.revision) : generalAsk
                           ? msg("直接聊天、写作或解释。需要时可添加文件和知识空间。")
                           : msg("回答附有可打开的原文引用。")}
                       </p>
@@ -4757,7 +4778,7 @@ export default function App() {
                         </div>
                       )}
                       <div className="example-searches">
-                        {(generalAsk
+                        {(topicScope ? [t("概括本专题，并列出依据", "Summarize this topic and cite the evidence"), t("有哪些待确认事项？请附原句", "What remains open? Quote the sources")] : generalAsk
                           ? [
                               msg("解释一下什么是 BM25"),
                               msg("帮我把这段话改成一封邮件"),
@@ -4774,10 +4795,8 @@ export default function App() {
                             key={text}
                             disabled={composerLocked || documentScopeMissing}
                             onClick={() => {
-                              questionRef.current = text;
-                              setQuestion(text);
-                              questionInput.current?.focus();
-                              saveAssistantDraft(currentAssistantScope(), text);
+                              if (question.trim() && question !== text) setSuggested({ text, draft: question, scope: suggestionScope, conversation: assistant.conversation?.id });
+                              else fillSuggestion(text);
                             }}
                           >
                             {text}
@@ -4886,6 +4905,15 @@ export default function App() {
                           : assistant.conversation?.id
                       }
                       disabled={chatBusy || composerLocked}
+                      publishedTopic={publishedTopic}
+                      onViewTopic={async () => {
+                        const projectId = draftContext.sources?.projectId;
+                        if (!projectId || !topicScope || navigationBlocked()) return;
+                        if (workspaceRef.current?.managedProjectId !== projectId && !(await useLibrary(projectId))) return;
+                        setTopicSession({key: Date.now(), projectId, pageId: topicScope.pageId});
+                        setWikiOpen(true); setPanelOpen(false); setPlanningView(null); setCompanionOpen(false);
+                        setAssistantExpanded(false);
+                      }}
                       controls={turnControls}
                       selected={draftContext.sources ?? {}}
                       onChange={(sources) => {
@@ -4934,7 +4962,7 @@ export default function App() {
                         aria-label={msg("发送问题")}
                         disabled={
                           (!workspace && !generalAsk) ||
-                          documentScopeMissing ||
+                          documentScopeMissing || invalidTopic ||
                           sourceBusy ||
                           composerLocked ||
                           !question.trim()

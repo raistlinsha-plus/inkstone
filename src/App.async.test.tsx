@@ -2692,7 +2692,8 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   fireEvent.click(screen.getByRole("checkbox",{name:"a.md"}));
   fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
   const attach = async () => {
-    fireEvent.click(screen.getByRole("button",{name:"添加图片"}));
+    fireEvent.click(screen.getByRole("button",{name:"添加资料"}));
+    fireEvent.click(screen.getByRole("button",{name:"从空间选图提问"}));
     await screen.findByAltText("Board.heic");
     fireEvent.click(screen.getByRole("radio",{name:"图片预览"}));
     fireEvent.click(screen.getByRole("button",{name:"加入本轮"}));
