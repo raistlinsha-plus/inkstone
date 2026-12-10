@@ -161,3 +161,77 @@ async fn configured_two_reports_one_request() {
         .unwrap();
     assert_eq!(out["success"], true, "See sanitized synthetic receipt");
 }
+
+#[test]
+fn reopen_discovers_saved_outputs_after_confirmation_callback_is_lost() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let j = setup(data, &Default::default());
+    let c = super::super::get(data, GENERAL_OWNER, &j.id).unwrap();
+    let started = super::super::begin_with_sources(
+        data,
+        GENERAL_OWNER,
+        &j.id,
+        c.revision,
+        &j.brief,
+        None,
+        None,
+        "fixture-request",
+        "keyword",
+        None,
+        Some(WebAccess::LocalOnly),
+    )
+    .unwrap();
+    let m = material(
+        &j,
+        proposal(),
+        started.turn_id.clone(),
+        started.candidate_id.clone(),
+    )
+    .unwrap();
+    change(data, &j.id, |j| {
+        j.material = Some(m);
+        Ok(())
+    })
+    .unwrap();
+    let task_doc = library::create_document(data, "inbox", "待办.md", "- [ ] 复核").unwrap();
+    let pixel = Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/native/fixtures/media-board.png"
+    ));
+    let image_hash = crate::files::hash(std::fs::read(pixel).unwrap());
+    let cover_doc = crate::media::import_into_folder(data, "inbox", pixel, false, "")
+        .unwrap()
+        .document;
+    let db = store(data).unwrap();
+    db.execute("INSERT INTO task_origins(document_id,task_id,conversation_id,turn_id,candidate_id,start_char,char_count,digest) VALUES(?,?,?,?,?,0,2,?)",params![task_doc.id,uuid::Uuid::new_v4().to_string(),j.id,started.turn_id,started.candidate_id,"a".repeat(64)]).unwrap();
+    let catalog = library::conn(data).unwrap();
+    catalog.execute_batch("CREATE TABLE image_origins(request TEXT PRIMARY KEY, document TEXT NOT NULL, hash TEXT NOT NULL, metadata TEXT NOT NULL)").unwrap();
+    catalog
+        .execute(
+            "INSERT INTO image_origins VALUES(?,?,?,?)",
+            params![
+                "synthetic",
+                cover_doc.id,
+                image_hash,
+                json!({"taskKey":j.id}).to_string()
+            ],
+        )
+        .unwrap();
+    let loaded = restored(data, &db, &j.id, None).unwrap();
+    assert!(loaded
+        .links
+        .iter()
+        .any(|l| l.kind == "tasks" && l.id == task_doc.id));
+    assert!(loaded
+        .links
+        .iter()
+        .any(|l| l.kind == "cover" && l.id == cover_doc.id));
+    catalog
+        .execute(
+            "UPDATE documents SET status='trashed' WHERE id=?",
+            [&cover_doc.id],
+        )
+        .unwrap();
+    assert_eq!(restored(data, &db, &j.id, None).unwrap().links.len(), 1);
+}

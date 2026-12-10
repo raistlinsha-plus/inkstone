@@ -10,7 +10,7 @@ import type { AnswerSourceLink } from "../content/answerSourceLink";
 import type { ChatTaskMessage } from "../tasks/ChatTaskDialog";
 import ImageGeneration, { type ImageQuitGuard } from "./ImageGeneration";
 import { documentCitation } from "./sourceDisplay";
-import type { ExternalSource } from "./types";
+import type { AssistantSourcePlan, ExternalSource } from "./types";
 import "./office-workbench.css";
 
 type Topic = { pageId: string; revision: number };
@@ -43,10 +43,12 @@ type Job = {
   invitationId?: string;
   links: { kind: string; id: string }[];
 };
+type Summary = Pick<Job, "id" | "brief" | "projectId">;
 type Props = {
   library: LibraryView;
   projectId: string;
   initialBrief: string;
+  initialSources?: AssistantSourcePlan;
   disabled: boolean;
   taskOpen: boolean;
   quitGuard: RefObject<ImageQuitGuard | null>;
@@ -60,6 +62,7 @@ export default function OfficeWorkbench({
   library,
   projectId,
   initialBrief,
+  initialSources,
   disabled,
   taskOpen,
   quitGuard,
@@ -70,7 +73,7 @@ export default function OfficeWorkbench({
 }: Props) {
   const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
-  const [savedJobs, setSavedJobs] = useState<Job[]>([]);
+  const [savedJobs, setSavedJobs] = useState<Summary[]>([]);
   const [job, setJob] = useState<Job | null>(null);
   const projects = library.projects.filter((p) => !p.archived);
   const [project, setProject] = useState("");
@@ -97,25 +100,22 @@ export default function OfficeWorkbench({
     setJob(j);
     if (j) setSavedJobs((old) => [j, ...old.filter((o) => o.id !== j.id)]);
   }
-  async function reload() {
-    const jobs = await invoke<Job[]>("office_jobs");
-    setSavedJobs(jobs);
-    if (chosen.current)
-      setJob(jobs.find((j) => j.id === chosen.current) ?? null);
+  async function reload(stillOpen = () => true) {
+    const id = chosen.current;
+    const [list, detail] = await Promise.all([
+      invoke<Summary[]>("office_jobs"),
+      id ? invoke<Job>("office_job", { jobId: id }) : Promise.resolve(null),
+    ]);
+    if (!stillOpen() || chosen.current !== id) return;
+    setSavedJobs(list);
+    if (id) setJob(detail);
   }
   useEffect(() => {
     if (!open || taskOpen) return;
     let active = true;
-    void invoke<Job[]>("office_jobs")
-      .then((jobs) => {
-        if (!active) return;
-        setSavedJobs(jobs);
-        if (chosen.current)
-          setJob(jobs.find((j) => j.id === chosen.current) ?? null);
-      })
-      .catch((e) => {
-        if (active) setError(String(e));
-      });
+    void reload(() => active).catch((e) => {
+      if (active) setError(String(e));
+    });
     return () => {
       active = false;
     };
@@ -155,9 +155,34 @@ export default function OfficeWorkbench({
     }
   }
   function start() {
-    setProject(projectId || projects[0]?.id || "");
-    setIds([]);
-    setTopic(null);
+    const space =
+      initialSources?.projectId || projectId || projects[0]?.id || "";
+    setProject(space);
+    const initial = initialSources?.topic;
+    setTopic(
+      initial
+        ? {
+            id: initial.pageId,
+            revision: initial.revision,
+            title: "",
+            stale: false,
+          }
+        : null,
+    );
+    const selected = initialSources?.documentIds ?? [];
+    setIds(
+      initial
+        ? []
+        : library.documents
+            .filter(
+              (d) =>
+                selected.includes(d.id) &&
+                d.projectId === space &&
+                d.status === "ready" &&
+                isTaskNote(d.path),
+            )
+            .map((d) => d.id),
+    );
     setBrief(
       initialBrief.trim() ||
         t(
@@ -219,7 +244,11 @@ export default function OfficeWorkbench({
       kind === "agenda"
         ? t("会议议程", "Meeting agenda")
         : t("会议邀请", "Meeting invitation");
-    const title = name + " · " + job.id.slice(0, 8) + ".md";
+    const briefTitle = job.brief
+      .replace(/[\\/:*?"<>|\r\n]/g, " ")
+      .trim()
+      .slice(0, 42);
+    const title = (briefTitle ? name + " · " + briefTitle : name) + ".md";
     void perform(async () => {
       install(
         await invoke<Job>("office_save_material", {
@@ -291,6 +320,9 @@ export default function OfficeWorkbench({
       </div>
     );
   }
+  const currentTopic =
+    topic &&
+    pages.find((p) => p.id === topic.id && p.revision === topic.revision);
   const m = job?.material;
   const projectTitle = (id: string) =>
     library.projects.find((p) => p.id === id)?.title ?? id;
@@ -343,9 +375,14 @@ export default function OfficeWorkbench({
                     value={job?.id ?? ""}
                     onChange={(e) => {
                       setError("");
-                      install(
-                        savedJobs.find((j) => j.id === e.target.value) ?? null,
-                      );
+                      const id = e.target.value;
+                      if (id)
+                        void perform(async () =>
+                          install(
+                            await invoke<Job>("office_job", { jobId: id }),
+                          ),
+                        );
+                      else install(null);
                     }}
                   >
                     <option value="">{t("新任务", "New task")}</option>
@@ -399,14 +436,16 @@ export default function OfficeWorkbench({
                       />
                     </label>
                   </div>
-                  {pages.length > 0 && (
+                  {(pages.length > 0 || topic) && (
                     <label>
                       {t("已发布专题", "Published topic")}
                       <select
-                        value={topic?.id ?? ""}
+                        value={topic ? topic.id + "@" + topic.revision : ""}
                         onChange={(e) => {
                           setTopic(
-                            pages.find((p) => p.id === e.target.value) ?? null,
+                            pages.find(
+                              (p) => p.id + "@" + p.revision === e.target.value,
+                            ) ?? null,
                           );
                           setIds([]);
                         }}
@@ -414,8 +453,14 @@ export default function OfficeWorkbench({
                         <option value="">
                           {t("自行选择文档", "Select documents")}
                         </option>
+                        {topic && !currentTopic && (
+                          <option value={topic.id + "@" + topic.revision}>
+                            {t("待核对的专题版本", "Unverified topic revision")}{" "}
+                            · v{topic.revision}
+                          </option>
+                        )}
                         {pages.map((p) => (
-                          <option value={p.id} key={p.id}>
+                          <option value={p.id + "@" + p.revision} key={p.id}>
                             {p.title} · v{p.revision}
                           </option>
                         ))}
@@ -458,7 +503,7 @@ export default function OfficeWorkbench({
                     type="button"
                     disabled={
                       working ||
-                      (!topic && !ids.length) ||
+                      (topic ? !currentTopic : !ids.length) ||
                       !brief.trim() ||
                       !Number.isInteger(minutes) ||
                       minutes < 1 ||
@@ -504,8 +549,8 @@ export default function OfficeWorkbench({
                       {job.status === "interrupted" && (
                         <p role="status">
                           {t(
-                            "上次生成中断。请确认后重新发送。",
-                            "The previous run was interrupted. Confirm to send again.",
+                            "上次生成中断，已发请求数可能不完整。请确认后重新发送。",
+                            "The previous run was interrupted. Its request count may be incomplete. Confirm to send again.",
                           )}
                         </p>
                       )}

@@ -3049,6 +3049,7 @@ pub fn run() {
             assistant::tasks::task_prepare_chat_note,
             assistant::office::office_edit_material,
             assistant::office::office_image_attempt,
+            assistant::office::office_job,
             assistant::office::office_jobs,
             assistant::office::office_plan,
             assistant::office::office_generate,

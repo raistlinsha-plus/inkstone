@@ -3228,7 +3228,7 @@ export default function App() {
   const turnControls = (
     <>
       {generalAsk && <OfficeWorkbench library={libraryView} projectId={workspace?.managedProjectId ?? ""}
-        initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
+        initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
         taskOpen={!!chatTask} onTasks={setChatTask} />}
       {generalAsk && <ImageGenerationTool quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}

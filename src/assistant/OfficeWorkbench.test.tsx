@@ -79,6 +79,8 @@ afterEach(() => {
 it("requires an explicit send and saves each deliverable separately; reopening the job keeps partial receipts", async () => {
   let saved = false;
   vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+    if (cmd === "office_job")
+      return saved ? { ...result, agendaId: "agenda" } : base;
     if (cmd === "office_jobs")
       return saved ? [{ ...result, agendaId: "agenda" }] : [];
     if (cmd === "wiki_topics") return [];
@@ -146,6 +148,7 @@ it("requires an explicit send and saves each deliverable separately; reopening t
 it("requests cancellation for the exact active request and never retries on its own", async () => {
   let reject: (error: Error) => void = () => {};
   vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "office_job") return base;
     if (cmd === "office_jobs") return [base];
     if (cmd === "wiki_topics") return [];
     if (cmd === "office_generate")
@@ -179,4 +182,41 @@ it("requests cancellation for the exact active request and never retries on its 
       }
     ).requestId,
   });
+});
+
+it("keeps a pinned topic version and requires reselection if it has changed", async () => {
+  vi.mocked(invoke).mockImplementation(async (cmd) =>
+    cmd === "wiki_topics"
+      ? [{ id: "topic", revision: 3, title: "接口交接", stale: false }]
+      : [],
+  );
+  const v = mount();
+  v.rerender(
+    <OfficeWorkbench
+      {...v.props}
+      initialSources={{
+        projectId: "inbox",
+        topic: { pageId: "topic", revision: 2 },
+      }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  const select = await screen.findByLabelText("已发布专题");
+  await screen.findByText("接口交接 · v3");
+  expect((select as HTMLSelectElement).value).toBe("topic@2");
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "准备并核对资料",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.change(select, { target: { value: "topic@3" } });
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "准备并核对资料",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(false);
 });

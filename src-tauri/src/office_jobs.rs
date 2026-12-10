@@ -104,25 +104,82 @@ fn change(
     )
     .map_err(err)?;
     tx.commit().map_err(err)?;
-    Ok(job)
+    if job.material.is_some() {
+        restored(data, &c, id, job.request_id.as_deref())
+    } else {
+        Ok(job)
+    }
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summary {
+    id: String,
+    project_id: String,
+    brief: String,
 }
 #[tauri::command]
-pub fn office_jobs(state: State<'_, AppState>) -> Result<Vec<Job>, String> {
+pub fn office_jobs(state: State<'_, AppState>) -> Result<Vec<Summary>, String> {
     let _permit = maintenance::mutation(&state.data_dir)?;
     let c = store(&state.data_dir)?;
-    let mut stmt = c
-        .prepare("SELECT job FROM office_jobs ORDER BY rowid DESC")
+    let mut stmt=c.prepare("SELECT id,json_extract(job,'$.projectId'),substr(json_extract(job,'$.brief'),1,80) FROM office_jobs ORDER BY rowid DESC").map_err(err)?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(Summary {
+                id: r.get(0)?,
+                project_id: r.get(1)?,
+                brief: r.get(2)?,
+            })
+        })
         .map_err(err)?;
-    let active = state.chat_request.lock().map_err(err)?.clone();
-    let mut out = vec![];
-    for row in stmt.query_map([], |r| r.get(0)).map_err(err)? {
-        let mut j = decode(row.map_err(err)?)?;
-        if j.status == "running" && j.request_id != active {
-            j.status = "interrupted".into();
-        }
-        out.push(j);
+    rows.collect::<rusqlite::Result<_>>().map_err(err)
+}
+fn restored(data: &Path, c: &Connection, id: &str, active: Option<&str>) -> Result<Job, String> {
+    let mut j = get(c, id)?;
+    if j.status == "running" && j.request_id.as_deref() != active {
+        j.status = "interrupted".into();
     }
-    Ok(out)
+    if j.material.is_some() {
+        // The note/image may have committed just before the UI received its acknowledgment.
+        let mut docs = c
+            .prepare("SELECT DISTINCT document_id FROM task_origins WHERE conversation_id=?")
+            .map_err(err)?;
+        let rows = docs
+            .query_map([id], |r| r.get::<_, String>(0))
+            .map_err(err)?;
+        let mut links = Vec::new();
+        for row in rows {
+            let id = row.map_err(err)?;
+            if library::get(data, &id)
+                .is_ok_and(|d| d.status == "ready" && d.project_id == j.project_id)
+            {
+                links.push(Link {
+                    kind: "tasks".into(),
+                    id,
+                });
+            }
+        }
+        links.extend(
+            crate::image_generation::task_results(data, id)?
+                .into_iter()
+                .map(|id| Link {
+                    kind: "cover".into(),
+                    id,
+                }),
+        );
+        j.links = links;
+    }
+    Ok(j)
+}
+#[tauri::command]
+pub fn office_job(state: State<'_, AppState>, job_id: String) -> Result<Job, String> {
+    let _permit = maintenance::mutation(&state.data_dir)?;
+    let active = state.chat_request.lock().map_err(err)?.clone();
+    restored(
+        &state.data_dir,
+        &store(&state.data_dir)?,
+        &job_id,
+        active.as_deref(),
+    )
 }
 fn read_reports(data: &Path, project: &str, ids: &[String]) -> Result<Vec<Report>, String> {
     let selection = Selection {
@@ -586,27 +643,16 @@ pub fn office_link_result(
     kind: String,
     document_id: String,
 ) -> Result<Job, String> {
-    let doc = library::get(&state.data_dir, &document_id)?;
-    change(&state.data_dir, &job_id, |j| {
-        if j.material.is_none()
-            || !matches!(kind.as_str(), "tasks" | "cover")
-            || doc.status != "ready"
-            || (kind == "tasks" && doc.project_id != j.project_id)
-        {
-            return Err("Invalid saved result".into());
-        }
-        if !j
-            .links
-            .iter()
-            .any(|v| v.id == document_id && v.kind == kind)
-        {
-            j.links.push(Link {
-                kind,
-                id: document_id,
-            });
-        }
-        Ok(())
-    })
+    let _permit = maintenance::mutation(&state.data_dir)?;
+    let j = restored(&state.data_dir, &store(&state.data_dir)?, &job_id, None)?;
+    if !j
+        .links
+        .iter()
+        .any(|l| l.kind == kind && l.id == document_id)
+    {
+        return Err("Saved result has no matching job origin".into());
+    }
+    Ok(j)
 }
 
 #[tauri::command]
