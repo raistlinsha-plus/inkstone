@@ -1,12 +1,16 @@
-# Inkstone desktop guide · v1.7.0
+# Inkstone desktop guide · v1.7.2
 
-## Start with v1.7
+## Start in Documents or AI chat
 
-Open knowledge topics in Documents to select and review sources. On a direct chat answer, open the additional actions to revise a passage. On a sourced answer, check a claim and read the cited text. Open **AI chat → Office tasks** to draft meeting materials. In the image tool, choose **Edit an image**, check the reference and destination service, and save the new version after preview. Use **Insert into a note** on the saved result to embed a local copy in the chosen space. [Workflow guide](DELIVERY-v1.7.0.en.md)
+- **Build a topic.** Open a note, choose **Create a topic**, search by title and select the sources. Review the scope before sending. You can reopen your preparation draft. After reviewing and publishing the topic, ask about its displayed revision. Choosing a suggested question fills the composer so you can edit it before sending.
+- **Prepare a meeting.** Open **Office tasks** in AI chat, under **Tools** in a compact layout. Enter the brief and duration, filter your notes by title and review the selected material. You can reopen a preparation draft and check that its sources are still available.
+- **Make an illustration.** Open **Create image → Edit an image**, check the reference and destination service, then send. After previewing, save it to a space. Choose **Insert into a note** on the saved result to embed a copy in your chosen note.
 
 ## Draft and revise without sources
 
 Open **AI chat** with your configured chat model and leave the source selection empty. Give the recipient, purpose and any length limit. Continue in the same conversation to change the tone, audience or language. Check that the revision preserves dates, names and each person’s actions.
+
+To edit a particular passage, select its words in a direct answer and open **Revise a passage** from the additional answer actions. Check the displayed text before generating. Preview the full draft to check where the revision will appear, then save a copy. If there is no selection or the text cannot be located, explicitly choose a paragraph. On a sourced answer, use **Check a claim** to inspect its evidence.
 
 ## Ask about a selection and return to writing
 
@@ -39,7 +43,7 @@ While editing, you can visit another page and return to the task or event draft 
 
 ## Use a picture in chat
 
-1. Open general Q&A and choose **Add image** beside the composer. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
+1. Open general Q&A and choose **Add sources → Ask about a space image**. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
 2. Choose **Recognized text (OCR)** for the words, **Saved description** for an existing description, or **Image preview** to let a vision model see the picture. For a visual request, review the pixels, model and endpoint before sending. Escape returns to the composer.
 3. Follow a citation back to the picture or note. Removing the image from the composer keeps the note selected.
 
@@ -47,7 +51,7 @@ If a preview cannot load, choose available OCR or a saved description. A changed
 
 ## Generate an image and save it to a project
 
-If the folder list fails to load after generation, retry the list to keep the current preview. Closing or replacing an unsaved result asks for confirmation.
+If the folder list fails to load after generation, retry the list to keep the current preview. Pressing Escape or closing the image dialog while a request is running offers **Keep waiting** and **Stop this generation**. Stopping keeps your input. The service may already have processed the request. Closing or replacing an unsaved result asks for confirmation.
 
 1. Choose **Create image** beside the chat composer and describe the image. Enter your image generation model ID and compatible endpoint. You can reuse the chat key for its configured endpoint, or enter a separate service key.
 2. Generate and inspect the preview. Revise the prompt, cancel, or name the result and choose a space and folder. Choose **Save to space** to add the image to the library.
