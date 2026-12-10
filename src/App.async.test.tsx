@@ -171,7 +171,7 @@ vi.mock("./LibraryBrowser", async () => {
           onDocumentChanged={onDocumentChanged}
         />
       ) : !compact ? (
-        <div>文档空间首页</div>
+        <div>文档空间首页{rest.onTopics && <button onClick={()=>rest.onTopics?.()}>知识专题</button>}</div>
       ) : (
         <div aria-label="测试文档库">
           {view.projects.map((p) => (
@@ -1715,9 +1715,10 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
   });
   overrides.set("wiki_source", () => reference);
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "知识 Wiki" }));
+  fireEvent.click(screen.getByRole("button", { name: "我的文档" }));
+  fireEvent.click(await screen.findByRole("button", { name: "知识专题" }));
   const panel = within(
-    await screen.findByRole("dialog", { name: "知识 Wiki" }),
+    await screen.findByRole("region", { name: "知识专题" }),
   );
   fireEvent.click(await panel.findByRole("button", { name: "选择整理范围" }));
   fireEvent.click(panel.getByRole("checkbox", { name: "启用当前空间的 Wiki" }));
@@ -1776,9 +1777,9 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
     revision: 1,
     hash: "hash-a.md",
   });
-  fireEvent.click(screen.getByRole("button", { name: "知识 Wiki" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回知识专题" }));
   const reopened = within(
-    await screen.findByRole("dialog", { name: "知识 Wiki" }),
+    await screen.findByRole("region", { name: "知识专题" }),
   );
   fireEvent.click(reopened.getByRole("button", { name: "资料范围" }));
   fireEvent.click(await reopened.findByRole("checkbox", { name: "b.md" }));

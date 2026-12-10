@@ -301,7 +301,7 @@ mod credential_tests {
         }
     }
 }
-fn status_message(code: reqwest::StatusCode) -> String {
+pub(crate) fn status_message(code: reqwest::StatusCode) -> String {
     match code.as_u16() {
         401 | 403 if cfg!(windows) => "API 鉴权失败。请到「模型与设置」保存此服务的 API 密钥，并核对服务权限。".into(),
         401 | 403 => "API 鉴权失败。请到「模型与设置」保存此服务的 API 密钥，或从旧钥匙串导入，并核对服务权限。".into(),

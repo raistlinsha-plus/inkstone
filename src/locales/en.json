@@ -1462,5 +1462,14 @@
   "已有图片正在生成": "An image request is already running.",
   "请输入有效的图片名称": "Enter a valid image name.",
   "图片数据过大": "The image is too large.",
-  "图片格式不一致": "The image format does not match its content."
+  "图片格式不一致": "The image format does not match its content.",
+  "参考图已变化，请重新选择并确认": "The reference image changed. Select it again to confirm.",
+  "图片类型无效": "Invalid image type.",
+  "服务未接受图片编辑请求，请核对模型及 images/edits 支持情况": "The provider rejected the edit. Check the model and its support for images/edits.",
+  "无法连接图片编辑服务，请核对服务状态后再决定是否重试": "Could not connect to the image editor. Check the provider before retrying.",
+  "图片保存状态不可用": "The image save state is unavailable.",
+  "图片操作记录无效": "Invalid image operation record.",
+  "已保存操作与本次图片或空间不符": "The saved operation belongs to another image or space.",
+  "图片操作记录已变化": "This image operation has changed.",
+  "图片不在当前空间中": "This image is outside the current space."
 }

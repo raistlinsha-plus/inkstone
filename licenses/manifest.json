@@ -6182,6 +6182,16 @@
   },
   {
     "kind": "cargo",
+    "name": "mime_guess",
+    "version": "2.0.5",
+    "license": "MIT",
+    "files": [
+      "LICENSE"
+    ],
+    "source": "https://crates.io/crates/mime_guess/2.0.5"
+  },
+  {
+    "kind": "cargo",
     "name": "miniz_oxide",
     "version": "0.8.9",
     "license": "MIT OR Zlib OR Apache-2.0",

@@ -23,6 +23,8 @@ pub mod attachments;
 pub(crate) mod brief;
 #[path = "assistant_memory.rs"]
 pub mod memory;
+#[path = "office_jobs.rs"]
+pub mod office;
 #[path = "assistant_tasks.rs"]
 pub mod tasks;
 const MAX_TURNS: i64 = 200;
@@ -895,15 +897,18 @@ pub fn begin_with_sources(
         params![candidate_id, turn_id],
     )
     .map_err(err)?;
+    let next_draft = if let Some(selection)=sources.as_ref().filter(|s|s.topic.is_some()) {
+        serde_json::to_string(&DraftContext {sources:Some(selection.clone()), web_access:WebAccess::LocalOnly, ..Default::default()}).map_err(err)?
+    } else { "{}".into() };
     tx.execute(
         "UPDATE conversations SET active_leaf_id=?1,draft=CASE WHEN ?2 THEN draft ELSE '' END,
-         draft_context=CASE WHEN ?2 THEN draft_context ELSE '{}' END,
+         draft_context=CASE WHEN ?2 THEN draft_context ELSE ?5 END,
          title=CASE WHEN title='新会话' THEN ?3 ELSE title END WHERE id=?4",
         params![
             turn_id,
             regenerate.is_some(),
             question.chars().take(32).collect::<String>(),
-            id
+            id, next_draft
         ],
     )
     .map_err(err)?;
@@ -932,6 +937,16 @@ pub fn finish(
     started: &Started,
     result: Result<&ChatResponse, &str>,
     stopped: bool,
+) -> Result<Conversation, String> {
+    finish_with(data, workspace, started, result, stopped, |_| Ok(()))
+}
+fn finish_with(
+    data: &Path,
+    workspace: &str,
+    started: &Started,
+    result: Result<&ChatResponse, &str>,
+    stopped: bool,
+    alongside: impl FnOnce(&Transaction<'_>) -> Result<(), String>,
 ) -> Result<Conversation, String> {
     let _permit = maintenance::mutation(data)?;
     let mut c = open(data)?;
@@ -971,6 +986,7 @@ pub fn finish(
     if changed != 1 {
         return Err("生成所属会话已变化，未保存晚到回答".into());
     }
+    alongside(&tx)?;
     bump(&tx, &started.conversation_id)?;
     tx.commit().map_err(err)?;
     read(&c, workspace, &started.conversation_id)

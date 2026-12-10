@@ -1,3 +1,4 @@
+import TopicSpaceTabs from "./knowledge/TopicSpaceTabs";
 import ImageGeneration from "./assistant/ImageGeneration";
 import DirectImagePreview from "./library/DirectImagePreview";
 import { open as chooseFile } from "@tauri-apps/plugin-dialog";
@@ -84,6 +85,7 @@ interface Props {
   onPin?: (id: string, pinned: boolean) => Promise<void>;
   onIndex?: () => void;
   onBackup?: () => void;
+  onTopics?: (ids?: string[]) => void;
   firstUseGuide?: ReactNode;
 }
 export default function LibraryBrowser({
@@ -113,8 +115,11 @@ export default function LibraryBrowser({
   onPin,
   onIndex,
   onBackup,
+  onTopics,
   firstUseGuide,
 }: Props) {
+  const [topicDocs,setTopicDocs]=useState<string[]>([]);
+  useEffect(()=>setTopicDocs([]),[projectId]);
   const [query, setQuery] = useState(""),
     [tab, setTab] = useState<LibraryTab>("all"),
     [menu, setMenu] = useState(""),
@@ -496,6 +501,7 @@ export default function LibraryBrowser({
             data-document-id={d.id}
             className={`library-document ${selected === d.path && d.projectId === projectId ? "selected" : ""}`}
           >
+            {onTopics && !compact && d.projectId===projectId && d.status==="ready" && !imageName(d.path) && <input type="checkbox" className="topic-select-document" aria-label={t(`选择 ${d.title}`,`Select ${d.title}`)} checked={topicDocs.includes(d.id)} onChange={e=>setTopicDocs(ids=>e.target.checked?[...ids,d.id]:ids.filter(id=>id!==d.id))}/>}
             <button
               className="library-open"
               data-nav-key={d.id}
@@ -1143,6 +1149,8 @@ export default function LibraryBrowser({
             onChange={(e) => setQuery(e.target.value)}
           />
         )}
+        {!compact && onTopics && projectId && <TopicSpaceTabs projectId={projectId} count={topicDocs.length}
+          open={create=>onTopics(create?topicDocs:undefined)} />}
         <div className="library-tabs">
           {(compact
             ? [

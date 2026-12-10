@@ -56,6 +56,7 @@ interface ViewerProps {
   documents: LibraryDocument[];
   defaultModel?: string;
   citationLine?: number;
+  onEditImage?: (doc: LibraryDocument) => void;
   onReady?: (element: HTMLElement) => void;
   open: (doc: LibraryDocument) => void;
   append: (text: string) => Promise<void> | void;
@@ -67,6 +68,7 @@ export default function MediaViewer({
   defaultModel,
   citationLine,
   onReady,
+  onEditImage,
   open,
   append,
 }: ViewerProps) {
@@ -88,6 +90,25 @@ export default function MediaViewer({
   const [src, setSource] = useState("");
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(false);
+  const [history, setHistory] = useState<
+    { mode: string; model: string; referenceName?: string; requestId: string }[]
+  >([]);
+  useEffect(() => {
+    let current = true;
+    setHistory([]);
+    if (photo && onEditImage)
+      invoke<typeof history>("image_generation_history", {
+        projectId: photo.projectId,
+        documentId: photo.id,
+      })
+        .then((rows) => {
+          if (current) setHistory(rows);
+        })
+        .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [photo?.projectId, photo?.id, onEditImage]);
   const name = label(photo?.title ?? path.split("/").pop() ?? path);
   const body = content.split(/^## 图中文字\s*$/m)[1] ?? "";
   const [ocr, ...saved] = body.split(/^## (?:模型描述|Model description)\s*$/m);
@@ -267,6 +288,28 @@ export default function MediaViewer({
               <ChevronRight />
             </button>
           </div>
+        )}
+        {history.length > 0 && (
+          <details>
+            <summary>
+              {t("生成记录", "Image history")} · {history.length}
+            </summary>
+            {history.map((entry) => (
+              <p key={entry.requestId}>
+                {entry.mode === "edit"
+                  ? t("参考图改图", "Image edit")
+                  : t("文字生图", "From text")}{" "}
+                · {entry.model}
+                {entry.referenceName && ` · ${entry.referenceName}`}
+              </p>
+            ))}
+          </details>
+        )}
+        {onEditImage && photo && (
+          <button disabled={!src} onClick={() => onEditImage(photo)}>
+            <Sparkles />
+            {t("用这张图改", "Edit this image")}
+          </button>
         )}
         <button disabled={!src} onClick={() => setZoom(!zoom)}>
           {zoom ? <ZoomOut /> : <ZoomIn />}

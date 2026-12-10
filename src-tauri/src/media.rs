@@ -167,7 +167,7 @@ pub struct ImageImportResult {
 }
 
 impl ImageImportResult {
-    fn existing(document: library::Document, location: Result<String, String>) -> Self {
+    pub(crate) fn existing(document: library::Document, location: Result<String, String>) -> Self {
         let (actual_folder, warning) = match location {
             Ok(folder) => (Some(folder), None),
             Err(e) => (

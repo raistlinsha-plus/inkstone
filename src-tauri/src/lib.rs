@@ -1,4 +1,6 @@
 mod answer_validation;
+mod answer_revision;
+mod note_image;
 mod assistant;
 mod assistant_commands;
 mod assistant_runtime;
@@ -2980,6 +2982,7 @@ pub fn run() {
             image_generation::image_generation_preview,
             image_generation::image_generation_cancel,
             image_generation::image_generation_save,
+            image_generation::image_generation_history,
             organization::library_layout,
             organization::library_archived_preview,
             library_commands::library_answer_source,
@@ -3039,9 +3042,20 @@ pub fn run() {
             assistant_commands::assistant_export,
             assistant_commands::assistant_select_candidate,
             assistant_commands::assistant_ask,
+            answer_revision::assistant_revise_passage,
+            note_image::note_image_preview,
+            note_image::note_image_append,
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
             assistant::tasks::task_prepare_chat_note,
+            assistant::office::office_edit_material,
+            assistant::office::office_image_attempt,
+            assistant::office::office_job,
+            assistant::office::office_jobs,
+            assistant::office::office_plan,
+            assistant::office::office_generate,
+            assistant::office::office_save_material,
+            assistant::office::office_link_result,
             assistant::tasks::office_save_answer_note,
             assistant::tasks::task_save_from_chat,
             assistant::tasks::task_origin,
@@ -3057,6 +3071,9 @@ pub fn run() {
             wiki::wiki_set_policy,
             wiki::wiki_removal_impact,
             wiki::wiki_compile,
+            wiki::topics::wiki_create_topic,
+            wiki::topics::wiki_topics,
+            wiki::topics::wiki_topic_overview,
             wiki::wiki_cancel,
             wiki::wiki_review,
             wiki::wiki_read,

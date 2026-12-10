@@ -508,3 +508,94 @@ async fn batch_wiki_reports_a_missing_local_key_without_http() {
     assert_eq!(report["trace"]["httpAttempts"], 0);
     assert_eq!(report["completed"], false);
 }
+
+#[tokio::test]
+#[ignore = "Explicit saved-provider smoke: one compile plus one scoped answer, synthetic data only"]
+async fn live_published_topic_and_scoped_answer() {
+    use crate::{
+        assistant,
+        assistant_sources::{Selection, TopicScope, WebAccess},
+        evaluation_v086,
+    };
+    use std::io::Write;
+    let receipt = std::env::var("INKSTONE_TOPIC_LIVE_RECEIPT").expect("new private receipt path");
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(receipt)
+        .unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let space = library::create_project(temp.path(), "合成月湾空间")
+        .unwrap()
+        .id;
+    let root = library::project_root(temp.path(), &space).unwrap();
+    let ws = Workspace {
+        db: crate::workspace_index_path(temp.path(), &root),
+        root,
+    };
+    let mut config = evaluation_v086::saved_settings().unwrap();
+    config.candidate_reading = false;
+    let state =
+        evaluation_v086::isolated_state(temp.path(), config.clone(), CredentialReader::default())
+            .unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let gen = state.workspace_generation.load(Ordering::SeqCst);
+    let docs = [
+        ("合成产品周报.md", "月湾试点上线暂定周四，需等验收确认。"),
+        (
+            "合成实施周报.md",
+            "月湾试点验收窗口调整到周五，最终上线时间待确认。",
+        ),
+    ]
+    .map(|(name, text)| {
+        library::create_document(temp.path(), &space, name, text)
+            .unwrap()
+            .id
+    });
+    library::create_document(
+        temp.path(),
+        &space,
+        "合成其他项目.md",
+        "其他项目的上线已经完成。",
+    )
+    .unwrap();
+    let policy = Policy {
+        revision: 1,
+        enabled: true,
+        document_ids: docs.to_vec(),
+        topic: "月湾试点".into(),
+        provider_fingerprint: providers::fingerprint(&config.chat),
+        ..Default::default()
+    };
+    let db = store::write(temp.path()).unwrap();
+    store::save_policy(&db, &space, &policy).unwrap();
+    let compile_trace = Trace::new(1, 90);
+    let chat_trace = Trace::new(1, 90);
+    let result:Result<Value,String>=evaluation_v086::CREDENTIAL_DIRECTORY.scope(evaluation_v086::saved_credential_directory().unwrap(),async {
+        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None}))).await?;
+        let pending=store::changes(&db,&space)?.into_iter().find(|c|c.status=="pending").ok_or("缺少审阅草案")?;
+        let action=if pending.content.summary_issues().is_empty(){"publish"}else{"publish-excerpts"};
+        super::super::apply_review(&db,temp.path(),&ws,&space,&pending.id,action)?;
+        let scope=TopicScope{page_id:pending.page_id,revision:1};
+        let (_,refs)=super::super::topic_evidence(temp.path(),&space,&scope)?;
+        let conversation=assistant::create(temp.path(),assistant::GENERAL_OWNER,None,"合成专题".into(),None)?;
+        let selection=Selection{topic:Some(scope),project_id:Some(space.clone()),..Default::default()};
+        let question="根据这个专题，试点上线日是否已经确定？区分暂定上线与验收安排，注明原句出处。";
+        let started=assistant::begin_with_sources(temp.path(),assistant::GENERAL_OWNER,&conversation.id,conversation.revision,question,None,None,"topic-live","keyword",Some(selection),Some(WebAccess::LocalOnly))?;
+        let answer=TRACE.scope(chat_trace.clone(),crate::assistant_runtime::general(None,&state,&started,"topic-live","keyword",&Default::default())).await?;
+        let grounded=!answer.external_sources.is_empty() && answer.external_sources.iter().all(|s|s.document_id.as_ref().is_some_and(|id|docs.contains(id)))
+           && !crate::answer_validation::cited_numbers(&answer.text).is_empty() && (answer.text.contains("待确认")||answer.text.contains("未确定")||answer.text.contains("尚未")||answer.text.contains("没有确定"));
+        Ok(json!({"passed":grounded,"reviewAction":action,"verifiedQuotes":refs.len(),"syntheticAnswer":answer.text,"citedDocuments":answer.external_sources.len()}))
+    }).await;
+    let passed = result.as_ref().is_ok_and(|r| r["passed"] == true);
+    let sanitized = match result {
+        Ok(v) => v,
+        Err(e) => {
+            json!({"passed":false,"stageError":if e.contains("模型"){ "provider-or-structured-output" }else{ "verification-or-configuration" }})
+        }
+    };
+    let record = json!({"result":sanitized,"model":config.chat.model,"compileTransport":compile_trace.snapshot(),"answerTransport":chat_trace.snapshot()});
+    file.write_all(&serde_json::to_vec_pretty(&record).unwrap())
+        .unwrap();
+    assert!(passed, "see synthetic test receipt");
+}

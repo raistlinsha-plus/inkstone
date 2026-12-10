@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-**New in v1.6.0.** Draft directly in AI chat with your own model. Select a passage to ask about it, open a citation to check the source, and return to the same editing position. Save a completed answer as a cited note with the tasks you choose. [Workbench exercise](../examples/v1.6-workbench/README.md) · [Desktop guide](USER-MANUAL.en.md)
+**New in v1.7.0.** Open topics from Documents, check a claim or revise a passage in chat, prepare meeting materials with the office agent and use a reference image to edit the cover. [Release guide](DELIVERY-v1.7.0.en.md)
 
 Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
 
@@ -34,7 +34,7 @@ Import a project plan and a retrospective into one space. Search for a phrase to
 
 - **To find words you remember**, start with local keyword search. If you configure an embedding endpoint and prepare the index, Inkstone can combine keyword and vector results. Reranking is also optional. The result records which retrieval method was used. External tools can get read-only search access to a space with its own authorization. [CLI reference](EXTERNAL-TOOLS.en.md)
 - **To answer a question**, choose **Ask about this document**, or use **AI chat** for a separate conversation. Pick up to five documents from one space and attach up to five local text files to a standalone turn. A turn can also use Brave Search if you authorize it. Check the cited lines and the context details before relying on the result, especially for multi-part questions. [Known limits](KNOWN-LIMITATIONS.md)
-- **To maintain a topic**, open **Knowledge Wiki → Sources**, filter and select the notes to include, and save the scope. Compile and open **Review and changes**. If two sources differ, check both passages before publishing. Historical excerpts remain available for comparison when a source changes.
+- **To maintain a topic**, open **Documents → Knowledge topics → Sources**, filter and select the notes to include, and save the scope. Compile and open **Review and changes**. If two sources differ, check both passages before publishing. Historical excerpts remain available for comparison when a source changes.
 
 ## Read with a companion
 

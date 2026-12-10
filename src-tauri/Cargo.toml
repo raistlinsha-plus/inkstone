@@ -1,6 +1,6 @@
 [package]
 name = "inkstone"
-version = "1.6.0"
+version = "1.7.0"
 description = "Local Markdown editor and personal knowledge base"
 edition = "2021"
 license = "Apache-2.0"
@@ -25,7 +25,7 @@ serde_json = { version = "1", features = ["raw_value"] }
 rusqlite = { version = "0.41.1", default-features = false, features = ["bundled", "cache", "fallible_uint"] }
 sqlite-vec = "0.1"
 html5ever = "0.39"
-reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls", "system-proxy"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "stream", "rustls-tls", "system-proxy"] }
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
 futures-util = "0.3"
 uuid = { version = "1", features = ["v4"] }

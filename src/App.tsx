@@ -1,5 +1,6 @@
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
+import { NoteImageContext } from "./assistant/InsertSavedImage";
 import MediaViewer from "./library/MediaViewer";
 import {mindName,label as mediaLabel} from "./library/mediaTypes";
 import "./library/media.css";
@@ -13,7 +14,8 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
-import { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
+import OfficeWorkbench from "./assistant/OfficeWorkbench";
+import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import QuestionSources from "./assistant/QuestionSources";
 import ConversationSidebar from "./assistant/ConversationSidebar";
 import ExternalSourcePreview from "./assistant/ExternalSourcePreview";
@@ -352,6 +354,23 @@ export default function App() {
   const citationBack = useRef<HTMLButtonElement>(null);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
+  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[]}>();
+  const [pendingTopic,setPendingTopic]=useState<{projectId:string;topic:{pageId:string;revision:number}}>();
+  function openTopics(ids?:string[]) {
+    const projectId=workspace?.managedProjectId;
+    if(!projectId || navigationBlocked())return;
+    setTopicSession({key:Date.now(),projectId,ids});setWikiOpen(true);
+    setPlanningView(null);setCompanionOpen(false);setPanelOpen(false);
+  }
+  async function askTopic(pageId:string,revision:number){
+    const projectId=workspace?.managedProjectId;
+    if(!projectId || navigationBlocked())return;
+    try {
+      await assistant.flushDraft();
+      if(projectId!==workspaceRef.current?.managedProjectId || !(await switchGeneral(true)))return;
+    } catch(error) { fail(error); return; }
+    setPendingTopic({projectId,topic:{pageId,revision}});setWikiOpen(false);setPanel("ask");setPanelOpen(true);
+  }
   const [companionOpen, setCompanionOpen] = useState(false);
   const [companionNavigation, setCompanionNavigation] =
     useState<HTMLElement | null>(null);
@@ -468,7 +487,10 @@ export default function App() {
     if (!submitted || submitted.id !== id || submitted.cleared) return;
     submitted.cleared = true;
     // A new turn consumes its choices. Regeneration uses its historical scope.
-    if (!submitted.retry) restoreDraftContext();
+    if (!submitted.retry) {
+      const sources=draftContextRef.current.sources;
+      restoreDraftContext(sources?.topic?{sources,webAccess:"local-only"}:{});
+    }
     // Clear only the exact submitted value, after the backend has persisted it.
     if (!submitted.retry && questionRef.current === submitted.text) {
       questionRef.current = "";
@@ -525,6 +547,7 @@ export default function App() {
   const workspaceTransition = useRef(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const closingRef = useRef(false);
+  const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
   const imageQuitGuard = useRef<ImageQuitGuard | null>(null);
   const importBusyRef = useRef(false);
   const workspaceRef = useRef<Workspace | null>(null);
@@ -1308,6 +1331,7 @@ export default function App() {
     )
       return;
     rememberPosition();
+    setWikiOpen(false);setTopicSession(undefined);
     setCompanionOpen(false);
     ++calendarLoadSequence.current;
     setCalendarBusy(false);
@@ -1487,7 +1511,7 @@ export default function App() {
     onProject: async (id: string, committed = false) => {
       if (await useLibrary(id, undefined, committed)) revealDocumentPane();
     },
-    onOpen: (d: LibraryDocument) => void openLibraryDocument(d),
+    onOpen: (d: LibraryDocument) => void openLibraryDocument(d).then(opened=>{if(opened)setWikiOpen(false);}),
     onNew: (folder?:string) => nameAction("new",folder),
     onImport: showImport,
     onSearch: () => {
@@ -2404,6 +2428,17 @@ export default function App() {
       setOpeningConversation(false);
     }
   }
+  useEffect(()=>{
+    if(!pendingTopic || !generalAsk || assistant.loading)return;
+    setPendingTopic(undefined);
+    if(pendingTopic.projectId!==workspace?.managedProjectId)return;
+    questionRef.current="";setQuestion("");setAsked("");setAnswer("");
+    const context:AssistantDraftContext={sources:pendingTopic,webAccess:"local-only"};
+    assistant.clear();
+    restoreDraftContext(context);
+    assistant.saveDraft(null,"",context);
+    setFocusQuestion(true);
+  },[pendingTopic,generalAsk,assistant.loading,workspace?.managedProjectId]);
   function currentAssistantScope() {
     if (generalAsk) return null;
     return assistant.conversation && !assistantScopeChanged
@@ -2418,7 +2453,7 @@ export default function App() {
     setSkipPreferences(false);
   }, [workspace?.root, assistantScope]);
   useEffect(() => setPreferencesOpen(false), [workspace?.root, generalAsk]);
-  useEffect(() => setWikiOpen(false), [workspace?.root]);
+  useEffect(() => {setWikiOpen(false);setPendingTopic(undefined);setTopicSession(undefined);}, [workspace?.root]);
   async function switchGeneral(next: boolean) {
     if (citationOpenInFlight.current || (next && !enableGeneralAsk))
       return false;
@@ -2454,6 +2489,7 @@ export default function App() {
     openKnowledgePanel("ask", true);
   }
   function openGeneralAsk() {
+    setWikiOpen(false);
     if (citationReturn) {
       setCompanionOpen(false);
       returnToCitation();
@@ -3225,7 +3261,14 @@ export default function App() {
   const localOnlyTurn = draftContext.webAccess === "local-only";
   const turnControls = (
     <>
-      {generalAsk && <ImageGenerationTool quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
+      {generalAsk && <OfficeWorkbench library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+        initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
+        onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
+        taskOpen={!!chatTask} onTasks={setChatTask} />}
+      {generalAsk && <ImageGenerationTool documents={libraryView.documents}
+        topicScope={draftContext.sources?.topic && draftContext.sources.projectId
+          ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
+        quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
         initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} />}
       <label
         className="composer-web-toggle"
@@ -3504,11 +3547,30 @@ export default function App() {
     </div>
   );
   return (
+    <NoteImageContext.Provider value={{ library: libraryView,
+      check: target => {
+        const live = syncEditor();
+        if (target.projectId === workspaceRef.current?.managedProjectId && live?.path === target.path &&
+          (live.conflict || live.content !== live.saved || saveInFlight.current)) throw Error(msg("请先保存目标文档的编辑。"));
+      },
+      saved: (target, approved, receipt) => {
+        if (target.projectId === workspaceRef.current?.managedProjectId) {
+          syncCalendarSave({path: target.path, title: target.title, content: receipt.before, hash: approved.noteHash, documentId: target.id},
+            receipt.after, receipt.hash);
+          setIndexDirty(true);
+          void refreshStats();
+        }
+        void refreshLibrary().catch(fail);
+      }
+    }}>
     <div
       {...imeBoundary}
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
+      {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
+        quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
+        onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
       <Titlebar
         sidebarToggle={hasContextSidebar && (
           <button
@@ -3573,7 +3635,6 @@ export default function App() {
               !calendarOpen &&
               !(panelOpen && panel === "search")
             }
-            wikiOpen={wikiOpen}
             searchOpen={
               !companionOpen && panelOpen && panel === "search" && !wikiOpen
             }
@@ -3588,17 +3649,9 @@ export default function App() {
                 else void showLibraryHome();
               });
             }}
-            onTasks={() => void openPlanning("tasks")}
-            onCalendar={() => void openPlanning("calendar")}
+            onTasks={() => {setWikiOpen(false);void openPlanning("tasks");}}
+            onCalendar={() => {setWikiOpen(false);void openPlanning("calendar");}}
             onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => setFocusQuestion(true) : openGeneralAsk) : undefined}
-            onWiki={
-              workspace?.managedProjectId
-                ? () => {
-                    setCompanionOpen(false);
-                    setWikiOpen(true);
-                  }
-                : undefined
-            }
             companionOpen={companionOpen}
             onCompanion={native ? openCompanion : undefined}
             onSearch={() => openKnowledgePanel("search")}
@@ -3823,7 +3876,40 @@ export default function App() {
               {msg("界面预览模式 · 本地文件和资料索引功能请使用桌面应用。")}
             </div>
           )}
-          {booting || startupError ? (
+      {topicSession && topicSession.projectId===workspace?.managedProjectId && workspace?.managedProjectId && (
+        <div className="topic-host" hidden={!wikiOpen || workbenchOpen || companionOpen || calendarOpen}>
+        <WikiPanel
+          key={topicSession.key}
+          inline initialSources={topicSession.ids}
+          provider={settings?.chat.enabled?settings.chat:undefined}
+          onAskTopic={(pageId,revision)=>{void askTopic(pageId,revision);}}
+          projectId={workspace.managedProjectId}
+          view={libraryView}
+          workspaceRoot={workspace.root}
+          onClose={()=>{setTopicSession(undefined);setWikiOpen(false);void showLibraryHome();}}
+          onImport={() => {
+            setWikiOpen(false);
+            showImport();
+          }}
+          onOpenCurrentDocument={async (doc) => {
+            if (await openLibraryDocument(doc)) {
+              setWikiOpen(false);
+              setPanelOpen(false);
+            }
+          }}
+          onOpenSource={async (source) => {
+            if (!(await leaveGeneralForDocument())) return;
+            if (
+              await openPath(source.path, { ...source, requireVersion: true })
+            ) {
+              setWikiOpen(false);
+              setPanelOpen(false);
+            }
+          }}
+        />
+        </div>
+      )}
+          {wikiOpen && topicSession && !calendarOpen && !workbenchOpen && !companionOpen ? null : booting || startupError ? (
             <StartupState
               error={startupError}
               onRetry={() => setStartupAttempt((n) => n + 1)}
@@ -3899,7 +3985,7 @@ export default function App() {
                   onEnter={(id) => void libraryProps.onProject(id)}
                   onClose={() => { setSpacesPage(false); requestAnimationFrame(() => window.document.querySelector<HTMLButtonElement>(".space-entry button")?.focus()); }}
                 />
-              ) : <LibraryBrowser {...libraryProps} firstUseGuide={firstUseGuide} />
+              ) : <LibraryBrowser {...libraryProps} onTopics={openTopics} firstUseGuide={firstUseGuide} />
             ) : (
               <WelcomePage
                 workspace={workspace}
@@ -3914,6 +4000,7 @@ export default function App() {
           ) : (
             <>
               <div className="editor-toolbar">
+                {topicSession && workspace?.managedProjectId===topicSession.projectId && <button onClick={()=>{setWikiOpen(true);setPanelOpen(false);}}>{t("返回知识专题","Back to topic")}</button>}
                 {citationReturn && (
                   <button
                     ref={citationBack}
@@ -3927,6 +4014,7 @@ export default function App() {
                 )}
                 <div className="document-title">
                   {isPhoto ? <ImageIcon size={16} /> : <FileText size={16} />}
+                  {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}>{t("整理为专题","Create a topic")}</button>}
                   {workspace?.managedProjectId ? <button className="document-project document-location" title={currentFolder ? workspace.name + " / " + currentFolder : workspace.name} onClick={() => void showLibraryHome(currentFolder)}>
                     {currentFolder ? currentFolder.split("/").at(-1) : workspace.name}
                   </button> : <span className="document-project" title={workspace?.name}>{workspace?.name}</span>}
@@ -4110,6 +4198,7 @@ export default function App() {
                   path={document.path}
                   content={document.content}
                   citationLine={line}
+                  onEditImage={setAssetToEdit}
                   defaultModel={settings?.chat.model}
                   documents={libraryView.documents.filter(d => d.projectId === workspace?.managedProjectId)}
                   onReady={element => {
@@ -4518,6 +4607,16 @@ export default function App() {
                       });
                     }}
                     allowInsert={!generalAsk}
+                    revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
+                    onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
+                      const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
+                        `Check this claim against the currently selected sources: “${claim}”. Identify supported, contradicted and unmentioned parts with citations, then suggest a careful revision.`);
+                      restoreDraftContext({...draftContextRef.current, webAccess: "local-only"});
+                      questionRef.current = prompt;
+                      setQuestion(prompt);
+                      saveAssistantDraft(currentAssistantScope(), prompt);
+                      requestAnimationFrame(() => questionInput.current?.focus());
+                    } : undefined}
                     onCopy={(record) => void copyAnswer(record)}
                     onTransfer={prepareAnswerTransfer}
                     onOrganize={generalAsk || workspace?.managedProjectId ? (turn, candidate, record) => {
@@ -4837,34 +4936,6 @@ export default function App() {
         </div>
       )}
       {!companionOpen && !inlineCitation && citationContent}
-      {wikiOpen && workspace?.managedProjectId && (
-        <WikiPanel
-          key={workspace.managedProjectId}
-          projectId={workspace.managedProjectId}
-          view={libraryView}
-          workspaceRoot={workspace.root}
-          onClose={() => setWikiOpen(false)}
-          onImport={() => {
-            setWikiOpen(false);
-            showImport();
-          }}
-          onOpenCurrentDocument={async (doc) => {
-            if (await openLibraryDocument(doc)) {
-              setWikiOpen(false);
-              setPanelOpen(false);
-            }
-          }}
-          onOpenSource={async (source) => {
-            if (!(await leaveGeneralForDocument())) return;
-            if (
-              await openPath(source.path, { ...source, requireVersion: true })
-            ) {
-              setWikiOpen(false);
-              setPanelOpen(false);
-            }
-          }}
-        />
-      )}
       {archivedReference && (
         <ModalDialog className="answer-reading-modal" label={t("归档资料预览", "Archived document preview")} onClose={() => setArchivedReference(undefined)}>
           <header className="modal-heading">
@@ -4930,7 +5001,7 @@ export default function App() {
             else await openPath(path);
           }}
           beforeSave={(id) => {
-            if (navigationBlocked() || assistant.conversation?.id !== chatTask.source.conversationId)
+            if (navigationBlocked() || (!chatTask.meeting && assistant.conversation?.id !== chatTask.source.conversationId))
               throw Error(msg("会话已变化，请重新预览。"));
             const target = libraryView.documents.find((doc) => doc.id === id);
             const live = syncEditor();
@@ -4940,6 +5011,7 @@ export default function App() {
             ) throw Error(msg("请先保存目标文档的编辑。"));
           }}
           onSaved={({ projectId, documentId, taskIds, before, after, result }) => {
+            if (chatTask.meeting) void invoke("office_link_result", { jobId: chatTask.meeting.jobId, kind: "tasks", documentId }).catch(fail);
             if (projectId === workspaceRef.current?.managedProjectId) {
               syncCalendarSave({ ...before, documentId, title: before.path }, after, result.hash);
               setIndexDirty(result.indexStale);
@@ -5451,5 +5523,6 @@ export default function App() {
         </ModalDialog>
       )}
     </div>
+    </NoteImageContext.Provider>
   );
 }

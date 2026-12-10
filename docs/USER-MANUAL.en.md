@@ -1,4 +1,8 @@
-# Inkstone desktop guide · v1.6.0
+# Inkstone desktop guide · v1.7.0
+
+## Start with v1.7
+
+Open knowledge topics in Documents to select and review sources. On a direct chat answer, open the additional actions to revise a passage. On a sourced answer, check a claim and read the cited text. Open **AI chat → Office tasks** to draft meeting materials. In the image tool, choose **Edit an image**, check the reference and destination service, and save the new version after preview. Use **Insert into a note** on the saved result to embed a local copy in the chosen space. [Workflow guide](DELIVERY-v1.7.0.en.md)
 
 ## Draft and revise without sources
 
@@ -51,7 +55,7 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ![A generated reading-event poster, ready to save in the Event posters folder](assets/v1.4.0/en/create-image.png)
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.6.0 release notes and evaluation](DELIVERY-v1.6.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.7.0 release notes and evaluation](DELIVERY-v1.7.0.en.md)
 
 ## Images, mind maps and folders
 
@@ -143,7 +147,7 @@ Open **Calendar** in the main navigation to see the week. A due date marks the d
 
 ## Maintain a Wiki
 
-Open **Knowledge Wiki**, select the documents allowed for compilation and save the scope. To change several sources at once, filter the list and select or clear all matches. Documents outside the filter keep their selection. Compilation sends the selected source material to the configured model. Open **Review and changes** to compare a candidate with the source excerpts. Publish, reject or, where available, publish only the verified excerpts. Published topics link to their sources. Recompile when a source changes. To remove a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. The original document stays in its space. Changing the interface language alone does not rewrite a Wiki.
+Open knowledge topics inside **Documents**, select the documents allowed for compilation and save the scope. To change several sources at once, filter the list and select or clear all matches. Documents outside the filter keep their selection. Compilation sends the selected source material to the configured model. Open **Review and changes** to compare a candidate with the source excerpts. Publish, reject or, where available, publish only the verified excerpts. Published topics link to their sources. Recompile when a source changes. To remove a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. The original document stays in its space. Changing the interface language alone does not rewrite a Wiki.
 
 ## Read with a companion
 

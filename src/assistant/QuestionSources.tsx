@@ -42,6 +42,24 @@ export default function QuestionSources({
   const [adding, setAdding] = useState(false);
   const [showRemovalHistory, setShowRemovalHistory] = useState(false);
   const [browsingId, setBrowsingId] = useState("");
+  type Topic = { id:string; title:string; revision:number; stale:boolean };
+  const [topicList,setTopicList]=useState<{project:string;rows:Topic[]}>();
+  const [selectedTitle,setSelectedTitle]=useState("");
+  const [topicQuery,setTopicQuery]=useState("");
+  useEffect(()=>{
+    let live=true;
+    if(adding && browsingId) void invoke<Topic[]>("wiki_topics",{projectId:browsingId}).then(rows=>{
+      if(live) setTopicList({project:browsingId,rows:Array.isArray(rows)?rows:[]});
+    },()=>{if(live)setTopicList(undefined);});
+    return ()=>{live=false;};
+  },[adding,browsingId]);
+  useEffect(()=>{
+    let live=true;setSelectedTitle("");
+    if(selected.topic && selected.projectId)void invoke<Topic[]>("wiki_topics",{projectId:selected.projectId}).then(rows=>{
+      if(live)setSelectedTitle(rows?.find(row=>row.id===selected.topic?.pageId)?.title??"");
+    },()=>{});
+    return ()=>{live=false;};
+  },[selected.topic?.pageId,selected.projectId]);
   const [documentQuery, setDocumentQuery] = useState("");
   const [imageProjectId, setImageProjectId] = useState("");
   const imageButton = useRef<HTMLButtonElement>(null);
@@ -124,7 +142,13 @@ export default function QuestionSources({
   useEffect(() => setShowRemovalHistory(false), [conversationId]);
 
   function onChange(next: AssistantSourcePlan) {
+    if(next.topic===selected.topic && next.topic && (next.projectId!==selected.projectId || next.documentIds?.length || next.attachments?.length || next.image)) {
+      const {topic: _removed, ...remaining}=next;
+      next=remaining.attachments?.length && !remaining.documentIds?.length && !remaining.image
+        ? {...remaining,projectId:null} : remaining;
+    }
     const removed = Boolean(
+      (selected.topic && next.topic?.pageId!==selected.topic.pageId) ||
       (selected.projectId && selected.projectId !== next.projectId) ||
       (selected.image && selected.image.documentId !== next.image?.documentId) ||
       documentIds.some(id => !next.documentIds?.includes(id)) ||
@@ -216,7 +240,8 @@ export default function QuestionSources({
         pickerButton.current?.focus();
       }}
     >
-      {(project || selectedFiles.length > 0) && (
+      {selected.topic && <button className="question-source-chip" type="button" disabled={disabled||working} onClick={()=>onChange({})} title={translate("移除专题范围","Remove topic scope")}>{translate("专题","Topic")} · {selectedTitle||translate("已选专题","Selected topic")} · v{selected.topic.revision}<X size={14}/></button>}
+      {!selected.topic && (project || selectedFiles.length > 0) && (
         <div className="composer-selected-sources">
           {project && (!photo || remainingDocumentIds.length > 0) && (
             <button
@@ -353,7 +378,7 @@ export default function QuestionSources({
         aria-controls={adding ? pickerId : undefined}
         onClick={() => {
           if (!adding) {
-            setBrowsingId(project?.id ?? "");
+            setBrowsingId(project?.id ?? currentProjectId ?? "");
             setDocumentQuery("");
           }
           setAdding(!adding);
@@ -460,10 +485,14 @@ export default function QuestionSources({
               </select>
             </label>
           )}
+          {browsing && topicList?.project===browsing.id && topicList.rows.length>0 && <section className="topic-picker">
+            <label>{translate("查找已发布专题","Find published topics")}<input value={topicQuery} onChange={e=>setTopicQuery(e.target.value)}/></label>
+            {topicList.rows.filter(row=>row.title.toLocaleLowerCase().includes(topicQuery.trim().toLocaleLowerCase())).map(row=><button key={row.id} type="button" disabled={disabled||working||row.stale} onClick={()=>{onChange({projectId:browsing.id,topic:{pageId:row.id,revision:row.revision}});setAdding(false);}}>{row.title} · v{row.revision}{row.stale?' · '+translate("待核对","Needs review"):""}</button>)}
+          </section>}
           {browsing && (
             <div className="question-source-documents">
               <small>
-                {browsingId === project?.id
+                {selected.topic && browsingId === project?.id ? translate("本轮使用已发布专题。","This turn uses a published topic.") : browsingId === project?.id
                   ? browsingSelection.length
                     ? translate(
                         `本轮已选 ${browsingSelection.length} 篇，最多 5 篇。`,
@@ -479,12 +508,13 @@ export default function QuestionSources({
                   disabled ||
                   working ||
                   !browsingDocs.length ||
-                  (browsingId === project?.id && !documentIds.length)
+                  (browsingId === project?.id && !documentIds.length && !selected.topic)
                 }
                 onClick={() =>
                   onChange({
                     ...selected,
                     projectId: browsing.id,
+                    topic: undefined,
                     documentIds: [],
                     image: undefined,
                   })

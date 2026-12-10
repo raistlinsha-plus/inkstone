@@ -813,3 +813,110 @@ test("English source revocation shows affected counts and requires explicit conf
     setLanguagePreference("zh-CN");
   }
 });
+
+test("inline topics keep selected sources through review, publication and a revision-scoped question", async () => {
+  const ask = vi.fn();
+  const untouched = { ...view.documents[0], id: "elsewhere", title: "无关.md" };
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockImplementation(
+    async (command: string, args: Record<string, unknown>) => {
+      if (command === "wiki_status")
+        return { ...status, changes: [], currentPendingCount: 0 };
+      if (command === "wiki_create_topic") return status;
+      if (command === "wiki_review")
+        return {
+          ...status,
+          pages: [page],
+          changes: [{ ...change, status: "published" }],
+          currentPendingCount: 0,
+        };
+      if (command === "wiki_read") return page;
+      throw Error("Unexpected " + command + JSON.stringify(args));
+    },
+  );
+  render(
+    <WikiPanel
+      inline
+      projectId="space"
+      workspaceRoot={root}
+      view={{ ...view, documents: [...view.documents, untouched] }}
+      initialSources={["manual"]}
+      provider={{ baseUrl: "https://fixture.invalid", model: "fixture" }}
+      onClose={vi.fn()}
+      onImport={vi.fn()}
+      onOpenSource={vi.fn()}
+      onAskTopic={ask}
+    />,
+  );
+  const region = within(screen.getByRole("region", { name: "知识专题" }));
+  fireEvent.change(await region.findByRole("textbox", { name: "专题名称" }), {
+    target: { value: page.title },
+  });
+  expect(
+    (region.getByRole("checkbox", { name: /无关.md/ }) as HTMLInputElement)
+      .checked,
+  ).toBe(false);
+  fireEvent.click(region.getByRole("button", { name: "确认资料并生成待审稿" }));
+  expect(api.invoke).toHaveBeenCalledWith(
+    "wiki_create_topic",
+    expect.objectContaining({
+      projectId: "space",
+      title: page.title,
+      documentIds: ["manual"],
+      recipient: "https://fixture.invalid",
+      model: "fixture",
+      expectedRevision: 1,
+    }),
+  );
+  fireEvent.click(await region.findByRole("button", { name: "发布改动" }));
+  fireEvent.click(await region.findByRole("button", { name: "问这个专题" }));
+  expect(ask).toHaveBeenCalledWith(page.id, 1);
+});
+
+test("pinned topics sort first and this device remembers them separately for each space", async () => {
+  const space = "pin-test-space";
+  const later = { ...page, id: "second", title: "另一专题" };
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockImplementation(async (command, args) => {
+    if (command === "wiki_status")
+      return {
+        ...status,
+        pages: [page, later],
+        changes: [],
+        currentPendingCount: 0,
+      };
+    if (command === "wiki_read") return args.pageId === later.id ? later : page;
+    throw Error("Unexpected command " + command);
+  });
+  const mount = (projectId: string) =>
+    render(
+      <WikiPanel
+        inline
+        projectId={projectId}
+        view={view}
+        workspaceRoot={root}
+        onClose={vi.fn()}
+        onImport={vi.fn()}
+        onOpenSource={vi.fn()}
+      />,
+    );
+  const listed = () =>
+    Array.from(
+      document.querySelectorAll(".wiki-list button strong"),
+      (item) => item.textContent,
+    );
+  const first = mount(space);
+  fireEvent.click(await screen.findByRole("button", { name: /另一专题/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "固定专题" }));
+  expect(listed()).toEqual([later.title, page.title]);
+  first.unmount();
+  const other = mount(space + "-other");
+  await screen.findByRole("button", { name: /另一专题/ });
+  expect(listed()).toEqual([page.title, later.title]);
+  other.unmount();
+  mount(space);
+  fireEvent.click(await screen.findByRole("button", { name: /另一专题/ }));
+  expect(listed()).toEqual([later.title, page.title]);
+  fireEvent.click(await screen.findByRole("button", { name: "取消固定" }));
+  expect(listed()).toEqual([page.title, later.title]);
+});

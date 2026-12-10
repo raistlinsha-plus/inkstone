@@ -111,7 +111,7 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
         tokio::time::sleep(Duration::from_millis(900)).await;
         let state = app.state::<AppState>();
         for _ in 0..6 {
-            match run(&app, &state, &ws, &space, generation, true).await {
+            match run(Some(&app), &state, &ws, &space, generation, true, None).await {
                 Ok(true) => (),
                 Ok(false) | Err(_) => break,
             }
@@ -122,7 +122,7 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
 pub(super) async fn invoke(app: &tauri::AppHandle, state: &AppState) -> Result<Status, String> {
     let (ws, space) = active(state)?;
     let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let ran = run(app, state, &ws, &space, generation, false).await?;
+    let ran = run(Some(app), state, &ws, &space, generation, false, None).await?;
     let mut view = status(&state.data_dir, &ws, &space)?;
     if !ran && view.job.status != "running" && view.job.message.is_empty() {
         view.job.status = "idle".into();
@@ -158,7 +158,16 @@ impl Input {
 }
 use crate::library;
 
+#[derive(Clone, Copy)]
+pub(super) struct TopicInput<'a> {
+    pub title: &'a str,
+    pub ids: &'a [String],
+    pub target: Option<&'a crate::assistant_sources::TopicScope>,
+}
+
 struct Plan {
+    target: Option<crate::assistant_sources::TopicScope>,
+    requested_title: Option<String>,
     policy: Policy,
     input: Vec<Input>,
     outside_budget: Vec<(String, String)>,
@@ -213,12 +222,24 @@ fn excerpt_lines(text: &str, budget: usize) -> (Vec<(usize, String)>, bool) {
     (lines, partial)
 }
 
+#[cfg(test)]
 fn prepare(
     data: &Path,
     ws: &Workspace,
     space: &str,
     provider: &Provider,
     automatic: bool,
+) -> Result<Option<Plan>, String> {
+    prepare_selected(data, ws, space, provider, automatic, None)
+}
+
+fn prepare_selected(
+    data: &Path,
+    ws: &Workspace,
+    space: &str,
+    provider: &Provider,
+    automatic: bool,
+    selection: Option<TopicInput<'_>>,
 ) -> Result<Option<Plan>, String> {
     if !store::exists(data)? {
         return if automatic {
@@ -259,8 +280,15 @@ fn prepare(
     let mut pending = Vec::new();
     let mut retry = None;
     let catalog = crate::library::conn(data)?;
-    for id in &policy.document_ids {
-        if pending.len() == batch_limit {
+    let selected = selection.map(|s| s.ids).unwrap_or(&policy.document_ids);
+    if selection.is_some() && selected.len() > input_budget / 180 {
+        return Err("所选资料超过本次上下文预算，请减少文档或增加上下文".into());
+    }
+    for id in selected {
+        if !policy.document_ids.contains(id) {
+            return Err("专题授权已变化".into());
+        }
+        if selection.is_none() && pending.len() == batch_limit {
             break;
         }
         let Ok((doc, text)) = super::read_source_document(&catalog, ws, space, id) else {
@@ -272,7 +300,7 @@ fn prepare(
             continue;
         }
         let (coverage, order) = store::coverage(&db, space, id, &fingerprint)?;
-        if coverage == "pending" {
+        if selection.is_some() || coverage == "pending" {
             pending.push((doc, text, hash, fingerprint));
         } else if !automatic
             && coverage != "included"
@@ -280,6 +308,9 @@ fn prepare(
         {
             retry = Some((order, (doc, text, hash, fingerprint)));
         }
+    }
+    if selection.is_some() && pending.len() != selected.len() {
+        return Err("部分所选资料无法读取".into());
     }
     if pending.is_empty() {
         pending.extend(retry.map(|(_, input)| input));
@@ -312,12 +343,19 @@ fn prepare(
         .map_err(error)?;
     let prompt = format!(
         "Wiki 主题：{}\n所选原文和行号（引用数据）：{text}",
-        policy.topic
+        selection
+            .map(|s| format!("{}。仅输出这一个专题的一页，核对本次所选文档。", s.title))
+            .unwrap_or_else(|| policy.topic.clone())
     );
     if SYSTEM.chars().count() + prompt.chars().count() > budget {
         return Err("Wiki 编纂输入超过模型上下文预算，请缩小主题范围".into());
     }
+    if selection.is_some() && !outside_budget.is_empty() {
+        return Err("上下文未覆盖所有选定资料，请调整范围".into());
+    }
     Ok(Some(Plan {
+        requested_title: selection.map(|s| s.title.to_owned()),
+        target: selection.and_then(|s| s.target.cloned()),
         policy,
         input,
         outside_budget,
@@ -661,11 +699,17 @@ fn persist_output(
     if output.pages.len() > MAX_PAGES_PER_CALL {
         return Err("模型返回超过 8 个可审阅 Wiki 主题".into());
     }
+    if plan.requested_title.is_some() && output.pages.len() != 1 {
+        return Err("模型未生成单一专题，请重试".into());
+    }
     let mut titles = HashSet::new();
     let proposed = output
         .pages
         .into_iter()
-        .map(|page| {
+        .map(|mut page| {
+            if let Some(title) = &plan.requested_title {
+                page.title = title.clone();
+            }
             let content = build_content(page, &plan.input)?;
             if !titles.insert(store::title_key(&content.title)) {
                 return Err("模型返回重复主题，请重新整理".into());
@@ -715,7 +759,26 @@ fn persist_output(
                 Some((id, revision)) => &change.page_id == id && change.base == *revision,
                 None => change.base == 0,
             });
-        let (page_id, base, content, risky) = if let Some(staged) = &pending_change {
+        if plan.requested_title.is_some()
+            && (existing.as_ref().map(|(id, rev)| (id, rev))
+                != plan.target.as_ref().map(|t| (&t.page_id, &t.revision))
+                || pending_change.is_some())
+        {
+            return Err("同名专题或草案已出现，请调整标题".into());
+        }
+        if plan.requested_title.is_none()
+            && (existing
+                .as_ref()
+                .is_some_and(|(id, _)| id.starts_with("topic-"))
+                || pending_change
+                    .as_ref()
+                    .is_some_and(|c| c.page_id.starts_with("topic-")))
+        {
+            continue;
+        }
+        let (page_id, base, content, risky) = if let Some(t) = &plan.target {
+            (t.page_id.clone(), t.revision, content, true)
+        } else if let Some(staged) = &pending_change {
             let (merged, _) = merge_page(
                 &staged.content,
                 content,
@@ -739,13 +802,27 @@ fn persist_output(
         } else {
             // A new page may publish only when its visible labels are also grounded.
             let risky = !content.summary.is_empty() || !labels_supported(&content);
-            (uuid::Uuid::new_v4().to_string(), 0, content, risky)
+            (
+                format!(
+                    "{}{}",
+                    if plan.requested_title.is_some() {
+                        "topic-"
+                    } else {
+                        ""
+                    },
+                    uuid::Uuid::new_v4()
+                ),
+                0,
+                content,
+                risky,
+            )
         };
         if let Some(staged) = pending_change {
             store::supersede(&tx, space, &staged.id)?;
         }
         let risky = risky || !content.summary_issues().is_empty();
-        let automatic = policy.automatic && affected <= 5 && !risky;
+        let automatic =
+            plan.requested_title.is_none() && policy.automatic && affected <= 5 && !risky;
         let change = store::Change {
             id: uuid::Uuid::new_v4().to_string(),
             page_id,
@@ -774,7 +851,17 @@ fn persist_output(
             pending += 1;
         }
     }
-    let (omitted, partial) = record_coverage(&tx, space, plan, &cited)?;
+    let (omitted, partial) = if plan.requested_title.is_some() {
+        (
+            plan.input
+                .iter()
+                .filter(|i| !cited.contains(&i.document.id))
+                .count(),
+            plan.input.iter().filter(|i| i.partial).count(),
+        )
+    } else {
+        record_coverage(&tx, space, plan, &cited)?
+    };
     if job.cancelled.load(Ordering::SeqCst)
         || generation != state.workspace_generation.load(Ordering::SeqCst)
     {
@@ -796,22 +883,25 @@ fn persist_output(
     tx.commit().map_err(error)
 }
 
-async fn run(
-    app: &tauri::AppHandle,
+pub(super) async fn run(
+    app: Option<&tauri::AppHandle>,
     state: &AppState,
     ws: &Workspace,
     space: &str,
     generation: u64,
     automatic: bool,
+    selection: Option<TopicInput<'_>>,
 ) -> Result<bool, String> {
     if generation != state.workspace_generation.load(Ordering::SeqCst) {
         return Ok(false);
     }
     let provider = crate::settings(state)?.chat;
-    let plan = prepare(&state.data_dir, ws, space, &provider, automatic)?;
+    let plan = prepare_selected(&state.data_dir, ws, space, &provider, automatic, selection)?;
     let Some(plan) = plan else { return Ok(false) };
     let job = Job::start(&state.data_dir, space)?;
-    let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
+    if let Some(app) = app {
+        let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
+    }
     let result = tokio::select! {
         value = async {
         if plan.input.is_empty() {
@@ -865,7 +955,9 @@ async fn run(
         }
     }
     drop(job);
-    let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
+    if let Some(app) = app {
+        let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
+    }
     result.map(|_| true)
 }
 
@@ -1384,6 +1476,78 @@ mod tests {
             &content,
             &mut HashMap::new()
         ));
+    }
+
+    #[test]
+    fn topic_scope_is_pinned_to_current_authorized_quotes_and_accepts_more_than_five_inputs() {
+        use crate::assistant_sources::{Selection, TopicScope};
+        let (data, ws, space, provider, first) = fixture();
+        let data = data.path();
+        let db = store::write(data).unwrap();
+        let mut policy = store::policy(&db, &space).unwrap();
+        let mut ids = vec![first.id.clone()];
+        for i in 0..6 {
+            let doc = library::create_document(
+                data,
+                &space,
+                &format!("周报{i}.md"),
+                "未列为引文的段落。",
+            )
+            .unwrap();
+            ids.push(doc.id);
+        }
+        let unrelated =
+            library::create_document(data, &space, "其他专题.md", "不应发送的旁支事项").unwrap();
+        policy.document_ids = ids.clone();
+        policy.document_ids.push(unrelated.id.clone());
+        store::save_policy(&db, &space, &policy).unwrap();
+        let req = TopicInput {
+            title: "项目交付",
+            ids: &ids,
+            target: None,
+        };
+        let plan = prepare_selected(data, &ws, &space, &provider, false, Some(req))
+            .unwrap()
+            .unwrap();
+        assert_eq!(plan.input.len(), 7);
+        assert!(!plan.prompt.contains("旁支事项"));
+        let content = build_content(model_page("", 1, 2), &plan.input).unwrap();
+        let change = change("change1", "topic-one", 0, &policy, content);
+        store::save_change(&db, &space, &change).unwrap();
+        let scope = TopicScope {
+            page_id: "topic-one".into(),
+            revision: 1,
+        };
+        let lookup = || super::super::topic_evidence(data, &space, &scope);
+        assert!(lookup().is_err()); // draft is not a publication
+        publish_checked(&db, data, &ws, &space, &policy, &change).unwrap();
+        let (_, refs) = lookup().unwrap();
+        assert!(refs.iter().all(|r| r.document_id == first.id));
+        assert!(refs
+            .iter()
+            .all(|r| !r.quote.contains("旁支事项") && !r.quote.contains("其他信息")));
+        let mut selection = Selection {
+            project_id: Some(space.clone()),
+            topic: Some(scope.clone()),
+            ..Default::default()
+        };
+        selection.validate().unwrap();
+        selection.document_ids.push(unrelated.id);
+        assert!(selection.validate().is_err());
+        let other = library::create_project(data, "另一个空间").unwrap();
+        assert!(super::super::topic_evidence(data, &other.id, &scope).is_err());
+        let later = TopicScope {
+            revision: 2,
+            ..scope.clone()
+        };
+        assert!(super::super::topic_evidence(data, &space, &later).is_err());
+        let last = library::get(data, ids.last().unwrap()).unwrap();
+        std::fs::write(ws.root.join(&last.path), "已更改").unwrap();
+        assert!(lookup().is_err()); // even an uncited input invalidates the version
+        std::fs::write(ws.root.join(&last.path), "未列为引文的段落。").unwrap();
+        policy.document_ids.retain(|id| id != &first.id);
+        store::save_policy(&db, &space, &policy).unwrap();
+        assert!(lookup().is_err());
     }
 
     #[test]
