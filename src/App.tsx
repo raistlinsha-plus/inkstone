@@ -356,6 +356,38 @@ export default function App() {
   const [wikiOpen, setWikiOpen] = useState(false);
   const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[]}>();
   const [pendingTopic,setPendingTopic]=useState<{projectId:string;topic:{pageId:string;revision:number}}>();
+  const [spaceChangeDecision, setSpaceChangeDecision] = useState<((proceed: boolean) => void) | null>(null);
+  const decidingSpaceChange = useRef(false);
+  async function mayInterruptTopic() {
+    const projectId = workspaceRef.current?.managedProjectId;
+    if (!projectId) return true;
+    if (decidingSpaceChange.current) return false;
+    decidingSpaceChange.current = true;
+    try {
+      const runId = await invoke<string | null>("wiki_active_run", { projectId });
+      if (!runId) return true;
+      const proceed = await new Promise<boolean>(resolve => {
+        setSpaceChangeDecision(() => (answer: boolean) => {
+          setSpaceChangeDecision(null);
+          resolve(answer);
+        });
+      });
+      if (!proceed || workspaceRef.current?.managedProjectId !== projectId) return false;
+      const active = await invoke<string | null>("wiki_active_run", { projectId });
+      if (!active) return true;
+      if (active !== runId) {
+        notify(t("整理任务已变化，请重新切换空间。", "The active task changed. Review it before switching spaces."));
+        return false;
+      }
+      await invoke("wiki_cancel", { projectId, runId });
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    } finally {
+      decidingSpaceChange.current = false;
+    }
+  }
   function openTopics(ids?:string[]) {
     const projectId=workspace?.managedProjectId;
     if(!projectId || navigationBlocked())return;
@@ -1207,6 +1239,7 @@ export default function App() {
         title: msg("选择你的笔记文件夹"),
       });
       if (!root || typeof root !== "string") return;
+      if (!(await mayInterruptTopic()) || request !== openSequence.current) return;
       epoch = ++workspaceEpoch.current;
       cancelSearch();
       ++calendarLoadSequence.current;
@@ -1251,6 +1284,7 @@ export default function App() {
       previousEpoch = workspaceEpoch.current;
     if (
       (!committedReopen && !(await mayLeave())) ||
+      (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic())) ||
       request !== openSequence.current ||
       previousEpoch !== workspaceEpoch.current ||
       (!committedReopen && navigationBlocked())
@@ -3261,11 +3295,11 @@ export default function App() {
   const localOnlyTurn = draftContext.webAccess === "local-only";
   const turnControls = (
     <>
-      {generalAsk && <OfficeWorkbench library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+      {generalAsk && <OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
         taskOpen={!!chatTask} onTasks={setChatTask} />}
-      {generalAsk && <ImageGenerationTool documents={libraryView.documents}
+      {generalAsk && <ImageGenerationTool conversationId={assistant.conversation?.id} documents={libraryView.documents}
         topicScope={draftContext.sources?.topic && draftContext.sources.projectId
           ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
         quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
@@ -3568,6 +3602,14 @@ export default function App() {
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
+      {spaceChangeDecision && <ModalDialog label={t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")} onClose={() => spaceChangeDecision(false)}>
+        <h2>{t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")}</h2>
+        <p>{t("留在当前空间可以继续使用文档，整理完成后再查看待审稿。", "You can continue using documents in this space while the topic is being prepared.")}</p>
+        <div className="modal-actions">
+          <button type="button" className="button" data-autofocus onClick={() => spaceChangeDecision(false)}>{t("留在当前空间", "Stay in this space")}</button>
+          <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
+        </div>
+      </ModalDialog>}
       {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
