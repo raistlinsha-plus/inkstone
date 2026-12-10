@@ -30,6 +30,8 @@ type Query = Scope & {
   requestId: string;
 };
 export interface Commands {
+  wiki_active_run: Command<{ projectId: string }, string | null>;
+  wiki_cancel: Command<{ projectId: string; runId: string }, void>;
   office_link_result: Command<{ jobId: string; kind: "tasks" | "cover"; documentId: string }, unknown>;
   bootstrap: Command<
     undefined,

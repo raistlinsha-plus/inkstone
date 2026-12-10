@@ -364,7 +364,7 @@ export default function App() {
     if (decidingSpaceChange.current) return false;
     decidingSpaceChange.current = true;
     try {
-      const runId = await invoke<string | null>("wiki_active_run", { projectId });
+      const runId = await invoke("wiki_active_run", { projectId });
       if (!runId) return true;
       const proceed = await new Promise<boolean>(resolve => {
         setSpaceChangeDecision(() => (answer: boolean) => {
@@ -373,7 +373,7 @@ export default function App() {
         });
       });
       if (!proceed || workspaceRef.current?.managedProjectId !== projectId) return false;
-      const active = await invoke<string | null>("wiki_active_run", { projectId });
+      const active = await invoke("wiki_active_run", { projectId });
       if (!active) return true;
       if (active !== runId) {
         notify(t("整理任务已变化，请重新切换空间。", "The active task changed. Review it before switching spaces."));
