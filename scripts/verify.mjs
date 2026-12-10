@@ -4,7 +4,7 @@ import { createWriteStream } from "node:fs";
 import { readFile, mkdir, writeFile, rename, rm } from "node:fs/promises";
 import { dirname, join, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
-import { homedir } from "node:os";
+import { rustTool } from "./rust-tools.mjs";
 import { existsSync } from "node:fs";
 import { affected, digest, reuseDecision, ids } from "./verification/plan.mjs";
 import { failureSummary } from "./verification/diagnostics.mjs";
@@ -115,7 +115,7 @@ const stages = [
   },
   {
     id: "rust",
-    command: join(homedir(), ".cargo/bin/cargo"),
+    command: rustTool("cargo"),
     args: ["test", "--locked", "--workspace", "--lib", "--bins", "--tests", "--features", "inkstone-cli/isolated-fixture"],
     cwd: join(root, "src-tauri"),
     inputs: [
@@ -203,7 +203,7 @@ const runtime = {
   platform: process.platform,
   arch: process.arch,
   npm: spawnSync("npm", ["--version"], { encoding: "utf8" }).stdout?.trim(),
-  rust: spawnSync(join(homedir(), ".cargo/bin/rustc"), ["-vV"], {
+  rust: spawnSync(rustTool("rustc"), ["-vV"], {
     encoding: "utf8",
   }).stdout?.trim(),
   environmentHash: createHash("sha256")

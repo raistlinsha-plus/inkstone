@@ -1,14 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { join } from "node:path";
-import { homedir } from "node:os";
+import { rustTool } from "./rust-tools.mjs";
 const expected = JSON.parse(
   await readFile(new URL("../toolchain.json", import.meta.url), "utf8"),
 );
 const npm = process.env.npm_execpath
   ? spawnSync(process.execPath, [process.env.npm_execpath, "--version"], { encoding: "utf8" })
   : spawnSync("npm", ["--version"], { encoding: "utf8", shell: process.platform === "win32" });
-const rust = spawnSync(join(homedir(), ".cargo/bin/rustc"), ["--version"], {
+const rust = spawnSync(rustTool("rustc"), ["--version"], {
   encoding: "utf8",
 });
 const actual = {
