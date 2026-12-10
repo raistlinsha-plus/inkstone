@@ -101,6 +101,9 @@ export function ImageGenerationTool({
         aria-label={t("生成图片", "Create image")}
       >
         <ImagePlus size={16} />
+        <span className="composer-tool-label">
+          {t("生成图片", "Create image")}
+        </span>
       </button>
       {open && <ImageGeneration {...props} onClose={() => setOpen(false)} />}
     </>

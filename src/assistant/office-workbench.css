@@ -27,7 +27,7 @@
   overflow: auto;
   padding: 4px;
 }
-.office-body label:not(.office-check) {
+.office-body label:not(.office-source-picker label) {
   display: grid;
   gap: 5px;
 }
@@ -41,15 +41,12 @@
 .office-body textarea {
   resize: vertical;
 }
-.office-body fieldset {
-  max-height: 180px;
-  overflow: auto;
-}
-.office-check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 0;
+.office-source-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--field-radius);
 }
 .office-body pre {
   white-space: pre-wrap;
@@ -72,4 +69,22 @@
   text-align: start;
   margin: 5px 0;
   overflow-wrap: anywhere;
+}
+
+.office-draft-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.office-draft-actions button {
+  margin-inline-start: auto;
+}
+.office-body .office-prepare-submit {
+  min-height: var(--field-height);
+}
+@media (max-height: 700px) {
+  .office-body .office-source-picker .wiki-document-list {
+    max-height: 7.5rem;
+  }
 }

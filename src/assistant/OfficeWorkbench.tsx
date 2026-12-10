@@ -17,6 +17,7 @@ import {
   storePreparation,
   type Preparation,
 } from "./officePreparationDraft";
+import WikiDocumentPicker from "../knowledge/WikiDocumentPicker";
 import "./office-workbench.css";
 
 type Topic = { pageId: string; revision: number };
@@ -86,6 +87,7 @@ export default function OfficeWorkbench({
   const projects = library.projects.filter((p) => !p.archived);
   const [project, setProject] = useState("");
   const [ids, setIds] = useState<string[]>([]);
+  const [documentQuery, setDocumentQuery] = useState("");
   const [pages, setPages] = useState<Page[]>([]);
   const [topic, setTopic] = useState<Page | null>(null);
   const [brief, setBrief] = useState("");
@@ -238,6 +240,7 @@ export default function OfficeWorkbench({
     }
   }
   function openPreparation(space: string, origin: string) {
+    setDocumentQuery("");
     setProject(space);
     setError("");
     setPrevious(null);
@@ -447,6 +450,9 @@ export default function OfficeWorkbench({
         onClick={start}
       >
         <BriefcaseBusiness size={16} />
+        <span className="composer-tool-label">
+          {t("办公任务", "Office tasks")}
+        </span>
       </button>
       {open &&
         !cover &&
@@ -535,7 +541,7 @@ export default function OfficeWorkbench({
               {!job && !previous && (
                 <>
                   {hasDraft && (
-                    <div>
+                    <div className="office-draft-actions">
                       {restored && (
                         <span role="status">
                           {t("已恢复草稿", "Draft restored")}
@@ -637,36 +643,31 @@ export default function OfficeWorkbench({
                       </select>
                     </label>
                   )}
+                  {currentTopic && (
+                    <p>
+                      {t(
+                        "材料预览将列出此版本最多 5 条已核对引文，每条最多 3000 字。",
+                        "The preview will list up to five verified excerpts from this revision, each up to 3,000 characters.",
+                      )}
+                    </p>
+                  )}
                   {!topic && (
-                    <fieldset disabled={working}>
+                    <fieldset
+                      disabled={working}
+                      className="office-source-picker"
+                    >
                       <legend>
                         {t("选择 1–5 篇资料", "Select 1–5 reports")}
                       </legend>
-                      {docs.length === 0 && (
-                        <p>
-                          {t(
-                            "此空间没有可选的 Markdown 笔记。",
-                            "This space has no available Markdown notes.",
-                          )}
-                        </p>
-                      )}
-                      {docs.map((d) => (
-                        <label className="office-check" key={d.id}>
-                          <input
-                            type="checkbox"
-                            checked={ids.includes(d.id)}
-                            disabled={!ids.includes(d.id) && ids.length >= 5}
-                            onChange={(e) =>
-                              updatePreparation({
-                                ids: e.target.checked
-                                  ? [...ids, d.id]
-                                  : ids.filter((id) => id !== d.id),
-                              })
-                            }
-                          />
-                          {d.title}
-                        </label>
-                      ))}
+                      <WikiDocumentPicker
+                        mode="office"
+                        documents={docs}
+                        selectedIds={ids}
+                        filter={documentQuery}
+                        onFilter={setDocumentQuery}
+                        onChange={(value) => updatePreparation({ ids: value })}
+                        busy={working}
+                      />
                     </fieldset>
                   )}
                   {(!validProject || unavailable.length > 0) && (
@@ -709,6 +710,7 @@ export default function OfficeWorkbench({
                       minutes < 1 ||
                       minutes > 180
                     }
+                    className="button primary office-prepare-submit"
                     onClick={prepare}
                   >
                     {t("准备并核对资料", "Prepare and review sources")}
