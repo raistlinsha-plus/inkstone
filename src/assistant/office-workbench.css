@@ -1,4 +1,8 @@
-.office-workbench {
+.office-workbench.modal {
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+  box-shadow: 0 20px 65px var(--ui-shadow);
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 56px);
   display: flex;
@@ -14,11 +18,12 @@
 .office-workbench header h2,
 .office-workbench section h3 {
   margin: 0;
+  color: var(--ui-text);
 }
 .office-workbench header p,
 .office-body p {
   margin: 0.35rem 0;
-  color: var(--muted);
+  color: var(--ui-muted);
 }
 .office-body {
   display: grid;
@@ -58,7 +63,7 @@
   margin: 7px 0 0 12px;
 }
 .office-body section {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--ui-line);
   padding-top: 12px;
 }
 .office-body button {
@@ -82,6 +87,18 @@
 }
 .office-body .office-prepare-submit {
   min-height: var(--field-height);
+}
+.office-body .office-prepare-submit.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+}
+.office-body .office-prepare-submit.primary:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+  border-color: var(--ui-action-hover);
+}
+.office-body [role="alert"] {
+  color: var(--ui-danger);
 }
 @media (max-height: 700px) {
   .office-body .office-source-picker .wiki-document-list {
