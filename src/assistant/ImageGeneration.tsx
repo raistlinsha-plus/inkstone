@@ -7,6 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { confirm } from "@tauri-apps/plugin-dialog";
+import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Check,
@@ -20,6 +21,8 @@ import { systemMessage, translate as t } from "../i18n";
 import type { LibraryDocument, LibraryProject } from "../library";
 import { layout } from "../library/Organization";
 import ModalDialog from "../ModalDialog";
+import InsertSavedImage from "./InsertSavedImage";
+import ImageEditReference, { type Reference } from "./ImageEditReference";
 import "./image-generation.css";
 
 type Config = { baseUrl: string; model: string; useChatKey: boolean };
@@ -39,7 +42,31 @@ export interface ImageQuitGuard {
   confirmExit: () => Promise<boolean>;
   cancelGeneration: () => Promise<void>;
 }
+interface Origin {
+  requestId: string;
+  model: string;
+  mode: "generate" | "edit";
+  referenceName?: string;
+  referenceDocument?: string;
+  referenceHash?: string;
+  parentRequest?: string;
+  taskKey?: string;
+  topicScope?: { projectId: string; pageId: string; revision: number };
+}
+interface Version {
+  url: string;
+  prompt: string;
+  before: Reference | null;
+  origin: Origin;
+  receipt?: Receipt;
+}
 interface Props {
+  documents?: LibraryDocument[];
+  initialReference?: LibraryDocument;
+  taskKey?: string;
+  topicScope?: { projectId: string; pageId: string; revision: number };
+  onAttempt?: (mode: "generate" | "edit", requestId: string) => void;
+  onSaved?: (receipt: Receipt, requestId: string) => void;
   quitGuard?: RefObject<ImageQuitGuard | null>;
   projects: LibraryProject[];
   projectId?: string;
@@ -75,6 +102,12 @@ export default function ImageGeneration({
   projectId,
   initialFolder = "",
   initialPrompt = "",
+  documents = [],
+  initialReference,
+  taskKey,
+  topicScope,
+  onAttempt,
+  onSaved,
   onRefresh,
   onOpen,
   onClose,
@@ -88,7 +121,18 @@ export default function ImageGeneration({
   const [destinations, setDestinations] = useState<string[] | null>(null);
   const [folderError, setFolderError] = useState("");
   const [folderAttempt, setFolderAttempt] = useState(0);
-  const [decision, setDecision] = useState<"close" | "replace" | null>(null);
+  const openAfterDiscard = useRef<LibraryDocument | null>(null);
+  const [decision, setDecision] = useState<
+    "close" | "replace" | "send-edit" | "send-text" | null
+  >(null);
+  const [mode, setMode] = useState<"generate" | "edit">(
+    initialReference ? "edit" : "generate",
+  );
+  const [reference, setReference] = useState<Reference | null>(null);
+  const [loadingReference, setLoadingReference] = useState(false);
+  const [versions, setVersions] = useState<Version[]>([]);
+  const [versionId, setVersionId] = useState("");
+  const version = versions.find((v) => v.origin.requestId === versionId);
   const [service, setService] = useState<Settings | null>(null);
   const [config, setConfig] = useState<Config>({
     baseUrl: "",
@@ -155,7 +199,9 @@ export default function ImageGeneration({
       if (quitGuard.current === guard) quitGuard.current = null;
     };
   }, [quitGuard]);
-  const destinationName = projects.find((p) => p.id === project)?.title ?? "";
+  const destinationName =
+    projects.find((p) => p.id === (receipt?.document.projectId ?? project))
+      ?.title ?? "";
   const describeError = (err: unknown) =>
     systemMessage(String(err instanceof Error ? err.message : err));
 
@@ -205,6 +251,7 @@ export default function ImageGeneration({
       active.current ||
       saving.current ||
       !service ||
+      (mode === "edit" && (!reference || loadingReference)) ||
       !prompt.trim() ||
       !config.model.trim() ||
       !config.baseUrl.trim()
@@ -212,17 +259,65 @@ export default function ImageGeneration({
       return;
     const requestId = crypto.randomUUID();
     active.current = requestId;
+    let stopListening: (() => void) | undefined;
     setWorking("generate");
     setError("");
     try {
+      const input = mode === "edit" ? reference : null;
+      let inputHash = input?.source?.hash;
+      if (input && !inputHash) {
+        const bytes = Uint8Array.from(
+          atob(input.url.slice(input.url.indexOf(",") + 1)),
+          (c) => c.charCodeAt(0),
+        );
+        inputHash = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+      }
+      if (active.current !== requestId) return;
+      const origin: Origin = {
+        requestId,
+        mode,
+        model: config.model.trim(),
+        referenceName: input?.name.replace(/[\\/]/g, " ").slice(0, 240),
+        referenceDocument: input?.source?.documentId,
+        referenceHash: inputHash,
+        parentRequest: input?.parentRequest,
+        taskKey,
+        topicScope,
+      };
+      if (onAttempt) {
+        stopListening = await listen<string>(
+          "image-request-started",
+          (event) => {
+            if (event.payload === requestId) onAttempt(mode, requestId);
+          },
+        );
+        if (active.current !== requestId) return;
+      }
       const image = await invoke<string>("image_generation_preview", {
         requestId,
         config,
         apiKey: config.useChatKey ? null : key || null,
         prompt: prompt.trim(),
+        ...(topicScope ? { topicScope } : {}),
+        ...(input
+          ? {
+              reference: input.source
+                ? { kind: "managed", ...input.source }
+                : { kind: "pixels", url: input.url },
+            }
+          : {}),
       });
       if (active.current !== requestId) return;
       unsavedPreview.current = true;
+      setVersions((old) => [
+        ...old,
+        { url: image, prompt: prompt.trim(), before: input, origin },
+      ]);
+      setVersionId(requestId);
+      setReceipt(null);
       setPreview(image);
       setPreviewPrompt(prompt.trim());
       setRevising(false);
@@ -242,6 +337,7 @@ export default function ImageGeneration({
     } catch (err) {
       if (active.current === requestId) setError(describeError(err));
     } finally {
+      stopListening?.();
       if (active.current === requestId) {
         active.current = "";
         setWorking("");
@@ -270,9 +366,18 @@ export default function ImageGeneration({
         folder,
         title: title.trim(),
         preview,
+        origin: version?.origin,
       });
-      unsavedPreview.current = false;
+      unsavedPreview.current = versions.some(
+        (v) => v.origin.requestId !== versionId && !v.receipt,
+      );
+      setVersions((old) =>
+        old.map((v) =>
+          v.origin.requestId === versionId ? { ...v, receipt: result } : v,
+        ),
+      );
       setReceipt(result);
+      onSaved?.(result, versionId);
       window.dispatchEvent(new Event("inkstone-folders"));
       await onRefresh();
     } catch (err) {
@@ -292,17 +397,59 @@ export default function ImageGeneration({
   }, [working, showingPreview, receipt]);
 
   const close = () => {
+    openAfterDiscard.current = null;
     if (saving.current) return;
-    if (preview && !receipt) setDecision("close");
+    if (unsavedPreview.current) setDecision("close");
     else onClose();
   };
+  function viewVersion(v: Version) {
+    setVersionId(v.origin.requestId);
+    setPreview(v.url);
+    setPreviewPrompt(v.prompt);
+    setReceipt(v.receipt ?? null);
+    setTitle(
+      v.receipt?.document.title.replace(/\.md$/i, "") ??
+        Array.from(v.prompt).slice(0, 24).join(""),
+    );
+    setRevising(false);
+    setError("");
+  }
+  function editThisVersion() {
+    if (!version) return;
+    setMode("edit");
+    setReference({
+      url: version.url,
+      name: title || t("当前版本", "Current version"),
+      parentRequest: versionId,
+    });
+    setPrompt("");
+    setRevising(true);
+    setError("");
+  }
+  async function cancelEdit() {
+    const requestId = active.current;
+    if (!requestId) return;
+    active.current = "";
+    setWorking("");
+    setError(
+      t(
+        "本次请求已停止，服务可能已处理。",
+        "Request stopped. The provider may have processed it.",
+      ),
+    );
+    await invoke("image_generation_cancel", { requestId }).catch(() => {});
+  }
   const path = [destinationName, receipt ? receipt.actualFolder : folder]
     .filter(Boolean)
     .join(" / ");
   const decisionTitle =
     decision === "close"
       ? t("放弃未保存的预览？", "Discard unsaved preview?")
-      : t("重新生成图片？", "Generate a replacement?");
+      : decision === "send-text"
+        ? t("发送专题配图提示？", "Send this topic prompt?")
+        : decision === "send-edit"
+          ? t("发送这张参考图？", "Send this reference image?")
+          : t("重新生成图片？", "Generate a replacement?");
   return createPortal(
     <ModalDialog
       label={t("生成图片", "Create image")}
@@ -327,8 +474,44 @@ export default function ImageGeneration({
       </header>
       {!showingPreview ? (
         <>
+          <div className="image-gen-mode">
+            <button
+              type="button"
+              aria-pressed={mode === "generate"}
+              disabled={!!working}
+              onClick={() => {
+                setMode("generate");
+                setLoadingReference(false);
+              }}
+            >
+              {t("文字生图", "From text")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "edit"}
+              disabled={!!working}
+              onClick={() => setMode("edit")}
+            >
+              {t("参考图改图", "Edit an image")}
+            </button>
+          </div>
+          {mode === "edit" && (
+            <ImageEditReference
+              documents={documents.filter(
+                (d) => !projectId || d.projectId === projectId,
+              )}
+              initial={version ? undefined : initialReference}
+              reference={reference}
+              disabled={!!working}
+              onChange={setReference}
+              onLoading={setLoadingReference}
+              onError={setError}
+            />
+          )}
           <label>
-            {t("图片描述", "Image prompt")}
+            {mode === "edit"
+              ? t("修改要求", "Edit instructions")
+              : t("图片描述", "Image prompt")}
             <textarea
               ref={promptField}
               data-autofocus
@@ -448,9 +631,41 @@ export default function ImageGeneration({
         </>
       ) : (
         <>
-          <figure className="image-gen-preview">
-            <img src={preview} alt={previewPrompt} />
-          </figure>
+          {versions.length > 1 && (
+            <label>
+              {t("结果版本", "Result version")}
+              <select
+                disabled={!!working}
+                value={versionId}
+                onChange={(e) => {
+                  const v = versions.find(
+                    (v) => v.origin.requestId === e.target.value,
+                  );
+                  if (v) viewVersion(v);
+                }}
+              >
+                {versions.map((v, i) => (
+                  <option key={v.origin.requestId} value={v.origin.requestId}>
+                    {i + 1} · {v.prompt}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className={version?.before ? "image-gen-compare" : ""}>
+            {version?.before && (
+              <figure className="image-gen-preview">
+                <img src={version.before.url} alt={version.before.name} />
+                <figcaption>{t("参考图", "Reference")}</figcaption>
+              </figure>
+            )}
+            <figure className="image-gen-preview">
+              <img src={preview} alt={previewPrompt} />
+              {version?.before && (
+                <figcaption>{t("修改结果", "Edited image")}</figcaption>
+              )}
+            </figure>
+          </div>
           {receipt ? (
             <p role="status" className="image-gen-location">
               <Check size={15} />
@@ -530,8 +745,14 @@ export default function ImageGeneration({
         </p>
       )}
       <footer>
-        {receipt ? (
+        {showingPreview && (
+          <button type="button" disabled={!!working} onClick={editThisVersion}>
+            {t("基于这版继续改", "Edit this version")}
+          </button>
+        )}
+        {receipt && showingPreview ? (
           <>
+            <InsertSavedImage photo={receipt.document} documents={documents} />
             <button type="button" onClick={close}>
               {t("完成", "Done")}
             </button>
@@ -540,7 +761,12 @@ export default function ImageGeneration({
               className="primary"
               ref={openButton}
               onClick={() => {
-                close();
+                if (unsavedPreview.current) {
+                  openAfterDiscard.current = receipt.document;
+                  setDecision("close");
+                  return;
+                }
+                onClose();
                 onOpen(receipt.document);
               }}
             >
@@ -553,7 +779,11 @@ export default function ImageGeneration({
               ref={cancelButton}
               type="button"
               disabled={working === "save"}
-              onClick={close}
+              onClick={
+                working === "generate" && (mode === "edit" || preview)
+                  ? () => void cancelEdit()
+                  : close
+              }
             >
               {t("取消", "Cancel")}
             </button>
@@ -574,6 +804,9 @@ export default function ImageGeneration({
                   type="button"
                   disabled={!!working}
                   onClick={() => {
+                    setMode(version?.before ? "edit" : "generate");
+                    setReference(version?.before ?? null);
+                    setPrompt(previewPrompt);
                     setRevising(true);
                     setError("");
                   }}
@@ -611,10 +844,17 @@ export default function ImageGeneration({
                 type="button"
                 className="primary"
                 onClick={() =>
-                  preview ? setDecision("replace") : void generate()
+                  mode === "edit"
+                    ? setDecision("send-edit")
+                    : topicScope
+                      ? setDecision("send-text")
+                      : preview
+                        ? setDecision("replace")
+                        : void generate()
                 }
                 disabled={
                   !service ||
+                  (mode === "edit" && (!reference || loadingReference)) ||
                   !!working ||
                   !config.baseUrl.trim() ||
                   !config.model.trim() ||
@@ -625,7 +865,9 @@ export default function ImageGeneration({
                 {working && <LoaderCircle size={15} />}{" "}
                 {working
                   ? t("正在生成…", "Generating…")
-                  : t("生成预览", "Generate preview")}
+                  : mode === "edit"
+                    ? t("核对参考图与服务", "Review edit request")
+                    : t("生成预览", "Generate preview")}
               </button>
             )}
           </>
@@ -641,16 +883,31 @@ export default function ImageGeneration({
             <header className="image-gen-header">
               <h2>{decisionTitle}</h2>
             </header>
+            {decision === "send-edit" && reference && (
+              <figure className="image-gen-preview">
+                <img src={reference.url} alt={reference.name} />
+                <figcaption>{reference.name}</figcaption>
+              </figure>
+            )}
             <p>
-              {decision === "close"
-                ? t(
-                    "关闭后将丢失这张图片。你也可以返回预览并保存到空间。",
-                    "Closing will discard this image. Return to the preview to save it to a space.",
-                  )
-                : t(
-                    "将再次请求生图服务。新图片生成成功后会替换当前预览。",
-                    "The image service will be called again. The new image will replace this preview when ready.",
-                  )}
+              {decision === "send-edit" || decision === "send-text" ? (
+                <>
+                  {prompt.trim()}
+                  <br />
+                  {config.model} · {config.baseUrl.replace(/\/+$/, "")}/images/
+                  {decision === "send-edit" ? "edits" : "generations"}
+                </>
+              ) : decision === "close" ? (
+                t(
+                  "关闭后将丢失这张图片。你也可以返回预览并保存到空间。",
+                  "Closing will discard this image. Return to the preview to save it to a space.",
+                )
+              ) : (
+                t(
+                  "将再次请求生图服务。新图片生成成功后会替换当前预览。",
+                  "The image service will be called again. The new image will replace this preview when ready.",
+                )
+              )}
             </p>
             <footer>
               <button
@@ -664,13 +921,20 @@ export default function ImageGeneration({
                 type="button"
                 onClick={() => {
                   setDecision(null);
-                  if (decision === "close") onClose();
-                  else void generate();
+                  if (decision === "close") {
+                    onClose();
+                    if (openAfterDiscard.current)
+                      onOpen(openAfterDiscard.current);
+                  } else void generate();
                 }}
               >
                 {decision === "close"
                   ? t("放弃预览", "Discard preview")
-                  : t("重新生成", "Generate again")}
+                  : decision === "send-edit"
+                    ? t("确认发送并改图", "Send and edit")
+                    : decision === "send-text"
+                      ? t("确认发送并生成", "Send and generate")
+                      : t("重新生成", "Generate again")}
               </button>
             </footer>
           </ModalDialog>,

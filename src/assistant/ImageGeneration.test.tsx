@@ -11,6 +11,10 @@ import ImageGeneration from "./ImageGeneration";
 import { invoke } from "@tauri-apps/api/core";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  open: vi.fn(),
+  confirm: vi.fn(),
+}));
 const config = {
   model: "gpt-image-test",
   useChatKey: false,
@@ -77,6 +81,7 @@ it("shows a preview before saving and opens the saved resource", async () => {
     projectId: "inbox",
     folder: "Design",
     title: "海报",
+    origin: expect.objectContaining({ mode: "generate", model: config.model }),
     preview: "data:image/png;base64,AA",
   });
   fireEvent.click(open);
@@ -219,4 +224,153 @@ it("displays the actual space root when an existing image is found there", async
   const status = await screen.findByRole("status");
   expect(status.textContent).toContain("我的文档");
   expect(status.textContent).not.toContain("Design");
+});
+
+it("reviews the actual managed image, instruction, endpoint and model before one edit", async () => {
+  const doc = {
+    id: "board",
+    title: "Board.png.md",
+    path: "Board.png.md",
+    projectId: "inbox",
+    status: "ready",
+  };
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation(async (op, ...args) => {
+    if (op === "assistant_image_preview")
+      return { hash: "verified-hash", url: "data:image/jpeg;base64,cmVm" };
+    return original(op, ...args);
+  });
+  render(
+    <ImageGeneration
+      projects={[{ id: "inbox", title: "我的文档" }]}
+      projectId="inbox"
+      documents={[doc as never]}
+      initialReference={doc as never}
+      onClose={() => {}}
+      onOpen={() => {}}
+      onRefresh={async () => {}}
+    />,
+  );
+  await screen.findByAltText("Board.png");
+  fireEvent.change(screen.getByLabelText("修改要求"), {
+    target: { value: "只改成靛蓝色" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "核对参考图与服务" }));
+  const review = screen.getByRole("dialog", { name: "发送这张参考图？" });
+  expect(review.textContent).toContain(config.baseUrl + "/images/edits");
+  expect(review.textContent).toContain(config.model);
+  expect(review.textContent).toContain("只改成靛蓝色");
+  expect(review.querySelector("img")?.src).toBe("data:image/jpeg;base64,cmVm");
+  const send = screen.getByRole("button", { name: "确认发送并改图" });
+  fireEvent.click(send);
+  fireEvent.click(send);
+  await screen.findByText("修改结果");
+  expect(invoke).toHaveBeenCalledWith(
+    "image_generation_preview",
+    expect.objectContaining({
+      reference: {
+        kind: "managed",
+        projectId: "inbox",
+        documentId: "board",
+        hash: "verified-hash",
+      },
+      prompt: "只改成靛蓝色",
+    }),
+  );
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "image_generation_preview"),
+  ).toHaveLength(1);
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "image_generation_save"),
+  ).toHaveLength(0);
+});
+
+it("can edit the previous result and reopen both versions, without regenerating them", async () => {
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  const first = "data:image/png;base64,AQ==",
+    second = "data:image/png;base64,Ag==";
+  let attempts = 0;
+  vi.mocked(invoke).mockImplementation(async (op, ...args) => {
+    if (op === "image_generation_preview")
+      return ++attempts === 1 ? first : second;
+    return original(op, ...args);
+  });
+  Object.defineProperty(crypto, "subtle", {
+    configurable: true,
+    value: (await import("node:crypto")).webcrypto.subtle,
+  });
+  setup();
+  await makePreview();
+  fireEvent.click(screen.getByRole("button", { name: "基于这版继续改" }));
+  fireEvent.change(screen.getByLabelText("修改要求"), {
+    target: { value: "violet" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "核对参考图与服务" }));
+  fireEvent.click(screen.getByRole("button", { name: "确认发送并改图" }));
+  await screen.findByText("修改结果");
+  expect(invoke).toHaveBeenCalledWith(
+    "image_generation_preview",
+    expect.objectContaining({
+      reference: { kind: "pixels", url: first },
+      prompt: "violet",
+    }),
+  );
+  const selector = screen.getByLabelText("结果版本") as HTMLSelectElement;
+  fireEvent.change(selector, { target: { value: selector.options[0].value } });
+  expect(screen.getByAltText("Lamp").getAttribute("src")).toBe(first);
+  fireEvent.change(selector, { target: { value: selector.options[1].value } });
+  expect(screen.getByAltText("violet").getAttribute("src")).toBe(second);
+  expect(attempts).toBe(2);
+});
+
+it("uses the chosen local preview without sending its path and preserves the draft on rejection", async () => {
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  const dialog = await import("@tauri-apps/plugin-dialog");
+  const picker = vi
+    .mocked(dialog.open)
+    .mockResolvedValue("/private/fixture/my-board.png");
+  const pixels = "data:image/jpeg;base64,AQID";
+  Object.defineProperty(crypto, "subtle", {
+    configurable: true,
+    value: (await import("node:crypto")).webcrypto.subtle,
+  });
+  vi.mocked(invoke).mockImplementation(async (op, ...args) => {
+    if (op === "media_preview") return pixels;
+    if (op === "image_generation_preview")
+      throw Error("This model does not support edits");
+    return original(op, ...args);
+  });
+  try {
+    setup();
+    await screen.findByText("gpt-image-test");
+    fireEvent.click(screen.getByRole("button", { name: "参考图改图" }));
+    fireEvent.click(screen.getByRole("button", { name: "选择本地图片" }));
+    await screen.findByAltText("my-board.png");
+    fireEvent.change(screen.getByLabelText("修改要求"), {
+      target: { value: "换颜色" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "核对参考图与服务" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认发送并改图" }));
+    await screen.findByRole("alert");
+    expect(screen.getByAltText("my-board.png").getAttribute("src")).toBe(
+      pixels,
+    );
+    expect(
+      (screen.getByLabelText("修改要求") as HTMLTextAreaElement).value,
+    ).toBe("换颜色");
+    const calls = vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "image_generation_preview");
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toMatchObject({
+      reference: { kind: "pixels", url: pixels },
+    });
+    expect(JSON.stringify(calls[0][1])).not.toContain("/private/");
+  } finally {
+    picker.mockRestore();
+  }
 });

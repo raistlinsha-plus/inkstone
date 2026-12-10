@@ -141,3 +141,30 @@
     outline: 2px solid Highlight;
   }
 }
+
+.image-gen-mode,
+.image-gen-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.image-gen-mode [aria-pressed="true"] {
+  background: var(--ui-selected);
+  font-weight: 650;
+}
+.image-gen-reference,
+.image-gen-compare {
+  display: grid;
+  gap: 12px;
+}
+.image-gen-compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.image-generation figcaption {
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+.image-generation footer {
+  flex-wrap: wrap;
+}

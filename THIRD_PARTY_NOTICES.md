@@ -609,6 +609,7 @@ Some unmodified transitive dependencies use MPL-2.0. They retain that license; s
 | [cargo: markup5ever](https://crates.io/crates/markup5ever/0.39.0) | 0.39.0 | MIT OR Apache-2.0 |
 | [cargo: memchr](https://crates.io/crates/memchr/2.8.3) | 2.8.3 | Unlicense OR MIT |
 | [cargo: mime](https://crates.io/crates/mime/0.3.17) | 0.3.17 | MIT OR Apache-2.0 |
+| [cargo: mime_guess](https://crates.io/crates/mime_guess/2.0.5) | 2.0.5 | MIT |
 | [cargo: miniz_oxide](https://crates.io/crates/miniz_oxide/0.8.9) | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | [cargo: miniz_oxide](https://crates.io/crates/miniz_oxide/0.9.1) | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | [cargo: mio](https://crates.io/crates/mio/1.2.4) | 1.2.4 | MIT |

@@ -2,6 +2,7 @@
 //! memory until the user selects a destination and asks to save it.
 use crate::{files, library, local_credentials, media, models::Provider, providers, AppState};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -11,7 +12,7 @@ use std::{
         Arc, Mutex,
     },
 };
-use tauri::State;
+use tauri::{Emitter, State};
 
 const SETTINGS: &str = "image-generation.json";
 const MAX_RESPONSE: usize = 32 * 1024 * 1024;
@@ -86,20 +87,117 @@ fn format_of(bytes: &[u8]) -> Result<(&'static str, &'static str), String> {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum EditReference {
+    Managed {
+        project_id: String,
+        document_id: String,
+        hash: String,
+    },
+    Pixels {
+        url: String,
+    },
+}
+
+fn decode_pixels(url: &str) -> Result<(Vec<u8>, &'static str, &'static str), String> {
+    let (header, encoded) = url.split_once(',').ok_or("图片数据无效")?;
+    if encoded.len() > MAX_RESPONSE {
+        return Err("图片数据过大".into());
+    }
+    let bytes = STANDARD.decode(encoded).map_err(|_| "图片编码无效")?;
+    let (ext, mime) = format_of(&bytes)?;
+    if header != format!("data:{mime};base64") {
+        return Err("图片格式不一致".into());
+    }
+    Ok((bytes, ext, mime))
+}
+
+fn reference_pixels(data: &Path, reference: EditReference) -> Result<String, String> {
+    match reference {
+        EditReference::Pixels { url } => Ok(url),
+        EditReference::Managed {
+            project_id,
+            document_id,
+            hash,
+        } => {
+            let current = crate::assistant_images::preview(data, &project_id, &document_id)?;
+            if hash.is_empty() || current.hash != hash {
+                return Err("参考图已变化，请重新选择并确认".into());
+            }
+            Ok(current.url)
+        }
+    }
+}
+
 async fn generate(
     client: &reqwest::Client,
     provider: &Provider,
     key: Option<&str>,
     prompt: &str,
+    reference: Option<&str>,
     cancel: &AtomicBool,
+    started: impl FnOnce(),
 ) -> Result<String, String> {
-    let mut body = serde_json::json!({"model":provider.model,"prompt":prompt,"n":1});
-    // GPT Image always returns inline base64. DALL-E uses an explicit format.
-    if !provider.model.starts_with("gpt-image") {
-        body["response_format"] = serde_json::json!("b64_json");
-    }
-    let res =
-        providers::request(client, provider, key, "images/generations", body, cancel, 1).await?;
+    let res = if let Some(url) = reference {
+        providers::validate(provider)?;
+        #[cfg(feature = "desktop-e2e")]
+        crate::desktop_test::endpoint(&provider.base_url)?;
+        let (bytes, ext, mime) = decode_pixels(url)?;
+        let part = reqwest::multipart::Part::bytes(bytes)
+            .file_name(format!("reference.{ext}"))
+            .mime_str(mime)
+            .map_err(|_| "图片类型无效")?;
+        let mut form = reqwest::multipart::Form::new()
+            .text("model", provider.model.clone())
+            .text("prompt", prompt.to_owned())
+            .text("n", "1")
+            .part("image", part);
+        if !provider.model.starts_with("gpt-image") {
+            form = form.text("response_format", "b64_json");
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err("操作已取消".into());
+        }
+        let mut req = client
+            .post(format!(
+                "{}/images/edits",
+                provider.base_url.trim_end_matches('/')
+            ))
+            .multipart(form);
+        if let Some(key) = key.filter(|s| !s.is_empty()) {
+            req = req.bearer_auth(key);
+        }
+        started();
+        let response = tokio::select! {
+            r = req.send() => r.map_err(|_| "无法连接图片编辑服务，请核对服务状态后再决定是否重试")?,
+            _ = providers::wait_cancel(cancel) => return Err("操作已取消".into()),
+        };
+        if !response.status().is_success() {
+            return Err(match response.status().as_u16() {
+                400 | 404 | 405 | 415 | 422 | 501 => {
+                    "服务未接受图片编辑请求，请核对模型及 images/edits 支持情况".into()
+                }
+                _ => providers::status_message(response.status()),
+            });
+        }
+        response
+    } else {
+        let mut body = serde_json::json!({"model":provider.model,"prompt":prompt,"n":1});
+        if !provider.model.starts_with("gpt-image") {
+            body["response_format"] = serde_json::json!("b64_json");
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err("操作已取消".into());
+        }
+        started();
+        providers::request(client, provider, key, "images/generations", body, cancel, 1).await?
+    };
     let value = providers::bounded_json(res, MAX_RESPONSE, cancel).await?;
     let b64 = value["data"][0]["b64_json"]
         .as_str()
@@ -109,14 +207,39 @@ async fn generate(
     Ok(format!("data:{mime};base64,{b64}"))
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ImageTopic {
+    project_id: String,
+    page_id: String,
+    revision: i64,
+}
+
+impl ImageTopic {
+    fn validate(&self, data: &Path) -> Result<(), String> {
+        crate::wiki::topic_evidence(
+            data,
+            &self.project_id,
+            &crate::assistant_sources::TopicScope {
+                page_id: self.page_id.clone(),
+                revision: self.revision,
+            },
+        )
+        .map(|_| ())
+    }
+}
+
 #[tauri::command]
 pub async fn image_generation_preview(
+    window: tauri::WebviewWindow,
     state: State<'_, AppState>,
     active: State<'_, ActiveGeneration>,
     request_id: String,
     mut config: GenerationConfig,
     api_key: Option<String>,
     prompt: String,
+    reference: Option<EditReference>,
+    topic_scope: Option<ImageTopic>,
 ) -> Result<String, String> {
     let id = uuid::Uuid::parse_str(&request_id).map_err(|_| "请求标识无效")?;
     let prompt = prompt.trim();
@@ -151,6 +274,9 @@ pub async fn image_generation_preview(
         *slot = Some((id, Arc::clone(&cancel)));
     }
     let result = async {
+        let pixels = reference
+            .map(|r| reference_pixels(&state.data_dir, r))
+            .transpose()?;
         let key = {
             let _mutation = crate::maintenance::mutation(&state.data_dir)?;
             if !config.use_chat_key {
@@ -176,7 +302,25 @@ pub async fn image_generation_preview(
                 &p.base_url,
             )?
         };
-        generate(&state.client, &p, key.as_deref(), prompt, &cancel).await
+        if let Some(topic) = &topic_scope {
+            topic.validate(&state.data_dir)?;
+        }
+        let preview = generate(
+            &state.client,
+            &p,
+            key.as_deref(),
+            prompt,
+            pixels.as_deref(),
+            &cancel,
+            || {
+                let _ = window.emit("image-request-started", &request_id);
+            },
+        )
+        .await?;
+        if let Some(topic) = &topic_scope {
+            topic.validate(&state.data_dir)?;
+        }
+        Ok(preview)
     }
     .await;
     let mut slot = active.0.lock().map_err(|_| "请求状态不可用")?;
@@ -202,15 +346,7 @@ fn save_preview(
     {
         return Err("请输入有效的图片名称".into());
     }
-    let (prefix, b64) = preview.split_once(',').ok_or("图片数据无效")?;
-    if b64.len() > MAX_RESPONSE {
-        return Err("图片数据过大".into());
-    }
-    let bytes = STANDARD.decode(b64).map_err(|_| "图片编码无效")?;
-    let (ext, mime) = format_of(&bytes)?;
-    if prefix != format!("data:{mime};base64") {
-        return Err("图片格式不一致".into());
-    }
+    let (bytes, ext, _) = decode_pixels(preview)?;
     library::project_root(data, project)?;
     crate::organization::check_destination(&library::conn(data)?, project, folder)?;
     let mut builder = tempfile::Builder::new();
@@ -232,6 +368,187 @@ fn save_preview(
     )
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ImageOrigin {
+    request_id: uuid::Uuid,
+    model: String,
+    mode: String,
+    reference_name: Option<String>,
+    reference_document: Option<String>,
+    reference_hash: Option<String>,
+    parent_request: Option<uuid::Uuid>,
+    task_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    topic_scope: Option<ImageTopic>,
+}
+
+fn origin_db(data: &Path) -> Result<rusqlite::Connection, String> {
+    let db = library::conn(data)?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS image_origins(request TEXT PRIMARY KEY, document TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE, hash TEXT NOT NULL, metadata TEXT NOT NULL); CREATE INDEX IF NOT EXISTS image_origin_document ON image_origins(document);").map_err(|e| e.to_string())?;
+    Ok(db)
+}
+
+fn saved_image_matches(data: &Path, doc: &library::Document, hash: &str) -> bool {
+    library::project_root(data, &doc.project_id)
+        .and_then(|root| files::resolve(&root, &doc.path, false))
+        .and_then(|path| media::stored_asset(&path, false))
+        .and_then(|original| media::image_fingerprint(&original))
+        .is_ok_and(|actual| actual.strip_prefix("image:") == Some(hash))
+}
+
+fn save_result(
+    data: &Path,
+    project: &str,
+    folder: &str,
+    title: &str,
+    preview: &str,
+    origin: Option<ImageOrigin>,
+) -> Result<media::ImageImportResult, String> {
+    let Some(origin) = origin else {
+        return save_preview(data, project, folder, title, preview);
+    };
+    // A worker can retry a save while the original window is completing it.
+    static SAVES: Mutex<()> = Mutex::new(());
+    let _lock = SAVES.lock().map_err(|_| "图片保存状态不可用")?;
+    let safe_name = |s: &str| s.chars().count() <= 256 && !s.chars().any(char::is_control);
+    if !matches!(origin.mode.as_str(), "generate" | "edit")
+        || !safe_name(&origin.model)
+        || origin
+            .reference_name
+            .as_deref()
+            .is_some_and(|s| !safe_name(s) || s.contains(['/', '\\']))
+        || origin
+            .reference_document
+            .as_deref()
+            .is_some_and(|s| uuid::Uuid::parse_str(s).is_err())
+        || origin.task_key.as_deref().is_some_and(|s| !safe_name(s))
+        || origin
+            .reference_hash
+            .as_deref()
+            .is_some_and(|s| s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Err("图片操作记录无效".into());
+    }
+    let metadata = serde_json::to_string(&origin).map_err(|e| e.to_string())?;
+    let db = origin_db(data)?;
+    let id = origin.request_id.to_string();
+    let digest = files::hash(decode_pixels(preview)?.0);
+    let prior: Option<(String, String, String)> = db
+        .query_row(
+            "SELECT document,hash,metadata FROM image_origins WHERE request=?",
+            [&id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if let Some((doc_id, hash, previous)) = prior {
+        let doc = library::get(data, &doc_id)?;
+        if hash != digest
+            || previous != metadata
+            || doc.project_id != project
+            || doc.status != "ready"
+            || !saved_image_matches(data, &doc, &digest)
+        {
+            return Err("已保存操作与本次图片或空间不符".into());
+        }
+        let location = crate::organization::document_folder(&db, project, &doc_id);
+        return Ok(media::ImageImportResult::existing(doc, location));
+    }
+    if let Some(topic) = &origin.topic_scope {
+        topic.validate(data)?;
+    }
+    let result = save_preview(data, project, folder, title, preview)?;
+    let n = db.execute("INSERT INTO image_origins(request,document,hash,metadata) VALUES(?,?,?,?) ON CONFLICT(request) DO UPDATE SET request=excluded.request WHERE document=excluded.document AND hash=excluded.hash AND metadata=excluded.metadata", params![id,result.document.id,digest,metadata]).map_err(|e|e.to_string())?;
+    if n == 0 {
+        return Err("图片操作记录已变化".into());
+    }
+    Ok(result)
+}
+
+fn has_origins(db: &rusqlite::Connection) -> Result<bool, String> {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='image_origins')",
+        [],
+        |row| row.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+pub(crate) fn task_results(data: &Path, job_id: &str) -> Result<Vec<String>, String> {
+    let db = library::conn(data)?;
+    if !has_origins(&db)? {
+        return Ok(Vec::new());
+    }
+    let sql="SELECT DISTINCT o.document, o.hash FROM image_origins o JOIN documents d ON d.id=o.document WHERE d.status='ready' AND json_extract(o.metadata,'$.taskKey')=? ORDER BY o.document";
+    let mut query = db.prepare(sql).map_err(|e| e.to_string())?;
+    let rows = query
+        .query_map([job_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    let mut results = Vec::new();
+    for row in rows {
+        let (id, hash) = row.map_err(|e| e.to_string())?;
+        let doc = library::get_with_connection(&db, &id)?;
+        if saved_image_matches(data, &doc, &hash) {
+            results.push(id);
+        }
+    }
+    Ok(results)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OriginView {
+    mode: String,
+    model: String,
+    reference_name: Option<String>,
+    request_id: uuid::Uuid,
+}
+
+#[tauri::command]
+pub fn image_generation_history(
+    state: State<'_, AppState>,
+    project_id: String,
+    document_id: String,
+) -> Result<Vec<OriginView>, String> {
+    let doc = library::get(&state.data_dir, &document_id)?;
+    if doc.project_id != project_id || doc.status != "ready" {
+        return Err("图片不在当前空间中".into());
+    }
+    let db = library::conn(&state.data_dir)?;
+    if !has_origins(&db)? {
+        return Ok(Vec::new());
+    }
+    let mut stmt = db
+        .prepare("SELECT metadata FROM image_origins WHERE document=? ORDER BY rowid DESC LIMIT 24")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([document_id], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut entries = Vec::new();
+    for r in rows {
+        let mut origin: ImageOrigin =
+            serde_json::from_str(&r.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        if let Some(id) = &origin.reference_document {
+            if !library::get_with_connection(&db, id)
+                .is_ok_and(|doc| doc.project_id == project_id && doc.status == "ready")
+            {
+                origin.reference_name = None;
+                origin.reference_document = None;
+            }
+        }
+        entries.push(OriginView {
+            mode: origin.mode,
+            model: origin.model,
+            reference_name: origin.reference_name,
+            request_id: origin.request_id,
+        });
+    }
+    Ok(entries)
+}
+
 #[tauri::command]
 pub async fn image_generation_save(
     state: State<'_, AppState>,
@@ -239,11 +556,12 @@ pub async fn image_generation_save(
     folder: String,
     title: String,
     preview: String,
+    origin: Option<ImageOrigin>,
 ) -> Result<media::ImageImportResult, String> {
     let data = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _mutation = crate::maintenance::mutation(&data)?;
-        save_preview(&data, &project_id, &folder, &title, &preview)
+        save_result(&data, &project_id, &folder, &title, &preview, origin)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -253,6 +571,163 @@ pub async fn image_generation_save(
 mod tests {
     use super::*;
     use std::io::{Read, Write};
+
+    #[tokio::test]
+    async fn edit_posts_confirmed_reference_bytes_and_keeps_both_assets_and_receipts() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = include_bytes!("../native/fixtures/edit-geometric.png");
+        let source_url = format!("data:image/png;base64,{}", STANDARD.encode(original));
+        let source = save_preview(dir.path(), "inbox", "", "Source", &source_url).unwrap();
+        let checked =
+            crate::assistant_images::preview(dir.path(), "inbox", &source.document.id).unwrap();
+        let selected = |hash: String| EditReference::Managed {
+            project_id: "inbox".into(),
+            document_id: source.document.id.clone(),
+            hash,
+        };
+        assert!(reference_pixels(dir.path(), selected("outdated".into())).is_err());
+        let confirmed = reference_pixels(dir.path(), selected(checked.hash.clone())).unwrap();
+        let sent_bytes = decode_pixels(&confirmed).unwrap().0;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let reply = include_bytes!("../native/fixtures/media-board.png");
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(std::time::Duration::from_secs(10)))
+                .unwrap();
+            let mut buf_reader = std::io::BufReader::new(&socket);
+            let mut line = String::new();
+            use std::io::BufRead;
+            let mut length = 0;
+            let mut boundary = String::new();
+            buf_reader.read_line(&mut line).unwrap();
+            assert!(line.starts_with("POST /v1/images/edits "));
+            loop {
+                line.clear();
+                buf_reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(v) = line.to_lowercase().strip_prefix("content-length:") {
+                    length = v.trim().parse().unwrap();
+                }
+                if line
+                    .to_lowercase()
+                    .starts_with("content-type: multipart/form-data;")
+                {
+                    boundary = line.split("boundary=").nth(1).unwrap().trim().to_string();
+                }
+            }
+            assert!(!boundary.is_empty() && length > sent_bytes.len());
+            let mut body = vec![0; length];
+            buf_reader.read_exact(&mut body).unwrap();
+            let image_head =
+                b"name=\"image\"; filename=\"reference.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n";
+            let start = body
+                .windows(image_head.len())
+                .position(|w| w == image_head)
+                .unwrap()
+                + image_head.len();
+            assert_eq!(
+                &body[start..start + sent_bytes.len()],
+                sent_bytes.as_slice()
+            );
+            assert!(body[start + sent_bytes.len()..]
+                .starts_with(format!("\r\n--{boundary}").as_bytes()));
+            for (key, val) in [
+                ("model", "gpt-image-test"),
+                ("prompt", "Change teal to violet."),
+                ("n", "1"),
+            ] {
+                let value = format!("name=\"{key}\"\r\n\r\n{val}\r\n");
+                assert!(body.windows(value.len()).any(|w| w == value.as_bytes()));
+            }
+            let response =
+                serde_json::json!({"data":[{"b64_json":STANDARD.encode(reply)}]}).to_string();
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                response.len(),
+                response
+            )
+            .unwrap();
+        });
+        let provider = Provider {
+            enabled: true,
+            model: "gpt-image-test".into(),
+            base_url,
+            ..Default::default()
+        };
+        let output = generate(
+            &reqwest::Client::new(),
+            &provider,
+            None,
+            "Change teal to violet.",
+            Some(&confirmed),
+            &AtomicBool::new(false),
+            || {},
+        )
+        .await
+        .unwrap();
+        server.join().unwrap();
+        let op = uuid::Uuid::new_v4();
+        let metadata = |request_id| ImageOrigin {
+            request_id,
+            model: provider.model.clone(),
+            mode: "edit".into(),
+            reference_document: Some(source.document.id.clone()),
+            reference_name: Some("Source".into()),
+            reference_hash: Some(checked.hash.clone()),
+            parent_request: None,
+            task_key: Some("synthetic-job".into()),
+            topic_scope: None,
+        };
+        let saved = save_result(
+            dir.path(),
+            "inbox",
+            "",
+            "Variant",
+            &output,
+            Some(metadata(op)),
+        )
+        .unwrap();
+        assert_ne!(source.document.id, saved.document.id);
+        for action in [op, uuid::Uuid::new_v4()] {
+            let duplicate = save_result(
+                dir.path(),
+                "inbox",
+                "",
+                "Variant",
+                &output,
+                Some(metadata(action)),
+            )
+            .unwrap();
+            assert!(duplicate.existing);
+            assert_eq!(duplicate.document.id, saved.document.id);
+        }
+        let db = origin_db(dir.path()).unwrap();
+        let count: i64 = db
+            .query_row(
+                "SELECT count(*) FROM image_origins WHERE document=?",
+                [&saved.document.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(
+            task_results(dir.path(), "synthetic-job").unwrap(),
+            vec![saved.document.id.clone()]
+        );
+        let root = library::project_root(dir.path(), "inbox").unwrap();
+        for (doc, expected) in [
+            (&source.document, original.as_slice()),
+            (&saved.document, reply.as_slice()),
+        ] {
+            let file = media::stored_asset(&root.join(&doc.path), false).unwrap();
+            assert_eq!(fs::read(file).unwrap(), expected);
+        }
+    }
 
     #[tokio::test]
     async fn preview_from_provider_only_commits_to_catalog_on_save() {
@@ -313,7 +788,9 @@ mod tests {
             &provider,
             Some("fixture-key"),
             "A paper lantern",
+            None,
             &AtomicBool::new(false),
+            || {},
         )
         .await
         .unwrap();
@@ -356,3 +833,6 @@ mod tests {
         assert_eq!(again.document.id, result.document.id);
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod live_eval;
