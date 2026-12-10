@@ -26,6 +26,13 @@ impl WebAccess {
     }
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TopicScope {
+    pub page_id: String,
+    pub revision: i64,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Selection {
@@ -34,11 +41,20 @@ pub struct Selection {
     pub attachments: Vec<String>,
     #[serde(skip_serializing_if="Option::is_none")]
     pub image: Option<crate::assistant_images::ImageSelection>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topic: Option<TopicScope>,
 }
 
 impl Selection {
     pub fn validate(&self) -> Result<(), String> {
         let valid = |id: &str| uuid::Uuid::parse_str(id).is_ok();
+        if let Some(topic) = &self.topic {
+            if self.project_id.is_none() || !self.document_ids.is_empty() || !self.attachments.is_empty()
+                || self.image.is_some() || topic.revision < 1 || topic.page_id.is_empty()
+                || topic.page_id.len() > 128 || topic.page_id.chars().any(char::is_control) {
+                return Err("请选择一个已发布专题，或移除专题后更换资料范围".into());
+            }
+        }
         if self.image.as_ref().is_some_and(|image| !self.document_ids.contains(&image.document_id))
             || self.document_ids.len() > 5
             || self.attachments.len() > 5

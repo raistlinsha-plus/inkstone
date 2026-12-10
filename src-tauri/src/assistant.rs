@@ -897,15 +897,18 @@ pub fn begin_with_sources(
         params![candidate_id, turn_id],
     )
     .map_err(err)?;
+    let next_draft = if let Some(selection)=sources.as_ref().filter(|s|s.topic.is_some()) {
+        serde_json::to_string(&DraftContext {sources:Some(selection.clone()), web_access:WebAccess::LocalOnly, ..Default::default()}).map_err(err)?
+    } else { "{}".into() };
     tx.execute(
         "UPDATE conversations SET active_leaf_id=?1,draft=CASE WHEN ?2 THEN draft ELSE '' END,
-         draft_context=CASE WHEN ?2 THEN draft_context ELSE '{}' END,
+         draft_context=CASE WHEN ?2 THEN draft_context ELSE ?5 END,
          title=CASE WHEN title='新会话' THEN ?3 ELSE title END WHERE id=?4",
         params![
             turn_id,
             regenerate.is_some(),
             question.chars().take(32).collect::<String>(),
-            id
+            id, next_draft
         ],
     )
     .map_err(err)?;

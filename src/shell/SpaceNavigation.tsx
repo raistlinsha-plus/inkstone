@@ -1,6 +1,5 @@
 import { msg, translate as t } from "../i18n";
 import {
-  BookOpen,
   CalendarDays,
   ListChecks,
   Database,
@@ -16,13 +15,11 @@ export default function SpaceNavigation({
   tasksOpen,
   generalOpen,
   homeOpen,
-  wikiOpen,
   searchOpen,
   canIndex,
   indexDirty,
   onHome,
   onGeneralAsk,
-  onWiki,
   onCalendar,
   onTasks,
   onSearch,
@@ -36,13 +33,11 @@ export default function SpaceNavigation({
   tasksOpen: boolean;
   generalOpen: boolean;
   homeOpen?: boolean;
-  wikiOpen?: boolean;
   searchOpen?: boolean;
   canIndex: boolean;
   indexDirty: boolean;
   onHome: () => void;
   onGeneralAsk?: () => void;
-  onWiki?: () => void;
   onCalendar: () => void;
   onTasks: () => void;
   onSearch: () => void;
@@ -88,17 +83,6 @@ export default function SpaceNavigation({
           onClick={onGeneralAsk}
         >
           <Sparkles size={17} />
-        </button>
-      )}
-      {onWiki && (
-        <button
-          aria-label={msg("知识 Wiki")}
-          className={wikiOpen ? "active" : ""}
-          aria-current={wikiOpen ? "page" : undefined}
-          disabled={disabled}
-          onClick={onWiki}
-        >
-          <BookOpen size={17} />
         </button>
       )}
       {onCompanion && (

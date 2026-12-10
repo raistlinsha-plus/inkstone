@@ -103,6 +103,7 @@ export interface ChatImage {
 }
 export interface VisionConsent { previewHash: string; documentId: string; model: string; baseUrl: string }
 export interface AssistantSourcePlan {
+  topic?: { pageId: string; revision: number };
   image?: ChatImage;
   projectId?: string | null;
   documentIds?: string[];

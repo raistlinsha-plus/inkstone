@@ -100,6 +100,7 @@ test("an existing selected note and an image share one turn and only selected lo
     image: { documentId: "photo", mode: "ocr" },
   });
   expect(invoke.mock.calls).toEqual([
+    ["wiki_topics", { projectId: "work" }],
     ["assistant_image_preview", { projectId: "work", documentId: "photo" }],
   ]);
 });

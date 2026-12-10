@@ -6,6 +6,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { BookOpen, ExternalLink, RefreshCw, X } from "lucide-react";
 import type { LibraryDocument, LibraryView } from "../library";
 import type { SearchResult } from "../types";
+import TopicCreator from "./TopicCreator";
+import type { ComponentProps } from "react";
 import ModalDialog from "../ModalDialog";
 import Markdown from "../preview/Markdown";
 import WikiDocumentPicker from "./WikiDocumentPicker";
@@ -33,6 +35,7 @@ interface RemovalImpact {
   token: string;
 }
 interface WikiSummary {
+  sourceIds?: string[];
   id: string;
   title: string;
   summary: string;
@@ -140,9 +143,14 @@ function reviewPriority(item: WikiChange) {
   return item.summaryIssues?.length ? 1 : 0;
 }
 
+function InlineWiki({className,label,children}:ComponentProps<typeof ModalDialog>) {
+  return <section className={`${className} topic-main`} aria-label={label}>{children}</section>;
+}
+
 export default function WikiPanel({
   projectId,
   workspaceRoot,
+  inline=false, initialSources, provider, onAskTopic,
   view,
   onClose,
   onImport,
@@ -151,12 +159,19 @@ export default function WikiPanel({
 }: {
   projectId: string;
   workspaceRoot: string;
+  inline?: boolean;
+  initialSources?: string[];
+  provider?: {baseUrl:string;model:string};
+  onAskTopic?: (pageId:string,revision:number)=>void;
   view: LibraryView;
   onClose: () => void;
   onImport: () => void;
   onOpenCurrentDocument?: (doc: LibraryDocument) => void | Promise<void>;
   onOpenSource: (source: SearchResult) => void | Promise<void>;
 }) {
+  const Container=inline?InlineWiki:ModalDialog;
+  const [createTarget,setCreateTarget]=useState<string>();
+  const [creating,setCreating]=useState(!!initialSources);
   const [status, setStatus] = useState<WikiStatus>();
   const [policy, setPolicy] = useState<WikiPolicy>();
   const [removalImpact, setRemovalImpact] = useState<RemovalImpact>();
@@ -581,27 +596,37 @@ export default function WikiPanel({
     void inspect(item.pageId, item);
   }
   return (<>
-    <ModalDialog
-      label={msg("知识 Wiki")}
+    <Container
+      label={inline?translate("知识专题","Knowledge topics"):msg("知识 Wiki")}
       className="wiki-dialog"
       busy={!!busy && !isRunning}
       onClose={requestClose}
     >
       <div className="modal-heading">
         <div>
-          <h2>{msg("知识 Wiki")}</h2>
+          <h2>{inline?translate("知识专题","Knowledge topics"):msg("知识 Wiki")}</h2>
           {spaceTitle && <p className="wiki-space-name">{spaceTitle}</p>}
         </div>
         <button
           className="icon-button"
           type="button"
-          aria-label={msg("关闭知识 Wiki")}
+          aria-label={inline?translate("返回文档","Back to documents"):msg("关闭知识 Wiki")}
           disabled={!!busy && !isRunning}
           onClick={requestClose}
         >
-          <X size={18} />
+          {inline?translate("返回文档","Back to documents"):<X size={18} />}
         </button>
       </div>
+      {inline && !creating && <button className="topic-new" onClick={()=>{setCreateTarget(undefined);setCreating(true);}} disabled={!!busy}>{translate("选择文档创建专题","Create a topic from documents")}</button>}
+      {inline && creating && status && <TopicCreator docs={docs} initial={initialSources??[]} topics={status.pages} initialTarget={createTarget} authorized={status.policy.documentIds} automatic={status.policy.automatic} provider={provider} busy={!!busy}
+        onCancel={()=>setCreating(false)} onSubmit={input=>void run("正在整理",async()=>{
+          const next=await invoke<WikiStatus>("wiki_create_topic",{projectId,...input,expectedRevision:status.policy.revision,recipient:provider?.baseUrl,model:provider?.model});
+          if(!active.current)return;
+          applyStatus(next,true);setCreating(false);setTab("changes");
+          const proposal=next.changes.find(c=>c.title===input.title && c.status==="pending");
+          if(proposal)await inspect(proposal.pageId,proposal);
+        })}/>}
+      <div hidden={inline && creating}>
       <nav className="wiki-toolbar wiki-nav" aria-label={msg("Wiki 页面导航")}>
         <button
           type="button"
@@ -910,6 +935,9 @@ export default function WikiPanel({
             ))}
           </div>
           {!change && page ? (
+            <div className="topic-reading">
+            {onAskTopic && <button className="primary" disabled={page.stale||!page.refs.length||!!busy} onClick={()=>onAskTopic(page.id,page.revision)}>{translate("问这个专题","Ask about this topic")}</button>}
+            {inline && <button onClick={()=>{setCreateTarget(page.id);setCreating(true);}} disabled={!!busy}>{translate("用资料更新专题","Update topic from sources")}</button>}
             <WikiPageView
               page={page}
               onOpenCurrent={openHistoricalDocument}
@@ -917,6 +945,7 @@ export default function WikiPanel({
               onRelated={busy ? undefined : (id) => void inspect(id)}
               onError={setError}
             />
+            </div>
           ) : readingId ? (
             <WikiReaderPlaceholder loading text={msg("从左侧选择一个主题")} />
           ) : (
@@ -1131,7 +1160,9 @@ export default function WikiPanel({
             )}
           </div>
         )}
-    </ModalDialog>
+      </div>
+      {inline && creating && error && <p role="alert">{error}</p>}
+    </Container>
     {exitPrompt && <ModalDialog
       label={translate("保存 Wiki 更改？", "Save Wiki changes?")}
       onClose={() => setExitPrompt(false)}>

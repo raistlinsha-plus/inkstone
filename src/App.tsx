@@ -354,6 +354,23 @@ export default function App() {
   const citationBack = useRef<HTMLButtonElement>(null);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
+  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[]}>();
+  const [pendingTopic,setPendingTopic]=useState<{projectId:string;topic:{pageId:string;revision:number}}>();
+  function openTopics(ids?:string[]) {
+    const projectId=workspace?.managedProjectId;
+    if(!projectId || navigationBlocked())return;
+    setTopicSession({key:Date.now(),projectId,ids});setWikiOpen(true);
+    setPlanningView(null);setCompanionOpen(false);setPanelOpen(false);
+  }
+  async function askTopic(pageId:string,revision:number){
+    const projectId=workspace?.managedProjectId;
+    if(!projectId || navigationBlocked())return;
+    try {
+      await assistant.flushDraft();
+      if(projectId!==workspaceRef.current?.managedProjectId || !(await switchGeneral(true)))return;
+    } catch(error) { fail(error); return; }
+    setPendingTopic({projectId,topic:{pageId,revision}});setWikiOpen(false);setPanel("ask");setPanelOpen(true);
+  }
   const [companionOpen, setCompanionOpen] = useState(false);
   const [companionNavigation, setCompanionNavigation] =
     useState<HTMLElement | null>(null);
@@ -470,7 +487,10 @@ export default function App() {
     if (!submitted || submitted.id !== id || submitted.cleared) return;
     submitted.cleared = true;
     // A new turn consumes its choices. Regeneration uses its historical scope.
-    if (!submitted.retry) restoreDraftContext();
+    if (!submitted.retry) {
+      const sources=draftContextRef.current.sources;
+      restoreDraftContext(sources?.topic?{sources,webAccess:"local-only"}:{});
+    }
     // Clear only the exact submitted value, after the backend has persisted it.
     if (!submitted.retry && questionRef.current === submitted.text) {
       questionRef.current = "";
@@ -1310,6 +1330,7 @@ export default function App() {
     )
       return;
     rememberPosition();
+    setWikiOpen(false);setTopicSession(undefined);
     setCompanionOpen(false);
     ++calendarLoadSequence.current;
     setCalendarBusy(false);
@@ -1489,7 +1510,7 @@ export default function App() {
     onProject: async (id: string, committed = false) => {
       if (await useLibrary(id, undefined, committed)) revealDocumentPane();
     },
-    onOpen: (d: LibraryDocument) => void openLibraryDocument(d),
+    onOpen: (d: LibraryDocument) => void openLibraryDocument(d).then(opened=>{if(opened)setWikiOpen(false);}),
     onNew: (folder?:string) => nameAction("new",folder),
     onImport: showImport,
     onSearch: () => {
@@ -2406,6 +2427,17 @@ export default function App() {
       setOpeningConversation(false);
     }
   }
+  useEffect(()=>{
+    if(!pendingTopic || !generalAsk || assistant.loading)return;
+    setPendingTopic(undefined);
+    if(pendingTopic.projectId!==workspace?.managedProjectId)return;
+    questionRef.current="";setQuestion("");setAsked("");setAnswer("");
+    const context:AssistantDraftContext={sources:pendingTopic,webAccess:"local-only"};
+    assistant.clear();
+    restoreDraftContext(context);
+    assistant.saveDraft(null,"",context);
+    setFocusQuestion(true);
+  },[pendingTopic,generalAsk,assistant.loading,workspace?.managedProjectId]);
   function currentAssistantScope() {
     if (generalAsk) return null;
     return assistant.conversation && !assistantScopeChanged
@@ -2420,7 +2452,7 @@ export default function App() {
     setSkipPreferences(false);
   }, [workspace?.root, assistantScope]);
   useEffect(() => setPreferencesOpen(false), [workspace?.root, generalAsk]);
-  useEffect(() => setWikiOpen(false), [workspace?.root]);
+  useEffect(() => {setWikiOpen(false);setPendingTopic(undefined);setTopicSession(undefined);}, [workspace?.root]);
   async function switchGeneral(next: boolean) {
     if (citationOpenInFlight.current || (next && !enableGeneralAsk))
       return false;
@@ -2456,6 +2488,7 @@ export default function App() {
     openKnowledgePanel("ask", true);
   }
   function openGeneralAsk() {
+    setWikiOpen(false);
     if (citationReturn) {
       setCompanionOpen(false);
       returnToCitation();
@@ -3595,7 +3628,6 @@ export default function App() {
               !calendarOpen &&
               !(panelOpen && panel === "search")
             }
-            wikiOpen={wikiOpen}
             searchOpen={
               !companionOpen && panelOpen && panel === "search" && !wikiOpen
             }
@@ -3610,17 +3642,9 @@ export default function App() {
                 else void showLibraryHome();
               });
             }}
-            onTasks={() => void openPlanning("tasks")}
-            onCalendar={() => void openPlanning("calendar")}
+            onTasks={() => {setWikiOpen(false);void openPlanning("tasks");}}
+            onCalendar={() => {setWikiOpen(false);void openPlanning("calendar");}}
             onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => setFocusQuestion(true) : openGeneralAsk) : undefined}
-            onWiki={
-              workspace?.managedProjectId
-                ? () => {
-                    setCompanionOpen(false);
-                    setWikiOpen(true);
-                  }
-                : undefined
-            }
             companionOpen={companionOpen}
             onCompanion={native ? openCompanion : undefined}
             onSearch={() => openKnowledgePanel("search")}
@@ -3845,7 +3869,40 @@ export default function App() {
               {msg("界面预览模式 · 本地文件和资料索引功能请使用桌面应用。")}
             </div>
           )}
-          {booting || startupError ? (
+      {topicSession && topicSession.projectId===workspace?.managedProjectId && workspace?.managedProjectId && (
+        <div className="topic-host" hidden={!wikiOpen || workbenchOpen || companionOpen || calendarOpen}>
+        <WikiPanel
+          key={topicSession.key}
+          inline initialSources={topicSession.ids}
+          provider={settings?.chat.enabled?settings.chat:undefined}
+          onAskTopic={(pageId,revision)=>{void askTopic(pageId,revision);}}
+          projectId={workspace.managedProjectId}
+          view={libraryView}
+          workspaceRoot={workspace.root}
+          onClose={()=>{setTopicSession(undefined);setWikiOpen(false);void showLibraryHome();}}
+          onImport={() => {
+            setWikiOpen(false);
+            showImport();
+          }}
+          onOpenCurrentDocument={async (doc) => {
+            if (await openLibraryDocument(doc)) {
+              setWikiOpen(false);
+              setPanelOpen(false);
+            }
+          }}
+          onOpenSource={async (source) => {
+            if (!(await leaveGeneralForDocument())) return;
+            if (
+              await openPath(source.path, { ...source, requireVersion: true })
+            ) {
+              setWikiOpen(false);
+              setPanelOpen(false);
+            }
+          }}
+        />
+        </div>
+      )}
+          {wikiOpen && topicSession && !calendarOpen && !workbenchOpen && !companionOpen ? null : booting || startupError ? (
             <StartupState
               error={startupError}
               onRetry={() => setStartupAttempt((n) => n + 1)}
@@ -3921,7 +3978,7 @@ export default function App() {
                   onEnter={(id) => void libraryProps.onProject(id)}
                   onClose={() => { setSpacesPage(false); requestAnimationFrame(() => window.document.querySelector<HTMLButtonElement>(".space-entry button")?.focus()); }}
                 />
-              ) : <LibraryBrowser {...libraryProps} firstUseGuide={firstUseGuide} />
+              ) : <LibraryBrowser {...libraryProps} onTopics={openTopics} firstUseGuide={firstUseGuide} />
             ) : (
               <WelcomePage
                 workspace={workspace}
@@ -3936,6 +3993,7 @@ export default function App() {
           ) : (
             <>
               <div className="editor-toolbar">
+                {topicSession && workspace?.managedProjectId===topicSession.projectId && <button onClick={()=>{setWikiOpen(true);setPanelOpen(false);}}>{t("返回知识专题","Back to topic")}</button>}
                 {citationReturn && (
                   <button
                     ref={citationBack}
@@ -3949,6 +4007,7 @@ export default function App() {
                 )}
                 <div className="document-title">
                   {isPhoto ? <ImageIcon size={16} /> : <FileText size={16} />}
+                  {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}>{t("整理为专题","Create a topic")}</button>}
                   {workspace?.managedProjectId ? <button className="document-project document-location" title={currentFolder ? workspace.name + " / " + currentFolder : workspace.name} onClick={() => void showLibraryHome(currentFolder)}>
                     {currentFolder ? currentFolder.split("/").at(-1) : workspace.name}
                   </button> : <span className="document-project" title={workspace?.name}>{workspace?.name}</span>}
@@ -4869,34 +4928,6 @@ export default function App() {
         </div>
       )}
       {!companionOpen && !inlineCitation && citationContent}
-      {wikiOpen && workspace?.managedProjectId && (
-        <WikiPanel
-          key={workspace.managedProjectId}
-          projectId={workspace.managedProjectId}
-          view={libraryView}
-          workspaceRoot={workspace.root}
-          onClose={() => setWikiOpen(false)}
-          onImport={() => {
-            setWikiOpen(false);
-            showImport();
-          }}
-          onOpenCurrentDocument={async (doc) => {
-            if (await openLibraryDocument(doc)) {
-              setWikiOpen(false);
-              setPanelOpen(false);
-            }
-          }}
-          onOpenSource={async (source) => {
-            if (!(await leaveGeneralForDocument())) return;
-            if (
-              await openPath(source.path, { ...source, requireVersion: true })
-            ) {
-              setWikiOpen(false);
-              setPanelOpen(false);
-            }
-          }}
-        />
-      )}
       {archivedReference && (
         <ModalDialog className="answer-reading-modal" label={t("归档资料预览", "Archived document preview")} onClose={() => setArchivedReference(undefined)}>
           <header className="modal-heading">

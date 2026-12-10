@@ -18,12 +18,12 @@ function compactDraftContext(
 ): AssistantDraftContext {
   const result: AssistantDraftContext = {};
   const {
-    projectId, image,
+    projectId, image, topic,
     documentIds = [],
     attachments = [],
   } = context?.sources ?? {};
   if (projectId || documentIds.length || attachments.length)
-    result.sources = { projectId: projectId ?? null, documentIds, attachments, ...(image ? { image } : {}) };
+    result.sources = { projectId: projectId ?? null, documentIds, attachments, ...(image ? { image } : {}), ...(topic ? { topic } : {}) };
   if (context?.webAccess === "local-only") result.webAccess = "local-only";
   if (context?.branch)
     result.branch = { parentTurnId: context.branch.parentTurnId };

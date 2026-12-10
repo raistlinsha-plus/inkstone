@@ -714,6 +714,13 @@ pub async fn general(
     }
     let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
     use crate::assistant_images::ImageMode;
+    let topic = selection.topic.as_ref().zip(selection.project_id.as_deref());
+    let check_topic = || -> Result<(), String> {
+        if let Some((scope, project)) = topic {
+            crate::wiki::topic_evidence(&state.data_dir, project, scope)?;
+        }
+        Ok(())
+    };
     let image = selection.image.as_ref();
     let vision = image.filter(|i| i.mode == ImageMode::Vision);
     if started.vision_consent.is_some() && vision.is_none() { return Err("图片范围已变化，请重新确认".into()); }
@@ -800,6 +807,17 @@ pub async fn general(
         let mut mode_used = "direct".to_string();
         let mut rank_used = "not-requested".to_string();
         let mut source_pool = Vec::<Vec<Evidence>>::new();
+        if let Some((scope, project)) = topic {
+            let (title, refs) = crate::wiki::topic_evidence(data, project, scope)?;
+            for source in refs {
+                let mut item = local_item("document", &source.document_id, &source.title, Some(project), "",
+                    (source.quote, source.start_line, source.end_line));
+                item.metadata.content_hash = Some(source.hash);
+                items.push(item);
+            }
+            steps.push(format!("知识专题 · {title} · 版本 {} · {} 处已核验引用", scope.revision, items.len()));
+            return Ok((items, steps, unread, notices, "keyword".to_owned(), rank_used, false, ranked, related));
+        }
         for id in &selection.attachments {
             let a = assistant::attachments::read(data, &started.conversation_id, id)?;
             let parts = selected_parts(id, None, &a.title, &a.text);
@@ -999,7 +1017,7 @@ pub async fn general(
     // Check explicit files and attachment ownership before starting the web
     // planner. Whole-space retrieval can still run concurrently afterwards.
     let (local, web) = tokio::try_join!(biased; local_search, async {
-        Ok::<_, String>(if clock.is_some() || resolved_day.is_some() {
+        Ok::<_, String>(if topic.is_some() || clock.is_some() || resolved_day.is_some() {
             // This continuation refers to a previously verified local schedule.
             // A public lookup cannot resolve a missing or stale local referent.
             WebTurn::default()
@@ -1080,7 +1098,7 @@ pub async fn general(
             let prior = assistant::brief::prompt(&started.drafting_requests, None, available);
             prompt = format!("{prior}当前用户请求：{prompt}");
         }
-    } else if selected_scope && (transform || revises_draft(&request_body)) {
+    } else if topic.is_none() && selected_scope && (transform || revises_draft(&request_body)) {
         let prior = assistant::brief::prompt(&started.drafting_requests, started.previous_answer.as_deref(), available / 4);
         if !prior.is_empty() {
             prompt = format!("{prior}当前用户请求：{prompt}\n核对项目事实时只用本轮原文。");
@@ -1324,8 +1342,9 @@ pub async fn general(
     let remaining = config.context_chars.saturating_sub(
         conversation_cost + prompt.chars().count() + context.chars().count() + 120,
     );
-    let (preferences, usage) =
-        assistant::memory::compose(data, assistant::GENERAL_OWNER, None, memory, remaining);
+    let (preferences, usage) = if topic.is_some() { Default::default() } else {
+        assistant::memory::compose(data, assistant::GENERAL_OWNER, None, memory, remaining)
+    };
     prompt.push_str(&preferences);
     let user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
     let partial = if !has_web {
@@ -1338,6 +1357,7 @@ pub async fn general(
     } else {
         None
     };
+    check_topic()?;
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config)? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
@@ -1396,11 +1416,12 @@ pub async fn general(
             &user,
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
             &state.cancel_chat,
-            app.filter(|_| !check_numbers),
+            app.filter(|_| !check_numbers && topic.is_none()),
             request,
         ),
     )
     .await?;
+    check_topic()?;
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config)? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }

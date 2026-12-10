@@ -7,6 +7,8 @@ pub(crate) use compile::live_eval::run_batch_wiki;
 mod eval;
 mod review_compare;
 mod store;
+pub(crate) mod topics;
+pub(crate) use topics::topic_evidence;
 
 use crate::{
     answer_validation::{audit_wiki_summary, SummaryIssue},
@@ -70,13 +72,13 @@ pub(crate) struct PolicyInput {
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Original {
-    document_id: String,
-    title: String,
+    pub(crate) document_id: String,
+    pub(crate) title: String,
     path: String,
-    start_line: usize,
-    end_line: usize,
-    quote: String,
-    hash: String,
+    pub(crate) start_line: usize,
+    pub(crate) end_line: usize,
+    pub(crate) quote: String,
+    pub(crate) hash: String,
 }
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -140,12 +142,13 @@ impl Content {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PageSummary {
+pub(crate) struct PageSummary {
     id: String,
     title: String,
     summary: String,
     revision: i64,
     source_count: usize,
+    source_ids: Vec<String>,
     stale: bool,
 }
 
@@ -349,9 +352,10 @@ fn describe(
     hashes: &mut SourceVersions,
 ) -> PageSummary {
     let stale = !inputs_current(data, ws, space, policy, content, hashes);
+    let manual_title=id.starts_with("topic-");
     PageSummary {
         id,
-        title: if claim_review::unverified_label(&content.title, content) {
+        title: if !manual_title && claim_review::unverified_label(&content.title, content) {
             "待核对主题".into()
         } else {
             content.title.clone()
@@ -362,6 +366,7 @@ fn describe(
             content.summary()
         },
         revision,
+        source_ids: content.inputs.iter().map(|i| i.document_id.clone()).filter(|id|policy.document_ids.contains(id)).collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
         source_count: content
             .originals()
             .filter(|r| !stale || source_current(data, ws, space, policy, r, hashes))
@@ -790,7 +795,7 @@ fn excerpts_only(
         .filter(|input| seen.insert(input.clone()))
         .collect();
     Ok(Content {
-        title: format!("原文摘录 · {source_title} · {}", &page_key[..12]),
+        title: if page_id.starts_with("topic-"){content.title.clone()}else{format!("原文摘录 · {source_title} · {}", &page_key[..12])},
         summary: String::new(),
         aliases: vec![],
         related: vec![],
