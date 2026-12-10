@@ -3331,6 +3331,7 @@ export default function App() {
       >
         <input
           type="checkbox"
+          aria-label={msg("按需搜索网页")}
           checked={!localOnlyTurn}
           disabled={chatBusy || composerLocked}
           onChange={(event) => {
