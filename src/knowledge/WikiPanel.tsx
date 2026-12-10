@@ -143,6 +143,15 @@ function reviewPriority(item: WikiChange) {
   return item.summaryIssues?.length ? 1 : 0;
 }
 
+function readTopicPins(key: string): string[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 function InlineWiki({className,label,children}:ComponentProps<typeof ModalDialog>) {
   return <section className={`${className} topic-main`} aria-label={label}>{children}</section>;
 }
@@ -172,6 +181,26 @@ export default function WikiPanel({
   const Container=inline?InlineWiki:ModalDialog;
   const [createTarget,setCreateTarget]=useState<string>();
   const [creating,setCreating]=useState(!!initialSources);
+  const pinKey = "inkstone:topic-pins:" + projectId;
+  const [pins, setPins] = useState(() => readTopicPins(pinKey));
+  useEffect(() => {
+    setPins(readTopicPins(pinKey));
+    const receive = (event: StorageEvent) => {
+      if (event.key === pinKey || event.key === null) setPins(readTopicPins(pinKey));
+    };
+    window.addEventListener("storage", receive);
+    return () => window.removeEventListener("storage", receive);
+  }, [pinKey]);
+  function togglePin(id: string) {
+    const latest = readTopicPins(pinKey).filter(key => status?.pages.some(p => p.id === key));
+    const next = latest.includes(id) ? latest.filter(key => key !== id) : [...latest, id];
+    try {
+      localStorage.setItem(pinKey, JSON.stringify(next));
+      setPins(next);
+    } catch {
+      setError(translate("此设备无法保存固定偏好。", "This device could not save pinned topics."));
+    }
+  }
   const [status, setStatus] = useState<WikiStatus>();
   const [policy, setPolicy] = useState<WikiPolicy>();
   const [removalImpact, setRemovalImpact] = useState<RemovalImpact>();
@@ -563,11 +592,14 @@ export default function WikiPanel({
   const scopeReady =
     status?.policy.enabled && !!status.policy.documentIds.length;
   const filter = search.trim().toLocaleLowerCase();
-  const pages = (status?.pages ?? []).filter(
+  const matchingPages = (status?.pages ?? []).filter(
     (item) =>
       !filter ||
       `${item.title} ${item.summary}`.toLocaleLowerCase().includes(filter),
   );
+
+  const pinned = new Set(inline ? pins : []);
+  const pages = [...matchingPages.filter(p => pinned.has(p.id)), ...matchingPages.filter(p => !pinned.has(p.id))];
 
   const coverageDetails = tab !== "pages" && !!status?.coverage?.length && (
     <details className="wiki-coverage">
@@ -926,6 +958,7 @@ export default function WikiPanel({
                 onClick={() => void inspect(item.id)}
               >
                 <strong>{item.title}</strong>
+                {pinned.has(item.id) && <small>{translate("已固定","Pinned")}</small>}
                 <small>
                   {msg("版本")} {item.revision} · {item.sourceCount} {msg("处来源")}
                   {item.stale && msg(" · 出处待更新")}
@@ -936,6 +969,9 @@ export default function WikiPanel({
           </div>
           {!change && page ? (
             <div className="topic-reading">
+            {inline && <button type="button" aria-pressed={pinned.has(page.id)} disabled={!!busy} onClick={()=>togglePin(page.id)}>
+              {pinned.has(page.id) ? translate("取消固定","Unpin topic") : translate("固定专题","Pin topic")}
+            </button>}
             {onAskTopic && <button className="primary" disabled={page.stale||!page.refs.length||!!busy} onClick={()=>onAskTopic(page.id,page.revision)}>{translate("问这个专题","Ask about this topic")}</button>}
             {inline && <button onClick={()=>{setCreateTarget(page.id);setCreating(true);}} disabled={!!busy}>{translate("用资料更新专题","Update topic from sources")}</button>}
             <WikiPageView

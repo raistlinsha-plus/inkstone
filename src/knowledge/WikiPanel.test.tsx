@@ -872,3 +872,51 @@ test("inline topics keep selected sources through review, publication and a revi
   fireEvent.click(await region.findByRole("button", { name: "问这个专题" }));
   expect(ask).toHaveBeenCalledWith(page.id, 1);
 });
+
+test("pinned topics sort first and this device remembers them separately for each space", async () => {
+  const space = "pin-test-space";
+  const later = { ...page, id: "second", title: "另一专题" };
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockImplementation(async (command, args) => {
+    if (command === "wiki_status")
+      return {
+        ...status,
+        pages: [page, later],
+        changes: [],
+        currentPendingCount: 0,
+      };
+    if (command === "wiki_read") return args.pageId === later.id ? later : page;
+    throw Error("Unexpected command " + command);
+  });
+  const mount = (projectId: string) =>
+    render(
+      <WikiPanel
+        inline
+        projectId={projectId}
+        view={view}
+        workspaceRoot={root}
+        onClose={vi.fn()}
+        onImport={vi.fn()}
+        onOpenSource={vi.fn()}
+      />,
+    );
+  const listed = () =>
+    Array.from(
+      document.querySelectorAll(".wiki-list button strong"),
+      (item) => item.textContent,
+    );
+  const first = mount(space);
+  fireEvent.click(await screen.findByRole("button", { name: /另一专题/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "固定专题" }));
+  expect(listed()).toEqual([later.title, page.title]);
+  first.unmount();
+  const other = mount(space + "-other");
+  await screen.findByRole("button", { name: /另一专题/ });
+  expect(listed()).toEqual([page.title, later.title]);
+  other.unmount();
+  mount(space);
+  fireEvent.click(await screen.findByRole("button", { name: /另一专题/ }));
+  expect(listed()).toEqual([later.title, page.title]);
+  fireEvent.click(await screen.findByRole("button", { name: "取消固定" }));
+  expect(listed()).toEqual([page.title, later.title]);
+});
