@@ -2,7 +2,7 @@
 
 ## Start with v1.7
 
-Open knowledge topics in Documents to select and review sources. On a direct chat answer, open the additional actions to revise a passage. On a sourced answer, check a claim and read the cited text. Use the office agent in AI chat to draft meeting materials. In the image tool, choose **Edit an image**, check the reference and destination service, and save the new version after preview. Use **Insert into a note** on the saved result to embed a local copy in the chosen space. [Workflow guide](DELIVERY-v1.7.0.en.md)
+Open knowledge topics in Documents to select and review sources. On a direct chat answer, open the additional actions to revise a passage. On a sourced answer, check a claim and read the cited text. Open **AI chat → Office tasks** to draft meeting materials. In the image tool, choose **Edit an image**, check the reference and destination service, and save the new version after preview. Use **Insert into a note** on the saved result to embed a local copy in the chosen space. [Workflow guide](DELIVERY-v1.7.0.en.md)
 
 ## Draft and revise without sources
 
