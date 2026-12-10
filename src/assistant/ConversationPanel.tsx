@@ -1,5 +1,6 @@
 import "./transcript.css";
 import { dismissOnOutside } from "../platform/menu";
+import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
 import ContextReceipt from "./ContextReceipt";
 import { msg, systemMessage, translate, type Message } from "../i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -141,6 +142,8 @@ export function ConversationTimeline({
   onTransfer,
   onCreateTasks,
   onOrganize,
+  revisionProvider,
+  onVerifyClaim,
   onRetry,
   onEdit,
   onSelect,
@@ -169,6 +172,8 @@ export function ConversationTimeline({
     selection: string,
   ) => void;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
+  revisionProvider?: RevisionProvider;
+  onVerifyClaim?: (claim: string) => void;
   onRetry: (turn: Turn) => void;
   onEdit: (turn: Turn) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
@@ -432,6 +437,9 @@ export function ConversationTimeline({
                 ? (selection) => onCreateTasks(turn, candidate, selection)
                 : undefined
             }
+            followup={selection => <AnswerFollowup record={record} provider={revisionProvider} selection={selection}
+              sources={citations} disabled={busy || switching} onSave={text => onTransfer("save", {...record, text})}
+              onInspect={source => onOpen(source, choices)} onVerify={onVerifyClaim} />}
             taskDisabled={busy || switching}
             workbench={workbench}
           >
@@ -643,6 +651,7 @@ function ReplyActions({
   onInsert,
   onRetry,
   onCreateTask,
+  followup,
   children,
 }: {
   hasText: boolean;
@@ -655,6 +664,7 @@ function ReplyActions({
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
+  followup: (selection: () => string) => ReactNode;
   children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -762,8 +772,9 @@ function ReplyActions({
         </button>
       </div>
       <div className="chat-reply-details" id={area} hidden={!expanded}>
-        {((hasText && onInsert) || onCreateTask || (!workbench && onRetry)) && (
+        {(hasText || onCreateTask || (!workbench && onRetry)) && (
           <div className="chat-secondary-actions">
+            {hasText && followup(() => passage.current)}
             {hasText && onInsert && (
               <button type="button" onClick={() => choose(onInsert)}>
                 {msg("插入正文")}

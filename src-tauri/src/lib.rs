@@ -1,4 +1,5 @@
 mod answer_validation;
+mod answer_revision;
 mod assistant;
 mod assistant_commands;
 mod assistant_runtime;
@@ -3039,6 +3040,7 @@ pub fn run() {
             assistant_commands::assistant_export,
             assistant_commands::assistant_select_candidate,
             assistant_commands::assistant_ask,
+            answer_revision::assistant_revise_passage,
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
             assistant::tasks::task_prepare_chat_note,

@@ -4518,6 +4518,16 @@ export default function App() {
                       });
                     }}
                     allowInsert={!generalAsk}
+                    revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
+                    onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || !!draftContext.sources) ? claim => {
+                      const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
+                        `Check this claim against the currently selected sources: “${claim}”. Identify supported, contradicted and unmentioned parts with citations, then suggest a careful revision.`);
+                      restoreDraftContext({...draftContextRef.current, webAccess: "local-only"});
+                      questionRef.current = prompt;
+                      setQuestion(prompt);
+                      saveAssistantDraft(currentAssistantScope(), prompt);
+                      requestAnimationFrame(() => questionInput.current?.focus());
+                    } : undefined}
                     onCopy={(record) => void copyAnswer(record)}
                     onTransfer={prepareAnswerTransfer}
                     onOrganize={generalAsk || workspace?.managedProjectId ? (turn, candidate, record) => {
