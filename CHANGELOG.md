@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.0 · 文档专题与办公 Agent
+
+从文档进入知识专题并限定问答范围。普通回答支持定向改稿和本地字数核对。办公 Agent 可从周报准备会议材料，图像服务支持用参考图编辑并存回空间。[中文使用说明](docs/DELIVERY-v1.7.0.md) · [English release notes](docs/DELIVERY-v1.7.0.en.md)
+
 ## v1.6.0 · 稳定源码 / Stable source release
 
 通用问答支持接续改稿，文档选区可直接进入工作台。核对引文后回到原处写作，或将回答和选定行动项保存到笔记与日历。Windows 保持工程候选。[中文更新与实测](docs/DELIVERY-v1.6.0.md) · [English release notes](docs/DELIVERY-v1.6.0.en.md)

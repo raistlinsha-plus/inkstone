@@ -4,11 +4,11 @@
 
 砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。你可以用自己的模型起草通知、翻译和改稿，也可以选几篇笔记，让模型带着出处回答。核对原文后，把回答存成笔记，把选中的行动项放进日历。
 
-[**获取 v1.6.0 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
+[**获取 v1.7.0 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN) · [桌面版快速开始](QUICKSTART.md)
 
 测试版 DMG 单独以预发布形式提供，适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)
 
-**试一次 v1.6 工作台。** 打开「AI 问答」，直接起草通知，再追问「改发给客户，保留时间和地点」。查资料时，在文档中选一段文字，点「问选区」；核对引文后，点「返回编辑」回到原处。回答完成后点「整理到工作台」，预览要保存的笔记，勾选需要跟进的任务。[用两篇示例笔记试一遍](../examples/v1.6-workbench/README.md) · [发布说明与实测结果](DELIVERY-v1.6.0.md)
+**用两篇周报准备评审会。** 在文档空间里把两篇周报整理成知识专题，打开原句核对时间和结论。从 AI 问答进入办公 Agent，生成会议材料；需要封面时，可以用现有图片改出另一版，再存回空间。[v1.7 使用与交付说明](DELIVERY-v1.7.0.md)
 
 ![在砚台的彩色脑图上筹备社区阅读之夜，从选书、筹备活动一直到读者反馈](assets/v1.2.0-beta.3/zh-CN/mind-map.png)
 
@@ -34,10 +34,10 @@
 
 ## 从源码开始
 
-v1.6.0 稳定版提供源码。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
+v1.7.0 稳定版提供源码。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v1.6.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.7.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -60,7 +60,7 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v1.6.0.md) | [Release notes](DELIVERY-v1.6.0.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v1.7.0.md) | [Release notes](DELIVERY-v1.7.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
 [架构说明](ARCHITECTURE-4A.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions/11) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)

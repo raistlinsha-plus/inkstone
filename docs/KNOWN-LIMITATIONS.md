@@ -1,4 +1,4 @@
-# Known limitations · v1.6.0
+# Known limitations · v1.7.0
 
 Version 1.4 supports one library image in a general chat turn. Vision sends a confirmed JPEG preview. Generation requires an image-capable provider returning inline image data. [Image workflows in v1.4](DELIVERY-v1.4.0.en.md)
 
@@ -24,7 +24,7 @@ In the frozen offline keyword replay, version 1.4.0 supplied 21 of 53 annotated 
 
 The v1.5 Windows engineering workflow covers an x64 build, per-user installation and reopening a note. This build was developed on macOS. Installation and startup on Windows still require native verification. [Windows engineering scope (Chinese)](WINDOWS-ENGINEERING.zh-CN.md)
 
-The public v1.6.0 source release targets macOS 13 or later on Apple Silicon. The separately distributed test DMG contains an ad hoc signed app with no Developer ID signature or Apple notarization. macOS may block first launch. Acceptance on a clean Mac remains pending. [Test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445) Native tests verified AppKit marked-text input and recovery after saving a conflicting document as a copy. System input-method candidate windows, manual VoiceOver use and long writing sessions still need testing. [Distribution procedure](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
+The public v1.7.0 source release targets macOS 13 or later on Apple Silicon. The separately distributed test DMG contains an ad hoc signed app with no Developer ID signature or Apple notarization. macOS may block first launch. Acceptance on a clean Mac remains pending. [Test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445) Native tests verified AppKit marked-text input and recovery after saving a conflicting document as a copy. System input-method candidate windows, manual VoiceOver use and long writing sessions still need testing. [Distribution procedure](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
 
 The interface and the first companion season support English and Simplified Chinese. System dialogs, older messages and provider errors can follow their original language. Independent cross-language retrieval measurements remain pending. Tasks live in managed Markdown notes. An undated task appears in Tasks; a due date, follow-up date or scheduled work session gives it a place in Calendar. [User manual](USER-MANUAL.en.md)
 

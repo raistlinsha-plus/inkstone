@@ -1,6 +1,6 @@
 # 砚台产品路线图
 
-**v1.6.0 已发布稳定源码。** 在 Apple Silicon Mac 上可直接问答、接着改稿、从文档选区提问，并把回答整理成带引文的笔记与选定任务。Windows 11 x64 保留为工程候选，待实机验收。v1.7 将优先验证用两份周报准备评审会议程和带出处行动清单的完整流程。[v1.6 发布说明](DELIVERY-v1.6.0.md)
+**v1.7.0。** 文档空间内的知识专题、问答改稿、办公 Agent 和参考图改图随本版交付。v1.8 将优先验证来源改动后的逐条修订、关联成果更新以及用户手改后的冲突处理。Windows 11 x64 仍待实机验收。[v1.7 交付说明](DELIVERY-v1.7.0.md)
 
 **v1.5.0（10227）已作为稳定源码版发布**。v1.4.1 调整了 Mac 主窗口的关闭与退出，v1.5.0 提升了连续问答取证。Windows 11 x64 于该版本进入工程验证。多图对照移至 v1.7 候选。[问答交付与评测](DELIVERY-v1.5.0.md) · [Windows 验证](WINDOWS-ENGINEERING.zh-CN.md)
 
@@ -29,7 +29,7 @@
 
 问答基线取自已冻结的离线关键词回放。53 个标注要点中有 21 个进入模型上下文，追问仅覆盖 13 个中的 2 个。候选版优先分析追问丢掉了哪段原文，分别公布证据覆盖、真实回答正确性和引用支持度。若同题对照出现倒退，定位并复测后再放行。[评测记录](../evals/v1.0/rc5/README.md) · [已知限制](KNOWN-LIMITATIONS.md) · [原生界面回归清单](design/v1.2-frontend-roadmap.zh-CN.md)
 
-**Mac 安装包单独验收。** GitHub 提供稳定版源码和校验和，另在预发布页提供使用 ad hoc 临时签名、未经 Apple 公证的测试包。后续正式公证安装包需完成第三方许可与美术来源复核、Developer ID 签名及 Apple 公证，并在启用 Gatekeeper 的干净 Apple Silicon Mac 上验证同一下载文件的首次启动、升级和回退。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) · [macOS 发布流程](MACOS_RELEASE.md)
+**Mac 安装包单独验收。** GitHub 提供稳定版源码和校验和，另在预发布页提供使用 ad hoc 临时签名、未经 Apple 公证的测试包。后续正式公证安装包需完成第三方许可与美术来源复核、Developer ID 签名及 Apple 公证，并在启用 Gatekeeper 的干净 Apple Silicon Mac 上验证同一下载文件的首次启动、升级和回退。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [macOS 发布流程](MACOS_RELEASE.md)
 
 ## 稳定版之后的建议顺序
 

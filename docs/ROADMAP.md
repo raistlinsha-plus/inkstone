@@ -1,6 +1,6 @@
 # Inkstone roadmap
 
-**v1.6.0 ships as a stable source release.** The Mac workbench supports direct chat, follow-up edits, document selection, citations and saving a note with selected tasks. Windows 11 x64 remains an engineering candidate pending native acceptance. The first v1.7 workflow under consideration is preparing a review agenda and a sourced action list from two progress reports. [v1.6 release notes](DELIVERY-v1.6.0.en.md)
+**v1.7.0.** Knowledge topics, passage revisions, the office agent and reference-image editing ship in this release. The next planned cycle focuses on suggesting revisions when a source changes and updating related outputs while preserving manual edits. Windows 11 x64 awaits native acceptance. [v1.7 release notes](DELIVERY-v1.7.0.en.md)
 
 **v1.5.0 (10227), stable source release.** Follow-up evidence retrieval and Mac window lifecycle changes have landed. Windows 11 x64 entered engineering validation in that cycle. Multi-image comparison is a candidate for 1.7.
 
@@ -29,7 +29,7 @@ Plan dated 2026-11-28. **v1.2.0-rc.1** was the next planned milestone. It follow
 
 The frozen offline keyword replay placed 21 of 53 annotated answer points in the model context, including just 2 of 13 follow-up points. Trace where supporting passages disappear on follow-ups. Report evidence coverage, live-answer correctness and citation support separately. Investigate and retest any regression on the paired questions before release. [Evaluation record](../evals/v1.0/rc5/README.md) · [Known limitations](KNOWN-LIMITATIONS.md) · [Native UI regression checklist (Chinese)](design/v1.2-frontend-roadmap.zh-CN.md)
 
-**Mac distribution.** The stable release provides source and its checksum. A separate [test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.6.0-macos-preview.1) contains an ad hoc signed app without Developer ID signing or Apple notarization. For a future notarized installer, the release checks are as follows. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
+**Mac distribution.** The stable release provides source and its checksum. A separate [test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) contains an ad hoc signed app without Developer ID signing or Apple notarization. For a future notarized installer, the release checks are as follows. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
 
 ## Proposed releases after 1.2
 
