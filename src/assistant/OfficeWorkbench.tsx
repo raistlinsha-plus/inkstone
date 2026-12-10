@@ -183,17 +183,7 @@ export default function OfficeWorkbench({
           "根据周报准备项目例会，列出需要讨论的事项和后续行动。",
           "Prepare a project meeting from the reports, including discussion points and follow-up actions.",
         ),
-      ids: sources?.topic
-        ? []
-        : (sources?.documentIds ?? []).filter((id) =>
-            library.documents.some(
-              (d) =>
-                d.id === id &&
-                d.projectId === space &&
-                d.status === "ready" &&
-                isTaskNote(d.path),
-            ),
-          ),
+      ids: sources?.topic ? [] : (sources?.documentIds ?? []),
       topic: sources?.topic ?? null,
     };
   }
@@ -262,7 +252,11 @@ export default function OfficeWorkbench({
   function start() {
     const space =
       initialSources?.projectId || projectId || projects[0]?.id || "";
-    const origin = preparationContext(conversationId, initialSources);
+    const origin = preparationContext(
+      initialBrief,
+      conversationId,
+      initialSources,
+    );
     const nextEntry = JSON.stringify([space, origin]);
     if (entry.current !== nextEntry || !job) {
       install(null);
@@ -281,7 +275,7 @@ export default function OfficeWorkbench({
     loadPreparation(
       defaultPreparation(
         project,
-        preparationContext(conversationId, initialSources),
+        preparationContext(initialBrief, conversationId, initialSources),
       ),
       false,
     );
@@ -316,7 +310,7 @@ export default function OfficeWorkbench({
       loadPreparation(
         defaultPreparation(
           project,
-          preparationContext(conversationId, initialSources),
+          preparationContext(initialBrief, conversationId, initialSources),
         ),
         false,
       );
@@ -579,6 +573,7 @@ export default function OfficeWorkbench({
                           openPreparation(
                             space,
                             preparationContext(
+                              initialBrief,
                               conversationId,
                               space === initialSources?.projectId
                                 ? initialSources
@@ -673,7 +668,7 @@ export default function OfficeWorkbench({
                   {(!validProject || unavailable.length > 0) && (
                     <div role="alert">
                       {t(
-                        "已选资料或空间不可用，请重新选择。",
+                        "所选资料或空间不可用于本次会议，请核对后重新选择。",
                         "A selected source or space is unavailable. Review the selection.",
                       )}
                       {unavailable.map((id) => (

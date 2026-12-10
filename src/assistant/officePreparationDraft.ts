@@ -10,6 +10,7 @@ export type Preparation = {
 };
 
 export function preparationContext(
+  initialBrief: string,
   conversation?: string,
   sources?: AssistantSourcePlan,
 ) {
@@ -18,6 +19,7 @@ export function preparationContext(
     sources?.topic?.pageId ?? "",
     sources?.topic?.revision ?? 0,
     [...(sources?.documentIds ?? [])].sort(),
+    initialBrief.trim().slice(0, 1500),
   ]);
 }
 

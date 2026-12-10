@@ -154,6 +154,7 @@ export default function ImageGeneration({
   const [mode, setMode] = useState<"generate" | "edit">(
     restored?.mode ?? (initialReference ? "edit" : "generate"),
   );
+  const initialReferenceConsumed = useRef(false);
   const [reference, setReference] = useState<Reference | null>(null);
   const [loadingReference, setLoadingReference] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
@@ -564,7 +565,7 @@ export default function ImageGeneration({
                 (d) => !projectId || d.projectId === projectId,
               )}
               initial={
-                version
+                version || initialReferenceConsumed.current
                   ? undefined
                   : restored
                     ? restoredDocument
@@ -577,7 +578,10 @@ export default function ImageGeneration({
                 setReference(value);
                 if (value) setMissingReference("");
               }}
-              onLoading={setLoadingReference}
+              onLoading={(loading) => {
+                if (loading) initialReferenceConsumed.current = true;
+                setLoadingReference(loading);
+              }}
               onError={setError}
             />
           )}

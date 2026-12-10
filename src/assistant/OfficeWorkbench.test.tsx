@@ -267,11 +267,7 @@ it("restores an unsubmitted draft across remount, checks lost sources, and separ
   fireEvent.click(screen.getByRole("button", { name: "移除失效资料" }));
   fireEvent.keyDown(document, { key: "Escape" });
   view.rerender(
-    <OfficeWorkbench
-      {...view.props}
-      conversationId="another"
-      initialBrief="Other context"
-    />,
+    <OfficeWorkbench {...view.props} initialBrief="Other context" />,
   );
   fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
   await screen.findByRole("button", { name: "继续上次草稿" });

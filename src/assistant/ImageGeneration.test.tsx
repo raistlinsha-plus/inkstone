@@ -432,3 +432,49 @@ it("uses the chosen local preview without sending its path and preserves the dra
     picker.mockRestore();
   }
 });
+
+it("keeps the latest chosen reference when switching between edit and text modes", async () => {
+  const docs = ["A", "B"].map((id) => ({
+    id,
+    projectId: "switch",
+    title: id + ".png.md",
+    path: id + ".png.md",
+    status: "ready" as const,
+    updated: 0,
+    opened: 0,
+    source: "",
+  }));
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation(async (cmd, ...args) =>
+    cmd === "assistant_image_preview"
+      ? { url: "data:image/png;base64,AA", hash: "hash" }
+      : original(cmd, ...args),
+  );
+  render(
+    <ImageGeneration
+      projects={[{ id: "switch", title: "space" }]}
+      projectId="switch"
+      documents={docs}
+      initialReference={docs[0]}
+      onRefresh={async () => {}}
+      onOpen={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  await screen.findByAltText("A.png");
+  fireEvent.change(screen.getByLabelText("空间图片"), {
+    target: { value: "B" },
+  });
+  await screen.findByAltText("B.png");
+  fireEvent.click(screen.getByRole("button", { name: "文字生图" }));
+  fireEvent.click(screen.getByRole("button", { name: "参考图改图" }));
+  expect(screen.getByAltText("B.png")).toBeTruthy();
+  expect((screen.getByLabelText("空间图片") as HTMLSelectElement).value).toBe(
+    "B",
+  );
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "assistant_image_preview"),
+  ).toHaveLength(2);
+});
