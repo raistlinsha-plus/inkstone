@@ -90,11 +90,14 @@ it("shows a preview before saving and opens the saved resource", async () => {
     title: "海报.png.md",
   });
 });
-it("cancels a running generation when the user dismisses the dialog", async () => {
+it("keeps an in-flight request on Escape, stops only its matching ID and restores the prompt", async () => {
   const original = vi.mocked(invoke).getMockImplementation()!;
+  let finish!: (value: string) => void;
   vi.mocked(invoke).mockImplementation((command, ...args) =>
     command === "image_generation_preview"
-      ? new Promise(() => {})
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
       : original(command, ...args),
   );
   const view = setup();
@@ -104,17 +107,72 @@ it("cancels a running generation when the user dismisses the dialog", async () =
   await screen.findByText("gpt-image-test");
   fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
   await screen.findByText("正在生成…");
-  fireEvent.click(screen.getByRole("button", { name: "取消" }));
-  expect(view.onClose).toHaveBeenCalledOnce();
-  view.unmount();
-  await waitFor(() =>
-    expect(invoke).toHaveBeenCalledWith("image_generation_cancel", {
-      requestId: expect.any(String),
-    }),
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "继续等待" }),
   );
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByText("图片仍在生成")).toBeNull();
   expect(
-    vi.mocked(invoke).mock.calls.some(([op]) => op === "image_generation_save"),
-  ).toBe(false);
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "image_generation_cancel"),
+  ).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+  fireEvent.click(screen.getByRole("button", { name: "停止本次生成" }));
+  const calls = vi.mocked(invoke).mock.calls;
+  expect(
+    calls.filter(([op]) => op === "image_generation_preview"),
+  ).toHaveLength(1);
+  expect(calls.filter(([op]) => op === "image_generation_cancel")).toHaveLength(
+    1,
+  );
+  expect(calls.find(([op]) => op === "image_generation_cancel")?.[1]).toEqual({
+    requestId: (
+      calls.find(([op]) => op === "image_generation_preview")![1] as {
+        requestId: string;
+      }
+    ).requestId,
+  });
+  expect(view.onClose).not.toHaveBeenCalled();
+  finish("data:image/png;base64,c3RhbGU=");
+  await screen.findByText(/本次请求已停止/);
+  expect(screen.queryByRole("img")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+  view.unmount();
+  setup();
+  expect((screen.getByLabelText("图片描述") as HTMLTextAreaElement).value).toBe(
+    "A lantern",
+  );
+});
+
+it("shows the completed result if the reply wins the stop confirmation race", async () => {
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  let finish!: (v: string) => void;
+  vi.mocked(invoke).mockImplementation((cmd, ...args) =>
+    cmd === "image_generation_preview"
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : original(cmd, ...args),
+  );
+  setup();
+  fireEvent.change(screen.getByLabelText("图片描述"), {
+    target: { value: "Cache race" },
+  });
+  await screen.findByText("gpt-image-test");
+  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  await screen.findByText("正在生成…");
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+  const stop = screen.getByRole("button", { name: "停止本次生成" });
+  finish("data:image/png;base64,AA");
+  await screen.findByRole("img", { name: "Cache race" });
+  expect(stop.isConnected).toBe(false);
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.filter(([op]) => op === "image_generation_cancel"),
+  ).toHaveLength(0);
 });
 
 async function makePreview() {

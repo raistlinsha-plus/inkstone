@@ -60,7 +60,17 @@ interface Version {
   origin: Origin;
   receipt?: Receipt;
 }
+type ImageDraft = {
+  prompt: string;
+  mode: "generate" | "edit";
+  source?: Reference["source"];
+  reselectName?: string;
+};
+// Only user inputs survive closing a tool in the running app. Never cache image bytes or keys.
+const imageDrafts = new Map<string, ImageDraft>();
+
 interface Props {
+  conversationId?: string;
   documents?: LibraryDocument[];
   initialReference?: LibraryDocument;
   taskKey?: string;
@@ -104,6 +114,7 @@ export default function ImageGeneration({
   initialPrompt = "",
   documents = [],
   initialReference,
+  conversationId,
   taskKey,
   topicScope,
   onAttempt,
@@ -113,6 +124,18 @@ export default function ImageGeneration({
   onClose,
   quitGuard,
 }: Props & { onClose: () => void }) {
+  const [draftKey] = useState(() =>
+    JSON.stringify([
+      projectId ?? "",
+      conversationId ?? "",
+      taskKey ?? "",
+      initialReference?.id ?? "",
+      topicScope?.pageId ?? "",
+      topicScope?.revision ?? 0,
+      initialPrompt,
+    ]),
+  );
+  const [restored] = useState(() => imageDrafts.get(draftKey));
   const writable = projects.filter((p) => !p.archived);
   const [project, setProject] = useState(
     writable.find((p) => p.id === projectId)?.id ?? writable[0]?.id ?? "",
@@ -123,10 +146,10 @@ export default function ImageGeneration({
   const [folderAttempt, setFolderAttempt] = useState(0);
   const openAfterDiscard = useRef<LibraryDocument | null>(null);
   const [decision, setDecision] = useState<
-    "close" | "replace" | "send-edit" | "send-text" | null
+    "close" | "replace" | "send-edit" | "send-text" | "stop" | null
   >(null);
   const [mode, setMode] = useState<"generate" | "edit">(
-    initialReference ? "edit" : "generate",
+    restored?.mode ?? (initialReference ? "edit" : "generate"),
   );
   const [reference, setReference] = useState<Reference | null>(null);
   const [loadingReference, setLoadingReference] = useState(false);
@@ -141,7 +164,7 @@ export default function ImageGeneration({
   });
   const [editConfig, setEditConfig] = useState(false);
   const [key, setKey] = useState("");
-  const [prompt, setPrompt] = useState(initialPrompt);
+  const [prompt, setPrompt] = useState(restored?.prompt ?? initialPrompt);
   const [title, setTitle] = useState("");
   const [preview, setPreview] = useState("");
   const [previewPrompt, setPreviewPrompt] = useState("");
@@ -156,16 +179,33 @@ export default function ImageGeneration({
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const active = useRef("");
+  const stopTarget = useRef("");
+  const restoredDocument = restored?.source
+    ? documents.find(
+        (d) =>
+          d.id === restored.source!.documentId &&
+          d.projectId === restored.source!.projectId &&
+          d.status === "ready",
+      )
+    : undefined;
+  const [missingReference, setMissingReference] = useState(
+    restored?.reselectName ??
+      (restored?.source && !restoredDocument
+        ? t("空间图片", "Space image")
+        : ""),
+  );
   const saving = useRef(false);
   const saveFinished = useRef<Promise<void> | null>(null);
   const unsavedPreview = useRef(false);
   useLayoutEffect(() => {
     if (!quitGuard) return;
+    let confirmedRequest = "";
     const guard: ImageQuitGuard = {
       async confirmExit() {
         await saveFinished.current;
         if (!active.current && !unsavedPreview.current) return true;
-        const generating = !!active.current;
+        confirmedRequest = active.current;
+        const generating = !!confirmedRequest;
         return confirm(
           generating
             ? t(
@@ -188,10 +228,12 @@ export default function ImageGeneration({
       },
       async cancelGeneration() {
         const requestId = active.current;
-        if (requestId)
+        if (requestId && requestId === confirmedRequest) {
+          active.current = "";
           await invoke("image_generation_cancel", { requestId }).catch(
             () => {},
           );
+        }
       },
     };
     quitGuard.current = guard;
@@ -340,6 +382,7 @@ export default function ImageGeneration({
       stopListening?.();
       if (active.current === requestId) {
         active.current = "";
+        setDecision((current) => (current === "stop" ? null : current));
         setWorking("");
       }
     }
@@ -399,9 +442,25 @@ export default function ImageGeneration({
   const close = () => {
     openAfterDiscard.current = null;
     if (saving.current) return;
-    if (unsavedPreview.current) setDecision("close");
-    else onClose();
+    if (active.current) {
+      stopTarget.current = active.current;
+      setDecision("stop");
+    } else if (unsavedPreview.current) setDecision("close");
+    else {
+      if (!showingPreview) rememberInputs();
+      else imageDrafts.delete(draftKey);
+      onClose();
+    }
   };
+  function rememberInputs() {
+    imageDrafts.set(draftKey, {
+      prompt,
+      mode,
+      source: reference?.source,
+      reselectName:
+        reference && !reference.source ? reference.name : missingReference,
+    });
+  }
   function viewVersion(v: Version) {
     setVersionId(v.origin.requestId);
     setPreview(v.url);
@@ -426,9 +485,8 @@ export default function ImageGeneration({
     setRevising(true);
     setError("");
   }
-  async function cancelEdit() {
-    const requestId = active.current;
-    if (!requestId) return;
+  async function cancelEdit(requestId: string) {
+    if (!requestId || requestId !== active.current) return;
     active.current = "";
     setWorking("");
     setError(
@@ -443,13 +501,15 @@ export default function ImageGeneration({
     .filter(Boolean)
     .join(" / ");
   const decisionTitle =
-    decision === "close"
-      ? t("放弃未保存的预览？", "Discard unsaved preview?")
-      : decision === "send-text"
-        ? t("发送专题配图提示？", "Send this topic prompt?")
-        : decision === "send-edit"
-          ? t("发送这张参考图？", "Send this reference image?")
-          : t("重新生成图片？", "Generate a replacement?");
+    decision === "stop"
+      ? t("图片仍在生成", "Image generation is in progress")
+      : decision === "close"
+        ? t("放弃未保存的预览？", "Discard unsaved preview?")
+        : decision === "send-text"
+          ? t("发送专题配图提示？", "Send this topic prompt?")
+          : decision === "send-edit"
+            ? t("发送这张参考图？", "Send this reference image?")
+            : t("重新生成图片？", "Generate a replacement?");
   return createPortal(
     <ModalDialog
       label={t("生成图片", "Create image")}
@@ -500,13 +560,29 @@ export default function ImageGeneration({
               documents={documents.filter(
                 (d) => !projectId || d.projectId === projectId,
               )}
-              initial={version ? undefined : initialReference}
+              initial={
+                version
+                  ? undefined
+                  : restored
+                    ? restoredDocument
+                    : initialReference
+              }
+              initialHash={restored?.source?.hash}
               reference={reference}
               disabled={!!working}
-              onChange={setReference}
+              onChange={(value) => {
+                setReference(value);
+                if (value) setMissingReference("");
+              }}
               onLoading={setLoadingReference}
               onError={setError}
             />
+          )}
+          {mode === "edit" && !reference && missingReference && (
+            <p role="status">
+              {t("请重新选择参考图", "Choose the reference again")} ·{" "}
+              {missingReference}
+            </p>
           )}
           <label>
             {mode === "edit"
@@ -779,11 +855,7 @@ export default function ImageGeneration({
               ref={cancelButton}
               type="button"
               disabled={working === "save"}
-              onClick={
-                working === "generate" && (mode === "edit" || preview)
-                  ? () => void cancelEdit()
-                  : close
-              }
+              onClick={close}
             >
               {t("取消", "Cancel")}
             </button>
@@ -890,7 +962,12 @@ export default function ImageGeneration({
               </figure>
             )}
             <p>
-              {decision === "send-edit" || decision === "send-text" ? (
+              {decision === "stop" ? (
+                t(
+                  "继续等待可以查看结果。停止后保留输入，服务商可能已经处理请求。",
+                  "Keep waiting to see the result. Stopping keeps your inputs; the provider may have processed this request.",
+                )
+              ) : decision === "send-edit" || decision === "send-text" ? (
                 <>
                   {prompt.trim()}
                   <br />
@@ -915,26 +992,32 @@ export default function ImageGeneration({
                 data-autofocus
                 onClick={() => setDecision(null)}
               >
-                {t("继续编辑", "Keep editing")}
+                {decision === "stop"
+                  ? t("继续等待", "Keep waiting")
+                  : t("继续编辑", "Keep editing")}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setDecision(null);
-                  if (decision === "close") {
+                  if (decision === "stop") void cancelEdit(stopTarget.current);
+                  else if (decision === "close") {
+                    rememberInputs();
                     onClose();
                     if (openAfterDiscard.current)
                       onOpen(openAfterDiscard.current);
                   } else void generate();
                 }}
               >
-                {decision === "close"
-                  ? t("放弃预览", "Discard preview")
-                  : decision === "send-edit"
-                    ? t("确认发送并改图", "Send and edit")
-                    : decision === "send-text"
-                      ? t("确认发送并生成", "Send and generate")
-                      : t("重新生成", "Generate again")}
+                {decision === "stop"
+                  ? t("停止本次生成", "Stop this generation")
+                  : decision === "close"
+                    ? t("放弃预览", "Discard preview")
+                    : decision === "send-edit"
+                      ? t("确认发送并改图", "Send and edit")
+                      : decision === "send-text"
+                        ? t("确认发送并生成", "Send and generate")
+                        : t("重新生成", "Generate again")}
               </button>
             </footer>
           </ModalDialog>,

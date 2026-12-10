@@ -74,6 +74,7 @@ function mount() {
 }
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.resetAllMocks();
 });
 it("requires an explicit send and saves each deliverable separately; reopening the job keeps partial receipts", async () => {
@@ -218,5 +219,67 @@ it("keeps a pinned topic version and requires reselection if it has changed", as
         name: "准备并核对资料",
       }) as HTMLButtonElement
     ).disabled,
+  ).toBe(false);
+});
+
+it("restores an unsubmitted draft across remount, checks lost sources, and separates another entry", async () => {
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "office_jobs" || cmd === "wiki_topics") return [];
+    if (cmd === "office_plan") return base;
+    throw Error(cmd);
+  });
+  let view = mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  fireEvent.change(screen.getByLabelText("会议要求"), {
+    target: { value: "Review rollout" },
+  });
+  fireEvent.change(screen.getByLabelText("会议时长（分钟）"), {
+    target: { value: "45" },
+  });
+  fireEvent.click(screen.getByLabelText("产品周报"));
+  fireEvent.keyDown(document, { key: "Escape" });
+  view.unmount();
+  view = mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  await screen.findByText("已恢复草稿");
+  expect((screen.getByLabelText("会议要求") as HTMLTextAreaElement).value).toBe(
+    "Review rollout",
+  );
+  expect(
+    (screen.getByLabelText("会议时长（分钟）") as HTMLInputElement).value,
+  ).toBe("45");
+  expect((screen.getByLabelText("产品周报") as HTMLInputElement).checked).toBe(
+    true,
+  );
+  view.rerender(
+    <OfficeWorkbench
+      {...view.props}
+      library={{ ...library, documents: [library.documents[1]] }}
+    />,
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "准备并核对资料",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "移除失效资料" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  view.rerender(
+    <OfficeWorkbench
+      {...view.props}
+      conversationId="another"
+      initialBrief="Other context"
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  await screen.findByRole("button", { name: "继续上次草稿" });
+  fireEvent.click(screen.getByRole("button", { name: "使用本次资料" }));
+  expect((screen.getByLabelText("会议要求") as HTMLTextAreaElement).value).toBe(
+    "Other context",
+  );
+  expect(
+    vi.mocked(invoke).mock.calls.some(([op]) => op === "office_plan"),
   ).toBe(false);
 });

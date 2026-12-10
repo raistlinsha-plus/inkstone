@@ -31,6 +31,7 @@ export async function readImageReference(
 export default function ImageEditReference({
   documents,
   initial,
+  initialHash,
   reference,
   disabled,
   onChange,
@@ -39,6 +40,7 @@ export default function ImageEditReference({
 }: {
   documents: LibraryDocument[];
   initial?: LibraryDocument;
+  initialHash?: string;
   reference: Reference | null;
   disabled: boolean;
   onChange: (r: Reference | null) => void;
@@ -62,7 +64,20 @@ export default function ImageEditReference({
     }
   }
   useEffect(() => {
-    if (initial) void load(() => readImageReference(initial));
+    if (initial)
+      void load(async () => {
+        const result = await readImageReference(initial);
+        if (initialHash && result.source?.hash !== initialHash) {
+          setSelected("");
+          throw Error(
+            t(
+              "参考图已更新，请重新选择。",
+              "The reference image changed. Choose it again.",
+            ),
+          );
+        }
+        return result;
+      });
     return () => {
       sequence.current++;
     };

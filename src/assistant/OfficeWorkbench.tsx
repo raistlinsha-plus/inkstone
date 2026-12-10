@@ -11,6 +11,12 @@ import type { ChatTaskMessage } from "../tasks/ChatTaskDialog";
 import ImageGeneration, { type ImageQuitGuard } from "./ImageGeneration";
 import { documentCitation } from "./sourceDisplay";
 import type { AssistantSourcePlan, ExternalSource } from "./types";
+import {
+  preparationContext,
+  readPreparations,
+  storePreparation,
+  type Preparation,
+} from "./officePreparationDraft";
 import "./office-workbench.css";
 
 type Topic = { pageId: string; revision: number };
@@ -49,6 +55,7 @@ type Props = {
   projectId: string;
   initialBrief: string;
   initialSources?: AssistantSourcePlan;
+  conversationId?: string;
   disabled: boolean;
   taskOpen: boolean;
   quitGuard: RefObject<ImageQuitGuard | null>;
@@ -63,6 +70,7 @@ export default function OfficeWorkbench({
   projectId,
   initialBrief,
   initialSources,
+  conversationId,
   disabled,
   taskOpen,
   quitGuard,
@@ -154,45 +162,126 @@ export default function OfficeWorkbench({
       setWorking(false);
     }
   }
-  function start() {
-    const space =
-      initialSources?.projectId || projectId || projects[0]?.id || "";
-    setProject(space);
-    const initial = initialSources?.topic;
+  const [context, setContext] = useState("");
+  const [previous, setPrevious] = useState<Preparation | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const entry = useRef("");
+  const unavailable = ids.filter((id) => !docs.some((doc) => doc.id === id));
+  const validProject = projects.some((p) => p.id === project);
+  function defaultPreparation(space: string, origin: string): Preparation {
+    const sources =
+      space === initialSources?.projectId ? initialSources : undefined;
+    return {
+      context: origin,
+      minutes: 30,
+      brief:
+        initialBrief.trim() ||
+        t(
+          "根据周报准备项目例会，列出需要讨论的事项和后续行动。",
+          "Prepare a project meeting from the reports, including discussion points and follow-up actions.",
+        ),
+      ids: sources?.topic
+        ? []
+        : (sources?.documentIds ?? []).filter((id) =>
+            library.documents.some(
+              (d) =>
+                d.id === id &&
+                d.projectId === space &&
+                d.status === "ready" &&
+                isTaskNote(d.path),
+            ),
+          ),
+      topic: sources?.topic ?? null,
+    };
+  }
+  function loadPreparation(row: Preparation, saved: boolean) {
+    setContext(row.context);
+    setBrief(row.brief);
+    setMinutes(row.minutes);
+    setIds(row.ids);
     setTopic(
-      initial
+      row.topic
         ? {
-            id: initial.pageId,
-            revision: initial.revision,
+            id: row.topic.pageId,
+            revision: row.topic.revision,
             title: "",
             stale: false,
           }
         : null,
     );
-    const selected = initialSources?.documentIds ?? [];
-    setIds(
-      initial
-        ? []
-        : library.documents
-            .filter(
-              (d) =>
-                selected.includes(d.id) &&
-                d.projectId === space &&
-                d.status === "ready" &&
-                isTaskNote(d.path),
-            )
-            .map((d) => d.id),
-    );
-    setBrief(
-      initialBrief.trim() ||
+    setHasDraft(saved);
+    setRestored(saved);
+  }
+  function updatePreparation(
+    change: Partial<Pick<Preparation, "brief" | "minutes" | "ids" | "topic">>,
+  ) {
+    const row: Preparation = {
+      context,
+      brief,
+      minutes,
+      ids,
+      topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
+      ...change,
+    };
+    loadPreparation(row, true);
+    setRestored(false);
+    try {
+      storePreparation(project, context, row);
+    } catch {
+      setError(
         t(
-          "根据周报准备项目例会，列出需要讨论的事项和后续行动。",
-          "Prepare a project meeting from the reports, including discussion points and follow-up actions.",
+          "草稿无法保存到本机。请先在此窗口完成准备。",
+          "The draft could not be stored locally. Finish preparing it in this window.",
         ),
-    );
+      );
+    }
+  }
+  function openPreparation(space: string, origin: string) {
+    setProject(space);
     setError("");
-    setMinutes(30);
+    setPrevious(null);
+    let saved: Preparation[] = [];
+    try {
+      saved = readPreparations(space);
+    } catch {
+      setError(
+        t(
+          "无法读取本机准备草稿。",
+          "Could not read the local preparation draft.",
+        ),
+      );
+    }
+    const exact = saved.find((d) => d.context === origin);
+    loadPreparation(exact ?? defaultPreparation(space, origin), !!exact);
+    if (!exact && saved.length) setPrevious(saved[0]);
+  }
+  function start() {
+    const space =
+      initialSources?.projectId || projectId || projects[0]?.id || "";
+    const origin = preparationContext(conversationId, initialSources);
+    const nextEntry = JSON.stringify([space, origin]);
+    if (entry.current !== nextEntry || !job) {
+      install(null);
+      openPreparation(space, origin);
+    }
+    entry.current = nextEntry;
     setOpen(true);
+  }
+  function discardPreparation() {
+    try {
+      storePreparation(project, context, null);
+    } catch {
+      setError(t("未能丢弃草稿。", "Could not discard draft."));
+      return;
+    }
+    loadPreparation(
+      defaultPreparation(
+        project,
+        preparationContext(conversationId, initialSources),
+      ),
+      false,
+    );
   }
   function close() {
     if (!editing && !busy.current) {
@@ -201,18 +290,34 @@ export default function OfficeWorkbench({
     }
   }
   function prepare() {
-    void perform(async () =>
-      install(
-        await invoke<Job>("office_plan", {
-          projectId: project,
-          documentIds: ids,
-          topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
-          minutes,
-          brief,
-          english: language === "en",
-        }),
-      ),
-    );
+    void perform(async () => {
+      const planned = await invoke<Job>("office_plan", {
+        projectId: project,
+        documentIds: ids,
+        topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
+        minutes,
+        brief,
+        english: language === "en",
+      });
+      install(planned);
+      try {
+        storePreparation(project, context, null);
+      } catch {
+        setError(
+          t(
+            "任务已准备，旧草稿清理失败。",
+            "Task prepared. The previous draft could not be cleared.",
+          ),
+        );
+      }
+      loadPreparation(
+        defaultPreparation(
+          project,
+          preparationContext(conversationId, initialSources),
+        ),
+        false,
+      );
+    });
   }
   function generate() {
     if (!job) return;
@@ -395,15 +500,66 @@ export default function OfficeWorkbench({
                   </select>
                 </label>
               )}
-              {!job && (
+              {!job && previous && (
+                <section>
+                  <h3>
+                    {t(
+                      "当前空间还有上次的准备草稿",
+                      "A previous preparation draft is available in this space",
+                    )}
+                  </h3>
+                  <p>
+                    {previous.brief.slice(0, 90)} · {previous.minutes} min
+                  </p>
+                  <button
+                    onClick={() => {
+                      loadPreparation(previous, true);
+                      setPrevious(null);
+                    }}
+                  >
+                    {t("继续上次草稿", "Continue previous draft")}
+                  </button>
+                  <p>
+                    {initialBrief.trim() ||
+                      t("本次会议材料", "Current meeting materials")}{" "}
+                    ·{" "}
+                    {initialSources?.topic
+                      ? "v" + initialSources.topic.revision
+                      : t(`${ids.length} 篇资料`, `${ids.length} sources`)}
+                  </p>
+                  <button onClick={() => setPrevious(null)}>
+                    {t("使用本次资料", "Use current sources")}
+                  </button>
+                </section>
+              )}
+              {!job && !previous && (
                 <>
+                  {hasDraft && (
+                    <div>
+                      {restored && (
+                        <span role="status">
+                          {t("已恢复草稿", "Draft restored")}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={working}
+                        onClick={discardPreparation}
+                      >
+                        {t("丢弃草稿", "Discard draft")}
+                      </button>
+                    </div>
+                  )}
                   <label>
                     {t("会议要求", "Meeting brief")}
                     <textarea
                       rows={3}
+                      disabled={working}
                       value={brief}
                       maxLength={1500}
-                      onChange={(e) => setBrief(e.target.value)}
+                      onChange={(e) =>
+                        updatePreparation({ brief: e.target.value })
+                      }
                     />
                   </label>
                   <div className="office-fields">
@@ -411,11 +567,18 @@ export default function OfficeWorkbench({
                       {t("资料和成果空间", "Source and destination space")}
                       <select
                         value={project}
+                        disabled={working}
                         onChange={(e) => {
-                          setProject(e.target.value);
-                          setIds([]);
-                          setTopic(null);
-                          setError("");
+                          const space = e.target.value;
+                          openPreparation(
+                            space,
+                            preparationContext(
+                              conversationId,
+                              space === initialSources?.projectId
+                                ? initialSources
+                                : undefined,
+                            ),
+                          );
                         }}
                       >
                         {projects.map((p) => (
@@ -429,10 +592,13 @@ export default function OfficeWorkbench({
                       {t("会议时长（分钟）", "Duration (minutes)")}
                       <input
                         type="number"
+                        disabled={working}
                         min={1}
                         max={180}
                         value={minutes || ""}
-                        onChange={(e) => setMinutes(Number(e.target.value))}
+                        onChange={(e) =>
+                          updatePreparation({ minutes: Number(e.target.value) })
+                        }
                       />
                     </label>
                   </div>
@@ -440,14 +606,18 @@ export default function OfficeWorkbench({
                     <label>
                       {t("已发布专题", "Published topic")}
                       <select
+                        disabled={working}
                         value={topic ? topic.id + "@" + topic.revision : ""}
                         onChange={(e) => {
-                          setTopic(
-                            pages.find(
-                              (p) => p.id + "@" + p.revision === e.target.value,
-                            ) ?? null,
+                          const next = pages.find(
+                            (p) => p.id + "@" + p.revision === e.target.value,
                           );
-                          setIds([]);
+                          updatePreparation({
+                            topic: next
+                              ? { pageId: next.id, revision: next.revision }
+                              : null,
+                            ids: [],
+                          });
                         }}
                       >
                         <option value="">
@@ -468,7 +638,7 @@ export default function OfficeWorkbench({
                     </label>
                   )}
                   {!topic && (
-                    <fieldset>
+                    <fieldset disabled={working}>
                       <legend>
                         {t("选择 1–5 篇资料", "Select 1–5 reports")}
                       </legend>
@@ -487,11 +657,11 @@ export default function OfficeWorkbench({
                             checked={ids.includes(d.id)}
                             disabled={!ids.includes(d.id) && ids.length >= 5}
                             onChange={(e) =>
-                              setIds((old) =>
-                                e.target.checked
-                                  ? [...old, d.id]
-                                  : old.filter((id) => id !== d.id),
-                              )
+                              updatePreparation({
+                                ids: e.target.checked
+                                  ? [...ids, d.id]
+                                  : ids.filter((id) => id !== d.id),
+                              })
                             }
                           />
                           {d.title}
@@ -499,10 +669,40 @@ export default function OfficeWorkbench({
                       ))}
                     </fieldset>
                   )}
+                  {(!validProject || unavailable.length > 0) && (
+                    <div role="alert">
+                      {t(
+                        "已选资料或空间不可用，请重新选择。",
+                        "A selected source or space is unavailable. Review the selection.",
+                      )}
+                      {unavailable.map((id) => (
+                        <span key={id}>
+                          {library.documents.find((d) => d.id === id)?.title ??
+                            id}{" "}
+                        </span>
+                      ))}
+                      {!!unavailable.length && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updatePreparation({
+                              ids: ids.filter(
+                                (id) => !unavailable.includes(id),
+                              ),
+                            })
+                          }
+                        >
+                          {t("移除失效资料", "Remove unavailable sources")}
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={
                       working ||
+                      !validProject ||
+                      !!unavailable.length ||
                       (topic ? !currentTopic : !ids.length) ||
                       !brief.trim() ||
                       !Number.isInteger(minutes) ||
