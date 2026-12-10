@@ -2982,6 +2982,7 @@ pub fn run() {
             image_generation::image_generation_preview,
             image_generation::image_generation_cancel,
             image_generation::image_generation_save,
+            image_generation::image_generation_history,
             organization::library_layout,
             organization::library_archived_preview,
             library_commands::library_answer_source,

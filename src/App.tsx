@@ -15,7 +15,7 @@ import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
 import OfficeWorkbench from "./assistant/OfficeWorkbench";
-import { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
+import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import QuestionSources from "./assistant/QuestionSources";
 import ConversationSidebar from "./assistant/ConversationSidebar";
 import ExternalSourcePreview from "./assistant/ExternalSourcePreview";
@@ -547,6 +547,7 @@ export default function App() {
   const workspaceTransition = useRef(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const closingRef = useRef(false);
+  const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
   const imageQuitGuard = useRef<ImageQuitGuard | null>(null);
   const importBusyRef = useRef(false);
   const workspaceRef = useRef<Workspace | null>(null);
@@ -3264,7 +3265,10 @@ export default function App() {
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
         taskOpen={!!chatTask} onTasks={setChatTask} />}
-      {generalAsk && <ImageGenerationTool quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
+      {generalAsk && <ImageGenerationTool documents={libraryView.documents}
+        topicScope={draftContext.sources?.topic && draftContext.sources.projectId
+          ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
+        quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
         initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} />}
       <label
         className="composer-web-toggle"
@@ -3564,6 +3568,9 @@ export default function App() {
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
+      {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
+        quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
+        onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
       <Titlebar
         sidebarToggle={hasContextSidebar && (
           <button
@@ -4191,6 +4198,7 @@ export default function App() {
                   path={document.path}
                   content={document.content}
                   citationLine={line}
+                  onEditImage={setAssetToEdit}
                   defaultModel={settings?.chat.model}
                   documents={libraryView.documents.filter(d => d.projectId === workspace?.managedProjectId)}
                   onReady={element => {
