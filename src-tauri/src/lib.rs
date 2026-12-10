@@ -1,5 +1,6 @@
 mod answer_validation;
 mod answer_revision;
+mod note_image;
 mod assistant;
 mod assistant_commands;
 mod assistant_runtime;
@@ -3041,6 +3042,8 @@ pub fn run() {
             assistant_commands::assistant_select_candidate,
             assistant_commands::assistant_ask,
             answer_revision::assistant_revise_passage,
+            note_image::note_image_preview,
+            note_image::note_image_append,
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
             assistant::tasks::task_prepare_chat_note,

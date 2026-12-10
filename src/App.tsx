@@ -1,5 +1,6 @@
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
+import { NoteImageContext } from "./assistant/InsertSavedImage";
 import MediaViewer from "./library/MediaViewer";
 import {mindName,label as mediaLabel} from "./library/mediaTypes";
 import "./library/media.css";
@@ -3509,6 +3510,22 @@ export default function App() {
     </div>
   );
   return (
+    <NoteImageContext.Provider value={{ library: libraryView,
+      check: target => {
+        const live = syncEditor();
+        if (target.projectId === workspaceRef.current?.managedProjectId && live?.path === target.path &&
+          (live.conflict || live.content !== live.saved || saveInFlight.current)) throw Error(msg("请先保存目标文档的编辑。"));
+      },
+      saved: (target, approved, receipt) => {
+        if (target.projectId === workspaceRef.current?.managedProjectId) {
+          syncCalendarSave({path: target.path, title: target.title, content: receipt.before, hash: approved.noteHash, documentId: target.id},
+            receipt.after, receipt.hash);
+          setIndexDirty(true);
+          void refreshStats();
+        }
+        void refreshLibrary().catch(fail);
+      }
+    }}>
     <div
       {...imeBoundary}
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
@@ -4524,7 +4541,7 @@ export default function App() {
                     }}
                     allowInsert={!generalAsk}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
-                    onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || !!draftContext.sources) ? claim => {
+                    onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
                       const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
                         `Check this claim against the currently selected sources: “${claim}”. Identify supported, contradicted and unmentioned parts with citations, then suggest a careful revision.`);
                       restoreDraftContext({...draftContextRef.current, webAccess: "local-only"});
@@ -5467,5 +5484,6 @@ export default function App() {
         </ModalDialog>
       )}
     </div>
+    </NoteImageContext.Provider>
   );
 }

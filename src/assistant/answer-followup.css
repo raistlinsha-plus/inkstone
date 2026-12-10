@@ -33,3 +33,6 @@
 .answer-followup details {
   margin-block: 0.5rem;
 }
+.note-image-target { display: grid; justify-items: start; gap: .5rem; margin-block: .75rem; }
+.note-image-target label { display: grid; gap: .25rem; width: 100%; }
+.note-image-target select { width: 100%; }
