@@ -187,3 +187,101 @@ async fn loopback_notification_revision() {
         )
         .unwrap();
 }
+
+#[tokio::test]
+#[ignore = "Explicit opt-in: verify a synthetic claim, one text HTTP attempt"]
+async fn live_review_claim_with_two_sources() {
+    use std::io::Write;
+    let path = std::env::var("INKSTONE_CLAIM_LIVE_RECEIPT").expect("new receipt file");
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let mut config = evaluation_v086::saved_settings().unwrap();
+    config.candidate_reading = false;
+    let state = evaluation_v086::isolated_state(
+        temp.path(),
+        config.clone(),
+        credentials::CredentialReader::default(),
+    )
+    .unwrap();
+    let docs = [
+        (
+            "栖湾产品周报.md",
+            "栖湾试点的上线日期待确认，需在验收后另行决定。",
+        ),
+        (
+            "栖湾实施周报.md",
+            "栖湾试点定于周五做验收，周五没有安排上线。",
+        ),
+    ]
+    .map(|(title, body)| {
+        library::create_document(temp.path(), "inbox", title, body)
+            .unwrap()
+            .id
+    });
+    let conversation = assistant::create(
+        temp.path(),
+        assistant::GENERAL_OWNER,
+        None,
+        "合成核对".into(),
+        None,
+    )
+    .unwrap();
+    let sources = Selection {
+        project_id: Some("inbox".into()),
+        document_ids: docs.to_vec(),
+        ..Default::default()
+    };
+    let prompt = "请仅按本轮指定资料核对这句话：“栖湾试点周五已上线”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。";
+    let started = assistant::begin_with_sources(
+        temp.path(),
+        assistant::GENERAL_OWNER,
+        &conversation.id,
+        conversation.revision,
+        prompt,
+        None,
+        None,
+        "claim-review",
+        "keyword",
+        Some(sources),
+        Some(WebAccess::LocalOnly),
+    )
+    .unwrap();
+    let trace = eval_trace::Trace::new(1, 90);
+    let answer = evaluation_v086::CREDENTIAL_DIRECTORY
+        .scope(
+            evaluation_v086::saved_credential_directory().unwrap(),
+            eval_trace::TRACE.scope(
+                trace.clone(),
+                assistant_runtime::general(
+                    None,
+                    &state,
+                    &started,
+                    "claim-review",
+                    "keyword",
+                    &Default::default(),
+                ),
+            ),
+        )
+        .await;
+    let mut row = json!({"model":config.chat.model,"transport":trace.snapshot(),"success":false});
+    if let Ok(answer) = answer {
+        row["syntheticOutput"] = json!(answer.text);
+        row["success"] = json!(
+            answer.text.contains("验收")
+                && answer.text.contains("上线")
+                && !crate::answer_validation::cited_numbers(&answer.text).is_empty()
+                && !answer.external_sources.is_empty()
+                && answer
+                    .external_sources
+                    .iter()
+                    .all(|s| s.document_id.as_ref().is_some_and(|id| docs.contains(id)))
+        );
+    }
+    file.write_all(&serde_json::to_vec_pretty(&row).unwrap())
+        .unwrap();
+    assert_eq!(row["success"], true, "see sanitized receipt");
+}
