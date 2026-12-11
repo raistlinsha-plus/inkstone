@@ -1,4 +1,6 @@
-# Inkstone desktop guide · v1.7.2
+# Inkstone desktop guide · v1.8.0
+
+**Local v1.8 workbench.** Choose **Update from new sources** in a note or **Update an existing brief** under Office tasks in chat. [Review, apply, reschedule and undo](DELIVERY-v1.8.0.en.md)
 
 ## Start in Documents or AI chat
 
