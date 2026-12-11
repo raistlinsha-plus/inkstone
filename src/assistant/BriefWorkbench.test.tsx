@@ -559,3 +559,13 @@ it("retains drafts on an incomplete catalogue, an unreadable purge list, or a no
   await screen.findByLabelText("本次要求");
   expect(localStorage.getItem(key)).toBeTruthy();
 });
+
+it("distinguishes rejected changes from no changes, and focuses the issue", async () => {
+  host({ ...reviewed, suggestions: [], unresolved: ["改期日期需要确认"] });
+  mount();
+  await resume();
+  fireEvent.click(await screen.findByText("查看待核对项"));
+  expect(document.activeElement?.textContent).toContain("改期日期需要确认");
+  expect(screen.queryByText(/没有找到需要更新/)).toBeNull();
+  expect(calls("brief_apply")).toHaveLength(0);
+});

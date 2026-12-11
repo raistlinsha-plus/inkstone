@@ -1,3 +1,4 @@
+import { flushRevisions } from "./assistant/revisionDraft";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
 import { NoteImageContext } from "./assistant/InsertSavedImage";
@@ -1157,6 +1158,7 @@ export default function App() {
         );
       // A failed assistant draft must cancel exit, just like a document draft.
       await assistantRef.current.flushDraft();
+      await flushRevisions();
       cancelSearch();
       const ws = workspaceRef.current;
       const current = docRef.current;
@@ -4789,6 +4791,7 @@ export default function App() {
                       },
                       choose: () => setChooseRequest(n => n + 1),
                     } : undefined}
+                    general={generalAsk}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
                     onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
                       const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,

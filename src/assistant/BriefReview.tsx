@@ -194,7 +194,19 @@ export default function ReviewPassages({
             )}
           </div>
         )}
-        {!job.suggestions.length && (
+        {job.unresolved.length > 0 && (
+          <p role="status" className="brief-callout">
+            {t(
+              `可选 ${job.suggestions.length} 段 · ${job.unresolved.length} 项待核对。待核对内容不会写入。`,
+              `${job.suggestions.length} available · ${job.unresolved.length} to verify. Unverified items will not be saved.`,
+            )}{" "}
+            <a href="#brief-pending-items" onClick={(event) => {
+              event.preventDefault();
+              document.getElementById("brief-pending-items")?.focus();
+            }}>{t("查看待核对项", "Review issues")}</a>
+          </p>
+        )}
+        {!job.suggestions.length && !job.unresolved.length && (
           <p>
             {t(
               "在已读范围内没有找到需要更新的内容。",
@@ -313,7 +325,7 @@ export default function ReviewPassages({
           );
         })}
         {job.unresolved.length > 0 && (
-          <section className="brief-stack brief-callout">
+          <section className="brief-stack brief-callout" id="brief-pending-items" tabIndex={-1}>
             <strong>
               {t("待核对 · 不写入", "Needs review · will not be applied")}
             </strong>

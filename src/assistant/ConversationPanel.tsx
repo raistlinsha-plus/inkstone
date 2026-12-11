@@ -1,3 +1,5 @@
+import RevisionDesk from "./RevisionDesk";
+import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
 import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
@@ -140,6 +142,7 @@ export function ConversationTimeline({
   onOpen,
   allowInsert = true,
   workbench = false,
+  general = false,
   onCopy,
   onTransfer,
   onCreateTasks,
@@ -166,6 +169,7 @@ export function ConversationTimeline({
     trigger?: HTMLButtonElement,
   ) => void;
   workbench?: boolean;
+  general?: boolean;
   allowInsert?: boolean;
   onCopy: (answer: AnswerRecord) => void;
   onTransfer: (kind: "save" | "insert", answer: AnswerRecord) => void;
@@ -443,6 +447,25 @@ export function ConversationTimeline({
             }
             onOrganize={onOrganize && turn && candidate?.status === "complete" && record.text
               ? () => onOrganize(turn, candidate, transferable) : undefined}
+            revision={
+              conversation && turn && candidate && record.complete &&
+              record.snapshot?.finishReason === "stop" && record.trace?.route === "direct" &&
+              !record.memory?.history && !choices.length && !record.sources.length &&
+              !record.externalSources?.length && !record.citationChecks?.length &&
+              !turn.sources?.projectId && !turn.sources?.attachments?.length &&
+              !turn.sources?.image && !turn.sources?.topic && !turn.sources?.documentIds?.length &&
+              record.text.trim() && Array.from(record.text).length <= 12000 ? (
+                <RevisionDesk
+                  key={JSON.stringify([conversation.id,conversation.activeLeafId,turn.id,candidate.id])}
+                  target={revisionTarget(conversation, path, turn, candidate.id, general)}
+                  text={record.text}
+                  question={record.question}
+                  provider={revisionProvider}
+                  disabled={busy || switching || conversation.archived}
+                  onSave={text => onTransfer("save", {...record, text})}
+                />
+              ) : null
+            }
             onRetry={retry}
             onCreateTask={
               onCreateTasks &&
@@ -668,6 +691,7 @@ function ReplyActions({
   onRetry,
   onCreateTask,
   followup,
+  revision,
   children,
 }: {
   source: string;
@@ -681,6 +705,7 @@ function ReplyActions({
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
+  revision?: ReactNode;
   followup: (selection: () => PassageSelection) => ReactNode;
   children: ReactNode;
 }) {
@@ -744,6 +769,7 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
+            {revision}
             {onOrganize && (
               <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
                 <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}

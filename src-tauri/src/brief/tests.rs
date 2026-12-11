@@ -612,3 +612,14 @@ fn qualifiers_and_negations_do_not_become_confirmed_dates() {
         assert!(j.suggestions.is_empty());
     }
 }
+
+#[test]
+fn changed_modality_is_review_only_and_malformed_pending_is_not_no_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = "验收改到 12 月 11 日。";
+    let mut j = plan(dir.path(), input(dir.path(), "验收待定。", &[source], "核对验收"), &Provider::default()).unwrap();
+    model::review(&mut j, json!({"suggestions":[proposal(source,"验收暂定 12 月 11 日。")],"unresolved":[]})).unwrap();
+    assert!(j.suggestions.is_empty());
+    assert!(j.unresolved[0].contains(source) && j.unresolved[0].contains("暂定"));
+    assert!(model::review(&mut j, json!({"suggestions":[],"unresolved":[null]})).is_err());
+}

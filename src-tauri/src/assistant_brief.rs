@@ -11,15 +11,19 @@ pub(super) fn load(
 ) -> Result<(Vec<String>, Option<String>), String> {
     let mut out = Vec::new();
     let mut previous_draft = None;
+    // A failed attempt has no usable body. Recover only across consecutive
+    // source-free failures, never across a scoped answer or an unselected branch.
+    let mut can_recover = true;
     let mut cursor = leaf.map(str::to_owned);
     let mut lookup = db.prepare(
         "SELECT t.parent_turn_id, t.question, c.id,
-                coalesce(json_extract(c.response, '$.trace.route'), json_extract(c.response, '$.retrievalMode'), '')
+                CASE WHEN c.status='complete' THEN coalesce(json_extract(c.response, '$.trace.route'),
+                     json_extract(c.response, '$.retrievalMode'), '') ELSE coalesce(c.status,'') END
          FROM turns t LEFT JOIN candidates c ON c.id=t.selected_candidate_id
-           AND c.turn_id=t.id AND c.status='complete'
+           AND c.turn_id=t.id
          WHERE t.id=?1 AND t.conversation_id=?2"
     ).map_err(err)?;
-    for depth in 0..8 {
+    for _ in 0..8 {
         let Some(id) = cursor else { break };
         let (parent, question, candidate, route): (Option<String>, String, Option<String>, String) =
             lookup
@@ -27,13 +31,12 @@ pub(super) fn load(
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
                 })
                 .map_err(err)?;
-        if route == "direct"
-            && attachments::selection(db, &id)?
-                .as_ref()
-                .is_none_or(Selection::is_empty)
-        {
+        let unscoped = attachments::selection(db, &id)?
+            .as_ref()
+            .is_none_or(Selection::is_empty);
+        if route == "direct" && unscoped {
             out.push(question);
-            if depth == 0 {
+            if can_recover {
                 let body: Option<String> = db
                     .query_row(
                         "SELECT json_extract(response, '$.text') FROM candidates WHERE id=?
@@ -49,6 +52,8 @@ pub(super) fn load(
                 previous_draft = body.map(|text| excerpt(&text, 12000));
             }
         }
+        // A failed instruction is not a confirmed edit. Do not quietly apply it.
+        can_recover &= unscoped && route == "failed";
         cursor = parent;
     }
     out.reverse();

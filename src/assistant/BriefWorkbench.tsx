@@ -729,6 +729,12 @@ export default function BriefWorkbench(props: Props) {
                     "Only the instructions, passages and excerpts below will be sent in one text request. Review each change before saving.",
                   )}
                 </p>
+                {job.status === "failed" && (
+                  <p role="status">{t(
+                    "这次没有得到可审阅的结果，原稿未修改。请检查下方内容，重新发送可能再次计费。",
+                    "No reviewable result. Your note is unchanged. Check the selection before retrying. A retry may incur another charge.",
+                  )}</p>
+                )}
                 {job.attempts > 0 && (
                   <small>
                     {stateLabel(job.status)} ·{" "}

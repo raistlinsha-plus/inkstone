@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.8.1 · 连续改稿 / Continue a draft
+
+从当前普通回答继续改写，比较候选稿、保留本机手改与历史。调整收件人时保留行动人。资料追问按对象核对各项，简报区分没有变化、待核对和生成失败。
+
+Continue from a selected plain answer, compare edits, keep requirements and recover local drafts. Follow-up questions distinguish the current subject and incomplete evidence.
+
 ## v1.8.0 · 更新已有简报
 
 从文档、AI 问答或带资料的历史回答开始，核对实际节选和来源，只改选中的段落。已有关联任务的截止日和跟进日须另行确认。回执支持重开、续办与撤销。[中文指南](docs/DELIVERY-v1.8.0.md) · [English guide](docs/DELIVERY-v1.8.0.en.md)

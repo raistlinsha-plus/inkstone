@@ -9,7 +9,7 @@ use crate::{
 use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use tauri::Emitter;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。拟通知时检查每个动作的执行人和限制条件，不编造额外安排。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -92,8 +92,16 @@ fn transforms_text(request: &str) -> bool {
     .any(|term| request.contains(term))
 }
 
+fn changes_reader(request: &str) -> bool {
+    ["改给", "改写给", "改为给", "改成给", "改成发给", "现在是发给", "改为面向", "改成面向",
+     "收件人改", "读者改", "受众改", "收件人换", "换成写给", "rewrite for", "adapt it for",
+     "change the audience", "address it to", "address this to"]
+        .iter().any(|term| request.contains(term))
+}
+
 fn revises_draft(request: &str) -> bool {
-    ["改给", "改成", "改为", "翻成", "换成", "压缩到", "语气放", "结合这", "加入周报", "make it shorter", "make it more formal", "adapt it for", "rewrite for", "change it to", "address it to"]
+    if changes_reader(request) { return true; }
+    ["改给", "改成", "改为", "翻成", "换成", "压缩到", "压到", "再短", "缩至", "再精简", "语气放", "结合这", "加入周报", "make it shorter", "make it more formal", "adapt it for", "rewrite for", "change it to", "address it to"]
         .iter().any(|term| request.contains(term))
 }
 
@@ -1053,7 +1061,7 @@ pub async fn general(
     let system = if grounded {
         providers::ANSWER_SYSTEM
     } else if revision {
-        "你是写作编辑，依据用户提供的材料完成当前委托。"
+        "你是写作编辑，依据用户提供的材料完成当前委托。核对过程在内部完成。只输出用户要求的成品，不附核对说明、修改理由或字数统计。"
     } else {
         GENERAL_SYSTEM
     };
@@ -1079,9 +1087,12 @@ pub async fn general(
     } else {
         question.to_owned()
     };
-    let new_recipient = ["改给", "改为给", "改成给", "改成发给", "改为面向", "改成面向", "rewrite for", "adapt it for", "address it to", "address this to"].iter().any(|term| request_body.contains(term));
+    if selected_scope && !transform && !revises_draft(&request_body) {
+        prompt.push_str("\n先确定当前问题的对象与适用范围。用户明确换对象时，以本轮新对象为准，旧对象仅供辨别。若问多项，按提问顺序逐一写出字段名和完整取值，每项就近引用。只将缺少该对象原文支持的字段标为资料未说明，不得因此略去其他有依据的字段。");
+    }
+    let new_recipient = changes_reader(&request_body);
     if revision && new_recipient {
-        prompt = format!("重写上一份成品，使全文能直接交给本轮指定的读者。按行动人区分每件事：新收件人要做什么，原参与者仍须做什么。保留上稿中仍有效的行动、时间、地点和篇幅限制。逐项核对此次新增的要求。按用户要求的形式输出。\n\n最新委托：{prompt}");
+        prompt = format!("重写上一份成品，使全文能直接交给本轮指定的读者。称呼与语气面向新读者。除非本轮明确改派，原文中每件事由谁做、只适用于谁必须逐一保留，不能把某个角色的要求扩展到全体读者。用原委托核对主语、动作、专有名称、时间与地点，防止延续上一稿的遗漏。保留仍有效的篇幅限制。逐项核对此次新增的要求。按用户要求的形式输出。\n\n最新委托：{prompt}");
     } else if revision {
         prompt = format!("按最新委托编辑上稿。以更新后的事实为准，核对每个时间对应的事件，保留其余条件。检查最终正文的语言、长度和句数。\n\n最新委托：{prompt}");
     }
@@ -1516,6 +1527,15 @@ fn response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn changing_the_reader_is_a_revision_but_quoted_examples_are_not() {
+        for instruction in ["收件人改为合作伙伴", "请改写给听众", "现在是发给客户", "change the audience to staff"] {
+            assert!(changes_reader(instruction) && revises_draft(instruction));
+        }
+        assert!(!changes_reader(&request_text("解释“收件人改为同事”这句话").0));
+        assert!(!changes_reader("改问第二组"));
+    }
 
     #[test]
     fn web_reservation_yields_to_the_only_local_excerpt_and_records_final_omissions() {
