@@ -1,27 +1,29 @@
-# 在 Mac 上开始使用 Inkstone v1.7.0
+# 在 Mac 上开始使用 Inkstone v1.8.3
 
-面向 macOS 13 及以上的 Apple Silicon Mac，界面可选择简体中文或英语，也可以跟随系统语言。v1.7.0 稳定发布页提供源码归档和 SHA-256 校验文件。已经安装 Inkstone 的读者可以从下文的离线样例开始，也可以直接打开[用户操作手册](USER-MANUAL.zh-CN.md)。
+使用 macOS 13 或更高版本的 Apple Silicon Mac。界面可选简体中文、英语或跟随系统。稳定版提供源码和 SHA-256 校验文件，Mac 测试版 DMG 单独提供。Windows 11 x64 仍是工程候选版。
 
-[English quick start](QUICKSTART.en.md) · [本版发布说明](DELIVERY-v1.7.0.md)
+**先试一段简报。** 在[浏览器演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo)里点「查看变化 → 末尾」，勾选清单改期的建议并应用，再撤销。试着[改一封邀请函](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#draft-demo)，删掉必留原句，看看提示。两个练习都用虚构资料，无需安装或模型密钥。
+
+[English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v1.8.3.md)
 
 ## 试用 Mac 测试版 DMG
 
-打开预发布页，在 **Assets** 下下载 DMG。若已安装砚台，先备份现有空间，再打开磁盘映像，把 Inkstone 拖进「应用程序」。测试包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1)
+打开预发布页，在 **Assets** 下下载 DMG。若已安装砚台，先备份现有空间，再打开磁盘映像，把 Inkstone 拖进「应用程序」。测试包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1)
 
-包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开；请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
+包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
 
 ## 运行稳定版源码
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v1.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.8.3 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先完成一次离线练习
 
@@ -31,7 +33,17 @@ npm run desktop
 
 ## 用自己的模型改一份稿
 
-在「模型与设置」配置并测试问答服务。打开「AI 问答」，输入「周五下午两点在工作室有一场工作坊，请给参加者写条简短邀请」。接着说「改发给主持人，保留时间地点」。发送前核对每个人要做的事。[工作台双语练习](../examples/v1.6-workbench/README.md)
+1. 在「模型与设置」配置、测试并启用问答服务。打开「AI 问答」，不添加资料，输入「周五上午九点北厅有场说明会，请写一封邀请函。请讲者提前 10 分钟到场。」
+2. 回答完成后点「继续改这版」。展开「写作要求」，将「请讲者提前 10 分钟到场。」设为逐字保留的原句。在「本次修改」中写「改发给客户，控制在 70 字内」，再点「生成修改稿」。
+3. 用「只看变化」核对时间、地点和谁应提前到场。可以手改建议再「采用这版」，也可保留当前稿。要把结果留在空间里，点「另存为文档」。[改稿与历史版本](USER-MANUAL.zh-CN.md#日常问答与连续改稿)
+
+## 把周报里的新日期写回简报
+
+1. 解压[两份练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/brief/brief-zh-CN.zip)，将两篇 Markdown 导入同一空间。打开《栖湾简报》，选中验收清单所在段落，点「文件操作 → 用新资料更新」。
+2. 添加《实施周报》，从节选中选「最后决定」或「末尾」。核对原文、未选部分和接收服务。确认发送后，检查改期的是清单提交期限，演示日期仍为 12 月 11 日。只勾选正确的段落，再点「应用所选」。
+3. 采纳后再修改并保存周报，重新打开简报，点「查看变化」。若改动不影响结论，选「已核对，保留原稿」。需要更新时，再选段和核对依据。刚导入的笔记要先采纳一次更新才会关联。[发送范围、任务改期与撤销](DELIVERY-v1.8.3.md)
+
+真实改稿和生成建议会向你配置的服务发送稿件或选中段落、要求和相关节选，可能计费。阅读节选和查看变化在本机完成。
 
 ## 用自己的笔记完成一次真实问答
 
@@ -44,7 +56,7 @@ npm run desktop
 ## 接下来可以做什么
 
 - **给笔记中的工作排期。** 在「任务 → 今天」填标题，按 Enter 添加，打开详情安排执行时段。点左侧「日历」核对时间，点来源文档回到 Markdown 里的同一项任务。
-- **维护一个知识主题。** 在「知识 Wiki → 资料范围」选定主题和文档，保存后点「整理所选资料」。整理将获准的文本发送至问答模型。首次可选「发布前全部审阅」，再到「待审阅」逐条核对并发布。[Wiki 审阅说明](DELIVERY-v0.9.4.md)
+- **维护知识专题。** 在笔记里点「整理为专题 → 核对节选」，检查准备发送的章节或行段。确认后生成待审稿，回到「文档 → 知识专题」核对原句再发布。后续整理可补选未发送部分。
 - **让同伴陪读。** 从「书房同伴」选择角色，在「桌宠」点「显示桌宠」，回到文档后试试拖到另一侧。保存一篇修改过的文档后，点页边角色可以预览并确认一条经历。[同伴使用说明](DELIVERY-v0.9.6.md)
 - **留一份可验证的备份。** 在空间首页点「备份与恢复预演」，选择父目录，生成并校验备份，再用全新目录做一次恢复预演。[用户操作手册](USER-MANUAL.zh-CN.md)
 

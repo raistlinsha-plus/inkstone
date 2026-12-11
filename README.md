@@ -2,21 +2,27 @@
 
 [简体中文](docs/README.zh-CN.md) · **English**
 
-Inkstone is a local Markdown and AI workspace for Apple Silicon Macs. Use your own model to draft a message or work through an idea. When a question depends on your notes, choose the sources, check the cited lines and save the result with the tasks you want to follow up.
+Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model to draft a message, ask questions with citations or update a brief. When a source changes, find the passage that relied on it and decide what to keep.
 
-[**Get the v1.7.0 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0) · [**Download the Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Desktop quickstart](docs/QUICKSTART.en.md)
+[**Get the v1.8.3 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3) · [**Download the Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Desktop quickstart](docs/QUICKSTART.en.md)
 
 The DMG is a prerelease for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445)
 
-**Prepare a review from two reports.** Open knowledge topics in a document space, choose the reports and check the source excerpts. In AI chat, use the office agent to draft meeting materials. To make a cover, edit a reference image and save the result to your space. [v1.7 workflows and release notes](docs/DELIVERY-v1.7.0.en.md)
+## One changed deadline, one paragraph to update
 
-![A reading night planned on the Inkstone canvas, with three colored branches for choosing a book, preparing the event and following up](docs/assets/v1.2.0-beta.3/en/mind-map.png)
+A weekly report ends with a new checklist deadline. Does that also change the demo or launch date?
 
-**Try this map on your Mac.** Import the sample file, double-click a topic to rename it, then drag a branch into empty space. Its children follow it. Save and reopen the file to pick up where you left off. [Sample map](docs/assets/v1.2.0-beta.3/en/reading-night.mmd) · [Canvas controls](docs/USER-MANUAL.en.md#edit-a-standalone-mind-map-on-the-canvas)
+1. In the brief, open **Update from new sources**. Choose the weekly report, jump to the end and inspect the excerpt before sending.
+2. Review the proposed change alongside its source. Accept the checklist paragraph. The demo stays on 11 December and the launch date remains open.
+3. Edit the report again. Follow the source update back to the paragraph you accepted, then keep your wording or start a new review.
 
-**Try Q&A in your browser.** Compare attendance at two fictional reading events. Open the cited lines, then schedule the follow-up. The interactive demo uses sample notes and preset answers and works without a model key. [Open the demo](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Use the same note on your Mac](examples/quick-tour/README.md)
+[Try it and undo it in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Use the same Markdown files on your Mac](examples/v1.8-workbench/README.md) · [v1.8.3 release notes](docs/DELIVERY-v1.8.3.en.md)
 
-Pair a whiteboard photo with a meeting note in chat, or generate an illustration with your own provider and save it in the project. [Photo and image generation guide](docs/USER-MANUAL.en.md)
+![Reviewing a changed source and the linked passage in a project brief](docs/assets/v1.8.3/02-impact-700-en.png)
+
+**Starting with a blank page?** Ask for an internal announcement in AI chat, then revise it for guests. Compare drafts side by side, keep your own edits and restore earlier versions. [See the editor](docs/assets/v1.8.3/01-revision-700-en.png) · [Try a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo)
+
+The browser demo uses fictional notes and preset answers. No API key is needed. Desktop screenshots use sample data.
 
 ## Work with your notes
 
@@ -34,10 +40,10 @@ Pair a whiteboard photo with a meeting note in chat, or generate an illustration
 
 ## Try it from source
 
-Version 1.7.0 is available as a stable source release. On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
+Version 1.8.3 is available as a stable source release. On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v1.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.8.3 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -60,10 +66,10 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v1.7.0.en.md) | [交付与验证](docs/DELIVERY-v1.7.0.md) |
+| Release notes and verification | [Release notes](docs/DELIVERY-v1.8.3.en.md) | [交付与验证](docs/DELIVERY-v1.8.3.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
-[Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions/11) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)
+[Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)
 
 ## License
 

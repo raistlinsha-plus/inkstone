@@ -1,10 +1,14 @@
-# Get started with Inkstone v1.7.0 on a Mac
+# Get started with Inkstone v1.8.3 on a Mac
 
-The stable source release targets Apple Silicon Macs with macOS 13 or later. The interface supports English and Simplified Chinese. To change it after launch, open **Models and settings → Language / 语言**. [简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.7.0.en.md)
+Use an Apple Silicon Mac running macOS 13 or later. The stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
+
+**Try a brief first.** In the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo), choose **Review changes → Last section**, select the new checklist deadline, apply it, then undo. In the [invitation exercise](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo), try removing the required phrase. Both exercises use fictional notes and need no installation or model key.
+
+[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.8.3.en.md)
 
 ## Try the Mac test DMG
 
-Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1)
+Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1)
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
@@ -13,13 +17,13 @@ The app is ad hoc signed, has no Developer ID signature and has not been notariz
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v1.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.8.3 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3)
 
 ## Try it without a model key
 
@@ -29,7 +33,17 @@ Leave the command running while you try Inkstone. For a standalone local build, 
 
 ## Try a draft with your own model
 
-In **Models and settings**, configure and test your chat provider. Open **AI chat** and ask “Write a short invitation for a workshop on Friday at 2 p.m. in the studio.” In the same conversation ask “Make it a reminder for the hosts. Keep the time and place.” Check the participants and actions before sharing the draft. [Guided workbench exercise](../examples/v1.6-workbench/README.md)
+1. In **Models and settings**, configure, test and enable your chat provider. Open **AI chat** without sources and ask “Write an invitation for a briefing at 9 am on Friday in North Hall. Speakers should arrive 10 minutes early.”
+2. Under the completed answer, choose **Continue editing**. In **Requirements**, enter “Speakers should arrive 10 minutes early.” under **Keep verbatim**. In **What should change?**, ask for a client invitation under 110 characters. Choose **Generate revision**.
+3. Use **Show changes** to check the time, place and who should arrive early. Edit the suggestion and **Accept this version**, or keep the current draft. Choose **Save as document** to keep a note in your space. [Drafts and version history](USER-MANUAL.en.md#draft-and-revise-without-sources)
+
+## Bring a new deadline into an existing brief
+
+1. Unzip the [sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/brief/brief-en.zip) and import both Markdown files into the same space. Open Harbour brief, select the checklist paragraph and choose **File actions → Update from new sources**.
+2. Add Weekly report and choose **Closing decision** or **End**. Check the excerpt, excluded text and receiving service. After confirming the request, verify that the checklist deadline moved and the walkthrough is still on 11 December. Check only the correct change, then choose **Apply selected**.
+3. Once you have applied an update, edit and save the report. Reopen the brief and choose **Review changes**. If the conclusion still holds, choose **Reviewed · Keep original**. Otherwise review the passage and its evidence again. The link between imported notes starts with the first applied update. [Send scope, task dates and undo](DELIVERY-v1.8.3.en.md)
+
+Generating a revision or suggestion sends the draft or selected passages, instructions and relevant excerpts to your provider. Charges may apply. Browsing excerpts and reviewing changes are local.
 
 ## Ask your own question
 
@@ -42,7 +56,7 @@ Keyword search runs locally. A real answer sends the question, relevant context 
 ## Next steps
 
 - **Schedule work.** Open **Tasks → Today**, enter a title and press Enter. Open the new task and schedule a time slot. Inspect the block in **Calendar**, then open its source note.
-- **Compile a Wiki.** Open **Knowledge Wiki → Sources**, choose the allowed notes, save the scope, then choose **Compile selected sources**. The selected source text goes to the configured chat model. Inspect citations before publishing.
+- **Maintain a topic.** In a note, choose **Create a topic → Review excerpts**. Inspect the sections or lines you plan to send, then confirm to generate a draft. Review quotations under **Documents → Knowledge topics** before publishing. On later runs you can select unsent passages.
 - **Read with a companion.** Open **Study companion**, choose a character and show the desk pet. Confirm an experience after saving a note to begin the character’s journal.
 - **Verify a backup.** Open **Backup and restore rehearsal** in the space home, create and verify the archive, then restore a rehearsal copy to an empty destination.
 

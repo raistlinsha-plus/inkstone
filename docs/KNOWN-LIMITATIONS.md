@@ -1,4 +1,10 @@
-# Known limitations · v1.7.0
+# Known limitations · v1.8.3
+
+Drafts and excerpts are local records. A draft can include unsent instructions and editable text in a portable backup. Keep backups private. Generated revisions can omit audience details. Check recipients, actions and deadlines before using a draft.
+
+Only applied changes with retained, verifiable receipts can be traced. A note edited by hand may require manual comparison. A sent excerpt is evidence of a request, never proof of understanding. A sentence too long to fit may need to be split in the original. After a connection loss, check for a possible charge before retrying. [Examples and boundaries](DELIVERY-v1.8.3.en.md)
+
+## Earlier results
 
 Version 1.4 supports one library image in a general chat turn. Vision sends a confirmed JPEG preview. Generation requires an image-capable provider returning inline image data. [Image workflows in v1.4](DELIVERY-v1.4.0.en.md)
 

@@ -1,14 +1,20 @@
 # Inkstone product tour
 
-**New in v1.7.0.** Open topics from Documents, check a claim or revise a passage in chat, prepare meeting materials with the office agent and use a reference image to edit the cover. [Release guide](DELIVERY-v1.7.0.en.md)
+**English** · [简体中文](PRODUCT.md) · [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md)
 
-Pair an image with a note in chat. Use its OCR, a saved description or a confirmed preview for your vision model. Generate images with a configured service and choose a project folder after preview. [User guide](USER-MANUAL.en.md)
+**Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
-**English** · [简体中文](PRODUCT.md) · [User manual](USER-MANUAL.en.md)
+## What you can do in v1.8.3
 
-**Inkstone** runs on Apple Silicon Macs with macOS 13 or later. Inkstone brings together Markdown notes, questions about the source material, and the actions you decide to take. You can write, schedule tasks and search your notes offline. Add your own compatible model to ask questions or compile a project Wiki.
+A weekly report opens with a walkthrough on 11 December. Its final section moves the checklist deadline to 14 December. Select that section, compare it with the old wording and apply only the change to the checklist. When the report changes again, return to the source from your brief and decide whether it needs another edit. [Try the fictional brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo).
 
-Suppose you promise on Monday to send a draft by Friday. Select the promise in chat, choose the note where it belongs, and set Friday as the due date. Reserve a writing session for Wednesday in Calendar. When Wednesday comes, open the task from the calendar to jump to the checklist line in your note. The interface supports English and Simplified Chinese. You can set the language for new answers independently. [Changelog](../CHANGELOG.md)
+| What changed | Where to start | What to check |
+| --- | --- | --- |
+| The invitation is now for clients. Only speakers need to arrive early. | Since v1.8.1, choose **Continue editing** under a direct answer. | Set the audience, character limit and required wording. Compare drafts, edit by hand or restore an earlier version. [Try the invitation](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo) |
+| A source changed after you used it in a brief. | Since v1.8.2, choose **Review changes** in the brief. | Compare the current draft with the source. Keep the wording if a sentence simply moved, or prepare a new suggestion if the decision changed. |
+| A long report leaves the decision until the end. | In v1.8.3, review excerpts for briefs, meetings and topics. | Check sections, line numbers and excluded passages. Topics also support custom ranges and selecting unsent text. Verify the quotes before writing or publishing. |
+
+[Release guide and limits](DELIVERY-v1.8.3.en.md) · [Changelog](../CHANGELOG.md)
 
 ## Start with two notes
 
@@ -24,8 +30,9 @@ Import a project plan and a retrospective into one space. Search for a phrase to
 | Tasks | Quickly add an item, insert one into a note, or select an action from a conversation and confirm it. | Each tracked item has a Markdown checklist line. Its title, completion, deadline and schedule are shared across views. **Save and break down with AI** carries the saved title and schedule into a draft question. |
 | Calendar | See work sessions, deadlines and follow-ups in the week view. Drag a session to change when you will work. | Schedule edits go back to the source. Open an item's document link to jump to the line. Document calendar entries also support ICS export. |
 | Search and document Q&A | Use keyword search offline or ask about a specific document or space. | Results point to the relevant passage. A saved answer retains the cited excerpt for comparison with the current text. |
-| AI chat | Translate, rewrite or ask follow-up questions. Choose source documents or attach local text files for a single turn. | Conversations and source references stay in local history. You can save an answer as Markdown. |
-| Knowledge Wiki | Select sources in a space, inspect proposed topics and check conflicting accounts. | Published topics link to their evidence. Reject a proposal or publish only verified excerpts when appropriate. |
+| AI chat | Ask questions, translate or revise a draft. Add sources for a turn. Use text recognized in a picture, its description or a preview you confirm. | Keep chat history and source references. Save an answer as a note, or preview and save a generated or edited image to a space. |
+| Office tasks | Prepare meeting materials or update a brief from notes or a published topic. | Review the agenda, invitation and actions, or apply edits paragraph by paragraph. Confirm changes to task deadlines and follow-up dates separately. |
+| Knowledge topics | Select sources in a space, inspect proposed topics and check conflicting accounts. | Published topics link to their evidence. Reject a proposal or publish only verified excerpts when appropriate. |
 | Study companion | Choose an optional page-edge character and decide which completed work to record. | Confirmed experiences, story progress and unlocked artwork stay on your Mac. |
 
 [Reading night mind map](assets/v1.2.0-beta.3/en/mind-map.png) · [Open the sample file](assets/v1.2.0-beta.3/en/reading-night.mmd) · [Document chart](assets/v1.2.0-beta.1/en/workspace.png) · [Task list](assets/v1.2.0-beta.1/en/tasks.png) · [Calendar](assets/v1.2.0-beta.1/en/calendar.png)
@@ -48,4 +55,4 @@ A managed space holds copies, so importing notes from different locations preser
 
 Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-GitHub provides the source release and its checksum. Build the desktop app locally on an Apple Silicon Mac. [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md) · [Changelog](../CHANGELOG.md)
+The stable GitHub release provides source code and checksums. The separate Apple Silicon Mac test DMG uses ad hoc signing and has not been notarized by Apple. macOS may block first launch. Windows 11 x64 remains an engineering candidate. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
