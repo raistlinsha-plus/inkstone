@@ -20,6 +20,8 @@ import ReviewPassages, { RequestContent } from "./BriefReview";
 import { draftKey, reviewKey, storeDraft, type BriefSeed } from "./briefDraft";
 import type { BriefInput, BriefJob, BriefSummary } from "./briefTypes";
 import type { BriefApply, BriefReview, WriteReceipt } from "./briefWriteTypes";
+import BriefTasks, { pendingTasks, taskDraftKey } from "./BriefTasks";
+import type { BriefReschedule } from "./briefWriteTypes";
 import "./brief-workbench.css";
 
 type Props = BriefSeed & {
@@ -44,6 +46,21 @@ function stateLabel(status: BriefSummary["status"]) {
     stopped: t("已停止", "Stopped"),
     interrupted: t("已中断", "Interrupted"),
   }[status];
+}
+function historyLabel(item: BriefSummary, taskCount: number) {
+  if (item.noteStatus === "applied")
+    return (
+      t("简报已更新", "Note updated") +
+      (taskCount
+        ? t(
+            " · " + taskCount + " 项改期待处理",
+            " · " + taskCount + " date changes pending",
+          )
+        : "")
+    );
+  if (item.noteStatus === "undone") return t("正文已撤销", "Note reverted");
+  if (item.noteStatus === "uncertain") return t("结果待核对", "Check receipt");
+  return stateLabel(item.status);
 }
 function Receipt({
   receipt,
@@ -113,6 +130,7 @@ export default function BriefWorkbench(props: Props) {
     props;
   const { t } = useLocale();
   const [jobs, setJobs] = useState<BriefSummary[]>([]);
+  const [pending, setPending] = useState<Record<string, number>>({});
   const [job, setJob] = useState<BriefJob>();
   const [review, setReview] = useState<BriefReview>();
   const [revise, setRevise] = useState<BriefJob>();
@@ -168,6 +186,12 @@ export default function BriefWorkbench(props: Props) {
     let active = true;
     void invoke<BriefSummary[]>("brief_jobs", { projectId })
       .then((list) => {
+        if (active && props.tasksEnabled)
+          setPending(
+            Object.fromEntries(
+              list.map((j) => [j.id, pendingTasks(j.id).length]),
+            ),
+          );
         if (active)
           setJobs((old) => [
             ...old,
@@ -184,6 +208,27 @@ export default function BriefWorkbench(props: Props) {
   useEffect(() => {
     if (job || revise) heading.current?.focus();
   }, [job?.id, phase, revise]);
+  useEffect(() => {
+    if (!job || job.staleSources) return;
+    let active = true;
+    const revalidate = () => {
+      if (lock.current) return;
+      void invoke<BriefJob>("brief_job", { jobId: job.id })
+        .then((latest) => {
+          if (!active || lock.current || !latest.staleSources) return;
+          setJob(latest);
+          storeDraft(reviewKey(job.id), null);
+        })
+        .catch((e) => {
+          if (active && !lock.current) setError(String(e));
+        });
+    };
+    window.addEventListener("focus", revalidate);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", revalidate);
+    };
+  }, [job]);
   function install(
     next?: BriefJob,
     check?: BriefReview,
@@ -194,7 +239,19 @@ export default function BriefWorkbench(props: Props) {
     setReceipts(history);
     setRevise(undefined);
     if (next) {
-      setJobs((old) => [next, ...old.filter((j) => j.id !== next.id)]);
+      const { id, projectId, targetId, targetTitle, status, brief } = next;
+      setJobs((old) => [
+        {
+          id,
+          projectId,
+          targetId,
+          targetTitle,
+          status,
+          brief,
+          noteStatus: history.find((r) => r.kind === "note")?.status,
+        },
+        ...old.filter((j) => j.id !== next.id),
+      ]);
       if (next.staleSources || history.length)
         storeDraft(reviewKey(next.id), null);
     }
@@ -306,6 +363,14 @@ export default function BriefWorkbench(props: Props) {
       ...old.filter((item) => item.id !== receipt.id),
     ]);
     storeDraft(reviewKey(receipt.jobId), null);
+    if (receipt.kind === "note")
+      setJobs((old) =>
+        old.map((item) =>
+          item.id === receipt.jobId
+            ? { ...item, noteStatus: receipt.status }
+            : item,
+        ),
+      );
     try {
       await onRefresh(receipt);
     } catch (e) {
@@ -347,6 +412,19 @@ export default function BriefWorkbench(props: Props) {
       }
     });
   }
+  function reschedule(input: BriefReschedule) {
+    void perform("applying", async () => {
+      try {
+        await record(
+          await invoke<WriteReceipt>("brief_reschedule", { ...input }),
+        );
+      } catch (e) {
+        // Reload the ledger before permitting a retry. The host may already have saved the file.
+        await load(input.jobId);
+        throw e;
+      }
+    });
+  }
   function confirm() {
     setPrompt(undefined);
     if (!job || !prompt) return;
@@ -358,6 +436,7 @@ export default function BriefWorkbench(props: Props) {
       void perform("forgetting", async () => {
         await invoke("brief_forget", { jobId: job.id });
         storeDraft(reviewKey(job.id), null);
+        storeDraft(taskDraftKey(job.id), null);
         setJobs((old) => old.filter((item) => item.id !== job.id));
         install();
       });
@@ -441,7 +520,7 @@ export default function BriefWorkbench(props: Props) {
                 </option>
                 {jobs.map((j) => (
                   <option key={j.id} value={j.id}>
-                    {j.targetTitle} · {stateLabel(j.status)} ·{" "}
+                    {j.targetTitle} · {historyLabel(j, pending[j.id] ?? 0)} ·{" "}
                     {j.brief?.slice(0, 38)} · {j.id.slice(-6)}
                   </option>
                 ))}
@@ -501,6 +580,33 @@ export default function BriefWorkbench(props: Props) {
                 open={() => openDocument(job.targetId)}
                 undo={() => setPrompt(noteReceipt)}
               />
+              {props.tasksEnabled && (
+                <BriefTasks
+                  key={job.id}
+                  jobId={job.id}
+                  enabled={
+                    noteReceipt.status === "applied" && !job.staleSources
+                  }
+                  busy={busy}
+                  receipts={receipts}
+                  onOpen={openDocument}
+                  onApply={reschedule}
+                  onUndo={setPrompt}
+                  onPending={(count) =>
+                    setPending((old) =>
+                      old[job.id] === count ? old : { ...old, [job.id]: count },
+                    )
+                  }
+                  onCalendar={
+                    props.onCalendar
+                      ? (documentId, taskId, day) => {
+                          onClose();
+                          props.onCalendar?.(documentId, taskId, day);
+                        }
+                      : undefined
+                  }
+                />
+              )}
               {job.staleSources && (
                 <small>
                   {t(

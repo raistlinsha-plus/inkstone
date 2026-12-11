@@ -19,12 +19,15 @@ export function unread({
   startLine,
   endLine,
   lineCount,
+  partialLine,
 }: {
+  partialLine?: boolean;
   startLine: number;
   endLine: number;
   lineCount: number;
 }) {
   const parts = [];
+  if (partialLine) parts.push(t("同一行的其余内容", "Rest of the line"));
   if (startLine > 1)
     parts.push(lineLabel({ startLine: 1, endLine: startLine - 1 }));
   if (endLine < lineCount)

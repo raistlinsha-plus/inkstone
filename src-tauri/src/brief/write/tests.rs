@@ -16,7 +16,7 @@ fn manuscript() -> String {
     format!("# 栖湾\r\n\r\n{OLD}\r\n\r\n{OLD_B}\r\n\r\n**对外口径** [详情](doc.md)\r\n\r\n![图](./a.png)\r\n\r\n| A | B |\r\n|---|---|\r\n| 一 | 二 |\r\n\r\n- [ ] 任务\r\n\r\n## 对照\r\n\r\n{OLD}")
 }
 
-fn save_job(data: &Path, j: &Job) {
+pub(super) fn save_job(data: &Path, j: &Job) {
     store(data)
         .unwrap()
         .execute(
@@ -26,8 +26,13 @@ fn save_job(data: &Path, j: &Job) {
         .unwrap();
 }
 
-fn fixture(data: &Path) -> Job {
-    let space = library::create_project(data, "简报试验").unwrap().id;
+pub(super) fn fixture(data: &Path) -> Job {
+    let space = library::create_project(
+        data,
+        &format!("简报试验{}", &uuid::Uuid::new_v4().to_string()[..8]),
+    )
+    .unwrap()
+    .id;
     let target = library::create_document(data, &space, "每周简报.md", &manuscript()).unwrap();
     let source = library::create_document(data, &space, "实施周报.md", SOURCE).unwrap();
     let note = document(data, &space, &source.id).unwrap();
@@ -88,7 +93,7 @@ fn fixture(data: &Path) -> Job {
     j
 }
 
-fn edits(j: &Job, n: usize) -> Vec<Edit> {
+pub(super) fn edits(j: &Job, n: usize) -> Vec<Edit> {
     j.suggestions
         .iter()
         .take(n)
@@ -99,11 +104,11 @@ fn edits(j: &Job, n: usize) -> Vec<Edit> {
         .collect()
 }
 
-fn file(data: &Path, j: &Job) -> FileData {
+pub(super) fn file(data: &Path, j: &Job) -> FileData {
     read_note(data, &j.project_id, &j.target_id).unwrap()
 }
 
-fn manual(data: &Path, j: &Job, content: &str) {
+pub(super) fn manual(data: &Path, j: &Job, content: &str) {
     let f = file(data, j);
     let ws = documents::library_workspace(data, &j.project_id).unwrap();
     documents::save(&ws, data, &f.path, content, &f.hash).unwrap();

@@ -28,6 +28,8 @@ fn err(e: impl std::fmt::Display) -> String {
 struct Paragraph {
     id: String,
     #[serde(default)]
+    partial_line: bool,
+    #[serde(default)]
     ambiguous: bool,
     heading: String,
     start_line: usize,
@@ -71,6 +73,8 @@ pub(crate) struct Input {
 #[serde(rename_all = "camelCase")]
 struct Report {
     id: String,
+    #[serde(default)]
+    partial_line: bool,
     document_id: String,
     title: String,
     hash: String,
@@ -136,6 +140,7 @@ pub(crate) struct Summary {
     target_title: String,
     brief: String,
     status: String,
+    note_status: Option<String>,
 }
 
 fn store(data: &Path) -> Result<Connection, String> {
@@ -144,7 +149,13 @@ fn store(data: &Path) -> Result<Connection, String> {
         "CREATE TABLE IF NOT EXISTS brief_jobs (
         id TEXT PRIMARY KEY, project TEXT NOT NULL, job TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS brief_jobs_project ON brief_jobs(project);",
+    CREATE INDEX IF NOT EXISTS brief_jobs_project ON brief_jobs(project);
+    CREATE TABLE IF NOT EXISTS brief_writes(
+        id TEXT PRIMARY KEY, job TEXT NOT NULL, target TEXT NOT NULL,
+        confirmation TEXT NOT NULL UNIQUE, entry TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS brief_write_job ON brief_writes(job);
+    CREATE INDEX IF NOT EXISTS brief_write_target ON brief_writes(target);",
     )
     .map_err(err)?;
     Ok(c)
@@ -256,12 +267,25 @@ fn sources(
                 out.omitted_quotes += 1;
                 continue;
             }
-            let file = read_note(data, project, &r.document_id)?;
-            if file.hash != r.hash {
+            // Published topics may cite read-only imports. The topic authority
+            // already checked each original in the same managed space.
+            let doc = library::get(data, &r.document_id)?;
+            let file = documents::read(
+                &documents::library_workspace(data, project)?,
+                data,
+                &doc.path,
+            )?;
+            if doc.project_id != project
+                || doc.status != "ready"
+                || file.missing
+                || file.draft.is_some()
+                || file.hash != r.hash
+            {
                 return Err("专题引文已变化 / Topic evidence changed".into());
             }
             out.reports.push(Report {
                 id: format!("q{}", index + 1),
+                partial_line: false,
                 document_id: r.document_id,
                 title: r.title,
                 hash: r.hash,
@@ -290,6 +314,7 @@ fn sources(
                 .ok_or("节选已变化，请重新选择 / Select an excerpt again")?;
             out.reports.push(Report {
                 id: e.id,
+                partial_line: e.partial_line,
                 document_id: note.document_id,
                 title: note.title,
                 hash: note.hash,
@@ -416,11 +441,18 @@ pub(crate) fn brief_jobs(
     state: State<'_, AppState>,
     project_id: String,
 ) -> Result<Vec<Summary>, String> {
+    summaries(&state, &project_id)
+}
+fn summaries(state: &AppState, project_id: &str) -> Result<Vec<Summary>, String> {
     let _permit = maintenance::mutation(&state.data_dir)?;
     let active = state.chat_request.lock().map_err(err)?.clone();
     let c = store(&state.data_dir)?;
     let mut stmt=c.prepare("SELECT id,project,json_extract(job,'$.targetId'),json_extract(job,'$.targetTitle'),
-        substr(json_extract(job,'$.brief'),1,80),json_extract(job,'$.status'),json_extract(job,'$.requestId')
+        substr(json_extract(job,'$.brief'),1,80),json_extract(job,'$.status'),json_extract(job,'$.requestId'),
+        (SELECT CASE WHEN json_type(entry,'$.pending')='object' THEN 'uncertain'
+                     ELSE json_extract(entry,'$.receipt.status') END
+          FROM brief_writes WHERE brief_writes.job=brief_jobs.id AND json_extract(entry,'$.receipt.kind')='note'
+          ORDER BY rowid DESC LIMIT 1)
         FROM brief_jobs WHERE project=? ORDER BY rowid DESC").map_err(err)?;
     let rows = stmt
         .query_map([project_id], |r| {
@@ -436,6 +468,7 @@ pub(crate) fn brief_jobs(
                 target_title: r.get(3)?,
                 brief: r.get(4)?,
                 status,
+                note_status: r.get(7)?,
             })
         })
         .map_err(err)?;

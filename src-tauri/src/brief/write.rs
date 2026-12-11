@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, ops::Range, path::Path};
 
 mod ledger;
+pub(crate) mod tasks;
 #[cfg(test)]
 mod tests;
 
@@ -16,8 +17,8 @@ mod tests;
 #[serde(rename_all = "camelCase")]
 pub struct BriefPatch {
     paragraph_id: String,
-    before: String,
-    after: String,
+    pub(super) before: String,
+    pub(super) after: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     task_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -29,13 +30,13 @@ pub struct BriefPatch {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteReceipt {
-    id: String,
+    pub(super) id: String,
     job_id: String,
     document_id: String,
     document_title: String,
     kind: String,
-    status: String,
-    changes: Vec<BriefPatch>,
+    pub(super) status: String,
+    pub(super) changes: Vec<BriefPatch>,
     #[serde(skip_serializing_if = "Option::is_none")]
     warning: Option<String>,
 }
@@ -43,8 +44,8 @@ pub struct WriteReceipt {
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Edit {
-    paragraph_id: String,
-    replacement: String,
+    pub(super) paragraph_id: String,
+    pub(super) replacement: String,
 }
 
 #[derive(Serialize)]
@@ -182,7 +183,7 @@ fn confirmation(
         .map_err(|e| e.to_string())
 }
 
-fn apply(
+pub(super) fn apply(
     data: &Path,
     job_id: &str,
     expected: &str,
@@ -297,7 +298,11 @@ fn reverse_note(entry: &Entry, file: &FileData) -> Result<(String, usize), Strin
     Ok((replace(&file.content, edits)?, skipped))
 }
 
-fn undo(data: &Path, receipt_id: &str, keep_task_dates: bool) -> Result<WriteReceipt, String> {
+pub(super) fn undo(
+    data: &Path,
+    receipt_id: &str,
+    keep_task_dates: bool,
+) -> Result<WriteReceipt, String> {
     let job_id = ledger::owner(data, receipt_id)?;
     let entries = history(data, &job_id)?;
     let entry = entries
@@ -321,13 +326,14 @@ fn undo(data: &Path, receipt_id: &str, keep_task_dates: bool) -> Result<WriteRec
     let file = read_note(data, &entry.project, &receipt.document_id)?;
     let (content, skipped) = match receipt.kind.as_str() {
         "note" => reverse_note(entry, &file)?,
+        "tasks" => tasks::reverse(data, entry, &file)?,
         _ => return Err("此类型的回执无法在当前版本中撤销。".into()),
     };
     let warning = (skipped > 0).then(|| format!("保留了 {skipped} 处后续修改，其余内容已撤销。"));
     record(data, entry.clone(), &file, &content, warning)
 }
 
-fn receipts(data: &Path, job_id: &str) -> Result<Vec<WriteReceipt>, String> {
+pub(super) fn receipts(data: &Path, job_id: &str) -> Result<Vec<WriteReceipt>, String> {
     Ok(history(data, job_id)?
         .into_iter()
         .map(|e| e.receipt)

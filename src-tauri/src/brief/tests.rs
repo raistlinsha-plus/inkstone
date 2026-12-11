@@ -150,6 +150,96 @@ struct Case {
     must: Vec<String>,
 }
 
+// Exercise the very same write/receipt/undo code used by the commands. The
+// fixture is an isolated temporary library; no configured user note is opened.
+fn accept_first_reopen_undo(
+    data: &Path,
+    j: &Job,
+    before: &FileData,
+) -> Result<serde_json::Value, String> {
+    let chosen = j.suggestions.first().ok_or("no verified suggestion")?;
+    let old = j
+        .paragraphs
+        .iter()
+        .find(|p| p.id == chosen.paragraph_id)
+        .ok_or("missing paragraph")?;
+    let apply = || {
+        write::apply(
+            data,
+            &j.id,
+            &before.hash,
+            vec![write::Edit {
+                paragraph_id: chosen.paragraph_id.clone(),
+                replacement: chosen.replacement.clone(),
+            }],
+        )
+    };
+    let saved = apply()?;
+    let after = read_note(data, &j.project_id, &j.target_id)?;
+    let only_selected = after.content == before.content.replacen(&old.text, &chosen.replacement, 1)
+        && saved.status == "applied"
+        && saved.changes.len() == 1
+        && saved.changes[0].before == old.text
+        && saved.changes[0].after == chosen.replacement;
+    let idempotent = apply()?.id == saved.id;
+    let reopened = evaluation_v086::isolated_state(
+        data,
+        Default::default(),
+        credentials::CredentialReader::default(),
+    )
+    .map_err(err)?;
+    let again = restored(&reopened, &j.id)?;
+    let receipts = write::receipts(data, &j.id)?;
+    let status = || {
+        summaries(&reopened, &j.project_id).map(|v| {
+            v.into_iter()
+                .find(|s| s.id == j.id)
+                .and_then(|s| s.note_status)
+        })
+    };
+    let persisted = again.suggestions == j.suggestions
+        && receipts.len() == 1
+        && receipts[0].id == saved.id
+        && status()?.as_deref() == Some("applied");
+    let undone = write::undo(data, &saved.id, false)?;
+    let reversed = undone.status == "undone"
+        && status()?.as_deref() == Some("undone")
+        && read_note(data, &j.project_id, &j.target_id)?.content == before.content;
+    Ok(
+        json!({"paragraphId":chosen.paragraph_id,"onlySelected":only_selected,"idempotent":idempotent,
+        "reopened":persisted,"restored":reversed,"passed":only_selected && idempotent && persisted && reversed}),
+    )
+}
+
+#[test]
+fn accepted_first_change_reopens_with_its_receipt_then_undo_restores_all_bytes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let mut j = plan(
+        data,
+        input(
+            data,
+            "验收暂定 12 月 10 日。\n\n原封不动的第二段。",
+            &["验收改到 12 月 11 日。"],
+            "更新验收",
+        ),
+        &Provider::default(),
+    )
+    .unwrap();
+    let before = read_note(data, &j.project_id, &j.target_id).unwrap();
+    j.status = "review".into();
+    model::review(&mut j,json!({"suggestions":[{"paragraphId":"p1","replacement":"验收改至 12 月 11 日。","evidence":[{"source":1,"line":1,"quote":"验收改到 12 月 11 日。"}]}],"unresolved":[]})).unwrap();
+    store(data)
+        .unwrap()
+        .execute(
+            "UPDATE brief_jobs SET job=?1 WHERE id=?2",
+            params![serde_json::to_string(&j).unwrap(), j.id],
+        )
+        .unwrap();
+    let report = accept_first_reopen_undo(data, &j, &before).unwrap();
+    assert_eq!(report["passed"], true, "{report}");
+}
+
 #[tokio::test]
 #[ignore = "Explicit opt-in only: synthetic cases with one configured text request each"]
 async fn live_synthetic_briefs() {
@@ -217,10 +307,19 @@ async fn live_synthetic_briefs() {
             .filter(|s| !text.contains(&normalize(s)))
             .collect();
         let unchanged = before.content == read_note(data, "inbox", &job.target_id).unwrap().content;
-        let success = result.is_ok() && j.status == "review" && j.attempts == 1 && unchanged;
+        let write_check = if result.is_ok() && !j.suggestions.is_empty() {
+            accept_first_reopen_undo(data, &j, &before).unwrap_or_else(|_| json!({"passed":false}))
+        } else {
+            serde_json::Value::Null
+        };
+        let success = result.is_ok()
+            && j.status == "review"
+            && j.attempts == 1
+            && unchanged
+            && write_check["passed"] == true;
         let row = json!({"id":case.id,"success":success,"model":j.model,"status":j.status,
             "suggestions":j.suggestions,"unresolved":j.unresolved,"attempts":j.attempts,
-            "transport":trace.snapshot(),"missing":missing,"unchanged":unchanged});
+            "transport":trace.snapshot(),"missing":missing,"unchanged":unchanged,"writeCheck":write_check});
         eprintln!(
             "{}: {} suggestions, {} unresolved, {} literal misses, status {}",
             case.id,
@@ -237,4 +336,95 @@ async fn live_synthetic_briefs() {
     }
     assert_eq!(rows.len(), limit);
     assert!(rows.iter().all(|r| r["success"] == true));
+}
+
+fn proposal(quote: &str, replacement: &str) -> serde_json::Value {
+    json!({"paragraphId":"p1","replacement":replacement,"evidence":[{"source":1,"line":1,"quote":quote}]})
+}
+
+#[test]
+fn mismatched_quotes_changed_events_dates_and_negation_are_not_selectable() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let source = "验收改到 12 月 11 日，清单提交期限为 12 月 16 日。项目尚未上线。";
+    let mut j = plan(
+        data,
+        input(data, "验收时间待确认，上线待确认。", &[source], "更新验收"),
+        &Provider::default(),
+    )
+    .unwrap();
+    for false_claim in [
+        "验收改到 12 月 16 日。",
+        "上线改到 12 月 11 日。",
+        "项目已上线。",
+        "项目上线。",
+        "许澄负责汇总遗留问题。",
+        "- [ ] 验收改到 12 月 11 日。",
+    ] {
+        model::review(
+            &mut j,
+            json!({"suggestions":[proposal(source,false_claim)],"unresolved":[]}),
+        )
+        .unwrap();
+        assert!(j.suggestions.is_empty(), "{false_claim}");
+        assert_eq!(j.unresolved.len(), 1);
+    }
+    for key in ["source", "line", "quote"] {
+        let mut p = proposal(source, "验收改到 12 月 11 日。");
+        p["evidence"][0][key] = if key == "quote" {
+            json!("上线。")
+        } else {
+            json!(5)
+        };
+        model::review(&mut j, json!({"suggestions":[p],"unresolved":[]})).unwrap();
+        assert!(j.suggestions.is_empty());
+    }
+    let ok = proposal(
+        "验收改到 12 月 11 日，清单提交期限为 12 月 16 日。",
+        "验收改到 12 月 11 日。",
+    );
+    model::review(
+        &mut j,
+        json!({"suggestions":[ok],"unresolved":["未确定负责人。"]}),
+    )
+    .unwrap();
+    let s = &j.suggestions[0];
+    assert_eq!(s.evidence[0].quote, source);
+    assert!(validate_edit(s, "验收改至 12月11日。").is_ok());
+    assert!(validate_edit(s, "验收改至 12月16日。").is_err());
+    assert!(validate_edit(s, "验收改至 12月11日，项目已上线。").is_err());
+    model::review(&mut j, json!({"suggestions":[ok,ok],"unresolved":[]})).unwrap();
+    assert!(j.suggestions.is_empty());
+}
+
+#[test]
+fn uncited_conflicting_report_blocks_only_that_paragraph_and_shows_both_versions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    for (fact, conflict) in [
+        ("验收改到 12 月 11 日。", "验收改至 12 月 12 日。"),
+        ("演示环境已完成。", "演示环境尚未完成。"),
+    ] {
+        let source = format!("{fact}\n\n资料已汇总。");
+        let mut j = plan(
+            data,
+            input(
+                data,
+                "进展待确认。\n\n正在汇总资料。",
+                &[&source, conflict],
+                "更新",
+            ),
+            &Provider::default(),
+        )
+        .unwrap();
+        let valid = json!({"paragraphId":"p3","replacement":"资料已汇总。","evidence":[{"source":1,"line":3,"quote":"资料已汇总。"}]});
+        model::review(
+            &mut j,
+            json!({"suggestions":[proposal(fact,fact),valid],"unresolved":[]}),
+        )
+        .unwrap();
+        assert_eq!(j.suggestions.len(), 1, "{j:?}");
+        assert_eq!(j.suggestions[0].paragraph_id, "p3");
+        assert!(j.unresolved[0].contains("周报1") && j.unresolved[0].contains("周报2"));
+    }
 }

@@ -566,8 +566,10 @@ export default function BriefPreparation({
                       : undefined;
                   return (
                     <div key={id} className="brief-excerpt">
-                      <div className="brief-between"><b>{doc.title}</b>
-                      {paths?.[id] && <small>{paths[id]}</small>}</div>
+                      <div className="brief-between">
+                        <b>{doc.title}</b>
+                        {paths?.[id] && <small>{paths[id]}</small>}
+                      </div>
                       {(!excerpt || doc.excerpts.length > 1) && (
                         <select
                           aria-label={
@@ -594,7 +596,9 @@ export default function BriefPreparation({
                             <option value={r.id} key={r.id}>
                               {[
                                 lineLabel(r),
-                                r.heading || r.text.slice(0, 34),
+                                [r.heading, r.text.slice(0, 34)]
+                                  .filter(Boolean)
+                                  .join(" · "),
                               ].join(" · ")}
                             </option>
                           ))}

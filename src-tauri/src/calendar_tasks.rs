@@ -8,7 +8,7 @@ const PREFIX: &str = "<!--inkstone-task:v1 ";
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Slot {
+pub(crate) struct Slot {
     start: String,
     end: String,
     zone: String,
@@ -79,6 +79,48 @@ impl TaskRow {
     }
     pub(crate) fn duplicate(&self) -> bool {
         self.duplicate
+    }
+    pub(crate) fn title(&self) -> &str {
+        &self.title
+    }
+    pub(crate) fn slot(&self) -> Option<&Slot> {
+        self.meta.slot.as_ref()
+    }
+    pub(crate) fn date_field(&self, field: &str) -> Option<&str> {
+        if self.done || self.duplicate {
+            return None;
+        }
+        match field {
+            "due" => self.meta.due.as_deref(),
+            "followOn" if self.meta.waiting == Some(true) => self.meta.follow_on.as_deref(),
+            _ => None,
+        }
+    }
+    /// Byte range of a literal, validated ISO date only. Do not serialize the
+    /// marker again: custom JSON whitespace, key order and the slot must survive.
+    pub(crate) fn date_range(
+        &self,
+        source: &str,
+        starts: &[usize],
+        field: &str,
+    ) -> Option<std::ops::Range<usize>> {
+        let date = self.date_field(field)?;
+        let start = *starts.get(self.line.checked_sub(1)?)?;
+        let line = source.get(start..)?.split('\n').next()?;
+        let marker = &line[line.rfind(PREFIX)?..];
+        let key = format!("\"{field}\"");
+        let value = marker
+            .split_once(&key)?
+            .1
+            .trim_start()
+            .strip_prefix(':')?
+            .trim_start()
+            .strip_prefix('"')?;
+        if !value.strip_prefix(date)?.starts_with('"') {
+            return None;
+        }
+        let pos = start + line.len() - value.len();
+        Some(pos..pos + date.len())
     }
 }
 pub(crate) fn rows(source: &str) -> Vec<TaskRow> {

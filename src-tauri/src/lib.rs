@@ -3064,6 +3064,8 @@ pub fn run() {
             brief::write::brief_receipts,
             brief::write::brief_undo,
             brief::write::brief_forget,
+            brief::write::tasks::brief_tasks,
+            brief::write::tasks::brief_reschedule,
             assistant::office::office_generate,
             assistant::office::office_save_material,
             assistant::office::office_link_result,

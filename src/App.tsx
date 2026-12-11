@@ -3719,7 +3719,7 @@ export default function App() {
           <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
         </div>
       </ModalDialog>}
-      {briefSeed && <BriefWorkbench {...briefSeed} library={libraryView}
+      {briefSeed && <BriefWorkbench {...briefSeed} tasksEnabled library={libraryView}
         onClose={() => { briefBusy.current = false; setBriefSeed(undefined); }}
         onBusyChange={busy => {
           if (briefBusy.current !== busy) ++libraryGeneration.current;

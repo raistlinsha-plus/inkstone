@@ -57,6 +57,9 @@ pub fn begin(stage: &str) -> Result<Option<Attempt>, String> {
         .unwrap_or(Ok(None))
 }
 impl Attempt {
+    pub fn reconnected(&self, number: u32) {
+        self.trace.rows.lock().unwrap()[self.index]["handshakeRetries"] = json!(number);
+    }
     pub fn response(&self, status: u16) {
         let mut rows = self.trace.rows.lock().unwrap();
         rows[self.index]["status"] = json!("response");

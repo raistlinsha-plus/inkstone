@@ -1,6 +1,7 @@
 // Shared with src-tauri/src/brief.rs. All line numbers are one-based, inclusive.
 export interface BriefRange {
   id: string;
+  partialLine?: boolean;
   heading: string;
   startLine: number;
   endLine: number;
@@ -55,6 +56,7 @@ export interface BriefSummary {
   targetId: string;
   targetTitle: string;
   brief?: string;
+  noteStatus?: "applied" | "undone" | "uncertain" | null;
   status: "ready" | "running" | "review" | "failed" | "stopped" | "interrupted";
 }
 

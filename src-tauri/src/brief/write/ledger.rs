@@ -3,7 +3,7 @@
 //! reopened job reconciles pending intents by hash and never replays a write.
 use super::{read_note, Anchor, BriefPatch, FileData, Job, WriteReceipt};
 use crate::{brief::store, documents, files};
-use rusqlite::{params, Connection};
+use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::Mutex};
 
@@ -80,23 +80,9 @@ pub(super) fn transact<T>(
     work(data)
 }
 
-fn db(data: &Path) -> Result<Connection, String> {
-    let conn = store(data)?;
-    conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS brief_writes(
-            id TEXT PRIMARY KEY, job TEXT NOT NULL, target TEXT NOT NULL,
-            confirmation TEXT NOT NULL UNIQUE, entry TEXT NOT NULL
-         );
-         CREATE INDEX IF NOT EXISTS brief_write_job ON brief_writes(job);
-         CREATE INDEX IF NOT EXISTS brief_write_target ON brief_writes(target);",
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(conn)
-}
-
 pub(super) fn put(data: &Path, entry: &Entry) -> Result<(), String> {
     let json = serde_json::to_string(entry).map_err(|e| e.to_string())?;
-    let n = db(data)?
+    let n = store(data)?
         .execute(
             "INSERT INTO brief_writes(id,job,target,confirmation,entry)
          SELECT ?1,?2,?3,?4,?5 WHERE EXISTS(SELECT 1 FROM brief_jobs WHERE id=?2 AND project=?6)
@@ -118,7 +104,7 @@ pub(super) fn put(data: &Path, entry: &Entry) -> Result<(), String> {
 }
 
 pub(super) fn owner(data: &Path, receipt_id: &str) -> Result<String, String> {
-    db(data)?
+    store(data)?
         .query_row(
             "SELECT job FROM brief_writes WHERE id=?1",
             [receipt_id],
@@ -128,7 +114,7 @@ pub(super) fn owner(data: &Path, receipt_id: &str) -> Result<String, String> {
 }
 
 pub(super) fn forget(data: &Path, job_id: &str) -> Result<(), String> {
-    let mut conn = db(data)?;
+    let mut conn = store(data)?;
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     tx.execute("DELETE FROM brief_writes WHERE job=?1", [job_id])
         .map_err(|e| e.to_string())?;
@@ -143,7 +129,7 @@ fn cancel(data: &Path, mut entry: Entry, undo: bool) -> Result<Option<Entry>, St
         put(data, &entry)?;
         return Ok(Some(entry));
     }
-    db(data)?
+    store(data)?
         .execute("DELETE FROM brief_writes WHERE id=?1", [&entry.receipt.id])
         .map_err(|e| e.to_string())?;
     Ok(None)
@@ -153,17 +139,31 @@ fn reconcile(data: &Path, mut entry: Entry) -> Result<Option<Entry>, String> {
     let Some(intent) = entry.pending.take() else {
         return Ok(Some(entry));
     };
-    let disk = read_note(data, &entry.project, &entry.receipt.document_id)
-        .ok()
-        .map(|f| f.hash);
-    if disk.as_ref() == Some(&intent.before) {
+    let disk = read_note(data, &entry.project, &entry.receipt.document_id).ok();
+    if disk.as_ref().is_some_and(|f| f.hash == intent.before) {
         return cancel(data, entry, intent.undo);
     }
-    if disk.as_ref() == Some(&intent.after) {
-        entry.complete(
-            intent,
-            Some("已根据磁盘内容补记回执，请刷新文档和日历。".into()),
-        );
+    if let Some(file) = disk.filter(|f| f.hash == intent.after) {
+        // An interruption can occur after the atomic rename but before the
+        // disposable indexes were refreshed. Never rewrite the original file.
+        let refresh = documents::library_workspace(data, &entry.project).and_then(|ws| {
+            let path = files::resolve(&ws.root, &file.path, false)?;
+            documents::with_write_lock(&path, || {
+                if files::hash(files::read_text(&path)?) != file.hash {
+                    return Err("文件已有新编辑".into());
+                }
+                let local = documents::refresh_local(&ws, data, &file.path, &file.content);
+                let calendar =
+                    crate::calendar::refresh_saved(data, &ws.root, &file.path, &file.content);
+                local.and(calendar)
+            })
+        });
+        let message = if refresh.is_ok() {
+            "已根据磁盘内容补记回执并更新本地索引。"
+        } else {
+            "已根据磁盘内容补记回执，请刷新文档和日历。"
+        };
+        entry.complete(intent, Some(message.into()));
         put(data, &entry)?;
     } else {
         // Keep the original intent on disk. A later restore of the file may
@@ -175,7 +175,7 @@ fn reconcile(data: &Path, mut entry: Entry) -> Result<Option<Entry>, String> {
 }
 
 pub(super) fn history(data: &Path, job_id: &str) -> Result<Vec<Entry>, String> {
-    let conn = db(data)?;
+    let conn = store(data)?;
     let mut stmt = conn
         .prepare("SELECT entry FROM brief_writes WHERE job=?1 ORDER BY rowid")
         .map_err(|e| e.to_string())?;

@@ -1,4 +1,4 @@
-//! Work only with complete source lines. Offsets refer to the on-disk Markdown,
+//! Edits use whole paragraphs. Offsets refer to the on-disk Markdown,
 //! never to rendered text. Inline markup and non-paragraph blocks stay protected.
 use super::Paragraph;
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
@@ -79,6 +79,7 @@ fn scan(text: &str) -> (Vec<Paragraph>, BTreeMap<usize, String>) {
                     start_line,
                     end_line,
                     ambiguous: matching.is_some(),
+                    partial_line: false,
                 });
             }
             Event::Text(_) | Event::SoftBreak => (),
@@ -128,8 +129,37 @@ pub(super) fn ranges(text: &str) -> (Vec<Paragraph>, Vec<Paragraph>) {
             }
         }
         if len > EXCERPT {
-            // Do not cut away a condition or a negation half way through a line.
-            // An overlong line is explicitly outside the displayed range.
+            // Preserve complete sentences even in a chapter written on one
+            // long line. A single over-budget sentence cannot be sent safely.
+            let mut chunk = String::new();
+            let mut count = 0;
+            let mut emit = |chunk: &mut String| {
+                let text = std::mem::take(chunk);
+                if text.trim().is_empty() {
+                    return;
+                }
+                excerpts.push(Paragraph {
+                    id: format!("s{}", excerpts.len() + 1),
+                    heading: section.clone(),
+                    text,
+                    start_line: n,
+                    end_line: n,
+                    partial_line: true,
+                    ..Default::default()
+                });
+            };
+            for sentence in line.split_inclusive(['。', '！', '？', '!', '?']) {
+                let chars = sentence.chars().count();
+                if count + chars > EXCERPT {
+                    emit(&mut chunk);
+                    count = 0;
+                }
+                if chars <= EXCERPT {
+                    chunk.push_str(sentence);
+                    count += chars;
+                }
+            }
+            emit(&mut chunk);
             start = n + 1;
             continue;
         }
@@ -153,6 +183,19 @@ mod tests {
         assert_eq!((p[0].start_line, p[0].end_line), (3, 4));
         assert_eq!(p[0].heading, "章节");
         assert!(!p[0].ambiguous && p[1].ambiguous && p[2].ambiguous);
+    }
+    #[test]
+    fn overlong_lines_only_send_complete_sentences() {
+        let late = "验收尚未通过，不能宣布上线。";
+        let (_, parts) = ranges(&format!("{}{}", "早期背景。".repeat(680), late));
+        assert_eq!(parts.len(), 2);
+        assert!(parts.iter().all(|p| p.partial_line
+            && p.start_line == 1
+            && p.end_line == 1
+            && p.text.ends_with('。')));
+        assert!(parts.last().unwrap().text.ends_with(late));
+        let (_, oversized) = ranges(&"过长".repeat(1510));
+        assert!(oversized.is_empty());
     }
     #[test]
     fn excerpt_ids_reach_late_sections_without_cutting_a_line() {

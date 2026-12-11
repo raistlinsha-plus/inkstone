@@ -312,6 +312,31 @@ pub(crate) fn status_message(code: reqwest::StatusCode) -> String {
         _ => format!("模型服务返回 HTTP {}", code.as_u16()),
     }
 }
+// An EOF/reset during TLS setup precedes the HTTP request. Never replay
+// ambiguous delivery, response failures, certificate errors or timeouts.
+fn transient_handshake(error: &reqwest::Error) -> bool {
+    use std::{error::Error, io};
+    if !error.is_connect() || error.is_timeout()
+        || !error.url().is_some_and(|url| url.scheme() == "https") {
+        return false;
+    }
+    let mut cause = error.source();
+    while let Some(detail) = cause {
+        if let Some(io) = detail.downcast_ref::<io::Error>() {
+            if matches!(io.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset) {
+                return true;
+            }
+            // The HTTP connector wraps rustls errors in io::ErrorKind::Other.
+            // io::Error::source() skips the boxed error itself.
+            if let Some(inner) = io.get_ref() {
+                cause = Some(inner);
+                continue;
+            }
+        }
+        cause = detail.source();
+    }
+    false
+}
 pub(crate) async fn request(
     client: &reqwest::Client,
     provider: &Provider,
@@ -365,16 +390,40 @@ pub(crate) async fn request(
         if cancel.load(Ordering::SeqCst) {
             return Err("操作已取消".into());
         }
-        let mut req = client.post(&url).json(&body);
-        if let Some(key) = key.filter(|s| !s.is_empty()) {
-            req = req.bearer_auth(key);
-        }
         #[cfg(test)]
         let trace = crate::eval_trace::begin(endpoint)?;
         let receipt = request_receipt::begin(kind, chars);
-        let mut response = tokio::select! {
-            r=req.send()=>r.map_err(|e| if e.is_timeout(){"连接模型服务超时".to_string()}else{"无法连接模型服务，请检查地址和网络".to_string()})?,
-            _=wait_cancel(cancel)=>return Err("操作已取消".into()),
+        let started = std::time::Instant::now();
+        let mut reconnects = 0;
+        let mut response = loop {
+            let mut req = client.post(&url).json(&body);
+            if let Some(key) = key.filter(|s| !s.is_empty()) {
+                req = req.bearer_auth(key);
+            }
+            let result = tokio::select! {
+                r = req.send() => r,
+                _ = wait_cancel(cancel) => return Err("操作已取消".into()),
+            };
+            match result {
+                Ok(response) => break response,
+                Err(e) if reconnects < 3 && started.elapsed().as_secs() < 5 && transient_handshake(&e) => {
+                    let pause = std::time::Duration::from_millis(180 << reconnects);
+                    reconnects += 1;
+                    #[cfg(test)]
+                    if let Some(trace) = &trace {
+                        trace.reconnected(reconnects);
+                    }
+                    tokio::select! {
+                        _ = tokio::time::sleep(pause) => (),
+                        _ = wait_cancel(cancel) => return Err("操作已取消".into()),
+                    }
+                    if cancel.load(Ordering::SeqCst) {
+                        return Err("操作已取消".into());
+                    }
+                }
+                Err(e) if e.is_timeout() => return Err("连接模型服务超时".into()),
+                Err(_) => return Err("无法连接模型服务，请检查地址和网络".into()),
+            }
         };
         let status = response.status();
         if let Some(handle) = receipt {
@@ -808,6 +857,47 @@ pub(crate) use tests::mock_server;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn only_failed_handshakes_reconnect_and_never_repeat_a_post() {
+        use std::{net::TcpListener, io::Read, time::Duration};
+        for (scheme, expected) in [("https", 4), ("http", 1)] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let provider = Provider {
+                enabled: true,
+                base_url: format!("{scheme}://{}", listener.local_addr().unwrap()),
+                model: "fixture".into(),
+                ..Default::default()
+            };
+            listener.set_nonblocking(true).unwrap();
+            let done = std::sync::Arc::new(AtomicBool::new(false));
+            let stop = done.clone();
+            let server = std::thread::spawn(move || {
+                let mut count = 0;
+                while !stop.load(Ordering::SeqCst) {
+                    if let Ok((mut stream, _)) = listener.accept() {
+                        stream.set_nonblocking(false).unwrap();
+                        stream.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+                        let mut data = [0; 8192];
+                        let n = stream.read(&mut data).unwrap();
+                        assert!(n > 0);
+                        assert_eq!(data.starts_with(b"POST "), scheme == "http");
+                        count += 1;
+                    } else {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                }
+                count
+            });
+            let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
+            let trace = crate::eval_trace::Trace::new(1, 10);
+            let result = crate::eval_trace::TRACE.scope(trace.clone(), request(&client, &provider,
+                None, "chat/completions", json!({}), &AtomicBool::new(false), 1)).await;
+            done.store(true, Ordering::SeqCst);
+            assert!(result.is_err());
+            assert_eq!(server.join().unwrap(), expected, "{scheme}");
+            assert_eq!(trace.snapshot()["httpAttempts"], 1);
+        }
+    }
     #[test]
     fn vectors_are_validated_and_normalized() {
         let v = parse_embeddings(
