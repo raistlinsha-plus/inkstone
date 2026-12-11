@@ -1,12 +1,42 @@
-# Inkstone desktop guide · v1.7.0
+# Inkstone desktop guide · v1.8.3
 
-## Start with v1.7
+Choose where the change belongs. To work on an answer in **AI chat**, choose **Continue editing**. To update an existing Markdown note from a new report, open **File actions** in that note. Draft versions stay with the conversation. Updating a note requires a separate review of the selected paragraphs.
 
-Open knowledge topics in Documents to select and review sources. On a direct chat answer, open the additional actions to revise a passage. On a sourced answer, check a claim and read the cited text. Open **AI chat → Office tasks** to draft meeting materials. In the image tool, choose **Edit an image**, check the reference and destination service, and save the new version after preview. Use **Insert into a note** on the saved result to embed a local copy in the chosen space. [Workflow guide](DELIVERY-v1.7.0.en.md)
+[Try a one-paragraph update](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Release guide](DELIVERY-v1.8.3.en.md) · [Installation and first steps](QUICKSTART.en.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+
+## Start in Documents or AI chat
+
+- **Build a topic.** Open a note, choose **Create a topic**, search by title and select the sources. Review the scope before sending. You can reopen your preparation draft. After reviewing and publishing the topic, ask about its displayed revision. Choosing a suggested question fills the composer so you can edit it before sending.
+- **Prepare a meeting.** Open **Office tasks** in AI chat, under **Tools** in compact layouts. Enter your instructions and duration, then select the notes. Open **Choose section or end** for each note and inspect what is included and left out. Each note contributes up to 3,000 characters. Choose **Prepare and review sources** before sending for an agenda, suggested actions and an invitation draft.
+- **Make an illustration.** Open **Create image → Edit an image**, check the reference and destination service, then send. After previewing, save it to a space. Choose **Insert into a note** on the saved result to embed a copy in your chosen note.
 
 ## Draft and revise without sources
 
-Open **AI chat** with your configured chat model and leave the source selection empty. Give the recipient, purpose and any length limit. Continue in the same conversation to change the tone, audience or language. Check that the revision preserves dates, names and each person’s actions.
+Enable your chat model in **Models and settings**. Start a new **AI chat** with no sources. Try “Write an invitation for a briefing at 9 am on Friday in North Hall. Speakers should arrive 10 minutes early.” Wait for the answer, then adapt it for clients.
+
+1. Choose **Continue editing** under the answer. This is available for completed direct answers up to 12,000 characters without attached sources or citations. Each answer candidate and conversation branch has a separate draft. You can edit the current text yourself and choose **Keep manual changes as a version**.
+2. Expand **Requirements** and check **Audience** and **Character limit**. Under **Keep verbatim**, enter one phrase per line, such as “Speakers should arrive 10 minutes early.” Put ongoing conditions in **Persistent instructions** and the next change in **What should change?**
+3. Expand **Send draft and instructions only** to check the model, endpoint and instructions. **Generate revision** makes one potentially billable text request. **Stop generating → Stop now** keeps your draft and instructions. The provider may already have received the request. Review any interrupted instructions before retrying.
+4. Select **Show changes** to compare paragraphs. If a required phrase is missing or the draft exceeds the limit, edit the suggestion or adjust the requirements. Check who needs to arrive early. **Accept this version** updates the draft. **Keep current draft** discards the suggestion. Use **Save as document** to create a note.
+5. In **History**, choose an earlier version and **Restore as new version** to keep writing. Inkstone retains the most recent 20 versions locally. Reopen the same answer to continue. Deleting the conversation removes its drafts, so save a separate copy if you need one.
+
+To edit a particular passage, select its words in a direct answer and open **Revise a passage** from the additional answer actions. Check the displayed text before generating. Preview the full draft to check where the revision will appear, then save a copy. If there is no selection or the text cannot be located, explicitly choose a paragraph. On a sourced answer, use **Check a claim** to inspect its evidence.
+
+## Update a paragraph from a weekly report
+
+1. Import a Markdown brief and a report into the same space. Select a paragraph in the brief and choose **File actions → Update from new sources**, or start in **AI chat → Office tasks → Update an existing brief**. Check the selected paragraphs. Select manually if the passage occurs twice. Headings, tables, pictures, tasks and code stay in place.
+2. For **Sources**, choose 1–5 notes or one current published topic. For notes, choose a section or **End**. Check the line numbers, dates, conditions and excluded text. For practice, unzip and import both [sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/brief/brief-en.zip). Select the checklist paragraph in Harbour brief and the **Closing decision** section in Weekly report.
+3. Enter instructions such as “Update only the checklist deadline. Keep the walkthrough date and all open decisions.” Choose **Preview request**, check the paragraphs, excerpts, model and endpoint, then **Send and suggest changes**. The brief is for comparison. Each confirmation can make one billable text request.
+4. Open **Evidence** next to a suggestion. Check that 14 December applies to the checklist and the walkthrough stays on 11 December. If you use **Edit wording**, check the quotes, save, then select that suggestion again. **Apply selected** writes only the checked paragraphs. Issues marked for review stay out of the note.
+5. To change an existing task, choose **Review related tasks** on the receipt and verify the deadline or follow-up date separately. Scheduled work sessions stay in place. Use **Local updates** to resume or undo. For a full reversal, undo date changes first, then the note changes. Clearing a record also clears its source links and undo information while leaving saved files in place.
+
+### When the source changes again
+
+After applying an update, reopen the brief when a source changes and choose **Review changes**. This check covers passages with an adoption record. Importing two files alone creates no link. Compare **In this brief** with **Current sources**. The original sentence may have moved, changed, become ambiguous or disappeared.
+
+- If the conclusion still holds, choose **Reviewed · Keep original**. Reviewing and keeping the original are local operations. A later source change can alert you again.
+- If a revision is needed, choose **Prepare update** and check the current excerpts before generating. If a paragraph was edited by hand or occurs more than once, select it and the sources again. For an outdated topic, use **Review topic**, review and publish the update, then compare against the latest publication.
+- **Sent** records a transfer and **Cited** identifies text used as evidence. Neither confirms that the whole report has been checked. Use **Next unsent** when available. **Delivery unknown** means a retry might incur another charge. Recheck the range after a source changes.
 
 ## Ask about a selection and return to writing
 
@@ -24,7 +54,7 @@ Open **AI chat** or ask a question about a managed note. On a completed answer, 
 
 Inkstone uses the previous question to resolve an omitted subject or time. It checks earlier citations against the current note and looks for lines that support each part of your new question. An earlier answer still needs support from the current source. If the previous turn mentioned two places, name the one you mean. When changing subjects, use the new name.
 
-The strongest test coverage is for Chinese follow-ups about one selected note. Standalone chat with one selected note shares some of this behavior. Version 1.6 also exercised one new two-turn workflow spanning two selected notes. Broader multi-note use, English follow-ups and long tables still need evaluation. [Evaluation results and limits](KNOWN-LIMITATIONS.md#document-qa)
+When comparing several notes, open a citation for each part of the answer. Confirm the units and dates in the source, especially in long tables. [Document Q&A limits](KNOWN-LIMITATIONS.md#document-qa)
 
 ## Close or quit on a Mac
 
@@ -34,12 +64,11 @@ Closing the main window minimizes it to the Dock. Click the Dock icon to resume.
 
 Documents stays first in the left navigation. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
 
-
 While editing, you can visit another page and return to the task or event draft in the same space. Calendar also restores your date and filters. To change an archived note, restore its space first.
 
 ## Use a picture in chat
 
-1. Open general Q&A and choose **Add image** beside the composer. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
+1. Open general Q&A and choose **Add sources → Ask about a space image**. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
 2. Choose **Recognized text (OCR)** for the words, **Saved description** for an existing description, or **Image preview** to let a vision model see the picture. For a visual request, review the pixels, model and endpoint before sending. Escape returns to the composer.
 3. Follow a citation back to the picture or note. Removing the image from the composer keeps the note selected.
 
@@ -47,15 +76,13 @@ If a preview cannot load, choose available OCR or a saved description. A changed
 
 ## Generate an image and save it to a project
 
-If the folder list fails to load after generation, retry the list to keep the current preview. Closing or replacing an unsaved result asks for confirmation.
+If the folder list fails to load after generation, retry the list to keep the current preview. Pressing Escape or closing the image dialog while a request is running offers **Keep waiting** and **Stop this generation**. Stopping keeps your input. The service may already have processed the request. Closing or replacing an unsaved result asks for confirmation.
 
 1. Choose **Create image** beside the chat composer and describe the image. Enter your image generation model ID and compatible endpoint. You can reuse the chat key for its configured endpoint, or enter a separate service key.
 2. Generate and inspect the preview. Revise the prompt, cancel, or name the result and choose a space and folder. Choose **Save to space** to add the image to the library.
 3. Open the saved result to view it, export the original or inspect locally recognized text. The provider must return an inline Base64 PNG, JPEG or WebP image. Services that return only a download URL require a different model or endpoint.
 
 ![A generated reading-event poster, ready to save in the Event posters folder](assets/v1.4.0/en/create-image.png)
-
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Build from source](QUICKSTART.en.md) · [v1.7.0 release notes and evaluation](DELIVERY-v1.7.0.en.md)
 
 ## Images, mind maps and folders
 
@@ -147,7 +174,17 @@ Open **Calendar** in the main navigation to see the week. A due date marks the d
 
 ## Maintain a Wiki
 
-Open knowledge topics inside **Documents**, select the documents allowed for compilation and save the scope. To change several sources at once, filter the list and select or clear all matches. Documents outside the filter keep their selection. Compilation sends the selected source material to the configured model. Open **Review and changes** to compare a candidate with the source excerpts. Publish, reject or, where available, publish only the verified excerpts. Published topics link to their sources. Recompile when a source changes. To remove a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. The original document stays in its space. Changing the interface language alone does not rewrite a Wiki.
+### Choose passages for a topic
+
+In a note, choose **Create a topic**, select a new or existing topic and its sources, then **Review excerpts**. Jump to **Start** or **End**, choose a section or use **Set range**. For a long single line you can select up to 1,200 characters at a time. Line and character numbers start at 1 and include both endpoints. **Preview range** lets you check for complete sentences. Inspect the text excluded from this request.
+
+Switching excerpts is local. Choose **Confirm sources and prepare draft** to send the selected material to your configured provider. With automatic maintenance enabled, newly authorized documents also become available in full to later maintenance runs. Compare with the previous publication before publishing. The new draft replaces the published topic and does not automatically merge its earlier citations.
+
+The reading record covers manual runs from v1.8.3 onward for this topic and source version. Use **Select unsent text** to inspect gaps before starting another run. A source change invalidates the old progress. If delivery is unconfirmed, sending again may incur another charge.
+
+### Manage space-wide permissions and review
+
+Open **Documents → Knowledge topics**, select the documents allowed for compilation and save the scope. To change several sources at once, filter the list and select or clear all matches. Documents outside the filter keep their selection. Compilation sends the selected source material to the configured model. Open **Review and changes** to compare a candidate with the source excerpts. Publish, reject or, where available, publish only the verified excerpts. Published topics link to their sources. Recompile when a source changes. To remove a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. The original document stays in its space. Changing the interface language alone does not rewrite a Wiki.
 
 ## Read with a companion
 
@@ -164,7 +201,6 @@ In **Models and settings → External tools**, choose one space and create a rea
 To share one space, choose **Export space** on the space home page. The ZIP includes each standalone image’s original, preview, recognized text and saved description. To import it into another space, extract the archive, open **Import documents** in the destination and select the extracted folder.
 
 To back up all spaces, open **Spaces and files → Backup and restore rehearsal**. Create a backup, verify its manifest and test restoration in an empty folder. Keep the verified archive separately. Configure service keys separately after restoring to a different Mac. Use the document trash to restore a removed copy or review the impact before permanently deleting it. Use **Recovery and diagnostics** if an import or file operation was interrupted.
-
 
 ## When a result looks wrong
 

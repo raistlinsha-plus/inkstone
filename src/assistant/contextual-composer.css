@@ -187,3 +187,29 @@
     min-height: 0 !important;
   }
 }
+
+.workspace-shell .knowledge-panel form.general-composer { container-type: inline-size; }
+.composer-tools, .composer-tools-actions { display: inline-flex; align-items: center; gap: 4px; }
+.agent-composer .composer-tools-trigger { display: none; }
+.agent-composer .composer-tools-actions > button {
+  display: inline-flex; align-items: center; gap: 5px; width: auto; min-height: 32px;
+  padding: 3px 8px; border-radius: var(--field-radius); white-space: nowrap;
+}
+.composer-selected-sources.topic-selection { flex: 1 0 100%; }
+.topic-selection > button:not(.question-source-chip) {
+  color: var(--ui-accent); background: transparent; border: 0; padding: 4px; font: inherit;
+}
+@container (max-width: 565px) {
+  .composer-tools { position: relative; }
+  .agent-composer .composer-tools-trigger { display: inline-flex; }
+  .composer-tools-actions { display: none; }
+  .composer-tools[data-open="true"] .composer-tools-actions {
+    display: grid; position: absolute; z-index: 12; bottom: calc(100% + 6px); left: 0;
+    min-width: max-content; padding: 5px; border: 1px solid var(--ui-line); border-radius: 10px;
+    background: var(--ui-surface); box-shadow: 0 4px 18px #0002;
+  }
+  .agent-composer .composer-tools-actions > button { justify-content: flex-start; }
+}
+@container (max-width: 400px) {
+  .agent-composer .composer-web-toggle > span { display: none; }
+}

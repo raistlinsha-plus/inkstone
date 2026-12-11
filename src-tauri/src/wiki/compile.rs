@@ -1,6 +1,6 @@
 use super::{
     active, error, inputs_current, publish_checked, read_document, source_current, status, store,
-    Content, InputVersion, Original, Policy, Section, Status, MAX_REFS, MAX_SECTIONS,
+    reading, Content, InputVersion, Original, Policy, Section, Status, MAX_REFS, MAX_SECTIONS,
 };
 use crate::{
     files,
@@ -27,40 +27,68 @@ pub(super) mod live_eval;
 const PER_BATCH: usize = 5;
 const MAX_PAGES_PER_CALL: usize = 8;
 type JobId = (PathBuf, String);
-type RunningJobs = HashMap<JobId, Arc<AtomicBool>>;
+struct ActiveRun {
+    run_id: String,
+    cancelled: Arc<AtomicBool>,
+}
+type RunningJobs = HashMap<JobId, ActiveRun>;
 
 fn running_jobs() -> &'static Mutex<RunningJobs> {
     static RUNNING: OnceLock<Mutex<RunningJobs>> = OnceLock::new();
     RUNNING.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub(super) fn running(data: &Path, space: &str) -> bool {
+pub(super) fn active_run(data: &Path, space: &str) -> Option<String> {
     running_jobs()
         .lock()
-        .is_ok_and(|jobs| jobs.contains_key(&(data.to_path_buf(), space.into())))
+        .ok()?
+        .get(&(data.to_path_buf(), space.into()))
+        .map(|run| run.run_id.clone())
 }
 
+pub(super) fn cancel_run(data: &Path, space: &str, expected: &str) -> Result<(), String> {
+    let jobs = running_jobs().lock().map_err(error)?;
+    let Some(run) = jobs.get(&(data.to_path_buf(), space.into())) else {
+        return Ok(());
+    };
+    if run.run_id != expected {
+        return Err("整理任务已变化，请重新核对".into());
+    }
+    run.cancelled.store(true, Ordering::SeqCst);
+    Ok(())
+}
+
+// Policy revocation intentionally invalidates any run in the space.
 pub(super) fn cancel(data: &Path, space: &str) {
     if let Ok(jobs) = running_jobs().lock() {
-        if let Some(cancel) = jobs.get(&(data.to_path_buf(), space.into())) {
-            cancel.store(true, Ordering::SeqCst);
+        if let Some(run) = jobs.get(&(data.to_path_buf(), space.into())) {
+            run.cancelled.store(true, Ordering::SeqCst);
         }
     }
 }
 
-struct Job {
+pub(super) struct Job {
     id: JobId,
     cancelled: Arc<AtomicBool>,
 }
 impl Job {
     fn start(data: &Path, space: &str) -> Result<Self, String> {
+        Self::reserve(data, space, uuid::Uuid::new_v4())
+    }
+    pub(super) fn reserve(data: &Path, space: &str, run_id: uuid::Uuid) -> Result<Self, String> {
         let id = (data.to_path_buf(), space.into());
         let mut jobs = running_jobs().lock().map_err(error)?;
         if jobs.contains_key(&id) {
             return Err("该空间正在整理 Wiki".into());
         }
         let cancelled = Arc::new(AtomicBool::new(false));
-        jobs.insert(id.clone(), cancelled.clone());
+        jobs.insert(
+            id.clone(),
+            ActiveRun {
+                run_id: run_id.to_string(),
+                cancelled: cancelled.clone(),
+            },
+        );
         Ok(Self { id, cancelled })
     }
 }
@@ -111,7 +139,18 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
         tokio::time::sleep(Duration::from_millis(900)).await;
         let state = app.state::<AppState>();
         for _ in 0..6 {
-            match run(Some(&app), &state, &ws, &space, generation, true, None).await {
+            match run(
+                Some(&app),
+                &state,
+                &ws,
+                &space,
+                generation,
+                true,
+                None,
+                None,
+            )
+            .await
+            {
                 Ok(true) => (),
                 Ok(false) | Err(_) => break,
             }
@@ -122,7 +161,7 @@ pub(crate) fn schedule(app: tauri::AppHandle) {
 pub(super) async fn invoke(app: &tauri::AppHandle, state: &AppState) -> Result<Status, String> {
     let (ws, space) = active(state)?;
     let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let ran = run(Some(app), state, &ws, &space, generation, false, None).await?;
+    let ran = run(Some(app), state, &ws, &space, generation, false, None, None).await?;
     let mut view = status(&state.data_dir, &ws, &space)?;
     if !ran && view.job.status != "running" && view.job.message.is_empty() {
         view.job.status = "idle".into();
@@ -144,6 +183,7 @@ struct Input {
     fingerprint: String,
     excerpt: Excerpt,
     partial: bool,
+    start_char: Option<usize>,
 }
 
 impl Input {
@@ -162,6 +202,7 @@ use crate::library;
 pub(super) struct TopicInput<'a> {
     pub title: &'a str,
     pub ids: &'a [String],
+    pub ranges: Option<&'a [reading::Choice]>,
     pub target: Option<&'a crate::assistant_sources::TopicScope>,
 }
 
@@ -172,6 +213,7 @@ struct Plan {
     input: Vec<Input>,
     outside_budget: Vec<(String, String)>,
     prompt: String,
+    reading_request: Option<String>,
 }
 
 pub(super) fn source_fingerprint(policy: &Policy, title: &str, hash: &str) -> String {
@@ -233,6 +275,10 @@ fn prepare(
     prepare_selected(data, ws, space, provider, automatic, None)
 }
 
+pub(super) fn topic_budget(provider: &Provider) -> usize {
+    provider.context_chars.min(24_000).saturating_sub(SYSTEM.chars().count() + 600)
+}
+
 fn prepare_selected(
     data: &Path,
     ws: &Workspace,
@@ -272,7 +318,7 @@ fn prepare_selected(
         };
     }
     let budget = provider.context_chars.min(24_000);
-    let input_budget = budget.saturating_sub(SYSTEM.chars().count() + 600);
+    let input_budget = topic_budget(provider);
     if input_budget < 180 {
         return Err("当前模型上下文不足以整理 Wiki 资料".into());
     }
@@ -321,8 +367,17 @@ fn prepare_selected(
     let doc_limit = input_budget / pending.len();
     let mut input = Vec::new();
     let mut outside_budget = Vec::new();
-    for (doc, text, hash, fingerprint) in pending {
-        let (lines, partial) = excerpt_lines(&text, doc_limit);
+    let reviewed = selection.and_then(|s| s.ranges);
+    if reviewed.is_some_and(|ranges| ranges.len() != pending.len()) {
+        return Err("请核对所有来源节选 / Check all selected excerpts".into());
+    }
+    for (index, (doc, text, hash, fingerprint)) in pending.into_iter().enumerate() {
+        let choice = reviewed.map(|ranges| &ranges[index]);
+        let (lines, partial) = if let Some(choice) = choice {
+            reading::checked_excerpt(&doc, &text, &hash, choice, doc_limit)?
+        } else {
+            excerpt_lines(&text, doc_limit)
+        };
         if !lines.is_empty() {
             input.push(Input {
                 excerpt: Excerpt {
@@ -334,6 +389,7 @@ fn prepare_selected(
                 hash,
                 fingerprint,
                 partial,
+                start_char: choice.and_then(|c| c.range.start_char),
             });
         } else {
             outside_budget.push((doc.id, fingerprint));
@@ -355,6 +411,7 @@ fn prepare_selected(
     }
     Ok(Some(Plan {
         requested_title: selection.map(|s| s.title.to_owned()),
+        reading_request: reviewed.map(|_| uuid::Uuid::new_v4().to_string()),
         target: selection.and_then(|s| s.target.cloned()),
         policy,
         input,
@@ -476,6 +533,7 @@ fn build_content(page: ModelPage, input: &[Input]) -> Result<Content, String> {
                     start_line: reference.start_line,
                     end_line: reference.end_line,
                     quote,
+                    start_char: input.start_char,
                     hash: input.hash.clone(),
                 });
             }
@@ -843,6 +901,9 @@ fn persist_output(
             created: store::now(),
             content,
         };
+        if let Some(request) = &plan.reading_request {
+            reading::cited(&tx, space, request, &change.page_id, &change.content)?;
+        }
         store::save_change(&tx, space, &change)?;
         if automatic {
             publish_checked(&tx, &state.data_dir, ws, space, &policy, &change)?;
@@ -867,7 +928,9 @@ fn persist_output(
     {
         return Err("Wiki 整理已停止或切换了文档空间".into());
     }
-    let coverage = if partial + omitted > 0 {
+    let coverage = if plan.reading_request.is_some() && partial + omitted > 0 {
+        format!("；{partial} 篇只发送了节选，{omitted} 篇未获引用。可在更新专题时查看范围并补读。")
+    } else if partial + omitted > 0 {
         format!(
             "；模型未引用 {omitted} 篇，预算限制 {partial} 篇，可手动重试。超长资料可拆分后整理。"
         )
@@ -891,6 +954,7 @@ pub(super) async fn run(
     generation: u64,
     automatic: bool,
     selection: Option<TopicInput<'_>>,
+    reservation: Option<Job>,
 ) -> Result<bool, String> {
     if generation != state.workspace_generation.load(Ordering::SeqCst) {
         return Ok(false);
@@ -898,7 +962,10 @@ pub(super) async fn run(
     let provider = crate::settings(state)?.chat;
     let plan = prepare_selected(&state.data_dir, ws, space, &provider, automatic, selection)?;
     let Some(plan) = plan else { return Ok(false) };
-    let job = Job::start(&state.data_dir, space)?;
+    let job = match reservation {
+        Some(job) => job,
+        None => Job::start(&state.data_dir, space)?,
+    };
     if let Some(app) = app {
         let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
     }
@@ -911,8 +978,23 @@ pub(super) async fn run(
         still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
         {
             let _permit = crate::maintenance::mutation(&state.data_dir)?;
-            let db = store::write(&state.data_dir)?;
-            store::reserve_call(&db, space)?;
+            let mut db = store::write(&state.data_dir)?;
+            let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(error)?;
+            if let (Some(request), Some(topic)) = (&plan.reading_request, selection) {
+                if store::policy(&tx, space)?.revision != plan.policy.revision
+                    || job.cancelled.load(Ordering::SeqCst) {
+                    return Err("专题授权或整理状态已变化".into());
+                }
+                let ranges = topic.ranges.ok_or("请先核对节选")?;
+                for choice in ranges {
+                    let (doc, text) = read_document(&state.data_dir, ws, space, &choice.document_id)?;
+                    reading::checked_excerpt(&doc, &text, &files::hash(&text), choice,
+                        topic_budget(&provider) / ranges.len())?;
+                }
+                reading::begin(&tx, space, request, topic.title, topic.target, ranges)?;
+            }
+            store::reserve_call(&tx, space)?;
+            tx.commit().map_err(error)?;
         }
         let output = tokio::time::timeout(
             Duration::from_secs(45),
@@ -927,6 +1009,11 @@ pub(super) async fn run(
         )
         .await
         .map_err(|_| "Wiki 模型调用超时")??;
+        if let Some(request) = &plan.reading_request {
+            let _permit = crate::maintenance::mutation(&state.data_dir)?;
+            let db = store::write(&state.data_dir)?;
+            reading::responded(&db, space, request)?;
+        }
         persist_output(state, ws, space, &plan, output, &job, generation)
         } => value,
         _ = async {
@@ -965,6 +1052,20 @@ pub(super) async fn run(
 mod tests {
     use super::super::{allow_change_retry, displayed_original, reject_change, SourceRequest};
     use super::*;
+
+    #[test]
+    fn late_stop_cannot_cancel_a_new_run() {
+        let data = tempfile::tempdir().unwrap();
+        let first = Job::start(data.path(), "a").unwrap();
+        let old_id = active_run(data.path(), "a").unwrap();
+        drop(first);
+        let second = Job::start(data.path(), "a").unwrap();
+        assert!(cancel_run(data.path(), "a", &old_id).is_err());
+        assert!(!second.cancelled.load(Ordering::SeqCst));
+        let current_id = active_run(data.path(), "a").unwrap();
+        cancel_run(data.path(), "a", &current_id).unwrap();
+        assert!(second.cancelled.load(Ordering::SeqCst));
+    }
 
     fn fixture() -> (
         tempfile::TempDir,
@@ -1020,6 +1121,188 @@ mod tests {
                 }],
             }],
         }
+    }
+
+    #[test]
+    fn four_topic_boundaries_reopen_only_the_reviewed_text_and_never_replay_a_stop() {
+        let last = "清单暂定 12 月 14 日提交，仍未批准上线。";
+        let terms = "验收服务费为 1,208.50 元。\n\n以上仅为报价，尚未签字确认。";
+        for (body, excerpt, interrupted) in [
+            (
+                format!("{}## 末节\n{last}", "旧资料。\n".repeat(800)),
+                format!("## 末节\n{last}"),
+                false,
+            ),
+            (
+                format!("{}🪁{last}", "旧资料。".repeat(900)),
+                format!("🪁{last}"),
+                false,
+            ),
+            (
+                format!("{}## 限定条件\n{terms}", "旧资料。\n".repeat(850)),
+                format!("## 限定条件\n{terms}"),
+                false,
+            ),
+            (
+                format!("{}## 重开前\n{last}", "旧资料。\n".repeat(900)),
+                format!("## 重开前\n{last}"),
+                true,
+            ),
+        ] {
+            let (dir, ws, space, provider, doc) = fixture();
+            let data = dir.path();
+            let path = ws.root.join(&doc.path);
+            std::fs::write(&path, &body).unwrap();
+            let ids = [doc.id];
+            let inspect = |choices: &[reading::Choice]| {
+                reading::preview(
+                    data,
+                    &ws,
+                    &space,
+                    "验收",
+                    &ids,
+                    None,
+                    choices,
+                    topic_budget(&provider),
+                )
+                .unwrap()
+            };
+            let ranges = inspect(&[]).last_sections();
+            let selection = TopicInput {
+                title: "验收",
+                ids: &ids,
+                target: None,
+                ranges: Some(&ranges),
+            };
+            let plan = prepare_selected(data, &ws, &space, &provider, false, Some(selection))
+                .unwrap()
+                .unwrap();
+            assert!(!plan.prompt.contains("旧资料"));
+            let lines = &plan.input[0].excerpt.lines;
+            assert_eq!(
+                lines
+                    .iter()
+                    .map(|(_, text)| text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                excerpt
+            );
+            let end = body.lines().count();
+            let start = end + 1 - excerpt.lines().count();
+            assert_eq!(lines.first().unwrap().0, start);
+            assert_eq!(lines.last().unwrap().0, end);
+            let mut page = model_page("", 1, end);
+            page.sections[0].refs[0].start_line = start;
+            let content = build_content(page, &plan.input).unwrap();
+            let original = content.originals().next().unwrap();
+            assert_eq!(original.quote, excerpt);
+            assert!(super::super::verified_original(
+                data,
+                &ws,
+                &space,
+                &plan.policy,
+                original
+            ));
+
+            let job = Job::start(data, &space).unwrap();
+            let request = plan.reading_request.as_ref().unwrap();
+            let mut db = store::write(data).unwrap();
+            let tx = db.transaction().unwrap();
+            reading::begin(&tx, &space, request, "验收", None, &ranges).unwrap();
+            store::reserve_call(&tx, &space).unwrap();
+            tx.commit().unwrap();
+            if interrupted {
+                cancel_run(data, &space, &active_run(data, &space).unwrap()).unwrap();
+                assert!(job.cancelled.load(Ordering::SeqCst));
+            } else {
+                reading::responded(&db, &space, request).unwrap();
+            }
+            drop(db);
+            drop(job);
+            let reopened = serde_json::to_value(inspect(&ranges)).unwrap();
+            let source = &reopened["documents"][0];
+            assert_eq!(source["text"], excerpt);
+            assert_eq!(
+                source["sent"].as_array().unwrap().len(),
+                usize::from(!interrupted)
+            );
+            assert_eq!(
+                source["unknown"].as_array().unwrap().len(),
+                usize::from(interrupted)
+            );
+            assert_eq!(reopened["remaining"], 5);
+            assert!(active_run(data, &space).is_none());
+            std::fs::write(&path, "新版本尚无结论。").unwrap();
+            assert!(prepare_selected(data, &ws, &space, &provider, false, Some(selection)).is_err());
+            let changed = serde_json::to_value(inspect(&ranges)).unwrap();
+            let source = &changed["documents"][0];
+            assert_eq!(source["stale"], true);
+            assert_eq!(source["text"], "新版本尚无结论。");
+            for status in ["sent", "unknown", "cited"] {
+                assert_eq!(source[status], serde_json::json!([]));
+            }
+            assert_eq!(changed["remaining"], 5);
+        }
+    }
+
+    #[test]
+    fn reviewed_topic_tail_survives_publication_and_never_reconstructs_the_unselected_prefix() {
+        use crate::assistant_sources::TopicScope;
+        let (dir, ws, space, provider, doc) = fixture();
+        let data = dir.path();
+        let tail = "🪁验收需要复核，清单截止 12 月 14 日。";
+        let body = format!("# 绝不发送这个标题\r\n{}{tail}", "未选段落。".repeat(720));
+        std::fs::write(ws.root.join(&doc.path), &body).unwrap();
+        let ids = [doc.id.clone()];
+        let ranges = reading::preview(
+            data, &ws, &space, "验收", &ids, None, &[], topic_budget(&provider)
+        ).unwrap().last_sections();
+        let selection = TopicInput { title: "验收", ids: &ids, target: None, ranges: Some(&ranges) };
+        let plan = prepare_selected(data, &ws, &space, &provider, false, Some(selection)).unwrap().unwrap();
+        assert!(plan.prompt.contains(tail));
+        assert!(!plan.prompt.contains("未选段落") && !plan.prompt.contains("绝不发送"));
+        assert!(plan.input[0].partial);
+        let mut invented = model_page("", 1, 2);
+        invented.sections[0].refs[0].start_line=1;
+        assert!(build_content(invented, &plan.input).is_err());
+        let content = build_content(model_page("", 1, 2), &plan.input).unwrap();
+        let original = content.originals().next().unwrap();
+        assert_eq!(original.quote, tail);
+        assert_eq!(original.start_char, Some(3601));
+        let mut bad = original.clone();
+        bad.start_char = Some(3600);
+        assert!(!super::super::verified_original(data,&ws,&space,&plan.policy,&bad));
+        let db = store::write(data).unwrap();
+        let c = change("tail", "topic-tail", 0, &plan.policy, content);
+        reading::begin(&db,&space,"request","验收",None,&ranges).unwrap();
+        reading::responded(&db,&space,"request").unwrap();
+        reading::cited(&db,&space,"request","topic-tail",&c.content).unwrap();
+        store::save_change(&db, &space, &c).unwrap();
+        publish_checked(&db, data, &ws, &space, &plan.policy, &c).unwrap();
+        drop(db);
+        let target = TopicScope { page_id:"topic-tail".into(), revision:1 };
+        let (_, refs) = super::super::topic_evidence(data,&space,&target).unwrap();
+        assert_eq!(refs[0].quote, tail);
+        let preview = reading::preview(data,&ws,&space,"验收",&ids,Some(&target),&ranges,topic_budget(&provider)).unwrap();
+        let result = serde_json::to_value(preview).unwrap();
+        let source = &result["documents"][0];
+        assert_eq!(source["text"],tail);
+        assert_eq!(source["sent"][0]["startChar"],3601);
+        assert_eq!(source["cited"][0]["endChar"],3600 + tail.chars().count());
+        assert_eq!(source["unread"][1]["endChar"],3600);
+        super::super::validate_snapshot(&data.join("wiki.sqlite3")).unwrap();
+        std::fs::write(ws.root.join(&doc.path), "不同内容").unwrap();
+        assert!(prepare_selected(data,&ws,&space,&provider,false,Some(selection)).is_err());
+        assert!(super::super::topic_evidence(data,&space,&target).is_err());
+        let updated = reading::preview(data,&ws,&space,"验收",&ids,Some(&target),&ranges,topic_budget(&provider)).unwrap();
+        let updated = serde_json::to_value(updated).unwrap();
+        assert_eq!(updated["documents"][0]["stale"],true);
+        assert_eq!(updated["documents"][0]["sent"],serde_json::json!([]));
+        assert!(!updated.to_string().contains(tail));
+        store::purge_document(data,&space,&doc.id).unwrap();
+        let db = store::read(data).unwrap();
+        let count:i64=db.query_row("SELECT count(*) FROM topic_reading", [], |r| r.get(0)).unwrap();
+        assert_eq!(count,0);
     }
 
     #[test]
@@ -1504,6 +1787,7 @@ mod tests {
         let req = TopicInput {
             title: "项目交付",
             ids: &ids,
+            ranges: None,
             target: None,
         };
         let plan = prepare_selected(data, &ws, &space, &provider, false, Some(req))
@@ -1519,8 +1803,14 @@ mod tests {
             revision: 1,
         };
         let lookup = || super::super::topic_evidence(data, &space, &scope);
+        let target = library::create_document(data, &space, "待更新简报.md", "住宿规则待确认。").unwrap();
+        let brief = || crate::brief::check_topic_in_brief(data, &space, &target.id, &scope);
+        assert!(brief().is_err(), "unpublished pages are not evidence");
         assert!(lookup().is_err()); // draft is not a publication
         publish_checked(&db, data, &ws, &space, &policy, &change).unwrap();
+        assert_eq!(brief().unwrap(), vec!["住宿上限为 500 元。"]);
+        assert!(crate::brief::check_topic_in_brief(data, &space, &first.id, &scope).is_err(),
+            "self-reference is not independent evidence");
         let (_, refs) = lookup().unwrap();
         assert!(refs.iter().all(|r| r.document_id == first.id));
         assert!(refs
@@ -1543,10 +1833,12 @@ mod tests {
         assert!(super::super::topic_evidence(data, &space, &later).is_err());
         let last = library::get(data, ids.last().unwrap()).unwrap();
         std::fs::write(ws.root.join(&last.path), "已更改").unwrap();
+        assert!(brief().is_err(), "uncited authorized input changed");
         assert!(lookup().is_err()); // even an uncited input invalidates the version
         std::fs::write(ws.root.join(&last.path), "未列为引文的段落。").unwrap();
         policy.document_ids.retain(|id| id != &first.id);
         store::save_policy(&db, &space, &policy).unwrap();
+        assert!(brief().is_err(), "authorization revoked");
         assert!(lookup().is_err());
     }
 

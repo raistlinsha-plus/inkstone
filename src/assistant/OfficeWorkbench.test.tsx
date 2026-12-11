@@ -74,6 +74,7 @@ function mount() {
 }
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.resetAllMocks();
 });
 it("requires an explicit send and saves each deliverable separately; reopening the job keeps partial receipts", async () => {
@@ -219,4 +220,119 @@ it("keeps a pinned topic version and requires reselection if it has changed", as
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(false);
+});
+
+it("restores an unsubmitted draft across remount, checks lost sources, and separates another entry", async () => {
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "office_jobs" || cmd === "wiki_topics") return [];
+    if (cmd === "office_plan") return base;
+    throw Error(cmd);
+  });
+  let view = mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  fireEvent.change(screen.getByLabelText("会议要求"), {
+    target: { value: "Review rollout" },
+  });
+  fireEvent.change(screen.getByLabelText("会议时长（分钟）"), {
+    target: { value: "45" },
+  });
+  fireEvent.click(screen.getByLabelText("产品周报"));
+  fireEvent.keyDown(document, { key: "Escape" });
+  view.unmount();
+  view = mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  await screen.findByText("已恢复草稿");
+  expect((screen.getByLabelText("会议要求") as HTMLTextAreaElement).value).toBe(
+    "Review rollout",
+  );
+  expect(
+    (screen.getByLabelText("会议时长（分钟）") as HTMLInputElement).value,
+  ).toBe("45");
+  expect((screen.getByLabelText("产品周报") as HTMLInputElement).checked).toBe(
+    true,
+  );
+  view.rerender(
+    <OfficeWorkbench
+      {...view.props}
+      library={{ ...library, documents: [library.documents[1]] }}
+    />,
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "准备并核对资料",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "移除失效资料" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  view.rerender(
+    <OfficeWorkbench {...view.props} initialBrief="Other context" />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  await screen.findByRole("button", { name: "继续上次草稿" });
+  fireEvent.click(screen.getByRole("button", { name: "使用本次资料" }));
+  expect((screen.getByLabelText("会议要求") as HTMLTextAreaElement).value).toBe(
+    "Other context",
+  );
+  expect(
+    vi.mocked(invoke).mock.calls.some(([op]) => op === "office_plan"),
+  ).toBe(false);
+});
+
+it("previews and restores the tail before handing only a versioned excerpt ID to the planner", async () => {
+  const last = "下一次复核时间待确认。";
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "wiki_topics" || cmd === "office_jobs") return [];
+    if (cmd === "brief_document")
+      return {
+        documentId: "a",
+        title: "产品周报",
+        hash: "revision",
+        lineCount: 12,
+        paragraphs: [],
+        excerpts: [
+          {
+            id: "s1",
+            text: "第一节",
+            heading: "背景",
+            startLine: 1,
+            endLine: 11,
+          },
+          { id: "s2", text: last, heading: "安排", startLine: 12, endLine: 12 },
+        ],
+        progress: { sent: ["s1"], cited: ["s1"], unknown: [], stale: false },
+      };
+    if (cmd === "office_plan") return base;
+    throw Error(cmd);
+  });
+  let view = mount();
+  const start = () =>
+    fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  start();
+  fireEvent.click(screen.getByLabelText("产品周报"));
+  fireEvent.click(await screen.findByText("选择章节或末尾"));
+  await screen.findByText("第一节");
+  fireEvent.click(screen.getByRole("button", { name: "末尾" }));
+  await screen.findByText(last);
+  view.unmount();
+  view = mount();
+  start();
+  await screen.findByText(last);
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.some(
+        ([cmd]) => cmd === "office_generate" || cmd === "office_plan",
+      ),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "准备并核对资料" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "office_plan",
+      expect.objectContaining({
+        excerpts: [{ documentId: "a", hash: "revision", excerptId: "s2" }],
+      }),
+    ),
+  );
 });

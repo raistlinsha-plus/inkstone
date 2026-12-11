@@ -137,6 +137,7 @@ fn seed(corpus: &Corpus, chunk_chars: usize, wiki_authorized: impl Fn(&str) -> b
                                     path: doc.path.clone(),
                                     start_line: item.line,
                                     end_line: item.line,
+                                    start_char: None,
                                     quote: source_line(source, item.line).into(),
                                     hash: files::hash(&source.content),
                                 }

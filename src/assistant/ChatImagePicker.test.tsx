@@ -86,7 +86,7 @@ test("an existing selected note and an image share one turn and only selected lo
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
-  fireEvent.click(screen.getByRole("button", { name: "从空间选图" }));
+  fireEvent.click(screen.getByRole("button", { name: "从空间选图提问" }));
   await screen.findByAltText("board.heic");
   expect(screen.queryByRole("button", { name: /other.png/ })).toBeNull();
   expect(
@@ -170,9 +170,10 @@ test("Escape from the image picker returns to its composer button and sends noth
       ensureConversation={vi.fn()}
     />,
   );
-  const trigger = screen.getByRole("button", { name: "添加图片" });
+  const trigger = screen.getByRole("button", { name: "添加资料" });
   trigger.focus();
   fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", {name: "从空间选图提问"}));
   await screen.findByAltText("board.heic");
   fireEvent.keyDown(screen.getByRole("searchbox", { name: "查找图片" }), {
     key: "Escape",
@@ -181,6 +182,7 @@ test("Escape from the image picker returns to its composer button and sends noth
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(change).not.toHaveBeenCalled();
   expect(invoke.mock.calls.map(([command]) => command)).toEqual([
+    "wiki_topics",
     "assistant_image_preview",
   ]);
 });
@@ -236,4 +238,22 @@ test("a displayed JPEG cannot be sent without a visible destination", async () =
   expect(send.disabled).toBe(true);
   fireEvent.click(send);
   expect(confirm).not.toHaveBeenCalled();
+});
+
+test("replacing a pinned topic with a document requires explicit consent", async () => {
+  invoke.mockResolvedValue([]);
+  const change = vi.fn();
+  render(<QuestionSources view={{projects:[{id:"work", title:"Work"}], documents:[note], pendingImports:[]}}
+    currentProjectId="work" selected={{projectId:"work", topic:{pageId:"weekly", revision:2}}}
+    publishedTopic={{title:"本周评审", valid:true}} ensureConversation={vi.fn()} onBusy={vi.fn()} disabled={false} onChange={change} />);
+  fireEvent.click(screen.getByRole("button", {name:"添加资料"}));
+  fireEvent.click(screen.getByRole("checkbox", {name:"notes.md"}));
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name:"保留当前专题"}));
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox", {name:"notes.md"}));
+  fireEvent.click(screen.getByRole("button", {name:"确认更换"}));
+  expect(change).toHaveBeenCalledTimes(1);
+  expect(change.mock.calls[0][0]).toMatchObject({projectId:"work", documentIds:["note"]});
+  expect(change.mock.calls[0][0].topic).toBeUndefined();
 });

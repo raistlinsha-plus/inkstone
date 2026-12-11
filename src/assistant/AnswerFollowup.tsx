@@ -1,10 +1,11 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "../ModalDialog";
 import { systemMessage, translate as t } from "../i18n";
 import type { SearchResult } from "../types";
 import { measureText, paragraphs, replaceRange } from "./answerRevision";
+import { literalPassage, type PassageSelection } from "./passageSelection";
 import type { AnswerRecord } from "./ConversationPanel";
 import "./answer-followup.css";
 
@@ -15,7 +16,7 @@ export interface RevisionProvider {
 type FollowupProps = {
   record: AnswerRecord;
   provider?: RevisionProvider;
-  selection: () => string;
+  selection: () => PassageSelection;
   sources: (SearchResult | undefined)[];
   onSave: (text: string) => void;
   onInspect: (source: SearchResult) => void;
@@ -25,7 +26,7 @@ type FollowupProps = {
 
 export function AnswerFollowup(props: FollowupProps) {
   const [open, setOpen] = useState<"edit" | "check">();
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState<PassageSelection>({ text: "" });
   const { record, disabled } = props;
   const edit =
     record.trace?.route === "direct" &&
@@ -45,7 +46,7 @@ export function AnswerFollowup(props: FollowupProps) {
         type="button"
         disabled={disabled}
         onClick={() => {
-          setSelected(props.selection().trim());
+          setSelected(props.selection());
           setOpen(edit ? "edit" : "check");
         }}
       >
@@ -79,24 +80,31 @@ function FollowupDialog({
   close,
 }: FollowupProps & {
   mode: "edit" | "check";
-  selected: string;
+  selected: PassageSelection;
   close: () => void;
 }) {
   const ranges = paragraphs(record.text);
-  const occurrence = selected ? record.text.indexOf(selected) : -1;
-  const exact =
-    occurrence >= 0 && occurrence === record.text.lastIndexOf(selected)
-      ? { start: occurrence, end: occurrence + selected.length }
-      : undefined;
-  const [index, setIndex] = useState(exact ? -1 : 0);
-  const range = index === -1 && exact ? exact : ranges[index];
-  const passage = record.text.slice(range.start, range.end);
+  const exact = selected.source === record.text ? selected.range : undefined;
+  const [index, setIndex] = useState(exact ? -1 : -2);
+  const [openingText] = useState(record.text);
+  const [invalidated, setInvalidated] = useState(false);
+  const stale = invalidated || openingText !== record.text;
+  useEffect(() => {
+    if (openingText !== record.text) setInvalidated(true);
+  }, [openingText, record.text]);
+  const range = index === -1 ? exact : ranges[index];
+  const passage =
+    index === -1 && exact
+      ? selected.text
+      : range
+        ? record.text.slice(range.start, range.end)
+        : "";
   const [instruction, setInstruction] = useState("");
   const [limit, setLimit] = useState("");
   const [revision, setRevision] = useState<string>();
   const [claim, setClaim] = useState(
     (
-      selected ||
+      (selected.insideAnswer && selected.text) ||
       record.text.match(/^[^\n。！？.!?]+[。！？.!?]?/u)?.[0] ||
       record.text
     ).slice(0, 420),
@@ -105,9 +113,15 @@ function FollowupDialog({
   const pending = useRef(false);
   const [error, setError] = useState("");
   const revised =
-    revision === undefined
+    revision === undefined || !range || stale
       ? undefined
-      : replaceRange(record.text, range, revision);
+      : replaceRange(
+          record.text,
+          range,
+          index === -1 ? literalPassage(revision) : revision,
+        );
+  const multilineInline =
+    index === -1 && selected.inline && /[\r\n]/.test(revision ?? "");
   const count = measureText(revision ?? passage);
   const trimmed = claim.trim();
   const normalize = (value: string) =>
@@ -128,7 +142,8 @@ function FollowupDialog({
       ? t("定向改写", "Revise a passage")
       : t("核对这句话", "Check a claim");
   async function revise() {
-    if (!provider || pending.current) return;
+    if (!provider || !range || stale || pending.current || !passage.trim())
+      return;
     pending.current = true;
     setBusy(true);
     setError("");
@@ -155,7 +170,17 @@ function FollowupDialog({
       busy={busy}
     >
       <h2>{title}</h2>
-      {mode === "edit" ? (
+      {stale && mode === "edit" ? (
+        <>
+          <p role="alert">
+            {t(
+              "回答已变化，请重新打开并核对当前回答。",
+              "This answer changed. Reopen the tool to review the current answer.",
+            )}
+          </p>
+          <button onClick={close}>{t("关闭", "Close")}</button>
+        </>
+      ) : mode === "edit" ? (
         <>
           <label>
             {t("改哪一段", "Passage to edit")}
@@ -167,6 +192,11 @@ function FollowupDialog({
                 setRevision(undefined);
               }}
             >
+              {!exact && (
+                <option disabled value={-2}>
+                  {t("请选择要改写的段落", "Choose a passage to revise")}
+                </option>
+              )}
               {exact && (
                 <option value={-1}>{t("选中的原文", "Selected text")}</option>
               )}
@@ -178,7 +208,18 @@ function FollowupDialog({
               ))}
             </select>
           </label>
-          <blockquote>{passage}</blockquote>
+          {index === -2 && selected.text && (
+            <>
+              <p role="status">
+                {t(
+                  "这段选区无法完整定位，请重新选一段。",
+                  "This selection could not be located. Choose a passage or select the text again.",
+                )}
+              </p>
+              <blockquote>{selected.text}</blockquote>
+            </>
+          )}
+          {range && <blockquote>{passage}</blockquote>}
           <label>
             {t("改写要求", "Revision instructions")}
             <textarea
@@ -238,6 +279,14 @@ function FollowupDialog({
                   count.chars > Number(limit) &&
                   t(" · 超出上限", " · exceeds the limit")}
               </p>
+              {multilineInline && (
+                <p role="alert">
+                  {t(
+                    "请将这段行内改稿整理成一行后保存。",
+                    "Keep this inline revision on one line before saving.",
+                  )}
+                </p>
+              )}
               <details>
                 <summary>{t("预览完整稿", "Preview the full draft")}</summary>
                 <pre>{revised}</pre>
@@ -252,6 +301,8 @@ function FollowupDialog({
             <button
               disabled={
                 busy ||
+                !range ||
+                !passage.trim() ||
                 !instruction.trim() ||
                 Array.from(passage).length > 12000 ||
                 (!!limit &&
@@ -267,7 +318,10 @@ function FollowupDialog({
               <button
                 className="primary"
                 disabled={
-                  busy || !revision?.trim() || (!!limit && count.chars > +limit)
+                  busy ||
+                  multilineInline ||
+                  !revision?.trim() ||
+                  (!!limit && count.chars > +limit)
                 }
                 onClick={() => {
                   close();

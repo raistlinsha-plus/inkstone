@@ -1,4 +1,8 @@
-.office-workbench {
+.office-workbench.modal {
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+  box-shadow: 0 20px 65px var(--ui-shadow);
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 56px);
   display: flex;
@@ -14,11 +18,12 @@
 .office-workbench header h2,
 .office-workbench section h3 {
   margin: 0;
+  color: var(--ui-text);
 }
 .office-workbench header p,
 .office-body p {
   margin: 0.35rem 0;
-  color: var(--muted);
+  color: var(--ui-muted);
 }
 .office-body {
   display: grid;
@@ -27,7 +32,7 @@
   overflow: auto;
   padding: 4px;
 }
-.office-body label:not(.office-check) {
+.office-body label:not(.office-source-picker label) {
   display: grid;
   gap: 5px;
 }
@@ -41,15 +46,12 @@
 .office-body textarea {
   resize: vertical;
 }
-.office-body fieldset {
-  max-height: 180px;
-  overflow: auto;
-}
-.office-check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 0;
+.office-source-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--field-radius);
 }
 .office-body pre {
   white-space: pre-wrap;
@@ -61,7 +63,7 @@
   margin: 7px 0 0 12px;
 }
 .office-body section {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--ui-line);
   padding-top: 12px;
 }
 .office-body button {
@@ -72,4 +74,68 @@
   text-align: start;
   margin: 5px 0;
   overflow-wrap: anywhere;
+}
+
+.office-draft-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.office-draft-actions button {
+  margin-inline-start: auto;
+}
+.office-body .office-prepare-submit {
+  min-height: var(--field-height);
+}
+.office-body .office-prepare-submit.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+}
+.office-body .office-prepare-submit.primary:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+  border-color: var(--ui-action-hover);
+}
+.office-body [role="alert"] {
+  color: var(--ui-danger);
+}
+@media (max-height: 700px) {
+  .office-body .office-source-picker .wiki-document-list {
+    max-height: 7.5rem;
+  }
+}
+
+.office-purposes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: stretch;
+  padding: 3px;
+  margin: 10px 0;
+  gap: 4px;
+  border-radius: 10px;
+  background: var(--ui-hover);
+}
+.office-purposes :is(span,button) {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  text-align: center;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ui-accent);
+  border-radius: 8px;
+}
+.office-purposes [aria-current], .office-purposes button:hover {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+}
+.office-note-choice .office-update-existing {
+  width: fit-content;
+  color: var(--ui-accent);
+  margin-block-end: 8px;
 }

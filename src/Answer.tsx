@@ -31,6 +31,7 @@ export default function Answer({
         source={text}
         path=""
         readOnly
+        mapPassages={!pending && !sources.length && !externalSources.length}
         citations={answerCitations(sources, externalSources)}
         citationChecks={citationChecks}
         onCitation={onOpen}

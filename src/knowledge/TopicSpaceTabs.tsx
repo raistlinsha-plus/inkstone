@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { translate as t } from "../i18n";
 
 interface Overview {
+  running: boolean;
   pending: number;
   stale: number;
   legacy: boolean;
@@ -57,6 +58,7 @@ export default function TopicSpaceTabs({
         <span aria-current="page">{t("文档", "Documents")}</span>
         <button onClick={() => open(false)}>
           {t("知识专题", "Knowledge topics")}
+          {overview?.running && <small role="status"> · {t("整理中", "Preparing")}</small>}
           {overview && overview.pending + overview.stale > 0 && (
             <small>
               {" "}

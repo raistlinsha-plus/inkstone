@@ -569,6 +569,7 @@ pub(super) fn purge_derived(
     }
     let documents = encode(&documents)?;
     let affected_pages = affected_pages(tx, space, &documents)?;
+    super::reading::remove(tx, space, &documents, &affected_pages)?;
     // A synthesized page can paraphrase the deleted source anywhere. Do not preserve its history
     // or expose another revision of it silently. Unrelated pages remain available.
     for page in &affected_pages {
@@ -719,6 +720,10 @@ pub(crate) fn validate_snapshot(file: &Path) -> Result<(), String> {
             if source.start_line == 0
                 || source.end_line < source.start_line
                 || source.end_line - source.start_line >= 12
+                || source.start_char.is_some_and(|c| {
+                    c == 0 || source.start_line != source.end_line
+                        || c > crate::files::MAX_FILE as usize || source.quote.contains('\n')
+                })
                 || source.hash.len() != 64
                 || !source.hash.bytes().all(|c| c.is_ascii_hexdigit())
                 || source.quote.is_empty()
@@ -789,6 +794,7 @@ mod tests {
             path: first.path.clone(),
             start_line: 1,
             end_line: 1,
+            start_char: None,
             quote: "原文".into(),
             hash: first.hash.clone(),
         };

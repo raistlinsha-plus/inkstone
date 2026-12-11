@@ -1088,3 +1088,19 @@ fn long_rewrites_retain_the_tail_of_the_draft_and_respect_the_model_budget() {
     assert!(prompt.contains("尊敬的客户") && prompt.contains("落款日期十二月三日"));
     assert!(prompt.contains("给客户，限 150 字") && prompt.chars().count() <= 1400);
 }
+
+#[test]
+fn failed_unscoped_edit_keeps_only_the_last_successful_draft() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let mut convo = make(data, GENERAL_OWNER);
+    let first = begin(data, GENERAL_OWNER, &convo.id, convo.revision, "写一份60字通知", None, None, "first").unwrap();
+    let mut answer = response("上次确认的通知");
+    answer.retrieval_mode = "direct".into();
+    convo = finish(data, GENERAL_OWNER, &first, Ok(&answer), false).unwrap();
+    let failure = begin(data, GENERAL_OWNER, &convo.id, convo.revision, "换成给客户", Some(&first.turn_id), None, "second").unwrap();
+    convo = finish(data, GENERAL_OWNER, &failure, Err("offline"), false).unwrap();
+    let next = begin(data, GENERAL_OWNER, &convo.id, convo.revision, "压到40字", Some(&failure.turn_id), None, "third").unwrap();
+    assert_eq!(next.drafting_requests, ["写一份60字通知"]);
+    assert_eq!(next.previous_answer.as_deref(), Some("上次确认的通知"));
+}

@@ -41,6 +41,41 @@ pub(crate) fn wiki_topics(
         .collect())
 }
 
+/// Compare a previously adopted topic against today's publication. A stale
+/// publication can lead to review, never to the evidence path. A retired or
+/// de-authorized publication cannot even expose its old name or citations.
+pub(crate) fn impact_publication(
+    data: &Path,
+    space: &str,
+    pinned: &TopicScope,
+) -> Option<(String, i64, bool, Vec<Original>)> {
+    let ws = topic_workspace(data, space).ok()?;
+    let db = store::read(data).ok()?;
+    let policy = store::policy(&db, space).ok()?;
+    let latest = store::current_revision(&db, space, &pinned.page_id).ok()?;
+    if !policy.enabled || latest < pinned.revision || pinned.revision < 1 {
+        return None;
+    }
+    let prior = store::revision(&db, space, &pinned.page_id, pinned.revision).ok()?;
+    let now = store::revision(&db, space, &pinned.page_id, latest).ok()?;
+    let mut hashes = HashMap::new();
+    for page in [&prior, &now] {
+        if page.inputs.is_empty()
+            || page.inputs.iter().any(|i| {
+                current_version(data, &ws, space, &policy, &i.document_id, &mut hashes).is_none()
+            })
+            || page.originals().any(|r| {
+                !page.inputs.iter().any(|i| i.document_id == r.document_id && i.hash == r.hash)
+            })
+        {
+            return None;
+        }
+    }
+    let stale = !inputs_current(data, &ws, space, &policy, &now, &mut hashes)
+        || !now.originals().all(|r| verified_original(data, &ws, space, &policy, r));
+    Some((now.title, latest, stale, prior.originals().cloned().collect()))
+}
+
 /// Resolve the pinned publication on every turn. A changed input invalidates the
 /// publication even when that input did not contribute a displayed citation.
 pub(crate) fn topic_evidence(
@@ -75,7 +110,9 @@ pub(crate) async fn wiki_create_topic(
     state: State<'_, AppState>,
     project_id: String,
     title: String,
+    run_id: Option<String>,
     document_ids: Vec<String>,
+    ranges: Vec<reading::Choice>,
     expected_revision: i64,
     target: Option<TopicScope>,
     recipient: String,
@@ -92,6 +129,7 @@ pub(crate) async fn wiki_create_topic(
         || title.chars().count() > 120
         || title.chars().any(char::is_control)
         || document_ids.is_empty()
+        || ranges.len() != document_ids.len()
         || document_ids.len() > MAX_AUTHORIZED_DOCUMENTS
         || document_ids.iter().collect::<HashSet<_>>().len() != document_ids.len()
     {
@@ -101,6 +139,12 @@ pub(crate) async fn wiki_create_topic(
     if !provider.enabled || provider.base_url != recipient || provider.model != model {
         return Err("问答模型或服务地址已变化，请重新核对".into());
     }
+    let run_id = run_id
+        .map(|id| uuid::Uuid::parse_str(&id))
+        .transpose()
+        .map_err(error)?
+        .unwrap_or_else(uuid::Uuid::new_v4);
+    let reservation = compile::Job::reserve(&state.data_dir, &space, run_id)?;
     {
         let _permit = crate::maintenance::mutation(&state.data_dir)?;
         let mut db = store::write(&state.data_dir)?;
@@ -127,8 +171,10 @@ pub(crate) async fn wiki_create_topic(
             return Err("空间已有同名专题或草案，请调整名称".into());
         }
         let before = policy.document_ids.len();
-        for id in &document_ids {
-            let (_, text) = read_document(&state.data_dir, &ws, &space, id)?;
+        let budget = compile::topic_budget(&provider) / document_ids.len();
+        for (id, range) in document_ids.iter().zip(&ranges) {
+            let (doc, text) = read_document(&state.data_dir, &ws, &space, id)?;
+            reading::checked_excerpt(&doc, &text, &files::hash(&text), range, budget)?;
             if text.trim().is_empty() {
                 return Err("所选资料没有可整理的文本".into());
             }
@@ -161,7 +207,9 @@ pub(crate) async fn wiki_create_topic(
             title,
             ids: &document_ids,
             target: target.as_ref(),
+            ranges: Some(&ranges),
         }),
+        Some(reservation),
     )
     .await?;
     status(&state.data_dir, &ws, &space)
@@ -169,6 +217,7 @@ pub(crate) async fn wiki_create_topic(
 
 #[derive(Serialize)]
 pub(crate) struct Overview {
+    running: bool,
     pending: usize,
     stale: usize,
     legacy: bool,
@@ -182,6 +231,7 @@ pub(crate) fn wiki_topic_overview(
     let ws = topic_workspace(&state.data_dir, &project_id)?;
     if !store::exists(&state.data_dir)? {
         return Ok(Overview {
+            running: false,
             pending: 0,
             stale: 0,
             legacy: false,
@@ -201,8 +251,38 @@ pub(crate) fn wiki_topic_overview(
     let legacy = pages.iter().any(|(id, _, _)| !id.starts_with("topic-"))
         || changes.iter().any(|c| !c.page_id.starts_with("topic-"));
     Ok(Overview {
+        running: compile::active_run(&state.data_dir, &project_id).is_some(),
         pending: store::pending_count(&db, &project_id)? as usize,
         stale,
         legacy,
     })
+}
+
+
+/// Local preview only. A preview does not authorize sources, reserve a call or
+/// send anything. The submit path reconstructs each range against fresh text.
+#[tauri::command]
+pub(crate) fn wiki_topic_reading(
+    state: State<'_, AppState>,
+    project_id: String,
+    title: String,
+    document_ids: Vec<String>,
+    target: Option<TopicScope>,
+    ranges: Option<Vec<reading::Choice>>,
+) -> Result<reading::Preview, String> {
+    let (ws, space) = active(&state)?;
+    if space != project_id || crate::organization::is_archived(&state.data_dir, &space)? {
+        return Err("请先回到当前文档空间 / Return to the active space".into());
+    }
+    let provider = crate::settings(&state)?.chat;
+    reading::preview(
+        &state.data_dir,
+        &ws,
+        &space,
+        title.trim(),
+        &document_ids,
+        target.as_ref(),
+        ranges.as_deref().unwrap_or_default(),
+        compile::topic_budget(&provider),
+    )
 }

@@ -7,6 +7,7 @@ export interface WikiRef {
   title: string;
   path: string;
   startLine: number;
+  startChar?: number;
   endLine: number;
   quote: string;
   hash: string;
@@ -36,7 +37,13 @@ const labels = {
 export function sourceLines({
   startLine,
   endLine,
-}: Pick<WikiRef, "startLine" | "endLine">) {
+  startChar,
+  quote,
+}: Pick<WikiRef, "startLine" | "endLine" | "startChar"> & {quote?: string}) {
+  if (startChar && quote) {
+    const end = startChar + Array.from(quote).length - 1;
+    return translate(`第 ${startLine} 行 · 第 ${startChar}–${end} 字`, `Line ${startLine} · chars ${startChar}–${end}`);
+  }
   return startLine === endLine
     ? translate(`第 ${startLine} 行`, `Line ${startLine}`)
     : translate(`第 ${startLine}–${endLine} 行`, `Lines ${startLine}–${endLine}`);

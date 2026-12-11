@@ -1,8 +1,9 @@
+import { flushRevisions } from "./assistant/revisionDraft";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
 import { NoteImageContext } from "./assistant/InsertSavedImage";
 import MediaViewer from "./library/MediaViewer";
-import {mindName,label as mediaLabel} from "./library/mediaTypes";
+import {isTaskNote, mindName,label as mediaLabel} from "./library/mediaTypes";
 import "./library/media.css";
 import TaskList from "./tasks/TaskList";
 import { taskLine, type TaskDraft } from "./content/tasks";
@@ -14,8 +15,14 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
+import BriefImpact from "./assistant/BriefImpact";
+import BriefWorkbench from "./assistant/BriefWorkbench";
+import type { BriefSeed } from "./assistant/briefDraft";
+import type { WriteReceipt } from "./assistant/briefWriteTypes";
 import OfficeWorkbench from "./assistant/OfficeWorkbench";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
+import ComposerTools from "./assistant/ComposerTools";
+import { usePublishedTopic } from "./assistant/usePublishedTopic";
 import QuestionSources from "./assistant/QuestionSources";
 import ConversationSidebar from "./assistant/ConversationSidebar";
 import ExternalSourcePreview from "./assistant/ExternalSourcePreview";
@@ -286,6 +293,10 @@ export default function App() {
   const [answerWarning, setAnswerWarning] = useState("");
   const [retrievalStatus, setRetrievalStatus] = useState("");
   const searchRequest = useRef("");
+  const [libraryId, setLibraryId] = useState<string>();
+  const [briefSeed, setBriefSeed] = useState<BriefSeed>();
+  const briefBusy = useRef(false);
+  const briefOpening = useRef(false);
   const [chatTask, setChatTask] = useState<ChatTaskMessage | null>(null);
   const [planningView, setPlanningView] = useState<"calendar" | "tasks" | null>(null);
   const calendarOpen = planningView !== null;
@@ -335,8 +346,20 @@ export default function App() {
   const [generalAsk, setGeneralAsk] = useState(false);
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
+  const publishedTopic = usePublishedTopic(generalAsk ? draftContext.sources : undefined);
+  const topicScope = generalAsk ? draftContext.sources?.topic : undefined;
+  const invalidTopic = !!topicScope && !publishedTopic?.valid;
+  const [suggested, setSuggested] = useState<{ text: string; draft: string; scope: string; conversation?: string }>();
+  const suggestionScope = JSON.stringify(draftContext.sources ?? {});
+  function fillSuggestion(text: string) {
+    questionRef.current = text;
+    setQuestion(text);
+    questionInput.current?.focus();
+    saveAssistantDraft(currentAssistantScope(), text);
+  }
   const branchParent = draftContext.branch?.parentTurnId;
   const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; baseUrl: string; model: string; intent: string }>();
+  const [chooseRequest, setChooseRequest] = useState(0);
   const [sourceBusy, setSourceBusy] = useState(false);
   const sourceBusyRef = useRef(false);
   const [archivedReference, setArchivedReference] = useState<{ doc: LibraryDocument; target?: OpeningSource }>();
@@ -354,8 +377,40 @@ export default function App() {
   const citationBack = useRef<HTMLButtonElement>(null);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
-  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[]}>();
+  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[];pageId?:string}>();
   const [pendingTopic,setPendingTopic]=useState<{projectId:string;topic:{pageId:string;revision:number}}>();
+  const [spaceChangeDecision, setSpaceChangeDecision] = useState<((proceed: boolean) => void) | null>(null);
+  const decidingSpaceChange = useRef(false);
+  async function mayInterruptTopic() {
+    const projectId = workspaceRef.current?.managedProjectId;
+    if (!projectId) return true;
+    if (decidingSpaceChange.current) return false;
+    decidingSpaceChange.current = true;
+    try {
+      const runId = await invoke("wiki_active_run", { projectId });
+      if (!runId) return true;
+      const proceed = await new Promise<boolean>(resolve => {
+        setSpaceChangeDecision(() => (answer: boolean) => {
+          setSpaceChangeDecision(null);
+          resolve(answer);
+        });
+      });
+      if (!proceed || workspaceRef.current?.managedProjectId !== projectId) return false;
+      const active = await invoke("wiki_active_run", { projectId });
+      if (!active) return true;
+      if (active !== runId) {
+        notify(t("整理任务已变化，请重新切换空间。", "The active task changed. Review it before switching spaces."));
+        return false;
+      }
+      await invoke("wiki_cancel", { projectId, runId });
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    } finally {
+      decidingSpaceChange.current = false;
+    }
+  }
   function openTopics(ids?:string[]) {
     const projectId=workspace?.managedProjectId;
     if(!projectId || navigationBlocked())return;
@@ -959,6 +1014,7 @@ export default function App() {
       .then(async (boot) => {
         if (disposed) return;
         setSettings(boot.settings);
+        setLibraryId(boot.libraryId);
         const epoch = workspaceEpoch.current;
         if (boot.settings.keyWarning) notify(boot.settings.keyWarning);
         const ws =
@@ -1003,6 +1059,7 @@ export default function App() {
       if (
         !current ||
         saveInFlight.current ||
+        briefBusy.current ||
         calendarWrite.current ||
         libraryMutation.current
       )
@@ -1047,6 +1104,11 @@ export default function App() {
     if (closingRef.current) return;
     closingRef.current = true;
     try {
+      if (briefBusy.current) {
+        closingRef.current = false;
+        notify(t("请先停止生成或等待简报操作完成，再退出。", "Stop generation or finish the brief update before quitting."));
+        return;
+      }
       const imageGuard = imageQuitGuard.current;
       if (imageGuard && !(await imageGuard.confirmExit())) {
         closingRef.current = false;
@@ -1097,6 +1159,7 @@ export default function App() {
         );
       // A failed assistant draft must cancel exit, just like a document draft.
       await assistantRef.current.flushDraft();
+      await flushRevisions();
       cancelSearch();
       const ws = workspaceRef.current;
       const current = docRef.current;
@@ -1207,6 +1270,7 @@ export default function App() {
         title: msg("选择你的笔记文件夹"),
       });
       if (!root || typeof root !== "string") return;
+      if (!(await mayInterruptTopic()) || request !== openSequence.current) return;
       epoch = ++workspaceEpoch.current;
       cancelSearch();
       ++calendarLoadSequence.current;
@@ -1251,6 +1315,7 @@ export default function App() {
       previousEpoch = workspaceEpoch.current;
     if (
       (!committedReopen && !(await mayLeave())) ||
+      (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic())) ||
       request !== openSequence.current ||
       previousEpoch !== workspaceEpoch.current ||
       (!committedReopen && navigationBlocked())
@@ -2580,6 +2645,77 @@ export default function App() {
       else editorHandle.current?.focus();
     });
   }
+  async function startBrief(seed: BriefSeed) {
+    if (briefOpening.current || navigationBlocked()) return;
+    briefOpening.current = true;
+    const epoch = workspaceEpoch.current;
+    const session = assistant.conversation?.id;
+    const before = syncEditor();
+    try {
+      if (before && (before.conflict || before.missing)) {
+        throw Error(t("请先处理当前笔记的磁盘冲突。", "Resolve the open note's disk conflict first."));
+      }
+      if (before && before.content !== before.saved && !(await confirm(
+        t("当前笔记有未保存的修改。保存后继续更新简报？","Save the open note before preparing the brief update?"),
+        {title:t("更新已有简报","Update an existing brief"),kind:"info",
+        okLabel:t("保存后继续","Save and continue"),cancelLabel:t("返回编辑","Return to editing")}
+      ))) return;
+      if (epoch !== workspaceEpoch.current || docRef.current?.path !== before?.path) return;
+      await saveCurrent();
+      await assistant.flushDraft();
+      const latest = syncEditor();
+      if (epoch !== workspaceEpoch.current || session !== assistantRef.current.conversation?.id ||
+          latest?.path !== before?.path || latest?.content !== latest?.saved || navigationBlocked()) return;
+      const projectId = seed.projectId || activeProjects[0]?.id;
+      if (!projectId || !activeProjects.some(p => p.id === projectId))
+        throw Error(t("请先选择可用的文档空间。","Choose an available document space first."));
+      rememberPosition();
+      setBriefSeed({...seed,projectId});
+    } catch (e) { fail(e); }
+    finally { briefOpening.current = false; }
+  }
+  async function refreshBrief(receipt?: WriteReceipt) {
+    const epoch = workspaceEpoch.current;
+    const live = syncEditor();
+    const projectId = workspaceRef.current?.managedProjectId;
+    const note = live && libraryView.documents.find(d => d.projectId === projectId && d.path === live.path);
+    ++libraryGeneration.current;
+    setIndexDirty(true);
+    // Only a confirmed write to the open document may refresh its editor buffer.
+    if (live && note && (!receipt || receipt.documentId === note.id)) {
+      const file = await invoke("read_file", {path: live.path});
+      if (epoch === workspaceEpoch.current && docRef.current?.path === live.path &&
+          !file.missing && file.hash !== live.hash) {
+        const ok = syncCalendarSave({documentId:note.id, title:note.title, path:live.path,hash:live.hash,content:live.saved},file.content,file.hash);
+        if (!ok) notify(t("已保留编辑器中的新草稿，请核对磁盘内容。","Newer edits kept. Check the saved note."));
+        else {
+          const oldLines = live.saved.split("\n");
+          const changed = file.content.split("\n").findIndex((line,i) => oldLines[i] !== line);
+          if (changed >= 0) setLine(changed+1);
+        }
+      }
+    }
+    if (projectId && epoch === workspaceEpoch.current) {
+      calendarHistory.current = calendarHistory.current.filter(item => !receipt || item.documentId !== receipt.documentId);
+      if (calendarOpen) {
+        const calendar = await invoke("calendar_list",{projectId});
+        if (epoch === workspaceEpoch.current) {
+          setCalendarDocuments(calendar.documents);
+          setCalendarWarnings(calendar.warnings);
+        }
+      }
+      redrawCalendar(n => n+1);
+      void refreshStats();
+    }
+    await refreshLibrary();
+  }
+  async function openBriefCalendar(documentId:string, day:string) {
+    const note = libraryView.documents.find(d => d.id === documentId && d.status === "ready");
+    if (!note || !(await leaveGeneralForDocument())) return;
+    if (workspaceRef.current?.managedProjectId !== note.projectId && !(await useLibrary(note.projectId))) return;
+    setCompanionOpen(false);
+    await loadCalendar(undefined, undefined, "calendar", day);
+  }
   function askFromSelection() {
     const current = syncEditor();
     const selected = editorHandle.current?.selectedText();
@@ -2643,6 +2779,10 @@ export default function App() {
       return;
     const epoch = workspaceEpoch.current,
       navigation = openSequence.current;
+    if (!options?.retry && invalidTopic) {
+      notify(t("请先核对专题的发布版本。", "Review the published topic version first."));
+      return;
+    }
     if (!options?.retry && documentScopeMissing) {
       notify({ key: "请打开文档，或选择当前空间。" });
       return;
@@ -3261,15 +3401,18 @@ export default function App() {
   const localOnlyTurn = draftContext.webAccess === "local-only";
   const turnControls = (
     <>
-      {generalAsk && <OfficeWorkbench library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+      {generalAsk && <ComposerTools><OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
-        taskOpen={!!chatTask} onTasks={setChatTask} />}
-      {generalAsk && <ImageGenerationTool documents={libraryView.documents}
+        taskOpen={!!chatTask} onTasks={setChatTask}
+        onBrief={(projectId, initialSources) => void startBrief({
+          projectId, initialSources, initialBrief:question, conversationId:assistant.conversation?.id,
+        })} />
+      <ImageGenerationTool conversationId={assistant.conversation?.id} documents={libraryView.documents}
         topicScope={draftContext.sources?.topic && draftContext.sources.projectId
           ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
         quitGuard={imageQuitGuard} projects={libraryView.projects} projectId={workspace?.managedProjectId ?? undefined}
-        initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} />}
+        initialPrompt={question} disabled={chatBusy || composerLocked} onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} /></ComposerTools>}
       <label
         className="composer-web-toggle"
         title={
@@ -3280,6 +3423,7 @@ export default function App() {
       >
         <input
           type="checkbox"
+          aria-label={msg("按需搜索网页")}
           checked={!localOnlyTurn}
           disabled={chatBusy || composerLocked}
           onChange={(event) => {
@@ -3568,6 +3712,28 @@ export default function App() {
       className={`app-shell v06-shell workspace-shell ${contextClosed ? "sidebar-closed" : ""}`}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
+      {suggested && suggested.conversation === assistant.conversation?.id && suggested.scope === suggestionScope && suggested.draft === question && <ModalDialog label={t("替换当前问题？", "Replace the current question?")} onClose={() => setSuggested(undefined)}>
+        <h2>{t("替换当前问题？", "Replace the current question?")}</h2><p>{suggested.text}</p>
+        <div className="modal-actions"><button type="button" className="button" data-autofocus onClick={() => setSuggested(undefined)}>{t("保留草稿", "Keep draft")}</button><button type="button" className="button primary" onClick={() => { fillSuggestion(suggested.text); setSuggested(undefined); requestAnimationFrame(() => questionInput.current?.focus()); }}>{t("使用建议问题", "Use suggested question")}</button></div>
+      </ModalDialog>}
+      {spaceChangeDecision && <ModalDialog label={t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")} onClose={() => spaceChangeDecision(false)}>
+        <h2>{t("切换空间会停止专题整理", "Switching spaces will stop topic preparation")}</h2>
+        <p>{t("留在当前空间可以继续使用文档，整理完成后再查看待审稿。", "You can continue using documents in this space while the topic is being prepared.")}</p>
+        <div className="modal-actions">
+          <button type="button" className="button" data-autofocus onClick={() => spaceChangeDecision(false)}>{t("留在当前空间", "Stay in this space")}</button>
+          <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
+        </div>
+      </ModalDialog>}
+      {briefSeed && <BriefWorkbench {...briefSeed} tasksEnabled libraryId={libraryId} library={libraryView}
+        onClose={() => { briefBusy.current = false; setBriefSeed(undefined); }}
+        onBusyChange={working => {
+          if (briefBusy.current !== working) ++libraryGeneration.current;
+          briefBusy.current = working;
+        }}
+        onRefresh={refreshBrief}
+        onOpen={doc => {setChatTask(null); void openLibraryDocument(doc);}}
+        onCalendar={(documentId, _taskId, day) => {setChatTask(null); void openBriefCalendar(documentId,day).catch(fail);}}
+      />}
       {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
@@ -3880,7 +4046,7 @@ export default function App() {
         <div className="topic-host" hidden={!wikiOpen || workbenchOpen || companionOpen || calendarOpen}>
         <WikiPanel
           key={topicSession.key}
-          inline initialSources={topicSession.ids}
+          inline initialSources={topicSession.ids} initialPageId={topicSession.pageId}
           provider={settings?.chat.enabled?settings.chat:undefined}
           onAskTopic={(pageId,revision)=>{void askTopic(pageId,revision);}}
           projectId={workspace.managedProjectId}
@@ -4141,10 +4307,41 @@ export default function App() {
                       {!isPhoto && <button role="menuitem" tabIndex={-1} onClick={() => nameAction("copy")}>
                         {msg("另存为新文件")}
                       </button>}
+                      {workspace?.managedProjectId && isTaskNote(document.path) && (
+                        <button role="menuitem" tabIndex={-1} disabled={busy || saving || document.conflict}
+                          onClick={() => {
+                            const note = libraryView.documents.find(d => d.projectId === workspace.managedProjectId && d.path === document.path && d.status === "ready");
+                            const selection = editorHandle.current?.selectedText()?.trim();
+                            setFileMenu(false);
+                            fileTrigger.current?.focus({preventScroll:true});
+                            if (note) void startBrief({projectId:note.projectId,targetId:note.id,selection,initialBrief:""});
+                          }}>{t("用新资料更新","Update from new sources")}</button>
+                      )}
                     </div>
                   )}
                 </div>
               </div>
+              {workspace?.managedProjectId && isTaskNote(document.path) && (
+                <BriefImpact
+                  projectId={workspace.managedProjectId}
+                  note={libraryView.documents.find(d => d.projectId === workspace.managedProjectId && d.path === document.path && d.status === "ready")}
+                  library={libraryView}
+                  hash={document.hash}
+                  dirty={dirty || saving || !!document.conflict}
+                  suspended={!!briefSeed || wikiOpen}
+                  onOpen={doc => void openLibraryDocument(doc)}
+                  onSource={source => void openAnswerSource(source)}
+                  onPrepare={seed => void startBrief(seed)}
+                  onTopic={pageId => {
+                    if (navigationBlocked()) return;
+                    const projectId = workspace.managedProjectId;
+                    if (!projectId) return;
+                    setTopicSession({key: Date.now(), projectId, pageId});
+                    setWikiOpen(true);
+                    setPanelOpen(false);
+                  }}
+                />
+              )}
               {document.conflict && (
                 <div className="conflict-banner">
                   <span>
@@ -4607,6 +4804,16 @@ export default function App() {
                       });
                     }}
                     allowInsert={!generalAsk}
+                    reuse={generalAsk && !sourceBusy ? {
+                      apply: (sources, view) => {
+                        ++libraryRefreshSequence.current;
+                        setLibraryView(view);
+                        changeDraftContext({ ...draftContextRef.current, sources, webAccess: "local-only" });
+                        requestAnimationFrame(() => questionInput.current?.focus());
+                      },
+                      choose: () => setChooseRequest(n => n + 1),
+                    } : undefined}
+                    general={generalAsk}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
                     onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
                       const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
@@ -4686,10 +4893,10 @@ export default function App() {
                   <div className="panel-scroll ask-scroll">
                     <div className="panel-empty">
                       <h3>
-                        {generalAsk ? msg("今天想做些什么？") : msg("问问这些资料")}
+                        {topicScope ? t("关于《" + (publishedTopic?.title || "已选专题") + "》", "About “" + (publishedTopic?.title || "selected topic") + "”") : generalAsk ? msg("今天想做些什么？") : msg("问问这些资料")}
                       </h3>
                       <p>
-                        {generalAsk
+                        {topicScope ? t("使用已发布版本 v" + topicScope.revision, "Using published version v" + topicScope.revision) : generalAsk
                           ? msg("直接聊天、写作或解释。需要时可添加文件和知识空间。")
                           : msg("回答附有可打开的原文引用。")}
                       </p>
@@ -4715,7 +4922,7 @@ export default function App() {
                         </div>
                       )}
                       <div className="example-searches">
-                        {(generalAsk
+                        {(topicScope ? [t("概括本专题，并列出依据", "Summarize this topic and cite the evidence"), t("有哪些待确认事项？请附原句", "What remains open? Quote the sources")] : generalAsk
                           ? [
                               msg("解释一下什么是 BM25"),
                               msg("帮我把这段话改成一封邮件"),
@@ -4732,10 +4939,8 @@ export default function App() {
                             key={text}
                             disabled={composerLocked || documentScopeMissing}
                             onClick={() => {
-                              questionRef.current = text;
-                              setQuestion(text);
-                              questionInput.current?.focus();
-                              saveAssistantDraft(currentAssistantScope(), text);
+                              if (question.trim() && question !== text) setSuggested({ text, draft: question, scope: suggestionScope, conversation: assistant.conversation?.id });
+                              else fillSuggestion(text);
                             }}
                           >
                             {text}
@@ -4830,6 +5035,8 @@ export default function App() {
                   </div>
                   {generalAsk ? (
                     <QuestionSources
+                      chooseRequest={chooseRequest}
+                      localOnly={localOnlyTurn}
                       currentProjectId={workspace?.managedProjectId ?? undefined}
                       view={libraryView}
                       currentDocument={libraryView.documents.find(
@@ -4844,6 +5051,15 @@ export default function App() {
                           : assistant.conversation?.id
                       }
                       disabled={chatBusy || composerLocked}
+                      publishedTopic={publishedTopic}
+                      onViewTopic={async () => {
+                        const projectId = draftContext.sources?.projectId;
+                        if (!projectId || !topicScope || navigationBlocked()) return;
+                        if (workspaceRef.current?.managedProjectId !== projectId && !(await useLibrary(projectId))) return;
+                        setTopicSession({key: Date.now(), projectId, pageId: topicScope.pageId});
+                        setWikiOpen(true); setPanelOpen(false); setPlanningView(null); setCompanionOpen(false);
+                        setAssistantExpanded(false);
+                      }}
                       controls={turnControls}
                       selected={draftContext.sources ?? {}}
                       onChange={(sources) => {
@@ -4892,7 +5108,7 @@ export default function App() {
                         aria-label={msg("发送问题")}
                         disabled={
                           (!workspace && !generalAsk) ||
-                          documentScopeMissing ||
+                          documentScopeMissing || invalidTopic ||
                           sourceBusy ||
                           composerLocked ||
                           !question.trim()
@@ -4988,6 +5204,19 @@ export default function App() {
       {chatTask && (
         <ChatTaskDialog
           message={chatTask}
+          onUpdateNote={chatTask.office ? () => {
+            const convo = assistant.conversation;
+            const turn = convo?.turns.find(row => row.id === chatTask.source.turnId);
+            if (!turn || convo?.id !== chatTask.source.conversationId) return;
+            const sources = turn.sources;
+            void startBrief({
+              projectId:sources?.projectId || workspace?.managedProjectId || "",
+              conversationId:convo.id,
+              initialSources:sources?.topic ? {projectId:sources.projectId,topic:sources.topic}
+                : {projectId:sources?.projectId,documentIds:sources?.documentIds?.filter(id => id !== sources.image?.documentId)},
+              initialBrief:"",
+            });
+          } : undefined}
           library={libraryView}
           currentProject={workspace?.managedProjectId ?? ""}
           currentPath={generalAsk ? undefined : visibleDocument?.path}

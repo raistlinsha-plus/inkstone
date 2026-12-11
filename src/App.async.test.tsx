@@ -1867,6 +1867,13 @@ test("reopening a standalone draft restores its documents and no-web choice", as
   const pastTurn = within(screen.getByLabelText("本轮资料与网页状态"));
   expect(pastTurn.getByText(/指定 2 篇文档/)).toBeTruthy();
   expect(pastTurn.getByText("本轮禁止搜索网页")).toBeTruthy();
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  fireEvent.change(composer,{target:{value:"还有哪些限制？"}});
+  fireEvent.click(screen.getByRole("button",{name:"沿用这 2 篇"}));
+  fireEvent.click(await screen.findByRole("button",{name:"确认沿用"}));
+  await screen.findByRole("button",{name:"p1 · 2 篇"});
+  expect((composer as HTMLTextAreaElement).value).toBe("还有哪些限制？");
+  expect(calls("assistant_ask")).toHaveLength(1);
 });
 
 test("switching between a document and general chat restores the selected older conversation", async () => {
@@ -2692,7 +2699,8 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   fireEvent.click(screen.getByRole("checkbox",{name:"a.md"}));
   fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
   const attach = async () => {
-    fireEvent.click(screen.getByRole("button",{name:"添加图片"}));
+    fireEvent.click(screen.getByRole("button",{name:"添加资料"}));
+    fireEvent.click(screen.getByRole("button",{name:"从空间选图提问"}));
     await screen.findByAltText("Board.heic");
     fireEvent.click(screen.getByRole("radio",{name:"图片预览"}));
     fireEvent.click(screen.getByRole("button",{name:"加入本轮"}));
@@ -2804,4 +2812,66 @@ test("a Finder drop respects the active image dialog and opens import after it c
   act(dropFile);
   await screen.findByRole("dialog", { name: "导入本地文档" });
   await waitFor(() => expect(calls("library_preview_import")).toHaveLength(1));
+});
+
+test("office brief and answer routes preserve the question, sources and conversation without another send",async()=>{
+  enableTestChat();
+  overrides.set("ask_question", () => syntheticAnswer);
+  overrides.set("brief_jobs", () => []);
+  overrides.set("office_jobs", () => []);
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  overrides.set("wiki_topics", () => []);
+  overrides.set("brief_document", ({documentId}) => ({
+    documentId,title:documentId,hash:"hash",lineCount:1,paragraphs:[],
+    excerpts:[{id:"e1",text:"周报中的实施进展。",startLine:1,endLine:1,heading:""}],
+  }));
+  await boot();
+  fireEvent.click(screen.getByRole("button",{name:"AI 问答"}));
+  const composer=await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button",{name:"添加资料"}));
+  fireEvent.change(screen.getByRole("combobox",{name:/知识空间/}),{target:{value:"p1"}});
+  fireEvent.click(screen.getByRole("checkbox",{name:"b.md"}));
+  fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
+  fireEvent.change(composer,{target:{value:"先核实进展，保留待确认项。"}});
+  fireEvent.click(screen.getByRole("button",{name:"办公任务"}));
+  fireEvent.click(await screen.findByRole("button",{name:"更新已有简报"}));
+  let panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
+  expect((panel.getByRole("textbox",{name:"本次要求"}) as HTMLTextAreaElement).value).toBe(composer.value);
+  await waitFor(()=>expect(calls("brief_document").some(([,v])=>v.documentId==="b.md")).toBe(true));
+  fireEvent.click(panel.getByRole("button",{name:"关闭"}));
+  expect(composer.value).toBe("先核实进展，保留待确认项。");
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  fireEvent.click(await screen.findByRole("button",{name:"整理到工作台"}));
+  const count=calls("brief_document").length;
+  fireEvent.click(await screen.findByRole("button",{name:"更新已有笔记"}));
+  panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
+  await waitFor(()=>expect(calls("brief_document").length).toBeGreaterThan(count));
+  expect(calls("brief_document").at(-1)?.[1].documentId).toBe("b.md");
+  fireEvent.click(panel.getByRole("button",{name:"关闭"}));
+  expect(await screen.findByRole("dialog",{name:"整理到工作台"})).toBeTruthy();
+  expect(calls("assistant_ask")).toHaveLength(1);
+  expect(calls("brief_generate")).toHaveLength(0);
+  expect(calls("office_plan")).toHaveLength(0);
+});
+
+test("update from new sources opens the managed note without sending a request or changing its text", async () => {
+  overrides.set("brief_jobs", () => []);
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  overrides.set("wiki_topics", () => []);
+  overrides.set("brief_document", ({documentId}) => ({
+    documentId,title:"a.md",hash:"h",lineCount:1,excerpts:[],
+    paragraphs:[{id:"p1",heading:"",startLine:1,endLine:1,text:"原稿待更新。"}],
+  }));
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button",{name:"文件操作"}));
+  fireEvent.click(screen.getByRole("menuitem",{name:"用新资料更新"}));
+  const panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
+  expect(await panel.findByText("原稿待更新。")).toBeTruthy();
+  expect(calls("brief_document").at(-1)?.[1]).toMatchObject({projectId:"p1",documentId:"a.md"});
+  fireEvent.click(panel.getByRole("button",{name:"关闭"}));
+  expect(calls("brief_plan")).toHaveLength(0);
+  expect(calls("brief_generate")).toHaveLength(0);
+  expect(calls("brief_apply")).toHaveLength(0);
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe(disk.get("a.md")!.content);
 });

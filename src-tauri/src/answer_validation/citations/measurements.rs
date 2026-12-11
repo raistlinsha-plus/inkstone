@@ -291,6 +291,64 @@ fn epistemic_only(segment: &str) -> bool {
             .any(|s| segment.contains(s))
 }
 
+// A floor in an address is often written after a field label in an answer,
+// but follows the subject in the original. Require a cited, exact location
+// for the current subject. This exception never applies to prices or counts.
+fn cited_floor(question: &str, text: &str, source: &str, prefix: &str, value: &str) -> bool {
+    let Some(label) = ["地点", "地址", "位置", "场地", "会场", "登记点", "领取处"]
+        .iter()
+        .find(|word| prefix.contains(**word))
+    else {
+        return false;
+    };
+    if !question.contains(label)
+        || !["地点", "地址", "位置", "场地", "会场", "登记点", "领取处"]
+            .iter()
+            .any(|ending| {
+                prefix
+                    .trim_end_matches(['为', '是', '在'])
+                    .ends_with(ending)
+            })
+    {
+        return false;
+    }
+    // Measurement.value is a normalized decimal identity (for example
+    // 12e0). Bind the original digits to it before checking the address.
+    let Some((span, _)) = number_spans(text, true)
+        .into_iter()
+        .find(|(span, n)| n == value && text[span.end..].starts_with('层'))
+    else {
+        return false;
+    };
+    let token = format!("{}层", &text[span]);
+    let Some((_, tail)) = text.split_once(&token) else {
+        return false;
+    };
+    let suffix = tail
+        .chars()
+        .take_while(|c| c.is_alphanumeric())
+        .collect::<String>();
+    if suffix.chars().count() < 2 {
+        return false;
+    }
+    let location = format!("{token}{suffix}");
+    let Some((subject, _)) = source.split_once(&location) else {
+        return false;
+    };
+    let Some(subject) = subject.strip_suffix('在') else {
+        return false;
+    };
+    let subject = subject.chars().rev().take(2).collect::<Vec<_>>();
+    if subject.len() != 2 {
+        return false;
+    }
+    let key = subject.into_iter().rev().collect::<String>();
+    question.contains(&key)
+        && !["非", "不在", "取消", "待定", "暂定", "并非", "不是"]
+            .iter()
+            .any(|m| source.contains(m) || text.contains(m))
+}
+
 /// On an unverified clause, keep independently supported clauses, quote only numbered
 /// originals bound by the reader, and use the application's checked arithmetic if present.
 pub(crate) fn guard_measurements(
@@ -338,6 +396,12 @@ pub(crate) fn guard_measurements(
                             .any(|m| prefix.contains(m) != source_prefix.contains(m))
                         {
                             return false;
+                        }
+                        if claim.unit == Some("层")
+                            && cites.len() == 1
+                            && cited_floor(question, &plain, s, &prefix, &claim.value)
+                        {
+                            return true;
                         }
                         !prefix.is_empty() && super::aligned_quantity(&prefix, &source_prefix)
                     })
@@ -464,6 +528,26 @@ mod tests {
         }
         text
     }
+    #[test]
+    fn a_cited_floor_is_part_of_the_address_not_an_unsupported_quantity() {
+        let evidence = [
+            (1, "江洲展览乙区在二层平台领资料，截止 14:25。"),
+            (2, "江洲展览甲区在三层东厅领资料。"),
+        ];
+        let question = "改问乙区。领取地点、截止时间和入场费用分别是什么？";
+        let line = "- **领取地点**：二层平台 [1]。";
+        assert!(guard(question, line, &evidence).contains("二层平台"));
+        for text in [
+            "领取地点：二层大厅 [1]。",
+            "领取地点：三层东厅 [2]。",
+            "费用：二层平台 [1]。",
+            "领取地点：二层平台 [2]。",
+        ] {
+            let checked = guard(question, text, &evidence);
+            assert!(!checked.contains("层"), "{checked}");
+        }
+    }
+
     #[test]
     fn unverified_count_and_price_are_not_saved_as_facts() {
         let result = guard(

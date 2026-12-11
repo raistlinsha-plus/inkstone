@@ -23,7 +23,7 @@ struct SourceChange {
 #[derive(Default, PartialEq, Eq)]
 struct DocumentReferences<'a> {
     title: &'a str,
-    locations: BTreeSet<(&'a str, &'a str, &'a str, usize, usize)>,
+    locations: BTreeSet<(&'a str, &'a str, &'a str, usize, usize, Option<usize>, &'a str)>,
 }
 
 fn references<'a>(
@@ -48,6 +48,8 @@ fn references<'a>(
             &source.path,
             source.start_line,
             source.end_line,
+            source.start_char,
+            &source.quote,
         ));
     }
     documents
@@ -137,6 +139,7 @@ mod tests {
             path: format!("documents/{id}/source.md"),
             start_line: 4,
             end_line: 5,
+            start_char: None,
             quote: "内部摘录不进入差异结果".into(),
             hash: hash.into(),
         }

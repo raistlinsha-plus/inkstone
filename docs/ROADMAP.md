@@ -1,5 +1,11 @@
 # Inkstone roadmap
 
+**v1.8.3 · build 10246** brings revision history, review of changed sources and excerpt selection in briefs, meetings and knowledge topics. [Guide and evaluation](DELIVERY-v1.8.3.en.md)
+
+**Proposed for v1.9** — review decisions, follow-ups and open questions from meeting notes. Try reusing existing tasks at the next meeting and check for duplicates or lost edits before deciding what to ship. Windows 11 x64 still needs native acceptance.
+
+## Planning history
+
 **v1.7.0.** Knowledge topics, passage revisions, the office agent and reference-image editing ship in this release. The next planned cycle focuses on suggesting revisions when a source changes and updating related outputs while preserving manual edits. Windows 11 x64 awaits native acceptance. [v1.7 release notes](DELIVERY-v1.7.0.en.md)
 
 **v1.5.0 (10227), stable source release.** Follow-up evidence retrieval and Mac window lifecycle changes have landed. Windows 11 x64 entered engineering validation in that cycle. Multi-image comparison is a candidate for 1.7.

@@ -5,6 +5,7 @@ mod compile;
 pub(crate) use compile::live_eval::run_batch_wiki;
 #[cfg(test)]
 mod eval;
+mod reading;
 mod review_compare;
 mod store;
 pub(crate) mod topics;
@@ -77,6 +78,8 @@ pub(crate) struct Original {
     path: String,
     pub(crate) start_line: usize,
     pub(crate) end_line: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) start_char: Option<usize>,
     pub(crate) quote: String,
     pub(crate) hash: String,
 }
@@ -209,7 +212,10 @@ struct ChangeSummary {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Job {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    run_id: Option<String>,
     status: String,
     message: String,
 }
@@ -338,6 +344,17 @@ fn verified_original(
         .skip(source.start_line - 1)
         .take(length)
         .collect::<Vec<_>>();
+    if let Some(first) = source.start_char {
+        return first > 0
+            && length == 1
+            && lines.len() == 1
+            && !source.quote.trim().is_empty()
+            && lines[0]
+                .chars()
+                .skip(first - 1)
+                .take(source.quote.chars().count())
+                .eq(source.quote.chars());
+    }
     lines.len() == length && lines.join("\n") == source.quote
 }
 
@@ -379,6 +396,7 @@ fn describe(
 
 fn status(data: &Path, ws: &Workspace, space: &str) -> Result<Status, String> {
     let idle = || Job {
+        run_id: None,
         status: "idle".into(),
         message: String::new(),
     };
@@ -501,8 +519,9 @@ fn status(data: &Path, ws: &Workspace, space: &str) -> Result<Status, String> {
             }
         })
         .collect();
-    let job = if compile::running(data, space) {
+    let job = if let Some(run_id) = compile::active_run(data, space) {
         Job {
+            run_id: Some(run_id),
             status: "running".into(),
             message: "正在整理已授权的资料".into(),
         }
@@ -512,6 +531,7 @@ fn status(data: &Path, ws: &Workspace, space: &str) -> Result<Status, String> {
             [space],
             |row| {
                 Ok(Job {
+                    run_id: None,
                     status: row.get(0)?,
                     message: row.get(1)?,
                 })
@@ -556,10 +576,21 @@ pub(crate) async fn wiki_compile(
 }
 
 #[tauri::command]
-pub(crate) fn wiki_cancel(state: State<'_, AppState>) -> Result<(), String> {
+pub(crate) fn wiki_active_run(state: State<'_, AppState>, project_id: String) -> Option<String> {
+    compile::active_run(&state.data_dir, &project_id)
+}
+
+#[tauri::command]
+pub(crate) fn wiki_cancel(
+    state: State<'_, AppState>,
+    project_id: String,
+    run_id: String,
+) -> Result<(), String> {
     let (_, space) = active(&state)?;
-    compile::cancel(&state.data_dir, &space);
-    Ok(())
+    if project_id != space {
+        return Err("空间已切换，请重新核对".into());
+    }
+    compile::cancel_run(&state.data_dir, &space, &run_id)
 }
 
 #[tauri::command]
@@ -574,6 +605,7 @@ pub(crate) fn wiki_status(state: State<'_, AppState>) -> Result<Status, String> 
             || view.policy.provider_fingerprint != crate::providers::fingerprint(&chat))
     {
         view.job = Job {
+            run_id: None,
             status: "error".into(),
             message: "问答模型已变化，请重新确认 Wiki 授权".into(),
         };
@@ -795,7 +827,11 @@ fn excerpts_only(
         .filter(|input| seen.insert(input.clone()))
         .collect();
     Ok(Content {
-        title: if page_id.starts_with("topic-"){content.title.clone()}else{format!("原文摘录 · {source_title} · {}", &page_key[..12])},
+        title: if page_id.starts_with("topic-") {
+            content.title.clone()
+        } else {
+            format!("原文摘录 · {source_title} · {}", &page_key[..12])
+        },
         summary: String::new(),
         aliases: vec![],
         related: vec![],

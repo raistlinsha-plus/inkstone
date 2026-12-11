@@ -31,6 +31,7 @@ export async function readImageReference(
 export default function ImageEditReference({
   documents,
   initial,
+  initialHash,
   reference,
   disabled,
   onChange,
@@ -39,6 +40,7 @@ export default function ImageEditReference({
 }: {
   documents: LibraryDocument[];
   initial?: LibraryDocument;
+  initialHash?: string;
   reference: Reference | null;
   disabled: boolean;
   onChange: (r: Reference | null) => void;
@@ -46,7 +48,14 @@ export default function ImageEditReference({
   onLoading: (b: boolean) => void;
 }) {
   const sequence = useRef(0);
-  const [selected, setSelected] = useState(initial?.id ?? "");
+  // The route's starting image is an initial value for this mount, not a controlled selection.
+  const [starting] = useState(() => ({
+    doc: reference ? undefined : initial,
+    hash: initialHash,
+  }));
+  const [selected, setSelected] = useState(
+    reference?.source?.documentId ?? starting.doc?.id ?? "",
+  );
   async function load(read: () => Promise<Reference | null>) {
     const token = ++sequence.current;
     onLoading(true);
@@ -62,12 +71,26 @@ export default function ImageEditReference({
     }
   }
   useEffect(() => {
-    if (initial) void load(() => readImageReference(initial));
+    const doc = starting.doc;
+    if (doc)
+      void load(async () => {
+        const result = await readImageReference(doc);
+        if (starting.hash && result.source?.hash !== starting.hash) {
+          setSelected("");
+          throw Error(
+            t(
+              "参考图已更新，请重新选择。",
+              "The reference image changed. Choose it again.",
+            ),
+          );
+        }
+        return result;
+      });
     return () => {
       sequence.current++;
     };
     // Open a managed reference once. Choosing another image is an explicit action.
-  }, [initial?.id, initial?.projectId]);
+  }, [starting]);
   async function pickFile() {
     const path = await open({
       multiple: false,

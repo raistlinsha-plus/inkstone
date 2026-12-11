@@ -470,6 +470,7 @@ mod tests {
             start_line: 1,
             end_line: 1,
             hash: "v1".into(),
+            start_char: None,
             quote: text.into(),
         }
     }

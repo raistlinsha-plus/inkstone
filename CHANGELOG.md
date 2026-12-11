@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.8.3 · 从文末开始核对 / Read the closing decision
+
+在简报、准备会议和知识专题中先核对准备发出的节选。跳到末尾，按用途和资料版本查看发送记录。改稿、资料变化提醒与更新已有笔记一起交付。[中文](docs/DELIVERY-v1.8.3.md) · [English](docs/DELIVERY-v1.8.3.en.md)
+
+Choose which section to share, including the end of a long line. Review delivery and citation history for each purpose. This cumulative source release includes versions 1.7.1 through 1.8.3.
+
+## v1.8.2 · 依据有更新 / Review changed sources
+
+从更新过的资料或已采纳建议的简报查看关联位置。核对当前原句，决定保留手稿、更新简报或先复核知识专题。
+
+Trace a saved change back to its evidence. Compare the current source, keep the draft, or start a fresh review. Publication and task changes stay separate.
+
+## v1.8.1 · 连续改稿 / Continue a draft
+
+从当前普通回答继续改写，比较候选稿、保留本机手改与历史。调整收件人时保留行动人。资料追问按对象核对各项，简报区分没有变化、待核对和生成失败。
+
+Continue from a selected plain answer, compare edits, keep requirements and recover local drafts. Follow-up questions distinguish the current subject and incomplete evidence.
+
+## v1.8.0 · 更新已有简报
+
+从文档、AI 问答或带资料的历史回答开始，核对实际节选和来源，只改选中的段落。已有关联任务的截止日和跟进日须另行确认。回执支持重开、续办与撤销。[中文指南](docs/DELIVERY-v1.8.0.md) · [English guide](docs/DELIVERY-v1.8.0.en.md)
+
+## v1.7.3 · 回答与资料范围
+
+历史回答标出当时专题版本和引用文档数。沿用原资料前按稳定标识核对可用性，保留未发送的草稿。[选材规则](docs/DELIVERY-v1.7.3.md)
+
+## v1.7.2 · 工作台入口与资料选择
+
+AI 问答提供有文字的办公和生图入口。添加资料可从空间选图提问；专题问答显示发布版本和相应的建议问题。专题与会议材料均可按标题筛选并查看已选资料。[中文操作手册](docs/USER-MANUAL.zh-CN.md) · [English manual](docs/USER-MANUAL.en.md)
+
+## v1.7.1 · 操作可靠性
+
+定向改写按渲染选区定位原文。生成图片期间可明确选择继续等待或停止。准备会议或专题时可恢复未提交的资料与要求，专题整理页提供进行状态和停止入口。
+
 ## v1.7.0 · 文档专题与办公 Agent
 
 从文档进入知识专题并限定问答范围。普通回答支持定向改稿和本地字数核对。办公 Agent 可从周报准备会议材料，图像服务支持用参考图编辑并存回空间。[中文使用说明](docs/DELIVERY-v1.7.0.md) · [English release notes](docs/DELIVERY-v1.7.0.en.md)

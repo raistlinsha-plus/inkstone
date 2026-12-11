@@ -1,6 +1,10 @@
+import RevisionDesk from "./RevisionDesk";
+import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
+import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
+import HistorySources, { topicVersion, type SourceReuse } from "./HistorySources";
 import ContextReceipt from "./ContextReceipt";
 import { msg, systemMessage, translate, type Message } from "../i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -138,12 +142,14 @@ export function ConversationTimeline({
   onOpen,
   allowInsert = true,
   workbench = false,
+  general = false,
   onCopy,
   onTransfer,
   onCreateTasks,
   onOrganize,
   revisionProvider,
   onVerifyClaim,
+  reuse,
   onRetry,
   onEdit,
   onSelect,
@@ -163,6 +169,7 @@ export function ConversationTimeline({
     trigger?: HTMLButtonElement,
   ) => void;
   workbench?: boolean;
+  general?: boolean;
   allowInsert?: boolean;
   onCopy: (answer: AnswerRecord) => void;
   onTransfer: (kind: "save" | "insert", answer: AnswerRecord) => void;
@@ -173,6 +180,7 @@ export function ConversationTimeline({
   ) => void;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
+  reuse?: SourceReuse;
   onVerifyClaim?: (claim: string) => void;
   onRetry: (turn: Turn) => void;
   onEdit: (turn: Turn) => void;
@@ -416,9 +424,20 @@ export function ConversationTimeline({
             {msg("本轮依据 ·")} {choices.length}
           </button>
         )}
+        {!active && turn?.sources && candidate?.status === "complete" && (
+          <HistorySources
+            key={JSON.stringify([conversation?.id,turn.id,candidate.id])}
+            plan={turn.sources}
+            text={record.text}
+            citations={citations}
+            disabled={busy || switching || !!conversation?.archived}
+            reuse={reuse}
+          />
+        )}
         {!active && (
           <ReplyActions
             key={key}
+            source={record.text}
             hasText={!!record.text}
             retryDisabled={busy || switching || conversation?.archived}
             onCopy={() => onCopy(transferable)}
@@ -428,6 +447,25 @@ export function ConversationTimeline({
             }
             onOrganize={onOrganize && turn && candidate?.status === "complete" && record.text
               ? () => onOrganize(turn, candidate, transferable) : undefined}
+            revision={
+              conversation && turn && candidate && record.complete &&
+              record.snapshot?.finishReason === "stop" && record.trace?.route === "direct" &&
+              !record.memory?.history && !choices.length && !record.sources.length &&
+              !record.externalSources?.length && !record.citationChecks?.length &&
+              !turn.sources?.projectId && !turn.sources?.attachments?.length &&
+              !turn.sources?.image && !turn.sources?.topic && !turn.sources?.documentIds?.length &&
+              record.text.trim() && Array.from(record.text).length <= 12000 ? (
+                <RevisionDesk
+                  key={JSON.stringify([conversation.id,conversation.activeLeafId,turn.id,candidate.id])}
+                  target={revisionTarget(conversation, path, turn, candidate.id, general)}
+                  text={record.text}
+                  question={record.question}
+                  provider={revisionProvider}
+                  disabled={busy || switching || conversation.archived}
+                  onSave={text => onTransfer("save", {...record, text})}
+                />
+              ) : null
+            }
             onRetry={retry}
             onCreateTask={
               onCreateTasks &&
@@ -641,6 +679,7 @@ export function ConversationTimeline({
   );
 }
 function ReplyActions({
+  source,
   hasText,
   retryDisabled,
   taskDisabled,
@@ -652,8 +691,10 @@ function ReplyActions({
   onRetry,
   onCreateTask,
   followup,
+  revision,
   children,
 }: {
+  source: string;
   hasText: boolean;
   retryDisabled?: boolean;
   taskDisabled: boolean;
@@ -664,13 +705,14 @@ function ReplyActions({
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
-  followup: (selection: () => string) => ReactNode;
+  revision?: ReactNode;
+  followup: (selection: () => PassageSelection) => ReactNode;
   children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const area = useId();
   const holder = useRef<HTMLDivElement>(null);
-  const passage = useRef("");
+  const passage = useRef<PassageSelection>({ text: "" });
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!expanded) return;
@@ -683,17 +725,8 @@ function ReplyActions({
 
   // Native button focus can clear the selected passage before a click fires.
   function rememberPassage() {
-    const selection = window.getSelection();
-    const answer = holder.current
-      ?.closest(".chat-reply")
-      ?.querySelector(".answer-text");
-    passage.current =
-      answer &&
-      selection &&
-      answer.contains(selection.anchorNode) &&
-      answer.contains(selection.focusNode)
-        ? selection.toString()
-        : "";
+    const answer = holder.current?.closest(".chat-reply")?.querySelector(".answer-text");
+    passage.current = capturePassage(answer ?? null, source);
   }
 
   function choose(action: () => void) {
@@ -736,6 +769,7 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
+            {revision}
             {onOrganize && (
               <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
                 <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
@@ -784,7 +818,7 @@ function ReplyActions({
               <button
                 type="button"
                 disabled={taskDisabled}
-                onClick={() => choose(() => onCreateTask(passage.current))}
+                onClick={() => choose(() => onCreateTask(passage.current.insideAnswer ? passage.current.text : ""))}
               >
                 {msg("从回答创建任务")}
               </button>
@@ -821,7 +855,9 @@ function TurnSources({
   const attachments = picked?.attachments?.length ?? 0;
   const selected = picked
     ? [
-        picked.projectId
+        picked.topic
+          ? topicVersion(picked.topic.revision)
+          : picked.projectId
           ? documents
             ? translate(
                 `指定 ${documents} 篇文档`,

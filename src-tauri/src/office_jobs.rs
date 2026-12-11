@@ -22,6 +22,20 @@ struct Report {
     text: String,
     truncated: bool,
     start_line: usize,
+    #[serde(default)]
+    excerpt_id: Option<String>,
+    #[serde(default)]
+    start_char: Option<usize>,
+    #[serde(default)]
+    line_count: Option<usize>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ExcerptChoice {
+    document_id: String,
+    hash: String,
+    excerpt_id: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -212,6 +226,9 @@ fn read_reports(data: &Path, project: &str, ids: &[String]) -> Result<Vec<Report
                 text,
                 hash: f.hash,
                 start_line: 1,
+                excerpt_id: None,
+                start_char: None,
+                line_count: None,
             })
         })
         .collect()
@@ -221,10 +238,61 @@ fn scoped_reports(
     project: &str,
     ids: &[String],
     topic: Option<&TopicScope>,
+    choices: Option<&[ExcerptChoice]>,
 ) -> Result<Vec<Report>, String> {
     let Some(topic) = topic else {
-        return read_reports(data, project, ids);
+        // Old prepared jobs are pinned to their original head truncation.
+        let Some(choices) = choices else {
+            return read_reports(data, project, ids);
+        };
+        Selection {
+            project_id: Some(project.into()),
+            document_ids: ids.to_vec(),
+            ..Default::default()
+        }
+        .validate()?;
+        if ids.is_empty()
+            || choices.iter().enumerate().any(|(i, c)| {
+                !ids.contains(&c.document_id)
+                    || choices[..i].iter().any(|p| p.document_id == c.document_id)
+            })
+        {
+            return Err("请核对已选资料 / Check the selected sources".into());
+        }
+        return ids
+            .iter()
+            .map(|id| {
+                let selection = choices
+                    .iter()
+                    .find(|c| &c.document_id == id)
+                    .map(|c| (c.hash.as_str(), c.excerpt_id.as_str()));
+                let crate::brief::MeetingExcerpt {
+                    title,
+                    hash,
+                    key,
+                    text,
+                    start_line,
+                    end_line,
+                    start_char,
+                    total,
+                } = crate::brief::meeting_excerpt(data, project, id, selection)?;
+                Ok(Report {
+                    id: id.clone(),
+                    title,
+                    hash,
+                    text,
+                    start_line,
+                    start_char,
+                    truncated: start_line > 1 || end_line < total || start_char.is_some(),
+                    line_count: Some(total),
+                    excerpt_id: Some(key),
+                })
+            })
+            .collect();
     };
+    if choices.is_some_and(|c| !c.is_empty()) {
+        return Err("请重新核对专题来源 / Check topic sources".into());
+    }
     Selection {
         project_id: Some(project.into()),
         document_ids: ids.to_vec(),
@@ -243,7 +311,10 @@ fn scoped_reports(
                 title: r.title,
                 hash: r.hash,
                 start_line: r.start_line,
-                truncated: text.len() < r.quote.len(),
+                truncated: r.start_char.is_some() || text.len() < r.quote.len(),
+                excerpt_id: None,
+                start_char: r.start_char,
+                line_count: None,
                 text,
             }
         })
@@ -258,12 +329,13 @@ fn plan(
     minutes: u32,
     english: bool,
     provider: &crate::models::Provider,
+    choices: &[ExcerptChoice],
 ) -> Result<Job, String> {
     if !(1..=180).contains(&minutes) || !(1..=1500).contains(&brief.trim().chars().count()) {
         return Err("请核对会议时长与要求 / Check the duration and brief".into());
     }
     let _permit = maintenance::mutation(data)?;
-    let reports = scoped_reports(data, &project, &ids, topic.as_ref())?;
+    let reports = scoped_reports(data, &project, &ids, topic.as_ref(), Some(choices))?;
     let mut c = store(data)?;
     let id = uuid::Uuid::new_v4().to_string();
     let job = Job {
@@ -311,6 +383,7 @@ pub fn office_plan(
     brief: String,
     minutes: u32,
     english: bool,
+    excerpts: Option<Vec<ExcerptChoice>>,
 ) -> Result<Job, String> {
     plan(
         &state.data_dir,
@@ -321,6 +394,7 @@ pub fn office_plan(
         minutes,
         english,
         &crate::settings(&state)?.chat,
+        excerpts.as_deref().unwrap_or_default(),
     )
 }
 
@@ -447,17 +521,32 @@ fn material(
 }
 fn current(data: &Path, j: &Job) -> Result<(), String> {
     let ids = j.reports.iter().map(|s| s.id.clone()).collect::<Vec<_>>();
+    let choices = j
+        .reports
+        .iter()
+        .map(|r| {
+            r.excerpt_id.as_ref().map(|key| ExcerptChoice {
+                document_id: r.id.clone(),
+                hash: r.hash.clone(),
+                excerpt_id: key.clone(),
+            })
+        })
+        .collect::<Option<Vec<_>>>();
     let latest = scoped_reports(
         data,
         &j.project_id,
         if j.topic.is_some() { &[] } else { &ids },
         j.topic.as_ref(),
+        choices.as_deref(),
     )?;
     if latest.len() != j.reports.len()
-        || latest
-            .iter()
-            .zip(&j.reports)
-            .any(|(a, b)| a.id != b.id || a.hash != b.hash || a.text != b.text)
+        || latest.iter().zip(&j.reports).any(|(a, b)| {
+            a.id != b.id
+                || a.hash != b.hash
+                || a.text != b.text
+                || a.start_line != b.start_line
+                || a.start_char != b.start_char
+        })
     {
         return Err(
             "资料版本已变化，请用当前资料新建计划 / Reports changed. Prepare a new plan.".into(),
@@ -484,6 +573,8 @@ async fn run(state: &AppState, id: &str, request: &str) -> Result<Job, String> {
         return Err("请先启用文本模型 / Enable a text model first".into());
     }
     let key = crate::read_key(state, "chat", &config.base_url, &state.cancel_chat).await?;
+    // Unlocking the provider may give the user time to edit the source.
+    current(data, &j)?;
     let c = super::get(data, GENERAL_OWNER, id)?;
     let selected = Selection {
         project_id: Some(j.project_id.clone()),

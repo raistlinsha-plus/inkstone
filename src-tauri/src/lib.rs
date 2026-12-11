@@ -6,6 +6,7 @@ mod assistant_commands;
 mod assistant_runtime;
 mod assistant_sources;
 mod assistant_images;
+mod brief;
 mod calendar;
 mod calendar_commands;
 mod task_note;
@@ -553,6 +554,7 @@ struct Bootstrap {
     settings: SettingsView,
     last_workspace: Option<String>,
     data_dir: String,
+    library_id: String,
 }
 #[tauri::command]
 async fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap, String> {
@@ -566,6 +568,7 @@ async fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap, String> {
             .map_err(|_| "内部状态不可用")?
             .clone(),
         data_dir: state.data_dir.display().to_string(),
+        library_id: files::hash(state.data_dir.as_os_str().as_encoded_bytes()),
     })
 }
 #[tauri::command]
@@ -3043,6 +3046,9 @@ pub fn run() {
             assistant_commands::assistant_select_candidate,
             assistant_commands::assistant_ask,
             answer_revision::assistant_revise_passage,
+            answer_revision::drafts::assistant_load_revision,
+            answer_revision::drafts::assistant_save_revision,
+            answer_revision::assistant_cancel_revision,
             note_image::note_image_preview,
             note_image::note_image_append,
             assistant_images::assistant_image_preview,
@@ -3053,6 +3059,21 @@ pub fn run() {
             assistant::office::office_job,
             assistant::office::office_jobs,
             assistant::office::office_plan,
+            brief::brief_document,
+            brief::lifecycle::brief_purged_documents,
+            brief::brief_plan,
+            brief::brief_generate,
+            brief::brief_job,
+            brief::brief_jobs,
+            brief::write::impact::brief_impacts,
+            brief::write::impact::brief_keep_impact,
+            brief::write::brief_review,
+            brief::write::brief_apply,
+            brief::write::brief_receipts,
+            brief::write::brief_undo,
+            brief::write::brief_forget,
+            brief::write::tasks::brief_tasks,
+            brief::write::tasks::brief_reschedule,
             assistant::office::office_generate,
             assistant::office::office_save_material,
             assistant::office::office_link_result,
@@ -3071,10 +3092,12 @@ pub fn run() {
             wiki::wiki_set_policy,
             wiki::wiki_removal_impact,
             wiki::wiki_compile,
+            wiki::topics::wiki_topic_reading,
             wiki::topics::wiki_create_topic,
             wiki::topics::wiki_topics,
             wiki::topics::wiki_topic_overview,
             wiki::wiki_cancel,
+            wiki::wiki_active_run,
             wiki::wiki_review,
             wiki::wiki_read,
             wiki::wiki_source,
