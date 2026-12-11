@@ -1,3 +1,4 @@
+import { ExcerptPicker } from "./ExcerptPicker";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowRight, Check, FileText, Library } from "lucide-react";
@@ -20,7 +21,6 @@ import {
   type SavedPreparation,
   selectedParagraphs,
   storeDraft,
-  unread,
   type BriefSeed,
   type Preparation,
 } from "./briefDraft";
@@ -596,59 +596,17 @@ export default function BriefPreparation({
                         {t("正在读取节选…", "Loading excerpt…")}
                       </small>
                     );
-                  const excerpt =
-                    doc.hash === item.hash
-                      ? doc.excerpts.find((r) => r.id === item.excerptId)
-                      : undefined;
                   return (
                     <div key={id} className="brief-excerpt">
                       <div className="brief-between">
                         <b>{doc.title}</b>
                         {paths?.[id] && <small>{paths[id]}</small>}
                       </div>
-                      {(!excerpt || doc.excerpts.length > 1) && (
-                        <select
-                          aria-label={
-                            t("更换节选", "Change excerpt") + " · " + doc.title
-                          }
-                          value={excerpt?.id ?? ""}
-                          onChange={(e) =>
-                            setSource({
-                              documentId: id,
-                              hash: doc.hash,
-                              excerptId: e.target.value,
-                            })
-                          }
-                        >
-                          {!excerpt && (
-                            <option value="" disabled>
-                              {t(
-                                "资料已变化，请重新选择",
-                                "Source changed. Select again.",
-                              )}
-                            </option>
-                          )}
-                          {doc.excerpts.map((r) => (
-                            <option value={r.id} key={r.id}>
-                              {[
-                                lineLabel(r),
-                                [r.heading, r.text.slice(0, 34)]
-                                  .filter(Boolean)
-                                  .join(" · "),
-                              ].join(" · ")}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {excerpt && (
-                        <details>
-                          <summary>
-                            {lineLabel(excerpt)} ·{" "}
-                            {unread({ ...excerpt, lineCount: doc.lineCount })}
-                          </summary>
-                          <pre>{excerpt.text}</pre>
-                        </details>
-                      )}
+                      <ExcerptPicker
+                        doc={doc}
+                        choice={item}
+                        onChange={setSource}
+                      />
                     </div>
                   );
                 })}

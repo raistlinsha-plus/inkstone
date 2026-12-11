@@ -617,9 +617,180 @@ fn qualifiers_and_negations_do_not_become_confirmed_dates() {
 fn changed_modality_is_review_only_and_malformed_pending_is_not_no_change() {
     let dir = tempfile::tempdir().unwrap();
     let source = "验收改到 12 月 11 日。";
-    let mut j = plan(dir.path(), input(dir.path(), "验收待定。", &[source], "核对验收"), &Provider::default()).unwrap();
-    model::review(&mut j, json!({"suggestions":[proposal(source,"验收暂定 12 月 11 日。")],"unresolved":[]})).unwrap();
+    let mut j = plan(
+        dir.path(),
+        input(dir.path(), "验收待定。", &[source], "核对验收"),
+        &Provider::default(),
+    )
+    .unwrap();
+    model::review(
+        &mut j,
+        json!({"suggestions":[proposal(source,"验收暂定 12 月 11 日。")],"unresolved":[]}),
+    )
+    .unwrap();
     assert!(j.suggestions.is_empty());
     assert!(j.unresolved[0].contains(source) && j.unresolved[0].contains("暂定"));
     assert!(model::review(&mut j, json!({"suggestions":[],"unresolved":[null]})).is_err());
+}
+
+#[test]
+fn local_coverage_is_bound_to_job_type_delivery_state_and_exact_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let report = format!(
+        "## 背景\n{}\n## 决定\n验收改到 12 月 11 日。",
+        "本段不外发。\n".repeat(610)
+    );
+    let selection = input(d, "验收暂定 12 月 8 日。", &[&report], "核对日期");
+    let id = selection.documents[0].document_id.clone();
+    let doc = document(d, "inbox", &id).unwrap();
+    let mut j = plan(d, selection, &Provider::default()).unwrap();
+    let last = &j.reports[0];
+    assert_eq!(last.text, "## 决定\n验收改到 12 月 11 日。");
+    let k = last.id.clone();
+    let line = last.end_line;
+    let read = || reading::progress(d, "inbox", &doc, false).unwrap();
+    let update = |j: &Job| {
+        store(d)
+            .unwrap()
+            .execute(
+                "UPDATE brief_jobs SET job=?1 WHERE id=?2",
+                params![serde_json::to_string(j).unwrap(), j.id],
+            )
+            .unwrap();
+    };
+    assert!(read().sent.is_empty());
+    j.status = "failed".into();
+    j.attempts = 1;
+    update(&j);
+    assert!(read().unknown.contains(&k) && read().sent.is_empty());
+    let mut change = proposal("验收改到 12 月 11 日。", "验收改到 12 月 11 日。");
+    change["evidence"][0]["line"] = json!(line);
+    model::review(&mut j, json!({"suggestions":[change],"unresolved":[]})).unwrap();
+    j.status = "review".into();
+    update(&j);
+    assert_eq!(read().sent.len(), 1);
+    assert!(read().cited.contains(&k) && read().unknown.is_empty());
+    assert!(reading::progress(d, "inbox", &doc, true)
+        .unwrap()
+        .sent
+        .is_empty());
+    let note = read_note(d, "inbox", &id).unwrap();
+    let ws = documents::library_workspace(d, "inbox").unwrap();
+    documents::save(&ws, d, &note.path, "验收改到 12 月 12 日。", &note.hash).unwrap();
+    let latest = document(d, "inbox", &id).unwrap();
+    let next = reading::progress(d, "inbox", &latest, false).unwrap();
+    assert!(next.stale && next.sent.is_empty() && next.cited.is_empty());
+    assert!(current_sources(d, &j).is_err());
+}
+
+#[test]
+fn three_thousand_character_boundary_and_single_line_offsets_preserve_qualifiers() {
+    let body = format!(
+        "{}验收日期暂定 12 月 17 日，仍待复核。",
+        "先读。".repeat(999)
+    );
+    let (_, ranges) = ranges::ranges(&body);
+    assert_eq!(ranges.len(), 2);
+    assert_eq!(ranges[1].start_char, Some(2998));
+    assert_eq!(ranges[1].text, "验收日期暂定 12 月 17 日，仍待复核。");
+    let (_, sections) = ranges::ranges("# 不发送\n预算 500 元。\n## 会议意见\n日期未定。");
+    assert_eq!(sections[0].id, "s1");
+    assert_eq!(sections.last().unwrap().text, "## 会议意见\n日期未定。");
+}
+
+#[test]
+fn full_delivery_includes_chapters_without_inventing_citations() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let mut i = input(
+        d,
+        "核对日期。",
+        &["# 一\n背景。\n## 二\n结论。"],
+        "核对日期",
+    );
+    i.documents[0].excerpt_id = "s1".into();
+    let doc = document(d, "inbox", &i.documents[0].document_id).unwrap();
+    let mut j = plan(d, i, &Provider::default()).unwrap();
+    j.status = "review".into();
+    store(d)
+        .unwrap()
+        .execute(
+            "UPDATE brief_jobs SET job=?1 WHERE id=?2",
+            params![serde_json::to_string(&j).unwrap(), j.id],
+        )
+        .unwrap();
+    let progress = reading::progress(d, "inbox", &doc, false).unwrap();
+    assert_eq!(progress.sent.len(), 3);
+    assert!(progress.cited.is_empty());
+}
+
+#[test]
+fn four_brief_boundaries_keep_the_exact_last_words_after_reopen() {
+    let quote = "清单暂定 12 月 14 日提交，未决定上线日期。";
+    for (body, expected) in [
+        (
+            format!("{}## 末节\n{quote}", "过往记录。\n".repeat(700)),
+            format!("## 末节\n{quote}"),
+        ),
+        (
+            format!("{}{quote}", "背景。".repeat(1000)),
+            quote.to_string(),
+        ),
+        (
+            format!(
+                "{}\n成本为 1,208.50 元。\n\n仅为报价，尚未签字。{quote}",
+                "背景。".repeat(1000)
+            ),
+            format!("成本为 1,208.50 元。\n\n仅为报价，尚未签字。{quote}"),
+        ),
+        (
+            format!("{}\n{quote}", "附录。".repeat(1540)),
+            quote.to_string(),
+        ),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let i = input(d, "上线待定。", &[&body], "核对日期");
+        let id = i.documents[0].document_id.clone();
+        let j = plan(d, i, &Provider::default()).unwrap();
+        let j = get(d, &j.id).unwrap();
+        assert_eq!(j.reports[0].text, expected);
+        assert_eq!(j.attempts, 0);
+        assert!(current_sources(d, &j).is_ok());
+        let ws = documents::library_workspace(d, "inbox").unwrap();
+        let note = read_note(d, "inbox", &id).unwrap();
+        documents::save(&ws, d, &note.path, "新版待定。", &note.hash).unwrap();
+        assert!(current_sources(d, &j).is_err());
+    }
+}
+
+#[test]
+fn unsupported_old_schedule_beside_a_pending_result_requires_review() {
+    for (old, blocked) in [
+        ("青山验收改至 12 月 17 日", true),
+        ("青山演示改至 12 月 17 日", false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let source = "青山验收结论待复核。";
+        let next = format!("{old}，{source}");
+        let i = input(dir.path(), &format!("{old}。"), &[source], "更新进度");
+        let mut j = plan(dir.path(), i, &Provider::default()).unwrap();
+        model::review(
+            &mut j,
+            json!({"suggestions":[proposal(source,&next)],"unresolved":[]}),
+        )
+        .unwrap();
+        assert_eq!(j.suggestions.is_empty(), blocked);
+        assert_eq!(!j.unresolved.is_empty(), blocked);
+    }
+}
+
+#[test]
+fn english_tail_preserves_decimal_and_dotted_date() {
+    let last = " Quoted 1,208.50 on 2026.12.11, subject to approval.";
+    let body = format!("{}{last}", " Item.".repeat(500));
+    let (_, ranges) = ranges::ranges(&body);
+    assert_eq!(ranges[1].text, last);
+    assert_eq!(ranges[1].start_char, Some(3001));
 }

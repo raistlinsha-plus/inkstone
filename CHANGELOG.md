@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.8.3 · 从文末开始核对 / Read the closing decision
+
+在简报、准备会议和知识专题中先核对准备发出的节选。跳到末尾，按用途和资料版本查看发送记录。改稿、资料变化提醒与更新已有笔记一起交付。[中文](docs/DELIVERY-v1.8.3.md) · [English](docs/DELIVERY-v1.8.3.en.md)
+
+Choose which section to share, including the end of a long line. Review delivery and citation history for each purpose. This cumulative source release includes versions 1.7.1 through 1.8.3.
+
 ## v1.8.2 · 依据有更新 / Review changed sources
 
 从更新过的资料或已采纳建议的简报查看关联位置。核对当前原句，决定保留手稿、更新简报或先复核知识专题。

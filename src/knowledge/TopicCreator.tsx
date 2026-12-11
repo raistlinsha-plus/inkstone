@@ -3,12 +3,14 @@ import { translate as t } from "../i18n";
 import type { LibraryDocument } from "../library";
 import { draftKey, readDraft, type Draft } from "./topicDraft";
 import WikiDocumentPicker from "./WikiDocumentPicker";
+import TopicReading, { type TopicRange } from "./TopicReading";
 import { imageName } from "../library/mediaTypes";
 
 export interface TopicRequest {
   target?: { pageId: string; revision: number };
   title: string;
   documentIds: string[];
+  ranges: TopicRange[];
 }
 export default function TopicCreator({
   docs,
@@ -46,6 +48,7 @@ export default function TopicCreator({
 }) {
   const keyFor = (id: string) => draftKey(workspaceRoot, projectId, id);
   const [filter, setFilter] = useState("");
+  const [review, setReview] = useState(false);
   const lastKey = keyFor("") + ":last-target";
   const [targetId, setTargetId] = useState(() => {
     if (initialTarget) return initialTarget;
@@ -114,10 +117,59 @@ export default function TopicCreator({
   function changeIds(next: string[]) {
     edit({
       ids: next,
+      ranges: undefined,
       authorizedIds: next.filter(
         (id) => authorized.includes(id) || draft.authorizedIds.includes(id),
       ),
     });
+  }
+  if (
+    review &&
+    provider &&
+    title.trim() &&
+    selected.length &&
+    !missing.length &&
+    !revoked.length &&
+    !outdated
+  ) {
+    const request = {
+      target: target
+        ? { pageId: target.id, revision: target.revision }
+        : undefined,
+      title: title.trim(),
+      documentIds: selected.map((d) => d.id),
+    };
+    return (
+      <section className="topic-compose">
+        {storageError && (
+          <p role="alert">
+            {t(
+              "准备草稿未能保存到本机。",
+              "Could not save the local preparation draft.",
+            )}
+          </p>
+        )}
+        <TopicReading
+          key={JSON.stringify([
+            workspaceRoot,
+            projectId,
+            request,
+            provider.baseUrl,
+            provider.model,
+          ])}
+          projectId={projectId}
+          request={request}
+          initial={draft.ranges}
+          provider={provider}
+          busy={busy}
+          progress={progress}
+          automatic={automatic}
+          back={() => setReview(false)}
+          submit={(ranges) => onSubmit({ ...request, ranges })}
+          save={(ranges) => edit({ ranges })}
+        />
+      </section>
+    );
   }
   return (
     <section className="topic-compose">
@@ -231,7 +283,7 @@ export default function TopicCreator({
           maxLength={120}
           value={title}
           disabled={busy || !!target}
-          onChange={(e) => edit({ title: e.target.value })}
+          onChange={(e) => edit({ title: e.target.value, ranges: undefined })}
         />
       </label>
       <fieldset disabled={busy}>
@@ -291,17 +343,9 @@ export default function TopicCreator({
             outdated ||
             authorized.length + newCount > 1000
           }
-          onClick={() =>
-            onSubmit({
-              target: target
-                ? { pageId: target.id, revision: target.revision }
-                : undefined,
-              title: title.trim(),
-              documentIds: selected.map((d) => d.id),
-            })
-          }
+          onClick={() => setReview(true)}
         >
-          {t("确认资料并生成待审稿", "Confirm sources and prepare draft")}
+          {t("核对节选", "Review excerpts")}
         </button>
       </div>
     </section>

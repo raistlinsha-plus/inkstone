@@ -80,6 +80,7 @@ fn scan(text: &str) -> (Vec<Paragraph>, BTreeMap<usize, String>) {
                     end_line,
                     ambiguous: matching.is_some(),
                     partial_line: false,
+                    start_char: None,
                 });
             }
             Event::Text(_) | Event::SoftBreak => (),
@@ -133,7 +134,8 @@ pub(super) fn ranges(text: &str) -> (Vec<Paragraph>, Vec<Paragraph>) {
             // long line. A single over-budget sentence cannot be sent safely.
             let mut chunk = String::new();
             let mut count = 0;
-            let mut emit = |chunk: &mut String| {
+            let mut column = 1;
+            let mut emit = |chunk: &mut String, first: usize| {
                 let text = std::mem::take(chunk);
                 if text.trim().is_empty() {
                     return;
@@ -145,21 +147,32 @@ pub(super) fn ranges(text: &str) -> (Vec<Paragraph>, Vec<Paragraph>) {
                     start_line: n,
                     end_line: n,
                     partial_line: true,
+                    start_char: Some(first),
                     ..Default::default()
                 });
             };
-            for sentence in line.split_inclusive(['。', '！', '？', '!', '?']) {
+            // A period followed by whitespace can end an English sentence.
+            // Never split a decimal or a dot-separated date.
+            let mut offset = 0;
+            for sentence in line.split_inclusive(|c: char| {
+                offset += c.len_utf8();
+                matches!(c, '。' | '！' | '？' | '!' | '?')
+                    || (c == '.' && line[offset..].starts_with(char::is_whitespace))
+            }) {
                 let chars = sentence.chars().count();
                 if count + chars > EXCERPT {
-                    emit(&mut chunk);
+                    emit(&mut chunk, column);
+                    column += count;
                     count = 0;
                 }
                 if chars <= EXCERPT {
                     chunk.push_str(sentence);
                     count += chars;
+                } else {
+                    column += chars;
                 }
             }
-            emit(&mut chunk);
+            emit(&mut chunk, column);
             start = n + 1;
             continue;
         }
@@ -168,6 +181,28 @@ pub(super) fn ranges(text: &str) -> (Vec<Paragraph>, Vec<Paragraph>) {
         size += len + 1;
     }
     flush(&mut excerpts, &mut block, &section, start);
+    // Keep the original s1 whole-note option for short notes and their
+    // receipts. Also let users narrow a multi-heading note before sharing it.
+    if !long && headings.len() > 1 {
+        let lines: Vec<_> = text.lines().collect();
+        let mut bounds: Vec<_> = headings.keys().copied().collect();
+        bounds.push(lines.len() + 1);
+        for pair in bounds.windows(2) {
+            let (from, to) = (pair[0], pair[1]);
+            let text = lines[from - 1..to - 1]
+                .join("\n")
+                .trim_end_matches('\n')
+                .to_string();
+            excerpts.push(Paragraph {
+                id: format!("h{from}"),
+                heading: headings[&from].clone(),
+                start_line: from,
+                end_line: from + text.matches('\n').count(),
+                text,
+                ..Default::default()
+            });
+        }
+    }
     (paragraphs, excerpts)
 }
 

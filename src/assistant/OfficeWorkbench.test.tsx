@@ -279,3 +279,60 @@ it("restores an unsubmitted draft across remount, checks lost sources, and separ
     vi.mocked(invoke).mock.calls.some(([op]) => op === "office_plan"),
   ).toBe(false);
 });
+
+it("previews and restores the tail before handing only a versioned excerpt ID to the planner", async () => {
+  const last = "下一次复核时间待确认。";
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "wiki_topics" || cmd === "office_jobs") return [];
+    if (cmd === "brief_document")
+      return {
+        documentId: "a",
+        title: "产品周报",
+        hash: "revision",
+        lineCount: 12,
+        paragraphs: [],
+        excerpts: [
+          {
+            id: "s1",
+            text: "第一节",
+            heading: "背景",
+            startLine: 1,
+            endLine: 11,
+          },
+          { id: "s2", text: last, heading: "安排", startLine: 12, endLine: 12 },
+        ],
+        progress: { sent: ["s1"], cited: ["s1"], unknown: [], stale: false },
+      };
+    if (cmd === "office_plan") return base;
+    throw Error(cmd);
+  });
+  let view = mount();
+  const start = () =>
+    fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  start();
+  fireEvent.click(screen.getByLabelText("产品周报"));
+  fireEvent.click(await screen.findByText("选择章节或末尾"));
+  await screen.findByText("第一节");
+  fireEvent.click(screen.getByRole("button", { name: "末尾" }));
+  await screen.findByText(last);
+  view.unmount();
+  view = mount();
+  start();
+  await screen.findByText(last);
+  expect(
+    vi
+      .mocked(invoke)
+      .mock.calls.some(
+        ([cmd]) => cmd === "office_generate" || cmd === "office_plan",
+      ),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "准备并核对资料" }));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith(
+      "office_plan",
+      expect.objectContaining({
+        excerpts: [{ documentId: "a", hash: "revision", excerptId: "s2" }],
+      }),
+    ),
+  );
+});

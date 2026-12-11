@@ -11,7 +11,18 @@ import { translate as t } from "../i18n";
 export function lineLabel({
   startLine: start,
   endLine: end,
-}: Pick<BriefRange, "startLine" | "endLine">) {
+  startChar,
+  text,
+}: Pick<BriefRange, "startLine" | "endLine" | "startChar"> & {
+  text?: string;
+}) {
+  if (startChar && text && start === end) {
+    const last = startChar + Array.from(text).length - 1;
+    return t(
+      `第 ${start} 行 · 第 ${startChar}–${last} 字`,
+      `Line ${start} · characters ${startChar}–${last}`,
+    );
+  }
   return start === end
     ? t("第 " + start + " 行", "Line " + start)
     : t("第 " + start + "–" + end + " 行", "Lines " + start + "–" + end);

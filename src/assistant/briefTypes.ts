@@ -2,6 +2,7 @@
 export interface BriefRange {
   id: string;
   partialLine?: boolean;
+  startChar?: number;
   heading: string;
   startLine: number;
   endLine: number;
@@ -15,6 +16,12 @@ export interface BriefDocument {
   lineCount: number;
   paragraphs: BriefRange[];
   excerpts: BriefRange[];
+  progress?: {
+    sent: string[];
+    cited: string[];
+    unknown: string[];
+    stale: boolean;
+  };
 }
 
 export interface BriefInput {

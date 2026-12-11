@@ -188,6 +188,7 @@ fn wiki_smoke_credits_the_current_document_version_and_exact_source_line() {
         path: "fictional.md".into(),
         start_line,
         end_line,
+        start_char: None,
         quote: quote.into(),
         hash: files::hash(body),
     };
@@ -540,8 +541,13 @@ async fn live_published_topic_and_scoped_answer() {
             .unwrap();
     *state.workspace.lock().unwrap() = Some(ws.clone());
     let gen = state.workspace_generation.load(Ordering::SeqCst);
+    let long_topic = std::env::var("INKSTONE_TOPIC_LONG_TAIL").as_deref() == Ok("1");
+    let tail = "月湾试点上线暂定周四，需等验收确认。";
+    let product = if long_topic {
+        format!("{}{}", "无关段落。".repeat(720), tail)
+    } else { tail.to_owned() };
     let docs = [
-        ("合成产品周报.md", "月湾试点上线暂定周四，需等验收确认。"),
+        ("合成产品周报.md", product.as_str()),
         (
             "合成实施周报.md",
             "月湾试点验收窗口调整到周五，最终上线时间待确认。",
@@ -569,15 +575,21 @@ async fn live_published_topic_and_scoped_answer() {
     };
     let db = store::write(temp.path()).unwrap();
     store::save_policy(&db, &space, &policy).unwrap();
+    let selection = if long_topic {
+        let preview = reading::preview(temp.path(), &ws, &space, "月湾试点交付与风险", &docs, None, &[], topic_budget(&config.chat)).unwrap();
+        Some(preview.last_sections())
+    }else{None};
     let compile_trace = Trace::new(1, 90);
     let chat_trace = Trace::new(1, 90);
     let result:Result<Value,String>=evaluation_v086::CREDENTIAL_DIRECTORY.scope(evaluation_v086::saved_credential_directory().unwrap(),async {
-        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None}), None)).await?;
+        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None,ranges:selection.as_deref()}), None)).await?;
         let pending=store::changes(&db,&space)?.into_iter().find(|c|c.status=="pending").ok_or("缺少审阅草案")?;
         let action=if pending.content.summary_issues().is_empty(){"publish"}else{"publish-excerpts"};
         super::super::apply_review(&db,temp.path(),&ws,&space,&pending.id,action)?;
         let scope=TopicScope{page_id:pending.page_id,revision:1};
         let (_,refs)=super::super::topic_evidence(temp.path(),&space,&scope)?;
+        let exact_tail = refs.iter().any(|r|r.document_id==docs[0] && r.start_char==Some(3601) && r.quote==tail);
+        if long_topic && !exact_tail { return Err("未取得长行文末的精确专题引用".into()); }
         let conversation=assistant::create(temp.path(),assistant::GENERAL_OWNER,None,"合成专题".into(),None)?;
         let selection=Selection{topic:Some(scope),project_id:Some(space.clone()),..Default::default()};
         let question="根据这个专题，试点上线日是否已经确定？区分暂定上线与验收安排，注明原句出处。";
@@ -585,7 +597,7 @@ async fn live_published_topic_and_scoped_answer() {
         let answer=TRACE.scope(chat_trace.clone(),crate::assistant_runtime::general(None,&state,&started,"topic-live","keyword",&Default::default())).await?;
         let grounded=!answer.external_sources.is_empty() && answer.external_sources.iter().all(|s|s.document_id.as_ref().is_some_and(|id|docs.contains(id)))
            && !crate::answer_validation::cited_numbers(&answer.text).is_empty() && (answer.text.contains("待确认")||answer.text.contains("未确定")||answer.text.contains("尚未")||answer.text.contains("没有确定"));
-        Ok(json!({"passed":grounded,"reviewAction":action,"verifiedQuotes":refs.len(),"syntheticAnswer":answer.text,"citedDocuments":answer.external_sources.len()}))
+        Ok(json!({"passed":grounded,"longTail":long_topic,"verifiedTail":exact_tail,"reviewAction":action,"verifiedQuotes":refs.len(),"syntheticAnswer":answer.text,"citedDocuments":answer.external_sources.len()}))
     }).await;
     let passed = result.as_ref().is_ok_and(|r| r["passed"] == true);
     let sanitized = match result {

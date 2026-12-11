@@ -5,6 +5,7 @@ mod compile;
 pub(crate) use compile::live_eval::run_batch_wiki;
 #[cfg(test)]
 mod eval;
+mod reading;
 mod review_compare;
 mod store;
 pub(crate) mod topics;
@@ -77,6 +78,8 @@ pub(crate) struct Original {
     path: String,
     pub(crate) start_line: usize,
     pub(crate) end_line: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) start_char: Option<usize>,
     pub(crate) quote: String,
     pub(crate) hash: String,
 }
@@ -341,6 +344,17 @@ fn verified_original(
         .skip(source.start_line - 1)
         .take(length)
         .collect::<Vec<_>>();
+    if let Some(first) = source.start_char {
+        return first > 0
+            && length == 1
+            && lines.len() == 1
+            && !source.quote.trim().is_empty()
+            && lines[0]
+                .chars()
+                .skip(first - 1)
+                .take(source.quote.chars().count())
+                .eq(source.quote.chars());
+    }
     lines.len() == length && lines.join("\n") == source.quote
 }
 

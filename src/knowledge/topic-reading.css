@@ -1,0 +1,133 @@
+.topic-review,
+.topic-excerpt,
+.topic-excerpt-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.topic-review-heading,
+.topic-excerpt header,
+.topic-excerpt-tools,
+.topic-custom-range > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.topic-review-heading h3 {
+  margin: 0;
+  flex: 1 1 12rem;
+}
+.topic-review .topic-review-heading button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.topic-review small,
+.topic-excerpt-receipt,
+.topic-range-history dd {
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+.topic-excerpt-receipt {
+  gap: 4px;
+  font-size: 13px;
+}
+.topic-excerpt {
+  background: var(--ui-surface);
+  padding: clamp(10px, 1.4vw, 16px);
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  gap: 9px;
+}
+.topic-excerpt header {
+  justify-content: space-between;
+}
+.topic-range-history {
+  font-size: 13px;
+}
+.topic-range-history summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+}
+.topic-range-history dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-block: 8px;
+}
+.topic-range-history dd {
+  margin: 0;
+}
+.topic-review .topic-excerpt-tools select,
+.topic-review .topic-custom-range input {
+  border-radius: var(--field-radius);
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  min-height: var(--field-height);
+  padding: 4px 8px;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.topic-excerpt-tools select {
+  flex: 1 1 12rem;
+  text-overflow: ellipsis;
+}
+.topic-review :is(button, select) {
+  min-height: 32px;
+}
+.topic-review .topic-excerpt-tools .topic-next-reading {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.topic-compose .topic-review fieldset.topic-custom-range {
+  min-width: 0;
+  max-height: none;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--field-radius);
+}
+.topic-compose .topic-custom-range label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  align-self: end;
+}
+.topic-review .topic-custom-range input {
+  width: 8rem;
+  box-sizing: border-box;
+}
+.topic-review .topic-reading-notice {
+  margin: 0;
+  color: var(--ui-warning-text);
+}
+.topic-range-label {
+  margin: 0;
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.topic-excerpt pre {
+  background: var(--ui-field);
+  color: var(--ui-text);
+  max-height: clamp(8rem, 26vh, 18rem);
+  overflow: auto;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--field-radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.65;
+}
+.topic-review .modal-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topic-compose:has(.topic-review) {
+  grid-template-columns: minmax(0, 1fr);
+}

@@ -3092,6 +3092,7 @@ pub fn run() {
             wiki::wiki_set_policy,
             wiki::wiki_removal_impact,
             wiki::wiki_compile,
+            wiki::topics::wiki_topic_reading,
             wiki::topics::wiki_create_topic,
             wiki::topics::wiki_topics,
             wiki::topics::wiki_topic_overview,

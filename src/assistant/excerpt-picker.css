@@ -1,0 +1,82 @@
+.reading-choice,
+.meeting-excerpt {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.reading-choice select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.reading-choice pre {
+  margin: 6px 0;
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.65;
+}
+.reading-choice summary {
+  cursor: pointer;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.reading-choice .reading-indicator {
+  color: var(--ui-muted);
+}
+.reading-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.reading-jumps button,
+.office-body .meeting-excerpt-toggle {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-accent);
+  font-size: 13px;
+  min-height: 28px;
+  padding: 3px 7px;
+  border-radius: var(--field-radius);
+}
+.reading-jumps button:disabled {
+  color: var(--ui-muted);
+  background: var(--ui-selected);
+  opacity: 1;
+}
+.reading-jumps button:enabled:hover,
+.meeting-excerpt-toggle:hover {
+  background: var(--ui-hover);
+}
+.meeting-excerpt {
+  margin-top: 8px;
+  padding: 6px 8px;
+  background: var(--ui-surface);
+  border-radius: var(--field-radius);
+}
+.office-body .meeting-excerpt-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: start;
+  gap: 8px;
+}
+.meeting-excerpt-toggle span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+  color: var(--ui-text);
+}
+.meeting-excerpt-toggle span:last-child {
+  flex: none;
+}
+.office-body .reading-choice small {
+  overflow-wrap: anywhere;
+}

@@ -354,3 +354,7 @@
     max-width: 46%;
   }
 }
+
+.revision-desk .revision-toolbar h2 {
+  color: var(--ui-text);
+}

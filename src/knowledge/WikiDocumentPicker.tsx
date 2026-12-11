@@ -139,7 +139,7 @@ export default function WikiDocumentPicker({
         <small role="status">
           {t(
             `已选 ${selected.size} / ${limit} · ${shown.length} 项结果`,
-            `Selected ${selected.size} / ${limit} · ${shown.length} results`,
+            `Selected ${selected.size} / ${limit} · ${shown.length} ${shown.length === 1 ? "result" : "results"}`,
           )}
         </small>
         <button

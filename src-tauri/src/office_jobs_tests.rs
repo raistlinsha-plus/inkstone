@@ -15,7 +15,18 @@ fn setup(data: &Path, p: &Provider) -> Job {
                 .id
         })
         .collect();
-    plan(data, "inbox".into(), ids, None, BRIEF.into(), 30, false, p).unwrap()
+    plan(
+        data,
+        "inbox".into(),
+        ids,
+        None,
+        BRIEF.into(),
+        30,
+        false,
+        p,
+        &[],
+    )
+    .unwrap()
 }
 fn proposal() -> Value {
     json!({"agenda":[{"minutes":10,"title":"核对接口兼容窗口"},{"minutes":20,"title":"梳理离线反馈"}],"invitation":"请带上反馈清单参加交接会。","actions":["复核旧客户端的兼容窗口","将四条离线反馈去重"],"facts":[{"source":1,"quote":"仍需确认旧客户端的兼容窗口"},{"source":2,"quote":"苔石支持组收集到四条离线反馈，尚未完成去重。"}]})
@@ -234,4 +245,78 @@ fn reopen_discovers_saved_outputs_after_confirmation_callback_is_lost() {
         )
         .unwrap();
     assert_eq!(restored(data, &db, &j.id, None).unwrap().links.len(), 1);
+}
+
+#[test]
+fn meeting_ranges_are_bound_to_the_original_and_never_silently_fall_back() {
+    let late = "清单提交日定于 12 月 14 日，上线仍待确认。";
+    for text in [
+        format!("# 前言\n{}\n## 结论\n{late}", "旧资料。\n".repeat(780)),
+        format!("{}{late}", "旧资料。".repeat(750)),
+        format!(
+            "{}\n预算为 1,208.50 元。\n\n仅为报价，尚未签字。{late}",
+            "旧资料。".repeat(750)
+        ),
+        format!("{}\n{late}", "旧资料。".repeat(1500)),
+        format!("## 讨论\n旧资料。\n## 最新\n{late}"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let doc = library::create_document(d, "inbox", "纪要.md", &text).unwrap();
+        let first = crate::brief::meeting_excerpt(d, "inbox", &doc.id, None).unwrap();
+        let key = if text.contains("## 最新") {
+            "h3"
+        } else if text.starts_with("# 前言") || text.chars().count() > 6000 {
+            "s3" // the long chapter occupies two excerpts
+        } else {
+            "s2"
+        };
+        let selection = ExcerptChoice {
+            document_id: doc.id.clone(),
+            hash: first.hash,
+            excerpt_id: key.into(),
+        };
+        let make = |choice: &ExcerptChoice| {
+            plan(
+                d,
+                "inbox".into(),
+                vec![doc.id.clone()],
+                None,
+                BRIEF.into(),
+                30,
+                false,
+                &Provider::default(),
+                std::slice::from_ref(choice),
+            )
+        };
+        let j = make(&selection).unwrap();
+        assert_eq!(j.attempts, 0);
+        assert!(j.reports[0].text.ends_with(late));
+        assert!(!j.reports[0].text.contains("旧资料"));
+        if text.contains("预算") {
+            assert_eq!(
+                j.reports[0].text,
+                format!("预算为 1,208.50 元。\n\n仅为报价，尚未签字。{late}")
+            );
+        }
+        assert!(current(d, &j).is_ok());
+        assert!(make(&ExcerptChoice {
+            hash: "changed".into(),
+            ..selection.clone()
+        })
+        .is_err());
+        let restored = get(&store(d).unwrap(), &j.id).unwrap();
+        assert!(current(d, &restored).is_ok());
+        let raw = json!({"agenda":[{"minutes":30,"title":"确认交付计划"}],"invitation":"请核对交付安排。","actions":["跟进验收"],"facts":[{"source":1,"quote":late}]});
+        let m = material(&j, raw, "turn".into(), "candidate".into()).unwrap();
+        assert!(m.sources[0].id.ends_with(&format!(
+            ":{}-{}",
+            text.lines().count(),
+            text.lines().count()
+        )));
+        let ws = documents::library_workspace(d, "inbox").unwrap();
+        documents::save(&ws, d, &doc.path, "材料已变更", &j.reports[0].hash).unwrap();
+        assert!(current(d, &restored).is_err());
+        assert!(make(&selection).is_err());
+    }
 }

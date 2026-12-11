@@ -112,6 +112,7 @@ pub(crate) async fn wiki_create_topic(
     title: String,
     run_id: Option<String>,
     document_ids: Vec<String>,
+    ranges: Vec<reading::Choice>,
     expected_revision: i64,
     target: Option<TopicScope>,
     recipient: String,
@@ -128,6 +129,7 @@ pub(crate) async fn wiki_create_topic(
         || title.chars().count() > 120
         || title.chars().any(char::is_control)
         || document_ids.is_empty()
+        || ranges.len() != document_ids.len()
         || document_ids.len() > MAX_AUTHORIZED_DOCUMENTS
         || document_ids.iter().collect::<HashSet<_>>().len() != document_ids.len()
     {
@@ -169,8 +171,10 @@ pub(crate) async fn wiki_create_topic(
             return Err("空间已有同名专题或草案，请调整名称".into());
         }
         let before = policy.document_ids.len();
-        for id in &document_ids {
-            let (_, text) = read_document(&state.data_dir, &ws, &space, id)?;
+        let budget = compile::topic_budget(&provider) / document_ids.len();
+        for (id, range) in document_ids.iter().zip(&ranges) {
+            let (doc, text) = read_document(&state.data_dir, &ws, &space, id)?;
+            reading::checked_excerpt(&doc, &text, &files::hash(&text), range, budget)?;
             if text.trim().is_empty() {
                 return Err("所选资料没有可整理的文本".into());
             }
@@ -203,6 +207,7 @@ pub(crate) async fn wiki_create_topic(
             title,
             ids: &document_ids,
             target: target.as_ref(),
+            ranges: Some(&ranges),
         }),
         Some(reservation),
     )
@@ -251,4 +256,33 @@ pub(crate) fn wiki_topic_overview(
         stale,
         legacy,
     })
+}
+
+
+/// Local preview only. A preview does not authorize sources, reserve a call or
+/// send anything. The submit path reconstructs each range against fresh text.
+#[tauri::command]
+pub(crate) fn wiki_topic_reading(
+    state: State<'_, AppState>,
+    project_id: String,
+    title: String,
+    document_ids: Vec<String>,
+    target: Option<TopicScope>,
+    ranges: Option<Vec<reading::Choice>>,
+) -> Result<reading::Preview, String> {
+    let (ws, space) = active(&state)?;
+    if space != project_id || crate::organization::is_archived(&state.data_dir, &space)? {
+        return Err("请先回到当前文档空间 / Return to the active space".into());
+    }
+    let provider = crate::settings(&state)?.chat;
+    reading::preview(
+        &state.data_dir,
+        &ws,
+        &space,
+        title.trim(),
+        &document_ids,
+        target.as_ref(),
+        ranges.as_deref().unwrap_or_default(),
+        compile::topic_budget(&provider),
+    )
 }

@@ -59,6 +59,15 @@ const page = {
     },
   ],
 };
+const preview = {
+  remaining: 6,
+  documents: [{
+    documentId:"manual", title:"手册.md", revision:"reviewed-version", lineCount:2,
+    selected:{startLine:1,endLine:2}, text:"# 凭条\n手册为 72 小时。",
+    sections:[{heading:"凭条",range:{startLine:1,endLine:2}}],
+    sent:[],cited:[],unread:[{startLine:1,endLine:2}],unknown:[],stale:false,
+  }],
+};
 const change = {
   id: "change",
   pageId: page.id,
@@ -822,6 +831,7 @@ test("inline topics keep selected sources through review, publication and a revi
     async (command: string, args: Record<string, unknown>) => {
       if (command === "wiki_status")
         return { ...status, changes: [], currentPendingCount: 0 };
+      if (command === "wiki_topic_reading") return preview;
       if (command === "wiki_create_topic") return status;
       if (command === "wiki_review")
         return {
@@ -856,6 +866,9 @@ test("inline topics keep selected sources through review, publication and a revi
     (region.getByRole("checkbox", { name: /无关.md/ }) as HTMLInputElement)
       .checked,
   ).toBe(false);
+  fireEvent.click(region.getByRole("button", { name: "核对节选" }));
+  await region.findByText(/本次发送全文/);
+  expect(api.invoke.mock.calls.some(([cmd])=>cmd==="wiki_create_topic")).toBe(false);
   fireEvent.click(region.getByRole("button", { name: "确认资料并生成待审稿" }));
   expect(api.invoke).toHaveBeenCalledWith(
     "wiki_create_topic",
@@ -863,6 +876,7 @@ test("inline topics keep selected sources through review, publication and a revi
       projectId: "space",
       title: page.title,
       documentIds: ["manual"],
+      ranges: [{documentId:"manual",revision:"reviewed-version",startLine:1,endLine:2}],
       recipient: "https://fixture.invalid",
       model: "fixture",
       expectedRevision: 1,
@@ -952,6 +966,7 @@ test("the active topic form displays native progress and stops the precise run",
   api.listen.mockImplementation(async (_event, callback) => {notify = () =>callback({payload:"/slow-test"}); return ()=>{};});
   api.invoke.mockImplementation(async (cmd,args) => {
     if(cmd==="wiki_status") return {...status,changes:[],job:runId?{status:"running",message:"",runId}:status.job};
+    if(cmd==="wiki_topic_reading") return preview;
     if(cmd==="wiki_create_topic") {
       runId=args.runId;
       notify();
@@ -963,6 +978,8 @@ test("the active topic form displays native progress and stops the precise run",
   render(<WikiPanel inline projectId="space" workspaceRoot="/slow-test" initialSources={["manual"]} view={view}
     provider={{baseUrl:"https://fixture.invalid",model:"fixture"}} onClose={vi.fn()} onImport={vi.fn()} onOpenSource={vi.fn()} />);
   fireEvent.change(await screen.findByLabelText("专题名称"),{target:{value:"慢速整理"}});
+  fireEvent.click(screen.getByRole("button",{name:"核对节选"}));
+  await screen.findByText(/本次发送全文/);
   fireEvent.click(screen.getByRole("button",{name:"确认资料并生成待审稿"}));
   const activeId=runId;
   expect(await screen.findByText("正在根据 1 篇资料生成待审稿…")).toBeTruthy();
@@ -971,6 +988,7 @@ test("the active topic form displays native progress and stops the precise run",
   fireEvent.click(stop);
   await screen.findByRole("alert");
   expect(api.invoke).toHaveBeenCalledWith("wiki_cancel",{projectId:"space",runId:activeId});
+  fireEvent.click(screen.getByRole("button",{name:"返回选材"}));
   expect((screen.getByLabelText("专题名称") as HTMLInputElement).value).toBe("慢速整理");
 });
 

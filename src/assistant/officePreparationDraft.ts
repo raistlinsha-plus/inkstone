@@ -6,6 +6,7 @@ export type Preparation = {
   brief: string;
   minutes: number;
   ids: string[];
+  excerpts?: { documentId: string; hash: string; excerptId: string }[];
   topic: PreparationTopic | null;
 };
 
@@ -38,6 +39,15 @@ export function readPreparations(project: string): Preparation[] {
       Number.isInteger(d.minutes) &&
       Array.isArray(d.ids) &&
       d.ids.every((id: unknown) => typeof id === "string") &&
+      (d.excerpts === undefined ||
+        (Array.isArray(d.excerpts) &&
+          d.excerpts.every(
+            (c: NonNullable<Preparation["excerpts"]>[number]) =>
+              c &&
+              d.ids.includes(c.documentId) &&
+              typeof c.hash === "string" &&
+              typeof c.excerptId === "string",
+          ))) &&
       (d.topic === null ||
         (typeof d.topic?.pageId === "string" &&
           Number.isInteger(d.topic.revision))),

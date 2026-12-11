@@ -1,4 +1,7 @@
+import type { TopicRange } from "./TopicReading";
+
 export type Draft = {
+  ranges?: TopicRange[];
   title: string;
   ids: string[];
   revision?: number;
@@ -20,6 +23,15 @@ export function readDraft(key: string): Draft | undefined {
       value.ids.every((id: unknown) => typeof id === "string") &&
       Array.isArray(value.authorizedIds) &&
       value.authorizedIds.every((id: unknown) => typeof id === "string") &&
+      (value.ranges === undefined ||
+        (Array.isArray(value.ranges) &&
+          value.ranges.every(
+            (r: TopicRange) =>
+              typeof r?.documentId === "string" &&
+              typeof r.revision === "string" &&
+              Number.isSafeInteger(r.startLine) &&
+              Number.isSafeInteger(r.endLine),
+          ))) &&
       (value.revision === undefined || Number.isSafeInteger(value.revision))
     )
       return value;

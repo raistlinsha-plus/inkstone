@@ -1,3 +1,5 @@
+import { OfficeExcerpts } from "./ExcerptPicker";
+import { lineLabel, unread } from "./briefDraft";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
@@ -34,7 +36,15 @@ type Job = {
   status: string;
   attempts: number;
   requestId?: string;
-  reports: { id: string; title: string; text: string; truncated: boolean }[];
+  reports: {
+    id: string;
+    title: string;
+    text: string;
+    truncated: boolean;
+    startLine?: number;
+    startChar?: number;
+    lineCount?: number;
+  }[];
   material?: {
     agenda: string;
     invitation: string;
@@ -89,6 +99,9 @@ export default function OfficeWorkbench({
   const projects = library.projects.filter((p) => !p.archived);
   const [project, setProject] = useState("");
   const [ids, setIds] = useState<string[]>([]);
+  const [excerpts, setExcerpts] = useState<
+    NonNullable<Preparation["excerpts"]>
+  >([]);
   const [documentQuery, setDocumentQuery] = useState("");
   const [pages, setPages] = useState<Page[]>([]);
   const [topic, setTopic] = useState<Page | null>(null);
@@ -194,6 +207,7 @@ export default function OfficeWorkbench({
     setBrief(row.brief);
     setMinutes(row.minutes);
     setIds(row.ids);
+    setExcerpts(row.excerpts ?? []);
     setTopic(
       row.topic
         ? {
@@ -208,7 +222,9 @@ export default function OfficeWorkbench({
     setRestored(saved);
   }
   function updatePreparation(
-    change: Partial<Pick<Preparation, "brief" | "minutes" | "ids" | "topic">>,
+    change: Partial<
+      Pick<Preparation, "brief" | "minutes" | "ids" | "topic" | "excerpts">
+    >,
   ) {
     const row: Preparation = {
       context,
@@ -216,6 +232,9 @@ export default function OfficeWorkbench({
       minutes,
       ids,
       topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
+      excerpts: change.topic
+        ? []
+        : excerpts.filter((c) => (change.ids ?? ids).includes(c.documentId)),
       ...change,
     };
     loadPreparation(row, true);
@@ -293,6 +312,7 @@ export default function OfficeWorkbench({
       const planned = await invoke<Job>("office_plan", {
         projectId: project,
         documentIds: ids,
+        ...(!topic && excerpts.length ? { excerpts } : {}),
         topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
         minutes,
         brief,
@@ -473,16 +493,44 @@ export default function OfficeWorkbench({
                 <X size={17} />
               </button>
             </header>
-            {!job && onBrief && <div className="office-purposes" role="group" aria-label={t("办公任务类型", "Office task type")}>
-              <span aria-current="true">{t("准备会议材料","Prepare meeting materials")}</span>
-              <button type="button" disabled={working || !validProject} onClick={() => {
-                if (busy.current) return;
-                close();
-                onBrief(project, topic
-                  ? {projectId:project, topic:{pageId:topic.id,revision:topic.revision}}
-                  : {projectId:project,documentIds:ids.filter(id => id !== initialSources?.image?.documentId)});
-              }}>{t("更新已有简报","Update an existing brief")}</button>
-            </div>}
+            {!job && onBrief && (
+              <div
+                className="office-purposes"
+                role="group"
+                aria-label={t("办公任务类型", "Office task type")}
+              >
+                <span aria-current="true">
+                  {t("准备会议材料", "Prepare meeting materials")}
+                </span>
+                <button
+                  type="button"
+                  disabled={working || !validProject}
+                  onClick={() => {
+                    if (busy.current) return;
+                    close();
+                    onBrief(
+                      project,
+                      topic
+                        ? {
+                            projectId: project,
+                            topic: {
+                              pageId: topic.id,
+                              revision: topic.revision,
+                            },
+                          }
+                        : {
+                            projectId: project,
+                            documentIds: ids.filter(
+                              (id) => id !== initialSources?.image?.documentId,
+                            ),
+                          },
+                    );
+                  }}
+                >
+                  {t("更新已有简报", "Update an existing brief")}
+                </button>
+              </div>
+            )}
             <div className="office-body">
               {savedJobs.length > 0 && (
                 <label>
@@ -675,6 +723,38 @@ export default function OfficeWorkbench({
                         onChange={(value) => updatePreparation({ ids: value })}
                         busy={working}
                       />
+                      {ids.length > 0 && (
+                        <small>
+                          {t(
+                            "默认从开头选取完整语句。可逐篇更换节选，每篇最多 3,000 字。",
+                            "Starts with complete sentences near the beginning. Choose a different excerpt of up to 3,000 characters per note.",
+                          )}
+                        </small>
+                      )}
+                      {ids.map((id) => {
+                        const doc = docs.find((d) => d.id === id);
+                        return (
+                          doc && (
+                            <OfficeExcerpts
+                              key={project + ":" + id}
+                              project={project}
+                              id={id}
+                              title={doc.title}
+                              choice={excerpts.find((c) => c.documentId === id)}
+                              onChange={(c) =>
+                                updatePreparation({
+                                  excerpts: [
+                                    ...excerpts.filter(
+                                      (e) => e.documentId !== id,
+                                    ),
+                                    c,
+                                  ],
+                                })
+                              }
+                            />
+                          )
+                        );
+                      })}
                     </fieldset>
                   )}
                   {(!validProject || unavailable.length > 0) && (
@@ -742,8 +822,39 @@ export default function OfficeWorkbench({
                       <details key={i}>
                         <summary>
                           {r.title}
-                          {r.truncated &&
-                            t("（前 3000 字）", " (first 3,000 characters)")}
+                          {r.startLine
+                            ? (() => {
+                                const startLine = r.startLine;
+                                const endLine =
+                                  startLine + r.text.split("\n").length - 1;
+                                const range = {
+                                  startLine,
+                                  endLine,
+                                  partialLine: !!r.startChar,
+                                  startChar: r.startChar,
+                                  text: r.text,
+                                };
+                                return (
+                                  <>
+                                    {" "}
+                                    · {lineLabel(range)}
+                                    {r.lineCount ? (
+                                      <small>
+                                        {" "}
+                                        ·{" "}
+                                        {unread({
+                                          ...range,
+                                          lineCount: r.lineCount,
+                                        })}
+                                      </small>
+                                    ) : (
+                                      r.truncated &&
+                                      t(" · 部分内容", " · Partial")
+                                    )}
+                                  </>
+                                );
+                              })()
+                            : r.truncated && t("（部分内容）", " (partial)")}
                         </summary>
                         <pre>{r.text}</pre>
                       </details>

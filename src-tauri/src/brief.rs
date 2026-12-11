@@ -14,6 +14,7 @@ use tauri::State;
 pub(crate) mod lifecycle;
 mod model;
 mod ranges;
+mod reading;
 #[cfg(test)]
 mod tests;
 pub(crate) mod write;
@@ -32,6 +33,8 @@ struct Paragraph {
     partial_line: bool,
     #[serde(default)]
     ambiguous: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start_char: Option<usize>,
     heading: String,
     start_line: usize,
     end_line: usize,
@@ -47,6 +50,7 @@ pub(crate) struct Document {
     line_count: usize,
     paragraphs: Vec<Paragraph>,
     excerpts: Vec<Paragraph>,
+    progress: reading::Progress,
 }
 
 #[derive(Debug, Deserialize)]
@@ -76,6 +80,8 @@ struct Report {
     id: String,
     #[serde(default)]
     partial_line: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start_char: Option<usize>,
     document_id: String,
     title: String,
     hash: String,
@@ -220,6 +226,7 @@ fn document(data: &Path, project: &str, id: &str) -> Result<Document, String> {
         line_count: file.content.lines().count(),
         paragraphs,
         excerpts,
+        progress: Default::default(),
     })
 }
 
@@ -228,9 +235,49 @@ pub(crate) fn brief_document(
     state: State<'_, AppState>,
     project_id: String,
     document_id: String,
+    office: Option<bool>,
 ) -> Result<Document, String> {
     let _permit = maintenance::mutation(&state.data_dir)?;
-    document(&state.data_dir, &project_id, &document_id)
+    let mut doc = document(&state.data_dir, &project_id, &document_id)?;
+    doc.progress = reading::progress(&state.data_dir, &project_id, &doc, office.unwrap_or(false))?;
+    Ok(doc)
+}
+
+// The UI submits only identifiers. Resolve the chosen range again from the
+// current document instead of accepting model input supplied by the WebView.
+pub(crate) struct MeetingExcerpt {
+    pub title: String,
+    pub hash: String,
+    pub key: String,
+    pub text: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub start_char: Option<usize>,
+    pub total: usize,
+}
+
+pub(crate) fn meeting_excerpt(
+    data: &Path,
+    project: &str,
+    id: &str,
+    selection: Option<(&str, &str)>,
+) -> Result<MeetingExcerpt, String> {
+    let d = document(data, project, id)?;
+    let range = match selection {
+        Some((hash, key)) if hash == d.hash => d.excerpts.into_iter().find(|e| e.id==key),
+        Some(_) => None,
+        None => d.excerpts.into_iter().next(),
+    }.ok_or("资料已变化或没有完整节选，请重新选材 / Source changed or no complete excerpt. Check the selection.")?;
+    Ok(MeetingExcerpt {
+        title: d.title,
+        hash: d.hash,
+        key: range.id,
+        text: range.text,
+        start_line: range.start_line,
+        end_line: range.end_line,
+        start_char: range.start_char,
+        total: d.line_count,
+    })
 }
 
 #[derive(Default)]
@@ -286,7 +333,8 @@ fn sources(
             }
             out.reports.push(Report {
                 id: format!("q{}", index + 1),
-                partial_line: false,
+                partial_line: r.start_char.is_some(),
+                start_char: r.start_char,
                 document_id: r.document_id,
                 title: r.title,
                 hash: r.hash,
@@ -316,6 +364,7 @@ fn sources(
             out.reports.push(Report {
                 id: e.id,
                 partial_line: e.partial_line,
+                start_char: e.start_char,
                 document_id: note.document_id,
                 title: note.title,
                 hash: note.hash,
@@ -352,6 +401,14 @@ fn current_sources(data: &Path, j: &Job) -> Result<(), String> {
             .collect()
     };
     let now = sources(data, &j.project_id, &j.target_id, &docs, j.topic.as_ref())?;
+    // v1.8.0 receipts did not store columns for long lines. The excerpt ID,
+    // document hash, text and line range must still agree byte for byte.
+    let mut now = now;
+    for (latest, prior) in now.reports.iter_mut().zip(&j.reports) {
+        if prior.start_char.is_none() {
+            latest.start_char = None;
+        }
+    }
     if now.reports != j.reports || now.topic_title != j.topic_title {
         return Err("资料或专题已变化，请重新选择 / Sources changed. Select them again.".into());
     }
