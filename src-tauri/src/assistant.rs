@@ -166,7 +166,7 @@ fn process_id() -> &'static str {
     static ID: OnceLock<String> = OnceLock::new();
     ID.get_or_init(|| Uuid::new_v4().to_string())
 }
-fn open(data: &Path) -> Result<Connection, String> {
+pub(crate) fn open(data: &Path) -> Result<Connection, String> {
     fs::create_dir_all(data).map_err(err)?;
     let path = data.join("assistant.sqlite3");
     if path.exists() {

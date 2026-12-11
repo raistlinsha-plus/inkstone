@@ -285,3 +285,5 @@ async fn live_review_claim_with_two_sources() {
         .unwrap();
     assert_eq!(row["success"], true, "see sanitized receipt");
 }
+
+mod paired;

@@ -41,6 +41,7 @@ export default function ChatTaskDialog({
   onSaved,
   onNoteSaved,
   onOpenResult,
+  onUpdateNote,
 }: {
   message: ChatTaskMessage;
   library: LibraryView;
@@ -50,6 +51,7 @@ export default function ChatTaskDialog({
   beforeSave: (documentId: string) => void;
   onSaved: (save: TaskSave) => void;
   onNoteSaved?: () => void;
+  onUpdateNote?: () => void;
   onOpenResult?: (projectId: string, path: string) => Promise<void>;
 }) {
   const { t } = useLocale();
@@ -373,6 +375,8 @@ export default function ChatTaskDialog({
       <h2>{heading}</h2>
       {office && (
         <div className="office-note-choice">
+          {onUpdateNote && !savedPath && <button className="office-update-existing" type="button"
+            disabled={working} onClick={onUpdateNote}>{t("更新已有笔记", "Update an existing note")}</button>}
           <label>
             <input
               type="checkbox"

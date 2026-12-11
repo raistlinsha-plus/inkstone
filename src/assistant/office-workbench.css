@@ -105,3 +105,37 @@
     max-height: 7.5rem;
   }
 }
+
+.office-purposes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: stretch;
+  padding: 3px;
+  margin: 10px 0;
+  gap: 4px;
+  border-radius: 10px;
+  background: var(--ui-hover);
+}
+.office-purposes :is(span,button) {
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  text-align: center;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ui-accent);
+  border-radius: 8px;
+}
+.office-purposes [aria-current], .office-purposes button:hover {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+}
+.office-note-choice .office-update-existing {
+  width: fit-content;
+  color: var(--ui-accent);
+  margin-block-end: 8px;
+}

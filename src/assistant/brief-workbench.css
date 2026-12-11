@@ -1,0 +1,119 @@
+.modal.brief-workbench {
+  width:min(930px,calc(100vw - 36px));
+  max-width:100%;
+  max-height:calc(100dvh - 52px);
+  min-height:0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  background:var(--ui-overlay);
+  border:1px solid var(--ui-line);
+  box-shadow:0 20px 65px var(--ui-shadow);
+  color:var(--ui-text);
+  font:14px/1.55 var(--font-sans);
+  overflow-wrap:anywhere;
+  --brief-pad:clamp(14px,2.3vw,24px);
+}
+.brief-workbench *, .brief-workbench *::before,.brief-workbench *::after {min-width:0;box-sizing:border-box;}
+.brief-workbench :is(p,h2,h3,pre){margin:0;color:inherit;}
+.modal.brief-workbench h2{margin:0;color:var(--ui-text);display:flex;gap:8px;align-items:center;font:650 18px/1.4 var(--font-sans);outline:none;}
+.brief-workbench h2 svg,.brief-workbench .brief-receipt strong svg{color:var(--ui-accent);}
+.brief-workbench svg{flex:none;}
+.brief-workbench pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;}
+.brief-workbench small{font-size:12px;line-height:1.55;color:var(--ui-muted);}
+.brief-workbench summary{cursor:pointer;color:var(--ui-accent);padding:3px 0;}
+.brief-workbench summary small{display:block;padding-inline-start:14px;}
+.brief-workbench :is(textarea,select,input[type="search"]){width:100%;max-width:100%;text-overflow:ellipsis;}
+.brief-workbench textarea{resize:vertical;line-height:1.6;}
+.brief-workbench input[type="checkbox"]{width:16px;height:16px;margin:0;flex:none;accent-color:var(--ui-action);}
+.brief-workbench button {
+  min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-weight:500;font-size:13px;line-height:1.4;
+  padding:6px 12px;border:1px solid var(--ui-line);background:var(--ui-field);
+  color:var(--ui-text);border-radius:var(--field-radius);text-align:center;
+}
+.brief-workbench button:hover:not(:disabled){background:var(--ui-hover);}
+.brief-workbench button.primary{background:var(--ui-action);color:var(--ui-on-action);border-color:transparent;min-height:var(--field-height);padding-inline:16px;}
+.brief-workbench button.primary:hover:not(:disabled){background:var(--ui-action-hover);}
+.brief-workbench :is(button.brief-icon,button.brief-link,.source-selector-summary button){background:none;border:1px solid transparent;color:var(--ui-accent);padding:3px 5px;min-height:26px;}
+.brief-workbench button.brief-icon{height:32px;width:32px;color:var(--ui-muted);}
+.brief-workbench :is(button,summary):focus-visible{outline:2px solid var(--ui-focus);outline-offset:1px;}
+.brief-header,.brief-footer,.brief-between,.brief-actions,.brief-check{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.brief-header,.brief-footer,.brief-between{justify-content:space-between;}
+.brief-header,.brief-footer{padding:14px var(--brief-pad);flex:none;}
+.brief-header{border-bottom:1px solid var(--ui-line);flex-wrap:nowrap;gap:14px;}
+.brief-header .brief-heading{display:grid;gap:3px;}
+.brief-header .brief-heading small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.brief-header .brief-actions{flex-wrap:nowrap;flex:none;gap:4px;}
+.brief-header .brief-actions select{width:min(26vw,248px);font-size:13px;}
+.brief-footer{border-top:1px solid var(--ui-line);background:var(--ui-paper);}
+.brief-footer .brief-actions{gap:6px 14px;}
+.brief-body{margin:0;padding:18px var(--brief-pad);display:flex;flex-direction:column;gap:16px;border:0;min-height:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;}
+.brief-body>*{flex:none;}
+.brief-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start;}
+.brief-stack{display:flex;flex-direction:column;gap:8px;}
+.brief-grid .brief-stack>strong,.brief-grid .brief-between:first-child{min-height:30px;display:flex;align-items:center;}
+.brief-stack strong{font-size:14px;}
+.brief-toggle{padding:2px;display:inline-flex;align-items:center;background:var(--ui-surface);border-radius:var(--field-radius);}
+.brief-toggle button{min-height:25px;padding:3px 8px;background:none;border-color:transparent;border-radius:6px;color:var(--ui-muted);}
+.brief-toggle button[aria-pressed=true]{background:var(--ui-overlay);color:var(--ui-accent);box-shadow:0 1px 3px var(--ui-shadow);}
+.brief-workbench .source-selector{gap:5px;}
+.brief-workbench .source-selector .source-search{font-size:0;gap:0;}
+.brief-workbench .source-search input[type="search"]{font-size:14px;}
+.brief-workbench .wiki-document-list,.brief-passages{overflow:auto;max-height:clamp(156px,31vh,330px);border:1px solid var(--ui-line);border-radius:var(--field-radius);padding:4px;background:var(--ui-field);}
+.brief-workbench .source-selector .wiki-document-list{max-height:clamp(106px,19vh,205px);}
+.brief-workbench .source-selector .wiki-document-list .source-choice,.brief-row{padding:7px;line-height:1.5;border-radius:5px;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;}
+.brief-workbench :is(.source-choice,.brief-row) small{max-width:12em;}
+.brief-workbench :is(.source-choice,.brief-row):hover{background:var(--ui-hover);}
+.brief-workbench :is(.source-choice,.brief-row):has(:checked){background:var(--ui-selected);color:var(--ui-accent);}
+.brief-section-title{padding:4px 6px;font-size:13px;}
+.brief-section-title b{font-weight:600;}
+.brief-excerpt,.brief-callout{border-radius:var(--field-radius);padding:10px 12px;background:var(--ui-surface);}
+.brief-excerpt{display:grid;gap:4px;font-size:13px;}
+.brief-excerpt b{font-weight:550;}
+.brief-excerpt pre{max-height:36vh;overflow:auto;}
+.brief-callout{font-size:13px;line-height:1.65;}
+.brief-callout strong{color:var(--ui-accent);}
+.brief-workbench [role="alert"]{color:var(--ui-danger);}
+.brief-error,.brief-progress{padding:8px var(--brief-pad);font-size:13px;max-height:20vh;overflow:auto;background:var(--ui-surface);}
+.brief-error{background:var(--ui-danger-surface);}
+.brief-change{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);border:1px solid var(--ui-line);border-radius:10px;}
+.brief-change[data-selected=true]{border-color:var(--ui-accent);box-shadow:inset 3px 0 var(--ui-accent);}
+.brief-change>.brief-stack,.brief-change aside{padding:14px 16px;}
+.brief-change aside{background:var(--ui-paper);border-radius:0 10px 10px 0;border-left:1px solid var(--ui-line);font-size:13px;}
+.brief-change .brief-copy{display:grid;gap:2px;}
+.brief-change .brief-copy small{font-weight:550;}
+.brief-change .proposed small{color:var(--ui-accent);}
+.brief-workbench mark{background:var(--ui-selected);color:var(--ui-accent);border-radius:3px;padding-block:1px;}
+.brief-change .brief-copy:not(.proposed) mark{background:var(--ui-warning-surface);color:var(--ui-warning-text);}
+.brief-workbench button.brief-proof{display:grid;text-align:start;justify-content:stretch;width:100%;border:none;background:transparent;padding:7px;line-height:1.6;font-weight:400;}
+.brief-proof small svg{margin-inline-end:4px;vertical-align:text-bottom;}
+.brief-change .brief-check{cursor:pointer;}
+.brief-range .brief-stack{margin-block:12px;}
+.brief-subdialog.modal{width:min(555px,calc(100vw - 32px));}
+.brief-subdialog>h2{padding:20px var(--brief-pad) 0;}
+.brief-subdialog>small{padding:4px var(--brief-pad) 0;}
+.brief-subdialog .brief-body{gap:10px;}
+.brief-subdialog .brief-link{align-self:flex-start;}
+.brief-line{display:grid;grid-template-columns:40px 1fr;gap:8px;}
+.brief-receipt{padding-block:6px;gap:14px;}
+.brief-receipt strong.brief-check{flex-wrap:nowrap;align-items:baseline;}
+.brief-receipt .brief-excerpt{margin-top:10px;}
+@media (max-width:899px){
+  .brief-change{grid-template-columns:1fr;}
+  .brief-change aside{border-radius:0 0 10px 10px;border-left:0;border-top:1px solid var(--ui-line);padding:9px 16px;}
+}
+@media (max-width:770px){
+  .brief-grid{grid-template-columns:minmax(0,1fr);gap:20px;}
+  .brief-header,.brief-footer{padding-block:10px;}
+  .brief-header .brief-actions select{width:min(26vw,165px);}
+  .brief-footer .brief-actions{flex:1 1 160px;}
+}
+@media (max-width:520px){
+  .brief-header{flex-wrap:wrap;gap:6px;}
+  .brief-heading,.brief-header .brief-actions{width:100%;}
+  .brief-header .brief-actions select{flex:1;}
+  .brief-header .brief-actions{justify-content:flex-end;}
+  .brief-workbench h2{font-size:16px;}
+}

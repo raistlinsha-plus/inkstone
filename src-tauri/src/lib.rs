@@ -6,6 +6,7 @@ mod assistant_commands;
 mod assistant_runtime;
 mod assistant_sources;
 mod assistant_images;
+mod brief;
 mod calendar;
 mod calendar_commands;
 mod task_note;
@@ -3053,6 +3054,16 @@ pub fn run() {
             assistant::office::office_job,
             assistant::office::office_jobs,
             assistant::office::office_plan,
+            brief::brief_document,
+            brief::brief_plan,
+            brief::brief_generate,
+            brief::brief_job,
+            brief::brief_jobs,
+            brief::write::brief_review,
+            brief::write::brief_apply,
+            brief::write::brief_receipts,
+            brief::write::brief_undo,
+            brief::write::brief_forget,
             assistant::office::office_generate,
             assistant::office::office_save_material,
             assistant::office::office_link_result,

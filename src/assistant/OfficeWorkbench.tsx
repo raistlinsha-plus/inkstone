@@ -63,6 +63,7 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   onOpen: (doc: LibraryDocument) => void;
   onSource: (source: AnswerSourceLink) => void;
+  onBrief?: (projectId: string, sources?: AssistantSourcePlan) => void;
   onTasks: (message: ChatTaskMessage) => void;
 };
 
@@ -79,6 +80,7 @@ export default function OfficeWorkbench({
   onOpen,
   onSource,
   onTasks,
+  onBrief,
 }: Props) {
   const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
@@ -471,6 +473,16 @@ export default function OfficeWorkbench({
                 <X size={17} />
               </button>
             </header>
+            {!job && onBrief && <div className="office-purposes" role="group" aria-label={t("办公任务类型", "Office task type")}>
+              <span aria-current="true">{t("准备会议材料","Prepare meeting materials")}</span>
+              <button type="button" disabled={working || !validProject} onClick={() => {
+                if (busy.current) return;
+                close();
+                onBrief(project, topic
+                  ? {projectId:project, topic:{pageId:topic.id,revision:topic.revision}}
+                  : {projectId:project,documentIds:ids.filter(id => id !== initialSources?.image?.documentId)});
+              }}>{t("更新已有简报","Update an existing brief")}</button>
+            </div>}
             <div className="office-body">
               {savedJobs.length > 0 && (
                 <label>

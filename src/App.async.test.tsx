@@ -1867,6 +1867,13 @@ test("reopening a standalone draft restores its documents and no-web choice", as
   const pastTurn = within(screen.getByLabelText("本轮资料与网页状态"));
   expect(pastTurn.getByText(/指定 2 篇文档/)).toBeTruthy();
   expect(pastTurn.getByText("本轮禁止搜索网页")).toBeTruthy();
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  fireEvent.change(composer,{target:{value:"还有哪些限制？"}});
+  fireEvent.click(screen.getByRole("button",{name:"沿用这 2 篇"}));
+  fireEvent.click(await screen.findByRole("button",{name:"确认沿用"}));
+  await screen.findByRole("button",{name:"p1 · 2 篇"});
+  expect((composer as HTMLTextAreaElement).value).toBe("还有哪些限制？");
+  expect(calls("assistant_ask")).toHaveLength(1);
 });
 
 test("switching between a document and general chat restores the selected older conversation", async () => {
@@ -2805,4 +2812,26 @@ test("a Finder drop respects the active image dialog and opens import after it c
   act(dropFile);
   await screen.findByRole("dialog", { name: "导入本地文档" });
   await waitFor(() => expect(calls("library_preview_import")).toHaveLength(1));
+});
+
+test("update from new sources opens the managed note without sending a request or changing its text", async () => {
+  overrides.set("brief_jobs", () => []);
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  overrides.set("wiki_topics", () => []);
+  overrides.set("brief_document", ({documentId}) => ({
+    documentId,title:"a.md",hash:"h",lineCount:1,excerpts:[],
+    paragraphs:[{id:"p1",heading:"",startLine:1,endLine:1,text:"原稿待更新。"}],
+  }));
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button",{name:"文件操作"}));
+  fireEvent.click(screen.getByRole("menuitem",{name:"用新资料更新"}));
+  const panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
+  expect(await panel.findByText("原稿待更新。")).toBeTruthy();
+  expect(calls("brief_document").at(-1)?.[1]).toMatchObject({projectId:"p1",documentId:"a.md"});
+  fireEvent.click(panel.getByRole("button",{name:"关闭"}));
+  expect(calls("brief_plan")).toHaveLength(0);
+  expect(calls("brief_generate")).toHaveLength(0);
+  expect(calls("brief_apply")).toHaveLength(0);
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe(disk.get("a.md")!.content);
 });

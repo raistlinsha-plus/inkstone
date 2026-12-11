@@ -2,7 +2,7 @@ import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
 import { NoteImageContext } from "./assistant/InsertSavedImage";
 import MediaViewer from "./library/MediaViewer";
-import {mindName,label as mediaLabel} from "./library/mediaTypes";
+import {isTaskNote, mindName,label as mediaLabel} from "./library/mediaTypes";
 import "./library/media.css";
 import TaskList from "./tasks/TaskList";
 import { taskLine, type TaskDraft } from "./content/tasks";
@@ -14,6 +14,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
+import BriefWorkbench from "./assistant/BriefWorkbench";
+import type { BriefSeed } from "./assistant/briefDraft";
+import type { WriteReceipt } from "./assistant/briefWriteTypes";
 import OfficeWorkbench from "./assistant/OfficeWorkbench";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import ComposerTools from "./assistant/ComposerTools";
@@ -288,6 +291,9 @@ export default function App() {
   const [answerWarning, setAnswerWarning] = useState("");
   const [retrievalStatus, setRetrievalStatus] = useState("");
   const searchRequest = useRef("");
+  const [briefSeed, setBriefSeed] = useState<BriefSeed>();
+  const briefBusy = useRef(false);
+  const briefOpening = useRef(false);
   const [chatTask, setChatTask] = useState<ChatTaskMessage | null>(null);
   const [planningView, setPlanningView] = useState<"calendar" | "tasks" | null>(null);
   const calendarOpen = planningView !== null;
@@ -1049,6 +1055,7 @@ export default function App() {
       if (
         !current ||
         saveInFlight.current ||
+        briefBusy.current ||
         calendarWrite.current ||
         libraryMutation.current
       )
@@ -1093,6 +1100,11 @@ export default function App() {
     if (closingRef.current) return;
     closingRef.current = true;
     try {
+      if (briefBusy.current) {
+        closingRef.current = false;
+        notify(t("请先停止生成或等待简报操作完成，再退出。", "Stop generation or finish the brief update before quitting."));
+        return;
+      }
       const imageGuard = imageQuitGuard.current;
       if (imageGuard && !(await imageGuard.confirmExit())) {
         closingRef.current = false;
@@ -2628,6 +2640,77 @@ export default function App() {
       else editorHandle.current?.focus();
     });
   }
+  async function startBrief(seed: BriefSeed) {
+    if (briefOpening.current || navigationBlocked()) return;
+    briefOpening.current = true;
+    const epoch = workspaceEpoch.current;
+    const session = assistant.conversation?.id;
+    const before = syncEditor();
+    try {
+      if (before && (before.conflict || before.missing)) {
+        throw Error(t("请先处理当前笔记的磁盘冲突。", "Resolve the open note's disk conflict first."));
+      }
+      if (before && before.content !== before.saved && !(await confirm(
+        t("当前笔记有未保存的修改。保存后继续更新简报？","Save the open note before preparing the brief update?"),
+        {title:t("更新已有简报","Update an existing brief"),kind:"info",
+        okLabel:t("保存后继续","Save and continue"),cancelLabel:t("返回编辑","Return to editing")}
+      ))) return;
+      if (epoch !== workspaceEpoch.current || docRef.current?.path !== before?.path) return;
+      await saveCurrent();
+      await assistant.flushDraft();
+      const latest = syncEditor();
+      if (epoch !== workspaceEpoch.current || session !== assistantRef.current.conversation?.id ||
+          latest?.path !== before?.path || latest?.content !== latest?.saved || navigationBlocked()) return;
+      const projectId = seed.projectId || activeProjects[0]?.id;
+      if (!projectId || !activeProjects.some(p => p.id === projectId))
+        throw Error(t("请先选择可用的文档空间。","Choose an available document space first."));
+      rememberPosition();
+      setBriefSeed({...seed,projectId});
+    } catch (e) { fail(e); }
+    finally { briefOpening.current = false; }
+  }
+  async function refreshBrief(receipt?: WriteReceipt) {
+    const epoch = workspaceEpoch.current;
+    const live = syncEditor();
+    const projectId = workspaceRef.current?.managedProjectId;
+    const note = live && libraryView.documents.find(d => d.projectId === projectId && d.path === live.path);
+    ++libraryGeneration.current;
+    setIndexDirty(true);
+    // Only a confirmed write to the open document may refresh its editor buffer.
+    if (live && note && (!receipt || receipt.documentId === note.id)) {
+      const file = await invoke("read_file", {path: live.path});
+      if (epoch === workspaceEpoch.current && docRef.current?.path === live.path &&
+          !file.missing && file.hash !== live.hash) {
+        const ok = syncCalendarSave({documentId:note.id, title:note.title, path:live.path,hash:live.hash,content:live.saved},file.content,file.hash);
+        if (!ok) notify(t("已保留编辑器中的新草稿，请核对磁盘内容。","Newer edits kept. Check the saved note."));
+        else {
+          const oldLines = live.saved.split("\n");
+          const changed = file.content.split("\n").findIndex((line,i) => oldLines[i] !== line);
+          if (changed >= 0) setLine(changed+1);
+        }
+      }
+    }
+    if (projectId && epoch === workspaceEpoch.current) {
+      calendarHistory.current = calendarHistory.current.filter(item => !receipt || item.documentId !== receipt.documentId);
+      if (calendarOpen) {
+        const calendar = await invoke("calendar_list",{projectId});
+        if (epoch === workspaceEpoch.current) {
+          setCalendarDocuments(calendar.documents);
+          setCalendarWarnings(calendar.warnings);
+        }
+      }
+      redrawCalendar(n => n+1);
+      void refreshStats();
+    }
+    await refreshLibrary();
+  }
+  async function openBriefCalendar(documentId:string, day:string) {
+    const note = libraryView.documents.find(d => d.id === documentId && d.status === "ready");
+    if (!note || !(await leaveGeneralForDocument())) return;
+    if (workspaceRef.current?.managedProjectId !== note.projectId && !(await useLibrary(note.projectId))) return;
+    setCompanionOpen(false);
+    await loadCalendar(undefined, undefined, "calendar", day);
+  }
   function askFromSelection() {
     const current = syncEditor();
     const selected = editorHandle.current?.selectedText();
@@ -3316,7 +3399,10 @@ export default function App() {
       {generalAsk && <ComposerTools><OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
-        taskOpen={!!chatTask} onTasks={setChatTask} />
+        taskOpen={!!chatTask} onTasks={setChatTask}
+        onBrief={(projectId, initialSources) => void startBrief({
+          projectId, initialSources, initialBrief:question, conversationId:assistant.conversation?.id,
+        })} />
       <ImageGenerationTool conversationId={assistant.conversation?.id} documents={libraryView.documents}
         topicScope={draftContext.sources?.topic && draftContext.sources.projectId
           ? {projectId: draftContext.sources.projectId, ...draftContext.sources.topic} : undefined}
@@ -3633,6 +3719,16 @@ export default function App() {
           <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
         </div>
       </ModalDialog>}
+      {briefSeed && <BriefWorkbench {...briefSeed} library={libraryView}
+        onClose={() => { briefBusy.current = false; setBriefSeed(undefined); }}
+        onBusyChange={busy => {
+          if (briefBusy.current !== busy) ++libraryGeneration.current;
+          briefBusy.current = busy;
+        }}
+        onRefresh={refreshBrief}
+        onOpen={doc => {setChatTask(null); void openLibraryDocument(doc);}}
+        onCalendar={(documentId, _taskId, day) => {setChatTask(null); void openBriefCalendar(documentId,day).catch(fail);}}
+      />}
       {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
@@ -4206,6 +4302,16 @@ export default function App() {
                       {!isPhoto && <button role="menuitem" tabIndex={-1} onClick={() => nameAction("copy")}>
                         {msg("另存为新文件")}
                       </button>}
+                      {workspace?.managedProjectId && isTaskNote(document.path) && (
+                        <button role="menuitem" tabIndex={-1} disabled={busy || saving || document.conflict}
+                          onClick={() => {
+                            const note = libraryView.documents.find(d => d.projectId === workspace.managedProjectId && d.path === document.path && d.status === "ready");
+                            const selection = editorHandle.current?.selectedText()?.trim();
+                            setFileMenu(false);
+                            fileTrigger.current?.focus({preventScroll:true});
+                            if (note) void startBrief({projectId:note.projectId,targetId:note.id,selection,initialBrief:""});
+                          }}>{t("用新资料更新","Update from new sources")}</button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -5071,6 +5177,19 @@ export default function App() {
       {chatTask && (
         <ChatTaskDialog
           message={chatTask}
+          onUpdateNote={chatTask.office ? () => {
+            const convo = assistant.conversation;
+            const turn = convo?.turns.find(row => row.id === chatTask.source.turnId);
+            if (!turn || convo?.id !== chatTask.source.conversationId) return;
+            const sources = turn.sources;
+            void startBrief({
+              projectId:sources?.projectId || workspace?.managedProjectId || "",
+              conversationId:convo.id,
+              initialSources:sources?.topic ? {projectId:sources.projectId,topic:sources.topic}
+                : {projectId:sources?.projectId,documentIds:sources?.documentIds?.filter(id => id !== sources.image?.documentId)},
+              initialBrief:"",
+            });
+          } : undefined}
           library={libraryView}
           currentProject={workspace?.managedProjectId ?? ""}
           currentPath={generalAsk ? undefined : visibleDocument?.path}
