@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <link rel="icon" href="favicon.ico">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Try a fictional project review in Inkstone. Check a claim across two reports, draft an invitation and compare an AI-edited cover. English and 简体中文.">
+<meta name="description" content="Try Inkstone in English or 简体中文. Find a new deadline at the end of a report, update one paragraph and undo it. Fictional notes, no account or AI key needed for the demo.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone 1.7 · Prepare a meeting from your notes</title>
+<title>Inkstone 1.8.3 · Update one paragraph from a changed report</title>
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Inkstone 1.7 · Prepare a meeting from your notes">
-<meta property="og:description" content="Try a fictional project review in Inkstone. Check a claim across two reports, draft an invitation and compare an AI-edited cover. English and 简体中文.">
+<meta property="og:title" content="Inkstone 1.8.3 · Update one paragraph from a changed report">
+<meta property="og:description" content="Try Inkstone in English or 简体中文. Find a new deadline at the end of a report, update one paragraph and undo it. Fictional notes, no account or AI key needed for the demo.">
 <meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="Inkstone, a bilingual Markdown workspace for cited answers, tasks and calendars on macOS">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone 1.7 · Prepare a meeting from your notes">
-<meta name="twitter:description" content="Try a fictional project review in Inkstone. Check a claim across two reports, draft an invitation and compare an AI-edited cover. English and 简体中文.">
+<meta name="twitter:title" content="Inkstone 1.8.3 · Update one paragraph from a changed report">
+<meta name="twitter:description" content="Try Inkstone in English or 简体中文. Find a new deadline at the end of a report, update one paragraph and undo it. Fictional notes, no account or AI key needed for the demo.">
 <meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
 <style>
 :root{color-scheme:light;--paper:#f8f7f2;--surface:#fffefa;--ink:#192e25;--muted:#495d52;--rule:#d1d9ce;--accent:#1e624a;--soft:#e8f1e9;--warm:#f6eddb;--warn:#654a23;--focus:#994328;--serif:Georgia,"Songti SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
@@ -71,7 +71,7 @@
 .workbench-intro figure img {display:block; width:100%; height:auto; background:var(--surface); border:1px solid var(--rule); border-radius:10px}
 .workbench-intro figure a {display:block; border-radius:10px}
 .workbench-intro figcaption {font-size:13px; color:var(--muted); margin-top:8px}
-.release-actions {display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center}
+.release-actions {margin-top:17px;display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center}
 .release-actions a {padding:8px 0; font-size:14px; font-weight:650}
 .release-actions .release-button {background:var(--accent); border:1px solid var(--accent); color:#fff; border-radius:8px; text-decoration:none; padding:9px 14px}
 .release-actions .release-button:hover {background:#164b39}
@@ -86,24 +86,114 @@
 .cover-pair figure{margin:0}.cover-pair img{display:block;width:100%;height:auto;max-width:220px;border:1px solid var(--rule);border-radius:8px}
 .cover-pair figcaption{font-size:.84rem;color:var(--muted);margin-top:4px}
 @media(max-width:700px){.meeting-sample{grid-template-columns:1fr}}
+
+#brief-demo {scroll-margin-top:16px;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--rule);border-radius:15px;box-shadow:0 15px 38px -25px rgba(15,55,38,.28)}
+.trial-head,.trial-row,.trial-controls,.trial-files,.trial-draft footer {display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.trial-head,.trial-row,.trial-draft footer {justify-content:space-between}
+.trial-head {background:#f0f3ec;border-bottom:1px solid var(--rule);font-size:13px;font-weight:650;padding:13px clamp(15px,2vw,23px);border-radius:15px 15px 0 0}
+.trial-head span:last-child,.trial-small {font-size:13px;font-weight:400;color:var(--muted)}
+.trial-body {padding:clamp(15px,2vw,23px)}
+.trial-body h2 {font:700 clamp(23px,3vw,30px)/1.15 var(--serif);margin:10px 0 16px;letter-spacing:-.02em}
+.trial-body p {margin:8px 0}
+.trial-rule {border-top:1px solid var(--rule);padding-top:13px;margin-top:18px}
+.trial-slip {margin:12px 0 0;background:var(--paper);padding:14px 15px;border:1px solid var(--rule);border-radius:9px}
+.trial-slip p {margin:6px 0}
+#brief-demo mark {background:var(--warm);color:var(--warn);font-weight:650;padding:1px 4px;border-radius:3px}
+#brief-demo .trial-saved mark {background:var(--soft);color:var(--accent)}
+.trial-button {padding:8px 14px;min-height:42px;border-radius:8px;background:var(--accent);color:white;font:650 14px/1.45 var(--sans);border:1px solid var(--accent)}
+.trial-button:hover:not(:disabled) {background:#154933}
+.trial-button:disabled {cursor:default;background:var(--paper);border-color:var(--rule);color:var(--muted)}
+.trial-link {border:0;background:none;padding:6px 0;min-height:38px;color:var(--accent);text-decoration:underline;text-underline-offset:.2em;font-size:14px}
+.trial-files {margin:10px 0 0;gap:7px}
+.trial-files button {padding:7px 14px;font-size:14px;font-weight:600;color:var(--ink);background:var(--surface);min-height:40px;border:1px solid var(--rule);border-radius:8px}
+.trial-files button[aria-pressed=true] {background:var(--soft);border-color:#68917c;color:var(--accent)}
+.trial-check {display:flex;align-items:flex-start;gap:10px;margin:14px 0;cursor:pointer;font-size:15px}
+.trial-check input {flex:none;margin:3px 0 0;inline-size:18px;block-size:18px;accent-color:var(--accent)}
+.trial-check strong,.trial-check s {display:block}
+.trial-check s {color:var(--muted);font-size:14px}
+.trial-body .trial-source {margin:12px 0;padding-inline-start:13px;border-inline-start:3px solid #7b9e85}
+.trial-links {display:flex;flex-wrap:wrap;gap:6px 17px;padding:0 0 18px;font-size:14px}
+.trial-links a {min-height:32px}
+.trial-draft {border:1px solid var(--rule);border-radius:12px;background:var(--surface);padding:18px;min-width:0}
+.trial-draft textarea {width:100%;min-height:98px;resize:vertical;padding:10px 11px;border:1px solid #a2b2a7;border-radius:7px;color:var(--ink);background:var(--paper);font:16px/1.55 var(--sans);display:block;margin:10px 0 8px}
+.trial-draft textarea:focus-visible,.trial-check input:focus-visible,summary:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.trial-draft p {font-size:14px}
+.trial-draft footer {margin-top:12px}
+.trial-draft footer span {font-size:13px;color:var(--muted)}
+.trial-draft [aria-invalid=true] {border-color:var(--focus)}
+.trial-hint {font-size:14px;margin:0;color:var(--muted)}
+.trial-hint[data-block=true] {color:var(--warn);background:var(--warm);padding:8px 10px;border-radius:6px}
+#draft-demo {align-items:center;scroll-margin-top:16px}
+#draft-demo h2 {max-width:24ch}
+#tour-shot {max-width:710px;margin:4px 0 20px;color:var(--muted);font-size:14px}
+#brief-help {max-width:76ch;font-size:14px;color:var(--muted);margin:0 0 12px}
+#brief-help p {margin:4px 0 12px}
+#brief-help summary,#tour-shot summary {color:var(--accent);font-weight:600;cursor:pointer;padding:7px 0}
+#tour-shot img {display:block;margin-top:8px;width:100%;height:auto;border:1px solid var(--rule);border-radius:10px}
+@media(max-width:480px){.workbench-intro{padding:24px 0 20px}.workbench-intro h1{font-size:36px}.navlinks{gap:8px}.wordmark{font-size:20px}.wordmark span{width:25px;height:25px}.trial-draft{padding:14px}.trial-row{gap:8px}}
+@media(max-width:375px){.top{flex-wrap:wrap;padding-block:10px}.navlinks{margin-inline-start:auto}}
 </style>
 </head>
 <body>
-<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#browser-tour" data-i="desktopNav">Browser demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
+<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#brief-demo" data-i="desktopNav">Browser demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
   <section class="workbench-intro" aria-labelledby="workbench-title">
     <div class="intro">
-      <p class="eyebrow" data-i="eyebrow">Inkstone 1.7 · Desktop workbench</p>
-      <h1 id="workbench-title" data-i="heading">Prepare a meeting<br>from your notes.</h1>
-      <p class="lead" data-i="lead">Choose two progress reports. Check their sources, draft a 30-minute agenda and save the invitation and tasks you want. Use your own provider to make a cover.</p>
-      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0" data-i="release">Get v1.7.0 source</a><a href="#meeting-sample" data-i="exercise">Try the meeting exercise</a></div>
+      <p class="eyebrow" data-i="eyebrow">Inkstone 1.8.3 · Local Markdown workspace</p>
+      <h1 id="workbench-title" data-i="heading">A new deadline.<br>One careful edit.</h1>
+      <p class="lead" data-i="lead">Keep notes on your Mac and bring your own AI provider. When a report changes, check the exact passage and choose which part of your brief to update.</p>
+      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3" data-i="release">Get v1.8.3 source</a><a download id="brief-download" href="downloads/brief/brief-en.zip" data-i="briefDownload">Download the sample notes</a></div>
       <p class="platform" data-i="platform">Apple Silicon Mac · macOS 13 or later. Windows 11 x64 is an engineering candidate.</p>
-      <aside class="mac-preview" aria-labelledby="mac-preview-link"><a id="mac-preview-link" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1" aria-describedby="mac-preview-signing" data-i="macPreview">Mac test DMG for Apple Silicon</a><p id="mac-preview-signing" data-i="signingNote">The app has an ad hoc signature and has not been notarized by Apple. Gatekeeper may prevent it from opening.</p></aside>
+      <aside class="mac-preview" aria-labelledby="mac-preview-link"><a id="mac-preview-link" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1" aria-describedby="mac-preview-signing" data-i="macPreview">v1.8.3 Mac test DMG · Apple Silicon</a><p id="mac-preview-signing" data-i="signingNote">The app has an ad hoc signature and has not been notarized by Apple. Gatekeeper may prevent it from opening.</p></aside>
     </div>
-    <figure>
-      <a id="workbench-image" href="downloads/workbench/citation.png" aria-label="View the full workbench screenshot"><img id="workbench-preview" src="downloads/workbench/citation.png" width="1190" height="670" alt="Inkstone workbench comparing attendance, with the original note open beside the answer."></a>
-      <figcaption data-i="screenshotCaption">Desktop workbench · A fictional reading group’s attendance, shown in the Chinese interface.</figcaption>
-    </figure>
+    <section id="brief-demo" aria-labelledby="brief-title">
+      <div class="trial-head"><span data-i="briefDemo">Interactive example</span><span data-i="briefOffline">Fictional notes · No model calls</span></div>
+      <div class="trial-body">
+        <div class="trial-row"><span class="section-label" data-i="briefName">Harbour pilot</span><span class="trial-small" id="brief-step"></span></div>
+        <h2 id="brief-title" tabindex="-1"></h2>
+        <div id="brief-original">
+          <p data-i="demoDay">The walkthrough is on 11 December.</p>
+          <p><span data-i="checklistBefore">The checklist is due </span><mark id="brief-date">11 December</mark><span data-i="checklistAfter">.</span></p>
+          <p data-i="launchUnknown">The launch date is still open.</p>
+          <div class="trial-row trial-rule"><span id="brief-warning" class="trial-small"></span><button type="button" class="trial-button" id="brief-review"></button></div>
+        </div>
+        <div id="brief-choose" hidden>
+          <div class="trial-files" id="brief-range" role="group">
+            <button type="button" aria-controls="brief-quote" id="brief-start" data-i="startExcerpt">Opening</button>
+            <button type="button" aria-controls="brief-quote" id="brief-end" data-i="endExcerpt">Last section</button>
+          </div>
+          <div class="trial-slip" aria-live="polite">
+            <small class="trial-small" id="brief-source"></small><p class="trial-source" id="brief-quote"></p>
+            <p class="trial-small" id="brief-next"></p>
+          </div>
+          <label class="trial-check" id="brief-choice" hidden>
+            <input type="checkbox" id="brief-check">
+            <span><s data-i="oldDeadline">The checklist is due 11 December.</s><strong data-i="newDeadline">The checklist is due 14 December.</strong></span>
+          </label>
+          <div class="trial-row trial-rule"><button type="button" class="trial-link" id="brief-back" data-i="keepBrief">Keep the brief</button>
+            <button type="button" class="trial-button" id="brief-apply" disabled>Apply selection</button>
+          </div>
+        </div>
+        <p class="trial-small" id="brief-status" role="status"></p>
+      </div>
+    </section>
+  </section>
+  <details id="brief-help"><summary data-i="howBrief">Use the sample notes in Inkstone</summary><p data-i="howSteps"></p><p data-i="howChanges"></p></details>
+  <nav class="trial-links" id="trial-links"><a href="#draft-demo" data-i="jumpDraft">Revise an invitation</a><a href="#meeting-sample" data-i="exercise">Try the meeting exercise</a><a href="#browser-tour" data-i="jumpQuote">Check a citation</a><a href="https://github.com/raistlinsha-plus/inkstone/discussions/29" data-i="feedback">Share workbench feedback</a></nav>
+  <section class="meeting-sample" id="draft-demo" aria-labelledby="draft-heading">
+    <article>
+      <h2 id="draft-heading" data-i="draftHeading">A new audience. The same speaker check-in.</h2>
+      <p data-i="draftPitch">In AI chat, choose Continue editing on a direct answer. Keep a phrase, compare drafts and restore a previous version.</p>
+      <p data-i="draftTry">Edit this fictional client invitation. Try deleting the required phrase or going over the limit.</p>
+      <button type="button" id="draft-reset" class="trial-link" data-i="draftReset">Reset example</button>
+    </article>
+    <div class="trial-draft">
+      <div class="trial-row"><label for="draft-text"><strong data-i="draftField">Client invitation</strong></label><span class="trial-small" id="draft-count"></span></div>
+      <textarea id="draft-text" rows="4" maxlength="900" spellcheck="false" autocomplete="off" aria-describedby="draft-keep draft-hint"></textarea>
+      <p id="draft-keep"></p>
+      <div class="trial-hint" id="draft-hint" role="status"></div>
+      <footer><span data-i="draftLocal">Browser only · No uploads</span><button type="button" class="trial-button" id="draft-accept"></button></footer>
+    </div>
   </section>
   <section class="meeting-sample" id="meeting-sample" aria-labelledby="meeting-title">
     <article><h2 id="meeting-title" data-i="meetingTitle">Can the invitation promise a Friday launch?</h2>
@@ -116,6 +206,10 @@
     <h2 id="tour-title" data-i="tourTitle">Try a question about the reading group</h2><p data-i="tourLead">These two sample answers let you open the cited lines in your browser.</p>
     <div class="intro-jumps"><a class="jump" href="#photo-note" data-i="photoJump">Try the photo + note example ↓</a><a class="jump" href="#task-demo" data-i="jump">Try the task and calendar demo ↓</a></div>
   </section>
+  <details id="tour-shot"><summary data-i="screenshotLabel">View the full workbench screenshot</summary>
+      <a id="workbench-image" href="downloads/workbench/citation.png" aria-label="View the full workbench screenshot"><img id="workbench-preview" src="downloads/workbench/citation.png" width="1190" height="670" alt="Inkstone workbench comparing attendance, with the original note open beside the answer."></a>
+      <p data-i="screenshotCaption">Desktop workbench · A fictional reading group’s attendance, shown in the Chinese interface.</p>
+  </details>
   <div class="questions" id="questions" role="group" aria-label="Choose a question">
     <button class="question" type="button" aria-pressed="true" aria-controls="response" data-mode="attendance"><span class="ordinal" aria-hidden="true">01</span><span data-i="attendance">Compare attendance</span></button>
     <button class="question" type="button" aria-pressed="false" aria-controls="response" data-mode="satisfaction"><span class="ordinal" aria-hidden="true">02</span><span data-i="satisfaction">Which event had higher satisfaction?</span></button>
@@ -177,14 +271,14 @@
     <a id="map-download" href="downloads/en/reading-night.mmd" download="reading-night.mmd" data-i="mapDownload">Download the editable map (.mmd)</a></div>
     <img id="map-preview" loading="lazy" width="1600" height="950" src="downloads/en/mind-map.png" alt="The sample reading night mind map open in Inkstone">
   </section>
-  <footer class="footer"><p data-i="scope">The browser walkthrough uses fictional notes and fixed answers. Demo tasks reset when you reload the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0" data-i="release">Get v1.7.0 source</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions" data-i="feedback">Share workbench feedback</a></nav></footer>
+  <footer class="footer"><p data-i="scope">These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3" data-i="release">Get v1.8.3 source</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions/29" data-i="feedback">Share workbench feedback</a></nav></footer>
   <noscript><p>This walkthrough needs JavaScript for switching questions and opening citations. <a href="https://github.com/raistlinsha-plus/inkstone">View the source project</a>.</p></noscript>
 </main>
 <script>
 'use strict';
 const copy={
-  en:{repo:'GitHub',eyebrow:'Inkstone 1.7 · Desktop workbench',heading:'Prepare a meeting<br>from your notes.',lead:'Choose two progress reports. Check their sources, draft a 30-minute agenda and save the invitation and tasks you want. Use your own provider to make a cover.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'The browser walkthrough uses fictional notes and fixed answers. Demo tasks reset when you reload the page.',release:'Get v1.7.0 source',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone 1.7 · Prepare a meeting from your notes',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
-  'zh-CN':{repo:'GitHub',eyebrow:'砚台 1.7 · 桌面工作台',heading:'用两份周报，<br>准备一场评审会。',lead:'选两份周报，核对原句，起草一份 30 分钟议程。把选中的邀请和待办存进笔记，也可以用自己的图像服务做一张封面。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会重置演示任务。',release:'获取 v1.7.0 源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone 1.7 · 用周报准备评审会',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
+  en:{repo:'GitHub',eyebrow:'Inkstone 1.8.3 · Local Markdown workspace',heading:'A new deadline.<br>One careful edit.',lead:'Keep notes on your Mac and bring your own AI provider. When a report changes, check the exact passage and choose which part of your brief to update.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.',release:'Get v1.8.3 source',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone 1.8.3 · Update one paragraph from a changed report',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
+  'zh-CN':{repo:'GitHub',eyebrow:'砚台 1.8.3 · 本地 Markdown 工作台',heading:'周报有变，<br>简报改哪一段？',lead:'文档留在本机，AI 服务由你选择。周报里的清单期限变了，打开简报，核对文末的原句，只更新你选中的段落。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会清空示例里的修改和任务。',release:'获取 v1.8.3 源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone 1.8.3 · 核对周报，只更新有依据的段落',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
 };
 Object.assign(copy.en, {
   meetingTitle:"Can the invitation promise a Friday launch?",
@@ -199,7 +293,7 @@ Object.assign(copy.en, {
   beforeAlt:"Ivory cover with a teal circle in the upper right and a charcoal line in the lower left",
   afterAlt:"Edited ivory cover with a smaller violet circle in the upper right and a charcoal line in the lower left",
 
-  macPreview:'Mac test DMG for Apple Silicon',
+  macPreview:'v1.8.3 Mac test DMG · Apple Silicon',
   signingNote:'The app has an ad hoc signature and has not been notarized by Apple. Gatekeeper may prevent it from opening.',
   platform:'Apple Silicon Mac · macOS 13 or later. Windows 11 x64 is an engineering candidate.',
   exercise:'Try the meeting exercise',
@@ -236,7 +330,7 @@ Object.assign(copy['zh-CN'], {
   beforeAlt:"象牙白封面，右上是青绿色圆形，左下有炭灰竖线",
   afterAlt:"改色后的象牙白封面，右上圆形变为紫色且略小，左下仍有炭灰竖线",
 
-  macPreview:'Apple 芯片 Mac 测试版 DMG',
+  macPreview:'v1.8.3 Mac 测试版 DMG · Apple 芯片',
   signingNote:'应用采用 ad hoc 签名，未经 Apple 公证。Gatekeeper 可能会阻止应用打开。',
   platform:'适用于 Apple 芯片 Mac，需 macOS 13 或更高版本。Windows 11 x64 为工程候选版。',
   exercise:'试做评审会练习',
@@ -260,6 +354,38 @@ Object.assign(copy['zh-CN'], {
   dateLabel:'执行时段', calendar:'日历', done:'已完成', taskSaved:'任务已加入示例笔记。',
   sampleLinks:'示例笔记', download:'下载示例笔记（ZIP）', browse:'在 GitHub 浏览笔记'
 });
+Object.assign(copy.en,{
+  howBrief:"Use the sample notes in Inkstone",howSteps:"Unzip both notes and import them into the same space. In Harbour brief, select the checklist paragraph. Choose File actions → Update from new sources. Add Weekly report and select its closing section. Review what will go to your configured model before generating a suggestion.",howChanges:"Apply the deadline change, then edit and save the weekly report. Reopen the brief to see which paragraph needs review. Imported notes only gain this link after you apply an update.",applySelection:"Apply selection",
+  briefDownload:"Sample notes (.zip)",briefDemo:"Try the update",briefOffline:"Fictional notes · No model calls",briefName:"Harbour pilot",
+  briefTitle:"This week’s brief",briefEdit:"Which section has the new date?",briefDone:"One paragraph updated",
+  warning:"A source changed for one paragraph.",applied:"The walkthrough is unchanged. The launch date is still open.",reviewChanges:"Review changes",revert:"Undo change",
+  demoDay:"The walkthrough is on 11 December.",checklistBefore:"The checklist is due ",checklistAfter:".",launchUnknown:"The launch date is still open.",
+  dateOld:"11 December",dateNew:"14 December",startExcerpt:"Opening",endExcerpt:"Last section",excerptGroup:"Choose an excerpt",stepLabel:"Step ",
+  firstLines:"Weekly report.md · Lines 1–3",lastLines:"Weekly report.md · Lines 5–7",firstQuote:"The walkthrough is on 11 December. The demo environment is ready.",lastQuote:"The checklist deadline moved to 14 December. The launch date is still open.",
+  openingHint:"This section mentions the walkthrough only. Check the last section for the deadline.",endHint:"Only the checklist moved. Select the suggested change to apply it.",
+  oldDeadline:"The checklist is due 11 December.",newDeadline:"The checklist is due 14 December.",applyOne:"Apply 1 change",keepBrief:"Keep the brief",kept:"Original wording kept.",undone:"Restored the original deadline.",
+  moreDemos:"More examples",jumpDraft:"Revise an invitation",jumpQuote:"Check a citation",draftHeading:"A new audience. The same speaker check-in.",
+  draftPitch:"In AI chat, choose Continue editing on a direct answer. Keep a phrase, compare drafts and restore a previous version.",
+  draftTry:"Edit this sample invitation for clients. Try deleting the required phrase or going over the limit.",draftField:"Client invitation",draftReset:"Reset example",
+  draftOriginal:"Join us in North Hall at 9 am on Friday. Speakers should arrive 10 minutes early.",
+  draftPhrase:"Speakers should arrive 10 minutes early.",draftLimit:110,draftKeep:"Keep these exact words",draftMissing:"Restore the required phrase before accepting.",
+  draftLong:"Shorten this version to fit the limit.",draftOk:"Length and required phrase checked. Review the meaning before accepting.",draftLocal:"Browser only · No uploads",draftAccept:"Accept version",draftUndo:"Undo",draftDone:"Version accepted for this example. You can still undo it.",draftLength:"characters"
+});
+Object.assign(copy['zh-CN'],{
+  howBrief:"在砚台里试用这两份示例笔记",howSteps:"解压后把两份笔记导入同一个空间。打开《栖湾简报》，选中写有验收清单的那一段，点「文件操作」→「用新资料更新」。添加《实施周报》，选取「最后决定」一节，核对将发送给已配置模型的内容，再生成建议。",howChanges:"采纳截止日的修改后，再编辑并保存周报，回到简报查看哪一段需要复核。刚导入的两份笔记要先完成一次更新，才会关联起来。",applySelection:"应用所选",
+  briefDownload:"下载示例笔记（ZIP）",briefDemo:"试着更新一段简报",briefOffline:"虚构资料 · 不调用模型",briefName:"栖湾试点",
+  briefTitle:"本周项目简报",briefEdit:"哪一节提到了新的截止日？",briefDone:"已更新简报中的一段",
+  warning:"1 处依据有更新",applied:"演示时间和上线安排保持原样。",reviewChanges:"查看变化",revert:"撤销修改",
+  demoDay:"演示定在 12 月 11 日。",checklistBefore:"验收清单提交期限为 ",checklistAfter:"。",launchUnknown:"上线日期待确认。",
+  dateOld:"12 月 11 日",dateNew:"12 月 14 日",startExcerpt:"开头",endExcerpt:"末尾",excerptGroup:"选择周报节选",stepLabel:"第 ",
+  firstLines:"实施周报.md · 第 1–3 行",lastLines:"实施周报.md · 第 5–7 行",firstQuote:"演示定在 12 月 11 日。演示环境已准备好。",lastQuote:"验收清单提交期限延至 12 月 14 日。上线日期待确认。",
+  openingHint:"这一段只写了演示时间。试试「末尾」，找出清单的截止日。",endHint:"只有清单改期。勾选下面的建议，再应用到示例简报。",
+  oldDeadline:"验收清单提交期限为 12 月 11 日。",newDeadline:"验收清单提交期限为 12 月 14 日。",applyOne:"应用所选 1 段",keepBrief:"保留原稿",kept:"已保留原稿。",undone:"已恢复原来的清单截止日。",
+  moreDemos:"更多体验",jumpDraft:"试改一封邀请函",jumpQuote:"核对原文引用",draftHeading:"换了收件人，讲者仍须提前到。",
+  draftPitch:"在「AI 问答」的普通回答下点「继续改这版」。你可以指定必须保留的原句、对照变化，也可以恢复早先的版本。",
+  draftTry:"试着编辑这份给客户的邀请函。删掉必留原句或超出字数时，看看会发生什么。",draftField:"客户邀请函",draftReset:"重置示例",
+  draftOriginal:"欢迎参加周五上午 9 点在北厅举行的说明会。请讲者提前 10 分钟到场。",draftPhrase:"请讲者提前 10 分钟到场。",draftLimit:50,draftKeep:"逐字保留",draftMissing:"请补回必留原句，再采用这版。",draftLong:"超出字数上限，请先精简。",draftOk:"字数和原句符合要求。采用前请核对意思。",draftLocal:"只在浏览器里操作，不上传",draftAccept:"采用这版",draftUndo:"撤销",draftDone:"已在示例中采用这版，可撤销。",draftLength:"字"
+});
 const sourceText={
   en:['## Two activities','', '| Plan | Day | Attendance |','| --- | --- | --- |','| A | Tuesday | 120 |','| B | Thursday | 80 |','','Plan A is at the North Shore Reading Room. Plan B is at the Community Book House. The notes do not provide satisfaction, cost or long-term outcomes.'],
   'zh-CN':['## 两种活动','', '| 方案 | 时间 | 人数 |','| --- | --- | --- |','| 甲 | 周二 | 120 |','| 乙 | 周四 | 80 |','','甲方案安排在北岸阅览室，乙方案安排在社区书屋。资料没有提供满意度、费用或长期效果。']
@@ -267,6 +393,64 @@ const sourceText={
 let lang=new URLSearchParams(location.search).get('lang')==='zh-CN'?'zh-CN':'en',mode='attendance',opened=false;
 const el=id=>document.getElementById(id);
 const t=key=>copy[lang][key];
+// This walkthrough has no network or storage layer. Keep progress in memory
+// and preserve the reader's own draft separately for each language.
+let briefPage=1,atEnd=false,receipt='';
+function renderBrief(){
+  const review=briefPage===2,done=briefPage===3;
+  el('brief-step').textContent=t('stepLabel')+briefPage+(lang==='en'?' of 3':' 步，共 3 步');
+  el('brief-title').textContent=t(review?'briefEdit':done?'briefDone':'briefTitle');
+  el('brief-original').hidden=review;el('brief-choose').hidden=!review;
+  el('brief-original').classList.toggle('trial-saved',done);
+  el('brief-date').textContent=t(done?'dateNew':'dateOld');
+  el('brief-warning').textContent=t(done?'applied':'warning');
+  el('brief-review').textContent=t(done?'revert':'reviewChanges');
+  el('brief-range').setAttribute('aria-label',t('excerptGroup'));
+  el('brief-start').setAttribute('aria-pressed',String(!atEnd));
+  el('brief-end').setAttribute('aria-pressed',String(atEnd));
+  el('brief-source').textContent=t(atEnd?'lastLines':'firstLines');
+  el('brief-quote').textContent=t(atEnd?'lastQuote':'firstQuote');
+  el('brief-next').textContent=t(atEnd?'endHint':'openingHint');
+  el('brief-choice').hidden=!atEnd;
+  el('brief-apply').disabled=!atEnd||!el('brief-check').checked;
+  el('brief-apply').textContent=t(el('brief-apply').disabled?'applySelection':'applyOne');
+  el('brief-status').textContent=receipt?t(receipt):'';
+  el('brief-status').hidden=!receipt;
+  el('brief-download').href='downloads/brief/brief-'+lang+'.zip';
+  el('trial-links').setAttribute('aria-label',t('moreDemos'));
+}
+function goBrief(page,message=''){
+  briefPage=page;atEnd=false;receipt=message;el('brief-check').checked=false;
+  renderBrief();el('brief-title').focus();
+}
+el('brief-review').addEventListener('click',()=>briefPage===3?goBrief(1,'undone'):goBrief(2));
+el('brief-back').addEventListener('click',()=>goBrief(1,'kept'));
+for (const which of ['start','end'])el('brief-'+which).addEventListener('click',()=>{
+  const next=which==='end';if(next!==atEnd)el('brief-check').checked=false;atEnd=next;renderBrief();
+});
+el('brief-check').addEventListener('change',renderBrief);
+el('brief-apply').addEventListener('click',()=>{if(briefPage===2&&atEnd&&el('brief-check').checked)goBrief(3);});
+const drafts={};
+function renderDraft(){
+  const state=drafts[lang]??={text:t('draftOriginal'),accepted:false};
+  const input=el('draft-text'), length=Array.from(state.text.trim()).length;
+  if(input.value!==state.text)input.value=state.text;
+  const reason=!state.text.includes(t('draftPhrase'))?'draftMissing':length>t('draftLimit')?'draftLong':'';
+  el('draft-count').textContent=length+' / '+t('draftLimit')+' '+t('draftLength');
+  el('draft-keep').textContent=t('draftKeep')+(lang==='en'?' “':'「')+t('draftPhrase')+(lang==='en'?'”':'」');
+  el('draft-hint').textContent=t(reason||(state.accepted?'draftDone':'draftOk'));
+  el('draft-hint').dataset.block=String(Boolean(reason));
+  input.setAttribute('aria-invalid',String(Boolean(reason)));input.readOnly=state.accepted;
+  el('draft-accept').textContent=t(state.accepted?'draftUndo':'draftAccept');
+  el('draft-accept').disabled=Boolean(reason);
+}
+el('draft-text').addEventListener('input',event=>{drafts[lang].text=event.target.value;renderDraft();});
+el('draft-reset').addEventListener('click',()=>{delete drafts[lang];renderDraft();el('draft-text').focus();});
+el('draft-accept').addEventListener('click',()=>{
+  if(drafts[lang].accepted)delete drafts[lang];
+  else drafts[lang].accepted=true;
+  renderDraft();
+});
 function shapeAnswer(){
   const isFirst=mode==='attendance';
   const answer=el('response');
@@ -353,10 +537,13 @@ function render(){
   el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/main/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
   el('questions').setAttribute('aria-label',t('questions'));
   document.querySelectorAll('.question').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-  shapeAnswer();showSource();renderTask();
+  shapeAnswer();showSource();renderTask();renderBrief();renderDraft();
 }
 document.querySelectorAll('.question').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode)return;mode=b.dataset.mode;opened=false;render();el('status').textContent=t('updated')+t(mode);}));
-el('language').addEventListener('click',()=>{lang=lang==='en'?'zh-CN':'en';render();el('status').textContent='';});
+el('language').addEventListener('click',()=>{lang=lang==='en'?'zh-CN':'en';render();el('status').textContent='';
+  if(location.protocol==='https:'||location.protocol==='http:'){
+    const url=new URL(location.href);url.searchParams.set('lang',lang);history.replaceState(null,'',url);
+  }});
 render();
 </script>
 </body>
