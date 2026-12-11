@@ -26,7 +26,7 @@ export function usePublishedTopic(plan?: AssistantSourcePlan) {
         if (live && latest === id)
           setChecked({
             key,
-            title: page?.title,
+            title: page?.revision === revision ? page?.title : undefined,
             valid: !!page && !page.stale && page.revision === revision,
           });
       } catch {

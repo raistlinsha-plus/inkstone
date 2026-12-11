@@ -350,6 +350,7 @@ export default function App() {
   }
   const branchParent = draftContext.branch?.parentTurnId;
   const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; baseUrl: string; model: string; intent: string }>();
+  const [chooseRequest, setChooseRequest] = useState(0);
   const [sourceBusy, setSourceBusy] = useState(false);
   const sourceBusyRef = useRef(false);
   const [archivedReference, setArchivedReference] = useState<{ doc: LibraryDocument; target?: OpeningSource }>();
@@ -4671,6 +4672,15 @@ export default function App() {
                       });
                     }}
                     allowInsert={!generalAsk}
+                    reuse={generalAsk && !sourceBusy ? {
+                      apply: (sources, view) => {
+                        ++libraryRefreshSequence.current;
+                        setLibraryView(view);
+                        changeDraftContext({ ...draftContextRef.current, sources, webAccess: "local-only" });
+                        requestAnimationFrame(() => questionInput.current?.focus());
+                      },
+                      choose: () => setChooseRequest(n => n + 1),
+                    } : undefined}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
                     onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
                       const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
@@ -4892,6 +4902,8 @@ export default function App() {
                   </div>
                   {generalAsk ? (
                     <QuestionSources
+                      chooseRequest={chooseRequest}
+                      localOnly={localOnlyTurn}
                       currentProjectId={workspace?.managedProjectId ?? undefined}
                       view={libraryView}
                       currentDocument={libraryView.documents.find(

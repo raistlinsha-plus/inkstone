@@ -2,6 +2,7 @@ import "./transcript.css";
 import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
+import HistorySources, { topicVersion, type SourceReuse } from "./HistorySources";
 import ContextReceipt from "./ContextReceipt";
 import { msg, systemMessage, translate, type Message } from "../i18n";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -145,6 +146,7 @@ export function ConversationTimeline({
   onOrganize,
   revisionProvider,
   onVerifyClaim,
+  reuse,
   onRetry,
   onEdit,
   onSelect,
@@ -174,6 +176,7 @@ export function ConversationTimeline({
   ) => void;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
+  reuse?: SourceReuse;
   onVerifyClaim?: (claim: string) => void;
   onRetry: (turn: Turn) => void;
   onEdit: (turn: Turn) => void;
@@ -416,6 +419,16 @@ export function ConversationTimeline({
           >
             {msg("本轮依据 ·")} {choices.length}
           </button>
+        )}
+        {!active && turn?.sources && candidate?.status === "complete" && (
+          <HistorySources
+            key={JSON.stringify([conversation?.id,turn.id,candidate.id])}
+            plan={turn.sources}
+            text={record.text}
+            citations={citations}
+            disabled={busy || switching || !!conversation?.archived}
+            reuse={reuse}
+          />
         )}
         {!active && (
           <ReplyActions
@@ -816,7 +829,9 @@ function TurnSources({
   const attachments = picked?.attachments?.length ?? 0;
   const selected = picked
     ? [
-        picked.projectId
+        picked.topic
+          ? topicVersion(picked.topic.revision)
+          : picked.projectId
           ? documents
             ? translate(
                 `指定 ${documents} 篇文档`,

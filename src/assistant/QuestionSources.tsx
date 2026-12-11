@@ -25,6 +25,8 @@ export default function QuestionSources({
   controls,
   publishedTopic,
   onViewTopic,
+  chooseRequest,
+  localOnly,
 }: {
   view: LibraryView;
   currentDocument?: LibraryDocument;
@@ -37,6 +39,8 @@ export default function QuestionSources({
   onBusy: (busy: boolean) => void;
   controls?: ReactNode;
   publishedTopic?: { title?: string; valid: boolean };
+  chooseRequest?: number;
+  localOnly?: boolean;
   onViewTopic?: () => void;
 }) {
   const [files, setFiles] = useState<AssistantAttachment[]>([]);
@@ -65,6 +69,16 @@ export default function QuestionSources({
   const imageReturnFocus = useRef<HTMLElement | null>(null);
   const imageProject = view.projects.find((p) => p.id === imageProjectId);
   const pickerId = useId();
+  const handled = useRef(chooseRequest);
+  useEffect(() => {
+    if (!chooseRequest || handled.current === chooseRequest) return;
+    handled.current = chooseRequest;
+    if (disabled || working) return;
+    setBrowsingId(selected.projectId ?? currentProjectId ?? "");
+    setDocumentQuery("");
+    setAdding(true);
+    requestAnimationFrame(() => pickerButton.current?.focus());
+  }, [chooseRequest, selected.projectId, currentProjectId, disabled, working]);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -597,9 +611,15 @@ export default function QuestionSources({
             <small>{msg("未添加资料")}</small>
           )}
           <small>
-            {msg(
-              "所选资料可发送给已配置的聊天模型。本轮发送后将清除资料选择。",
-            )}
+            {translate("所选资料可发送给已配置的聊天模型。","Selected sources may be sent to the configured model. ")}
+            {selected.topic
+              ? publishedTopic && !publishedTopic.valid
+                ? translate("请重新选择有效的专题版本。","Select a current topic publication. ")
+                : translate("后续提问沿用"+(selectedTitle?"《"+selectedTitle+"》":"已选专题")+" v"+selected.topic.revision+"，可随时移除。","Following questions keep this topic at v"+selected.topic.revision+" until removed. ")
+              : documentIds.length && !selected.image && !attachedIds.length
+                ? translate("本轮使用 "+documentIds.length+" 篇，发送后清空。","Using "+documentIds.length+" document(s) for this turn only. ")
+                : translate("本轮发送后将清除资料选择。","Sources are cleared after sending. ")}
+            {localOnly ? translate("网页搜索已关闭。","Web search is off.") : translate("允许按需搜索网页，受联网设置限制。","Web search is allowed if enabled in settings.")}
           </small>
         </div>
       )}

@@ -135,3 +135,18 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.history-sources, .history-source-review footer {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 12px;
+}
+.history-sources {margin:8px 0;color:var(--ui-muted);font-size:12px;line-height:1.6}
+.history-sources button {color:var(--ui-accent);background:transparent;border:none;padding:4px 5px;border-radius:6px;font:inherit;font-weight:550}
+.history-sources button:hover {background:var(--ui-hover)}
+.modal.history-source-review {width:min(460px, 92vw);max-height:88vh;overflow:auto;overflow-wrap:anywhere}
+.history-source-review ul {padding:0;list-style:none;max-height:34vh;overflow:auto}
+.history-source-review li {display:grid;padding:8px 0;border-bottom:1px solid var(--ui-line);gap:3px}
+.history-source-review small, .history-source-review p {color:var(--ui-muted);line-height:1.6}
+.history-source-review footer {justify-content:flex-end;margin-top:18px}
