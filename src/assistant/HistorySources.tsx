@@ -30,25 +30,19 @@ export function topicVersion(revision: number) {
 }
 
 // Match Markdown's visible citation links. Multiple passages can cite one note.
-export function citedDocuments(
-  text: string,
-  citations: (SearchResult | undefined)[],
-  selected: string[],
-) {
-  const docs = new Set<string>();
+function visibleCitations(text: string) {
+  const markers = new Set<number>();
   function visit(node: MarkdownNode) {
     if (node.type === "link" || node.type === "linkReference") return;
     if (node.type === "text") {
       for (const match of (node.value || "").matchAll(/\[([1-9]\d*)\]/g)) {
-        const source = citations[Number(match[1]) - 1];
-        const id = source?.external?.documentId ?? source?.documentId;
-        if (id && selected.includes(id)) docs.add(id);
+        markers.add(Number(match[1]) - 1);
       }
     }
     node.children?.forEach(visit);
   }
-  if (selected.length) visit(parseMarkdown(text));
-  return docs.size;
+  if (text.includes("[")) visit(parseMarkdown(text));
+  return markers;
 }
 
 export default function HistorySources({
@@ -72,10 +66,19 @@ export default function HistorySources({
       ),
     [plan],
   );
-  const cited = useMemo(
-    () => citedDocuments(text, citations, ids),
-    [text, ids, citations],
+  // The composer re-renders on every keystroke. Parse finished answers only
+  // when their text changes, even when a fresh citations array is supplied.
+  const markers = useMemo(
+    () => visibleCitations(ids.length ? text : ""),
+    [text, ids.length],
   );
+  const citedIds = new Set<string>();
+  for (const index of markers) {
+    const source = citations[index];
+    const id = source?.external?.documentId ?? source?.documentId;
+    if (id && ids.includes(id)) citedIds.add(id);
+  }
+  const cited = citedIds.size;
   const [open, setOpen] = useState(false);
   const [review, setReview] = useState<Review>();
   const [failed, setFailed] = useState(false);

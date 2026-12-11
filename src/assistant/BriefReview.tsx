@@ -3,9 +3,16 @@ import { createPortal } from "react-dom";
 import { BookOpen, Pencil, Undo2 } from "lucide-react";
 import { useLocale } from "../i18n";
 import ModalDialog from "../ModalDialog";
+import BriefQuoteDialog from "./BriefQuoteDialog";
 import type { BriefEvidence, BriefJob, BriefSuggestion } from "./briefTypes";
 import type { BriefApply, BriefReview } from "./briefWriteTypes";
-import { lineLabel, reviewKey, storeDraft, unread } from "./briefDraft";
+import {
+  jobReferences,
+  lineLabel,
+  reviewKey,
+  storeDraft,
+  unread,
+} from "./briefDraft";
 
 export function RequestContent({ job }: { job: BriefJob }) {
   const { t } = useLocale();
@@ -88,9 +95,11 @@ function highlighted(text: string, other: string) {
   );
 }
 type Choices = { ids: string[]; edits: Record<string, string> };
-function choicesFor(job: BriefJob): Choices {
+function choicesFor(job: BriefJob, libraryId?: string): Choices {
   try {
-    const saved = JSON.parse(localStorage.getItem(reviewKey(job.id)) ?? "null");
+    const saved = JSON.parse(
+      localStorage.getItem(reviewKey(job.id, libraryId)) ?? "null",
+    );
     if (
       Array.isArray(saved?.ids) &&
       saved.edits &&
@@ -113,22 +122,29 @@ function choicesFor(job: BriefJob): Choices {
 }
 type Props = {
   job: BriefJob;
+  libraryId?: string;
   review: BriefReview;
   busy: boolean;
   onRevise: () => void;
+  onStale: () => void;
   onApply: (args: BriefApply) => void;
 };
 export default function ReviewPassages({
   job,
+  libraryId,
   review,
   busy,
   onRevise,
+  onStale,
   onApply,
 }: Props) {
   const { t } = useLocale();
-  const [choices, setChoices] = useState(() => choicesFor(job));
+  const [choices, setChoices] = useState(() => choicesFor(job, libraryId));
   const [saved, setSaved] = useState(true);
-  const [evidence, showEvidence] = useState<BriefEvidence>();
+  const [evidence, showEvidence] = useState<{
+    value: BriefEvidence;
+    trigger: HTMLElement;
+  }>();
   const [editing, edit] = useState<BriefSuggestion>();
   const [wording, changeWording] = useState("");
   const [checked, recheck] = useState(false);
@@ -140,16 +156,14 @@ export default function ReviewPassages({
   useEffect(() => {
     if (selected.length !== choices.ids.length)
       setChoices((old) => ({ ...old, ids: selected }));
-    setSaved(storeDraft(reviewKey(job.id), { ...choices, ids: selected }));
-  }, [choices, review]);
-  const report =
-    evidence &&
-    job.reports.find(
-      (r) =>
-        r.documentId === evidence.documentId &&
-        r.startLine <= evidence.startLine &&
-        r.endLine >= evidence.endLine,
+    setSaved(
+      storeDraft(reviewKey(job.id, libraryId), {
+        ...choices,
+        ids: selected,
+        references: jobReferences(job),
+      }),
     );
+  }, [choices, review]);
   function saveEdit(suggestion: BriefSuggestion) {
     const id = suggestion.paragraphId;
     const edits = { ...choices.edits };
@@ -279,7 +293,12 @@ export default function ReviewPassages({
                       key={index}
                       className="brief-proof"
                       disabled={busy}
-                      onClick={() => showEvidence(ev)}
+                      onClick={(event) =>
+                        showEvidence({
+                          value: ev,
+                          trigger: event.currentTarget,
+                        })
+                      }
                     >
                       <small>
                         <BookOpen size={13} />
@@ -344,47 +363,13 @@ export default function ReviewPassages({
       </footer>
       {evidence &&
         createPortal(
-          <ModalDialog
-            className="brief-workbench brief-subdialog"
-            label={t("原句与上下文", "Quote in context")}
+          <BriefQuoteDialog
+            job={job}
+            evidence={evidence.value}
+            trigger={evidence.trigger}
             onClose={() => showEvidence(undefined)}
-          >
-            <h2>{evidence.title}</h2>
-            <small>
-              {lineLabel(evidence)}
-              {job.topic &&
-                " · " + job.topicTitle + " · v" + job.topic.revision}
-            </small>
-            <div className="brief-body">
-              {report ? (
-                report.text.split("\n").map((text, i) => {
-                  const line = report.startLine + i,
-                    active =
-                      line >= evidence.startLine && line <= evidence.endLine;
-                  return (
-                    <div
-                      className="brief-line"
-                      key={i}
-                      ref={(el) => {
-                        if (el && line === evidence.startLine)
-                          el.scrollIntoView?.({ block: "center" });
-                      }}
-                    >
-                      <small>{line}</small>
-                      <pre>{active ? <mark>{text}</mark> : text}</pre>
-                    </div>
-                  );
-                })
-              ) : (
-                <pre>{evidence.quote}</pre>
-              )}
-            </div>
-            <footer className="brief-footer">
-              <button data-autofocus onClick={() => showEvidence(undefined)}>
-                {t("返回审阅", "Back to review")}
-              </button>
-            </footer>
-          </ModalDialog>,
+            onStale={onStale}
+          />,
           document.body,
         )}
       {editing &&

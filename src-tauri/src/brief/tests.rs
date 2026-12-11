@@ -428,3 +428,187 @@ fn uncited_conflicting_report_blocks_only_that_paragraph_and_shows_both_versions
         assert!(j.unresolved[0].contains("周报1") && j.unresolved[0].contains("周报2"));
     }
 }
+
+#[tokio::test]
+async fn late_answers_do_not_escape_cancellation_source_changes_or_broken_json() {
+    use tauri::Manager;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+    for operation in ["stop", "changed", "bad-json"] {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path();
+        let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut config = crate::models::Settings::default();
+        config.chat = Provider {
+            enabled: true,
+            model: "synthetic".into(),
+            base_url: format!("http://{}/v1", server.local_addr().unwrap()),
+            ..Provider::default()
+        };
+        let j = plan(
+            data,
+            input(data, "验收待定。", &["验收改到 12 月 11 日。"], "更新日期"),
+            &config.chat,
+        )
+        .unwrap();
+        let mut state =
+            evaluation_v086::isolated_state(data, config, credentials::CredentialReader::default())
+                .unwrap();
+        state.client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let app = tauri::test::mock_builder()
+            .manage(state)
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let state = app.state::<AppState>();
+        let id = uuid::Uuid::new_v4().to_string();
+        let server = async {
+            let (mut socket, _) = server.accept().await.unwrap();
+            let mut chunk = [0; 8192];
+            assert!(socket.read(&mut chunk).await.unwrap() > 0);
+            assert!(is_running(&state, &get(data, &j.id).unwrap()));
+            if operation == "stop" {
+                crate::cancel_chat(app.state(), Some(uuid::Uuid::new_v4().to_string()));
+                assert!(!state.cancel_chat.load(Ordering::SeqCst));
+                crate::cancel_chat(app.state(), Some(id.clone()));
+            } else if operation == "changed" {
+                let path = library::get(data, &j.reports[0].document_id).unwrap().path;
+                std::fs::write(
+                    library::project_root(data, "inbox").unwrap().join(path),
+                    "资料已更新。",
+                )
+                .unwrap();
+            }
+            let answer = if operation == "bad-json" {
+                "not a valid result".to_string()
+            } else {
+                json!({"suggestions":[proposal("验收改到 12 月 11 日。","验收改到 12 月 11 日。")],"unresolved":[]}).to_string()
+            };
+            let body = json!({"choices":[{"message":{"content":answer}}]}).to_string();
+            let response=format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len());
+            let _ = socket.write_all(response.as_bytes()).await;
+        };
+        let (outcome, _) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            tokio::join!(model::run(&state, &j.id, &id), server)
+        })
+        .await
+        .unwrap();
+        assert!(outcome.is_err());
+        let seen = restored(&state, &j.id).unwrap();
+        assert!(seen.suggestions.is_empty() && seen.request_id.is_none());
+        assert_eq!(
+            seen.status,
+            if operation == "stop" {
+                "stopped"
+            } else {
+                "failed"
+            }
+        );
+        assert_eq!(seen.stale_sources, operation == "changed");
+        assert_eq!(seen.attempts, 1);
+        assert_eq!(seen.brief, "更新日期");
+        assert_eq!(
+            read_note(data, "inbox", &j.target_id).unwrap().content,
+            "验收待定。"
+        );
+    }
+}
+
+#[test]
+fn abbreviated_proposals_restore_the_exact_cited_clause_only_for_the_same_fact() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let source = "图册交付日期同步改为 2026 年 12 月 19 日。";
+    let mut j = plan(
+        data,
+        input(
+            data,
+            "图册交付日期为 2026 年 12 月 17 日。",
+            &[source],
+            "核对交付信息",
+        ),
+        &Provider::default(),
+    )
+    .unwrap();
+    let good = proposal(source, "图册交付日期为 2026年12月19日。");
+    model::review(&mut j, json!({"suggestions":[good],"unresolved":[]})).unwrap();
+    assert_eq!(j.suggestions[0].replacement, source);
+    for claim in [
+        "发布日为 2026年12月19日。",
+        "图册交付日期为 2026年12月17日。",
+        "图册交付日期为 2026年12月18日。",
+        "图册交付日期尚未改为 2026年12月19日。",
+    ] {
+        model::review(
+            &mut j,
+            json!({"suggestions":[proposal(source,claim)],"unresolved":[]}),
+        )
+        .unwrap();
+        assert!(j.suggestions.is_empty(), "{claim}");
+    }
+    let a = "溪林项目复核已完成。";
+    let b = "溪林项目供货时间取决于运输排期，目前待确认。";
+    let c = "松港项目供货时间取决于运输排期，目前待确认。";
+    let mut j = plan(
+        data,
+        input(
+            data,
+            "溪林项目等待复核，供货时间待确认。",
+            &[a, b, c],
+            "核对进度",
+        ),
+        &Provider::default(),
+    )
+    .unwrap();
+    let mut p = proposal(
+        a,
+        "溪林项目复核已完成。供货时间取决于运输排期，目前待确认。",
+    );
+    p["evidence"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"source":2,"line":1,"quote":b}));
+    model::review(&mut j, json!({"suggestions":[p],"unresolved":[]})).unwrap();
+    assert_eq!(j.suggestions[0].replacement, format!("{a}{b}"));
+    for wrong in [
+        "溪林项目复核已完成。供货时间不取决于运输排期，目前待确认。",
+        "溪林项目复核已完成。供货时间取决于运输排期，目前已确认。",
+    ] {
+        let mut q = p.clone();
+        q["replacement"] = json!(wrong);
+        model::review(&mut j, json!({"suggestions":[q],"unresolved":[]})).unwrap();
+        assert!(j.suggestions.is_empty());
+    }
+    p["evidence"][1] = json!({"source":3,"line":1,"quote":c});
+    model::review(&mut j, json!({"suggestions":[p],"unresolved":[]})).unwrap();
+    assert!(
+        j.suggestions.is_empty(),
+        "do not borrow another project's subject"
+    );
+}
+
+#[test]
+fn qualifiers_and_negations_do_not_become_confirmed_dates() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let reports = [
+        "图册交付日期预计改为 12 月 19 日。",
+        "图册交付日期尚未改为 12 月 19 日。",
+        "图册交付日期改为 12 月 19 日前后。",
+    ];
+    for line in reports {
+        let mut j = plan(
+            data,
+            input(data, "图册交付日期待确认。", &[line], "核对日期"),
+            &Provider::default(),
+        )
+        .unwrap();
+        model::review(
+            &mut j,
+            json!({"suggestions":[proposal(line,"图册交付日期为 12 月 19 日。")],"unresolved":[]}),
+        )
+        .unwrap();
+        assert!(j.suggestions.is_empty());
+    }
+}

@@ -291,6 +291,7 @@ export default function App() {
   const [answerWarning, setAnswerWarning] = useState("");
   const [retrievalStatus, setRetrievalStatus] = useState("");
   const searchRequest = useRef("");
+  const [libraryId, setLibraryId] = useState<string>();
   const [briefSeed, setBriefSeed] = useState<BriefSeed>();
   const briefBusy = useRef(false);
   const briefOpening = useRef(false);
@@ -1011,6 +1012,7 @@ export default function App() {
       .then(async (boot) => {
         if (disposed) return;
         setSettings(boot.settings);
+        setLibraryId(boot.libraryId);
         const epoch = workspaceEpoch.current;
         if (boot.settings.keyWarning) notify(boot.settings.keyWarning);
         const ws =
@@ -3719,11 +3721,11 @@ export default function App() {
           <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
         </div>
       </ModalDialog>}
-      {briefSeed && <BriefWorkbench {...briefSeed} tasksEnabled library={libraryView}
+      {briefSeed && <BriefWorkbench {...briefSeed} tasksEnabled libraryId={libraryId} library={libraryView}
         onClose={() => { briefBusy.current = false; setBriefSeed(undefined); }}
-        onBusyChange={busy => {
-          if (briefBusy.current !== busy) ++libraryGeneration.current;
-          briefBusy.current = busy;
+        onBusyChange={working => {
+          if (briefBusy.current !== working) ++libraryGeneration.current;
+          briefBusy.current = working;
         }}
         onRefresh={refreshBrief}
         onOpen={doc => {setChatTask(null); void openLibraryDocument(doc);}}

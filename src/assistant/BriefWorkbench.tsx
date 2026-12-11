@@ -17,7 +17,15 @@ import { isTaskNote } from "../library/mediaTypes";
 import type { AnswerSourceLink } from "../content/answerSourceLink";
 import BriefPreparation from "./BriefPreparation";
 import ReviewPassages, { RequestContent } from "./BriefReview";
-import { draftKey, reviewKey, storeDraft, type BriefSeed } from "./briefDraft";
+import {
+  clearDerivedDrafts,
+  hasBriefDrafts,
+  jobReferences,
+  prunePurgedDrafts,
+  reviewKey,
+  storeDraft,
+  type BriefSeed,
+} from "./briefDraft";
 import type { BriefInput, BriefJob, BriefSummary } from "./briefTypes";
 import type { BriefApply, BriefReview, WriteReceipt } from "./briefWriteTypes";
 import BriefTasks, { pendingTasks, taskDraftKey } from "./BriefTasks";
@@ -130,6 +138,9 @@ export default function BriefWorkbench(props: Props) {
     props;
   const { t } = useLocale();
   const [jobs, setJobs] = useState<BriefSummary[]>([]);
+  const [checkingDrafts, setCheckingDrafts] = useState(() =>
+    hasBriefDrafts(props.libraryId),
+  );
   const [pending, setPending] = useState<Record<string, number>>({});
   const [job, setJob] = useState<BriefJob>();
   const [review, setReview] = useState<BriefReview>();
@@ -155,11 +166,14 @@ export default function BriefWorkbench(props: Props) {
   );
   const title = t("更新已有简报", "Update a brief");
   const noteReceipt = receipts.find((r) => r.kind === "note");
+  const hasReceipts =
+    !!noteReceipt ||
+    (props.tasksEnabled && receipts.some((r) => r.kind === "tasks"));
   const reviewStage =
-    job?.status === "review" && !noteReceipt && !job.staleSources;
+    job?.status === "review" && !hasReceipts && !job.staleSources;
   const phase = !job
     ? t("选稿与资料", "Choose sources")
-    : noteReceipt
+    : hasReceipts
       ? t("写入回执", "Receipt")
       : reviewStage
         ? t("逐段审阅", "Review changes")
@@ -185,11 +199,32 @@ export default function BriefWorkbench(props: Props) {
   useEffect(() => {
     let active = true;
     void invoke<BriefSummary[]>("brief_jobs", { projectId })
-      .then((list) => {
+      .then(async (list) => {
+        if (
+          active &&
+          checkingDrafts &&
+          project &&
+          list.every((j) => j.projectId === projectId)
+        ) {
+          try {
+            const purged = await invoke<string[]>("brief_purged_documents", {
+              projectId,
+            });
+            if (active && purged.length) {
+              const fresh = await invoke<LibraryView>("library_list");
+              if (active) prunePurgedDrafts(props, library, fresh, purged);
+            }
+          } catch {
+            /* Offline or incomplete snapshots must preserve all local drafts. */
+          }
+        }
         if (active && props.tasksEnabled)
           setPending(
             Object.fromEntries(
-              list.map((j) => [j.id, pendingTasks(j.id).length]),
+              list.map((j) => [
+                j.id,
+                pendingTasks(j.id, props.libraryId).length,
+              ]),
             ),
           );
         if (active)
@@ -200,6 +235,9 @@ export default function BriefWorkbench(props: Props) {
       })
       .catch((e) => {
         if (active) setError(String(e));
+      })
+      .finally(() => {
+        if (active) setCheckingDrafts(false);
       });
     return () => {
       active = false;
@@ -217,7 +255,7 @@ export default function BriefWorkbench(props: Props) {
         .then((latest) => {
           if (!active || lock.current || !latest.staleSources) return;
           setJob(latest);
-          storeDraft(reviewKey(job.id), null);
+          storeDraft(reviewKey(job.id, props.libraryId), null);
         })
         .catch((e) => {
           if (active && !lock.current) setError(String(e));
@@ -253,7 +291,7 @@ export default function BriefWorkbench(props: Props) {
         ...old.filter((j) => j.id !== next.id),
       ]);
       if (next.staleSources || history.length)
-        storeDraft(reviewKey(next.id), null);
+        storeDraft(reviewKey(next.id, props.libraryId), null);
     }
   }
   async function perform(kind: Action, run: () => Promise<void>) {
@@ -311,11 +349,11 @@ export default function BriefWorkbench(props: Props) {
     }
     void perform("loading", () => load(id));
   }
-  function plan(input: BriefInput) {
+  function plan(input: BriefInput, key: string) {
     void perform("planning", async () => {
       const next = await invoke<BriefJob>("brief_plan", { input });
       install(next);
-      if (!storeDraft(draftKey(props), null))
+      if (!storeDraft(key, null))
         setError(
           t("旧草稿未能清除。", "Could not clear the preparation draft."),
         );
@@ -362,7 +400,7 @@ export default function BriefWorkbench(props: Props) {
       receipt,
       ...old.filter((item) => item.id !== receipt.id),
     ]);
-    storeDraft(reviewKey(receipt.jobId), null);
+    storeDraft(reviewKey(receipt.jobId, props.libraryId), null);
     if (receipt.kind === "note")
       setJobs((old) =>
         old.map((item) =>
@@ -435,8 +473,18 @@ export default function BriefWorkbench(props: Props) {
     if (prompt === "forget") {
       void perform("forgetting", async () => {
         await invoke("brief_forget", { jobId: job.id });
-        storeDraft(reviewKey(job.id), null);
-        storeDraft(taskDraftKey(job.id), null);
+        const cleared = [
+          storeDraft(reviewKey(job.id, props.libraryId), null),
+          storeDraft(taskDraftKey(job.id, props.libraryId), null),
+          clearDerivedDrafts(job.id, props.libraryId),
+        ];
+        if (!cleared.every(Boolean))
+          setError(
+            t(
+              "更新记录已删除，部分本机草稿未能清除。",
+              "Update deleted. Some local drafts could not be cleared.",
+            ),
+          );
         setJobs((old) => old.filter((item) => item.id !== job.id));
         install();
       });
@@ -562,7 +610,11 @@ export default function BriefWorkbench(props: Props) {
               : t("正在核对本机记录…", "Checking local records…")}
           </div>
         )}
-        {!job ? (
+        {checkingDrafts ? (
+          <div className="brief-body" role="status">
+            {t("正在读取本机进度…", "Reading saved progress…")}
+          </div>
+        ) : !job ? (
           <BriefPreparation
             seed={props}
             revise={revise}
@@ -570,22 +622,26 @@ export default function BriefWorkbench(props: Props) {
             busy={busy}
             onPlan={plan}
           />
-        ) : noteReceipt ? (
+        ) : hasReceipts ? (
           <>
             <div className="brief-body">
-              <Receipt
-                receipt={noteReceipt}
-                job={job}
-                busy={busy}
-                open={() => openDocument(job.targetId)}
-                undo={() => setPrompt(noteReceipt)}
-              />
+              {noteReceipt && (
+                <Receipt
+                  receipt={noteReceipt}
+                  job={job}
+                  busy={busy}
+                  open={() => openDocument(job.targetId)}
+                  undo={() => setPrompt(noteReceipt)}
+                />
+              )}
               {props.tasksEnabled && (
                 <BriefTasks
                   key={job.id}
                   jobId={job.id}
+                  references={jobReferences(job)}
+                  libraryId={props.libraryId}
                   enabled={
-                    noteReceipt.status === "applied" && !job.staleSources
+                    noteReceipt?.status === "applied" && !job.staleSources
                   }
                   busy={busy}
                   receipts={receipts}
@@ -629,8 +685,8 @@ export default function BriefWorkbench(props: Props) {
           <>
             <div className="brief-body">
               {t(
-                "资料或专题版本已变化，原依据已隐藏。请重新选材并核对。",
-                "Sources or the published topic have changed. Previous evidence is hidden. Select current sources to continue.",
+                "资料或专题版本无法核对，原依据已隐藏。请重新选材并核对。",
+                "The source version could not be verified. Previous evidence is hidden. Select current sources to continue.",
               )}
             </div>
             <footer className="brief-footer">
@@ -644,8 +700,20 @@ export default function BriefWorkbench(props: Props) {
             key={job.id}
             job={job}
             review={review}
+            libraryId={props.libraryId}
             busy={busy}
             onRevise={revisePlan}
+            onStale={() => {
+              install({
+                ...job,
+                staleSources: true,
+                topicTitle: null,
+                reports: [],
+                suggestions: [],
+                unresolved: [],
+              });
+              heading.current?.focus();
+            }}
             onApply={apply}
           />
         ) : (
@@ -732,8 +800,8 @@ export default function BriefWorkbench(props: Props) {
                   )
                 : prompt === "forget"
                   ? t(
-                      "会清除这次更新的审阅进度、关联记录和撤销凭证。已保存的文件不会改变。",
-                      "This removes the review, associations and undo history. Saved notes will stay as they are.",
+                      "会清除这次更新及其选材草稿、审阅进度、关联记录和撤销凭证。已保存的文件不会改变。",
+                      "This removes the update and its preparation drafts, review, associations and undo history. Saved notes will stay as they are.",
                     )
                   : keepDates
                     ? t(

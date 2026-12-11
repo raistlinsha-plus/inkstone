@@ -9,7 +9,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useLocale, translate as t } from "../i18n";
-import { storeDraft } from "./briefDraft";
+import { type DraftReferences, storagePrefix, storeDraft } from "./briefDraft";
 import type {
   BriefReschedule,
   TaskCandidate,
@@ -18,6 +18,8 @@ import type {
 
 type Props = {
   jobId: string;
+  references: DraftReferences;
+  libraryId?: string;
   enabled: boolean;
   receipts: WriteReceipt[];
   busy: boolean;
@@ -27,11 +29,14 @@ type Props = {
   onApply: (input: BriefReschedule) => void;
   onUndo: (receipt: WriteReceipt) => void;
 };
-export const taskDraftKey = (jobId: string) =>
-  "inkstone:brief-tasks:v1:" + jobId;
-export function pendingTasks(jobId: string): string[] {
+export const taskDraftKey = (jobId: string, libraryId?: string) =>
+  storagePrefix("tasks", libraryId) + jobId;
+export function pendingTasks(jobId: string, libraryId?: string): string[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(taskDraftKey(jobId)) ?? "[]");
+    const saved = JSON.parse(
+      localStorage.getItem(taskDraftKey(jobId, libraryId)) ?? "[]",
+    );
+    const raw = saved?.selected ?? saved;
     return Array.isArray(raw)
       ? raw.filter((v: unknown) => {
           if (typeof v !== "string") return false;
@@ -148,6 +153,8 @@ function TaskReceipt({
 
 export default function BriefTasks({
   jobId,
+  references,
+  libraryId,
   enabled,
   receipts,
   busy,
@@ -158,7 +165,7 @@ export default function BriefTasks({
   onPending,
 }: Props) {
   useLocale();
-  const [ids, setIds] = useState(() => pendingTasks(jobId));
+  const [ids, setIds] = useState(() => pendingTasks(jobId, libraryId));
   const [expanded, setExpanded] = useState(ids.length > 0);
   const [rows, setRows] = useState<TaskCandidate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -170,7 +177,12 @@ export default function BriefTasks({
   function keep(next: string[]) {
     setIds(next);
     onPending(next.length);
-    if (!storeDraft(taskDraftKey(jobId), next.length ? next : null))
+    if (
+      !storeDraft(
+        taskDraftKey(jobId, libraryId),
+        next.length ? { selected: next, references } : null,
+      )
+    )
       setError(
         t(
           "未能保存改期选择。请在关闭前完成核对。",
@@ -180,7 +192,7 @@ export default function BriefTasks({
   }
   useEffect(() => {
     if (!enabled) {
-      storeDraft(taskDraftKey(jobId), null);
+      storeDraft(taskDraftKey(jobId, libraryId), null);
       onPending(0);
       return;
     }
@@ -203,7 +215,7 @@ export default function BriefTasks({
         const candidates = list.filter(
           (row) => !handled(row.documentId, row.taskId, row.field),
         );
-        const previous = pendingTasks(jobId).filter((v) => {
+        const previous = pendingTasks(jobId, libraryId).filter((v) => {
           const [docId, , taskId, field] = JSON.parse(v);
           return !handled(docId, taskId, field);
         });
@@ -290,10 +302,25 @@ export default function BriefTasks({
                       ids.length + " 项改期待处理",
                       ids.length + " date changes pending",
                     )
-                  : t(
-                      "简报已保存。改期需单独确认。",
-                      "Brief saved. Date changes need separate confirmation.",
-                    )}
+                  : taskReceipts.some((r) => r.status === "uncertain")
+                    ? t(
+                        "请先核对上方的改期记录。",
+                        "Check the date changes above first.",
+                      )
+                    : taskReceipts.some((r) => r.status === "applied")
+                      ? t(
+                          "改期已保存，可在上方撤销。",
+                          "Date changes saved. You can undo them above.",
+                        )
+                      : taskReceipts.length
+                        ? t(
+                            "本次改期已撤回。",
+                            "The date changes have been reverted.",
+                          )
+                        : t(
+                            "简报已保存。改期需单独确认。",
+                            "Brief saved. Date changes need separate confirmation.",
+                          )}
             </small>
           </div>
           {expanded && !loading && (

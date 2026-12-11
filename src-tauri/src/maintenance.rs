@@ -255,8 +255,11 @@ fn warnings() -> Vec<String> {
 }
 fn manifest_warnings(manifest: &Manifest) -> Vec<String> {
     let mut result = warnings();
+    if manifest.stores.iter().any(|s| s.path == "assistant.sqlite3") {
+        result.push("简报准备草稿、未提交的审阅勾选、措辞修改和改期选择只保存在本机界面中，不随便携备份恢复。".into());
+    }
     for (name, label) in [
-        ("assistant.sqlite3", "知识会话历史和草稿"),
+        ("assistant.sqlite3", "知识会话历史和草稿，以及库中已有的办公任务、简报要求、资料节选、写入回执和改期关联"),
         ("companion.sqlite3", "角色进度、偏好和待处理经历"),
         ("wiki.sqlite3", "知识 Wiki 页面、来源和审阅记录"),
     ] {

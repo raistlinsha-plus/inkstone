@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::atomic::Ordering};
 use tauri::State;
 
+pub(crate) mod lifecycle;
 mod model;
 mod ranges;
 #[cfg(test)]
@@ -333,6 +334,11 @@ fn sources(
 }
 
 fn current_sources(data: &Path, j: &Job) -> Result<(), String> {
+    if j.stale_sources {
+        return Err(
+            "相关资料已删除，请重新选材 / A related note was removed. Select sources again.".into(),
+        );
+    }
     let docs = if j.topic.is_some() {
         Vec::new()
     } else {
@@ -420,6 +426,12 @@ fn restored(state: &AppState, id: &str) -> Result<Job, String> {
         j.status = "interrupted".into();
         j.request_id = None;
     }
+    if !library::get(data, &j.target_id)
+        .is_ok_and(|d| d.project_id == j.project_id && d.status == "ready")
+    {
+        j.stale_sources = true;
+        j.paragraphs.clear();
+    }
     if current_sources(data, &j).is_err() {
         j.stale_sources = true;
         j.reports.clear();
@@ -449,11 +461,12 @@ fn summaries(state: &AppState, project_id: &str) -> Result<Vec<Summary>, String>
     let c = store(&state.data_dir)?;
     let mut stmt=c.prepare("SELECT id,project,json_extract(job,'$.targetId'),json_extract(job,'$.targetTitle'),
         substr(json_extract(job,'$.brief'),1,80),json_extract(job,'$.status'),json_extract(job,'$.requestId'),
-        (SELECT CASE WHEN json_type(entry,'$.pending')='object' THEN 'uncertain'
+        (SELECT CASE WHEN NOT json_valid(entry) THEN 'uncertain'
+                     WHEN json_type(entry,'$.pending')='object' THEN 'uncertain'
                      ELSE json_extract(entry,'$.receipt.status') END
-          FROM brief_writes WHERE brief_writes.job=brief_jobs.id AND json_extract(entry,'$.receipt.kind')='note'
+          FROM brief_writes WHERE brief_writes.job=brief_jobs.id AND CASE WHEN json_valid(entry) THEN json_extract(entry,'$.receipt.kind')='note' ELSE 1 END
           ORDER BY rowid DESC LIMIT 1)
-        FROM brief_jobs WHERE project=? ORDER BY rowid DESC").map_err(err)?;
+        FROM brief_jobs WHERE project=? AND json_valid(job) ORDER BY rowid DESC").map_err(err)?;
     let rows = stmt
         .query_map([project_id], |r| {
             let mut status: String = r.get(5)?;
@@ -482,4 +495,15 @@ pub(crate) async fn brief_generate(
     request_id: String,
 ) -> Result<Job, String> {
     model::run(&state, &job_id, &request_id).await
+}
+
+#[cfg(test)]
+pub(crate) fn check_topic_in_brief(
+    data: &Path,
+    project: &str,
+    target: &str,
+    topic: &TopicScope,
+) -> Result<Vec<String>, String> {
+    let scoped = sources(data, project, target, &[], Some(topic))?;
+    Ok(scoped.reports.into_iter().map(|r| r.text).collect())
 }

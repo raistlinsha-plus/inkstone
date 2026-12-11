@@ -366,3 +366,25 @@ fn a_full_line_citation_does_not_authorize_a_skipped_or_disputed_deadline() {
     .unwrap();
     assert!(list(data, &conflict.id).unwrap().is_empty());
 }
+
+#[test]
+fn purging_a_target_retains_only_undo_for_the_other_document() {
+    use crate::brief::lifecycle::tests::purge;
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let j = fixture(data);
+    let (task_id, body) = make_task(data, &j, "独立任务.md");
+    let note = apply(data, &j.id, &j.target_hash, edits(&j, 1)).unwrap();
+    let date = commit(data, &j, &list(data, &j.id).unwrap()[0]).unwrap();
+    purge(data, &j.project_id, &j.target_id);
+    assert!(undo(data, &note.id, true).is_err());
+    let retired = get(data, &j.id).unwrap();
+    assert_eq!(retired.target_title, "已删除的简报");
+    assert!(retired.paragraphs.is_empty() && retired.reports.is_empty());
+    assert_eq!(receipts(data, &j.id).unwrap().len(), 1);
+    crate::assistant::validate_snapshot(&data.join("assistant.sqlite3")).unwrap();
+    undo(data, &date.id, false).unwrap();
+    assert_eq!(read(data, &j, &task_id), body);
+    purge(data, &j.project_id, &task_id);
+    assert!(get(data, &j.id).is_err());
+}

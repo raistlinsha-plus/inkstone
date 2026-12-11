@@ -154,6 +154,7 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
             }
         }
     }
+    crate::brief::lifecycle::validate_snapshot(&c)?;
     if version >= 5 {
         let invalid: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM task_origins o
             JOIN turns t ON t.id=o.turn_id LEFT JOIN candidates a ON a.id=o.candidate_id

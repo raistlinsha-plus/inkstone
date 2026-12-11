@@ -15,7 +15,9 @@ import {
   draftKey,
   freshDraft,
   lineLabel,
-  readDraft,
+  latestDraft,
+  jobReferences,
+  type SavedPreparation,
   selectedParagraphs,
   storeDraft,
   unread,
@@ -29,7 +31,7 @@ type Props = {
   revise?: BriefJob;
   documents: LibraryDocument[];
   busy: boolean;
-  onPlan: (input: BriefInput) => void;
+  onPlan: (input: BriefInput, key: string) => void;
 };
 
 function Paragraphs({
@@ -140,9 +142,13 @@ export default function BriefPreparation({
 }: Props) {
   const { t, language } = useLocale();
   const { projectId } = seed;
-  const key = draftKey(seed);
+  const [origin, setOrigin] = useState(revise?.id);
+  const [originIds, setOriginIds] = useState<string[]>(() =>
+    revise ? jobReferences(revise).ids : [],
+  );
+  const key = draftKey(seed, origin);
   const [previous, setPrevious] = useState(() =>
-    revise ? null : readDraft(key),
+    revise ? null : latestDraft(seed),
   );
   const [draft, setDraft] = useState(() => freshDraft(seed, revise));
   const [usingTopic, setUsingTopic] = useState(!!draft.topic);
@@ -164,7 +170,26 @@ export default function BriefPreparation({
     setDraft((old) => ({ ...old, ...change }));
   }
   useEffect(() => {
-    if (modified) setSaved(storeDraft(key, draft));
+    if (modified)
+      setSaved(
+        storeDraft(key, {
+          ...draft,
+          sourceJobId: origin,
+          references: {
+            projectId,
+            ids: [
+              ...new Set(
+                [
+                  ...originIds,
+                  draft.targetId,
+                  ...draft.documents.map((d) => d.documentId),
+                ].filter(Boolean),
+              ),
+            ],
+          },
+          updatedAt: Date.now(),
+        }),
+      );
   }, [draft, key, modified]);
   useEffect(() => {
     let active = true;
@@ -303,14 +328,25 @@ export default function BriefPreparation({
       ),
     });
   }
-  function restore(row: Preparation) {
+  function restore({
+    sourceJobId,
+    references,
+    updatedAt: _,
+    ...row
+  }: SavedPreparation) {
+    setOriginIds(sourceJobId ? (references?.ids ?? []) : []);
+    setOrigin(sourceJobId);
     setRestored(true);
     setUsingTopic(!!row.topic);
     setSelectedFromEditor(false);
     update(row);
   }
   function discard() {
-    setSaved(storeDraft(key, null));
+    setSaved(
+      storeDraft(previous ? draftKey(seed, previous.sourceJobId) : key, null),
+    );
+    setOrigin(undefined);
+    setOriginIds([]);
     setRestored(false);
     setModified(false);
     setPrevious(null);
@@ -667,7 +703,7 @@ export default function BriefPreparation({
           className="primary"
           disabled={busy || !canPlan}
           onClick={() =>
-            onPlan({ ...draft, projectId, english: language === "en" })
+            onPlan({ ...draft, projectId, english: language === "en" }, key)
           }
         >
           {t("发送前核对", "Preview request")}

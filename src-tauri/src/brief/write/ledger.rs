@@ -235,3 +235,88 @@ pub(super) fn record(
     put(data, &entry).map_err(|_| "文件已保存，回执尚未更新。请重新打开简报记录核对。")?;
     Ok(entry.receipt)
 }
+
+/// Check both sides of the journal relation. Pending intents are legitimate
+/// backup contents, but cannot be considered finalized without a disk check.
+pub(in crate::brief) fn validate_entries(c: &rusqlite::Connection) -> Result<(), String> {
+    use crate::brief::lifecycle::digest;
+    let valid_id = |id: &str| uuid::Uuid::parse_str(id).is_ok();
+    let valid_date = |date: &str| {
+        date.len() == 10
+            && chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+                .is_ok_and(|d| d.to_string() == date && !date.starts_with("0000"))
+    };
+    let mut stmt = c
+        .prepare(
+            "SELECT w.id,w.job,w.target,w.confirmation,w.entry,j.project,
+            json_extract(j.job,'$.targetId'),json_extract(j.job,'$.status')
+            FROM brief_writes w LEFT JOIN brief_jobs j ON j.id=w.job",
+        )
+        .map_err(|e| e.to_string())?;
+    let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
+    let mut notes = std::collections::HashSet::new();
+    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        let text = |n: usize| {
+            row.get::<_, String>(n)
+                .map_err(|_| "简报备份回执缺少对应记录。")
+        };
+        let entry: Entry = serde_json::from_str(&text(4)?).map_err(|_| "简报备份回执无法读取。")?;
+        let r = &entry.receipt;
+        let valid_state = match (r.status.as_str(), &entry.pending) {
+            ("pending", Some(i)) => !i.undo && entry.applied_hash.is_empty(),
+            ("applied", pending) => {
+                digest(&entry.applied_hash) && pending.as_ref().is_none_or(|i| i.undo)
+            }
+            ("undone", None) => digest(&entry.applied_hash),
+            _ => false,
+        };
+        let valid_kind = match r.kind.as_str() {
+            "note" => {
+                r.document_id == entry.target
+                    && notes.insert(r.job_id.clone())
+                    && entry.anchors.len() == r.changes.len()
+                    && entry.anchors.iter().all(|a| a.line > 0)
+                    && r.changes.iter().all(|p| {
+                        p.task_id.is_none()
+                            && p.field.is_none()
+                            && !p.before.is_empty()
+                            && !p.after.is_empty()
+                    })
+            }
+            "tasks" => {
+                entry.anchors.is_empty()
+                    && r.changes.iter().all(|p| {
+                        p.task_id.as_deref().is_some_and(valid_id)
+                            && matches!(p.field.as_deref(), Some("due" | "followOn"))
+                            && valid_date(&p.before)
+                            && valid_date(&p.after)
+                    })
+            }
+            _ => false,
+        };
+        if !valid_id(&r.id)
+            || !valid_id(&r.document_id)
+            || r.id != text(0)?
+            || r.job_id != text(1)?
+            || entry.target != text(2)?
+            || !digest(&entry.key)
+            || entry.key != text(3)?
+            || entry.project != text(5)?
+            || entry.target != text(6)?
+            || text(7)? != "review"
+            || !valid_state
+            || !valid_kind
+            || r.changes.is_empty()
+            || r.changes
+                .iter()
+                .any(|p| p.paragraph_id.is_empty() || p.before == p.after)
+            || entry
+                .pending
+                .as_ref()
+                .is_some_and(|i| !digest(&i.before) || !digest(&i.after) || i.before == i.after)
+        {
+            return Err("简报备份回执与任务、文档或写入状态不符。".into());
+        }
+    }
+    Ok(())
+}

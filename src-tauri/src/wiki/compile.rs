@@ -1576,8 +1576,14 @@ mod tests {
             revision: 1,
         };
         let lookup = || super::super::topic_evidence(data, &space, &scope);
+        let target = library::create_document(data, &space, "待更新简报.md", "住宿规则待确认。").unwrap();
+        let brief = || crate::brief::check_topic_in_brief(data, &space, &target.id, &scope);
+        assert!(brief().is_err(), "unpublished pages are not evidence");
         assert!(lookup().is_err()); // draft is not a publication
         publish_checked(&db, data, &ws, &space, &policy, &change).unwrap();
+        assert_eq!(brief().unwrap(), vec!["住宿上限为 500 元。"]);
+        assert!(crate::brief::check_topic_in_brief(data, &space, &first.id, &scope).is_err(),
+            "self-reference is not independent evidence");
         let (_, refs) = lookup().unwrap();
         assert!(refs.iter().all(|r| r.document_id == first.id));
         assert!(refs
@@ -1600,10 +1606,12 @@ mod tests {
         assert!(super::super::topic_evidence(data, &space, &later).is_err());
         let last = library::get(data, ids.last().unwrap()).unwrap();
         std::fs::write(ws.root.join(&last.path), "已更改").unwrap();
+        assert!(brief().is_err(), "uncited authorized input changed");
         assert!(lookup().is_err()); // even an uncited input invalidates the version
         std::fs::write(ws.root.join(&last.path), "未列为引文的段落。").unwrap();
         policy.document_ids.retain(|id| id != &first.id);
         store::save_policy(&db, &space, &policy).unwrap();
+        assert!(brief().is_err(), "authorization revoked");
         assert!(lookup().is_err());
     }
 

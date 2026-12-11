@@ -467,6 +467,7 @@ fn resume(data: &Path, op: &str) -> Result<PurgeResult, String> {
         crate::calendar::purge_document(data, &d.project_id, &d.id)?;
         crate::companion::purge_source(data, &d.id)?;
         crate::wiki::purge_document(data, &d.project_id, &d.id)?;
+        crate::brief::lifecycle::purge_documents(data, &[(d.project_id.clone(), d.id.clone())])?;
         fault("derived")?;
         let stage = safe(data, &format!("library/purge-staging/{op}"))?;
         if stage.exists() {
@@ -582,16 +583,18 @@ pub fn recover(data: &Path) -> Result<(), String> {
     }
     // Older versions could complete a purge without removing its Wiki derivatives.
     let mut completed = c
-        .prepare("SELECT project,document FROM document_purges WHERE phase='completed'")
+        .prepare("SELECT p.project,p.document FROM document_purges p WHERE p.phase='completed'
+                  AND NOT EXISTS (SELECT 1 FROM documents d WHERE d.id=p.document)")
         .map_err(err)?;
     let rows = completed
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
         .map_err(err)?;
-    for row in rows {
-        let (project, document) = row.map_err(err)?;
-        crate::wiki::purge_document(data, &project, &document)?;
+    let removed = rows.collect::<rusqlite::Result<Vec<_>>>().map_err(err)?;
+    for (project, document) in &removed {
+        crate::wiki::purge_document(data, project, document)?;
     }
-    Ok(())
+    // Older installations could finish a deletion while leaving a brief snapshot.
+    crate::brief::lifecycle::purge_documents(data, &removed)
 }
 #[cfg(not(test))]
 fn fault(_: &str) -> Result<(), String> {

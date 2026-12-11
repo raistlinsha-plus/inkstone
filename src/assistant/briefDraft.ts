@@ -4,6 +4,7 @@ import type {
   BriefJob,
   BriefRange,
 } from "./briefTypes";
+import type { LibraryView } from "../library";
 import type { AssistantSourcePlan } from "./types";
 import { translate as t } from "../i18n";
 
@@ -63,6 +64,7 @@ export function selectedParagraphs(note: BriefDocument, selection: string) {
   return matches.length === 1 ? matches[0] : [];
 }
 export interface BriefSeed {
+  libraryId?: string;
   projectId: string;
   conversationId?: string;
   targetId?: string;
@@ -105,21 +107,72 @@ export function freshDraft(seed: BriefSeed, job?: BriefJob): Preparation {
   };
 }
 // No passages or quotes are copied to web storage. Versions are checked again on the host.
-export function draftKey(seed: BriefSeed) {
+export function storagePrefix(section: string, libraryId = "") {
+  return "inkstone:brief-" + section + ":v2:" + JSON.stringify(libraryId) + ":";
+}
+function draftPrefix(seed: BriefSeed) {
   return (
-    "inkstone:brief-preparation:v1:" +
+    storagePrefix("preparation", seed.libraryId) +
     JSON.stringify([
       seed.projectId,
       seed.conversationId ?? "",
       seed.targetId ?? "",
-    ])
+    ]) +
+    ":"
   );
 }
-export function readDraft(key: string): Preparation | null {
+export function draftKey(seed: BriefSeed, sourceJobId = "") {
+  return draftPrefix(seed) + sourceJobId;
+}
+export type SavedPreparation = Preparation & {
+  sourceJobId?: string;
+  references?: DraftReferences;
+  updatedAt?: number;
+};
+export function latestDraft(seed: BriefSeed) {
+  let latest: SavedPreparation | null = null;
+  try {
+    const prefix = draftPrefix(seed);
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const row = readDraft(key);
+      if (
+        row &&
+        key === draftKey(seed, row.sourceJobId) &&
+        (!latest || (row.updatedAt ?? 0) > (latest.updatedAt ?? 0))
+      )
+        latest = row;
+    }
+  } catch {
+    /* Preserve the ability to start an update when storage is unavailable. */
+  }
+  return latest;
+}
+export function clearDerivedDrafts(jobId: string, libraryId?: string) {
+  try {
+    const prefix = storagePrefix("preparation", libraryId);
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (
+        key?.startsWith(prefix) &&
+        key.endsWith(":" + jobId) &&
+        readDraft(key)?.sourceJobId === jobId
+      )
+        localStorage.removeItem(key);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function readDraft(key: string): SavedPreparation | null {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? "null");
     if (
       value &&
+      (!value.sourceJobId || typeof value.sourceJobId === "string") &&
+      (!value.references || Array.isArray(value.references.ids)) &&
       typeof value.targetId === "string" &&
       typeof value.targetHash === "string" &&
       typeof value.brief === "string" &&
@@ -151,6 +204,86 @@ export function storeDraft(key: string, value: unknown) {
     return false;
   }
 }
-export function reviewKey(id: string) {
-  return "inkstone:brief-review:v1:" + id;
+export function reviewKey(id: string, libraryId?: string) {
+  return storagePrefix("review", libraryId) + id;
+}
+
+export type DraftReferences = { projectId: string; ids: string[] };
+export function jobReferences(job: BriefJob): DraftReferences {
+  return {
+    projectId: job.projectId,
+    ids: [job.targetId, ...(job.reports ?? []).map((r) => r.documentId)],
+  };
+}
+export function hasBriefDrafts(libraryId?: string) {
+  if (!libraryId) return false;
+  try {
+    const prefixes = ["preparation", "review", "tasks"].map((section) =>
+      storagePrefix(section, libraryId),
+    );
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (prefixes.some((prefix) => key?.startsWith(prefix))) return true;
+    }
+  } catch {
+    /* No cleanup if storage is inaccessible. */
+  }
+  return false;
+}
+
+// An absent row is not proof of deletion. Only the host's completed-purge
+// ledger can retire a draft, and the active catalogue must agree with it.
+export function prunePurgedDrafts(
+  seed: BriefSeed,
+  library: LibraryView,
+  fresh: LibraryView,
+  purged: string[],
+) {
+  const { libraryId, projectId } = seed;
+  if (
+    !libraryId ||
+    !purged.length ||
+    !purged.every((id) => typeof id === "string" && id.length > 0)
+  )
+    return;
+  const snapshot = (view: LibraryView) => {
+    if (
+      !view.projects.some((p) => p.id === projectId && !p.archived) ||
+      !Array.isArray(view.documents)
+    )
+      return null;
+    const rows = view.documents.filter((d) => d.projectId === projectId);
+    return JSON.stringify(rows.map((d) => d.id + "@" + d.status).sort());
+  };
+  const before = snapshot(library);
+  if (!before || before !== snapshot(fresh)) return;
+  const present = new Set(fresh.documents.map((d) => d.id));
+  const retired = new Set(purged.filter((id) => !present.has(id)));
+  if (!retired.size) return;
+  const prefixes = ["preparation", "review", "tasks"].map((section) =>
+    storagePrefix(section, libraryId),
+  );
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (!key || !prefixes.some((prefix) => key.startsWith(prefix))) continue;
+    try {
+      const value = JSON.parse(localStorage.getItem(key) ?? "null");
+      const refs: DraftReferences | undefined = value?.references;
+      if (refs?.projectId !== projectId || !Array.isArray(refs.ids)) continue;
+      if (refs.ids.some((id) => retired.has(id))) localStorage.removeItem(key);
+      else if (
+        key.startsWith(storagePrefix("tasks", libraryId)) &&
+        Array.isArray(value.selected)
+      ) {
+        // Deleting one task note must not discard unsubmitted changes to another.
+        const selected = value.selected.filter(
+          (token: string) => !retired.has(JSON.parse(token)[0]),
+        );
+        if (selected.length !== value.selected.length)
+          storeDraft(key, selected.length ? { ...value, selected } : null);
+      }
+    } catch {
+      /* Leave malformed or unreadable drafts alone. */
+    }
+  }
 }

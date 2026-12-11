@@ -84,7 +84,12 @@ const library = {
 const calls = (name: string) =>
   vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === name);
 function host() {
-  const state = { rows: [candidate, duplicate], receipts: [note], fail: false };
+  const state = {
+    rows: [candidate, duplicate],
+    receipts: [note],
+    fail: false,
+    removed: false,
+  };
   vi.mocked(invoke).mockImplementation(async (cmd, args) => {
     const a = args as Record<string, string>;
     switch (cmd) {
@@ -93,7 +98,16 @@ function host() {
       case "brief_jobs":
         return [job];
       case "brief_job":
-        return job;
+        return state.removed
+          ? {
+              ...job,
+              staleSources: true,
+              targetTitle: "已删除的简报",
+              suggestions: [],
+            }
+          : job;
+      case "brief_receipts":
+        return state.receipts;
       case "brief_review":
         return {
           receipts: state.receipts,
@@ -145,7 +159,7 @@ function host() {
   });
   return state;
 }
-async function mount() {
+async function mount(expected = "撤销这次正文修改") {
   const props = {
     projectId: "project",
     initialBrief: "例行更新",
@@ -160,7 +174,7 @@ async function mount() {
   fireEvent.change(await screen.findByLabelText("本机更新记录"), {
     target: { value: "job" },
   });
-  await screen.findByText("撤销这次正文修改");
+  await screen.findByText(expected);
   return { ...view, ...props };
 }
 it("confirms one document separately, keeps the slot and identity, and opens the accepted date", async () => {
@@ -176,6 +190,7 @@ it("confirms one document separately, keeps the slot and identity, and opens the
   fireEvent.click(button);
   fireEvent.click(button);
   await screen.findByText(/已更新 1 项截止日/);
+  await screen.findByText("改期已保存，可在上方撤销。");
   expect(calls("brief_reschedule")).toHaveLength(1);
   expect(calls("brief_reschedule")[0][1]).toEqual({
     jobId: "job",
@@ -223,6 +238,7 @@ it("restores only failed date changes on restart and offers an independent undo"
   fireEvent.click(screen.getByText("撤销改期"));
   fireEvent.click(screen.getByText("确认撤销"));
   await screen.findByText(/已撤销改期/);
+  await screen.findByText("本次改期已撤回。");
   expect(calls("brief_undo")[0][1]).toEqual({
     receiptId: "task-b",
     keepTaskDates: false,
@@ -270,4 +286,39 @@ it("has an explicit empty state when no date is supported", async () => {
   fireEvent.click(screen.getByText("核对关联任务"));
   await screen.findByText(/没有可直接改期的任务/);
   expect(screen.queryByRole("checkbox")).toBeNull();
+});
+it("preserves independent task undo after the source note was permanently removed", async () => {
+  const state = host();
+  state.removed = true;
+  state.receipts = [
+    {
+      id: "remaining-task",
+      jobId: "job",
+      kind: "tasks",
+      status: "applied",
+      documentId: "tasks",
+      documentTitle: "清单",
+      changes: [
+        {
+          paragraphId: "p1",
+          taskId: "task-a",
+          field: "due",
+          title: "完成验收",
+          before: candidate.before,
+          after: candidate.value,
+        },
+      ],
+    },
+  ];
+  await mount("撤销改期");
+  expect(screen.queryByText("撤销这次正文修改")).toBeNull();
+  expect(screen.queryByText("核对关联任务")).toBeNull();
+  fireEvent.click(screen.getByText("撤销改期"));
+  fireEvent.click(screen.getByText("确认撤销"));
+  await screen.findByText(/已撤销改期/);
+  expect(calls("brief_undo")[0][1]).toEqual({
+    receiptId: "remaining-task",
+    keepTaskDates: false,
+  });
+  expect(calls("brief_tasks")).toHaveLength(0);
 });

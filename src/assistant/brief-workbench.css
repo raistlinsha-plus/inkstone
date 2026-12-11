@@ -514,3 +514,10 @@
 .brief-task-receipt strong > svg {
   color: var(--ui-accent);
 }
+
+.brief-unsent {
+  margin-inline-end: 8px;
+  background: var(--ui-surface);
+  border-radius: 4px;
+  padding: 2px 5px;
+}

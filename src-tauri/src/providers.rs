@@ -316,14 +316,19 @@ pub(crate) fn status_message(code: reqwest::StatusCode) -> String {
 // ambiguous delivery, response failures, certificate errors or timeouts.
 fn transient_handshake(error: &reqwest::Error) -> bool {
     use std::{error::Error, io};
-    if !error.is_connect() || error.is_timeout()
-        || !error.url().is_some_and(|url| url.scheme() == "https") {
+    if !error.is_connect()
+        || error.is_timeout()
+        || !error.url().is_some_and(|url| url.scheme() == "https")
+    {
         return false;
     }
     let mut cause = error.source();
     while let Some(detail) = cause {
         if let Some(io) = detail.downcast_ref::<io::Error>() {
-            if matches!(io.kind(), io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset) {
+            if matches!(
+                io.kind(),
+                io::ErrorKind::UnexpectedEof | io::ErrorKind::ConnectionReset
+            ) {
                 return true;
             }
             // The HTTP connector wraps rustls errors in io::ErrorKind::Other.
@@ -394,6 +399,9 @@ pub(crate) async fn request(
         let trace = crate::eval_trace::begin(endpoint)?;
         let receipt = request_receipt::begin(kind, chars);
         let started = std::time::Instant::now();
+        // Short, bounded backoff for interrupted setup only. Never retry a
+        // delivered POST here. Stop promptly when the user cancels.
+        const BACKOFF_MS: [u64; 5] = [150, 300, 550, 800, 1100];
         let mut reconnects = 0;
         let mut response = loop {
             let mut req = client.post(&url).json(&body);
@@ -406,12 +414,16 @@ pub(crate) async fn request(
             };
             match result {
                 Ok(response) => break response,
-                Err(e) if reconnects < 3 && started.elapsed().as_secs() < 5 && transient_handshake(&e) => {
-                    let pause = std::time::Duration::from_millis(180 << reconnects);
+                Err(e)
+                    if reconnects < BACKOFF_MS.len()
+                        && started.elapsed().as_secs() < 9
+                        && transient_handshake(&e) =>
+                {
+                    let pause = std::time::Duration::from_millis(BACKOFF_MS[reconnects]);
                     reconnects += 1;
                     #[cfg(test)]
                     if let Some(trace) = &trace {
-                        trace.reconnected(reconnects);
+                        trace.reconnected(reconnects as u32);
                     }
                     tokio::select! {
                         _ = tokio::time::sleep(pause) => (),
@@ -859,8 +871,8 @@ mod tests {
     use super::*;
     #[tokio::test]
     async fn only_failed_handshakes_reconnect_and_never_repeat_a_post() {
-        use std::{net::TcpListener, io::Read, time::Duration};
-        for (scheme, expected) in [("https", 4), ("http", 1)] {
+        use std::{io::Read, net::TcpListener, time::Duration};
+        for (scheme, expected) in [("https", 6), ("http", 1)] {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let provider = Provider {
                 enabled: true,
@@ -876,7 +888,9 @@ mod tests {
                 while !stop.load(Ordering::SeqCst) {
                     if let Ok((mut stream, _)) = listener.accept() {
                         stream.set_nonblocking(false).unwrap();
-                        stream.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+                        stream
+                            .set_read_timeout(Some(Duration::from_secs(4)))
+                            .unwrap();
                         let mut data = [0; 8192];
                         let n = stream.read(&mut data).unwrap();
                         assert!(n > 0);
@@ -888,14 +902,38 @@ mod tests {
                 }
                 count
             });
-            let client = reqwest::Client::builder().no_proxy().timeout(Duration::from_secs(3)).build().unwrap();
+            let client = reqwest::Client::builder()
+                .no_proxy()
+                .timeout(Duration::from_secs(3))
+                .build()
+                .unwrap();
             let trace = crate::eval_trace::Trace::new(1, 10);
-            let result = crate::eval_trace::TRACE.scope(trace.clone(), request(&client, &provider,
-                None, "chat/completions", json!({}), &AtomicBool::new(false), 1)).await;
+            let result = crate::eval_trace::TRACE
+                .scope(
+                    trace.clone(),
+                    request(
+                        &client,
+                        &provider,
+                        None,
+                        "chat/completions",
+                        json!({}),
+                        &AtomicBool::new(false),
+                        1,
+                    ),
+                )
+                .await;
             done.store(true, Ordering::SeqCst);
             assert!(result.is_err());
-            assert_eq!(server.join().unwrap(), expected, "{scheme}");
-            assert_eq!(trace.snapshot()["httpAttempts"], 1);
+            let connections = server.join().unwrap();
+            if scheme == "https" && cfg!(feature = "desktop-e2e") {
+                // The isolated desktop profile allows HTTP loopback fixtures only.
+                assert!(result.unwrap_err().contains("loopback"));
+                assert_eq!(connections, 0);
+                assert_eq!(trace.snapshot()["httpAttempts"], 0);
+            } else {
+                assert_eq!(connections, expected, "{scheme}");
+                assert_eq!(trace.snapshot()["httpAttempts"], 1);
+            }
         }
     }
     #[test]

@@ -16,7 +16,7 @@ fn manuscript() -> String {
     format!("# 栖湾\r\n\r\n{OLD}\r\n\r\n{OLD_B}\r\n\r\n**对外口径** [详情](doc.md)\r\n\r\n![图](./a.png)\r\n\r\n| A | B |\r\n|---|---|\r\n| 一 | 二 |\r\n\r\n- [ ] 任务\r\n\r\n## 对照\r\n\r\n{OLD}")
 }
 
-pub(super) fn save_job(data: &Path, j: &Job) {
+pub(in crate::brief) fn save_job(data: &Path, j: &Job) {
     store(data)
         .unwrap()
         .execute(
@@ -26,7 +26,7 @@ pub(super) fn save_job(data: &Path, j: &Job) {
         .unwrap();
 }
 
-pub(super) fn fixture(data: &Path) -> Job {
+pub(in crate::brief) fn fixture(data: &Path) -> Job {
     let space = library::create_project(
         data,
         &format!("简报试验{}", &uuid::Uuid::new_v4().to_string()[..8]),
@@ -93,7 +93,7 @@ pub(super) fn fixture(data: &Path) -> Job {
     j
 }
 
-pub(super) fn edits(j: &Job, n: usize) -> Vec<Edit> {
+pub(in crate::brief) fn edits(j: &Job, n: usize) -> Vec<Edit> {
     j.suggestions
         .iter()
         .take(n)

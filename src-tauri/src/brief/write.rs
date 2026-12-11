@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, ops::Range, path::Path};
 
 mod ledger;
+pub(super) use ledger::validate_entries;
 pub(crate) mod tasks;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 #[derive(Clone, Serialize, Deserialize, Debug, Default)]
 #[serde(rename_all = "camelCase")]

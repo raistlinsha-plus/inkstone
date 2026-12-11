@@ -66,10 +66,12 @@ fn verify(j: &Job, c: Citation) -> Option<Evidence> {
     })
 }
 
+const SEPARATORS: [char; 9] = ['，', '。', '；', '！', '？', '\n', ';', '!', '?'];
+
 // Keep the whole subject, value and polarity together. Comparing only a bag of
 // dates would incorrectly allow the acceptance date to become a launch date.
 pub(super) fn clauses(text: &str) -> Vec<String> {
-    text.split(['，', '。', '；', '！', '？', '\n', ';', '!', '?'])
+    text.split(SEPARATORS)
         .map(|part| {
             let mut s = part
                 .trim()
@@ -186,6 +188,87 @@ pub(super) fn validate_edit(s: &Suggestion, replacement: &str) -> Result<(), Str
     Ok(())
 }
 
+// If a model shortened an explicit date change to its current value, put
+// the exact quoted wording back. This is directional: a date alone cannot
+// establish that there was a change.
+fn shortened_date(part: &str, source: &str) -> bool {
+    let Some((label, date)) = source.split_once("改为") else {
+        return false;
+    };
+    let label = label.strip_suffix("同步").unwrap_or(label);
+    if !["期限", "日期", "时间", "截止日", "跟进日", "到期日"]
+        .iter()
+        .any(|word| label.ends_with(word))
+    {
+        return false;
+    }
+    let Some(current) = part.strip_prefix(label).and_then(|s| s.strip_prefix('为')) else {
+        return false;
+    };
+    let compact = |v: &str| v.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+    let date = compact(date);
+    date.chars().any(|c| c.is_ascii_digit())
+        && date
+            .chars()
+            .all(|c| c.is_ascii_digit() || "年月日号-/:".contains(c))
+        && compact(current) == date
+}
+
+// Repeated subjects often disappear in the second sentence. Materialize
+// the full cited clause only when the same named entity heads the target,
+// a verbatim preceding proposal and its evidence. Do not match by keyword.
+fn restore_omissions(original: &str, proposed: &str, evidence: &[Evidence]) -> String {
+    let quoted = evidence
+        .iter()
+        .flat_map(|e| e.quote.split(SEPARATORS))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect::<std::collections::HashSet<_>>();
+    let first = proposed.split(SEPARATORS).next().unwrap_or("").trim();
+    let mut restored = String::new();
+    for segment in proposed.split_inclusive(SEPARATORS) {
+        let part = segment.trim_end_matches(SEPARATORS).trim();
+        if part.is_empty()
+            || quoted.contains(part)
+            || original.split(SEPARATORS).any(|s| s.trim() == part)
+        {
+            restored.push_str(segment);
+            continue;
+        }
+        let mut candidates = quoted.iter().copied().filter(|source| {
+            if shortened_date(part, source) {
+                return true;
+            }
+            let Some(prefix) = source.strip_suffix(part) else {
+                return false;
+            };
+            part != first
+                && quoted.contains(first)
+                && original.starts_with(prefix)
+                && first.starts_with(prefix)
+                && (3..=60).contains(&prefix.chars().count())
+                && [
+                    "项目", "试点", "团队", "部门", "公司", "中心", "小组", "产品",
+                ]
+                .iter()
+                .any(|s| prefix.ends_with(s))
+                && original.split(SEPARATORS).any(|old| {
+                    old.trim()
+                        .chars()
+                        .zip(part.chars())
+                        .take_while(|(a, b)| a == b)
+                        .count()
+                        >= 4
+                })
+        });
+        match (candidates.next(), candidates.next()) {
+            (Some(full), None) => restored.push_str(&segment.replacen(part, full, 1)),
+            _ => restored.push_str(segment),
+        }
+    }
+    restored
+}
+
 fn check(j: &Job, p: Proposal) -> Option<Suggestion> {
     let original = j.paragraphs.iter().find(|t| t.id == p.paragraph_id)?;
     let replacement = p.replacement.trim();
@@ -203,7 +286,11 @@ fn check(j: &Job, p: Proposal) -> Option<Suggestion> {
         .iter()
         .flat_map(|e| clauses(&e.quote))
         .collect::<Vec<_>>();
-    let proposed = clauses(replacement);
+    let replacement = restore_omissions(&original.text, replacement, &evidence);
+    if !plain(&replacement) {
+        return None;
+    }
+    let proposed = clauses(&replacement);
     // Unchanged clauses can survive from the target. New clauses require
     // independent support, including any qualifiers and the entire subject.
     if proposed.is_empty()
@@ -218,7 +305,7 @@ fn check(j: &Job, p: Proposal) -> Option<Suggestion> {
     }
     Some(Suggestion {
         paragraph_id: p.paragraph_id,
-        replacement: replacement.into(),
+        replacement,
         evidence,
     })
 }
@@ -318,7 +405,8 @@ fn transition(data: &Path, before: &Job, after: &Job) -> Result<(), String> {
     let n = store(data)?
         .execute(
             "UPDATE brief_jobs SET job=?1 WHERE id=?2
-                AND json_extract(job,'$.status')=?3 AND json_extract(job,'$.requestId') IS ?4",
+                AND json_extract(job,'$.status')=?3 AND json_extract(job,'$.requestId') IS ?4
+                AND coalesce(json_extract(job,'$.staleSources'),0)=0",
             params![
                 serde_json::to_string(after).map_err(err)?,
                 before.id,
@@ -338,7 +426,7 @@ pub(super) async fn run(state: &AppState, id: &str, request: &str) -> Result<Job
     let _busy = crate::begin_chat(state, request)?;
     let data = &state.data_dir;
     let original = get(data, id)?;
-    if original.status == "review" {
+    if original.status == "review" || original.stale_sources {
         return restored(state, id);
     }
     let mut running = original.clone();

@@ -554,6 +554,7 @@ struct Bootstrap {
     settings: SettingsView,
     last_workspace: Option<String>,
     data_dir: String,
+    library_id: String,
 }
 #[tauri::command]
 async fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap, String> {
@@ -567,6 +568,7 @@ async fn bootstrap(state: State<'_, AppState>) -> Result<Bootstrap, String> {
             .map_err(|_| "内部状态不可用")?
             .clone(),
         data_dir: state.data_dir.display().to_string(),
+        library_id: files::hash(state.data_dir.as_os_str().as_encoded_bytes()),
     })
 }
 #[tauri::command]
@@ -3055,6 +3057,7 @@ pub fn run() {
             assistant::office::office_jobs,
             assistant::office::office_plan,
             brief::brief_document,
+            brief::lifecycle::brief_purged_documents,
             brief::brief_plan,
             brief::brief_generate,
             brief::brief_job,

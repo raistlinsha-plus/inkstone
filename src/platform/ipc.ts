@@ -35,7 +35,7 @@ export interface Commands {
   office_link_result: Command<{ jobId: string; kind: "tasks" | "cover"; documentId: string }, unknown>;
   bootstrap: Command<
     undefined,
-    { settings: Settings; lastWorkspace: string | null; dataDir?: string }
+    { settings: Settings; lastWorkspace: string | null; dataDir?: string; libraryId?: string }
   >;
   index_stats: Command<undefined, Stats>;
   workspace_index_status: Command<undefined, IndexStatusSnapshot>;

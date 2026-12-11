@@ -10,7 +10,14 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import BriefWorkbench from "./BriefWorkbench";
-import { selectedParagraphs } from "./briefDraft";
+import {
+  draftKey,
+  latestDraft,
+  prunePurgedDrafts,
+  storeDraft,
+  reviewKey,
+  selectedParagraphs,
+} from "./briefDraft";
 import type { BriefDocument, BriefJob, BriefRange } from "./briefTypes";
 import type { BriefReview, WriteReceipt } from "./briefWriteTypes";
 
@@ -120,6 +127,8 @@ const calls = (name: string) => mock.mock.calls.filter(([cmd]) => cmd === name);
 function host(existing?: BriefJob) {
   const store = {
     job: existing,
+    reader: source,
+    purged: [] as string[],
     check: {
       targetHash: note.hash,
       conflicts: [],
@@ -133,10 +142,14 @@ function host(existing?: BriefJob) {
     switch (cmd) {
       case "brief_jobs":
         return store.job ? [store.job] : [];
+      case "brief_purged_documents":
+        return store.purged;
+      case "library_list":
+        return library;
       case "library_layout":
         return { locations: { target: "试点", src: "本周", copy: "上周" } };
       case "brief_document":
-        return a.documentId === "target" ? note : source;
+        return a.documentId === "target" ? note : store.reader;
       case "wiki_topics":
         return [{ id: "topic", title: "计划", revision: 2, stale: false }];
       case "brief_plan":
@@ -171,9 +184,10 @@ function host(existing?: BriefJob) {
   });
   return store;
 }
-function mount() {
+function mount(libraryId?: string) {
   const props = {
     library,
+    libraryId,
     projectId: "p",
     targetId: "target",
     selection: "验收暂定",
@@ -382,4 +396,166 @@ it("redacts revoked evidence on return and prevents writes", async () => {
   await screen.findByText(/原依据已隐藏/);
   expect(screen.queryByText(report.text)).toBeNull();
   expect(calls("brief_apply")).toHaveLength(0);
+});
+it("verifies source identity and displays lines outside the excerpt only as unsent local context; Escape restores the exact quote", async () => {
+  const state = host(reviewed);
+  state.reader = {
+    ...source,
+    excerpts: [
+      row("earlier", "有一条限定语。", 300),
+      report,
+      row("next", "下周再复核。", 302),
+    ],
+  };
+  const ui = mount();
+  await resume();
+  const changes = await screen.findAllByRole("checkbox", { name: /项目进展/ });
+  fireEvent.click(changes[0]);
+  fireEvent.click(screen.getAllByText(/依据 ·/)[0]);
+  const trigger = screen.getAllByText(report.text)[0].closest("button")!;
+  fireEvent.click(trigger);
+  const modal = within(screen.getByRole("dialog", { name: "原句与上下文" }));
+  expect((await modal.findByText(report.text)).tagName).toBe("MARK");
+  expect(modal.getAllByText("未发送")).toHaveLength(2);
+  expect(modal.getByText("301")).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.activeElement).toBe(trigger);
+  expect((changes[0] as HTMLInputElement).checked).toBe(true);
+  expect(ui.onClose).not.toHaveBeenCalled();
+  expect(calls("brief_generate")).toHaveLength(0);
+});
+it("clears a stale quote and disables the review when the source hash changed after opening", async () => {
+  const state = host(reviewed);
+  mount();
+  await resume();
+  await screen.findByText("责任人待核对");
+  state.reader = { ...source, hash: "changed" };
+  fireEvent.click(screen.getAllByText(/依据 ·/)[0]);
+  fireEvent.click(screen.getAllByText(report.text)[0]);
+  await screen.findByText(/原依据已隐藏/);
+  expect(screen.queryByText(report.text)).toBeNull();
+  expect(screen.queryByText(/应用所选/)).toBeNull();
+  expect(calls("brief_generate")).toHaveLength(0);
+});
+it("confines a pinned topic to its verified published quotes, without resolving the full document", async () => {
+  host({
+    ...reviewed,
+    topic: { pageId: "t", revision: 2 },
+    topicTitle: "评审",
+  });
+  mount();
+  await resume();
+  await screen.findByText("责任人待核对");
+  const count = calls("brief_document").length;
+  fireEvent.click(screen.getAllByText(/依据 ·/)[0]);
+  fireEvent.click(screen.getAllByText(report.text)[0]);
+  const modal = within(screen.getByRole("dialog", { name: "原句与上下文" }));
+  await modal.findByText(/评审 · v2/);
+  expect(calls("brief_document")).toHaveLength(count);
+});
+it("clears only the deleted job's derived preparations, including other entries, retaining independent and other-library drafts", async () => {
+  host(reviewed);
+  const independent = mount("A");
+  fireEvent.change(await screen.findByLabelText("本次要求"), {
+    target: { value: "独立准备" },
+  });
+  await resume();
+  fireEvent.click(await screen.findByText("重新选材"));
+  fireEvent.change(await screen.findByLabelText("本次要求"), {
+    target: { value: "私有要求" },
+  });
+  const derivedKey = draftKey(independent, reviewed.id);
+  expect(localStorage.getItem(derivedKey)).toContain("私有要求");
+  const otherEntry = draftKey(
+    { ...independent, conversationId: "sibling" },
+    reviewed.id,
+  );
+  localStorage.setItem(otherEntry, localStorage.getItem(derivedKey)!);
+  const otherLibrary = draftKey(
+    { ...independent, libraryId: "B" },
+    reviewed.id,
+  );
+  localStorage.setItem(otherLibrary, localStorage.getItem(derivedKey)!);
+  localStorage.setItem(reviewKey(reviewed.id, "B"), "other review");
+  independent.unmount();
+  const reopened = mount("A");
+  await resume();
+  fireEvent.click(await screen.findByRole("button", { name: "清除记录" }));
+  fireEvent.click(screen.getByText("确认清除"));
+  await waitFor(() => expect(localStorage.getItem(derivedKey)).toBeNull());
+  expect(localStorage.getItem(otherEntry)).toBeNull();
+  expect(localStorage.getItem(otherLibrary)).toContain("私有要求");
+  expect(localStorage.getItem(reviewKey(reviewed.id, "B"))).toBe(
+    "other review",
+  );
+  expect(latestDraft(reopened)?.brief).toBe("独立准备");
+});
+it("cleans local preparations and review edits only for a completed deletion confirmed in this space and library", async () => {
+  const state = host();
+  const seed = {
+    libraryId: "A",
+    projectId: "p",
+    targetId: "target",
+    initialBrief: "",
+  };
+  const draft = {
+    targetId: "target",
+    targetHash: "hash",
+    paragraphIds: ["p1"],
+    documents: [],
+    brief: "secret",
+    references: { projectId: "p", ids: ["gone"] },
+  };
+  const main = draftKey(seed),
+    other = reviewKey("other", "A"),
+    unknown = reviewKey("skipped-by-history", "A"),
+    elsewhere = reviewKey("gone", "B");
+  for (const key of [main, reviewKey("gone", "A"), elsewhere])
+    storeDraft(key, draft);
+  storeDraft(other, {
+    ...draft,
+    references: { projectId: "q", ids: ["gone"] },
+  });
+  storeDraft(unknown, {
+    ...draft,
+    references: { projectId: "p", ids: ["missing"] },
+  });
+  state.purged = ["gone"];
+  mount("A");
+  await screen.findByLabelText("本次要求");
+  expect(localStorage.getItem(main)).toBeNull();
+  expect(localStorage.getItem(reviewKey("gone", "A"))).toBeNull();
+  for (const key of [other, elsewhere, unknown])
+    expect(localStorage.getItem(key)).toBeTruthy();
+  expect(calls("brief_generate")).toHaveLength(0);
+});
+it("retains drafts on an incomplete catalogue, an unreadable purge list, or a note still in the trash", async () => {
+  const seed = {
+    libraryId: "A",
+    projectId: "p",
+    targetId: "target",
+    initialBrief: "",
+  };
+  const key = reviewKey("job", "A");
+  storeDraft(key, { references: { projectId: "p", ids: ["gone"] } });
+  prunePurgedDrafts(seed, library, { ...library, documents: [] }, ["gone"]);
+  expect(localStorage.getItem(key)).toBeTruthy();
+  const trash = {
+    ...library,
+    documents: [
+      ...library.documents,
+      { ...doc("gone", "gone"), status: "trashed" as const },
+    ],
+  };
+  prunePurgedDrafts(seed, trash, trash, ["gone"]);
+  expect(localStorage.getItem(key)).toBeTruthy();
+  const state = host();
+  Object.defineProperty(state, "purged", {
+    get() {
+      throw Error("unavailable");
+    },
+  });
+  mount("A");
+  await screen.findByLabelText("本次要求");
+  expect(localStorage.getItem(key)).toBeTruthy();
 });
