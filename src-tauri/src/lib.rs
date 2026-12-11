@@ -3065,6 +3065,8 @@ pub fn run() {
             brief::brief_generate,
             brief::brief_job,
             brief::brief_jobs,
+            brief::write::impact::brief_impacts,
+            brief::write::impact::brief_keep_impact,
             brief::write::brief_review,
             brief::write::brief_apply,
             brief::write::brief_receipts,

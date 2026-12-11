@@ -71,6 +71,13 @@ export interface BriefSeed {
   selection?: string;
   initialBrief: string;
   initialSources?: AssistantSourcePlan;
+  // Fresh review prepares only the confirmed versions. The host revalidates
+  // these exact paragraph/excerpt identities again before any model request.
+  impact?: {
+    targetHash: string;
+    paragraphId?: string;
+    documents: BriefInput["documents"];
+  };
 }
 export type Preparation = Omit<BriefInput, "english" | "projectId">;
 export function freshDraft(seed: BriefSeed, job?: BriefJob): Preparation {
@@ -79,6 +86,7 @@ export function freshDraft(seed: BriefSeed, job?: BriefJob): Preparation {
       ? seed.initialSources
       : undefined;
   const targetId = job?.targetId ?? seed.targetId ?? "";
+  const impact = !job && sources && seed.targetId ? seed.impact : undefined;
   const topic = job ? job.topic : sources?.topic;
   const documents = topic
     ? []
@@ -90,11 +98,20 @@ export function freshDraft(seed: BriefSeed, job?: BriefJob): Preparation {
         }))
       : (sources?.documentIds ?? [])
           .filter((id) => id !== targetId)
-          .map((documentId) => ({ documentId, hash: "", excerptId: "" }));
+          .map(
+            (documentId) =>
+              impact?.documents.find((d) => d.documentId === documentId) ?? {
+                documentId,
+                hash: "",
+                excerptId: "",
+              },
+          );
   return {
     targetId,
-    targetHash: job?.targetHash ?? "",
-    paragraphIds: job?.paragraphs.map((p) => p.id) ?? [],
+    targetHash: job?.targetHash ?? impact?.targetHash ?? "",
+    paragraphIds:
+      job?.paragraphs.map((p) => p.id) ??
+      (impact?.paragraphId ? [impact.paragraphId] : []),
     documents,
     topic: topic ?? null,
     brief:

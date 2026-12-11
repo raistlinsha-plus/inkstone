@@ -1,0 +1,101 @@
+.impact-strip {
+  display: flex;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  padding: 6px 15px;
+  font: 13px/1.45 var(--font-sans);
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  border-bottom: 1px solid var(--ui-line);
+}
+.impact-strip.is-later {
+  padding-block: 3px;
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+}
+.impact-strip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ui-accent);
+  border-radius: var(--field-radius);
+  font: inherit;
+  font-weight: 600;
+}
+.impact-strip button + button {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--ui-text);
+}
+.impact-strip button:hover {
+  background: var(--ui-hover);
+  border-color: var(--ui-line);
+}
+.impact-strip button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.modal.impact-review {
+  width: min(820px, calc(100vw - 32px));
+}
+.impact-item {
+  border-top: 1px solid var(--ui-line);
+  padding-block-start: 14px;
+}
+.impact-review .impact-intro,
+.impact-topic {
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.impact-item h3 {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.impact-review .impact-topic {
+  margin-top: 4px;
+}
+.impact-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 12px;
+}
+.impact-columns > div {
+  background: var(--ui-surface);
+  padding: 12px 14px;
+  border-radius: 8px;
+}
+.impact-columns > div + div {
+  background: var(--ui-selected);
+}
+.impact-columns b {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 6px;
+  color: var(--ui-accent);
+}
+.impact-source + .impact-source {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-line);
+}
+.impact-source small {
+  display: block;
+}
+.impact-source pre {
+  margin-block: 5px;
+}
+@media (max-width: 720px) {
+  .impact-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .impact-item .brief-actions button {
+    flex: 1 1 auto;
+  }
+}

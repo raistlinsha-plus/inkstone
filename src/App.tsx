@@ -15,6 +15,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { appVersion } from "./version";
 import { ConfirmChatImage } from "./assistant/ChatImagePicker";
 import type { VisionConsent } from "./assistant/types";
+import BriefImpact from "./assistant/BriefImpact";
 import BriefWorkbench from "./assistant/BriefWorkbench";
 import type { BriefSeed } from "./assistant/briefDraft";
 import type { WriteReceipt } from "./assistant/briefWriteTypes";
@@ -4320,6 +4321,27 @@ export default function App() {
                   )}
                 </div>
               </div>
+              {workspace?.managedProjectId && isTaskNote(document.path) && (
+                <BriefImpact
+                  projectId={workspace.managedProjectId}
+                  note={libraryView.documents.find(d => d.projectId === workspace.managedProjectId && d.path === document.path && d.status === "ready")}
+                  library={libraryView}
+                  hash={document.hash}
+                  dirty={dirty || saving || !!document.conflict}
+                  suspended={!!briefSeed || wikiOpen}
+                  onOpen={doc => void openLibraryDocument(doc)}
+                  onSource={source => void openAnswerSource(source)}
+                  onPrepare={seed => void startBrief(seed)}
+                  onTopic={pageId => {
+                    if (navigationBlocked()) return;
+                    const projectId = workspace.managedProjectId;
+                    if (!projectId) return;
+                    setTopicSession({key: Date.now(), projectId, pageId});
+                    setWikiOpen(true);
+                    setPanelOpen(false);
+                  }}
+                />
+              )}
               {document.conflict && (
                 <div className="conflict-banner">
                   <span>

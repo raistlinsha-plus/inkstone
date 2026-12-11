@@ -352,7 +352,7 @@ export default function WikiPanel({
     openedInitialPage.current = initialPageId;
     setTab("pages");
     const initialPage = status.pages.find(item => item.id === initialPageId);
-    if (initialPage && !initialPage.stale) void inspect(initialPageId);
+    if (initialPage) void inspect(initialPageId);
     else setError(translate("专题已更新或移除，请在列表重新核对。","The topic changed or was removed. Review the topics list."));
   }, [status, initialPageId]);
 

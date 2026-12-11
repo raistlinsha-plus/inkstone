@@ -41,6 +41,41 @@ pub(crate) fn wiki_topics(
         .collect())
 }
 
+/// Compare a previously adopted topic against today's publication. A stale
+/// publication can lead to review, never to the evidence path. A retired or
+/// de-authorized publication cannot even expose its old name or citations.
+pub(crate) fn impact_publication(
+    data: &Path,
+    space: &str,
+    pinned: &TopicScope,
+) -> Option<(String, i64, bool, Vec<Original>)> {
+    let ws = topic_workspace(data, space).ok()?;
+    let db = store::read(data).ok()?;
+    let policy = store::policy(&db, space).ok()?;
+    let latest = store::current_revision(&db, space, &pinned.page_id).ok()?;
+    if !policy.enabled || latest < pinned.revision || pinned.revision < 1 {
+        return None;
+    }
+    let prior = store::revision(&db, space, &pinned.page_id, pinned.revision).ok()?;
+    let now = store::revision(&db, space, &pinned.page_id, latest).ok()?;
+    let mut hashes = HashMap::new();
+    for page in [&prior, &now] {
+        if page.inputs.is_empty()
+            || page.inputs.iter().any(|i| {
+                current_version(data, &ws, space, &policy, &i.document_id, &mut hashes).is_none()
+            })
+            || page.originals().any(|r| {
+                !page.inputs.iter().any(|i| i.document_id == r.document_id && i.hash == r.hash)
+            })
+        {
+            return None;
+        }
+    }
+    let stale = !inputs_current(data, &ws, space, &policy, &now, &mut hashes)
+        || !now.originals().all(|r| verified_original(data, &ws, space, &policy, r));
+    Some((now.title, latest, stale, prior.originals().cloned().collect()))
+}
+
 /// Resolve the pinned publication on every turn. A changed input invalidates the
 /// publication even when that input did not contribute a displayed citation.
 pub(crate) fn topic_evidence(

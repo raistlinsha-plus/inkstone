@@ -16,6 +16,9 @@ pub(super) struct Entry {
     pub anchors: Vec<Anchor>,
     pub applied_hash: String,
     pub pending: Option<Intent>,
+    // Only the checked version fingerprints are kept. No copy of source text.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub reviews: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -52,6 +55,7 @@ impl Entry {
             anchors: vec![],
             applied_hash: String::new(),
             pending: None,
+            reviews: Default::default(),
         }
     }
 
@@ -306,6 +310,11 @@ pub(in crate::brief) fn validate_entries(c: &rusqlite::Connection) -> Result<(),
             || text(7)? != "review"
             || !valid_state
             || !valid_kind
+            || entry.reviews.iter().any(|(p, fingerprint)| {
+                r.kind != "note"
+                    || !digest(fingerprint)
+                    || !r.changes.iter().any(|c| &c.paragraph_id == p)
+            })
             || r.changes.is_empty()
             || r.changes
                 .iter()

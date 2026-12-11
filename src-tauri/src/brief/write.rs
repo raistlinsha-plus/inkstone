@@ -8,6 +8,7 @@ use ledger::{history, record, transact, Entry};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, ops::Range, path::Path};
 
+pub(crate) mod impact;
 mod ledger;
 pub(super) use ledger::validate_entries;
 pub(crate) mod tasks;

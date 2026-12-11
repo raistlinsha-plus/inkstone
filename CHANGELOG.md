@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.8.2 · 依据有更新 / Review changed sources
+
+从更新过的资料或已采纳建议的简报查看关联位置。核对当前原句，决定保留手稿、更新简报或先复核知识专题。
+
+Trace a saved change back to its evidence. Compare the current source, keep the draft, or start a fresh review. Publication and task changes stay separate.
+
 ## v1.8.1 · 连续改稿 / Continue a draft
 
 从当前普通回答继续改写，比较候选稿、保留本机手改与历史。调整收件人时保留行动人。资料追问按对象核对各项，简报区分没有变化、待核对和生成失败。
