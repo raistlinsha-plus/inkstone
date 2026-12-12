@@ -1,5 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import {
+  searchPassages,
+  searchHistory,
+  type HistoryHit,
+} from "../space/quickSearch";
 import {
   ArrowRight,
   FileText,
@@ -15,12 +19,6 @@ import type { LibraryView } from "../library";
 import type { Workspace, SearchResult, FileEntry } from "../types";
 import "./quick-search.css";
 
-type HistoryHit = {
-  id: string;
-  title: string;
-  general: boolean;
-  scopeLabel: string;
-};
 export type SearchDestination =
   | { kind: "file"; path: string; passage?: SearchResult }
   | { kind: "history"; id: string; general: boolean }
@@ -104,18 +102,8 @@ export default function QuickSearch({
         const args = { projectId: project || null, query: term };
         const next =
           tab === "files"
-            ? {
-                passages: await invoke<SearchResult[]>(
-                  "quick_search_passages",
-                  args,
-                ),
-              }
-            : {
-                history: await invoke<HistoryHit[]>(
-                  "quick_search_history",
-                  args,
-                ),
-              };
+            ? { passages: await searchPassages(args) }
+            : { history: await searchHistory(args) };
         if (live) setResult({ key, ...next });
       } catch (e) {
         if (live) setResult({ key, error: displayError(e) });

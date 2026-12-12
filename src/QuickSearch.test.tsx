@@ -9,16 +9,16 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import QuickSearch from "./QuickSearch";
+import QuickSearch from "./shell/QuickSearch";
 import {
   rememberLocation,
   rememberStartup,
   restoreLocation,
   searchPinned,
-} from "./workLocation";
-import { setLanguagePreference } from "../i18n";
-import type { Workspace } from "../types";
-import type { LibraryDocument } from "../library";
+} from "./shell/workLocation";
+import { setLanguagePreference } from "./i18n";
+import type { Workspace } from "./types";
+import type { LibraryDocument } from "./library";
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: api }));

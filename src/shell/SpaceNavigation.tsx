@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { invoke } from "@tauri-apps/api/core";
+import { loadCompanionState } from "../companion/state";
 import {
   CalendarDays,
   ListChecks,
@@ -20,6 +20,8 @@ import { isImeEvent } from "../platform/ime";
 import "./space-navigation.css";
 import {
   rememberStartup,
+  companionPinned,
+  rememberCompanionPin,
   aiFirstPreference,
   rememberAiFirst,
   startupPreference,
@@ -27,17 +29,6 @@ import {
   rememberSearchPin,
   type StartDestination,
 } from "./workLocation";
-
-const pinnedKey = "inkstone:companion:rail-pinned";
-function storedPreference() {
-  try {
-    const pinned = localStorage.getItem(pinnedKey);
-    if (pinned === "true" || pinned === "false") return pinned === "true";
-  } catch {
-    /* Restricted storage: keep this session's selection in memory. */
-  }
-  return null;
-}
 
 type Props = {
   disabled: boolean;
@@ -78,7 +69,7 @@ export default function SpaceNavigation({
   onCompanion,
 }: Props) {
   const { t } = useLocale();
-  const [pinned, setPinned] = useState(storedPreference);
+  const [pinned, setPinned] = useState(companionPinned);
   const [showSearch, setShowSearch] = useState(searchPinned);
   const [aiFirst, setAiFirst] = useState(aiFirstPreference);
   const [startup, setStartup] = useState(startupPreference);
@@ -92,7 +83,7 @@ export default function SpaceNavigation({
     if (!available || pinned !== null) return;
     // Migrate only the rail placement. Do not change the companion or its data.
     let live = true;
-    void invoke<{ settings?: { enabled?: boolean } }>("companion_state")
+    void loadCompanionState()
       .then((state) => {
         if (live) setPinned(state?.settings?.enabled === true);
       })
@@ -146,11 +137,7 @@ export default function SpaceNavigation({
     const next = !pinned;
     setPinned(next);
     close();
-    try {
-      localStorage.setItem(pinnedKey, String(next));
-    } catch {
-      /* Session-only layout is still usable. */
-    }
+    rememberCompanionPin(next);
   };
   const current = companionOpen
     ? "companion"

@@ -1,3 +1,5 @@
+import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
+
 export type Destination = "documents" | "chat" | "tasks" | "calendar";
 export type StartDestination = "resume" | "documents" | "chat";
 export type WorkLocation = {
@@ -8,36 +10,30 @@ export type WorkLocation = {
 const lastKey = "inkstone:last-work-location";
 const startKey = "inkstone:start-destination";
 const pinKey = "inkstone:quick-search:pinned";
+const companionPinKey = "inkstone:companion:rail-pinned";
 
-function read(key: string) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+export function companionPinned(): boolean | null {
+  const value = readLayoutSetting(companionPinKey);
+  return value === "true" || value === "false" ? value === "true" : null;
 }
-function write(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* Optional view preference. */
-  }
+export function rememberCompanionPin(pinned: boolean) {
+  writeLayoutSetting(companionPinKey, String(pinned));
 }
 export function startupPreference(): StartDestination {
-  const v = read(startKey);
+  const v = readLayoutSetting(startKey);
   return v === "documents" || v === "chat" ? v : "resume";
 }
 export function rememberStartup(v: StartDestination) {
-  write(startKey, v);
+  writeLayoutSetting(startKey, v);
 }
 export function rememberLocation(v: WorkLocation) {
-  write(lastKey, JSON.stringify(v));
+  writeLayoutSetting(lastKey, JSON.stringify(v));
 }
 export function restoreLocation(hasExistingWork: boolean): WorkLocation {
   const preference = startupPreference();
   let saved: WorkLocation | undefined;
   try {
-    const v = JSON.parse(read(lastKey) || "null");
+    const v = JSON.parse(readLayoutSetting(lastKey) || "null");
     if (v && ["documents", "chat", "tasks", "calendar"].includes(v.destination))
       saved = {
         destination: v.destination,
@@ -58,15 +54,15 @@ export function restoreLocation(hasExistingWork: boolean): WorkLocation {
   return saved ?? { destination: hasExistingWork ? "documents" : "chat" };
 }
 export function searchPinned() {
-  return read(pinKey) !== "false";
+  return readLayoutSetting(pinKey) !== "false";
 }
 export function rememberSearchPin(v: boolean) {
-  write(pinKey, String(v));
+  writeLayoutSetting(pinKey, String(v));
 }
 
 export function aiFirstPreference() {
-  return read("inkstone:rail:ai-first") === "true";
+  return readLayoutSetting("inkstone:rail:ai-first") === "true";
 }
 export function rememberAiFirst(enabled: boolean) {
-  write("inkstone:rail:ai-first", String(enabled));
+  writeLayoutSetting("inkstone:rail:ai-first", String(enabled));
 }

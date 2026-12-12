@@ -41,6 +41,7 @@ import "./companion.css";
 import ExperienceJournal from "./ExperienceJournal";
 import CompanionPet from "./CompanionPet";
 import CharacterSprite from "./CharacterSprite";
+import { loadCompanionState } from "./state";
 import { captureEditorReturn } from "./editorReturn";
 import {
   confirmReceipt,
@@ -202,7 +203,7 @@ export default function CompanionDock({
   const refresh = useCallback(async (clearError = true) => {
     const request = ++stateRead.current;
     try {
-      const s = await invoke<Snapshot>("companion_state");
+      const s = await loadCompanionState();
       if (live.current && request === stateRead.current && s?.settings) {
         updateSnapshot(s);
         if (clearError) setError("");

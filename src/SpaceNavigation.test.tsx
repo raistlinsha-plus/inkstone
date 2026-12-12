@@ -8,8 +8,8 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { setLanguagePreference } from "../i18n";
-import SpaceNavigation from "./SpaceNavigation";
+import { setLanguagePreference } from "./i18n";
+import SpaceNavigation from "./shell/SpaceNavigation";
 const ipc = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke: ipc }));
 const props = () => ({
@@ -101,7 +101,7 @@ test("new users can reach the companion via More, navigate by keyboard, and pin 
   fireEvent.click(screen.getByRole("menuitem", { name: "取消固定书房同伴" }));
   expect(screen.queryByRole("button", { name: "书房同伴" })).toBeNull();
   expect(trigger().getAttribute("aria-current")).toBe("page");
-  expect(ipc).toHaveBeenCalledWith("companion_state");
+  expect(ipc).toHaveBeenCalledWith("companion_state", undefined);
 });
 test("enabled companions keep a visible shortcut and an explicit unpin wins on reopening", async () => {
   ipc.mockResolvedValue({ settings: { enabled: true } });
