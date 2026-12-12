@@ -1,14 +1,14 @@
-# Get started with Inkstone v1.8.3 on a Mac
+# Get started with Inkstone v1.11.3 on a Mac
 
 Use an Apple Silicon Mac running macOS 13 or later. The stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
 
 **Try a brief first.** In the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo), choose **Review changes → Last section**, select the new checklist deadline, apply it, then undo. In the [invitation exercise](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo), try removing the required phrase. Both exercises use fictional notes and need no installation or model key.
 
-[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.8.3.en.md)
+[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.11.3.en.md)
 
 ## Try the Mac test DMG
 
-Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1)
+Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1)
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
@@ -17,13 +17,13 @@ The app is ad hoc signed, has no Developer ID signature and has not been notariz
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v1.8.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.11.3 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
 
 ## Try it without a model key
 
@@ -52,6 +52,12 @@ Generating a revision or suggestion sends the draft or selected passages, instru
 3. Open both citations. The sample plan specifies four sessions and the retrospective records two completed. Satisfaction is unreported. Use **Save as document** to keep your answer, or return to the source note and carry on writing.
 
 Keyword search runs locally. A real answer sends the question, relevant context and selected excerpts to your configured chat provider. Embeddings, reranking and Brave Search can be configured separately.
+
+## Switch tasks while waiting for an answer
+
+1. Open a saved note and choose **Ask about this document**. Ask for a summary with sources. Start a second conversation in **AI chat** and ask for a guest invitation. You can move between the two conversations while they run.
+2. Return to the first conversation and open a citation to check the summary. If a stream breaks, read the text that arrived and retry manually if needed. A rate-limit message may include a suggested time to retry.
+3. In **Office tasks**, choose meeting materials and select two weekly reports. Ask for a 30-minute agenda and an invitation. Return to chat during generation, reopen the job, check the quotes and save each document separately. An informational meeting can have an empty action list.
 
 ## Next steps
 

@@ -1,5 +1,9 @@
 # 本机应用、版本与资料管理
 
+**v1.11.3 · 构建 10257。** 更新前先保存正在编辑的文档并备份空间。Apple Silicon Mac 可从[独立测试版页面](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1)下载 DMG 和 SHA256SUMS.txt。磁盘映像里的应用采用 ad hoc 签名，未经 Apple 公证。安装后可在标题栏核对 v1.11.3，打开原有空间，试着在一个对话等待时发起第二个对话。[源码与安装步骤](QUICKSTART.md) · [会议与问答操作](DELIVERY-v1.11.3.md)
+
+## 以往版本
+
 v1.8.3 的 Mac 构建号为 **10246**。先保存正在编辑的稿件并备份资料库。公开的 Apple Silicon DMG 是独立测试版，采用 ad hoc 签名，未经 Apple 公证。更新后可在 AI 问答检查草稿，在简报检查资料变化提醒。[操作指南](DELIVERY-v1.8.3.md)
 
 v1.7.0 的 Mac 构建号为 10236。可在文档空间查看原有知识专题，再打开 AI 问答的「办公任务」。本机升级工具在替换应用前保存旧版应用和数据快照，校验便携备份并演练恢复。[v1.7 操作与交付](DELIVERY-v1.7.0.md)

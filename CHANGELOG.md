@@ -1,11 +1,14 @@
 # Changelog
 
-## v1.11.3 · Mac 本机版 / Local Mac build
+## v1.11.3 · 问答与会议材料 / Chat and meeting materials
 
-- v1.11.2 在两个问答入口显示排队与等待状态、保留断流前缀及请求诊断。Recover partial answers and inspect the failed turn.
-- v1.11.3 改进打开文档时的普通聊天、按轮次改稿和单篇阅读。会议材料可在后台生成，结果可单独保存。Read, revise, or resume a meeting job from the same workspace.
+- 等待问答时可以开另一个会话，断流后能找回已收到的文字并手动重试。Chat can keep running while you open a second conversation. A broken stream leaves its partial reply in the original conversation.
+- 从正文直接总结一篇笔记，在普通对话里接着改上一轮的指定方案。读多项事实或改稿时，请逐项核对出处和要求。Ask for a summary from the editor, or refer to a numbered option in an earlier turn to revise a draft.
+- 办公任务生成期间可返回聊天，再次打开原任务后可分别保存议程和邀请。Return to chat while meeting materials are generated, then review the quotes and save the agenda and invitation separately.
+- 从上次公开的 v1.8.3 升级还可获得单空间问答和检索规则、手动调整文档切片、顶栏搜索和按用途选模型。See the entries below for per-space retrieval rules, editable chunks, top-bar search and model providers.
+- 新题首答独立问答通过 36/48，文档侧栏通过 29/48。Both entry points had connection failures and incorrect answers. [完整结果 / Evaluation](evals/v1.11.3/RESULTS.zh-CN.md)
 
-[中文指南](docs/DELIVERY-v1.11.3.md) · [English guide](docs/DELIVERY-v1.11.3.en.md)
+[稳定源码 / Stable source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3) · [单列 Mac 测试包 / Unnotarized Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [中文指南](docs/DELIVERY-v1.11.3.md) · [English guide](docs/DELIVERY-v1.11.3.en.md)
 
 ## v1.11.1 · Mac 本机版 / Local Mac build
 

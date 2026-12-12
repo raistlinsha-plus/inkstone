@@ -1,10 +1,14 @@
 # Inkstone roadmap
 
+**v1.11.3 · build 10257** includes parallel chat, saved-text reading, per-space retrieval settings and a meeting agent. Open a second chat while the first is generating, then return to check its reply. [Release guide](DELIVERY-v1.11.3.en.md) · [Space management](DELIVERY-v1.10.0.en.md)
+
+**Open verification work.** On the first run of 48 new prompts, standalone chat passed 36 and the sidebar passed 29, below the 44/48 target for each. Priorities for further evaluation are everyday questions with a document open, multi-turn edits and checking facts against the right passage. Windows 11 x64 still needs hands-on installation, Chinese input and upgrade/rollback checks. [Test results](../evals/v1.11.3/RESULTS.zh-CN.md)
+
+## Planning history
+
 **v1.8.3 · build 10246** brings revision history, review of changed sources and excerpt selection in briefs, meetings and knowledge topics. [Guide and evaluation](DELIVERY-v1.8.3.en.md)
 
 **Proposed for v1.9** — review decisions, follow-ups and open questions from meeting notes. Try reusing existing tasks at the next meeting and check for duplicates or lost edits before deciding what to ship. Windows 11 x64 still needs native acceptance.
-
-## Planning history
 
 **v1.7.0.** Knowledge topics, passage revisions, the office agent and reference-image editing ship in this release. The next planned cycle focuses on suggesting revisions when a source changes and updating related outputs while preserving manual edits. Windows 11 x64 awaits native acceptance. [v1.7 release notes](DELIVERY-v1.7.0.en.md)
 

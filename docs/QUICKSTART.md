@@ -1,14 +1,14 @@
-# 在 Mac 上开始使用 Inkstone v1.8.3
+# 在 Mac 上开始使用 Inkstone v1.11.3
 
 使用 macOS 13 或更高版本的 Apple Silicon Mac。界面可选简体中文、英语或跟随系统。稳定版提供源码和 SHA-256 校验文件，Mac 测试版 DMG 单独提供。Windows 11 x64 仍是工程候选版。
 
 **先试一段简报。** 在[浏览器演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo)里点「查看变化 → 末尾」，勾选清单改期的建议并应用，再撤销。试着[改一封邀请函](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#draft-demo)，删掉必留原句，看看提示。两个练习都用虚构资料，无需安装或模型密钥。
 
-[English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v1.8.3.md)
+[English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v1.11.3.md)
 
 ## 试用 Mac 测试版 DMG
 
-打开预发布页，在 **Assets** 下下载 DMG。若已安装砚台，先备份现有空间，再打开磁盘映像，把 Inkstone 拖进「应用程序」。测试包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1)
+打开预发布页，在 **Assets** 下下载 DMG。若已安装砚台，先备份现有空间，再打开磁盘映像，把 Inkstone 拖进「应用程序」。测试包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1)
 
 包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
 
@@ -17,13 +17,13 @@
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v1.8.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.11.3 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先完成一次离线练习
 
@@ -52,6 +52,12 @@ npm run desktop
 3. 打开「本轮依据」核对原文。两份示例分别写了计划 4 场、完成 2 场，满意度尚无记录。点「保存为文档」可以留下回答。借助「问这篇文档」从写作进入问答时，展开问答并核对引文后点「返回编辑」继续写作。
 
 真实问答会把问题、所需上下文和选定证据发送到你配置的问答服务。关键词搜索在本机工作，向量、重排及 Brave 网页搜索可以分别配置。[两份样例的完整练习](../examples/v0.7.3/README.md)
+
+## 等待回答时切换任务
+
+1. 在一篇已保存的笔记里点「问这篇文档」，问“总结这篇文档，并标出结论的出处”。随后切到「AI 问答」新开一个会话，输入“帮我写一封给来宾的邀请邮件”。两个会话各自保留进度。
+2. 返回原会话，打开依据核对摘要。若服务中断，可以先读已收到的文字，再手动重试。限流时留意服务给出的建议重试时间。
+3. 在「办公任务」选择会议材料，添加两份周报，要求生成 30 分钟议程及参会邀请。生成时可返回问答，再打开同一任务核对引用，分别保存议程和邀请。纯通报会议允许没有待办项。
 
 ## 接下来可以做什么
 
