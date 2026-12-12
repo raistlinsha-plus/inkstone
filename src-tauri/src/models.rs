@@ -10,6 +10,8 @@ pub struct Workspace {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Provider {
+    #[serde(skip)]
+    pub key_slot: Option<String>,
     pub enabled: bool,
     pub base_url: String,
     pub model: String,
@@ -21,6 +23,7 @@ pub struct Provider {
 impl Default for Provider {
     fn default() -> Self {
         Self {
+            key_slot: None,
             enabled: false,
             base_url: "https://api.example.com/v1".into(),
             model: String::new(),
@@ -62,6 +65,8 @@ impl Default for RerankProvider {
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model_catalog: Option<crate::model_catalog::Catalog>,
     pub candidate_reading: bool,
     pub embedding: Provider,
     pub chat: Provider,
@@ -71,6 +76,7 @@ pub struct Settings {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsView {
+    pub model_catalog: crate::model_catalog::Catalog,
     pub candidate_reading: bool,
     pub embedding: Provider,
     pub chat: Provider,
@@ -179,6 +185,7 @@ pub struct SearchResponse {
     pub evidence_count: usize,
     #[serde(skip)]
     pub strict_reader_floor: Option<f64>,
+    pub expand_parents: bool,
     pub candidate_count: usize,
     pub retrieval_mode: String,
     pub rerank_status: String,

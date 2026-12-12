@@ -1,9 +1,9 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Expand,
-  Minimize2,
+  Minimize2, Pin, PinOff,
   MessageSquarePlus,
   History,
   MoreHorizontal,
@@ -25,6 +25,7 @@ import type { AssistantController } from "./useAssistant";
 export function ConversationHeader({
   controller,
   disabled,
+  generating = false,
   expanded,
   onExpand,
   onNew,
@@ -44,6 +45,7 @@ export function ConversationHeader({
   };
   controller: AssistantController;
   disabled: boolean;
+  generating?: boolean;
   expanded: boolean;
   onExpand: () => void;
   onNew: () => void;
@@ -278,7 +280,7 @@ export function ConversationHeader({
                 {c && (
                   <>
                     <button
-                      disabled={disabled}
+                      disabled={disabled || generating}
                       onClick={() => {
                         setTitle(c.title);
                         setDialog("rename");
@@ -287,7 +289,7 @@ export function ConversationHeader({
                       {msg("重命名会话")}
                     </button>
                     <button
-                      disabled={disabled}
+                      disabled={disabled || generating}
                       onClick={() =>
                         void run(async () => {
                           await controller.update({ archived: !c.archived });
@@ -297,7 +299,7 @@ export function ConversationHeader({
                       {c.archived ? msg("取消归档") : msg("归档会话")}
                     </button>
                     <button
-                      disabled={disabled}
+                      disabled={disabled || generating}
                       onClick={() =>
                         void run(async () => {
                           const data = await invoke<{
@@ -322,7 +324,7 @@ export function ConversationHeader({
                       {msg("导出会话")}
                     </button>
                     <button
-                      disabled={disabled}
+                      disabled={disabled || generating}
                       onClick={() => setDialog("delete")}
                     >
                       {msg("删除会话…")}
@@ -410,7 +412,7 @@ export function ConversationHeader({
                   maxLength={200}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
-                  placeholder={msg("搜索本空间会话标题…")}
+                  placeholder={t("搜索会话标题或提问…","Search titles or questions…")}
                 />
               </label>
               <label className="assistant-archive-toggle">
@@ -429,7 +431,7 @@ export function ConversationHeader({
                       aria-current={c?.id === row.id ? "true" : undefined}
                       onClick={() =>
                         void run(async () => {
-                          await controller.flushDraft();
+                          await (controller.flushForNavigation ?? controller.flushDraft)();
                           const next = await controller.load(row.id);
                           if (next) {
                             onActivate(next);
@@ -443,6 +445,18 @@ export function ConversationHeader({
                         {row.scopeLabel} · {row.turnCount}{msg("轮")}
                         {row.archived ? msg(" · 已归档") : ""}
                       </small>
+                    </button>
+                    <button type="button" className="sr-pin" aria-pressed={!!row.pinned}
+                      title={row.pinned?t("取消置顶","Unpin"):t("置顶会话","Pin chat")}
+                      aria-label={(row.pinned?t("取消置顶","Unpin"):t("置顶会话","Pin chat"))+" · "+row.title}
+                      disabled={working || searching}
+                      onClick={()=>void run(async()=>{
+                        await invoke("assistant_pin",{conversationId:row.id,pinned:!row.pinned,general:controller.general});
+                        ++searchSequence.current;
+                        const refreshed=await controller.search(archived,filter,0);
+                        setRows(refreshed);setHasMore(refreshed.length===200);
+                      })}>
+                      {row.pinned?<PinOff size={14}/>:<Pin size={14}/>}
                     </button>
                     {onUseHistory &&
                       !row.archived &&

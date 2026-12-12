@@ -4,6 +4,8 @@
 
 Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model to draft a message, ask questions with citations or update a brief. When a source changes, find the passage that relied on it and decide what to keep.
 
+**Local build v1.11.3** · Recover interrupted replies, read the open document and return to chat while meeting materials are generated. [Local Mac guide](docs/DELIVERY-v1.11.3.en.md). The public downloads below are for v1.8.3.
+
 [**Get the v1.8.3 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3) · [**Download the Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1) · [**Try the browser demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Desktop quickstart](docs/QUICKSTART.en.md)
 
 The DMG is a prerelease for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445)

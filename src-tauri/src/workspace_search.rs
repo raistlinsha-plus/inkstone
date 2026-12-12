@@ -1,0 +1,158 @@
+//! Local quick search reads the selected space without changing the active workspace.
+use crate::{assistant, db, library, models::Workspace, AppState};
+use serde::Serialize;
+use std::path::Path;
+use tauri::State;
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryHit {
+    id: String,
+    title: String,
+    general: bool,
+    scope_label: String,
+    updated_at: String,
+}
+
+fn target(state: &AppState, project_id: Option<&str>) -> Result<Workspace, String> {
+    if let Some(id) = project_id {
+        let view = library::list(&state.data_dir)?;
+        if !view.projects.iter().any(|p| p.id == id && !p.archived) {
+            return Err("文档空间不可用".into());
+        }
+        let root = library::project_root(&state.data_dir, id)?;
+        return Ok(Workspace {
+            db: crate::workspace_index_path(&state.data_dir, &root),
+            root,
+        });
+    }
+    crate::workspace(state)
+}
+
+fn check_query(query: &str) -> Result<&str, String> {
+    let text = query.trim();
+    if text.chars().count() > 200 {
+        return Err("搜索最多 200 字".into());
+    }
+    Ok(text)
+}
+
+#[tauri::command]
+pub async fn quick_search_passages(
+    state: State<'_, AppState>,
+    project_id: Option<String>,
+    query: String,
+) -> Result<Vec<crate::models::SearchResult>, String> {
+    let query = check_query(&query)?.to_owned();
+    if query.is_empty() {
+        return Ok(vec![]);
+    }
+    let ws = target(&state, project_id.as_deref())?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || passages(&data, &ws, &query))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn passages(
+    data: &Path,
+    ws: &Workspace,
+    query: &str,
+) -> Result<Vec<crate::models::SearchResult>, String> {
+    let conn = db::inspect(&ws.db)?;
+    let ranked = db::lexical_scored(&conn, query, None)?;
+    let mut hits = db::merge_candidates(&conn, ws, &ranked, &[])?;
+    hits.retain(|hit| crate::chunk_manager::active_hit(&conn, hit));
+    if let Some(live) = crate::managed_sources(data, ws)? {
+        hits.retain_mut(|h| {
+            let Some((id, title)) = live.get(&h.path) else {
+                return false;
+            };
+            h.title = Some(title.clone());
+            h.document_id = Some(id.clone());
+            true
+        });
+    }
+    hits.truncate(16);
+    Ok(hits)
+}
+
+#[tauri::command]
+pub async fn quick_search_history(
+    state: State<'_, AppState>,
+    project_id: Option<String>,
+    query: String,
+) -> Result<Vec<HistoryHit>, String> {
+    let query = check_query(&query)?.to_owned();
+    let ws = target(&state, project_id.as_deref())?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || history(&data, &ws, &query))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, String> {
+    let local_owner = assistant::workspace_id(data, ws);
+    let mut hits = vec![];
+    for (owner, general) in [(assistant::GENERAL_OWNER, true), (&local_owner, false)] {
+        for row in assistant::list_page(data, owner, false, query, 0)? {
+            hits.push(HistoryHit {
+                id: row.id,
+                title: row.title,
+                scope_label: row.scope_label,
+                general,
+                updated_at: row.updated_at,
+            });
+        }
+    }
+    hits.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    hits.truncate(32);
+    Ok(hits)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn selected_space_only_and_edits_invalidate_old_passages() {
+        let data = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let ws = Workspace {
+            root: root.path().canonicalize().unwrap(),
+            db: data.path().join("space.sqlite"),
+        };
+        let file = root.path().join("Notes.md");
+        let original = "# 项目\n核对春季预算。";
+        std::fs::write(&file, original).unwrap();
+        let chunks = db::local_chunks(original, "Notes.md", 1000);
+        let mut conn = db::open(&ws.db).unwrap();
+        db::index_text(
+            &mut conn,
+            "Notes.md",
+            &crate::files::hash(original),
+            &chunks,
+        )
+        .unwrap();
+        drop(conn);
+        let result = passages(data.path(), &ws, "预算").unwrap();
+        assert!(!result.is_empty());
+        assert!(result
+            .iter()
+            .all(|s| s.path == "Notes.md" && s.text.contains("预算")));
+        std::fs::write(file, "今年重新安排").unwrap();
+        assert!(passages(data.path(), &ws, "预算").unwrap().is_empty());
+        let owner = assistant::workspace_id(data.path(), &ws);
+        for (owner, title) in [
+            (owner.as_str(), "计划审阅"),
+            (assistant::GENERAL_OWNER, "计划摘要"),
+            ("unrelated", "计划私人"),
+        ] {
+            assistant::create(data.path(), owner, None, "".into(), Some(title.into())).unwrap();
+        }
+        let chats = history(data.path(), &ws, "计划").unwrap();
+        assert_eq!(chats.len(), 2);
+        assert!(chats.iter().any(|c| c.title == "计划审阅" && !c.general));
+        assert!(chats.iter().any(|c| c.title == "计划摘要" && c.general));
+        assert!(check_query(&"字".repeat(201)).is_err());
+    }
+}

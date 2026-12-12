@@ -1,4 +1,6 @@
-import { msg, translate as t } from "../i18n";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { invoke } from "@tauri-apps/api/core";
 import {
   CalendarDays,
   ListChecks,
@@ -7,7 +9,55 @@ import {
   PawPrint,
   Search,
   Sparkles,
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  type LucideIcon,
 } from "lucide-react";
+import { msg, useLocale } from "../i18n";
+import { dismissOnOutside, focusMenuButton } from "../platform/menu";
+import { isImeEvent } from "../platform/ime";
+import "./space-navigation.css";
+import {
+  rememberStartup,
+  aiFirstPreference,
+  rememberAiFirst,
+  startupPreference,
+  searchPinned,
+  rememberSearchPin,
+  type StartDestination,
+} from "./workLocation";
+
+const pinnedKey = "inkstone:companion:rail-pinned";
+function storedPreference() {
+  try {
+    const pinned = localStorage.getItem(pinnedKey);
+    if (pinned === "true" || pinned === "false") return pinned === "true";
+  } catch {
+    /* Restricted storage: keep this session's selection in memory. */
+  }
+  return null;
+}
+
+type Props = {
+  disabled: boolean;
+  generalDisabled?: boolean;
+  calendarOpen: boolean;
+  tasksOpen: boolean;
+  generalOpen: boolean;
+  homeOpen?: boolean;
+  searchOpen?: boolean;
+  canIndex: boolean;
+  indexDirty: boolean;
+  onHome: () => void;
+  onGeneralAsk?: () => void;
+  onCalendar: () => void;
+  onTasks: () => void;
+  onSearch: () => void;
+  onIndex: () => void;
+  companionOpen?: boolean;
+  onCompanion?: () => void;
+};
 export default function SpaceNavigation({
   disabled,
   generalDisabled = disabled,
@@ -26,95 +76,333 @@ export default function SpaceNavigation({
   onIndex,
   companionOpen = false,
   onCompanion,
-}: {
-  disabled: boolean;
-  generalDisabled?: boolean;
-  calendarOpen: boolean;
-  tasksOpen: boolean;
-  generalOpen: boolean;
-  homeOpen?: boolean;
-  searchOpen?: boolean;
-  canIndex: boolean;
-  indexDirty: boolean;
-  onHome: () => void;
-  onGeneralAsk?: () => void;
-  onCalendar: () => void;
-  onTasks: () => void;
-  onSearch: () => void;
-  onIndex: () => void;
-  companionOpen?: boolean;
-  onCompanion?: () => void;
-}) {
+}: Props) {
+  const { t } = useLocale();
+  const [pinned, setPinned] = useState(storedPreference);
+  const [showSearch, setShowSearch] = useState(searchPinned);
+  const [aiFirst, setAiFirst] = useState(aiFirstPreference);
+  const [startup, setStartup] = useState(startupPreference);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null),
+    menu = useRef<HTMLDivElement>(null);
+  const menuId = useId(),
+    indexId = useId();
+  const available = !!onCompanion;
+  useEffect(() => {
+    if (!available || pinned !== null) return;
+    // Migrate only the rail placement. Do not change the companion or its data.
+    let live = true;
+    void invoke<{ settings?: { enabled?: boolean } }>("companion_state")
+      .then((state) => {
+        if (live) setPinned(state?.settings?.enabled === true);
+      })
+      .catch(() => {
+        if (live) setPinned(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [available, pinned]);
+  useLayoutEffect(() => {
+    if (!open || !trigger.current || !menu.current) return;
+    const anchor = trigger.current,
+      panel = menu.current;
+    const place = () => {
+      const box = anchor.getBoundingClientRect();
+      panel.style.left =
+        Math.max(
+          6,
+          Math.min(box.right + 9, window.innerWidth - panel.offsetWidth - 6),
+        ) + "px";
+      panel.style.top =
+        Math.max(
+          6,
+          Math.min(
+            box.bottom - panel.offsetHeight,
+            window.innerHeight - panel.offsetHeight - 6,
+          ),
+        ) + "px";
+    };
+    const outside = dismissOnOutside(
+      (e) =>
+        e.composedPath().includes(panel) || e.composedPath().includes(anchor),
+      () => setOpen(false),
+    );
+    place();
+    focusMenuButton(panel, "Home");
+    window.addEventListener("resize", place);
+    document.addEventListener("scroll", place, true);
+    return () => {
+      outside();
+      window.removeEventListener("resize", place);
+      document.removeEventListener("scroll", place, true);
+    };
+  }, [open, available]);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  const pin = () => {
+    const next = !pinned;
+    setPinned(next);
+    close();
+    try {
+      localStorage.setItem(pinnedKey, String(next));
+    } catch {
+      /* Session-only layout is still usable. */
+    }
+  };
+  const current = companionOpen
+    ? "companion"
+    : searchOpen
+      ? "search"
+      : generalOpen
+        ? "ask"
+        : tasksOpen
+          ? "tasks"
+          : calendarOpen
+            ? "calendar"
+            : homeOpen
+              ? "home"
+              : null;
+  function item(
+    id: string,
+    Icon: LucideIcon,
+    label: string,
+    caption: string,
+    handler: () => void,
+    blocked = disabled,
+  ) {
+    const active = current === id;
+    return (
+      <button
+        type="button"
+        key={id}
+        id={id === "companion" ? "companion-entry" : undefined}
+        aria-label={label}
+        aria-current={active ? "page" : undefined}
+        className={active ? "active" : undefined}
+        disabled={blocked}
+        onClick={handler}
+      >
+        <Icon size={18} />
+        <span className="rail-caption">{caption}</span>
+      </button>
+    );
+  }
+  const docsLink = item(
+    "home",
+    Folder,
+    msg("我的文档"),
+    t("文档", "Docs"),
+    onHome,
+  );
+  const chatLink =
+    onGeneralAsk &&
+    item(
+      "ask",
+      Sparkles,
+      msg("AI 问答"),
+      t("AI 问答", "AI chat"),
+      onGeneralAsk,
+      generalDisabled,
+    );
   return (
-    <nav className="main-nav" aria-label={msg("空间功能")}>
-      <button
-        aria-label={msg("我的文档")}
-        className={homeOpen ? "active" : ""}
-        aria-current={homeOpen ? "page" : undefined}
-        disabled={disabled}
-        onClick={onHome}
-      >
-        <Folder size={17} />
-      </button>
-      <button
-        aria-label={t("任务", "Tasks")}
-        className={tasksOpen ? "active" : ""}
-        aria-current={tasksOpen ? "page" : undefined}
-        disabled={disabled}
-        onClick={onTasks}
-      >
-        <ListChecks size={17} />
-      </button>
-      <button
-        aria-label={t("日历", "Calendar")}
-        className={calendarOpen && !generalOpen ? "active" : ""}
-        aria-current={calendarOpen && !generalOpen ? "page" : undefined}
-        disabled={disabled}
-        onClick={onCalendar}
-      >
-        <CalendarDays size={17} />
-      </button>
-      {onGeneralAsk && (
-        <button
-          aria-label={msg("AI 问答")}
-          className={generalOpen ? "active" : ""}
-          aria-current={generalOpen ? "page" : undefined}
-          disabled={generalDisabled}
-          onClick={onGeneralAsk}
-        >
-          <Sparkles size={17} />
-        </button>
+    <nav className="main-nav space-nav" aria-label={msg("空间功能")}>
+      {aiFirst ? [chatLink, docsLink] : [docsLink, chatLink]}
+      {showSearch &&
+        item(
+          "search",
+          Search,
+          msg("搜索资料"),
+          t("搜索", "Search"),
+          onSearch,
+          false,
+        )}
+      {item(
+        "tasks",
+        ListChecks,
+        t("任务", "Tasks"),
+        t("任务", "Tasks"),
+        onTasks,
       )}
-      {onCompanion && (
-        <button
-          id="companion-entry"
-          type="button"
-
-          aria-label={msg("书房同伴")}
-          className={companionOpen ? "active" : ""}
-          aria-current={companionOpen ? "page" : undefined}
-          disabled={disabled}
-          onClick={onCompanion}
-        >
-          <PawPrint size={17} />
-        </button>
+      {item(
+        "calendar",
+        CalendarDays,
+        t("日历", "Calendar"),
+        t("日历", "Calendar"),
+        onCalendar,
       )}
+      <div className="rail-separator" aria-hidden="true" />
+      {onCompanion &&
+        pinned &&
+        item(
+          "companion",
+          PawPrint,
+          msg("书房同伴"),
+          t("同伴", "Buddy"),
+          onCompanion,
+        )}
       <button
-        aria-label={msg("搜索资料")}
-        className={searchOpen ? "active" : ""}
-        aria-current={searchOpen ? "page" : undefined}
-        onClick={onSearch}
-      >
-        <Search size={17} />
-      </button>
-      <button
+        type="button"
         aria-label={msg("资料索引")}
+        aria-describedby={indexId}
         disabled={!canIndex}
         onClick={onIndex}
+        className="space-index-shortcut"
       >
         <Database size={17} />
-        {indexDirty && <i className="pending-dot" />}
+        <span className="rail-caption">{t("索引", "Index")}</span>
+        {indexDirty && <i className="pending-dot" aria-hidden="true" />}
       </button>
+      <span id={indexId} hidden>
+        {indexDirty
+          ? t(
+              "有待处理项，打开管理此空间查看。",
+              "Pending updates. Open Manage this space for details.",
+            )
+          : t(
+              "快捷入口，资料索引已移至管理此空间。",
+              "Shortcut to Index under Manage this space.",
+            )}
+      </span>
+      {
+        <>
+          <button
+            ref={trigger}
+            type="button"
+            id={!pinned ? "companion-entry" : undefined}
+            aria-label={t("更多", "More")}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            aria-controls={open ? menuId : undefined}
+            aria-current={!pinned && companionOpen ? "page" : undefined}
+            className={!pinned && companionOpen ? "active" : undefined}
+            onClick={() => setOpen(!open)}
+            onKeyDown={(e) => {
+              if (!isImeEvent(e) && ["ArrowDown", "ArrowUp"].includes(e.key)) {
+                e.preventDefault();
+                setOpen(true);
+              }
+            }}
+          >
+            <MoreHorizontal size={18} />
+            <span className="rail-caption">{t("更多", "More")}</span>
+          </button>
+          {open &&
+            createPortal(
+              <div
+                ref={menu}
+                className="space-nav-menu"
+                id={menuId}
+                role="menu"
+                aria-label={t("更多功能", "More tools")}
+                onKeyDown={(e) => {
+                  if (isImeEvent(e)) return;
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    close();
+                  } else if (
+                    ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)
+                  ) {
+                    e.preventDefault();
+                    focusMenuButton(e.currentTarget, e.key);
+                  } else if (e.key === "Tab") {
+                    close();
+                  }
+                }}
+              >
+                {onCompanion && !pinned && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={disabled}
+                    onClick={() => {
+                      close();
+                      onCompanion();
+                    }}
+                  >
+                    <PawPrint size={16} />
+                    {msg("书房同伴")}
+                  </button>
+                )}
+                {onCompanion && (
+                  <button type="button" role="menuitem" onClick={pin}>
+                    {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+                    {pinned
+                      ? t("取消固定书房同伴", "Unpin study companion")
+                      : t(
+                          "固定书房同伴到侧栏",
+                          "Pin study companion to sidebar",
+                        )}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={showSearch}
+                  onClick={() => {
+                    setShowSearch(!showSearch);
+                    rememberSearchPin(!showSearch);
+                    close();
+                  }}
+                >
+                  <Search size={15} />
+                  {t("固定搜索到侧栏", "Pin search to sidebar")}
+                </button>
+                {onGeneralAsk && (
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={aiFirst}
+                    onClick={() => {
+                      setAiFirst(!aiFirst);
+                      rememberAiFirst(!aiFirst);
+                      close();
+                    }}
+                  >
+                    <Sparkles size={15} />
+                    {t("AI 问答排在首位", "Put AI chat first")}
+                  </button>
+                )}
+                <div
+                  role="group"
+                  aria-label={t("启动时打开", "Open at startup")}
+                >
+                  <span className="space-start-label">
+                    {t("启动时打开", "Open at startup")}
+                  </span>
+                  {(["resume", "chat", "documents"] as const).map(
+                    (d: StartDestination) => (
+                      <button
+                        type="button"
+                        key={d}
+                        role="menuitemradio"
+                        aria-checked={startup === d}
+                        onClick={() => {
+                          setStartup(d);
+                          rememberStartup(d);
+                          close();
+                        }}
+                      >
+                        <span aria-hidden="true">
+                          {startup === d ? "✓" : "　"}
+                        </span>
+                        {d === "resume"
+                          ? t("上次工作的位置", "Last workspace view")
+                          : d === "chat"
+                            ? t("AI 问答", "AI chat")
+                            : t("文档", "Documents")}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>,
+              document.body,
+            )}
+        </>
+      }
     </nav>
   );
 }

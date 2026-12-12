@@ -4,6 +4,8 @@
 
 砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。用自己的模型写通知、问资料、准备会议。原稿和修改建议放在一起，依据变了，能从周报找到曾经用过这句话的简报。
 
+**本机版 v1.11.3** · 找回中断的回复，在文档里继续普通聊天，生成会议材料时可以返回问答。[本机版使用说明](DELIVERY-v1.11.3.md)。下方公开下载仍为 v1.8.3。
+
 [**获取 v1.8.3 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.8.3-macos-preview.1) · [**在浏览器里体验**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [桌面版快速开始](QUICKSTART.md)
 
 测试版 DMG 单独以预发布形式提供，适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)

@@ -374,6 +374,7 @@ async fn in_flight_scope_title_binding_is_withdrawn_after_metadata_only_rename()
     let result = review(
         &state,
         &crate::settings(&state).unwrap().chat,
+        None,
         &["《山河》怎么清理？".to_owned()],
         &passages,
         &[],
@@ -437,6 +438,7 @@ fn strict_rerank_and_revoked_or_stale_documents_never_reenter_as_candidates() {
         semantic: false,
         evidence_count: 0,
         strict_reader_floor: Some(0.75),
+        expand_parents: true,
         candidate_count: 1,
         retrieval_mode: "hybrid".into(),
         rerank_status: "applied".into(),
@@ -489,6 +491,7 @@ async fn small_model_budget_fits_the_json_overhead_and_returns_current_originals
     let result = review(
         &state,
         &config,
+        None,
         &["灯塔讲座几点开始？".into()],
         &passages,
         &[],
@@ -1156,6 +1159,7 @@ fn related_context_keeps_strict_scope_and_rejects_known_conflicts() {
         semantic: false,
         evidence_count: 1,
         strict_reader_floor: Some(0.75),
+        expand_parents: true,
         candidate_count: 1,
         retrieval_mode: "rerank".into(),
         rerank_status: "applied".into(),

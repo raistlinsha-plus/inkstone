@@ -391,6 +391,9 @@ pub(crate) async fn request(
                 .sum(),
         )
     };
+    let answer = matches!(kind, Service::Answer);
+    let max_attempts = if answer || crate::chat_transport::active() { 1 } else { max_attempts };
+    if answer { crate::chat_transport::dispatched(); }
     for attempt in 0..max_attempts {
         if cancel.load(Ordering::SeqCst) {
             return Err("操作已取消".into());
@@ -433,11 +436,16 @@ pub(crate) async fn request(
                         return Err("操作已取消".into());
                     }
                 }
-                Err(e) if e.is_timeout() => return Err("连接模型服务超时".into()),
-                Err(_) => return Err("无法连接模型服务，请检查地址和网络".into()),
+                Err(e) => {
+                    if answer && e.is_connect() { crate::chat_transport::connection_failed(); }
+                    return Err(if e.is_timeout() { "连接模型服务超时" } else if e.is_connect() {
+                        "无法连接模型服务，请检查地址和网络"
+                    } else { "请求已发出，等待模型回复时连接中断。" }.into());
+                }
             }
         };
         let status = response.status();
+        if answer { crate::chat_transport::headers(status.as_u16(), response.headers().get("retry-after").and_then(|v| v.to_str().ok())); }
         if let Some(handle) = receipt {
             handle.status(status.as_u16());
             response.extensions_mut().insert(handle);
@@ -459,6 +467,9 @@ pub(crate) async fn request(
                 .min(20);
             tokio::select! { _=tokio::time::sleep(std::time::Duration::from_secs(seconds))=>(),_=wait_cancel(cancel)=>return Err("操作已取消".into()) }
         } else {
+            if answer && status.as_u16() == 429 {
+                return Err("模型服务已限流，请稍后重新生成。".into());
+            }
             return Err(status_message(status));
         }
     }
@@ -630,6 +641,7 @@ pub(crate) async fn json_completion(
         .and_then(Value::as_str)
         .ok_or("模型未返回结构化结果")?
         .trim();
+    if matches!(crate::request_receipt::structured_purpose(), crate::request_receipt::Service::Answer) && !raw.is_empty() { crate::chat_transport::received_text(); }
     let raw = raw
         .strip_prefix("```json")
         .or_else(|| raw.strip_prefix("```"))
@@ -704,7 +716,7 @@ pub async fn stream_chat(
     app: Option<&tauri::AppHandle>,
     request_id: &str,
 ) -> Result<ChatOutput, String> {
-    stream_conversation(client, provider, key, system, None, user, None, cancel, app, request_id).await
+    stream_conversation(client, provider, key, system, &[], user, None, cancel, app, request_id).await
 }
 
 pub async fn stream_conversation(
@@ -712,7 +724,7 @@ pub async fn stream_conversation(
     provider: &Provider,
     key: Option<&str>,
     system: &str,
-    previous: Option<(&str, &str)>,
+    previous: &[(String, String)],
     user: &str,
     image: Option<&str>,
     cancel: &AtomicBool,
@@ -724,14 +736,13 @@ pub async fn stream_conversation(
         None => json!(user)
     };
     let mut messages = vec![json!({"role": "system", "content": system})];
-    if let Some((question, answer)) = previous {
+    for (question, answer) in previous {
         messages.push(json!({"role": "user", "content": question}));
         messages.push(json!({"role": "assistant", "content": answer}));
     }
     messages.push(json!({"role": "user", "content": content}));
     let body = json!({"model":provider.model, "stream":true, "messages":messages, "max_tokens":4096});
-    let attempts = if image.is_some() { 1 } else { 3 };
-    let response = request(client, provider, key, "chat/completions", body, cancel, attempts).await?;
+    let response = request(client, provider, key, "chat/completions", body, cancel, 1).await?;
     let receipt = response
         .extensions()
         .get::<crate::request_receipt::Handle>()
@@ -752,6 +763,7 @@ pub async fn stream_conversation(
         if text.trim().is_empty() || text.len() > 100000 {
             return Err("问答文本为空或超过长度限制".into());
         }
+        crate::chat_transport::received_text();
         if let Some(app) = app {
             let _ = app.emit(
                 "chat-delta",
@@ -788,14 +800,18 @@ pub async fn stream_conversation(
         let Some(bytes) = next else {
             break;
         };
-        let bytes = bytes.map_err(|_| "回答连接中断，已生成的内容已保留")?;
+        let bytes = match bytes {
+            Ok(bytes) => bytes,
+            Err(_) => return interrupted(text, "等待模型首字时连接中断。"),
+        };
         pending.extend_from_slice(&bytes);
         if pending.len() > 1024 * 1024 {
-            return Err("服务返回的数据超过限制".into());
+            return interrupted(text, "服务返回的数据超过限制");
         }
         while let Some(end) = pending.iter().position(|b| *b == b'\n') {
-            let line = String::from_utf8(pending.drain(..=end).collect())
-                .map_err(|_| "服务返回了无效的 UTF-8 数据")?;
+            let line = match String::from_utf8(pending.drain(..=end).collect()) {
+                Ok(line) => line, Err(_) => return interrupted(text, "服务返回了无效的 UTF-8 数据"),
+            };
             let line = line.trim();
             let Some(data) = line.strip_prefix("data:").map(str::trim) else {
                 continue;
@@ -807,22 +823,24 @@ pub async fn stream_conversation(
             if data.is_empty() {
                 continue;
             }
-            let v: Value =
-                serde_json::from_str(data).map_err(|_| "服务的流式响应不是兼容的 JSON")?;
+            let v: Value = match serde_json::from_str(data) {
+                Ok(value) => value, Err(_) => return interrupted(text, "服务的流式响应不是兼容的 JSON"),
+            };
             if let Some(handle) = receipt {
                 handle.usage(&v);
             }
             if v.get("error").is_some() {
-                return Err("模型服务在生成过程中返回错误".into());
+                return interrupted(text, "模型服务在生成过程中返回错误");
             }
             if let Some(delta) = v
                 .pointer("/choices/0/delta/content")
                 .and_then(Value::as_str)
             {
-                text.push_str(delta);
-                if text.len() > 100000 {
-                    return Err("回答超过首版长度限制".into());
+                if text.len() + delta.len() > 100000 {
+                    return interrupted(text, "回答超过长度限制");
                 }
+                if text.is_empty() && !delta.is_empty() { crate::chat_transport::received_text(); }
+                text.push_str(delta);
                 if let Some(app) = app {
                     let _ = app.emit(
                         "chat-delta",
@@ -852,11 +870,9 @@ pub async fn stream_conversation(
         finish_reason = "cancelled".into();
         finished = true;
     }
+    if !finished { return interrupted(text, "等待模型首字时连接提前结束。"); }
     if text.trim().is_empty() {
         return Err("模型没有返回回答文本，请确认该模型支持对话".into());
-    }
-    if !finished {
-        return Err("回答连接提前结束，已生成内容已保留".into());
     }
     Ok(ChatOutput {
         text,
@@ -864,6 +880,10 @@ pub async fn stream_conversation(
     })
 }
 
+fn interrupted(text: String, error: &str) -> Result<ChatOutput, String> {
+    if text.trim().is_empty() { Err(error.into()) }
+    else { Ok(ChatOutput {text, finish_reason:"interrupted".into()}) }
+}
 #[cfg(test)]
 pub(crate) use tests::mock_server;
 #[cfg(test)]

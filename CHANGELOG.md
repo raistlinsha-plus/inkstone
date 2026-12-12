@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.11.3 · Mac 本机版 / Local Mac build
+
+- v1.11.2 在两个问答入口显示排队与等待状态、保留断流前缀及请求诊断。Recover partial answers and inspect the failed turn.
+- v1.11.3 改进打开文档时的普通聊天、按轮次改稿和单篇阅读。会议材料可在后台生成，结果可单独保存。Read, revise, or resume a meeting job from the same workspace.
+
+[中文指南](docs/DELIVERY-v1.11.3.md) · [English guide](docs/DELIVERY-v1.11.3.en.md)
+
+## v1.11.1 · Mac 本机版 / Local Mac build
+
+- v1.10.1 支持并行会话和按请求停止。Two conversations can generate independently.
+- v1.10.2 提供顶栏本地资料和会话搜索。Find a document, indexed passage or earlier question.
+- v1.11.0 按服务管理连接、模型与默认用途。Manage provider connections and choose models by role.
+- v1.11.1 改进跨轮引用及本机版本问答。Refer to earlier turns and ask about the running app.
+
+[中文使用说明](docs/DELIVERY-v1.11.1.md) · [English guide](docs/DELIVERY-v1.11.1.en.md)
+
+## v1.10.0 · 调整切片 / Adjust chunks
+
+按文档或空间试切，手动拆分、合并、排除与恢复。确认后事务写入，可回退单篇上一版。Preview, edit and roll back per-document layouts. [中文](docs/DELIVERY-v1.10.0.md) · [English](docs/DELIVERY-v1.10.0.en.md)
+
+## v1.9.1 · 检索规则与试问 / Test retrieval
+
+用预期原句比较已生效与草案，保存或载入前一版规则。Compare active and draft retrieval settings against expected quotes.
+
+## v1.9.0 · 独立问答与单库要求 / Chat and space instructions
+
+选取范围、模型与回答方式，继续阅读或改写，置顶和查找会话。Choose scope and model, continue reading or revising, and pin or find chats.
+
+## v1.8.5 · 空间管理 / Manage a space
+
+从文档进入空间或单篇切片，区分关键词、向量和待处理资料。Inspect index coverage and jump from chunks to their original lines.
+
+## v1.8.4 · 单篇直读 / Read a document
+
+两处问答入口共用单篇阅读逻辑。区分现行声明、历史和规划。Read the saved document from either entry point and distinguish current status from historical records.
+
 ## v1.8.3 · 从文末开始核对 / Read the closing decision
 
 在简报、准备会议和知识专题中先核对准备发出的节选。跳到末尾，按用途和资料版本查看发送记录。改稿、资料变化提醒与更新已有笔记一起交付。[中文](docs/DELIVERY-v1.8.3.md) · [English](docs/DELIVERY-v1.8.3.en.md)

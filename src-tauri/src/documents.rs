@@ -249,6 +249,9 @@ pub fn refresh_local(
                 .to_string_lossy()
                 .into_owned()
         });
+    if crate::chunk_manager::refresh(&mut conn, path, &title, content)? {
+        return Ok(());
+    }
     let chunks = db::local_chunks(content, path, 1800);
     db::refresh_lexical(&mut conn, path, &files::hash(content), &chunks, &title)?;
     Ok(())

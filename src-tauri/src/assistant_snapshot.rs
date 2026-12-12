@@ -23,6 +23,7 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
     if fk {
         return Err("会话备份引用关系损坏".into());
     }
+    memory::validate_policies(&c)?;
     let mut st = c
         .prepare("SELECT id,workspace_id FROM conversations")
         .map_err(err)?;
@@ -71,6 +72,9 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
                 return Err("会话选中候选缺失".into());
             }
             for candidate in &turn.candidates {
+                if candidate.model_reference.as_deref().is_some_and(|m| !crate::model_catalog::valid_reference(m)) {
+                    return Err("会话候选的模型引用格式无效".into());
+                }
                 if !["keyword", "hybrid", "rerank"].contains(&candidate.requested_mode.as_str()) {
                     return Err("会话检索方式无效".into());
                 }
@@ -86,8 +90,9 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
                     return Err("会话候选状态无效".into());
                 }
                 if let Some(response) = &candidate.response {
-                    if !["complete", "source_changed", "stopped"]
+                    if !["complete", "source_changed", "stopped","failed"]
                         .contains(&candidate.status.as_str())
+                        || (candidate.status == "failed" && !matches!(response["finishReason"].as_str(), Some("provider_error" | "interrupted")))
                         || (candidate.status == "stopped"
                             && response["finishReason"] != "cancelled")
                         || response["text"]
@@ -166,6 +171,7 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
     }
     if version >= 2 {
         memory::validate_snapshot(&c)?;
+        crate::space_rules::validate_snapshot(&c)?;
     }
     if version >= 3 {
         attachments::validate_snapshot(&c)?;

@@ -34,7 +34,15 @@ function serviceOrigin(address: string): string | null {
   }
 }
 
-export default function SettingsModal({
+import ModelServices from "./ModelServices";
+export default function SettingsModal(props: Parameters<typeof AdvancedSettings>[0]) {
+  const [advanced,setAdvanced] = useState(false);
+  if (props.value.modelCatalog && !advanced) {
+    return <ModelServices focusService={props.focusService} value={props.value} firstUse={!!props.chatSetupOnly} onSave={props.onSave} onClose={props.onClose} onAdvanced={()=>setAdvanced(true)} />;
+  }
+  return <AdvancedSettings {...props} onBack={props.value.modelCatalog ? ()=>setAdvanced(false) : undefined} />;
+}
+function AdvancedSettings({
   value,
   initialTab = "embedding",
   chatSetupOnly = false,
@@ -43,15 +51,18 @@ export default function SettingsModal({
   onWebSearch,
   onKeyImported,
   projects,
+  onBack,
 }: {
   value: Settings;
   initialTab?: Tab;
+  focusService?: string;
   chatSetupOnly?: boolean;
   onClose: () => void;
   onSave: (settings: Settings) => void;
   onWebSearch?: () => void;
   onKeyImported?: (value: Settings) => void;
   projects?: LibraryProject[];
+  onBack?: () => void;
 }) {
   const { preference, setPreference, t } = useLocale();
   const [form, setForm] = useState<Settings>(() => ({
@@ -139,6 +150,7 @@ export default function SettingsModal({
   const savedAddress = tab === "rerank" ? value.rerank?.endpoint : value[tab].baseUrl;
   const sameAddress = !!address && address === savedAddress;
   const hasKey = sameAddress && form[keyFlags[tab]];
+  const registered = !!value.modelCatalog?.revision;
   const windows = /^Win/.test(navigator.platform);
   const canImport = !windows && sameAddress && !hasKey && !keys[tab].trim() && !clear[tab]
     && !(tab === "rerank" && selectedReuse);
@@ -248,6 +260,7 @@ export default function SettingsModal({
           : msg("文件与索引保存在本机。按需要连接自己的 API，也可以使用本地服务。")}
       </p>
       {!chatSetupOnly && <div className="settings-utilities">
+        {onBack && <button type="button" className="button small" onClick={onBack}>{t("返回模型服务","Back to model services")}</button>}
         {projects && (
           <button type="button" className="button small" disabled={!!busy} onClick={() => setExternalOpen(true)}>
             {msg("外部工具")}
@@ -369,6 +382,7 @@ export default function SettingsModal({
           </span>
           <input
             type="checkbox"
+            disabled={registered}
             checked={tab === "rerank" ? form.rerank.enabled : provider.enabled}
             onChange={(e) =>
               tab === "rerank"
@@ -382,7 +396,7 @@ export default function SettingsModal({
             <label className="wide">
               {msg("重排接口地址")}
               <input
-                value={form.rerank.endpoint}
+                disabled={registered} value={form.rerank.endpoint}
                 onChange={(e) =>
                   updateRerank({ endpoint: e.target.value.trim() })
                 }
@@ -402,7 +416,7 @@ export default function SettingsModal({
             <label>
               {msg("重排模型名称")}
               <input
-                value={form.rerank.model}
+                disabled={registered} value={form.rerank.model}
                 onChange={(e) => updateRerank({ model: e.target.value })}
                 placeholder={msg("服务支持的 rerank 模型")}
                 spellCheck={false}
@@ -419,12 +433,12 @@ export default function SettingsModal({
               <input
                 type="password"
                 autoComplete="off"
-                value={keys.rerank}
+                disabled={registered} value={keys.rerank}
                 onChange={(e) => changeKey("rerank", e.target.value)}
                 placeholder={hasKey ? msg("留空保留现有密钥") : msg("本地服务可留空")}
               />
             </label>
-            {reusableSources.length > 0 && (
+            {!registered && reusableSources.length > 0 && (
               <div className="wide reuse-saved-key">
                 <label className="reuse-key-option">
                   <input
@@ -542,7 +556,7 @@ export default function SettingsModal({
             <label className="wide">
               {msg("服务地址 · Base URL")}
               <input
-                value={provider.baseUrl}
+                disabled={registered} value={provider.baseUrl}
                 onChange={(e) => update({ baseUrl: e.target.value.trim() })}
                 placeholder="https://your-provider.com/v1"
                 spellCheck={false}
@@ -554,7 +568,7 @@ export default function SettingsModal({
             <label>
               {msg("模型名称")}
               <input
-                value={provider.model}
+                disabled={registered} value={provider.model}
                 onChange={(e) => update({ model: e.target.value })}
                 placeholder={
                   tab === "embedding" ? msg("你的 embedding 模型") : msg("你的对话模型")
@@ -573,7 +587,7 @@ export default function SettingsModal({
               <input
                 type="password"
                 autoComplete="off"
-                value={keys[tab]}
+                disabled={registered} value={keys[tab]}
                 onChange={(e) => changeKey(tab, e.target.value)}
                 placeholder={hasKey ? msg("留空保留现有密钥") : msg("本机服务可留空")}
               />
@@ -666,7 +680,7 @@ export default function SettingsModal({
             </details>
           </div>
         )}
-        {hasKey && (
+        {hasKey && !registered && (
           <label className="clear-key">
             <input
               type="checkbox"

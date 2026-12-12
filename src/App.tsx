@@ -1,3 +1,5 @@
+import SpaceSettings, { type SpaceTab } from "./space/SpaceManager";
+import { ReadingBar, SpaceRulesPanel, useSpaceRules, type Excerpt, type ReadingMode, type Mode as RetrievalMode } from "./knowledge/SpaceRules";
 import { flushRevisions } from "./assistant/revisionDraft";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
@@ -65,7 +67,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Answer from "./Answer";
 import CompanionDock from "./companion/CompanionDock";
 import { useCompactWindow } from "./platform/useCompactWindow";
@@ -127,9 +129,12 @@ import Markdown from "./preview/Markdown";
 import { isCalendarIntent } from "./queryIntent";
 import RecoveryDialog, { type RecoveryReport } from "./RecoveryDialog";
 import { documentKind } from "./session";
+import { chatTarget, modelsFor } from "./modelCatalog";
 import SettingsModal from "./SettingsModal";
 import Sources from "./shell/Sources";
 import SpaceNavigation from "./shell/SpaceNavigation";
+import QuickSearch, { type SearchDestination } from "./shell/QuickSearch";
+import { restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import WorkspaceRail from "./shell/WorkspaceRail";
 import Titlebar from "./shell/Titlebar";
 import KnowledgePanelResizer from "./shell/KnowledgePanelResizer";
@@ -221,6 +226,7 @@ export default function App() {
   const [line, setLine] = useState<number>();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [focusedModelService, setFocusedModelService] = useState<string>();
   const [settingsFromFirstUse, setSettingsFromFirstUse] = useState(false);
   const [panelOpen, setPanelOpen] = useState(() =>
     readPanePreference("panel-open"),
@@ -228,14 +234,20 @@ export default function App() {
   const [panel, setPanel] = useState<"search" | "ask">("search");
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  const [quickSearch, setQuickSearch] = useState(false);
+  const searchOrigin = useRef<HTMLElement | undefined>(undefined);
+  const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
+  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string} | null>(null);
+  function showQuickSearch() {
+    if (!workspaceRef.current || globalThis.document.querySelector('[role="dialog"]')) return;
+    const origin = globalThis.document.activeElement;
+    searchOrigin.current = origin instanceof HTMLElement ? origin : undefined;
+    setQuickSearch(true);
+  }
   const [offlineExample, setOfflineExample] = useState<LibraryDocument>();
   const previousExampleProject = useRef<string | undefined>(undefined);
   const [scope, setScope] = useState<"workspace" | "current">("workspace");
   const [searchScope, setSearchScope] = useState<"workspace" | "current">("workspace");
-  const [retrievalMode, setRetrievalMode] = useState<
-    "keyword" | "hybrid" | "rerank"
-  >("hybrid");
-  const semantic = retrievalMode !== "keyword";
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     try {
       return Math.max(
@@ -328,6 +340,7 @@ export default function App() {
   const [, redrawCalendar] = useState(0);
   const [question, setQuestion] = useState("");
   const questionRef = useRef(question);
+  const approvedModelDestinations = useRef(new Set<string>());
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const [focusQuestion, setFocusQuestion] = useState(false);
   questionRef.current = question;
@@ -346,6 +359,54 @@ export default function App() {
   const [generalAsk, setGeneralAsk] = useState(false);
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
+  const [rulesEpoch,setRulesEpoch] = useState(0);
+  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;path?:string}>();
+  const spaceData = useSpaceRules(isTauri(),workspace?.root,undefined,rulesEpoch);
+  const selectedProject = generalAsk ? draftContext.sources?.projectId : undefined;
+  const selectedData = useSpaceRules(isTauri() && !!selectedProject,undefined,selectedProject??undefined,rulesEpoch);
+  const effective = generalAsk ? selectedData : spaceData;
+  const rules = effective.snapshot.rules;
+  const [overrides,setOverrides] = useState<{key:string;mode?:RetrievalMode;reading?:ReadingMode;model?:string}>({key:""});
+  const turnRules = overrides.key === effective.key ? overrides : {key:effective.key};
+  const retrievalMode:RetrievalMode = turnRules.mode ?? (rules.mode || "hybrid");
+  const setRetrievalMode = (mode:RetrievalMode) => setOverrides({...turnRules,mode});
+  const reading:ReadingMode = turnRules.reading ?? rules.readingMode;
+  const modelOverride = turnRules.model?.trim() || "";
+  const semantic = retrievalMode !== "keyword";
+  const [excerpt,setExcerpt] = useState<(Excerpt & {path:string}) | null>(null);
+  useEffect(()=>{setOverrides(old=>old.key===effective.key?old:{key:effective.key});setExcerpt(null)},[effective.key]);
+  const manageSpace = () => setSpacePanel({tab:"overview"});
+  function openFromManager(path:string,line:number){
+    setSpacePanel(undefined);
+    requestAnimationFrame(()=>void (async()=>{
+      if(!await leaveGeneralForDocument())return;
+      if(docRef.current?.path!==path || welcome || calendarOpen){
+        if(!await openPath(path))return;
+      }
+      if(docRef.current?.path===path){
+        setWikiOpen(false); revealDocumentPane(); setMode("source"); setLine(undefined);
+        requestAnimationFrame(()=>{if(docRef.current?.path===path)setLine(line)});
+      }
+    })());
+  }
+  function trySpaceQuestion(text:string){
+    setSpacePanel(undefined);
+    requestAnimationFrame(()=>void (async()=>{
+      if(!await leaveGeneralForDocument() || !await newConversation()) return;
+      setScope("workspace");setWikiOpen(false);setPanel("ask");setPanelOpen(true);
+      questionRef.current=text;setQuestion(text);assistantRef.current.saveDraft(null,text,{});
+      setFocusQuestion(true);
+    })());
+  }
+  function rulesPane(section:"answers"|"retrieval"){
+    if(!workspace)return null;
+    if(spaceData.loading)return <p role="status">{t("正在读取空间规则…","Loading space rules…")}</p>;
+    if(spaceData.error)return <p role="alert">{displayError(spaceData.error)} <button onClick={()=>setRulesEpoch(n=>n+1)}>{t("重试","Retry")}</button></p>;
+    return <SpaceRulesPanel key={section+workspace.root} workspace={workspace} settings={settings} section={section}
+      snapshot={spaceData.snapshot} onSaved={next=>{spaceData.update(next);if(selectedProject===workspace.managedProjectId)selectedData.update(next);setOverrides({key:effective.key})}} onTest={trySpaceQuestion}
+      onPreferences={()=>{setSpacePanel(undefined);requestAnimationFrame(()=>void leaveGeneralForDocument().then(ready=>{if(ready){setPanel("ask");setPanelOpen(true);requestAnimationFrame(()=>setPreferencesOpen(true))}}))}}
+      onOpen={openFromManager} disabled={busy || !!libraryView.projects.find(p=>p.id===workspace.managedProjectId)?.archived}/>;
+  }
   const publishedTopic = usePublishedTopic(generalAsk ? draftContext.sources : undefined);
   const topicScope = generalAsk ? draftContext.sources?.topic : undefined;
   const invalidTopic = !!topicScope && !publishedTopic?.valid;
@@ -358,7 +419,7 @@ export default function App() {
     saveAssistantDraft(currentAssistantScope(), text);
   }
   const branchParent = draftContext.branch?.parentTurnId;
-  const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; baseUrl: string; model: string; intent: string }>();
+  const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; retryModel?: string; baseUrl: string; model: string; intent: string }>();
   const [chooseRequest, setChooseRequest] = useState(0);
   const [sourceBusy, setSourceBusy] = useState(false);
   const sourceBusyRef = useRef(false);
@@ -421,7 +482,7 @@ export default function App() {
     const projectId=workspace?.managedProjectId;
     if(!projectId || navigationBlocked())return;
     try {
-      await assistant.flushDraft();
+      await assistant.flushForNavigation();
       if(projectId!==workspaceRef.current?.managedProjectId || !(await switchGeneral(true)))return;
     } catch(error) { fail(error); return; }
     setPendingTopic({projectId,topic:{pageId,revision}});setWikiOpen(false);setPanel("ask");setPanelOpen(true);
@@ -468,6 +529,7 @@ export default function App() {
     message: string;
     requestId: string;
     retry?: Turn;
+    retryModel?: string;
     retryDraft?: string;
   }>();
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -537,6 +599,40 @@ export default function App() {
     cleared: boolean;
     retry: boolean;
   } | null>(null);
+  type LiveAnswer = {
+    id: string; owner: string | undefined; conversationId?: string; text: string; stage: string;
+    sources: SearchResult[]; snapshot: AnswerSnapshot; stopped: boolean; finished: Promise<void>;
+    submission: NonNullable<typeof submittedQuestion.current>;
+  };
+  const liveAnswers = useRef(new Map<string, LiveAnswer>());
+  const backgroundResults = useRef(new Map<string, string>());
+  const [,refreshRuns] = useState(0);
+  function showConversationRun(conversationId?: string) {
+    const run = [...liveAnswers.current.values()].find(r => r.conversationId === conversationId && r.owner === assistantRef.current.workspaceKey);
+    if (!run && liveAnswers.current.get(requestRef.current) && !liveAnswers.current.get(requestRef.current)?.conversationId) return;
+    if (conversationId) backgroundResults.current.delete(conversationId);
+    if (run?.id === requestRef.current) return;
+    streamBuffer.current?.clear();
+    requestRef.current = run?.id ?? "";
+    chatInFlight.current = !!run;
+    stoppedRequest.current = run?.stopped ? run.id : "";
+    submittedQuestion.current = run?.submission ?? null;
+    setChatBusy(!!run);
+    setChatStopping(!!run?.stopped);
+    setChatStage(run?.stage ?? "");
+    setAsked(run?.submission.text ?? "");
+    setAnswer(run?.text ?? "");
+    setAnswerSources(run?.sources ?? []);
+    setAnswerSnapshot(run?.snapshot ?? null);
+    setAnswerComplete(false);
+    setAnswerExternalSources([]);
+    setAnswerChartWarnings([]);
+    setRejectedCharts([]);
+    setAnswerWarning("");
+  }
+  useLayoutEffect(() => {
+    showConversationRun(assistant.conversation?.id);
+  }, [assistant.workspaceKey, assistant.conversation?.id]);
   function acceptQuestion(id: string) {
     const submitted = submittedQuestion.current;
     if (!submitted || submitted.id !== id || submitted.cleared) return;
@@ -696,13 +792,12 @@ export default function App() {
     booting ||
     libraryMutationBusy ||
     indexBusy ||
-    chatBusy ||
     importBusy ||
     calendarWriting ||
     workspaceBusy ||
     nameBusy;
   const busy = generalBusy || !!startupError;
-  const taskBusy = indexBusy || chatBusy || importBusy || libraryMutationBusy;
+  const taskBusy = indexBusy || importBusy || libraryMutationBusy;
   const importProjectId = isExampleSpace
     ? (previousExampleProject.current ?? "inbox")
     : (workspace?.managedProjectId ?? "inbox");
@@ -711,7 +806,7 @@ export default function App() {
     busy: taskBusy,
     booting,
     settingsOpen,
-    indexOpen: indexOpen || backupOpen || recoveryOpen,
+    indexOpen: indexOpen || !!spacePanel || backupOpen || recoveryOpen,
     importOpen,
     nameDialog,
   });
@@ -720,7 +815,7 @@ export default function App() {
     busy: taskBusy,
     booting,
     settingsOpen,
-    indexOpen: indexOpen || backupOpen || recoveryOpen,
+    indexOpen: indexOpen || !!spacePanel || backupOpen || recoveryOpen,
     importOpen,
     nameDialog,
   };
@@ -741,7 +836,7 @@ export default function App() {
       !!answerTransferRef.current ||
       workspaceTransition.current ||
       importBusyRef.current ||
-      chatInFlight.current ||
+      (chatInFlight.current && !liveAnswers.current.get(requestRef.current)?.conversationId) ||
       newConversationInFlight.current ||
       sourceBusyRef.current ||
       closingRef.current
@@ -930,10 +1025,12 @@ export default function App() {
           : old.filter((value) => value !== id),
       );
   }
-  async function refreshLibrary() {
+  async function refreshLibrary() { await refreshLibraryData(); }
+  async function refreshLibraryData() {
     const request = ++libraryRefreshSequence.current;
     const next = await invoke("library_list");
     if (request === libraryRefreshSequence.current) setLibraryView(next);
+    return next;
   }
   async function refreshFiles() {
     const epoch = workspaceEpoch.current;
@@ -964,16 +1061,24 @@ export default function App() {
       "assistant-accepted",
       (event) => {
         const { requestId } = event.payload;
+        const run = liveAnswers.current.get(requestId);
+        if (run) {
+          if (run.owner === assistantRef.current.workspaceKey)
+            void assistantRef.current.list().catch(() => {});
+          if (requestId !== requestRef.current) run.submission.cleared = true;
+          if (run.stopped) void invoke("cancel_chat", { requestId }).catch(fail);
+        }
         if (requestId !== requestRef.current) return;
         acceptQuestion(requestId);
-        if (stoppedRequest.current === requestId)
-          void invoke("cancel_chat", { requestId }).catch(fail);
+
       },
     );
     const sourceListener = listen<{
       requestId: string;
       sources: SearchResult[];
     }>("chat-sources", (event) => {
+      const run = liveAnswers.current.get(event.payload.requestId);
+      if (run && !run.stopped) run.sources = event.payload.sources;
       if (
         event.payload.requestId === requestRef.current &&
         stoppedRequest.current !== event.payload.requestId
@@ -985,15 +1090,27 @@ export default function App() {
       stage: string;
       detail: string;
     }>("chat-status", (event) => {
+      const detail = event.payload.stage === "waiting"
+        ? t("正在等待模型回复…", "Waiting for the model’s reply…")
+        : event.payload.stage === "queued"
+          ? t(event.payload.detail, `Queued · ${event.payload.detail.match(/\d+/)?.[0] ?? "0"} conversations ahead`)
+          : event.payload.detail;
+      const run = liveAnswers.current.get(event.payload.requestId);
+      if (run && !run.stopped) {
+        run.stage = detail;
+        refreshRuns(count => count + 1);
+      }
       if (
         event.payload.requestId === requestRef.current &&
         stoppedRequest.current !== event.payload.requestId
       )
-        setChatStage(event.payload.detail);
+        setChatStage(detail);
     });
     const unlisten = listen<{ requestId: string; delta: string }>(
       "chat-delta",
       (event) => {
+        const run = liveAnswers.current.get(event.payload.requestId);
+        if (run && !run.stopped) run.text += event.payload.delta;
         if (
           event.payload.requestId === requestRef.current &&
           stoppedRequest.current !== event.payload.requestId
@@ -1023,7 +1140,7 @@ export default function App() {
             ? await invoke("open_workspace", { root: boot.lastWorkspace })
             : await invoke("open_library", { projectId: null });
         if (disposed) return;
-        await refreshLibrary();
+        const openedLibrary = await refreshLibraryData();
         if (!disposed && epoch === workspaceEpoch.current) {
           setWorkspace(ws);
           workspaceRef.current = ws;
@@ -1031,6 +1148,8 @@ export default function App() {
           if (ws.warning) notify(ws.warning);
           const saved = readEditorSession(ws.root);
           if (saved) await openPath(saved.path, undefined, true, saved);
+          const existing = !!saved || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
+          if (!disposed) setPendingWork(restoreLocation(existing));
         }
       })
       .catch((e) => {
@@ -1133,7 +1252,7 @@ export default function App() {
       } catch {
         /* Conflict drafts are retained. */
       }
-      if (indexBusy || chatBusy || importBusyRef.current) {
+      if (indexBusy || liveAnswers.current.size || importBusyRef.current) {
         const leave = await confirm(
           msg("正在进行的导入、建库或问答将停止，已完成内容会保留。确定退出？"),
           { title: msg("退出砚台"), kind: "warning" },
@@ -1145,9 +1264,11 @@ export default function App() {
       }
       if (importBusyRef.current)
         await invoke("cancel_import").catch(() => {});
-      if (chatInFlight.current && requestRef.current) {
-        stoppedRequest.current = requestRef.current;
-        await invoke("cancel_chat", { requestId: stoppedRequest.current });
+      const stopping = [...liveAnswers.current.values()];
+      for (const run of stopping) {
+        run.stopped = true;
+        if (requestRef.current === run.id) stoppedRequest.current = run.id;
+        await invoke("cancel_chat", {requestId:run.id});
       }
       if (
         questionRef.current.trim() ||
@@ -1159,6 +1280,7 @@ export default function App() {
         );
       // A failed assistant draft must cancel exit, just like a document draft.
       await assistantRef.current.flushDraft();
+      await Promise.all(stopping.map(run => run.finished));
       await flushRevisions();
       cancelSearch();
       const ws = workspaceRef.current;
@@ -1198,6 +1320,11 @@ export default function App() {
       if (e.defaultPrevented || isImeEvent(e)) return;
       if (booting || startupError) return;
       if ((e.target as Element)?.closest?.('[role="dialog"]')) return;
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        showQuickSearch();
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void saveCurrent()
@@ -1213,6 +1340,7 @@ export default function App() {
         if (!busy) {
           setSettingsFromFirstUse(false);
           setSettingsOpen(false);
+          setFocusedModelService(undefined);
           setIndexOpen(false);
           setNameDialog(null);
         }
@@ -1223,7 +1351,7 @@ export default function App() {
   });
   async function mayLeave() {
     try {
-      await assistant.flushDraft();
+      await assistant.flushForNavigation();
     } catch (e) {
       fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
       return false;
@@ -1406,6 +1534,59 @@ export default function App() {
     setWelcome(true);
     revealDocumentPane();
   }
+  async function openSearchDestination(result: SearchDestination, projectId: string | null) {
+    if (!workspaceRef.current || navigationBlocked()) return false;
+    const scopeChanged = !!projectId && workspaceRef.current.managedProjectId !== projectId;
+    if (result.kind === "file") {
+      if (projectId) {
+        const item = libraryView.documents.find(d => d.projectId === projectId && d.path === result.path && d.status === "ready");
+        if (!item) return false;
+        return openLibraryDocument(item, result.passage ? {...result.passage, requireVersion:true} : undefined);
+      }
+      if (!await leaveGeneralForDocument()) return false;
+      return openPath(result.path, result.passage ? {...result.passage, requireVersion:true} : undefined);
+    }
+    if (result.kind === "history" && result.general) {
+      if (!await switchGeneral(true)) return false;
+    } else {
+      if (!await leaveGeneralForDocument()) return false;
+      if (projectId && projectId !== workspaceRef.current.managedProjectId && !await useLibrary(projectId)) return false;
+    }
+    setWikiOpen(false); setCompanionOpen(false); setPanelOpen(true);
+    if (result.kind === "full") {
+      clearDocumentWorkbench();
+      if (scopeChanged || result.query) setSearchScope("workspace");
+      if (result.query || scopeChanged) setQuery(result.query);
+      setPanel("search");
+      requestAnimationFrame(()=>searchInput.current?.focus());
+    } else {
+      setPanel("ask");
+      setPendingHistory({ id:result.id, general:result.general, root:workspaceRef.current.root });
+    }
+    return true;
+  }
+  useEffect(()=>{
+    if (!pendingHistory || !workspace || assistant.loading || generalAsk !== pendingHistory.general) return;
+    setPendingHistory(null);
+    if (pendingHistory.general || workspace.root===pendingHistory.root)
+      void selectRecentConversation(pendingHistory.id);
+  }, [pendingHistory, workspace?.root, assistant.loading, generalAsk]);
+  useEffect(()=>{
+    if (booting || !pendingWork || !workspace) return;
+    const target = pendingWork;
+    setPendingWork(null);
+    if (target.destination==="chat" && enableGeneralAsk) {
+      setGeneralAsk(true); setPanel("ask"); setPanelOpen(true);
+      if(target.conversation) setPendingHistory({id:target.conversation,general:true,root:workspace.root});
+    } else if ((target.destination==="tasks" || target.destination==="calendar") && workspace.managedProjectId) {
+      void openPlanning(target.destination);
+    }
+  }, [booting, pendingWork, workspace?.root]);
+  useEffect(()=>{
+    if (booting || startupError || pendingWork || pendingHistory || !workspace || assistant.loading) return;
+    rememberLocation({destination: generalAsk && panelOpen && panel==="ask" ? "chat" : planningView ?? "documents",
+      conversation: generalAsk ? assistant.conversation?.id : undefined, project: workspace.managedProjectId ?? undefined});
+  }, [booting, startupError, pendingWork, pendingHistory, workspace?.root, generalAsk, panelOpen, panel, planningView, assistant.loading, assistant.conversation?.id]);
   async function openLibraryDocument(
     doc: LibraryDocument,
     target?: OpeningSource,
@@ -1565,6 +1746,8 @@ export default function App() {
     };
   }, []);
   const libraryProps = {
+    onManage: native ? manageSpace : undefined,
+    onChunks: native ? (path:string)=>setSpacePanel({tab:"chunks",path}) : undefined,
     browseFolder: currentFolder,
     folderNavigation: folderNavigation.current,
     onBrowseFolder: (path: string) => void showLibraryHome(path),
@@ -2452,7 +2635,7 @@ export default function App() {
     newConversationInFlight.current = true;
     setOpeningConversation(true);
     try {
-      await assistant.flushDraft();
+      await assistant.flushForNavigation();
       const next = await assistant.load(id);
       if (next) activateConversation(next);
     } catch (error) {
@@ -2472,8 +2655,15 @@ export default function App() {
     newConversationInFlight.current = true;
     setOpeningConversation(true);
     try {
-      await assistant.flushDraft();
-      assistant.clear();
+      await assistant.flushForNavigation();
+      if (workbenchOpen && !generalAsk) {
+        assistant.openBlankGeneral();
+        clearDocumentWorkbench();
+        setGeneralAsk(true);
+      } else {
+        assistant.clear();
+      }
+      setExcerpt(null); setOverrides({key:effective.key});
       setCitationPreview(undefined);
       restoreDraftContext();
       clearMemorySelection();
@@ -2513,6 +2703,8 @@ export default function App() {
         : null;
   }
   const assistantScope = currentAssistantScope();
+  useEffect(()=>{setExcerpt(prev=>prev?.path===assistantScope?prev:null)},[assistantScope]);
+  useEffect(()=>{setExcerpt(null);setOverrides(prev=>({key:prev.key,mode:prev.mode}))},[assistant.conversation?.id]);
   useEffect(() => {
     setHistoryBackground(undefined);
     setSkipPreferences(false);
@@ -2525,7 +2717,7 @@ export default function App() {
     if (generalAsk === next) return true;
     if (navigationBlocked()) return false;
     try {
-      await assistant.flushDraft();
+      await assistant.flushForNavigation();
       if (navigationBlocked()) return false;
       restoreDraftContext();
       clearMemorySelection();
@@ -2662,7 +2854,7 @@ export default function App() {
       ))) return;
       if (epoch !== workspaceEpoch.current || docRef.current?.path !== before?.path) return;
       await saveCurrent();
-      await assistant.flushDraft();
+      await assistant.flushForNavigation();
       const latest = syncEditor();
       if (epoch !== workspaceEpoch.current || session !== assistantRef.current.conversation?.id ||
           latest?.path !== before?.path || latest?.content !== latest?.saved || navigationBlocked()) return;
@@ -2720,6 +2912,21 @@ export default function App() {
     const current = syncEditor();
     const selected = editorHandle.current?.selectedText();
     if (!selected?.trim() || !current || navigationBlocked() || generalAsk) return;
+    if(current.saved!==current.content || current.conflict){
+      fail(t("请先保存原文，再选择要提问的部分。","Save the document, then select the passage again."));return;
+    }
+    const body=current.saved.replace(/\r\n/g,"\n");
+    const part=selected.replace(/\r\n/g,"\n");
+    const offset=body.indexOf(part);
+    const position=editorHandle.current?.capturePosition()?.selection;
+    const start=position!=null && body.slice(position,position+part.length)===part?position:
+      position!=null && position>=part.length && body.slice(position-part.length,position)===part?position-part.length:
+      offset===body.lastIndexOf(part)?offset:-1;
+    if(start<0){
+      fail(t("无法唯一定位这段文字，请在源码中重新选取。","Select this passage in Source to locate it precisely."));return;
+    }
+    const before=body.slice(0,start).split("\n"),after=body.slice(0,start+part.length).split("\n");
+    const selection={path:current.path,hash:current.hash,startLine:before.length,startColumn:before.at(-1)!.length+1,endLine:after.length,endColumn:after.at(-1)!.length+1};
     const excerpt = selected.split(/\r?\n/).map(line => "> " + line).join("\n");
     const block = t("文档选段", "Selected passage") + " · " + titleOf(current.path) + "\n" + excerpt;
     const previous = questionRef.current;
@@ -2728,9 +2935,9 @@ export default function App() {
       fail(t("加入选段后草稿超过 16000 字。请缩短选区或当前问题。", "The draft would exceed 16,000 characters. Shorten the selection or the current question."));
       return;
     }
-    const useCurrent = !assistant.conversation && !assistantScopeChanged && !questionRef.current.trim();
-    const scopePath = useCurrent ? current.path : currentAssistantScope();
-    if (useCurrent) setScope("current");
+    const scopePath=current.path;
+    if(currentAssistantScope()!==current.path)setAssistantScopeChanged(true);
+    setScope("current");setExcerpt(selection);setOverrides({...turnRules,reading:"grounded"});
     questionRef.current = draft;
     setQuestion(draft);
     saveAssistantDraft(scopePath, draft);
@@ -2766,7 +2973,8 @@ export default function App() {
         if (ready) openPanel();
       });
   }
-  async function ask(options?: { retry: Turn }, consent?: VisionConsent, reviewedIntent?: string) {
+  async function ask(options?: { retry: Turn; model?: string }, consent?: VisionConsent, reviewedIntent?: string) {
+    if (chatInFlight.current) return;
     const prompt = options?.retry.question ?? question;
     if (
       (!workspace && !generalAsk) ||
@@ -2787,7 +2995,10 @@ export default function App() {
       notify({ key: "请打开文档，或选择当前空间。" });
       return;
     }
-    if (!options?.retry && !generalAsk) {
+    if (!options?.retry && excerpt && (excerpt.path!==currentAssistantScope() || excerpt.hash!==docRef.current?.hash || dirty)){
+      fail(t("选区已变化，请移除后重新选择。","The passage changed. Remove and reselect it."));return;
+    }
+    if (!options?.retry && !generalAsk && !excerpt && reading!=="general") {
       const range = calendarQueryRange(prompt);
       if (range) {
         await routeDateQuery(range, currentAssistantScope() ?? undefined);
@@ -2800,15 +3011,80 @@ export default function App() {
       navigationBlocked()
     )
       return;
-    if (!settings?.chat.enabled) {
-      openFirstUseModelSettings();
-      return;
+    if (generalAsk && !options?.retry && !draftContext.sources?.projectId &&
+        !draftContext.sources?.attachments?.length && !historyBackground) {
+      const conversationId = assistant.conversation?.id;
+      const needsDocument = await invoke("question_needs_document", {
+        question: prompt, hasHistory: !!assistant.conversation?.activeLeafId,
+      }).catch(() => false);
+      if (epoch !== workspaceEpoch.current || navigation !== openSequence.current ||
+          conversationId !== assistantRef.current.conversation?.id || prompt !== questionRef.current ||
+          navigationBlocked() || chatInFlight.current) return;
+      if (needsDocument === true) {
+        setChooseRequest(n => n + 1);
+        notify(t("先选择要阅读的文档。问题已保留。", "Choose the document to read. Your question is saved."));
+        return;
+      }
+    }
+    if (!settings) return;
+    if (!settings.chat.enabled) {
+      const canUseAppFacts = (reading === "auto" || reading === "general") && !excerpt && !historyBackground &&
+        await invoke("local_version_question", {question: prompt}).catch(() => false);
+      if (!canUseAppFacts) {
+        openFirstUseModelSettings();
+        return;
+      }
+      if (epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked()) return;
     }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
+    const original = options?.retry && selectedCandidate(options.retry);
+    const pinned = original?.modelReference;
+    const legacyRetry = !!options?.retry && !pinned && !!settings.modelCatalog;
+    const chosenModel = options?.retry
+      ? (options.model || pinned || "")
+      : (modelOverride || (reading !== "general" && rules.model) || "");
+    const target = chatTarget(settings, chosenModel);
+    if (chosenModel.startsWith("ink:model:") && !target.reference) {
+      fail(t("原模型服务已停用或更改，请在回答操作中选择「改用其他模型重答」。", "The saved provider changed or is disabled. Choose a different model in the reply actions."));
+      return;
+    }
+    const hasSources = !!historyBackground || (generalAsk
+      ? !!(plan?.projectId || plan?.attachments?.length || plan?.image || plan?.documentIds?.length || original?.response?.externalSources?.length)
+      : !!options?.retry || reading !== "general");
+    const scope = options?.retry ? assistant.conversation?.scope : currentAssistantScope();
+    const destinationKey = JSON.stringify([libraryId, target.address, target.reference?.split(".")[0], generalAsk ? plan : [workspace?.root,scope,options?.retry ? null : excerpt?.hash], historyBackground?.reference]);
+    const firstContact = hasSources && (!!settings.modelCatalog?.revision || target.address !== settings.chat.baseUrl) && !approvedModelDestinations.current.has(destinationKey);
+    const differentModel = !!options?.model;
+    const conversationId = assistant.conversation?.id;
+    if (!consent && target.address && (legacyRetry || differentModel || (firstContact && plan?.image?.mode !== "vision"))) {
+      const lead = legacyRetry ? t("这条旧回答未记录原服务地址。", "The original service address was not recorded for this answer.") : "";
+      const action = options?.retry ? (hasSources
+        ? t("将原问题和原资料发送给", "Send the original question and its sources to")
+        : t("将原问题发送给", "Send the original question to")) : t("本轮资料将发送给","This turn’s sources will be sent to");
+      const sourcesInScope: string[] = [];
+      if (hasSources) {
+        const project = libraryView.projects.find(item => item.id === plan?.projectId);
+        if (project) sourcesInScope.push(project.title);
+        if (plan?.topic) sourcesInScope.push(t("专题", "Topic") + " v" + plan.topic.revision);
+        for (const id of new Set([...(plan?.documentIds ?? []), ...(plan?.image ? [plan.image.documentId] : [])])) {
+          sourcesInScope.push(libraryView.documents.find(doc => doc.id === id)?.title ?? t("已选文档", "Selected document"));
+        }
+        if (plan?.attachments?.length) sourcesInScope.push(t(`${plan.attachments.length} 个附件`, `${plan.attachments.length} attachments`));
+        if (!generalAsk) sourcesInScope.push(scope ? basename(scope) : (workspace?.name || t("当前空间", "Current space")));
+        if (historyBackground) sourcesInScope.push(t("选定的历史回答", "Selected past answer"));
+      }
+      const scopeText = sourcesInScope.length ? "\n" + t("可使用的资料", "Available sources") + " · " + sourcesInScope.join(" · ") : "";
+      const confirmed = await confirm(lead + action + " " + target.address + " · " + target.model + scopeText, {title: options?.retry ? t("确认重答模型", "Confirm regeneration model") : t("确认资料接收方","Confirm destination"),kind:"info"});
+      if (!confirmed || epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked() || chatInFlight.current ||
+          conversationId !== assistantRef.current.conversation?.id ||
+          (options?.retry && options.retry.selectedCandidateId !== assistantRef.current.conversation?.turns.find(turn => turn.id===options.retry.id)?.selectedCandidateId) ||
+          (!options?.retry && (prompt !== questionRef.current || plan !== draftContextRef.current.sources))) return;
+      approvedModelDestinations.current.add(destinationKey);
+    }
     const reviewIntent = (conversationId?: string) =>
-      JSON.stringify([generalAsk, conversationId, epoch, navigation, plan, prompt, options?.retry?.id]);
+      JSON.stringify([generalAsk, conversationId, epoch, navigation, plan, prompt, options?.retry?.id, chosenModel]);
     if (consent && (reviewIntent(assistant.conversation?.id) !== reviewedIntent || !generalAsk || plan?.image?.mode !== "vision" ||
-      plan.image.documentId !== consent.documentId || settings.chat.baseUrl !== consent.baseUrl)) {
+      plan.image.documentId !== consent.documentId || target.address !== consent.baseUrl)) {
       fail(t("图片、问题或发送范围已变化，请重新确认。", "The image, question or source selection changed. Review before sending."));
       return;
     }
@@ -2838,8 +3114,8 @@ export default function App() {
         ) return;
       }
       setVisionReview({
-        photo, retry: options?.retry, baseUrl: settings.chat.baseUrl,
-        model: settings.chat.model, intent: reviewIntent(conversationId),
+        photo, retry: options?.retry, retryModel: options?.model, baseUrl: target.address,
+        model: options?.retry && !differentModel && pinned ? original?.response?.model || target.model : target.model, intent: reviewIntent(conversationId),
       });
       return;
     }
@@ -2873,9 +3149,16 @@ export default function App() {
           : `当前空间 · ${workspace?.name ?? ""}`,
       scopePath: frozenScope,
       mode: retrievalMode,
-      model: consent?.model ?? settings.chat.model,
+      model: consent?.model ?? target.model,
       createdAt: new Date().toISOString(),
     };
+    let finish!: () => void;
+    const finished = new Promise<void>(resolve => {finish = resolve;});
+    const run: LiveAnswer = {
+      id, owner: assistant.workspaceKey, text: "", sources: [], snapshot,
+      stopped: false, finished, stage: "正在准备本轮资料…", submission: submittedQuestion.current,
+    };
+    liveAnswers.current.set(id, run);
     setAnswerSnapshot(snapshot);
     setAnswerComplete(false);
     setAnswerChartWarnings([]);
@@ -2888,7 +3171,7 @@ export default function App() {
     setChatBusy(true);
     try {
       await chatEventsReady.current;
-      if (stoppedRequest.current === id)
+      if (run.stopped)
         throw Error(msg("已停止生成，问题未发送。"));
       const next = await assistant.start(
         frozenScope,
@@ -2913,17 +3196,32 @@ export default function App() {
               }
             : {}),
           memoryOptions: {
+            ...(!options?.retry ? {
+              ...(turnRules.reading ? {readingMode:turnRules.reading} : {}),
+              ...(turnRules.mode ? {retrievalOverride:turnRules.mode} : {}),
+              ...((target.reference || chosenModel) ? {model: target.reference || chosenModel} : {}),
+              ...(excerpt && !generalAsk ? {selection:{hash:excerpt.hash,startLine:excerpt.startLine,endLine:excerpt.endLine,startColumn:excerpt.startColumn,endColumn:excerpt.endColumn}} : {}),
+            } : (differentModel || legacyRetry) && target.reference ? {retryModel:target.reference} : {}),
             skipPreferences,
             history:
-              frozenScope === assistantScope
+              !options?.retry && frozenScope === assistantScope
                 ? (historyBackground?.reference ?? null)
                 : null,
           },
         },
-        () => stoppedRequest.current === id,
+        () => run.stopped,
+        conversationId => { run.conversationId = conversationId; refreshRuns(count => count + 1); },
       );
-      if (requestRef.current !== id || epoch !== workspaceEpoch.current) return;
+      if (requestRef.current !== id || assistantRef.current.workspaceKey !== run.owner) {
+        if (run.conversationId) {
+          const last = next.turns.find(turn => turn.id === next.activeLeafId);
+          const candidate = last && selectedCandidate(last);
+          backgroundResults.current.set(run.conversationId, candidate?.status === "failed" ? "需要重试" : run.stopped ? "已停止" : "已完成 · 未读");
+        }
+        return;
+      }
       acceptQuestion(id);
+      if(!options?.retry){setExcerpt(null);setOverrides({key:effective.key,mode:turnRules.mode})}
       clearMemorySelection();
       streamBuffer.current?.clear();
       const turn =
@@ -2950,7 +3248,9 @@ export default function App() {
       if (!options?.retry) setAssistantScopeChanged(false);
       setChatStage("");
     } catch (e) {
-      if (requestRef.current === id && epoch === workspaceEpoch.current) {
+      if (run.conversationId && requestRef.current !== id)
+        backgroundResults.current.set(run.conversationId, "需要重试");
+      if (requestRef.current === id && assistantRef.current.workspaceKey === run.owner) {
         const message = displayError(e);
         if (message.includes("历史问题已")) setHistoryBackground(undefined);
         if (stoppedRequest.current === id && message.includes("已停止"))
@@ -2962,7 +3262,7 @@ export default function App() {
             ...(submittedQuestion.current?.cleared
               ? {}
               : options
-                ? { retry: options.retry }
+                ? { retry: options.retry, retryModel: options.model }
                 : { retryDraft: prompt }),
           });
         setAnswerWarning(message);
@@ -2970,6 +3270,9 @@ export default function App() {
         setChatStage("");
       }
     } finally {
+      liveAnswers.current.delete(id);
+      finish();
+      refreshRuns(count => count + 1);
       if (requestRef.current === id) {
         streamBuffer.current?.clear();
         requestRef.current = "";
@@ -2986,6 +3289,8 @@ export default function App() {
   async function stopChat() {
     const requestId = requestRef.current;
     if (!requestId || stoppedRequest.current === requestId) return;
+    const run = liveAnswers.current.get(requestId);
+    if (run) run.stopped = true;
     stoppedRequest.current = requestId;
     streamBuffer.current?.clear();
     setChatStopping(true);
@@ -2994,6 +3299,7 @@ export default function App() {
     } catch (error) {
       if (requestRef.current !== requestId) return;
       stoppedRequest.current = "";
+      if (run) run.stopped = false;
       setChatStopping(false);
       fail(error);
     }
@@ -3296,6 +3602,7 @@ export default function App() {
               return;
             }
             setScope(next);
+            setExcerpt(null);
             setAssistantScopeChanged(true);
             const { branch, ...context } = draftContextRef.current;
             if (branch) restoreDraftContext(context);
@@ -3334,11 +3641,13 @@ export default function App() {
       <small className="knowledge-data-flow">
         {missingScope
           ? msg("请打开一篇文档，或在资料范围中选择空间。")
+          : panel==="ask" && reading==="general" ? t("普通问答，本轮不发送文档。","Chat without the document this turn.")
+          : panel==="ask" && !!retrievalScopePath ? t("按问题读取已保存的原文或检索片段。普通问题不附文档。","Uses saved text or relevant passages. General questions omit the document.")
           : msg(retrievalDisclosure[searchMode][panel])}
       </small>
       {panel === "ask" && (dirty || indexDirty) && (
         <p className="knowledge-index-note" role="status">
-          {dirty ? msg("当前编辑尚未保存。") : msg("索引待更新。")}{msg("回答使用已入库版本。")}
+          {dirty ? msg("当前编辑尚未保存。") : msg("索引待更新。")}{t("直读使用已保存原文，检索使用索引。","Direct reading uses saved text. Search uses the index.")}
           <button type="button" onClick={() => setIndexOpen(true)} disabled={chatBusy}>{msg("查看索引")}</button>
         </p>
       )}
@@ -3398,7 +3707,8 @@ export default function App() {
   }
   const composerLocked =
     assistant.loading || openingConversation || citationOpening;
-  const localOnlyTurn = draftContext.webAccess === "local-only";
+  const webBlocked = reading==="grounded" || !rules.allowWeb && reading!=="general";
+  const localOnlyTurn = webBlocked || draftContext.webAccess === "local-only";
   const turnControls = (
     <>
       {generalAsk && <ComposerTools><OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
@@ -3416,7 +3726,7 @@ export default function App() {
       <label
         className="composer-web-toggle"
         title={
-          localOnlyTurn
+          webBlocked ? t("本轮资料规则已关闭网页搜索。","Source rules disable web search this turn.") : localOnlyTurn
             ? msg("本轮不搜索网页。点击恢复自动判断。")
             : msg("本轮允许模型按需搜索网页，受联网设置限制。点击关闭。")
         }
@@ -3425,7 +3735,7 @@ export default function App() {
           type="checkbox"
           aria-label={msg("按需搜索网页")}
           checked={!localOnlyTurn}
-          disabled={chatBusy || composerLocked}
+          disabled={webBlocked || chatBusy || composerLocked}
           onChange={(event) => {
             const { webAccess, ...context } = draftContextRef.current;
             if (!event.target.checked)
@@ -3737,7 +4047,10 @@ export default function App() {
       {assetToEdit && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
+      {quickSearch && workspace && <QuickSearch workspace={workspace} library={libraryView} returnFocus={searchOrigin.current}
+        onOpen={openSearchDestination} onClose={()=>setQuickSearch(false)} />}
       <Titlebar
+        onSearch={workspace ? showQuickSearch : undefined}
         sidebarToggle={hasContextSidebar && (
           <button
             type="button"
@@ -3796,9 +4109,7 @@ export default function App() {
             generalOpen={!companionOpen && workbenchOpen && !wikiOpen}
             homeOpen={
               !companionOpen &&
-              !workbenchOpen &&
-              !wikiOpen &&
-              !calendarOpen &&
+              (wikiOpen || (!workbenchOpen && !calendarOpen)) &&
               !(panelOpen && panel === "search")
             }
             searchOpen={
@@ -3820,7 +4131,7 @@ export default function App() {
             onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => setFocusQuestion(true) : openGeneralAsk) : undefined}
             companionOpen={companionOpen}
             onCompanion={native ? openCompanion : undefined}
-            onSearch={() => openKnowledgePanel("search")}
+            onSearch={showQuickSearch}
             onIndex={() => setIndexOpen(true)}
           />
           <button
@@ -3829,7 +4140,7 @@ export default function App() {
             disabled={!settings || generalBusy || citationOpening}
             onClick={() => setSettingsOpen(true)}
           >
-            <Settings2 size={17} />
+            <Settings2 size={17} /><span className="rail-caption">{t("设置","Settings")}</span>
           </button>
         </WorkspaceRail>
         {showTaskNavigation && (
@@ -3865,7 +4176,12 @@ export default function App() {
               conversations={assistant.summaries}
               activeId={assistant.conversation?.id}
               loading={assistant.loading}
-              disabled={chatBusy || composerLocked || sourceBusy}
+              disabled={composerLocked || sourceBusy}
+              activity={(conversationId) => {
+                const run = [...liveAnswers.current.values()].find(item => item.conversationId === conversationId);
+                if (!run) return backgroundResults.current.get(conversationId);
+                return run.stopped ? t("正在停止","Stopping") : /^(排队|Queued)/.test(run.stage) ? run.stage : t("正在回答","Generating");
+              }}
               onNew={() => void newConversation()}
               onSelect={(id) => void selectRecentConversation(id)}
             />
@@ -3877,7 +4193,7 @@ export default function App() {
                     <p>{booting ? msg("正在读取文档列表…") : msg("资料暂不可读取")}</p>
                   </div>
                 ) : workspace?.managedProjectId ? (
-                  <LibraryBrowser {...libraryProps} compact />
+                  <LibraryBrowser {...libraryProps} compact onTopics={openTopics} />
                 ) : workspace ? (
                   <>
                     <div className="external-mode-note">
@@ -4147,6 +4463,7 @@ export default function App() {
               spacesPage ? (
                 <SpaceManager view={libraryView} onRefresh={refreshLibrary}
                   onArchived={async (id) => { if (workspaceRef.current?.managedProjectId === id && await useLibrary("inbox")) setSpacesPage(true); }}
+                  onManage={native ? id=>void (async()=>{if(workspaceRef.current?.managedProjectId===id || await useLibrary(id)) manageSpace()})() : undefined}
                   onRename={libraryProps.onSpaceRename}
                   onEnter={(id) => void libraryProps.onProject(id)}
                   onClose={() => { setSpacesPage(false); requestAnimationFrame(() => window.document.querySelector<HTMLButtonElement>(".space-entry button")?.focus()); }}
@@ -4221,6 +4538,9 @@ export default function App() {
                   </button>}
                 </div>}
                 <div className="file-actions">
+                  {native && !citationReturn && !generalAsk && !isPhoto && <button className="icon-button" type="button"
+                    aria-label={t("查看切片","View chunks")} title={t("查看切片","View chunks")} disabled={busy}
+                    onClick={()=>setSpacePanel({tab:"chunks",path:document.path})}><Database size={15}/></button>}
                   {!citationReturn && !generalAsk && !isPhoto && rangeOwner === document.path + ":" + document.revision + ":" + mode && (
                     <button className="button small" type="button" disabled={busy || composerLocked}
                       onMouseDown={e => e.preventDefault()} onClick={askFromSelection}>
@@ -4704,10 +5024,11 @@ export default function App() {
                     modes: knowledgeModes,
                     onClose: closeKnowledge,
                     onGeneral: enableGeneralAsk ? openGeneralAsk : undefined,
-                    canOpenGeneral: !chatBusy,
+                    canOpenGeneral: !composerLocked,
                   }}
                   controller={assistant}
-                  disabled={chatBusy || composerLocked || sourceBusy}
+                  disabled={composerLocked || sourceBusy}
+                  generating={chatBusy}
                   expanded={workbenchOpen}
                   onExpand={workbenchOpen ? closeKnowledge : expandDocumentChat}
                   onNew={() => void newConversation()}
@@ -4725,6 +5046,16 @@ export default function App() {
                   }
                 />
                 {!generalAsk && retrievalControls}
+                {native && <ReadingBar mode={retrievalMode} setMode={setRetrievalMode}
+                  reading={reading} setReading={reading=>setOverrides({...turnRules,reading})} rules={rules} settings={settings}
+                  model={turnRules.model??""} setModel={model=>setOverrides({...turnRules,model})}
+                  space={generalAsk && selectedProject ? libraryView.projects.find(p=>p.id===selectedProject)?.title??t("所选空间","Selected space"):undefined}
+                  withSources={!generalAsk || !!selectedProject || !!draftContext.sources?.attachments?.length}
+                  lockedSource={!!topicScope||!!draftContext.sources?.image || (generalAsk && !selectedProject)}
+                  disabled={chatBusy||composerLocked||effective.loading} vision={draftContext.sources?.image?.mode==="vision"}
+                  showRetrieval={!!selectedProject} excerpt={excerpt} clearExcerpt={()=>setExcerpt(null)}
+                  openRules={!generalAsk||!!selectedProject&&selectedProject===workspace?.managedProjectId?()=>setSpacePanel({tab:"answers"}):undefined}
+                  onPrompt={text=>{if(question.trim())setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});else fillSuggestion(text)}}/>}
                 {preferencesOpen && (workspace || generalAsk) && (
                   <AnswerPreferences
                     workspaceRoot={workspace?.root}
@@ -4742,7 +5073,7 @@ export default function App() {
                         onClick={() =>
                           void ask(
                             assistantRunError.retry
-                              ? { retry: assistantRunError.retry }
+                              ? { retry: assistantRunError.retry, model: assistantRunError.retryModel }
                               : undefined,
                           )
                         }
@@ -4773,6 +5104,16 @@ export default function App() {
                     mode={retrievalMode}
                     busy={chatBusy}
                     switching={composerLocked}
+                    onModelSettings={reference => {
+                      const service = settings?.modelCatalog?.services.find(s => s.models.some(m => m.reference === reference));
+                      if (reference?.startsWith("ink:model:") && !service) {
+                        notify(t("本轮使用的模型服务已变更，请选择其他模型重答。","This model service changed. Choose a different model to regenerate."));
+                        return;
+                      }
+                      setFocusedModelService(service?.id);
+                      setSettingsFromFirstUse(!service);
+                      setSettingsOpen(true);
+                    }}
                     progress={chatStopping ? msg("正在停止生成…") : chatStage}
                     live={
                       chatBusy
@@ -4815,6 +5156,7 @@ export default function App() {
                     } : undefined}
                     general={generalAsk}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
+                    onContinue={!composerLocked && !question.trim() && !documentScopeMissing ? ()=>fillSuggestion(t("继续阅读","Continue reading")) : undefined}
                     onVerifyClaim={!composerLocked && !documentScopeMissing && !question.trim() && (!generalAsk || draftContext.sources?.projectId || draftContext.sources?.attachments?.length) ? claim => {
                       const prompt = t(`请仅按本轮指定资料核对这句话：“${claim}”。分开列出有原句支持、与原句冲突及资料未提及的部分，给出引用和一个谨慎的改写。`,
                         `Check this claim against the currently selected sources: “${claim}”. Identify supported, contradicted and unmentioned parts with citations, then suggest a careful revision.`);
@@ -4854,7 +5196,8 @@ export default function App() {
                         selection,
                       });
                     }}
-                    onRetry={(turn) => void ask({ retry: turn })}
+                    retryModels={modelsFor(settings?.modelCatalog, "chat").map(({service,model}) => ({reference:model.reference, label:service.name + " · " + model.id}))}
+                    onRetry={(turn, model) => void ask({ retry: turn, model })}
                     onEdit={(turn) => {
                       if (assistant.conversation?.archived) return;
                       setAssistantScopeChanged(false);
@@ -5163,9 +5506,9 @@ export default function App() {
         </ModalDialog>
       )}
       {visionReview && <ConfirmChatImage photo={visionReview.photo} endpoint={visionReview.baseUrl} defaultModel={visionReview.model} onClose={() => setVisionReview(undefined)} onConfirm={(model, previewHash) => {
-        const { retry, baseUrl, photo, intent } = visionReview;
+        const { retry, retryModel, baseUrl, photo, intent } = visionReview;
         setVisionReview(undefined);
-        void ask(retry ? { retry } : undefined, { documentId: photo.id, baseUrl, model, previewHash }, intent);
+        void ask(retry ? { retry, model: retryModel } : undefined, { documentId: photo.id, baseUrl, model, previewHash }, intent);
       }}/>}
       {webSettingsOpen && (
         <WebSearchSettings onClose={() => setWebSettingsOpen(false)} />
@@ -5175,9 +5518,11 @@ export default function App() {
           projects={libraryView.projects}
           initialTab={settingsFromFirstUse ? "chat" : undefined}
           chatSetupOnly={settingsFromFirstUse}
+          focusService={focusedModelService}
           onWebSearch={() => {
             setSettingsFromFirstUse(false);
             setSettingsOpen(false);
+            setFocusedModelService(undefined);
             setWebSettingsOpen(true);
           }}
           value={settings}
@@ -5186,6 +5531,7 @@ export default function App() {
             if (settingsFromFirstUse) setFocusQuestion(true);
             setSettingsFromFirstUse(false);
             setSettingsOpen(false);
+            setFocusedModelService(undefined);
           }}
           onSave={(next) => {
             const indexSettingsChanged =
@@ -5195,6 +5541,7 @@ export default function App() {
             if (settingsFromFirstUse) setFocusQuestion(true);
             setSettingsFromFirstUse(false);
             setSettingsOpen(false);
+            setFocusedModelService(undefined);
             if (indexSettingsChanged) setIndexDirty(true);
             notify({ key: "模型设置已保存" });
             if (workspace) void refreshStats();
@@ -5287,6 +5634,13 @@ export default function App() {
           }}
         />
       )}
+      {spacePanel && workspace && <SpaceSettings workspace={workspace} initialTab={spacePanel.tab} initialPath={spacePanel.path}
+        retrievalRules={rulesPane("retrieval")} answerRules={rulesPane("answers")}
+        readOnly={!!libraryView.projects.find(p=>p.id===workspace.managedProjectId)?.archived}
+        busy={busy} onClose={()=>setSpacePanel(undefined)} onOpenDocument={openFromManager}
+        onChanged={()=>{void refreshStats();void refreshIndexSnapshot()}}
+        onIndex={()=>{setSpacePanel(undefined);setIndexOpen(true)}}
+        onWiki={()=>{setSpacePanel(undefined);requestAnimationFrame(()=>openTopics())}}/>}
       {indexOpen && (
         <ModalDialog
           label={msg("资料索引管理")}
@@ -5412,7 +5766,7 @@ export default function App() {
               disabled={busy || !stats.documents}
               onClick={async () => {
                 if (
-                  await confirm(msg("清空当前空间的索引？原始文件会保留。"), {
+                  await confirm(t("清空当前空间的索引？原文会保留。手动切片边界、排除规则和可回退的索引版本都会删除。受管文档可先做整库备份。","Clear this space’s index? Originals are preserved. Manual boundaries, exclusions and undo history will be deleted. Back up your library first to keep managed rules."), {
                     title: "清空索引",
                     kind: "warning",
                   })

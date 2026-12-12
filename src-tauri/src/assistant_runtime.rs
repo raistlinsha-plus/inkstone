@@ -9,7 +9,10 @@ use crate::{
 use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use tauri::Emitter;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。拟通知时检查每个动作的执行人和限制条件，不编造额外安排。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+#[path = "document_reading.rs"]
+pub(crate) mod reading;
+
+const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。拟通知时检查每个动作的执行人和限制条件，不编造额外安排。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -223,9 +226,9 @@ pub async fn web(
     if let Some(app) = app {
         progress(app, request_id, "planning", "正在判断本轮需要哪些来源");
     }
-    let cancel = &state.cancel_chat;
+    let cancel = &crate::chat_runs::cancel(state);
     let plan = async {
-        let key = crate::read_key(state, "chat", &config.base_url, cancel).await?;
+        let key = crate::model_catalog::chat_key(state, &config, cancel).await?;
         providers::complete_json(&state.client, config, key.as_deref(),
             r#"只根据当前问题判断是否需要查询公开网页。最新公开事实、官网核对、外部对照需要查。写作、翻译、概念解释和内部材料问题通常不需要。用户限定仅用指定材料或不联网时返回 false。仅输出 JSON {"search":true,"query":"可公开查询的短语"} 或 {"search":false,"query":""}。查询词应取自用户当前问题，去除私人信息、路径和标识；无法提取安全的公开目标时返回 false。"#,
             &question.chars().take(1500).collect::<String>(), cancel).await
@@ -715,14 +718,131 @@ pub async fn general(
     mode: &str,
     memory: &assistant::memory::Options,
 ) -> Result<ChatResponse, String> {
-    let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let mut config = crate::settings(state)?.chat;
+    let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
+    let standalone = selection.is_empty();
+    if standalone {
+        if let Some(fact) = crate::app_facts::answer(&started.grounded_question, memory, memory.reading_mode.unwrap_or(assistant::memory::ReadingMode::Auto)) {
+            return Ok(fact);
+        }
+    }
+    if standalone && reading::question_needs_document(&started.grounded_question, started.previous_answer.is_some()) {
+        return Ok(reading::blocked("请先在输入框中添加要阅读的文档，再发送这个问题。", None));
+    }
+    let one_doc = selection.document_ids.len() == 1
+        && selection.attachments.is_empty()
+        && selection.image.is_none()
+        && selection.topic.is_none();
+    if memory.selection.is_some() && !one_doc {
+        return Err("选区只能用于本轮明确选择的一篇文档".into());
+    }
+    if standalone
+        && matches!(
+            memory.reading_mode,
+            Some(assistant::memory::ReadingMode::Grounded | assistant::memory::ReadingMode::Mixed)
+        )
+    {
+        return Ok(reading::blocked(
+            "本轮要求使用资料，请先选择文档、附件或空间。",
+            None,
+        ));
+    }
+    if memory.reading_mode == Some(assistant::memory::ReadingMode::General)
+        && memory.selection.is_some()
+    {
+        return Err("本轮同时指定了选区和不带资料，请重新选择范围".into());
+    }
+    let previous = started.previous_questions.last().map(String::as_str);
+    if !standalone
+        && (one_doc || memory.reading_mode == Some(assistant::memory::ReadingMode::General))
+    {
+        let rules = if memory.reading_mode == Some(assistant::memory::ReadingMode::General) {
+            crate::space_rules::Rules::default()
+        } else if let Some(project) = selection.project_id.as_deref() {
+            crate::space_rules::resolve(&state.data_dir, &format!("managed:{project}"))?
+        } else {
+            crate::space_rules::Rules::default()
+        };
+        let policy = reading::mode(memory, &rules.reading_mode);
+        let effective = reading::retrieval_mode(memory, Some(mode), &rules.mode)?;
+        let strict = effective == Some("rerank") && {
+            let r = crate::settings(state)?.rerank;
+            r.enabled && r.strict
+        };
+        let access = if rules.allow_web {
+            started.web_access
+        } else {
+            WebAccess::LocalOnly
+        };
+        if reading::plain(
+            &started.grounded_question,
+            previous,
+            Some(started),
+            memory,
+            policy,
+        ) && (!strict || policy == assistant::memory::ReadingMode::General)
+        {
+            return reading::plain_answer(
+                app,
+                state,
+                Some(started),
+                &started.grounded_question,
+                previous,
+                request,
+                memory,
+                access,
+            )
+            .await;
+        }
+    }
+    general_inner(app, state, started, request, mode, memory).await
+}
+
+async fn general_inner(
+    app: Option<&tauri::AppHandle>,
+    state: &AppState,
+    started: &assistant::Started,
+    request: &str,
+    mode: &str,
+    memory: &assistant::memory::Options,
+) -> Result<ChatResponse, String> {
+    let generation = crate::chat_runs::generation(state);
+    let settings = crate::chat_runs::settings(state)?;
+    let mut config = settings.chat;
+    let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
+    let owner = selection.project_id.as_deref().map_or_else(
+        || assistant::GENERAL_OWNER.to_owned(),
+        |p| format!("managed:{p}"),
+    );
+    let crate::space_rules::Snapshot {
+        rules, revision, ..
+    } = crate::space_rules::settings_snapshot(&state.data_dir, &owner)?;
+    let policy = reading::mode(memory, &rules.reading_mode);
+    if selection.image.is_none() && selection.topic.is_none() {
+        if let Some(fact) = crate::app_facts::answer(&started.grounded_question, memory, policy) {
+            return Ok(fact);
+        }
+    }
     if !config.enabled {
         return Err("请在模型设置中启用问答服务".into());
     }
-    let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
+
+    let mode = reading::retrieval_mode(memory, Some(mode), &rules.mode)?.unwrap_or(mode);
+    let strict = settings.rerank.strict
+        && retrieval::query_plan(Some(mode), mode != "keyword", settings.rerank.enabled)?.rerank;
+    let access = if rules.allow_web && policy != assistant::memory::ReadingMode::Grounded {
+        started.web_access
+    } else {
+        WebAccess::LocalOnly
+    };
+    let approval =
+        crate::candidate_reading::ModelApproval::new(&config, &owner, memory.model.as_deref());
+    rules.configure(&mut config, memory.model.as_deref())?;
+    crate::model_catalog::configure_chat(state,&mut config, settings.model_catalog.as_ref())?;
     use crate::assistant_images::ImageMode;
-    let topic = selection.topic.as_ref().zip(selection.project_id.as_deref());
+    let topic = selection
+        .topic
+        .as_ref()
+        .zip(selection.project_id.as_deref());
     let check_topic = || -> Result<(), String> {
         if let Some((scope, project)) = topic {
             crate::wiki::topic_evidence(&state.data_dir, project, scope)?;
@@ -731,12 +851,53 @@ pub async fn general(
     };
     let image = selection.image.as_ref();
     let vision = image.filter(|i| i.mode == ImageMode::Vision);
-    if started.vision_consent.is_some() && vision.is_none() { return Err("图片范围已变化，请重新确认".into()); }
+    if started.vision_consent.is_some() && vision.is_none() {
+        return Err("图片范围已变化，请重新确认".into());
+    }
     if let Some(image) = vision {
-        let consent = started.vision_consent.as_ref()
-            .filter(|c| c.document_id == image.document_id && c.base_url == config.base_url && !c.model.trim().is_empty() && c.model.len() <= 256)
+        let consent = started
+            .vision_consent
+            .as_ref()
+            .filter(|c| {
+                c.document_id == image.document_id
+                    && c.base_url == config.base_url
+                    && !c.model.trim().is_empty()
+                    && c.model.len() <= 256
+            })
             .ok_or("请重新确认本轮图片和目标模型")?;
         config.model = consent.model.trim().to_owned();
+    }
+    if let (Some(project), [id]) = (
+        selection.project_id.as_deref(),
+        selection.document_ids.as_slice(),
+    ) {
+        if image.is_none() && selection.attachments.is_empty() && topic.is_none() {
+            let input = reading::Request {
+                app,
+                state,
+                question: &started.grounded_question,
+                previous: started.previous_questions.last().map(String::as_str),
+                request_id: request,
+                branch: Some(started),
+                options: memory,
+                config: &config,
+                approval: &approval,
+                owner: &owner,
+                policy,
+                strict,
+            };
+            if let Some(mut answer) =
+                reading::answer(input, reading::Target::Selected { project, id }).await?
+            {
+                if let Some(trace) = &mut answer.trace {
+                    crate::space_rules::record(trace, revision);
+                }
+                return Ok(answer);
+            }
+            if strict {
+                return Ok(reading::blocked("本轮要求严格重排，选篇直读无法核对重排分数。请切换到空间检索或调整本轮检索方式。",None));
+            }
+        }
     }
     let day_query = if selection.is_empty() {
         None
@@ -851,11 +1012,12 @@ pub async fn general(
                     None,
                     mode != "keyword",
                     Some(mode),
-                    &state.cancel_chat,
+                    &crate::chat_runs::cancel(state),
                     app.map(|app| (app, request)),
                     Some(ws.clone()),
                 )
                 .await?;
+                steps.push(format!("检索 · {} 候选 · {} 条可用依据",found.candidate_count,found.evidence_count));
                 mode_used = found.retrieval_mode.clone();
                 rank_used = found.rerank_status.clone();
                 if let Some(warning) = &found.warning {
@@ -1030,7 +1192,7 @@ pub async fn general(
             // A public lookup cannot resolve a missing or stale local referent.
             WebTurn::default()
         } else {
-            web(app, state, &config, question, request, started.web_access).await
+            web(app, state, &config, question, request, access).await
         })
     })?;
     let (
@@ -1049,6 +1211,7 @@ pub async fn general(
         unread,
         ..Default::default()
     };
+    crate::space_rules::record(&mut trace,revision);
     record_web_search(&mut trace, &web);
     if let Some(warning) = web.warning {
         notices.push(warning);
@@ -1064,6 +1227,11 @@ pub async fn general(
         "你是写作编辑，依据用户提供的材料完成当前委托。核对过程在内部完成。只输出用户要求的成品，不附核对说明、修改理由或字数统计。"
     } else {
         GENERAL_SYSTEM
+    };
+    let plain_system;
+    let system = if grounded {system} else {
+        plain_system=format!("{system} 历史中一条用户提问和紧随其后的助手回复合为一轮。用户指定某一轮或其中第几项时，按系统给出的轮次顺序定位并使用该条原文，保留项目的顺序和名称。只在该轮未提供时说明当前历史范围。最终答案严格遵守本轮指定的长度、句数和格式。只要一句时写一个完整句子，指定字数上限时在限额以内完成，要求只输出结果时直接给结果。");
+        plain_system.as_str()
     };
     let mut prompt = if grounded {
         // prior_questions truncates at a change of selection or branch. Also
@@ -1090,32 +1258,47 @@ pub async fn general(
     if selected_scope && !transform && !revises_draft(&request_body) {
         prompt.push_str("\n先确定当前问题的对象与适用范围。用户明确换对象时，以本轮新对象为准，旧对象仅供辨别。若问多项，按提问顺序逐一写出字段名和完整取值，每项就近引用。只将缺少该对象原文支持的字段标为资料未说明，不得因此略去其他有依据的字段。");
     }
+    let targets = if grounded { Vec::new() } else { assistant::brief::cited_turns(&request_body) };
     let new_recipient = changes_reader(&request_body);
-    if revision && new_recipient {
+    if !targets.is_empty() {
+        let labels = targets.iter().map(|n| format!("第{n}轮")).collect::<Vec<_>>().join("、");
+        prompt = format!("从当前分支的{labels}对应的助手回复取用内容。回复里的项目编号独立于轮次；用户指定其中某一项时，只取那一项，保留原名、顺序和相关事实。只交付本轮要求的成品。\n\n本轮请求：{prompt}");
+    } else if revision && new_recipient {
         prompt = format!("重写上一份成品，使全文能直接交给本轮指定的读者。称呼与语气面向新读者。除非本轮明确改派，原文中每件事由谁做、只适用于谁必须逐一保留，不能把某个角色的要求扩展到全体读者。用原委托核对主语、动作、专有名称、时间与地点，防止延续上一稿的遗漏。保留仍有效的篇幅限制。逐项核对此次新增的要求。按用户要求的形式输出。\n\n最新委托：{prompt}");
     } else if revision {
         prompt = format!("按最新委托编辑上稿。以更新后的事实为准，核对每个时间对应的事件，保留其余条件。检查最终正文的语言、长度和句数。\n\n最新委托：{prompt}");
     }
     let available = config.context_chars.saturating_sub(system.chars().count() + prompt.chars().count() + 400);
-    let mut exchange = None;
-    if !grounded && !started.drafting_requests.is_empty() && available >= 160 {
-        if let Some(answer) = &started.previous_answer {
-            let (last, older) = started.drafting_requests.split_last().expect("nonempty drafting history");
-            let historical = assistant::brief::prompt(older, None, available / 5);
-            let user = historical + &assistant::brief::excerpt(last, (available / 3).min(6000));
-            let remaining = available.saturating_sub(user.chars().count()).min(12000);
-            exchange = Some((user, assistant::brief::excerpt(answer, remaining)));
-        } else {
-            let prior = assistant::brief::prompt(&started.drafting_requests, None, available);
+    let history = if grounded {
+        assistant::brief::Window::default()
+    } else {
+        // Retain room for explicit preferences and message framing.
+        match assistant::brief::requested_window(&started.exchanges, &started.history_turn_numbers, &targets, available.saturating_sub(160)) {
+            Ok(window) => window,
+            Err(turn) => return Ok(reading::blocked(
+                &format!("当前可用的对话历史没有完整包含第{turn}轮回复。请打开那一轮并复制需要的部分，再告诉我要怎样修改。"), None)),
+        }
+    };
+    let numbered_system;
+    let system = if history.ordinals.is_empty(){system}else{
+        numbered_system=format!("{system}{}",history.ordinals);
+        numbered_system.as_str()
+    };
+    if !grounded && started.history_seen > 0 {
+        trace.history_context = Some(crate::assistant_sources::HistoryContext {
+            used: history.messages.len(), available: started.history_seen, characters: history.chars,
+            excerpted: history.shortened,
+        });
+    }
+    if (grounded && topic.is_none() && selected_scope && (transform || revises_draft(&request_body)))
+        || (!grounded && history.messages.is_empty() && started.previous_answer.is_none()) {
+        let last = grounded.then_some(started.previous_answer.as_deref()).flatten();
+        let prior = assistant::brief::prompt(&started.drafting_requests, last, available / 4);
+        if !prior.is_empty() {
             prompt = format!("{prior}当前用户请求：{prompt}");
         }
-    } else if topic.is_none() && selected_scope && (transform || revises_draft(&request_body)) {
-        let prior = assistant::brief::prompt(&started.drafting_requests, started.previous_answer.as_deref(), available / 4);
-        if !prior.is_empty() {
-            prompt = format!("{prior}当前用户请求：{prompt}\n核对项目事实时只用本轮原文。");
-        }
     }
-    let conversation_cost = system.chars().count() + exchange.as_ref().map_or(0, |(q, a)| q.chars().count() + a.chars().count());
+    let conversation_cost = system.chars().count() + history.chars;
     let budget = config
         .context_chars
         .saturating_sub(conversation_cost + prompt.chars().count() + 300);
@@ -1127,8 +1310,8 @@ pub async fn general(
     let mut used_related = false;
     let mut coverage = crate::candidate_reading::FacetCoverage::default();
     if read_selected {
-        let same = || state.workspace_generation.load(Ordering::SeqCst) == generation;
-        if !same() || state.cancel_chat.load(Ordering::SeqCst) {
+        let same = || crate::chat_runs::generation(state) == generation;
+        if !same() || crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
             return Err("本轮候选核对已撤回".into());
         }
         evidence.truncate(8);
@@ -1144,6 +1327,7 @@ pub async fn general(
         let reviewed = crate::candidate_reading::review(
             state,
             &config,
+            Some(&approval),
             &facets,
             &passages,
             &ranked,
@@ -1321,8 +1505,7 @@ pub async fn general(
         } else {
             "本轮未取得足够的网页证据，暂时无法核实请求。"
         };
-        let mut text = text.to_owned();
-        coverage.note_missing(&mut text);
+        let text = text.to_owned();
         return Ok(response(
             "no_evidence",
             text,
@@ -1353,9 +1536,7 @@ pub async fn general(
     let remaining = config.context_chars.saturating_sub(
         conversation_cost + prompt.chars().count() + context.chars().count() + 120,
     );
-    let (preferences, usage) = if topic.is_some() { Default::default() } else {
-        assistant::memory::compose(data, assistant::GENERAL_OWNER, None, memory, remaining)
-    };
+    let (preferences, usage) = assistant::memory::compose(data, &owner, None, memory, remaining);
     prompt.push_str(&preferences);
     let user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
     let partial = if !has_web {
@@ -1364,20 +1545,20 @@ pub async fn general(
         None
     };
     let key = if partial.is_none() {
-        crate::read_key(state, "chat", &config.base_url, &state.cancel_chat).await?
+        crate::model_catalog::chat_key(state, &config, &crate::chat_runs::cancel(state)).await?
     } else {
         None
     };
     check_topic()?;
-    if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config)? {
+    if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if (read_selected && state.workspace_generation.load(Ordering::SeqCst) != generation)
+    if (read_selected && crate::chat_runs::generation(state) != generation)
         || !current(data, &started.conversation_id, &external)
     {
         return Err("所选文档或附件已变化，请重新提问".into());
     }
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
     if let Some(text) = partial {
@@ -1423,20 +1604,20 @@ pub async fn general(
             &config,
             key.as_deref(),
             system,
-            exchange.as_ref().map(|(q, a)| (q.as_str(), a.as_str())),
+            &history.messages,
             &user,
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
-            &state.cancel_chat,
+            &crate::chat_runs::cancel(state),
             app.filter(|_| !check_numbers && topic.is_none()),
             request,
         ),
     )
     .await?;
     check_topic()?;
-    if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config)? {
+    if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if (read_selected && state.workspace_generation.load(Ordering::SeqCst) != generation)
+    if (read_selected && crate::chat_runs::generation(state) != generation)
         || !current(data, &started.conversation_id, &external)
     {
         return Ok(response(
@@ -1451,7 +1632,7 @@ pub async fn general(
             &rank_used,
         ));
     }
-    let finish = if state.cancel_chat.load(Ordering::SeqCst) {
+    let finish = if crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
         if read_selected {
             return Err("已停止生成，已撤回候选核对结果".into());
         }

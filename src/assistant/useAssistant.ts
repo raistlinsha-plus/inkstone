@@ -33,8 +33,9 @@ type RunningQuestion = {
   id: string;
   conversationId: string;
   scope: string | null;
-  epoch: number;
+  owner: string | undefined;
   writes: Promise<boolean>;
+  finished: Promise<void>;
 };
 
 /** Persistent assistant data; request ownership is scoped to the current workspace. */
@@ -62,7 +63,7 @@ export function useAssistant(
   rootRef.current = root;
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null),
     pendingDraft = useRef<Draft | null>(null);
-  const runningQuestion = useRef<RunningQuestion | null>(null);
+  const runs = useRef(new Map<string, RunningQuestion>());
   const install = useCallback((next: Conversation | null) => {
     current.current = next;
     if (next && rootRef.current === "general:")
@@ -227,6 +228,8 @@ export function useAssistant(
     [serial, install, list, request],
   );
   const flushDraft = useCallback(async () => {
+    const run = current.current && runs.current.get(current.current.id);
+    if (run) await run.finished;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = null;
     if (!rootRef.current) return;
@@ -299,12 +302,12 @@ export function useAssistant(
   }, [flushDraft, serial, request, install, list]);
   const persistDebouncedDraft = useCallback(async () => {
     const draft = pendingDraft.current;
-    const run = runningQuestion.current;
+    const run = current.current && runs.current.get(current.current.id);
     if (
       !draft ||
       !run ||
       run.scope !== draft.scope ||
-      run.epoch !== generation.current
+      run.owner !== rootRef.current
     ) {
       await flushDraft();
       return;
@@ -313,7 +316,7 @@ export function useAssistant(
     const write = run.writes
       .catch(() => {})
       .then(async () => {
-        if (pendingDraft.current !== draft || run.epoch !== generation.current)
+        if (pendingDraft.current !== draft || run.owner !== rootRef.current)
           return false;
         return request<boolean>("assistant_save_running_draft", {
           conversationId: run.conversationId,
@@ -329,11 +332,11 @@ export function useAssistant(
     try {
       saved = await write;
     } catch (e) {
-      if (run.epoch === generation.current && pendingDraft.current === draft)
+      if (run.owner === rootRef.current && pendingDraft.current === draft)
         setDraftError("问答草稿未保存：" + String(e));
       return;
     }
-    if (run.epoch !== generation.current || pendingDraft.current !== draft)
+    if (run.owner !== rootRef.current || pendingDraft.current !== draft)
       return;
     if (saved) {
       pendingDraft.current = null;
@@ -344,6 +347,18 @@ export function useAssistant(
       await flushDraft();
     }
   }, [flushDraft, request]);
+  const flushForNavigation = useCallback(async () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    await queue.current.catch(() => {});
+    const run = current.current && runs.current.get(current.current.id);
+    if (run) {
+      if (pendingDraft.current) await persistDebouncedDraft();
+      if (pendingDraft.current) throw Error("请先保存当前会话草稿");
+      await run.writes;
+    } else {
+      await flushDraft();
+    }
+  }, [flushDraft, persistDebouncedDraft]);
   const saveDraft = useCallback(
     (scope: string | null, text: string, context?: AssistantDraftContext) => {
       pendingDraft.current = {
@@ -367,6 +382,7 @@ export function useAssistant(
       scope: string | null,
       input: StartQuestion,
       isStopped?: () => boolean,
+      onBound?: (conversationId: string) => void,
     ) => {
       await flushDraft();
       if (
@@ -375,18 +391,24 @@ export function useAssistant(
         current.current.scope !== scope
       )
         await create(scope);
-      return serial(async () => {
+      {
         if (isStopped?.()) throw Error("已停止生成，问题未发送。");
         const c = current.current!;
+        const owner = rootRef.current;
+        if (runs.current.has(c.id)) throw Error("此会话正在生成");
+        let finish!: () => void;
+        const finished = new Promise<void>(resolve => { finish = resolve; });
         const epoch = generation.current;
         const run: RunningQuestion = {
           id: input.requestId,
           conversationId: c.id,
           scope,
-          epoch,
+          owner,
+          finished,
           writes: Promise.resolve(false),
         };
-        runningQuestion.current = run;
+        runs.current.set(c.id, run);
+        onBound?.(c.id);
         setError("");
         let next: Conversation;
         try {
@@ -408,7 +430,7 @@ export function useAssistant(
               const latest = await request<Conversation>("assistant_get", {
                 conversationId: c.id,
               });
-              if (epoch === generation.current && latest?.id === c.id)
+              if (epoch === generation.current && current.current?.id === c.id && latest?.id === c.id)
                 install(latest);
             } catch {
               /* Keep the input/pending draft and the original error. */
@@ -416,15 +438,17 @@ export function useAssistant(
           }
           throw e;
         } finally {
-          if (runningQuestion.current === run) runningQuestion.current = null;
+          runs.current.delete(c.id);
+          finish();
         }
-        if (epoch !== generation.current) throw Error("空间已变化");
-        install(next);
-        await list().catch((e) => setError(String(e)));
+        if (rootRef.current === owner) {
+          if (current.current?.id === c.id) install(next);
+          await list().catch((e) => setError(String(e)));
+        }
         return next;
-      });
+      }
     },
-    [create, install, list, serial, flushDraft, request],
+    [create, install, list, flushDraft, request],
   );
   const select = useCallback(
     (turnId: string, candidateId: string) =>
@@ -482,6 +506,7 @@ export function useAssistant(
     search,
     create,
     ensureGeneral,
+    openBlankGeneral: () => { lastGeneralConversation.current = null; },
     load,
     update,
     start,
@@ -490,6 +515,7 @@ export function useAssistant(
     clear,
     saveDraft,
     flushDraft,
+    flushForNavigation,
   };
 }
 export type AssistantController = ReturnType<typeof useAssistant>;

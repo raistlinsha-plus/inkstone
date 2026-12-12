@@ -333,6 +333,7 @@ fn schema_three_snapshot_remains_readable_and_migrates_legacy_text() {
     let db = Connection::open(&path).unwrap();
     db.execute_batch(
         "DROP TABLE task_origins;
+         DROP TABLE candidate_models;
          ALTER TABLE candidates DROP COLUMN context_receipt;
          ALTER TABLE conversations DROP COLUMN draft_context;
          ALTER TABLE turns DROP COLUMN web_access;
@@ -363,6 +364,7 @@ fn rc4_snapshot_upgrades_without_inventing_transport_history() {
     let db = Connection::open(&path).unwrap();
     db.execute_batch(
         "DROP TABLE task_origins;
+         DROP TABLE candidate_models;
          ALTER TABLE candidates DROP COLUMN context_receipt;
          PRAGMA user_version=4;",
     ).unwrap();
@@ -374,6 +376,7 @@ fn rc4_snapshot_upgrades_without_inventing_transport_history() {
     let candidate = &restored.turns[0].candidates[0];
     assert_eq!(candidate.response.as_ref().unwrap()["text"], "Original answer");
     assert!(candidate.context_receipt.is_none());
+    assert!(candidate.model_reference.is_none());
     let migrated = open(data).unwrap();
     assert_eq!(migrated.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap(), SCHEMA);
     assert_eq!(migrated.query_row("SELECT count(*) FROM task_origins", [], |r| r.get::<_, i64>(0)).unwrap(), 0);
@@ -843,7 +846,8 @@ fn answer_preferences_migrate_and_remain_independent_of_history() {
         None,
         &Options {
             skip_preferences: true,
-            history: None
+            history: None,
+            ..Default::default()
         },
         800
     )
@@ -897,6 +901,7 @@ fn historical_background_is_bounded_to_active_user_questions_and_current_scope()
     let options = memory::Options {
         skip_preferences: true,
         history: Some(preview.reference),
+        ..Default::default()
     };
     let (body, usage) = memory::compose(path, "space-a", Some("current.md"), &options, 800);
     assert!(body.contains(&preview.excerpt));
@@ -958,7 +963,8 @@ fn language_preferences_are_allowlisted_and_missing_or_skipped_preferences_leave
         None,
         &Options {
             skip_preferences: true,
-            history: None
+            history: None,
+            ..Default::default()
         },
         500
     )
@@ -1103,4 +1109,67 @@ fn failed_unscoped_edit_keeps_only_the_last_successful_draft() {
     let next = begin(data, GENERAL_OWNER, &convo.id, convo.revision, "压到40字", Some(&failure.turn_id), None, "third").unwrap();
     assert_eq!(next.drafting_requests, ["写一份60字通知"]);
     assert_eq!(next.previous_answer.as_deref(), Some("上次确认的通知"));
+}
+
+#[test]
+fn pins_persist_with_their_conversation_and_do_not_change_the_draft() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d=tmp.path();
+    let old = make(d,"managed:alpha");
+    let other = make(d,"managed:alpha");
+    assert!(set_pin(d,"managed:beta",&old.id,true).is_err());
+    set_pin(d,"managed:alpha",&old.id,true).unwrap();
+    let rows=list(d,"managed:alpha",false,"").unwrap();
+    assert_eq!(rows[0].id,old.id);
+    assert!(rows[0].pinned);
+    assert!(!rows[1].pinned);
+    assert_eq!(rows[1].id, other.id);
+    assert_eq!(rows[0].revision,old.revision);
+    set_pin(d,"managed:alpha",&old.id,false).unwrap();
+    assert!(!list(d,"managed:alpha",false,"").unwrap().iter().any(|x|x.pinned));
+}
+
+#[test]
+fn regeneration_pins_each_selected_candidate_and_requires_review_for_unbound_history() {
+    let data = tempfile::tempdir().unwrap();
+    let db = data.path();
+    let convo = make(db, "space-a");
+    let run = |revision, turn: Option<&str>, options: &mut memory::Options| {
+        begin_with_reading(db, "space-a", &convo.id, revision, "原问题", None, turn,
+            &Uuid::new_v4().to_string(), "keyword", None, None, options)
+    };
+    let finish_run = |started: &Started| finish(db, "space-a", started, Ok(&response("合成答案")), false).unwrap();
+    let first_model = format!("ink:model:legacy-chat.{}", "a".repeat(64));
+    let other_model = format!("ink:model:{}.{}", Uuid::new_v4(), "b".repeat(64));
+    let first = run(0, None, &mut memory::Options {model:Some(first_model.clone()), ..Default::default()}).unwrap();
+    let conversation = finish_run(&first);
+    let mut options = memory::Options { model:Some("ink:model:changed.def".into()), require_pinned_retry:true, ..Default::default() };
+    let second = run(conversation.revision, Some(&first.turn_id), &mut options).unwrap();
+    assert_eq!(options.model.as_deref(), Some(first_model.as_str()));
+    let conversation = finish_run(&second);
+    options.retry_model = Some(other_model.clone());
+    let third = run(conversation.revision, Some(&first.turn_id), &mut options).unwrap();
+    let conversation = finish_run(&third);
+    let models:Vec<_> = conversation.turns[0].candidates.iter().map(|c|c.model_reference.as_deref()).collect();
+    assert_eq!(models, [Some(first_model.as_str()),Some(first_model.as_str()),Some(other_model.as_str())]);
+    let fourth = run(conversation.revision, Some(&first.turn_id), &mut options).unwrap();
+    assert_eq!(options.model.as_deref(), Some(other_model.as_str()));
+    let conversation = finish_run(&fourth);
+    let selected = select(db, "space-a", &convo.id, &first.turn_id, &first.candidate_id, conversation.revision).unwrap();
+    let again = run(selected.revision, Some(&first.turn_id), &mut options).unwrap();
+    assert_eq!(options.model.as_deref(), Some(first_model.as_str()));
+    let conversation = finish_run(&again);
+    let old = run(conversation.revision,None,&mut Default::default()).unwrap();
+    let conversation = finish_run(&old);
+    let mut legacy = memory::Options{require_pinned_retry:true,..Default::default()};
+    assert!(run(conversation.revision,Some(&old.turn_id),&mut legacy).err().unwrap().contains("确认重答模型"));
+    legacy.retry_model = Some(other_model.clone());
+    let accepted = run(conversation.revision,Some(&old.turn_id),&mut legacy).unwrap();
+    assert_eq!(finish_run(&accepted).turns.last().unwrap().candidates[1].model_reference, legacy.model);
+    let path = db.join("assistant.sqlite3");
+    validate_snapshot(&path).unwrap();
+    let connection = Connection::open(&path).unwrap();
+    connection.execute("UPDATE candidate_models SET model_reference='invalid-model-reference' WHERE candidate_id=?", [&accepted.candidate_id]).unwrap();
+    assert!(validate_snapshot(&path).unwrap_err().contains("模型引用"));
+
 }

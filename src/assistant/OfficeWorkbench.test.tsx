@@ -336,3 +336,57 @@ it("previews and restores the tail before handing only a versioned excerpt ID to
     ),
   );
 });
+
+it("can return to chat while generating, then review the same job without another send", async () => {
+  let complete!: (job: typeof result) => void;
+  let persisted = { ...base };
+  vi.mocked(invoke).mockImplementation(async (cmd) => {
+    if (cmd === "office_jobs") return [persisted];
+    if (cmd === "office_job") return persisted;
+    if (cmd === "wiki_topics") return [];
+    if (cmd === "office_generate") {
+      persisted = { ...base, status: "running" };
+      return new Promise((resolve) => {
+        complete = (job) => {
+          persisted = job;
+          resolve(job);
+        };
+      });
+    }
+    throw Error(cmd);
+  });
+  const first = mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  fireEvent.change(await screen.findByLabelText("继续本机任务"), {
+    target: { value: base.id },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "发送所列资料，生成会议材料" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "返回问答" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  first.unmount();
+
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "办公任务" }));
+  fireEvent.change(await screen.findByLabelText("继续本机任务"), {
+    target: { value: base.id },
+  });
+  await screen.findByRole("button", { name: "停止生成" });
+  complete({ ...result, material: { ...result.material, actions: [] } });
+  await screen.findByRole(
+    "button",
+    { name: "保存议程到笔记" },
+    { timeout: 3500 },
+  );
+  expect(screen.getByText("本次会议没有待办事项。")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "选择、编辑并创建任务" }),
+  ).toBeNull();
+  expect(
+    vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "office_generate"),
+  ).toHaveLength(1);
+  expect(
+    vi.mocked(invoke).mock.calls.some(([cmd]) => cmd === "cancel_chat"),
+  ).toBe(false);
+});

@@ -40,6 +40,11 @@ fn model_cannot_invent_evidence_ignore_a_report_or_change_duration() {
     assert_eq!(m.sources.len(), 2);
     assert!(m.sources[0].id.ends_with(":2-2"));
     assert!(m.agenda.contains("inkstone-source:v1/"));
+    let mut informational = proposal();
+    informational["actions"] = json!([]);
+    let informational = make(informational).unwrap();
+    assert!(informational.actions.is_empty());
+    assert!(!informational.answer.contains("## 建议行动"));
     let mut wrong = proposal();
     wrong["agenda"][1]["minutes"] = json!(21);
     assert!(make(wrong).is_err());
@@ -125,7 +130,12 @@ async fn configured_two_reports_one_request() {
         credentials::CredentialReader::default(),
     )
     .unwrap();
-    let j = setup(dir.path(), &config.chat);
+    let informational = std::env::var("INKSTONE_OFFICE_INFORMATIONAL").as_deref() == Ok("1");
+    let j = if informational {
+        let doc = library::create_document(dir.path(), "inbox", "合成阅览室通报.md",
+            "# 阅览室通报\n阅览室已更换三张标牌，值班表照旧。\n本次只通报完成情况，没有会后任务。").unwrap();
+        plan(dir.path(), "inbox".into(), vec![doc.id], None, "准备十分钟通报会的议程和邀请，只通报已完成事项，没有会后待办。".into(), 10, false, &config.chat, &[]).unwrap()
+    } else { setup(dir.path(), &config.chat) };
     let trace = crate::eval_trace::Trace::new(1, 100);
     let result = evaluation_v086::CREDENTIAL_DIRECTORY
         .scope(
@@ -136,7 +146,7 @@ async fn configured_two_reports_one_request() {
             ),
         )
         .await;
-    let mut out = json!({"transport":trace.snapshot(),"model":config.chat.model,"success":false,"syntheticReports":REPORTS,"brief":BRIEF});
+    let mut out = json!({"transport":trace.snapshot(),"model":config.chat.model,"success":false,"syntheticReports":j.reports.iter().map(|r| (&r.title,&r.text)).collect::<Vec<_>>(),"brief":j.brief});
     if let Ok(j) = result {
         let m = j.material.unwrap();
         let source_count = m.sources.len();
@@ -154,7 +164,8 @@ async fn configured_two_reports_one_request() {
         out["sourceCount"] = json!(source_count);
         out["actions"] = json!(m.actions);
         out["success"] = json!(
-            source_count == 2
+            source_count == if informational { 1 } else { 2 }
+                && (!informational || m.actions.is_empty())
                 && saved.agenda_id == retry.agenda_id
                 && both.invitation_id.is_some()
                 && j.attempts == 1

@@ -36,12 +36,16 @@ pub struct Candidate {
     pub id: String,
     pub request_id: String,
     pub requested_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_reference: Option<String>,
     pub status: String,
     pub created_at: String,
     pub error: Option<String>,
     pub response: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_receipt: Option<crate::request_receipt::Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transport: Option<crate::chat_transport::Diagnostic>,
 }
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -125,6 +129,8 @@ pub struct Summary {
     pub updated_at: String,
     pub active_leaf_id: Option<String>,
     pub turn_count: i64,
+    #[serde(default)]
+    pub pinned: bool,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,6 +152,9 @@ pub struct Started {
     pub sources: Option<Selection>,
     pub web_access: WebAccess,
     pub previous_answer: Option<String>,
+    pub exchanges: Vec<(String, String)>,
+    pub history_turn_numbers: Vec<usize>,
+    pub history_seen: usize,
     pub drafting_requests: Vec<String>,
     pub previous_questions: Vec<String>,
     pub previous_local_sources: Vec<ExternalSource>,
@@ -200,9 +209,14 @@ pub(crate) fn open(data: &Path) -> Result<Connection, String> {
         return Err("会话库版本较新，请使用对应版本应用".into());
     }
     c.execute_batch("PRAGMA foreign_keys=ON;
+      CREATE TABLE IF NOT EXISTS space_answer_rules(owner TEXT PRIMARY KEY,revision INTEGER NOT NULL,current_rules TEXT NOT NULL,previous_rules TEXT);
       CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL,title TEXT NOT NULL,scope TEXT,scope_label TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0,draft TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,active_leaf_id TEXT);
+      CREATE TABLE IF NOT EXISTS conversation_pins(conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS turns(id TEXT PRIMARY KEY,conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,parent_turn_id TEXT,question TEXT NOT NULL,created_at TEXT NOT NULL,selected_candidate_id TEXT);
+      CREATE TABLE IF NOT EXISTS turn_reading_policy(turn_id TEXT PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE, policy TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS candidates(id TEXT PRIMARY KEY,turn_id TEXT NOT NULL REFERENCES turns(id) ON DELETE CASCADE,request_id TEXT NOT NULL UNIQUE,status TEXT NOT NULL,created_at TEXT NOT NULL,error TEXT,response TEXT,process_id TEXT NOT NULL,requested_mode TEXT NOT NULL DEFAULT 'hybrid');
+      CREATE TABLE IF NOT EXISTS candidate_transport(candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,diagnostic TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS candidate_models(candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,model_reference TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS assistant_workspace ON conversations(workspace_id,updated_at);
       CREATE INDEX IF NOT EXISTS assistant_turns ON turns(conversation_id);").map_err(err)?;
     let has_mode: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('candidates') WHERE name='requested_mode')", [], |r|r.get(0)).map_err(err)?;
@@ -353,6 +367,10 @@ fn read_versioned(
             ))
         })
         .map_err(err)?;
+    let has_models: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='candidate_models')", [], |r| r.get(0)).map_err(err)?;
+    let model_column = if has_models { "(SELECT model_reference FROM candidate_models WHERE candidate_id=candidates.id)" } else { "NULL" };
+    let has_transport: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='candidate_transport')", [], |r| r.get(0)).map_err(err)?;
+    let transport_column = if has_transport { "(SELECT diagnostic FROM candidate_transport WHERE candidate_id=candidates.id)" } else { "NULL" };
     for t in turns {
         let (mut t, web_access) = t.map_err(err)?;
         t.web_access = WebAccess::from_stored(&web_access)?;
@@ -360,7 +378,7 @@ fn read_versioned(
             t.sources = attachments::selection(c, &t.id)?;
         }
         let receipt_column = if version >= 5 { "context_receipt" } else { "NULL" };
-        let mut st=c.prepare(&format!("SELECT id,request_id,status,created_at,error,response,requested_mode,{receipt_column} FROM candidates WHERE turn_id=? ORDER BY rowid")).map_err(err)?;
+        let mut st=c.prepare(&format!("SELECT id,request_id,status,created_at,error,response,requested_mode,{receipt_column},{model_column},{transport_column} FROM candidates WHERE turn_id=? ORDER BY rowid")).map_err(err)?;
         let rows = st
             .query_map([&t.id], |r| {
                 Ok((
@@ -372,16 +390,20 @@ fn read_versioned(
                     r.get::<_, Option<String>>(5)?,
                     r.get::<_, String>(6)?,
                     r.get::<_, Option<String>>(7)?,
+                    r.get::<_, Option<String>>(8)?,
+                    r.get::<_, Option<String>>(9)?,
                 ))
             })
             .map_err(err)?;
         for row in rows {
-            let (id, request_id, status, created_at, error, response, requested_mode, receipt) =
+            let (id, request_id, status, created_at, error, response, requested_mode, receipt, model_reference, transport) =
                 row.map_err(err)?;
             t.candidates.push(Candidate {
                 id,
                 request_id,
                 requested_mode,
+                model_reference,
+                transport: transport.map(|raw| serde_json::from_str(&raw).map_err(err)).transpose()?,
                 context_receipt: receipt.map(|raw| serde_json::from_str(&raw).map_err(err)).transpose()?,
                 status,
                 created_at,
@@ -403,6 +425,15 @@ pub fn list(
 ) -> Result<Vec<Summary>, String> {
     list_page(data, workspace, include_archived, query, 0)
 }
+pub fn set_pin(data: &Path, workspace: &str, id: &str, pinned: bool) -> Result<(), String> {
+    let _permit = maintenance::mutation(data)?;
+    let mut conn = open(data)?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(err)?;
+    let exists: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM conversations WHERE id=? AND workspace_id=?)",params![id,workspace],|r|r.get(0)).map_err(err)?;
+    if !exists { return Err("会话已删除或归属已变化".into()); }
+    tx.execute(if pinned {"INSERT OR IGNORE INTO conversation_pins(conversation_id) VALUES(?)"}else{"DELETE FROM conversation_pins WHERE conversation_id=?"},[id]).map_err(err)?;
+    tx.commit().map_err(err)
+}
 pub fn list_page(
     data: &Path,
     workspace: &str,
@@ -415,7 +446,11 @@ pub fn list_page(
     if query.chars().count() > 200 {
         return Err("会话搜索最多200字".into());
     }
-    let mut st=c.prepare("SELECT c.id,c.title,c.scope,c.scope_label,c.archived,c.revision,c.created_at,c.updated_at,c.active_leaf_id,(SELECT COUNT(*) FROM turns t WHERE t.conversation_id=c.id) FROM conversations c WHERE c.workspace_id=? AND (? OR c.archived=0) AND instr(lower(c.title),lower(?))>0 ORDER BY c.updated_at DESC,c.rowid DESC LIMIT 200 OFFSET ?").map_err(err)?;
+    let mut st=c.prepare("SELECT c.id,c.title,c.scope,c.scope_label,c.archived,c.revision,c.created_at,c.updated_at,c.active_leaf_id,(SELECT COUNT(*) FROM turns t WHERE t.conversation_id=c.id), p.conversation_id IS NOT NULL AS pinned
+     FROM conversations c LEFT JOIN conversation_pins p ON p.conversation_id=c.id
+     WHERE c.workspace_id=?1 AND (?2 OR c.archived=0)
+     AND (?3='' OR instr(lower(c.title),lower(?3))>0 OR EXISTS(SELECT 1 FROM turns q WHERE q.conversation_id=c.id AND instr(lower(q.question),lower(?3))>0))
+     ORDER BY pinned DESC,c.updated_at DESC,c.rowid DESC LIMIT 200 OFFSET ?4").map_err(err)?;
     let rows = st
         .query_map(
             params![workspace, include_archived, query.trim(), offset],
@@ -431,6 +466,7 @@ pub fn list_page(
                     updated_at: r.get(7)?,
                     active_leaf_id: r.get(8)?,
                     turn_count: r.get(9)?,
+                    pinned: r.get(10)?,
                 })
             },
         )
@@ -726,6 +762,36 @@ pub fn begin_with_sources(
     selected_sources: Option<Selection>,
     requested_web_access: Option<WebAccess>,
 ) -> Result<Started, String> {
+    begin_with_reading(
+        data,
+        workspace,
+        id,
+        expected,
+        question,
+        parent,
+        regenerate,
+        request,
+        requested_mode,
+        selected_sources,
+        requested_web_access,
+        &mut memory::Options::default(),
+    )
+}
+
+pub fn begin_with_reading(
+    data: &Path,
+    workspace: &str,
+    id: &str,
+    expected: i64,
+    question: &str,
+    parent: Option<&str>,
+    regenerate: Option<&str>,
+    request: &str,
+    requested_mode: &str,
+    selected_sources: Option<Selection>,
+    requested_web_access: Option<WebAccess>,
+    options: &mut memory::Options,
+) -> Result<Started, String> {
     if !["keyword", "hybrid", "rerank"].contains(&requested_mode) {
         return Err("未知检索方式".into());
     }
@@ -808,10 +874,30 @@ pub fn begin_with_sources(
         tx.execute("INSERT INTO turns(id,conversation_id,parent_turn_id,question,created_at,web_access) VALUES(?,?,?,?,?,?)",params![turn,id,parent,question,time,access.stored()]).map_err(err)?;
         (turn, question, parent.map(str::to_string), access)
     };
+    memory::bind_policy(&tx, &turn_id, regenerate.is_some(), options)?;
+    if regenerate.is_some() {
+        let previous: Option<String> = tx.query_row(
+            "SELECT m.model_reference FROM candidate_models m JOIN turns t ON t.selected_candidate_id=m.candidate_id WHERE t.id=?",
+            [&turn_id], |r| r.get(0)
+        ).optional().map_err(err)?;
+        if let Some(replacement) = options.retry_model.take() {
+            if !crate::model_catalog::valid_reference(&replacement) {
+                return Err("请选择有效的重答模型".into());
+            }
+            options.model = Some(replacement);
+        } else if let Some(pinned) = previous {
+            options.model = Some(pinned);
+        } else if options.require_pinned_retry && !options.model.as_deref().is_some_and(|m| m.starts_with("ink:model:")) {
+            return Err("此回答没有记录原模型的服务地址，请选择并确认重答模型。".into());
+        }
+    }
+    let requested_mode = options
+        .retrieval_override
+        .as_deref()
+        .unwrap_or(requested_mode);
     let history;
     let mut sources = None;
-    let mut previous_answer = None;
-    let mut drafting_requests = Vec::new();
+    let branch_history = brief::load(&tx, id, parent.as_deref())?;
     let mut previous_local_sources = Vec::new();
     if workspace == GENERAL_OWNER {
         let selection = if regenerate.is_some() {
@@ -847,7 +933,6 @@ pub fn begin_with_sources(
             )
             .map_err(err)?;
         }
-        (drafting_requests, previous_answer) = brief::load(&tx, id, parent.as_deref())?;
         history = prior_questions(&tx, id, parent.as_deref(), Some(&selection))?;
         if let Some(parent) = parent.as_ref().filter(|_| !selection.is_empty() && !history.is_empty()) {
             let response = tx.query_row(
@@ -892,6 +977,9 @@ pub fn begin_with_sources(
         None
     };
     tx.execute("INSERT INTO candidates(id,turn_id,request_id,status,created_at,process_id,requested_mode) VALUES(?,?,?,'generating',?,?,?)",params![candidate_id,turn_id,request,time,process_id(),requested_mode]).map_err(err)?;
+    if let Some(reference) = options.model.as_deref().filter(|m| m.starts_with("ink:model:")) {
+        tx.execute("INSERT INTO candidate_models(candidate_id,model_reference) VALUES(?,?)", params![candidate_id,reference]).map_err(err)?;
+    }
     tx.execute(
         "UPDATE turns SET selected_candidate_id=? WHERE id=?",
         params![candidate_id, turn_id],
@@ -925,8 +1013,11 @@ pub fn begin_with_sources(
         scope,
         sources,
         web_access,
-        previous_answer,
-        drafting_requests,
+        previous_answer: branch_history.previous_answer,
+        drafting_requests: branch_history.requests,
+        exchanges: branch_history.exchanges,
+        history_seen: branch_history.seen,
+        history_turn_numbers: branch_history.turn_numbers,
         previous_questions: history,
         previous_local_sources,
     })
@@ -958,6 +1049,8 @@ fn finish_with(
         Ok(r) => (
             if r.finish_reason == "source_changed" {
                 "source_changed"
+            } else if ["interrupted","provider_error"].contains(&r.finish_reason.as_str()) {
+                "failed"
             } else if stopped && r.finish_reason == "cancelled" {
                 "stopped"
             } else {
@@ -985,6 +1078,10 @@ fn finish_with(
     let changed=tx.execute("UPDATE candidates SET status=?,error=?,response=?,context_receipt=? WHERE id=? AND turn_id=? AND status='generating' AND process_id=?",params![status,error,response,receipt,started.candidate_id,started.turn_id,process_id()]).map_err(err)?;
     if changed != 1 {
         return Err("生成所属会话已变化，未保存晚到回答".into());
+    }
+    if let Some(diagnostic) = crate::chat_transport::snapshot() {
+        tx.execute("INSERT INTO candidate_transport(candidate_id,diagnostic) VALUES(?,?)",
+            params![started.candidate_id, serde_json::to_string(&diagnostic).map_err(err)?]).map_err(err)?;
     }
     alongside(&tx)?;
     bump(&tx, &started.conversation_id)?;

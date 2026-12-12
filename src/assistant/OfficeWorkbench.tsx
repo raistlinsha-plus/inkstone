@@ -60,7 +60,7 @@ type Job = {
   invitationId?: string;
   links: { kind: string; id: string }[];
 };
-type Summary = Pick<Job, "id" | "brief" | "projectId">;
+type Summary = Pick<Job, "id" | "brief" | "projectId" | "status">;
 type Props = {
   library: LibraryView;
   projectId: string;
@@ -160,6 +160,35 @@ export default function OfficeWorkbench({
       active = false;
     };
   }, [open, project, job?.id]);
+  // A job can outlive the panel that sent it. A reopened panel observes the
+  // saved job and never starts another request just to find out its state.
+  useEffect(() => {
+    if (!open || taskOpen || job?.status !== "running" || request.current)
+      return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const id = job.id;
+    const poll = async () => {
+      if (!active || chosen.current !== id) return;
+      try {
+        const updated = await invoke<Job>("office_job", { jobId: id });
+        if (!active || chosen.current !== id) return;
+        if (updated.status !== "running") {
+          install(updated);
+          return;
+        }
+      } catch (e) {
+        if (active && chosen.current === id) setError(String(e));
+      }
+      if (active) timer = setTimeout(poll, 1500);
+    };
+    timer = setTimeout(poll, 1000);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [open, taskOpen, job?.id, job?.status]);
+
   async function perform(f: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
@@ -271,6 +300,10 @@ export default function OfficeWorkbench({
     if (!exact && saved.length) setPrevious(saved[0]);
   }
   function start() {
+    if (request.current && job) {
+      setOpen(true);
+      return;
+    }
     const space =
       initialSources?.projectId || projectId || projects[0]?.id || "";
     const origin = preparationContext(
@@ -302,7 +335,7 @@ export default function OfficeWorkbench({
     );
   }
   function close() {
-    if (!editing && !busy.current) {
+    if (!editing && (!busy.current || request.current)) {
       setCover(false);
       setOpen(false);
     }
@@ -455,6 +488,23 @@ export default function OfficeWorkbench({
     "Review sources → Generate materials → Confirm saves",
   );
   const executing = !!request.current || job?.status === "running";
+  const canClose = !editing && (!working || executing);
+  function statusLabel(status: string) {
+    switch (status) {
+      case "running":
+        return t("正在生成", "Generating");
+      case "review":
+        return t("待查看材料", "Review materials");
+      case "failed":
+        return t("生成失败", "Generation failed");
+      case "stopped":
+        return t("已停止", "Stopped");
+      case "interrupted":
+        return t("生成中断", "Interrupted");
+      default:
+        return t("待发送", "Ready to send");
+    }
+  }
   return (
     <>
       <button
@@ -477,7 +527,7 @@ export default function OfficeWorkbench({
           <ModalDialog
             label={dialogTitle}
             onClose={close}
-            busy={working}
+            busy={!canClose}
             className="office-workbench"
           >
             <header>
@@ -487,7 +537,7 @@ export default function OfficeWorkbench({
               </div>
               <button
                 aria-label={t("关闭", "Close")}
-                disabled={working || !!editing}
+                disabled={!canClose}
                 onClick={close}
               >
                 <X size={17} />
@@ -554,7 +604,7 @@ export default function OfficeWorkbench({
                     {savedJobs.map((j) => (
                       <option value={j.id} key={j.id}>
                         {j.brief.slice(0, 55)} · {projectTitle(j.projectId)} ·{" "}
-                        {j.id.slice(0, 5)}
+                        {statusLabel(j.status)}
                       </option>
                     ))}
                   </select>
@@ -866,6 +916,20 @@ export default function OfficeWorkbench({
                   </p>
                   {!m && (
                     <>
+                      {(job.status === "failed" ||
+                        job.status === "stopped") && (
+                        <p role="status">
+                          {job.status === "failed"
+                            ? t(
+                                "上次生成失败。资料和会议要求已保存，可核对后重新发送。",
+                                "Generation failed. Your sources and brief are saved for review before you send again.",
+                              )
+                            : t(
+                                "上次已停止。资料和会议要求已保存。",
+                                "Generation stopped. Your sources and brief are saved.",
+                              )}
+                        </p>
+                      )}
                       {job.status === "interrupted" && (
                         <p role="status">
                           {t(
@@ -875,9 +939,22 @@ export default function OfficeWorkbench({
                         </p>
                       )}
                       {executing ? (
-                        <button onClick={stop}>
-                          {t("停止生成", "Stop generation")}
-                        </button>
+                        <div className="office-generation-status">
+                          <p role="status">
+                            {t(
+                              "正在生成会议材料。可以返回问答，稍后从「继续本机任务」查看。",
+                              "Generating meeting materials. You can return to chat and reopen this job under Resume a local task.",
+                            )}
+                          </p>
+                          <div>
+                            <button onClick={close}>
+                              {t("返回问答", "Return to chat")}
+                            </button>
+                            <button onClick={stop}>
+                              {t("停止生成", "Stop generation")}
+                            </button>
+                          </div>
+                        </div>
                       ) : (
                         <button disabled={working} onClick={generate}>
                           {job.status === "ready"
@@ -959,35 +1036,46 @@ export default function OfficeWorkbench({
                       </section>
                       <section>
                         <h3>{t("建议行动", "Proposed actions")}</h3>
-                        <ul>
-                          {m.actions.map((a) => (
-                            <li key={a}>{a}</li>
-                          ))}
-                        </ul>
-                        <button
-                          disabled={working || !!editing}
-                          onClick={() =>
-                            onTasks({
-                              source: {
-                                conversationId: job.id,
-                                turnId: m.turnId,
-                                candidateId: m.candidateId,
-                                general: true,
-                              },
-                              text: m.answer,
-                              meeting: {
-                                jobId: job.id,
-                                projectId: job.projectId,
-                                actions: m.actions,
-                              },
-                            })
-                          }
-                        >
-                          {t(
-                            "选择、编辑并创建任务",
-                            "Select, edit and create tasks",
-                          )}
-                        </button>
+                        {m.actions.length ? (
+                          <>
+                            <ul>
+                              {m.actions.map((a) => (
+                                <li key={a}>{a}</li>
+                              ))}
+                            </ul>
+                            <button
+                              disabled={working || !!editing}
+                              onClick={() =>
+                                onTasks({
+                                  source: {
+                                    conversationId: job.id,
+                                    turnId: m.turnId,
+                                    candidateId: m.candidateId,
+                                    general: true,
+                                  },
+                                  text: m.answer,
+                                  meeting: {
+                                    jobId: job.id,
+                                    projectId: job.projectId,
+                                    actions: m.actions,
+                                  },
+                                })
+                              }
+                            >
+                              {t(
+                                "选择、编辑并创建任务",
+                                "Select, edit and create tasks",
+                              )}
+                            </button>
+                          </>
+                        ) : (
+                          <p>
+                            {t(
+                              "本次会议没有待办事项。",
+                              "This meeting has no action items.",
+                            )}
+                          </p>
+                        )}
                       </section>
                       <section>
                         <h3>{t("邀请草稿", "Invitation draft")}</h3>

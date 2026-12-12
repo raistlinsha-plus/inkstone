@@ -26,6 +26,14 @@ export interface TransportReceipt {
 }
 
 export interface Candidate {
+  transport?: {
+    phase: "queued" | "connecting" | "waiting" | "receiving";
+    elapsedMs: number;
+    firstTextMs?: number | null;
+    httpStatus?: number | null;
+    retryAt?: number | null;
+  } | null;
+  modelReference?: string;
   contextReceipt?: TransportReceipt | null;
   id: string;
   requestId: string;
@@ -70,6 +78,7 @@ export interface ConversationSummary {
   updatedAt: string;
   activeLeafId: string | null;
   turnCount: number;
+  pinned?: boolean;
 }
 export interface HistoryRef {
   conversationId: string;
@@ -134,6 +143,8 @@ export interface ExternalSource {
   citation: number;
 }
 export interface RetrievalTrace {
+  historyContext?: {used:number; available:number; characters:number; excerpted:boolean};
+  reading?: {hash:string; selection?: import("../knowledge/SpaceRules").Excerpt|null; sentChars:number; totalChars:number; start:number; next?:number|null; full:boolean}|null;
   route: string;
   steps: string[];
   unread: string[];
@@ -142,7 +153,13 @@ export interface StartQuestion {
   visionConsent?: VisionConsent;
   sources?: AssistantSourcePlan;
   webAccess?: AssistantWebAccess;
-  memoryOptions?: { skipPreferences: boolean; history: HistoryRef | null };
+  memoryOptions?: { skipPreferences: boolean; history: HistoryRef | null;
+    retrievalOverride?: import("../knowledge/SpaceRules").Mode;
+    readingMode?: import("../knowledge/SpaceRules").ReadingMode;
+    selection?: import("../knowledge/SpaceRules").Excerpt;
+    model?: string;
+    retryModel?: string;
+  };
   question: string;
   parentTurnId?: string | null;
   regenerateTurnId?: string | null;

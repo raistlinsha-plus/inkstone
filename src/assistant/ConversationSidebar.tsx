@@ -9,6 +9,7 @@ export default function ConversationSidebar({
   loading,
   onNew,
   onSelect,
+  activity,
 }: {
   conversations: ConversationSummary[];
   activeId?: string;
@@ -16,6 +17,7 @@ export default function ConversationSidebar({
   loading: boolean;
   onNew: () => void;
   onSelect: (id: string) => void;
+  activity?: (id: string) => string | undefined;
 }) {
   const recent = conversations.filter(
     (row) => !row.archived || row.id === activeId,
@@ -51,6 +53,7 @@ export default function ConversationSidebar({
               <span>
                 {row.title}
                 {row.archived && msg(" · 已归档")}
+                {activity?.(row.id) && <small className="conversation-activity">{activity(row.id)}</small>}
               </span>
             </button>
           </li>

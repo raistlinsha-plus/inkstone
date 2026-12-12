@@ -1,5 +1,5 @@
 //! Revise a user-confirmed excerpt without loading any documents or chat history.
-use crate::{providers, read_key, settings, AppState};
+use crate::{providers, settings, AppState};
 use serde_json::json;
 pub(crate) mod drafts;
 use std::{
@@ -111,7 +111,7 @@ async fn revise(
     };
     let config = current()?;
     providers::validate(&config)?;
-    let key = read_key(state, "chat", &config.base_url, cancel).await?;
+    let key = crate::model_catalog::chat_key(state, &config, cancel).await?;
     current()?;
     let input = json!({"passage":passage, "instruction":instruction, "maxCharacters":max_chars})
         .to_string();

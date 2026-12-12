@@ -113,12 +113,14 @@ export function SpaceManager({
   onRefresh,
   onRename,
   onArchived,
+  onManage,
 }: {
   view: LibraryView;
   onClose: () => void;
   onEnter: (id: string) => void;
   onRefresh: () => Promise<void>;
   onRename?: (id: string, name: string) => void;
+  onManage?: (id:string) => void;
   onArchived?: (id: string) => Promise<void>;
 }) {
   const [archived, setArchived] = useState(false);
@@ -478,6 +480,9 @@ export function SpaceManager({
             <Pencil />
             {t("重命名", "Rename")}
           </button>
+          {onManage && !menu.archived && <button role="menuitem" onClick={() => { setMenu(null); onManage(menu.id); }}>
+            {t("管理此空间","Manage space")}
+          </button>}
           {menu.id !== "inbox" && (
             <button
               role="menuitem"

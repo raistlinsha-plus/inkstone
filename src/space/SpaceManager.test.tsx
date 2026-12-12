@@ -1,0 +1,607 @@
+// @vitest-environment jsdom
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+  within,
+  waitFor,
+  act,
+} from "@testing-library/react";
+import { vi, afterEach, beforeEach, expect, test } from "vitest";
+import { setLanguagePreference } from "../i18n";
+import SpaceManager, { type SpaceManagerProps } from "./SpaceManager";
+import { dismissUpdate } from "./state";
+import { type Piece, type SpaceDocument, type PlanRequest } from "./chunkApi";
+const ipc = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", () => ({ invoke: ipc }));
+
+const root = "/test/local";
+const workspace = {
+  root,
+  name: "核对空间",
+  managedProjectId: "test",
+  files: [],
+  stats: { documents: 99, chunks: 999, vectors: 333, embeddingReady: true },
+};
+const docs: SpaceDocument[] = [
+  {
+    path: "one/a.md",
+    title: "项目导航",
+    included: true,
+    chunkCount: 2,
+    vectorCount: 1,
+    excludedCount: 1,
+    keywordState: "ready",
+    vectorState: "missing",
+    strategy: "manual",
+    canUndo: true,
+  },
+  {
+    path: "two/b.md",
+    title: "第二篇",
+    included: true,
+    chunkCount: 1,
+    vectorCount: 0,
+    excludedCount: 0,
+    keywordState: "ready",
+    vectorState: "disabled",
+    strategy: "auto",
+    canUndo: false,
+  },
+  {
+    path: "three.json",
+    title: "配置 JSON",
+    included: false,
+    chunkCount: 0,
+    vectorCount: 0,
+    excludedCount: 0,
+    keywordState: "excluded",
+    vectorState: "excluded",
+    canUndo: false,
+  },
+];
+const pieces: Piece[] = [
+  {
+    index: 0,
+    preview: "第一段",
+    startLine: 3,
+    endLine: 4,
+    chars: 5,
+    heading: "交付",
+    excluded: false,
+    vector: true,
+  },
+  {
+    index: 1,
+    preview: "下一段",
+    startLine: 5,
+    endLine: 5,
+    chars: 4,
+    heading: "交付",
+    excluded: false,
+    vector: false,
+  },
+  {
+    index: 2,
+    preview: "停用段",
+    startLine: 6,
+    endLine: 7,
+    chars: 4,
+    heading: "交付",
+    excluded: true,
+    vector: false,
+  },
+];
+const status = {
+  documents: docs,
+  checkedAt: 1700000000,
+  embeddingProfile: "synthetic",
+};
+const makePage = (path: string, items: Piece[]) => ({
+  sourceHash: "v1",
+  indexedHash: "v1",
+  revision: "r1",
+  strategy: path === docs[0].path ? "manual" : "auto",
+  maxChars: 1600,
+  stale: false,
+  canUndo: true,
+  total: items.length,
+  items,
+});
+function mock(cmd: string, args: Record<string, any> = {}): Promise<any> {
+  switch (cmd) {
+    case "workspace_index_status":
+      return Promise.resolve(status);
+    case "chunk_page": {
+      const items =
+        args.path === docs[0].path
+          ? pieces
+          : [{ ...pieces[0], preview: "第二篇摘要" }];
+      if (args.detail !== undefined)
+        return Promise.resolve(
+          makePage(args.path, [
+            {
+              ...items[args.detail],
+              text: args.path === docs[0].path ? "甲😀乙丙丁" : "第二篇详情",
+              source: "来源原文",
+            },
+          ]),
+        );
+      return Promise.resolve(
+        makePage(
+          args.path,
+          items.filter(
+            (p) =>
+              (!args.query || p.preview.includes(args.query)) &&
+              (!args.line || p.startLine === args.line),
+          ),
+        ),
+      );
+    }
+    case "chunk_plan": {
+      const request = args.request as PlanRequest;
+      return Promise.resolve({
+        token: "preview-token",
+        changed: 1,
+        documents: (request.paths.length
+          ? request.paths
+          : [docs[0].path, docs[1].path]
+        ).map((path) => ({
+          path,
+          before: 2,
+          after: 3,
+          excluded: 0,
+          characters: 9,
+          reusedVectors: 1,
+          items: pieces,
+          protected: false,
+          changed: true,
+          strategy: request.strategy,
+        })),
+      });
+    }
+    case "apply_chunk_plan":
+    case "undo_chunk_plan":
+      return Promise.resolve(1);
+    case "cancel_chunk_update":
+      return Promise.resolve();
+    default:
+      return Promise.reject("Unexpected command " + cmd);
+  }
+}
+const props = (): SpaceManagerProps => ({
+  workspace,
+  answerRules: <p>单库偏好</p>,
+  retrievalRules: <p>单库检索</p>,
+  onWiki: vi.fn(),
+  onIndex: vi.fn(),
+  onClose: vi.fn(),
+  onChanged: vi.fn(),
+  onOpenDocument: vi.fn(),
+});
+const btn = (name: string) => screen.getByRole("button", { name });
+const click = (name: string) => fireEvent.click(btn(name));
+const actions = () => ipc.mock.calls.map((c) => c[0]);
+const review = () => screen.findByRole("dialog", { name: "预览索引变更" });
+beforeEach(() => {
+  setLanguagePreference("zh-CN");
+  ipc.mockImplementation(mock);
+});
+afterEach(() => {
+  cleanup();
+  dismissUpdate(root);
+  setLanguagePreference("zh-CN");
+  vi.resetAllMocks();
+});
+
+test("uses live counts, respects skipped files, and avoids eagerly loading the library", async () => {
+  const p = props();
+  render(<SpaceManager {...p} />);
+  await screen.findByText("资料概览");
+  expect(actions()).toEqual(["workspace_index_status"]);
+  expect(
+    screen.getByRole("button", { name: /空间文档 3，1 篇默认跳过/ }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: /索引切片 3，1 片另行排除/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: /仅关键词文档 · 1/ })).toBeTruthy();
+  click("资料索引");
+  expect(p.onIndex).toHaveBeenCalledOnce();
+  click("切片与检索");
+  expect(screen.getByText("单库检索")).toBeTruthy();
+  click("问答规则");
+  expect(screen.getByText("单库偏好")).toBeTruthy();
+  click("知识专题");
+  click("打开知识专题");
+  expect(p.onWiki).toHaveBeenCalledOnce();
+  expect(actions()).toEqual(["workspace_index_status"]);
+});
+test("loads one exact line and detail, opens the source, clears the line when searching", async () => {
+  const p = props();
+  render(
+    <SpaceManager
+      {...p}
+      initialPath={docs[0].path}
+      initialTab="chunks"
+      initialLine={3}
+    />,
+  );
+  await screen.findByText("甲😀乙丙丁");
+  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+    root,
+    path: docs[0].path,
+    line: 3,
+    offset: 0,
+    limit: 24,
+  });
+  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+    root,
+    path: docs[0].path,
+    detail: 0,
+  });
+  click("回到原文");
+  expect(p.onOpenDocument).toHaveBeenCalledWith(docs[0].path, 3);
+  fireEvent.change(screen.getByRole("searchbox", { name: "查找切片" }), {
+    target: { value: "下一段" },
+  });
+  click("查找");
+  await screen.findByText("下一段");
+  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+    root,
+    path: docs[0].path,
+    query: "下一段",
+    offset: 0,
+    limit: 24,
+  });
+  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+    root,
+    path: docs[0].path,
+    detail: 1,
+  });
+});
+test("preview freezes a Unicode split, Escape discards it, apply sends only the frozen token and request", async () => {
+  const p = props();
+  render(<SpaceManager {...p} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("拆分");
+  click("预览拆分");
+  await review();
+  await screen.findByText("可复用向量");
+  const request = {
+    root,
+    paths: [docs[0].path],
+    revision: "r1",
+    strategy: "keep",
+    maxChars: 1600,
+    edits: [{ action: "split", index: 0, at: 2 }],
+  };
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", { request });
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(p.onClose).not.toHaveBeenCalled();
+  expect(actions()).not.toContain("apply_chunk_plan");
+  click("预览拆分");
+  await screen.findByText("可复用向量");
+  click("确认更新本机索引");
+  await waitFor(() => expect(p.onChanged).toHaveBeenCalledOnce());
+  expect(ipc).toHaveBeenCalledWith("apply_chunk_plan", {
+    request,
+    token: "preview-token",
+  });
+  await waitFor(() =>
+    expect(actions().filter((k) => k === "workspace_index_status").length).toBe(
+      2,
+    ),
+  );
+});
+test("merge, exclude and restore use unfiltered, zero-based indices", async () => {
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  for (const [label, action] of [
+    ["与下一片合并", "merge"],
+    ["排除检索", "exclude"],
+    ["恢复检索", "restore"],
+  ]) {
+    if (action === "restore") {
+      fireEvent.click(screen.getByText("停用段"));
+      await screen.findByRole("button", { name: label });
+    }
+    click(label);
+    await screen.findByText("可复用向量");
+    expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+      request: expect.objectContaining({
+        edits: [{ action, index: action === "restore" ? 2 : 0 }],
+      }),
+    });
+    click("取消");
+  }
+  expect(actions()).not.toContain("apply_chunk_plan");
+});
+test("manual reset requires an explicit acknowledgement, rollback is revision-bound", async () => {
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("恢复自动切分");
+  const dialog = await review();
+  await screen.findByText("可复用向量");
+  expect((btn("确认更新本机索引") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(within(dialog).getByRole("checkbox"));
+  expect((btn("确认更新本机索引") as HTMLButtonElement).disabled).toBe(false);
+  click("取消");
+  click("回退上次更新");
+  expect(actions()).not.toContain("undo_chunk_plan");
+  click("确认回退");
+  await screen.findByText("已回退文档索引");
+  expect(ipc).toHaveBeenCalledWith("undo_chunk_plan", {
+    root,
+    path: docs[0].path,
+    revision: "r1",
+  });
+});
+test("a stale preview is rejected and not retried automatically", async () => {
+  ipc.mockImplementation((cmd, args) =>
+    cmd === "apply_chunk_plan"
+      ? Promise.reject("版本已变，请重新预览")
+      : mock(cmd, args),
+  );
+  const p = props();
+  render(<SpaceManager {...p} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("排除检索");
+  await screen.findByText("可复用向量");
+  click("确认更新本机索引");
+  await screen.findByText(/版本已变，请重新预览/);
+  expect(actions().filter((k) => k === "apply_chunk_plan")).toHaveLength(1);
+  expect(p.onChanged).not.toHaveBeenCalled();
+  click("重新核对");
+  await screen.findByText("甲😀乙丙丁");
+  expect(screen.queryByRole("button", { name: "确认更新本机索引" })).toBeNull();
+});
+test("late read responses cannot display another document's excerpt", async () => {
+  let finish!: (value: any) => void;
+  ipc.mockImplementation((cmd, args) =>
+    cmd === "chunk_page" && args.detail === 0 && args.path === docs[0].path
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : mock(cmd, args),
+  );
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("正在读取原文…");
+  fireEvent.click(screen.getByText("第二篇"));
+  await screen.findByText("第二篇详情");
+  await act(async () =>
+    finish(makePage(docs[0].path, [{ ...pieces[0], text: "绝不能串入" }])),
+  );
+  expect(screen.queryByText("绝不能串入")).toBeNull();
+  expect(screen.getByText("第二篇详情")).toBeTruthy();
+});
+test("checked-only scope stays explicit, and a disabled field cannot broaden a preview", async () => {
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  expect(
+    (screen.getByLabelText("选择 配置 JSON") as HTMLInputElement).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByLabelText("选择 第二篇"));
+  click("试切已选 · 1");
+  fireEvent.change(screen.getByLabelText("切片方式"), {
+    target: { value: "length" },
+  });
+  const field = screen.getByRole("spinbutton");
+  fireEvent.change(field, { target: { value: "127" } });
+  expect((btn("预览更新范围") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "600" } });
+  click("预览更新范围");
+  await screen.findByText("可复用向量");
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+    request: { root, paths: [docs[1].path], strategy: "length", maxChars: 600 },
+  });
+  expect(actions()).not.toContain("apply_chunk_plan");
+});
+test("a running update is visible after reopening and cancellation is scoped to its space", async () => {
+  let stop!: (reason: string) => void;
+  ipc.mockImplementation((cmd, args) =>
+    cmd === "apply_chunk_plan"
+      ? new Promise((_, reject) => {
+          stop = reject;
+        })
+      : mock(cmd, args),
+  );
+  const p = props(),
+    one = render(<SpaceManager {...p} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("排除检索");
+  await screen.findByText("可复用向量");
+  click("确认更新本机索引");
+  one.unmount();
+  render(<SpaceManager {...p} />);
+  await screen.findByText("资料概览");
+  click("取消更新");
+  expect(ipc).toHaveBeenCalledWith("cancel_chunk_update", { root });
+  await act(async () => stop("事务已取消"));
+  expect(screen.getByRole("alert").textContent).toContain("事务已取消");
+  expect(p.onChanged).not.toHaveBeenCalled();
+});
+test("English, read-only mode and keyboard navigation do not expose mutation controls", async () => {
+  setLanguagePreference("en");
+  render(<SpaceManager {...props()} readOnly />);
+  await screen.findByText("Index overview");
+  fireEvent.keyDown(btn("Overview"), { key: "ArrowDown" });
+  await screen.findByText("甲😀乙丙丁");
+  expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
+  click("Try splitting");
+  click("Preview changes");
+  await screen.findByText("Reusable vectors");
+  expect((btn("Update local index") as HTMLButtonElement).disabled).toBe(true);
+  expect(actions()).not.toContain("apply_chunk_plan");
+});
+test("whole-space trial is an explicit local preview and shows protected files before approval", async () => {
+  ipc.mockImplementation(async (cmd, args) => {
+    const value = await mock(cmd, args);
+    if (cmd === "chunk_plan") {
+      value.documents[0].protected = true;
+      value.documents[0].changed = false;
+      value.documents[0].after = value.documents[0].before;
+    }
+    return value;
+  });
+  render(<SpaceManager {...props()} initialTab="retrieval" />);
+  click("切片策略与试切");
+  const scope = await screen.findByLabelText("处理范围");
+  expect((scope as HTMLSelectElement).value).toBe("one");
+  fireEvent.change(scope, { target: { value: "all" } });
+  fireEvent.change(screen.getByLabelText("切片方式"), {
+    target: { value: "section" },
+  });
+  click("预览更新范围");
+  await screen.findByText(/手动边界或排除规则的文档已受保护/);
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+    request: { root, paths: [], strategy: "section", maxChars: 1600 },
+  });
+  expect(actions()).not.toContain("apply_chunk_plan");
+  click("取消");
+  expect(screen.queryByRole("dialog", { name: "预览索引变更" })).toBeNull();
+});
+test("single-file preview never substitutes the checked batch", async () => {
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  fireEvent.click(screen.getByLabelText("选择 第二篇"));
+  click("预览如何切分");
+  click("预览更新范围");
+  await screen.findByText("可复用向量");
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+    request: expect.objectContaining({ paths: [docs[0].path] }),
+  });
+});
+test("source changes suppress stale details and undo, and pagination retains the file identity", async () => {
+  ipc.mockImplementation(async (cmd, args) => {
+    if (cmd !== "chunk_page") return mock(cmd, args);
+    if (args.offset === 24)
+      return { ...makePage(args.path, []), stale: true, canUndo: false };
+    return { ...(await mock(cmd, args)), total: 52 };
+  });
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("下一页");
+  await screen.findByText(/已停止显示旧定位/);
+  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+    root,
+    path: docs[0].path,
+    offset: 24,
+    limit: 24,
+  });
+  expect(screen.queryByText("甲😀乙丙丁")).toBeNull();
+  expect(screen.queryByRole("button", { name: "回退上次更新" })).toBeNull();
+});
+test("only explicitly included JSON files are eligible for selection and whole-space preview", async () => {
+  const json = { ...docs[1], title: "已纳入 JSON", path: "extra.JSON" };
+  ipc.mockImplementation((cmd, args) =>
+    cmd === "workspace_index_status"
+      ? Promise.resolve({ ...status, documents: [...docs, json] })
+      : mock(cmd, args),
+  );
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  const allowed = await screen.findByLabelText("选择 已纳入 JSON");
+  expect((allowed as HTMLInputElement).disabled).toBe(false);
+  expect(
+    (screen.getByLabelText("选择 配置 JSON") as HTMLInputElement).disabled,
+  ).toBe(true);
+  fireEvent.click(allowed);
+  fireEvent.click(screen.getByLabelText("选择 第二篇"));
+  click("试切已选 · 2");
+  expect(
+    screen.getByRole("option", { name: "整个空间的纳入项 · 3" }),
+  ).toBeTruthy();
+  click("预览更新范围");
+  await screen.findByText("可复用向量");
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+    request: expect.objectContaining({ paths: [docs[1].path, json.path] }),
+  });
+});
+
+test("unsaved rules survive tab changes, Escape and backdrop clicks until explicit discard", async () => {
+  const p = props();
+  render(
+    <SpaceManager
+      {...p}
+      initialTab="answers"
+      answerRules={
+        <div data-rules-dirty="true">
+          <input aria-label="术语" defaultValue="草稿" />
+        </div>
+      }
+    />,
+  );
+  const draft = screen.getByLabelText("术语");
+  fireEvent.change(draft, { target: { value: "没有保存的术语" } });
+  click("问答规则");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  click("概览");
+  expect(document.activeElement).toBe(btn("继续编辑"));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect((screen.getByLabelText("术语") as HTMLInputElement).value).toBe(
+    "没有保存的术语",
+  );
+  fireEvent.mouseDown(document.querySelector(".modal-backdrop.sm-cover")!);
+  click("继续编辑");
+  expect(p.onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: "Escape" });
+  click("放弃更改");
+  expect(p.onClose).toHaveBeenCalledOnce();
+});
+test("rules guard also protects sub-tabs and keyboard selection without prompting for the active item", async () => {
+  const p = props();
+  render(
+    <SpaceManager
+      {...p}
+      initialTab="retrieval"
+      retrievalRules={<div data-rules-dirty="true">检索草案</div>}
+    />,
+  );
+  click("切片与检索");
+  click("检索规则与试问");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  fireEvent.keyDown(btn("切片与检索"), { key: "ArrowRight" });
+  click("继续编辑");
+  expect(screen.getByText("检索草案")).toBeTruthy();
+  click("切片策略与试切");
+  click("放弃更改");
+  await screen.findByText("本机试切");
+  expect(screen.queryByText("检索草案")).toBeNull();
+  click("概览");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+});
+test("busy rules stay mounted and never offer discard until saving has finished", async () => {
+  const p = props();
+  const ui = render(
+    <SpaceManager
+      {...p}
+      initialTab="answers"
+      answerRules={
+        <div data-rules-busy="true" data-rules-dirty="true">
+          保存中
+        </div>
+      }
+    />,
+  );
+  click("关闭空间管理");
+  click("文档与切片");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(p.onClose).not.toHaveBeenCalled();
+  expect(screen.getByText("保存中")).toBeTruthy();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(screen.getByText(/正在处理空间规则/)).toBeTruthy();
+  ui.rerender(
+    <SpaceManager
+      {...p}
+      initialTab="answers"
+      answerRules={<div>保存完成</div>}
+    />,
+  );
+  await waitFor(() =>
+    expect(screen.queryByText(/正在处理空间规则/)).toBeNull(),
+  );
+  expect(p.onClose).not.toHaveBeenCalled();
+  click("关闭空间管理");
+  expect(p.onClose).toHaveBeenCalledOnce();
+});

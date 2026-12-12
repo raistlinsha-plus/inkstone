@@ -1,4 +1,12 @@
 fn main() {
+    println!("cargo:rerun-if-changed=tauri.conf.json");
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("tauri.conf.json")).expect("valid Tauri config");
+    let build = config
+        .pointer("/bundle/macOS/bundleVersion")
+        .and_then(|v| v.as_str())
+        .expect("Inkstone build number");
+    println!("cargo:rustc-env=INKSTONE_BUNDLE_BUILD={build}");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
         let arch = if std::env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64" {
