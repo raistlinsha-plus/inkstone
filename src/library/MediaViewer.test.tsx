@@ -265,3 +265,20 @@ test("single images omit navigation and citations expose OCR and saved descripti
   expect(screen.getByText("保存的描述")).toBeTruthy();
   expect(request.mock.calls.map((c) => c[0])).toEqual(["resolve_image"]);
 });
+
+test("a saved generated image stays viewable and unfinished local recognition can be retried", async () => {
+  const photo = doc("Notice.png.md");
+  request.mockImplementation(async (cmd, args) => {
+    if (cmd === "resolve_image") return jpeg;
+    if (cmd === "media_image_ocr") return { running: false, text: args.start ? "RESEARCH 23" : null };
+    throw Error(cmd);
+  });
+  render(<MediaViewer path={photo.path} content={"<!-- inkstone-image:v1 -->\n# Notice\n\n## 图中文字\n\n（本机文字识别未完成）\n"}
+    documents={[photo]} open={vi.fn()} append={vi.fn()} />);
+  await screen.findByRole("img", { name: "Notice.png" });
+  fireEvent.click(screen.getByRole("button", { name: "查看文字" }));
+  fireEvent.click(await screen.findByRole("button", { name: "重试文字识别" }));
+  await screen.findByText("RESEARCH 23");
+  expect(request).toHaveBeenCalledWith("media_image_ocr", { projectId: "inbox", documentId: photo.id, start: true });
+  expect(screen.getByRole("img", { name: "Notice.png" })).toBeTruthy();
+});

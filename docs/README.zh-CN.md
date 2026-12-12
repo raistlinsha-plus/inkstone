@@ -2,21 +2,19 @@
 
 **简体中文** · [English](../README.md)
 
-砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。用自己的模型写通知、问资料、准备会议。原稿和修改建议放在一起，依据变了，能从周报找到曾经用过这句话的简报。
+砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。接入自己的模型，日常可以直接聊天，也可以请它阅读一篇文档或在一个空间里查证。核对原句后，把回答写成通知、配上图片，再将文中的清单排进日历。
 
-**v1.11.3 稳定源码版** · 用自己的模型聊日常问题、读当前文档，或把两份周报整理成议程和邀请。
+[**获取 v1.18.1 公开候选源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v1.18.1.md) · [仍在使用稳定版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
 
-[**获取 v1.11.3 稳定版源码**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [**体验预设的简报练习**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [桌面版快速开始](QUICKSTART.md)
+测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [**体验预设的简报练习**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [桌面版快速开始](QUICKSTART.md)
 
 测试版 DMG 单独以预发布形式提供，适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
 
-## 试一次文档问答和会议准备
+## 用两份笔记做出来宾通知
 
-打开一篇已保存的笔记，点「问这篇文档」，输入“用三句话总结这篇文档”。点回答的依据可核对原文。想处理另一件事时，可以在「AI 问答」新开会话起草邮件，再切回来看摘要。若连接中断，会话会保留收到的文字，由你决定是否重试。
+把活动说明和修订通知导入同一空间。先问原说明“来宾几点入场”，再问整个空间“改到了哪个厅、几点入场”。点引文核对修订，写成一份给来宾的通知。保存配图后，从清单行将发通知这件事排进日历。
 
-准备开会时，在「办公任务」选择会议材料，附上两份周报并要求“安排 30 分钟，把未决事项写进议程”。生成期间可以返回聊天。会前核对原句，分别把议程和邀请保存到空间。
-
-新题首次作答中，独立问答通过 36/48，文档侧栏通过 29/48。两处都有连接失败和答错的情况，尤其要核对改稿时沿用的要求和多项事实。[本版使用说明与实测](DELIVERY-v1.11.3.md)
+[两份可下载的 Markdown 与操作练习](../examples/v1.18-workbench/README.md) · [中文手册](USER-MANUAL.zh-CN.md) · [本版实测与边界](DELIVERY-v1.18.1.md)
 
 ## 一份周报，只改一句
 

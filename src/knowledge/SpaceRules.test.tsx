@@ -150,3 +150,25 @@ test("an attached selection cannot be silently turned into an unrelated chat", (
   expect(screen.queryByRole("combobox", { name: "回答方式" })).toBeNull();
   expect(call).not.toHaveBeenCalled();
 });
+
+test("a question opened from chat preserves its previous answer only for that question", () => {
+  render(<SpaceRulesPanel {...props} section="retrieval"
+    initialQuery="谁保管图纸？" originalAnswer="留待核对的旧回答" />);
+  const input = screen.getByRole("textbox", {name: "试查问题"}) as HTMLInputElement;
+  expect(input.value).toBe("谁保管图纸？");
+  expect(screen.getByText("留待核对的旧回答")).toBeTruthy();
+  fireEvent.change(input, {target:{value:"何时归还？"}});
+  expect(screen.queryByText("留待核对的旧回答")).toBeNull();
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("inspecting a hit preserves the tested question and its exact source revision", async () => {
+  const hit = {path:"manual.md", startLine:12, endLine:13, hash:"snapshot", text:"周五以后生效", evidence:true};
+  call.mockResolvedValue({results:[hit], candidateCount:1, evidenceCount:1, retrievalMode:"bm25", rerankStatus:"disabled"});
+  const inspect = vi.fn();
+  render(<SpaceRulesPanel {...props} section="retrieval" initialQuery="哪天生效？" onInspect={inspect}/>);
+  fireEvent.click(screen.getByText("测试检索"));
+  fireEvent.click(await screen.findByText("检查命中切片"));
+  expect(inspect).toHaveBeenCalledWith(hit,"哪天生效？");
+  expect(props.onTest).not.toHaveBeenCalled();
+});

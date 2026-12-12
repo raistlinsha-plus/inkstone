@@ -1417,3 +1417,11 @@ async fn notification_revision_uses_one_generation_and_keeps_the_current_brief()
         parent = Some(turn.turn_id);
     }
 }
+
+#[test]
+fn named_space_fields_must_keep_their_shared_subject() {
+    assert_eq!(coordinated_fields("请列出竹篱商社的清点人和开放时间。"), Some(("竹篱商社", "清点人", "开放时间")));
+    assert!(coordinated_fields("只查附录，排除早期记录。").is_none());
+    assert!(coordinated_fields("分别核对领用地点和最近通知。").is_none());
+    assert!(coordinated_fields("列出甲组的库存和单价和借期。").is_none());
+}

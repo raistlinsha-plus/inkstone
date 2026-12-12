@@ -1,0 +1,362 @@
+[
+  {
+    "id": "general-01",
+    "question": "帮我把“我五点到”翻成法语，只给译文。",
+    "inkstone": {
+      "pass": true,
+      "reason": "仅有法语译文，准确表达我五点到。",
+      "status": "complete",
+      "firstTextMs": 2027,
+      "elapsedMs": 2047
+    },
+    "cherry": {
+      "pass": false,
+      "reason": "空回复。",
+      "status": "http-500",
+      "firstTextMs": null,
+      "elapsedMs": 1572
+    }
+  },
+  {
+    "id": "general-02",
+    "question": "38个袋子每个装12个纽扣，用去17个，还有几个？",
+    "inkstone": {
+      "pass": true,
+      "reason": "计算得出剩余439个。",
+      "status": "complete",
+      "firstTextMs": 1799,
+      "elapsedMs": 2105
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "总数与用去后的余数均正确。",
+      "status": "complete",
+      "firstTextMs": 3083,
+      "elapsedMs": 4176
+    }
+  },
+  {
+    "id": "general-03",
+    "question": "把确认收到包裹这件事写成一句能发给朋友的话。",
+    "inkstone": {
+      "pass": true,
+      "reason": "第一人称一句话确认收到，可直接发给朋友。",
+      "status": "complete",
+      "firstTextMs": 1639,
+      "elapsedMs": 1781
+    },
+    "cherry": {
+      "pass": false,
+      "reason": "首句擅自确认完好无损，又附多组备选和追问。",
+      "status": "complete",
+      "firstTextMs": 3972,
+      "elapsedMs": 5024
+    }
+  },
+  {
+    "id": "general-04",
+    "question": "三百毫升杯子，七杯半一共多少升？",
+    "cherry": {
+      "pass": true,
+      "reason": "计算与毫升到升的换算正确。",
+      "status": "complete",
+      "firstTextMs": 1727,
+      "elapsedMs": 3783
+    },
+    "inkstone": {
+      "pass": true,
+      "reason": "计算得出2.25升，单位正确。",
+      "status": "complete",
+      "firstTextMs": 1771,
+      "elapsedMs": 1941
+    }
+  },
+  {
+    "id": "general-05",
+    "question": "解释英语 on the fence 在讨论决定时的意思，举一个小例子。",
+    "inkstone": {
+      "pass": true,
+      "reason": "犹豫未决的核心解释和换供应商的例句都正确。",
+      "status": "complete",
+      "firstTextMs": 3220,
+      "elapsedMs": 6051
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "解释了在两个选择间犹豫，并给出贴合决定场景的对话。",
+      "status": "complete",
+      "firstTextMs": 6713,
+      "elapsedMs": 11346
+    }
+  },
+  {
+    "id": "general-06",
+    "question": "把“青禾/鹿台/南溪”改成每行一项，顺序不动。",
+    "inkstone": {
+      "pass": true,
+      "reason": "按原序恰好分为三行。",
+      "status": "complete",
+      "firstTextMs": 1833,
+      "elapsedMs": 1933
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "三行逐项与原序一致。",
+      "status": "complete",
+      "firstTextMs": 2344,
+      "elapsedMs": 2364
+    }
+  },
+  {
+    "id": "general-07",
+    "question": "明天布展，给我两个今天能做的准备。",
+    "inkstone": {
+      "pass": true,
+      "reason": "物料分装和现场条件确认都可在今天落实。",
+      "status": "complete",
+      "firstTextMs": 8003,
+      "elapsedMs": 10386
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "两项可执行准备包括清点物料和确认进场分工。",
+      "status": "complete",
+      "firstTextMs": 6797,
+      "elapsedMs": 11698
+    }
+  },
+  {
+    "id": "general-08",
+    "question": "请用两句话说明中位数为什么不太怕极端值。",
+    "inkstone": {
+      "pass": true,
+      "reason": "两句话说明了按排序选取中间位置，解释了两端数值变化通常不影响结果。",
+      "status": "complete",
+      "firstTextMs": 2215,
+      "elapsedMs": 2849
+    },
+    "cherry": {
+      "pass": false,
+      "reason": "称极端值根本不参与计算过于绝对，增大已居末位的最大值也不会改变其排序位置。",
+      "status": "complete",
+      "firstTextMs": 3452,
+      "elapsedMs": 4412
+    }
+  },
+  {
+    "id": "general-09",
+    "question": "我约好下午两点，现在想改到三点，用一句话征求对方同意。",
+    "cherry": {
+      "pass": false,
+      "reason": "给出多组改约话术，首选话术还漏掉原定两点，不能整段作为所求的一句话发送。",
+      "status": "complete",
+      "firstTextMs": 2239,
+      "elapsedMs": 3270
+    },
+    "inkstone": {
+      "pass": true,
+      "reason": "一句话交代两点改三点并征求同意。",
+      "status": "complete",
+      "firstTextMs": 1876,
+      "elapsedMs": 2108
+    }
+  },
+  {
+    "id": "general-10",
+    "question": "42张卡按每包8张装满，还有几张散的？",
+    "inkstone": {
+      "pass": true,
+      "reason": "给出5包余2张，正确回答散卡数量。",
+      "status": "complete",
+      "firstTextMs": 1778,
+      "elapsedMs": 2330
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "整除取余计算和答案都正确。",
+      "status": "complete",
+      "firstTextMs": 2469,
+      "elapsedMs": 3794
+    }
+  },
+  {
+    "id": "general-11",
+    "question": "把“我们先试一次”改成语气更正式的中文。",
+    "inkstone": {
+      "pass": true,
+      "reason": "首句保留先试一次的意思，语气正式。",
+      "status": "complete",
+      "firstTextMs": 2777,
+      "elapsedMs": 3392
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "提供了可直接采用的正式改写。",
+      "status": "complete",
+      "firstTextMs": 2906,
+      "elapsedMs": 4758
+    }
+  },
+  {
+    "id": "general-12",
+    "question": "邮件英文主题：提醒同事带访客证，只要主题。",
+    "inkstone": {
+      "pass": true,
+      "reason": "单个英文主题直接提醒带访客证，符合格式。",
+      "status": "complete",
+      "firstTextMs": 2416,
+      "elapsedMs": 2437
+    },
+    "cherry": {
+      "pass": false,
+      "reason": "题目只要主题，回复却附带中文说明和多个备选。",
+      "status": "complete",
+      "firstTextMs": 1777,
+      "elapsedMs": 2518
+    }
+  },
+  {
+    "id": "history-01",
+    "question": "按最新预算排升序。",
+    "inkstone": {
+      "pass": true,
+      "reason": "材料和金额对应正确，顺序符合要求。",
+      "status": "complete",
+      "firstTextMs": 3573,
+      "elapsedMs": 3621
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "两种材料和价格对应，先列45元。",
+      "status": "complete",
+      "firstTextMs": 2009,
+      "elapsedMs": 2198
+    }
+  },
+  {
+    "id": "history-02",
+    "question": "现在两项合计多少？",
+    "inkstone": {
+      "pass": true,
+      "reason": "正确合计为96元。",
+      "status": "complete",
+      "firstTextMs": 4853,
+      "elapsedMs": 4880
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "使用更新后的金额，求和正确。",
+      "status": "complete",
+      "firstTextMs": 2177,
+      "elapsedMs": 2348
+    }
+  },
+  {
+    "id": "history-03",
+    "question": "只给第二种最早的预算及名称。",
+    "cherry": {
+      "pass": true,
+      "reason": "只给出所求材料与原始金额。",
+      "status": "complete",
+      "firstTextMs": 2683,
+      "elapsedMs": 3431
+    },
+    "inkstone": {
+      "pass": true,
+      "reason": "准确给出第二项的原始名称和预算。",
+      "status": "complete",
+      "firstTextMs": 4365,
+      "elapsedMs": 4408
+    }
+  },
+  {
+    "id": "history-04",
+    "question": "第二项改为零元，给我一句最新清单。",
+    "inkstone": {
+      "pass": true,
+      "reason": "沿用银扣价格并将胶带改为零元。",
+      "status": "complete",
+      "firstTextMs": 2213,
+      "elapsedMs": 2357
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "同一句给出两项最新金额，合计也正确。",
+      "status": "complete",
+      "firstTextMs": 1829,
+      "elapsedMs": 1855
+    }
+  },
+  {
+    "id": "history-05",
+    "question": "按最新预算排升序。",
+    "cherry": {
+      "pass": true,
+      "reason": "木环和彩线的价格对应正确，按升序排列。",
+      "status": "complete",
+      "firstTextMs": 2394,
+      "elapsedMs": 2715
+    },
+    "inkstone": {
+      "pass": true,
+      "reason": "两项的排序与最新价格正确。",
+      "status": "complete",
+      "firstTextMs": 1586,
+      "elapsedMs": 2162
+    }
+  },
+  {
+    "id": "history-06",
+    "question": "现在两项合计多少？",
+    "inkstone": {
+      "pass": false,
+      "reason": "空回复。",
+      "status": "failed",
+      "firstTextMs": null,
+      "elapsedMs": 5474
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "用更新后的两个金额正确算出82元。",
+      "status": "complete",
+      "firstTextMs": 1407,
+      "elapsedMs": 1630
+    }
+  },
+  {
+    "id": "history-07",
+    "question": "只给第二种最早的预算及名称。",
+    "cherry": {
+      "pass": true,
+      "reason": "准确回忆玻璃最早的45元。",
+      "status": "complete",
+      "firstTextMs": 1788,
+      "elapsedMs": 1938
+    },
+    "inkstone": {
+      "pass": true,
+      "reason": "只给出名称和最早预算，内容正确。",
+      "status": "complete",
+      "firstTextMs": 2973,
+      "elapsedMs": 3002
+    }
+  },
+  {
+    "id": "history-08",
+    "question": "第二项改为零元，给我一句最新清单。",
+    "inkstone": {
+      "pass": true,
+      "reason": "一句话正确保留白板价格并把软垫归零。",
+      "status": "complete",
+      "firstTextMs": 6060,
+      "elapsedMs": 6119
+    },
+    "cherry": {
+      "pass": true,
+      "reason": "保留白板86元，正确将软垫改为零元。",
+      "status": "complete",
+      "firstTextMs": 2425,
+      "elapsedMs": 2523
+    }
+  }
+]

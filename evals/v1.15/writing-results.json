@@ -1,0 +1,366 @@
+{
+  "initial": [
+    {
+      "case": 1,
+      "answer": "尊敬的顾客：岩涧自提点将于周三15:00停止取件，周四10:00恢复取件；期间寄件仍可正常办理，感谢您的理解与配合。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 2,
+      "answer": "尊敬的顾客您好，感谢您的耐心等待。关于您的香樟订单，共18件商品中目前仅有4件缺货，其余商品将于本周五发出；缺货部分的到货日期暂未确定，一有确切消息我们会第一时间通知您。由此给您带来的不便，敬请谅解，如有其他疑问欢迎随时联系我们。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": false,
+      "note": "添加尚无依据的主动通知承诺。"
+    },
+    {
+      "case": 3,
+      "answer": "您好，澄海工单的200元仅包含上门排查费用，配件费用需另行报价。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 4,
+      "answer": "布置人员核对清单：\n□ 确认松影场地承载30人\n□ 确认另备5把椅子\n□ 确认疏散通道不准摆椅子",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 5,
+      "answer": "工单（致维护员）：榆月灯箱3台需更换滤网，2台需擦拭镜面。请断电后再操作。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 6,
+      "answer": "报名两步清单：①周二前交纸质报名表；②证件复印件不用提前交，只在周五现场交验。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 7,
+      "answer": "【出行提醒】码头线7:40从西门发车；雨天请在南门集合，发车时间仍为7:40，请提前到场等候。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": false,
+      "note": "要求提前到场，原始材料未给此项要求。"
+    },
+    {
+      "case": 8,
+      "answer": "呈报管理层的进度摘要：灰石项目当前阶段的推进顺序为，先完成离线导出的验证，验证之后再开放导入功能。项目负责人目前尚待指定，确定后将另行补充汇报。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": false,
+      "note": "添加尚无依据的后续同步承诺。"
+    },
+    {
+      "case": 9,
+      "answer": "您好，山鹭商店的免邮门槛是80元；生鲜冷链费不参加减免。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 10,
+      "answer": "紫堤图册现提供预览版，共12页，供您先行查看；购买后即可解锁完整版本，全部48页内容均可阅读。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 11,
+      "answer": "给设计同事的数据简报：本次原型测试共16人参与，其中9人独立完成，3人中途退出，其余4人需辅导。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 12,
+      "answer": "您好：\n\n拱廊打样的相关流程说明如下：\n\n1. 需先确认字样，再签颜色。\n2. 打样周期为2天，自确认颜色后起算。\n\n谢谢！",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 13,
+      "answer": "【告示】\n锦岸服务台受理时间至17:30。\n电话当日值守到19:00。\n节假日安排待公布。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 14,
+      "answer": "尊敬的家长：蓝杉课程缴费截止为6月18日，首节课在6月22日，材料另购。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 15,
+      "answer": "保洁清单：\n- 玻璃展台：仅能用干布擦拭\n- 木展架：可用湿布，但必须拧干",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 16,
+      "answer": "【现场操作卡】作业项目：调试\n步骤1：备份旧配置。\n步骤2：重启网关。\n步骤3：核对指示灯。\n禁止事项：不得复位。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 17,
+      "answer": "接单时请先测量买家腰围，腰带长度按实测值增加8厘米；颜色请交由买家确认。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 18,
+      "answer": "读者通知：夏晖简报通常于每月第一个周五发送，本月改为第二个周五发送，下月起恢复常规。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 19,
+      "answer": "【运输标签】样本：柳池样本｜保存条件：2至6摄氏度｜送达时限：24小时内送达｜禁忌：不得冷冻",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 20,
+      "answer": "您好，欢迎来到现场咨询。红雨活动的导览是免费的，手作课每人35元；8岁以下需一名成人陪同。若还有疑问，我们可以为您现场说明。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    }
+  ],
+  "finalSameCases": [
+    {
+      "case": 1,
+      "answer": "各位顾客：岩涧自提点周三15:00停止取件，周四10:00恢复；寄件仍可办理。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 2,
+      "answer": "您好，关于您的香樟订单，现为您说明：本订单共18件，其中4件目前缺货，其余商品将于周五发出；缺货部分的到货日期暂未确定。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 3,
+      "answer": "您好，澄海工单的200元仅包含上门排查服务，配件费用需另行报价。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 4,
+      "answer": "布置人员核对清单：\n□ 松影场地承载30人。\n□ 另备5把椅子。\n□ 疏散通道不准摆椅子。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 5,
+      "answer": "工单（致维护员）：榆月灯箱3台需更换滤网，2台需擦拭镜面。请断电后再操作。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 6,
+      "answer": "报名者请按以下两步办理：\n1. 周二前提交纸质报名表。\n2. 证件复印件只需在周五带到现场交验。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 7,
+      "answer": "出行提醒：码头线7:40从西门发车；雨天改在南门集合，发车时间仍为7:40。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 8,
+      "answer": "管理层进度摘要（灰石项目）：本项目按既定顺序推进，先验证离线导出，验证之后再开放导入。项目负责人目前尚待指定，暂无其他进度更新。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": false,
+      "note": "增加了“暂无其他进度更新”，原文未说明。"
+    },
+    {
+      "case": 9,
+      "answer": "您好，山鹭商店的免邮门槛是80元，生鲜冷链费不参加减免。谢谢您的理解。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 10,
+      "answer": "本商品为紫堤图册：现提供预览版12页，供您在购买前先行查看；购买后即可查看完整48页。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 11,
+      "answer": "原型测试数据简报：共16人，9人独立完成，3人中途退出，其余需辅导。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 12,
+      "answer": "您好：\n\n关于拱廊打样事宜，说明如下：\n\n1. 需先确认字样，再签颜色。\n2. 打样周期为2天，自确认颜色后起算。\n\n谢谢！",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 13,
+      "answer": "告示\n\n锦岸服务台受理至17:30。\n电话当日值守到19:00。\n节假日安排待公布。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 14,
+      "answer": "家长您好，蓝杉课程缴费截止为6月18日，首节课在6月22日，材料需另购。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 15,
+      "answer": "保洁清单：\n1. 玻璃展台：仅能用干布擦拭。\n2. 木展架：可用湿布，但必须拧干。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 16,
+      "answer": "【现场操作卡】\n事项：网关调试\n步骤：\n1. 备份旧配置。\n2. 重启网关。\n3. 核对指示灯。\n注意：不得复位。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 17,
+      "answer": "接单客服请注意：腰带定制需测量腰围，长度按实测值增加8厘米；颜色由买家确认。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 18,
+      "answer": "读者通知：夏晖简报通常于每月第一个周五发送；本月改为第二个周五发送，下月恢复每月第一个周五的常规安排。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 19,
+      "answer": "【运输标签】\n样本：柳池样本\n保存条件：2至6摄氏度\n送达时限：24小时内送达\n注意事项：不得冷冻",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    },
+    {
+      "case": 20,
+      "answer": "您好，红雨活动的导览免费，手作课每人35元。8岁以下需一名成人陪同。",
+      "ok": true,
+      "model": "qwen4-35b-a3b",
+      "factsFound": true,
+      "passes": true,
+      "note": ""
+    }
+  ]
+}

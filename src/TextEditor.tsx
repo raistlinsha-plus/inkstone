@@ -48,6 +48,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { trackSourceSelection, scanTrackedTasks, readTaskMarker } from "./content/tasks";
 import { configureTrackedTasks, taskClipboardPlugin } from "./rich/trackedTasks";
 import { taskRowsPlugin } from "./rich/taskRows";
+import { commentBlockSchema, commentBlocks, commentDeletion, configureInlineComments } from "./rich/comments";
 import { safeInlineBreaks } from "./rich/breaks";
 import {
   commandIcon,
@@ -137,6 +138,7 @@ interface Props {
   onPosition?: (selection: number, scroll: number) => void;
   onRange?: (selected: boolean) => void;
   onOpenDoc?: (path: string) => void;
+  onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
 }
 export default function TextEditor({
@@ -154,6 +156,7 @@ export default function TextEditor({
   onPosition,
   onRange,
   onOpenDoc,
+  onOpenTask,
   onOpenAnswerSource,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -166,6 +169,7 @@ export default function TextEditor({
     onError,
     onOpenDoc,
     onOpenAnswerSource,
+    onOpenTask,
   });
   latest.current = {
     content,
@@ -174,6 +178,7 @@ export default function TextEditor({
     onError,
     onOpenDoc,
     onOpenAnswerSource,
+    onOpenTask,
   };
   const applying = useRef(false);
   const inputKey = externalRevision ?? content;
@@ -716,8 +721,10 @@ export default function TextEditor({
       const before = readCurrent.current();
       const row = scanTrackedTasks(before).find(task => !task.duplicate && task.id === id);
       if (row) checkedSources.set(doc, before.slice(0, row.checkFrom) + (checked ? "x" : " ") + before.slice(row.checkFrom + 1));
-    })));
+    }, onOpenTask ? id => latest.current.onOpenTask?.(id) : undefined)));
     crepe.editor.use(safeInlineBreaks);
+    crepe.editor.config(configureInlineComments);
+    crepe.editor.use(commentBlocks).use(commentBlockSchema).use(commentDeletion);
     crepe.editor.use($prose(() => identityPlugin(viewKey, content)));
     crepe.editor.use(
       $prose(

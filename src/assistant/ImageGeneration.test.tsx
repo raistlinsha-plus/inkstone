@@ -382,6 +382,12 @@ it("can edit the previous result and reopen both versions, without regenerating 
   expect(screen.getByAltText("Lamp").getAttribute("src")).toBe(first);
   fireEvent.change(selector, { target: { value: selector.options[1].value } });
   expect(screen.getByAltText("violet").getAttribute("src")).toBe(second);
+  const compare = screen.getByLabelText("对照图片");
+  fireEvent.change(compare, {target: {value:selector.options[0].value}});
+  expect(screen.getByText("对照候选")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"查看原始大小"}));
+  expect(screen.getByRole("button",{name:"适应窗口"}).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByAltText("violet").closest("[data-actual-size=true]")).toBeTruthy();
   expect(attempts).toBe(2);
 });
 
@@ -477,4 +483,22 @@ it("keeps the latest chosen reference when switching between edit and text modes
       .mocked(invoke)
       .mock.calls.filter(([op]) => op === "assistant_image_preview"),
   ).toHaveLength(2);
+});
+
+it("edits the approved note occurrence and keeps the saved candidate available if the note changed", async () => {
+  const target = { note: "weekly", revision: "saved", start: 52 };
+  const replace = vi.fn().mockRejectedValueOnce(Error("笔记已经改变，请重新选择配图"));
+  render(<ImageGeneration projects={[{ id: "inbox", title: "我的文档" }]} projectId="inbox"
+    inlineReference={{ url: "data:image/png;base64,AA==", name: "报告插图", noteSource: { target, hash: "original" } }}
+    onReplaceOccurrence={replace} onRefresh={async () => {}} onOpen={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText("修改要求"), { target: { value: "改成紫色" } });
+  await screen.findByText("gpt-image-test");
+  fireEvent.click(screen.getByRole("button", {name:"核对参考图与服务"}));
+  fireEvent.click(await screen.findByRole("button", {name:/确认发送|发送参考图|确认生成/}));
+  await screen.findByRole("img", {name:"改成紫色"});
+  expect(invoke).toHaveBeenCalledWith("image_generation_preview", expect.objectContaining({reference:{kind:"note",target,hash:"original"}}));
+  fireEvent.click(screen.getByRole("button", {name:"只替换这里"}));
+  await screen.findByText(/笔记已经改变/);
+  expect(replace).toHaveBeenCalledWith(expect.objectContaining({id:"asset"}));
+  expect(screen.getByRole("button",{name:"打开图片"})).toBeTruthy();
 });

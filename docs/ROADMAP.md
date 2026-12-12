@@ -1,5 +1,19 @@
 # Inkstone roadmap
 
+## After v1.18.1
+
+The six development milestones ship together. The next 2.0 candidate focuses on first use, scoped answers, drafts and recovery when upgrading from a public release. [Release coverage](DELIVERY-v1.18.1.en.md) · [Detailed roadmap](ROADMAP-v2.0.zh-CN.md)
+
+## Towards 2.0
+
+The Mac v1.16.0 build implements the five planned milestones. Next, measure first answers on unseen everyday tasks, broaden source-grounding tests and verify image edits with fresh references. [Measured outcomes](DELIVERY-v1.16.0.md) · [Roadmap to 2.0](ROADMAP-v2.0.zh-CN.md)
+
+## Earlier plan at v1.12.1
+
+v1.12.2 focuses on chat routing and complete answers across both entry points. The target is at least 44 of 48 new first answers per entry, with at least 10 of 12 in every category. v1.12.3 targets proposal versus decision errors, task retries and image-provider failures. The meeting target is 22 complete first drafts out of 24 new transcripts.
+
+For v1.13.0, observe four people using follow-up across two real meetings at least seven days apart, and five new users finding chat and search. v1.14.0 will evaluate a space management flow for tracing a missed answer to its source chunk, previewing a change and restoring the previous rules.
+
 **v1.11.3 · build 10257** includes parallel chat, saved-text reading, per-space retrieval settings and a meeting agent. Open a second chat while the first is generating, then return to check its reply. [Release guide](DELIVERY-v1.11.3.en.md) · [Space management](DELIVERY-v1.10.0.en.md)
 
 **Open verification work.** On the first run of 48 new prompts, standalone chat passed 36 and the sidebar passed 29, below the 44/48 target for each. Priorities for further evaluation are everyday questions with a document open, multi-turn edits and checking facts against the right passage. Windows 11 x64 still needs hands-on installation, Chinese input and upgrade/rollback checks. [Test results](../evals/v1.11.3/RESULTS.zh-CN.md)

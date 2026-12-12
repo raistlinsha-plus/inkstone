@@ -50,6 +50,41 @@ function update(id: string, patch: Partial<Analysis>) {
   listeners.forEach((listener) => listener());
 }
 
+function PendingImageText({ photo }: { photo: LibraryDocument }) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ running: boolean; text: string | null } | null>(null);
+  const [failure, setFailure] = useState("");
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check(start: boolean) {
+      try {
+        const next = await invoke<{ running: boolean; text: string | null }>("media_image_ocr", {
+          projectId: photo.projectId, documentId: photo.id, start,
+        });
+        if (!active) return;
+        setResult(next);
+        if (next.running) timer = setTimeout(() => void check(false), 2000);
+      } catch (e) {
+        if (active) setFailure(String(e));
+      }
+    }
+    setFailure("");
+    setResult(null);
+    void check(attempt > 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [photo.projectId, photo.id, attempt]);
+  if (result?.text != null) return <p className="picture-copy">{result.text || t("未识别到文字", "No text detected")}</p>;
+  return <>
+    <p className="picture-copy" role="status">
+      {failure || (!result ? t("正在查看文字识别状态…", "Checking text recognition…") :
+        result.running ? t("正在后台识别文字，原图可继续使用。", "Recognizing text in the background. Your image is ready to use.") :
+        t("文字识别尚未完成，原图已保存。", "Text recognition is incomplete. Your image is saved."))}
+    </p>
+    {(failure || (result && !result.running)) && <button onClick={() => setAttempt(n => n + 1)}>{t("重试文字识别", "Retry text recognition")}</button>}
+  </>;
+}
+
 interface ViewerProps {
   path: string;
   content: string;
@@ -366,14 +401,9 @@ export default function MediaViewer({
           </header>
           {panel === "text" ? (
             <>
-              <p className="picture-copy">
-                {ocr.trim() === "（本机文字识别未完成）"
-                  ? t(
-                      "本机文字识别未完成。",
-                      "Local text recognition did not finish.",
-                    )
-                  : ocr.trim() || t("未识别到文字", "No text detected")}
-              </p>
+              {photo && ocr.trim() === "（本机文字识别未完成）"
+                ? <PendingImageText key={id} photo={photo} />
+                : <p className="picture-copy">{ocr.trim() || t("未识别到文字", "No text detected")}</p>}
               {saved.length > 0 && (
                 <>
                   <strong>{t("已保存的描述", "Saved descriptions")}</strong>

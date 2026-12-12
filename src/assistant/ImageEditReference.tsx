@@ -5,7 +5,10 @@ import type { LibraryDocument } from "../library";
 import { imageName, label } from "../library/mediaTypes";
 import { translate as t } from "../i18n";
 
+export type NoteSelection = { note: string; revision: string; start: number };
+
 export type Reference = {
+  noteSource?: { target: NoteSelection; hash: string };
   url: string;
   name: string;
   source?: { projectId: string; documentId: string; hash: string };

@@ -111,6 +111,13 @@ export interface Commands {
     void
   >;
   rename_file: Command<{ oldPath: string; newPath: string }, void>;
+  library_export: Command<{
+    projectId: string;
+    documentId?: string | null;
+    bundle: boolean;
+    original?: boolean;
+    relative?: string;
+  }, void>;
   library_trash: Command<{ id: string; restore: boolean }, void>;
   library_rename: Command<{ id: string; title: string }, void>;
   library_create_document: Command<

@@ -13,6 +13,7 @@ const labels = new Map<string, Message>([
 ]);
 
 export const retrievalLabel = (code: string) => {
+  if (code === "history-clarification") return t("等待选择原回答", "Awaiting an earlier answer");
   if (code === "app-info") return t("本机应用信息", "Application information");
   if (code === "direct-selection") return t("读取选区", "Read selection");
   if (code === "direct-document") return t("读取原文", "Read document");

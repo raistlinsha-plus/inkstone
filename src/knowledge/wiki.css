@@ -671,3 +671,15 @@
 .source-selector .wiki-document-list .source-choice { min-height:30px; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:center; }
 .source-choice > span, .source-choice > small { overflow-wrap:anywhere; }
 .source-choice > small, .source-selector-summary small { color:var(--ui-muted); }
+
+.topic-conclusions { min-width: 0; margin: 12px 0; border: 1px solid var(--ui-control-line); border-radius: 8px; padding: 12px; }
+.topic-conclusions legend { font-weight: 650; }
+.topic-conclusions .topic-conclusion { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px; padding: 10px 0; border-top: 1px solid var(--ui-control-line); }
+.topic-conclusion input { width: auto; margin-top: 4px; }
+.topic-conclusion-quote, .topic-conclusion-quote > * { display: block; overflow-wrap: anywhere; }
+.topic-conclusion-quote { margin: 6px 0; white-space: pre-wrap; }
+.topic-conclusion-quote small { color: var(--ui-muted); }
+.topic-review-shortcut { position: relative; }
+.topic-review-shortcut summary { cursor: pointer; }
+.topic-review-shortcut > div { position: absolute; z-index: 5; inset-inline-end: 0; width: max-content; max-width: min(28rem,80vw); padding: 6px; background: var(--ui-field); border: 1px solid var(--ui-control-line); border-radius: 6px; }
+.topic-review-shortcut button { display: block; width: 100%; }

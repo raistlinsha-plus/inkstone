@@ -7,6 +7,7 @@ pub(crate) use compile::live_eval::run_batch_wiki;
 mod eval;
 mod reading;
 mod review_compare;
+pub(crate) mod selection;
 mod store;
 pub(crate) mod topics;
 pub(crate) use topics::topic_evidence;
@@ -170,6 +171,8 @@ pub(crate) struct Page {
     summary_issues: Vec<SummaryIssue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     review_comparison: Option<review_compare::ReviewComparison>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    conclusion_changes: Vec<selection::Item>,
 }
 
 #[derive(Serialize)]
@@ -721,6 +724,8 @@ pub(crate) fn wiki_set_policy(
 
 #[derive(Deserialize)]
 pub(crate) struct ReviewInput {
+    #[serde(default)]
+    keys: Vec<String>,
     id: String,
     action: String,
 }
@@ -736,7 +741,11 @@ pub(crate) fn wiki_review(
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(error)?;
-    apply_review(&tx, &state.data_dir, &ws, &space, &input.id, &input.action)?;
+    if input.action == "publish-selected" {
+        selection::apply(&tx, &state.data_dir, &ws, &space, &input.id, &input.keys)?;
+    } else {
+        apply_review(&tx, &state.data_dir, &ws, &space, &input.id, &input.action)?;
+    }
     tx.commit().map_err(error)?;
     status(&state.data_dir, &ws, &space)
 }
@@ -944,7 +953,7 @@ fn read_page(
 ) -> Result<Page, String> {
     let db = store::read(data)?;
     let policy = store::policy(&db, space)?;
-    let (revision, content, review_comparison) = if let Some(change_id) = change_id {
+    let (revision, content, review_comparison, conclusion_changes) = if let Some(change_id) = change_id {
         let change = store::change(&db, space, change_id)?;
         if change.page_id != page_id {
             return Err("改动与页面不匹配".into());
@@ -954,13 +963,15 @@ fn read_page(
         } else {
             None
         };
-        (change.result.max(change.base), change.content, comparison)
+        let items = selection::items(&db, data, ws, space, &policy, &change)?;
+        (change.result.max(change.base), change.content, comparison, items)
     } else {
         let revision = store::current_revision(&db, space, &page_id)?;
         (
             revision,
             store::revision(&db, space, &page_id, revision)?,
             None,
+            vec![],
         )
     };
     let mut hashes = HashMap::new();
@@ -1082,6 +1093,7 @@ fn read_page(
         related,
         summary_issues,
         review_comparison,
+        conclusion_changes,
     })
 }
 

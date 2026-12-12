@@ -75,6 +75,8 @@ fn measure_unit(s: &str) -> Option<&'static str> {
             "台",
             "套",
             "瓶",
+            "罐",
+            "包",
             "本",
             "箱",
             "支",
@@ -349,6 +351,38 @@ fn cited_floor(question: &str, text: &str, source: &str, prefix: &str, value: &s
             .any(|m| source.contains(m) || text.contains(m))
 }
 
+// A label such as “数量：2 只 [1]” omits its subject. Restore the cited
+// sentence with its own subject and unit instead of accepting a detached count.
+fn cited_count_original<'a>(
+    claims: &[Measurement<'_>],
+    cites: &std::collections::HashSet<usize>,
+    sources: &'a [(usize, &str)],
+) -> Option<(usize, &'a str)> {
+    let [claim] = claims else { return None };
+    let unit = claim.unit?;
+    if cites.len() != 1 || unit.starts_with("cny") || unit == "usd" {
+        return None;
+    }
+    let label = normalize(claim.before);
+    let label = label.trim_matches(|c: char| c.is_ascii_punctuation());
+    let label = label.strip_suffix("是多少").or_else(|| label.strip_suffix("多少")).unwrap_or(label);
+    if !matches!(label, "数量" | "可借数量" | "借用数量" | "可借" | "能借" |
+        "可借用" | "借用" | "库存" | "库存数量" | "领取数量" | "归还数量" | "quantity" | "count") {
+        return None;
+    }
+    let &(id, original) = sources.iter().find(|(id, _)| cites.contains(id))?;
+    let mut sentences = original.split_inclusive(['。', '！', '？', '；', ';', '\n'])
+        .map(str::trim).filter(|line| {
+            let normalized = normalized_numbers(line);
+            let quantities = values(&normalized);
+            // The excerpt must identify exactly one count with this unit.
+            quantities.iter().filter(|v| v.unit == claim.unit).count() == 1
+                && quantities.iter().any(|v| v.unit == claim.unit && v.value == claim.value)
+        });
+    let sentence = sentences.next()?;
+    sentences.next().is_none().then_some((id, sentence))
+}
+
 /// On an unverified clause, keep independently supported clauses, quote only numbered
 /// originals bound by the reader, and use the application's checked arithmetic if present.
 pub(crate) fn guard_measurements(
@@ -359,6 +393,7 @@ pub(crate) fn guard_measurements(
 ) -> bool {
     let mut retained = String::new();
     let mut rejected = false;
+    let mut restored = false;
     let mut unverified_price = false;
     let mut unverified_count = false;
     let originals: Vec<_> = sources
@@ -408,7 +443,12 @@ pub(crate) fn guard_measurements(
                 })
             });
         if matched {
-            retained.push_str(chunk)
+            retained.push_str(chunk);
+        } else if let Some((id, original)) = cited_count_original(&claims, &cites, sources) {
+            restored = true;
+            retained.push_str(&format!("{} [{}]。", crate::candidate_reading::display_literal(
+                original.trim_end_matches(['。', '；', ';'])), id));
+            if chunk.ends_with('\n') { retained.push('\n'); }
         } else {
             rejected = true;
             for claim in claims {
@@ -424,6 +464,9 @@ pub(crate) fn guard_measurements(
         }
     }
     if !rejected {
+        if restored {
+            *text = retained;
+        }
         // If the caller asked for a price alongside another fact, an otherwise
         // correct answer can silently omit that part. State the precise gap in
         // the excerpts only when neither the answer nor a source discusses it.
@@ -463,7 +506,7 @@ pub(crate) fn guard_measurements(
                 return true;
             }
         }
-        return false;
+        return restored;
     }
     let mut result = retained
         .trim()
@@ -493,9 +536,9 @@ pub(crate) fn guard_measurements(
             }
         }
         result.push_str(match (unverified_price, unverified_count) {
-            (true, false) => "所问金额缺少可核实的原文依据。",
-            (false, true) => "所问数值缺少可核实的原文依据。",
-            _ => "所问数量和金额中，缺少本轮原文依据的部分无法核实。",
+            (true, false) => "回答中有金额无法从对应引文核实，已省略该项。",
+            (false, true) => "回答中有数值无法从对应引文核实，已省略该项。",
+            _ => "回答中有数量或金额无法核实，已省略对应项。",
         });
     }
     *text = result;
@@ -527,6 +570,17 @@ mod tests {
             guard_measurements(q, &mut text, evidence, &FacetCoverage::default());
         }
         text
+    }
+    #[test]
+    fn a_labeled_count_recovers_its_original_subject_with_its_own_citation() {
+        let source = [(1, "读写室可外借三只计时器，离开前须归还；保管费尚未定。")];
+        let q = "读写室能借什么、能借多少、何时还？";
+        let checked = guard(q, "- **可借数量**：3 只 [1]。", &source);
+        assert!(checked.contains("读写室可外借三只计时器") && checked.contains("[1]"), "{checked}");
+        assert!(!checked.contains("无法") && !checked.contains("保管费"));
+        for answer in ["数量：7 只 [1]。", "数量：3 只 [2]。", "押金：3 只 [1]。"] {
+            assert!(!guard(q, answer, &source).contains("计时器"));
+        }
     }
     #[test]
     fn a_cited_floor_is_part_of_the_address_not_an_unsupported_quantity() {

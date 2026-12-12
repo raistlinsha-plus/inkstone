@@ -1,29 +1,29 @@
-# Get started with Inkstone v1.11.3 on a Mac
+# Get started with Inkstone v1.18.1 on a Mac
 
-Use an Apple Silicon Mac running macOS 13 or later. The stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
+Use an Apple Silicon Mac running macOS 13 or later. The v1.18.1 public candidate provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
 
 **Try a brief first.** In the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo), choose **Review changes → Last section**, select the new checklist deadline, apply it, then undo. In the [invitation exercise](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo), try removing the required phrase. Both exercises use fictional notes and need no installation or model key.
 
-[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.11.3.en.md)
+[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v1.18.1.en.md)
 
 ## Try the Mac test DMG
 
-Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1)
+Open the prerelease page and download the DMG under **Assets**. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1)
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
-## Run the stable source release
+## Run the source release
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v1.11.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v1.18.1 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1)
 
 ## Try it without a model key
 

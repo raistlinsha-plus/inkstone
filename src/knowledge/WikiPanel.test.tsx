@@ -1002,3 +1002,26 @@ test("view topic resolves the requested page on entry, and reports a removed tar
   render(<WikiPanel {...props} initialPageId="removed"/>);
   expect((await screen.findByRole("alert")).textContent).toContain("请在列表重新核对");
 });
+
+test("document review shortcut opens its pending proposal and submits just the checked statement", async () => {
+  api.listen.mockResolvedValue(vi.fn());
+  const prior={...page, stale:true};
+  const proposal={...page, conclusionChanges:[
+    {key:"replace",before:{...page.refs[0],quote:"48 小时。"},after:page.refs[0],available:true},
+    {key:"add",before:null,after:{...page.refs[0],quote:"需附编号。"},available:true},
+  ]};
+  const remaining={...change,id:"later"};
+  api.invoke.mockImplementation(async(cmd,args)=>{
+    if(cmd==="wiki_status")return {...status,pages:[prior]};
+    if(cmd==="wiki_read")return args.changeId==="later"?{...proposal,conclusionChanges:proposal.conclusionChanges.slice(1)}:args.changeId?proposal:prior;
+    if(cmd==="wiki_review")return {...status,pages:[page],changes:[remaining]};
+    throw Error(cmd);
+  });
+  render(<WikiPanel projectId="space" workspaceRoot={root} view={view} initialPageId={page.id}
+    initialChangeId={change.id} onClose={vi.fn()} onImport={vi.fn()} onOpenSource={vi.fn()}/>);
+  const group=within(await screen.findByRole("group",{name:/逐条核对/}));
+  fireEvent.click(group.getAllByRole("checkbox")[0]);
+  fireEvent.click(group.getByRole("button",{name:/发布所选结论/}));
+  await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("wiki_review",{input:{id:"change",action:"publish-selected",keys:["replace"]}}));
+  await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("wiki_read",{pageId:page.id,changeId:"later"}));
+});

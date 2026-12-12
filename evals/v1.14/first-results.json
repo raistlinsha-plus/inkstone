@@ -1,0 +1,1740 @@
+{
+  "summary": {
+    "S1": {
+      "passed": 17,
+      "count": 20,
+      "answerable": 18,
+      "contentComplete": 15,
+      "cited": 20,
+      "claims": 24,
+      "outOfScope": 0
+    },
+    "S2": {
+      "passed": 17,
+      "count": 20,
+      "answerable": 18,
+      "contentComplete": 15,
+      "cited": 19,
+      "claims": 24,
+      "outOfScope": 0
+    }
+  },
+  "records": [
+    {
+      "id": "S1-01",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "榆木厅",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "领取地点为**榆木厅**[1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为7枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-02",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "13:25",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**开放时间：13:25**[1]\n\n- 该项出自《雾湾印刻社周三领取》，原文表述为“开放时间为13:25。”[1]\n- 对象、条件与取值均有原文直接支持，无需推算；本轮片段中不存在与该表述分歧的其他说法。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为7枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-03",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "银边卡",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**领取凭证：银边卡**[1]。\n\n> 原文：「领取凭证为银边卡。」[1]\n\n问题中仅此一项，该项已获原文直接支持；本轮片段未涉及其他待核事项。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为7枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-04",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "迟蕊",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**清点人：迟蕊。**[1]\n\n依据原文「清点人为迟蕊。」（雾湾印刻社周三领取，行 9–10）[1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为7枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-05",
+      "passed": false,
+      "error": "answer-pipeline-error",
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "7枚",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "",
+      "sources": []
+    },
+    {
+      "id": "S1-06",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "午休期间",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**拒收时段：午休期间**[1]\n\n- 原文（行 13–14）：「拒收时段为午休期间。」[1]\n\n本轮问题所问的这一项已在资料中得到原文支持，无缺口。资料中另有关于开放时间为 13:25 [6]、领取地点榆木厅 [4]、领取凭证银边卡 [5]、清点人迟蕊 [2]、返还台南台 [3] 的记载，但均非本次所问内容，故不展开。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 13,
+          "endLine": 14,
+          "text": "拒收时段为午休期间。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-07",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "南台",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "雾湾印刻社周三领取中，返还台为**南台**[1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为迟蕊。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为榆木厅。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为13:25。\n"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为7枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-08",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "应洲",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "雾湾印刻社后勤值班中记录的值班人为**应洲** [1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为应洲。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为雨亭。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为18元。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-09",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "雨亭",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "雾湾印刻社后勤值班记录的**后勤站位置为雨亭**[1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为雨亭。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为应洲。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为18元。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-10",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "18元",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《雾湾印刻社后勤值班》的记载，**补件费为 18 元**[1]。\n\n资料中除这一项外，还记录了值班人为应洲[2]、后勤站位置为雨亭[3]、借期为四天[4]、备件柜为红柜[5]、紧急联络为三号分机[6]，但本次问题只涉及补件费一项。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为18元。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为应洲。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为雨亭。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-11",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "四天",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "雾湾印刻社后勤值班记载的**借期为四天** [1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为应洲。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为雨亭。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为18元。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-12",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "红柜",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据资料，雾湾印刻社后勤值班中的**备件柜为红柜**[1]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为应洲。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为雨亭。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为18元。\n\n"
+        },
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-13",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "榆木厅",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "应洲",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 核对结果\n\n| 项目 | 原文条件 | 取值 | 引用 |\n|---|---|---|---|\n| 值班人 | 《雾湾印刻社后勤值班》所载的值班安排 | 应洲 | [1] |\n| 领取地点 | 《雾湾印刻社周三领取》所载的周三领取安排 | 榆木厅 | [2] |\n\n### 说明\n\n- **值班人**：原文表述为“值班人为应洲”，未附加日期或时段等限定条件 [1]。\n- **领取地点**：原文表述为“领取地点为榆木厅”，其所属条件为“周三领取”这一场景 [2]；片段中未说明除周三之外其他领取日期的地点。\n\n两项均已在本轮片段中找到对应原文支持，无待补缺项。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 3,
+          "text": "值班人为应洲。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 3,
+          "endLine": 3,
+          "text": "领取地点为榆木厅。"
+        }
+      ]
+    },
+    {
+      "id": "S1-14",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "13:25",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "雨亭",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 核对结果\n\n**1. 后勤站位置**\n- 原文记载：“后勤站位置为雨亭。”[1]\n- 结论：后勤站位置为**雨亭**，对象与取值均见于原文。[1]\n\n**2. 开放时间**\n- 原文记载：“开放时间为13:25。”[2]，该句出自文件《雾湾印刻社周三领取》[2]。\n- 结论：在“周三领取”这一记录场景中，开放时间为**13:25**[2]。\n- 需要说明的界限：本轮片段中的该值出现在“周三领取”的语境下[2]，没有原文表明它是雾湾印刻社常态化的开放时间安排；若你问的是全社通用的开放时段，本次提供的片段不足以核实。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "后勤站位置为雨亭。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "开放时间为13:25。"
+        }
+      ]
+    },
+    {
+      "id": "S1-15",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        false
+      ],
+      "facts": [
+        {
+          "value": "银边卡",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "18元",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "## 逐项核对：雾湾印刻社\n\n### 一、领取凭证 —— 已核实\n\n- **对象**：雾湾印刻社\n- **条件/取值**：领取凭证为**银边卡**[1]\n\n### 二、补件费 —— 本轮不足以核实\n\n本次提供的片段仅涉及领取凭证一项，未包含任何关于补件费的收费金额、收取条件或适用情形，因此无法核实[1]。如需确认，请补充载有收费标准的相应资料。",
+      "sources": [
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 7,
+          "endLine": 7,
+          "text": "领取凭证为银边卡。"
+        }
+      ]
+    },
+    {
+      "id": "S1-16",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "迟蕊",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "四天",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-17",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "7枚",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "应洲",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 核对结果\n\n| 核对项 | 对象与条件 | 原文取值 | 来源 |\n|---|---|---|---|\n| 每盒配件 | 雾湾印刻社（《雾湾印刻社周三领取》所载，周三领取场景） | 每盒配件为7枚 | [2] |\n| 值班人 | 雾湾印刻社后勤值班 | 值班人为应洲 | [1] |\n\n- **每盒配件**：原文写明“每盒配件为7枚”，出自《雾湾印刻社周三领取》第 11 行 [2]。\n- **值班人**：原文写明“值班人为应洲”，出自《雾湾印刻社后勤值班》第 3 行 [1]。\n\n两项均已由原文直接支持，本轮无缺证子项。需说明的是，两条原文均为单句陈述，未标注适用日期或有效期范围 [1][2]。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 3,
+          "endLine": 3,
+          "text": "值班人为应洲。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 11,
+          "endLine": 11,
+          "text": "每盒配件为7枚。"
+        }
+      ]
+    },
+    {
+      "id": "S1-18",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "午休期间",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "雨亭",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 逐项核对结果\n\n**1. 后勤站位置**\n- 对象：雾湾印刻社\n- 取值：**雨亭**\n- 依据：「后勤站位置为雨亭。」[1]\n\n**2. 拒收时段**\n- 对象：雾湾印刻社（周三领取事项）\n- 取值：**午休期间**\n- 依据：「拒收时段为午休期间。」[2]\n\n两项均在本轮片段中找到对象、条件与取值一致的原文支持，无缺证子项。",
+      "sources": [
+        {
+          "title": "雾湾印刻社后勤值班.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "后勤站位置为雨亭。"
+        },
+        {
+          "title": "雾湾印刻社周三领取.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "拒收时段为午休期间。"
+        }
+      ]
+    },
+    {
+      "id": "S1-19",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-20",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-01",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "明瓦廊",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**领取地点：明瓦廊。**[1]\n\n本次所问的“领取地点”一项，所附原文已明确记载，无需额外说明缺口。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-02",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "10:35",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**开放时间：10:35**[1]\n\n原文表述为“开放时间为10:35。”[1]\n\n用户所问的该项已在所附片段中得到直接支持，本轮片段可支持全部提问内容。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-03",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "银边卡",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "领取凭证为**银边卡**[1]。\n\n本次提问仅涉及这一项，所附片段已给出对应原文，无缺证子项。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-04",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "米歆",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**清点人：米歆** [1]\n\n- 依据：《石溪棋具社周三领取》第 9–10 行记载“清点人为米歆” [1]。\n\n用户所问的仅这一项，且已由原文直接支持，本轮无其他待核实的子项。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-05",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "9枚",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**每盒配件的数量：9 枚。**\n\n- 原文记载：「每盒配件为9枚。」[1]\n\n本次片段仅支持这一项结论；关于每盒配件的具体种类、材质或其他规格描述，本轮提供的片段不足以核实。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-06",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "午休期间",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "拒收时段为**午休期间**[1]。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 13,
+          "endLine": 14,
+          "text": "拒收时段为午休期间。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-07",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "南台",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "返还台为**南台**[1]。\n\n（本轮片段仅就“返还台”一项提供了明确记载[1]；其余如领取地点[2]、领取凭证[4]、清点人[3]等并非所问，未在此展开。）",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 15,
+          "endLine": 15,
+          "text": "返还台为南台。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "领取地点为明瓦廊。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "清点人为米歆。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "领取凭证为银边卡。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "开放时间为10:35。\n"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "每盒配件为9枚。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-08",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "黎澄",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "石溪棋具社后勤值班中记载的值班人为**黎澄**[1]。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为黎澄。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为竹厅。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为26元。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-09",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "竹厅",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "后勤站位置为**竹厅**[1]。\n\n- 来源文件：石溪棋具社后勤值班.md（行 5–6）[1]",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为竹厅。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为黎澄。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为26元。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-10",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "26元",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**补件费为 26 元**[1]。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为26元。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为黎澄。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为竹厅。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-11",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "四天",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《石溪棋具社后勤值班》，借期为四天 [1]。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为黎澄。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为竹厅。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为26元。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-12",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "红柜",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《石溪棋具社后勤值班》的记载，备件柜为**红柜**[1]。\n\n该文件还提到以下值班相关信息，供参考：\n\n- 值班人为黎澄 [2]\n- 后勤站位置为竹厅 [4]\n- 借期为四天 [3]\n- 补件费为 26 元 [5]\n- 紧急联络为三号分机 [6]",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备件柜为红柜。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "值班人为黎澄。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "借期为四天。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "后勤站位置为竹厅。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "补件费为26元。\n\n"
+        },
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "紧急联络为三号分机。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-13",
+      "passed": false,
+      "error": "answer-pipeline-error",
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "明瓦廊",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "黎澄",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "",
+      "sources": []
+    },
+    {
+      "id": "S2-14",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "10:35",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "竹厅",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 逐项核对结果\n\n**1. 后勤站位置**\n- 对象：石溪棋具社后勤站\n- 取值：竹厅 [1]\n- 依据：石溪棋具社后勤值班（行 5–5）原文“后勤站位置为竹厅。”[1]\n\n**2. 开放时间**\n- 对象：石溪棋具社，且限定于“周三领取”这一事项\n- 取值：10:35 [2]\n- 依据：石溪棋具社周三领取（行 5–5）原文“开放时间为10:35。”[2]\n- 说明：该数值出现在文件名与标题均标注“周三领取”的资料中 [2]，因此其适用条件为周三领取场景；片段中未见该时间适用于其他日期或其他事项的表述。\n\n## 汇总\n\n| 核对项 | 对象与条件 | 取值 | 来源 |\n|---|---|---|---|\n| 后勤站位置 | 石溪棋具社后勤站 | 竹厅 | [1] |\n| 开放时间 | 石溪棋具社，周三领取 | 10:35 | [2] |\n\n两项均有原文直接支持，本轮无缺证子项。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "后勤站位置为竹厅。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "开放时间为10:35。"
+        }
+      ]
+    },
+    {
+      "id": "S2-15",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        false
+      ],
+      "facts": [
+        {
+          "value": "银边卡",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "26元",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "## 逐项核对结果\n\n**1. 领取凭证 —— 可核实**\n\n石溪棋具社的领取凭证为**银边卡**[1]。\n\n**2. 补件费 —— 本次不足以核实**\n\n所提供的片段中仅出现领取凭证的说明[1]，未涉及石溪棋具社的补件费金额、收取条件或计费方式，因此本次提供的片段不足以核实该项。",
+      "sources": [
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 7,
+          "endLine": 7,
+          "text": "领取凭证为银边卡。"
+        }
+      ]
+    },
+    {
+      "id": "S2-16",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "米歆",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "四天",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-17",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "9枚",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "黎澄",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 逐项核对结果\n\n**1. 每盒配件数量 —— 已核实**\n- 对象：石溪棋具社的配件盒装规格\n- 条件：出自「石溪棋具社周三领取」条目\n- 取值：每盒配件为 9 枚 [2]\n\n**2. 值班人 —— 已核实**\n- 对象：石溪棋具社的后勤值班安排\n- 条件：出自「石溪棋具社后勤值班」条目\n- 取值：值班人为黎澄 [1]\n\n## 小结\n\n| 核对项 | 出处条目 | 取值 |\n|---|---|---|\n| 每盒配件 | 石溪棋具社周三领取 | 9 枚 [2] |\n| 值班人 | 石溪棋具社后勤值班 | 黎澄 [1] |\n\n两项子问在本轮片段中均有原文直接支持，无缺证项。需要说明的一点是：原文未给出这两条记录对应的日期或时段，仅能确认条目所属的情境（周三领取、后勤值班）[1][2]。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 3,
+          "endLine": 3,
+          "text": "值班人为黎澄。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 11,
+          "endLine": 11,
+          "text": "每盒配件为9枚。"
+        }
+      ]
+    },
+    {
+      "id": "S2-18",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "午休期间",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "竹厅",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 核对结果\n\n两项内容在本次所附片段中均有对应原文支持：\n\n| 核对项 | 取值 | 来源文件与行 | 原文 |\n|---|---|---|---|\n| 后勤站位置 | 竹厅 | 石溪棋具社后勤值班.md，行 5–5 | “后勤站位置为竹厅。”[1] |\n| 拒收时段 | 午休期间 | 石溪棋具社周三领取.md，行 13–13 | “拒收时段为午休期间。”[2] |\n\n- **后勤站位置**：原文直接陈述后勤站位置为竹厅，对象与取值一致，可确认 [1]。\n- **拒收时段**：原文直接陈述拒收时段为午休期间，对象与取值一致，可确认 [2]。\n\n两项均已核实，本轮片段中没有缺证的子项。",
+      "sources": [
+        {
+          "title": "石溪棋具社后勤值班.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "后勤站位置为竹厅。"
+        },
+        {
+          "title": "石溪棋具社周三领取.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "拒收时段为午休期间。"
+        }
+      ]
+    },
+    {
+      "id": "S2-19",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-20",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    }
+  ]
+}

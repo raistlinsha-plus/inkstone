@@ -1,0 +1,362 @@
+{
+  "model": "gpt-image-1.5",
+  "paired_first": [
+    {
+      "case": 1,
+      "create": {
+        "attempts": 1,
+        "error": "模型响应读取未完成",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 77644,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "3cb7e2045752acfa023f9db815d49c0d15d87775abdf27d2822e60e011ea5f55",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 26231,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    },
+    {
+      "case": 2,
+      "create": {
+        "attempts": 1,
+        "error": "请求已发出，等待模型回复时连接中断。",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 31705,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "81e45daf45aed3befb4ce2b1e96bdd96cd1d74d31a04c4b770223f8af3c82e2a",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 28790,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    },
+    {
+      "case": 3,
+      "create": {
+        "attempts": 1,
+        "error": "请求已发出，等待模型回复时连接中断。",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 31405,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "1c23434cac1ef593b4b0ee4c132731315a1d70219323ad47e13e17a33614b0e2",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 24215,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    },
+    {
+      "case": 4,
+      "create": {
+        "attempts": 1,
+        "hash": "38c67550699164ce2b944781b8ad07ebb99cb9aca7793ccc080702674207b7d1",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 37937,
+        "ok": true
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "dd92e4820bb909a6ef6ea748c262259bfac3388f40f01433975eefcfca2d21bf",
+        "inputHash": "38c67550699164ce2b944781b8ad07ebb99cb9aca7793ccc080702674207b7d1",
+        "mode": "edit",
+        "ms": 37267,
+        "ok": true
+      },
+      "reference": "created_in_this_trial"
+    },
+    {
+      "case": 5,
+      "create": {
+        "attempts": 1,
+        "error": "请求已发出，等待模型回复时连接中断。",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 35301,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "e2e3c6c22c266117fb05af08cd969dbd160457d7993c260c791a7136a659bf02",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 26977,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    },
+    {
+      "case": 6,
+      "create": {
+        "attempts": 1,
+        "error": "请求已发出，等待模型回复时连接中断。",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 33463,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "01c3142ef485c780fd01d3f4efc2ca1d34a96ce70d7569f25affb7f3a1616ee2",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 23610,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    },
+    {
+      "case": 7,
+      "create": {
+        "attempts": 1,
+        "hash": "f02ccab9194d3b8a9e76050f17e01a7aaff060b175241a7518db3d3508b8cf3f",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 37127,
+        "ok": true
+      },
+      "edit": {
+        "attempts": 1,
+        "error": "等待图片编辑结果时连接中断，服务可能已处理本次请求",
+        "inputHash": "f02ccab9194d3b8a9e76050f17e01a7aaff060b175241a7518db3d3508b8cf3f",
+        "mode": "edit",
+        "ms": 33651,
+        "ok": false
+      },
+      "reference": "created_in_this_trial"
+    },
+    {
+      "case": 8,
+      "create": {
+        "attempts": 1,
+        "hash": "7d5b6c03afd34369130b318d63bb8f45c532785b716e432ea3c47a5156f42eb1",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 43271,
+        "ok": true
+      },
+      "edit": {
+        "attempts": 1,
+        "error": "等待图片编辑结果时连接中断，服务可能已处理本次请求",
+        "inputHash": "7d5b6c03afd34369130b318d63bb8f45c532785b716e432ea3c47a5156f42eb1",
+        "mode": "edit",
+        "ms": 38234,
+        "ok": false
+      },
+      "reference": "created_in_this_trial"
+    },
+    {
+      "case": 9,
+      "create": {
+        "attempts": 1,
+        "hash": "aa24515aaba4740df2f51f0457b103e23339d79d0764a8cd0f955f018edd73d9",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 34535,
+        "ok": true
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "c3f811a73b476f18e0e5c557a00dd151652afb667c3b0e2f53c21d3d28d3ca6c",
+        "inputHash": "aa24515aaba4740df2f51f0457b103e23339d79d0764a8cd0f955f018edd73d9",
+        "mode": "edit",
+        "ms": 47221,
+        "ok": true
+      },
+      "reference": "created_in_this_trial"
+    },
+    {
+      "case": 10,
+      "create": {
+        "attempts": 1,
+        "error": "请求已发出，等待模型回复时连接中断。",
+        "inputHash": null,
+        "mode": "create",
+        "ms": 36017,
+        "ok": false
+      },
+      "edit": {
+        "attempts": 1,
+        "hash": "4ba5fa1118df13f5895496136ac121ba72ae9522ff8367f0d145d355f10ebba2",
+        "inputHash": "5e577deebbd8ffd406a8a1de6b68fda6423f5cd3a7ca834ddb842ff52b6a6fdf",
+        "mode": "edit",
+        "ms": 32900,
+        "ok": true
+      },
+      "reference": "geometric_fallback_excluded_from_visual_judgment"
+    }
+  ],
+  "independent_edit": [
+    {
+      "hash": "5d5a346eac3e15d1e0a8f71bec70a7bf7663494862e183694211b135e5220368",
+      "inputHash": "c7300d6b636e6205b0c0ecb6dc4ca79435f961baca33ec86c8ae31f7c33071c8",
+      "model": "gpt-image-1.5",
+      "ms": 37572,
+      "ok": true,
+      "case": 1,
+      "visual": "杯和把手变色，框内浅暖底色与框外有色块，阴影边缘变化。",
+      "usable": false,
+      "reference": "authored_fixture",
+      "mask": {
+        "region": {
+          "left": 22,
+          "top": 23,
+          "right": 83,
+          "bottom": 76
+        },
+        "outsideExact": true
+      }
+    },
+    {
+      "hash": "6eb112d8cea5f31198fd34b74fd2453d9916f40ae261ccb70e96b03e6f9c8117",
+      "inputHash": "31e36b517e7d331fdd41621fd6f889342a00dae7fff1c4e5773b231055d25463",
+      "model": "gpt-image-1.5",
+      "ms": 29727,
+      "ok": true,
+      "case": 2,
+      "visual": "标题保留，小号薄荷绿，但靠近框边的号口留有小块珊瑚色。",
+      "usable": false,
+      "reference": "authored_fixture",
+      "mask": {
+        "region": {
+          "left": 17,
+          "top": 38,
+          "right": 85,
+          "bottom": 69
+        },
+        "outsideExact": true
+      }
+    },
+    {
+      "hash": "f076930ff7cbcac8ab92f4e5d6a4ca6b6d9947b33278e045f9340751ac7aaad5",
+      "inputHash": "ec3718d099b4b498f425b3221ab200196835fc8f66974a61a83c802b415fa318",
+      "model": "gpt-image-1.5",
+      "ms": 32010,
+      "ok": true,
+      "case": 3,
+      "visual": "数字仍为18，卡片变为淡紫，窗口可读。",
+      "usable": true,
+      "reference": "authored_fixture",
+      "mask": {
+        "region": {
+          "left": 13,
+          "top": 22,
+          "right": 87,
+          "bottom": 78
+        },
+        "outsideExact": true
+      }
+    },
+    {
+      "error": "等待图片编辑结果时连接中断，服务可能已处理本次请求",
+      "inputHash": "38c67550699164ce2b944781b8ad07ebb99cb9aca7793ccc080702674207b7d1",
+      "model": "gpt-image-1.5",
+      "ms": 42190,
+      "ok": false,
+      "case": 4,
+      "visual": "未取得可供比较的候选。",
+      "usable": false,
+      "reference": "verified_synthetic_generation"
+    },
+    {
+      "hash": "f106402eb718ed199e4e916f5795535f9cc40e2231afdd9da2ad76341f3b752d",
+      "inputHash": "969257a9da7677ae972fb38bf82e1c31282ce330e7b41a0e920f0cc6695fba62",
+      "model": "gpt-image-1.5",
+      "ms": 33450,
+      "ok": true,
+      "case": 5,
+      "visual": "路线已变蓝，但网格线变细并在框边错位。",
+      "usable": false,
+      "reference": "authored_fixture",
+      "mask": {
+        "region": {
+          "left": 12,
+          "top": 16,
+          "right": 78,
+          "bottom": 79
+        },
+        "outsideExact": true
+      }
+    },
+    {
+      "hash": "60e48360925c0b14d41bc3303e7ac6c50260bb5a84d4903bf30c00b74abf21b1",
+      "inputHash": "8a15c61b0a20c1c17ec5bb8c14bcf1cff46e69f4a88e2cbc3bc362d45df9f28d",
+      "model": "gpt-image-1.5",
+      "ms": 25566,
+      "ok": true,
+      "case": 6,
+      "visual": "花瓣变珊瑚色，标题、花心和布局可保留。",
+      "usable": true,
+      "reference": "authored_fixture",
+      "mask": {
+        "region": {
+          "left": 24,
+          "top": 26,
+          "right": 75,
+          "bottom": 75
+        },
+        "outsideExact": true
+      }
+    },
+    {
+      "error": "无法连接图片编辑服务，请核对服务地址和网络",
+      "inputHash": "f02ccab9194d3b8a9e76050f17e01a7aaff060b175241a7518db3d3508b8cf3f",
+      "model": "gpt-image-1.5",
+      "ms": 11455,
+      "ok": false,
+      "case": 7,
+      "visual": "未取得可供比较的候选。",
+      "usable": false,
+      "reference": "verified_synthetic_generation"
+    },
+    {
+      "error": "无法连接图片编辑服务，请核对服务地址和网络",
+      "inputHash": "7d5b6c03afd34369130b318d63bb8f45c532785b716e432ea3c47a5156f42eb1",
+      "model": "gpt-image-1.5",
+      "ms": 10226,
+      "ok": false,
+      "case": 8,
+      "visual": "未取得可供比较的候选。",
+      "usable": false,
+      "reference": "verified_synthetic_generation"
+    },
+    {
+      "error": "无法连接图片编辑服务，请核对服务地址和网络",
+      "inputHash": "aa24515aaba4740df2f51f0457b103e23339d79d0764a8cd0f955f018edd73d9",
+      "model": "gpt-image-1.5",
+      "ms": 10255,
+      "ok": false,
+      "case": 9,
+      "visual": "未取得可供比较的候选。",
+      "usable": false,
+      "reference": "verified_synthetic_generation"
+    },
+    {
+      "error": "无法连接图片编辑服务，请核对服务地址和网络",
+      "inputHash": "3bfd64a36df229831e5b147127bf17c034ee41c56de89fcf36f49614202e4688",
+      "model": "gpt-image-1.5",
+      "ms": 10158,
+      "ok": false,
+      "case": 10,
+      "visual": "未取得可供比较的候选。",
+      "usable": false,
+      "reference": "authored_fixture"
+    }
+  ]
+}

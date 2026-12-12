@@ -8,10 +8,18 @@ import {
   pointer,
   replaceJsonValue,
 } from "./json";
-import { codeBlocks } from "./blocks";
+import { codeBlocks, headingOutline } from "./blocks";
 import { editMind, flattenMind, outlineTree } from "./mindmap";
 import { chunkStructured } from "./indexing";
 import { diagramProblem } from "../preview/Graph";
+
+it("keeps comments out of outline labels and preserves literal code examples", () => {
+  const source = "# 文档<!-- 同步 -->说明\n\n- 正文<!-- 标记 -->示例\n\n## `<!-- example -->`";
+  expect(headingOutline(source).map(item => item.label)).toEqual(["文档说明", "<!-- example -->"]);
+  const [heading] = outlineTree(source).children;
+  expect(heading.label).toBe("文档说明");
+  expect(heading.children[0]).toMatchObject({label: "正文示例", editable: false});
+});
 
 describe("跨视图文档历史", () => {
   it("源码合并输入，结构和可视化编辑共享撤销/重做", () => {

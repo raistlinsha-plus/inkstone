@@ -1,7 +1,8 @@
 import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import type { Node } from "@milkdown/kit/prose/model";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
-import { subscribeLocale } from "../i18n";
+import { trackListItem } from "./trackedTasks";
+import { subscribeLocale, translate as t } from "../i18n";
 import { readTaskMarker } from "../content/tasks";
 import { taskDetails, taskToggleLabel } from "../content/taskPresentation";
 import "../preview/taskRows.css";
@@ -10,6 +11,7 @@ import "../preview/taskRows.css";
  * are decorations: clipboard, Markdown serialization and indexing see only the task. */
 export function taskRowsPlugin(
   rememberToggle?: (doc: Node, taskId: string, checked: boolean) => void,
+  onOpenTask?: (id: string) => void,
 ) {
   const parsed = new WeakMap<
     Node["attrs"],
@@ -22,18 +24,37 @@ export function taskRowsPlugin(
     doc.descendants((node, pos) => {
       if (node.type.name === "blockquote") return false;
       const marker = node.attrs.taskMarker;
-      if (
-        !marker ||
-        typeof node.attrs.checked !== "boolean" ||
-        !node.firstChild
-      )
+      if (typeof node.attrs.checked !== "boolean" || !node.firstChild) return;
+      const title = node.firstChild.textContent;
+      if (!marker) {
+        if (!title.trim()) return;
+        decorations.push(Decoration.widget(pos + node.firstChild.nodeSize, (view, getPos) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "task-inline-action";
+          button.textContent = t("跟踪为任务", "Track as task");
+          button.setAttribute("aria-label", button.textContent + " · " + title);
+          button.disabled = !view.editable;
+          button.addEventListener("click", () => {
+            const at = getPos();
+            if (at === undefined) return;
+            const point = view.state.doc.resolve(at);
+            for (let depth = point.depth; depth > 0; depth--) {
+              if (point.node(depth).type.name !== "list_item") continue;
+              trackListItem(view, point.before(depth));
+              view.focus();
+              return;
+            }
+          });
+          return button;
+        }, { key: JSON.stringify(["track", language, title]), stopEvent: () => true, ignoreSelection: true }));
         return;
+      }
       if (!parsed.has(node.attrs))
         parsed.set(node.attrs, readTaskMarker(marker));
       const meta = parsed.get(node.attrs);
       if (!meta) return;
       const checked = node.attrs.checked;
-      const title = node.firstChild.textContent;
       decorations.push(
         Decoration.node(pos, pos + node.nodeSize, {
           class: "document-task-row",
@@ -85,10 +106,20 @@ export function taskRowsPlugin(
               chip.textContent = detail;
               line.append(chip);
             }
+            if (onOpenTask) {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "task-inline-action";
+              button.textContent = t("查看任务", "Open task");
+              button.setAttribute("aria-label", button.textContent + " · " + title);
+              button.addEventListener("click", () => onOpenTask(meta.id));
+              line.append(button);
+            }
             return line;
           },
           {
-            key: "details:" + language + marker + checked,
+            key: JSON.stringify(["details", language, marker, checked, title]),
+            stopEvent: () => true,
             side: -1,
             ignoreSelection: true,
           },

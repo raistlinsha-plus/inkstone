@@ -59,7 +59,22 @@ it("resolves a partial selection after a surrogate pair", () => {
   expect(replaceRange(source, picked.range!, "新")).toBe("甲😀乙甲新");
 });
 
+it("preserves hidden comments across selections while mapping text on either side", () => {
+  const source = "甲 **<!-- 内部 -->乙** 丙";
+  const overlap = locate(source, (root, r) => {
+    r.setStart(root.querySelector("strong [data-md-text]")!.firstChild!, 0);
+    r.setEndAfter(root.querySelector("p")!.lastChild!);
+  });
+  expect(overlap.text).toBe("乙 丙");
+  expect(overlap.range).toBeUndefined();
+  const local = locate(source, (root, r) => {
+    r.selectNodeContents(root.querySelector("strong [data-md-text]")!);
+  });
+  expect(replaceRange(source, local.range!, "新")).toBe("甲 **<!-- 内部 -->新** 丙");
+});
+
 it.each([
+  ["甲<!-- 内部 -->乙", "p > span:first-child", "p > span:last-child", 1],
   ["甲 **乙丙** 丁", "p > span", "strong span", 1],
   ["| 甲 | 乙 |\n|---|---|", "th span", "th:nth-child(2) span", 1],
   ["甲 [乙](https://example.invalid) 丙", "p > span", "a span", 1],

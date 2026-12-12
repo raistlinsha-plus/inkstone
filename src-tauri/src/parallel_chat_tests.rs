@@ -6,7 +6,7 @@ use tokio::{
     net::{TcpListener, TcpStream},
 };
 
-async fn next_request(listener: &TcpListener, question: &str) -> TcpStream {
+pub(super) async fn receive(listener: &TcpListener) -> (TcpStream, serde_json::Value) {
     let (socket, _) = listener.accept().await.unwrap();
     let mut reader = BufReader::new(socket);
     let mut length = 0;
@@ -22,10 +22,14 @@ async fn next_request(listener: &TcpListener, question: &str) -> TcpStream {
     }
     let mut bytes = vec![0; length];
     reader.read_exact(&mut bytes).await.unwrap();
-    assert!(String::from_utf8(bytes).unwrap().contains(question));
-    reader.into_inner()
+    (reader.into_inner(), serde_json::from_slice(&bytes).unwrap())
 }
-async fn reply(socket: &mut TcpStream, text: &str) {
+async fn next_request(listener: &TcpListener, question: &str) -> TcpStream {
+    let (socket, body) = receive(listener).await;
+    assert!(body.to_string().contains(question));
+    socket
+}
+pub(super) async fn reply(socket: &mut TcpStream, text: &str) {
     let body = serde_json::json!({"choices":[{"message":{"content":text},"finish_reason":"stop"}]})
         .to_string();
     let res=format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{}",body.len(),body);
@@ -423,13 +427,21 @@ async fn both_chat_entries_preserve_the_original_request_across_six_transport_ou
         ] {
             tokio::time::timeout(Duration::from_secs(12), async {
                 let data = tempfile::tempdir().unwrap();
-                let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+                // Port zero cannot host an HTTP listener. A bound but non-listening
+                // TCP socket can silently drop SYNs on macOS and test timeout instead.
+                let listener = if fault == "connect" { None } else {
+                    Some(TcpListener::bind("127.0.0.1:0").await.unwrap())
+                };
+                let port = listener.as_ref().map_or(0, |l| l.local_addr().unwrap().port());
                 let mut settings = Settings::default();
                 settings.chat = Provider {
-                    enabled: true, base_url: format!("http://{}/v1", listener.local_addr().unwrap()),
+                    enabled: true, base_url: format!("http://127.0.0.1:{port}/v1"),
                     model: "transport-fixture".into(), ..Default::default()
                 };
-                let state = Arc::new(crate::evaluation_v086::isolated_state(data.path(), settings, Default::default()).unwrap());
+                let mut fixture = crate::evaluation_v086::isolated_state(data.path(), settings, Default::default()).unwrap();
+                // Local fixture traffic must never depend on a developer's proxy.
+                fixture.client = reqwest::Client::builder().no_proxy().build().unwrap();
+                let state = Arc::new(fixture);
                 let ws = crate::documents::library_workspace(data.path(), "inbox").unwrap();
                 *state.workspace.lock().unwrap() = Some(ws.clone());
                 let doc = library::create_document(data.path(), "inbox", "交接单.md", "# 交接单\n\n绿柜由林师傅管理。").unwrap();
@@ -442,7 +454,6 @@ async fn both_chat_entries_preserve_the_original_request_across_six_transport_ou
                     request_id:request_id.clone(), expected_revision:convo.revision, semantic:Some(false), retrieval_mode:Some("keyword".into()),
                     memory_options:None, general:Some(general), sources:None, vision_consent:None, web_access:Some(crate::assistant_sources::WebAccess::LocalOnly),
                 };
-                let listener = (fault != "connect").then_some(listener);
                 let job = tokio::spawn({let state=state.clone(); async move {run_ask(None, &state, input).await.unwrap()}});
                 if let Some(listener) = &listener {
                     let mut socket = next_request(listener, "transport-fixture").await;
@@ -475,7 +486,7 @@ async fn both_chat_entries_preserve_the_original_request_across_six_transport_ou
                 assert_eq!(candidate.status, if fault == "cancel" {"stopped"} else {"failed"}, "{general} {fault}: {:?}", candidate.error);
                 assert_eq!(diagnostic.phase, match fault {
                     "connect" => Phase::Connecting, "mid_text" | "cancel" => Phase::Receiving, _ => Phase::Waiting
-                }, "{general} {fault}");
+                }, "{general} {fault}: {:?} {:?}", candidate.error, diagnostic);
                 assert_eq!(diagnostic.http_status, match fault { "connect" => None, "auth" => Some(401), "limit" => Some(429), _ => Some(200) });
                 assert_eq!(diagnostic.retry_at.is_some(), fault == "limit");
                 if fault == "mid_text" || fault == "cancel" {

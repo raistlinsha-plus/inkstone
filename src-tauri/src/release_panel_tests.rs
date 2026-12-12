@@ -69,6 +69,7 @@ fn result_row(answer: Result<assistant::Conversation, String>) -> Value {
     let candidate = c.turns.last().unwrap().candidates.last().unwrap();
     let mut row =
         json!({"candidateStatus":candidate.status, "transportReceipt":candidate.transport});
+    row["contextReceipt"] = json!(candidate.context_receipt);
     let Some(a) = candidate.response.as_ref() else {
         row["error"] = json!("candidate failed");
         return row;
@@ -82,6 +83,7 @@ fn result_row(answer: Result<assistant::Conversation, String>) -> Value {
             ranges.push(id.rsplit(':').next().unwrap_or(id).to_owned());
         }
     }
+    row["model"] = a["model"].clone();
     row["text"] = a["text"].clone();
     row["finish"] = a["finishReason"].clone();
     row["trace"] = a["trace"].clone();
@@ -93,6 +95,16 @@ fn result_row(answer: Result<assistant::Conversation, String>) -> Value {
 #[ignore = "Needs explicit use of the locally configured model with synthetic data"]
 async fn qa1113_release_panel() {
     let corpus = match std::env::var("INKSTONE_QA_SET").unwrap().as_str() {
+        "v114-confirmation" => include_str!("../../evals/v1.11.4/confirmation.json"),
+        "v122-confirmation" => include_str!("../../evals/v1.12.2/confirmation.json"),
+        "v161-confirm" => include_str!("../../evals/v1.16.1/confirmation.json"),
+        "v161-holdout" => include_str!("../../evals/v1.16.1/holdout.json"),
+        "v161" => include_str!("../../evals/v1.16.1/questions.json"),
+        "v123-scope" => include_str!("../../evals/v1.12.3/scope-recheck.json"),
+        "v123-confirmation" => include_str!("../../evals/v1.12.3/confirmation.json"),
+        "v123" => include_str!("../../evals/v1.12.3/questions.json"),
+        "v122" => include_str!("../../evals/v1.12.2/questions.json"),
+        "v114" => include_str!("../../evals/v1.11.4/questions.json"),
         "confirmation" => include_str!("../../evals/v1.11.3/confirmation.json"),
         "new" => include_str!("../../evals/v1.11.3/questions.json"),
         "original" => include_str!("../../evals/v1.11.1/questions.json"),
@@ -240,4 +252,55 @@ fn release_panel_seed_is_an_available_conversation_branch() {
     .unwrap();
     assert_eq!(s.history_turn_numbers, [1, 2]);
     assert_eq!(s.exchanges, pairs);
+}
+
+#[tokio::test]
+async fn ambient_sidebar_routes_the_seen_writing_and_history_set_without_document_bytes() {
+    use super::parallel_tests::{receive, reply};
+    use tokio::net::TcpListener;
+    let cases: Vec<Case> = serde_json::from_str(include_str!("../../evals/v1.12.2/questions.json")).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut settings = Settings::default();
+    settings.chat = Provider {
+        enabled: true, base_url: format!("http://{}/v1", listener.local_addr().unwrap()),
+        model: "local-chat".into(), ..Default::default()
+    };
+    let mut state = evaluation_v086::isolated_state(data.path(), settings, Default::default()).unwrap();
+    state.client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let text = "# 隔离面板\n档架标签为玄禾；本页与日常提问无关。";
+    let doc = library::create_document(data.path(), "inbox", "阅读测试.md", text).unwrap();
+    let ws = documents::library_workspace(data.path(), "inbox").unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    db::index_text(&mut db::open(&ws.db).unwrap(), &doc.path, &files::hash(text),
+        &db::local_chunks(text,&doc.path,1800)).unwrap();
+    let owner = assistant::workspace_id(data.path(), &ws);
+    let mut count = 0;
+    for case in cases.into_iter().filter(|case|matches!(case.group.as_str(),"history"|"general")) {
+        let c = assistant::create(data.path(), &owner, Some(doc.path.clone()), doc.title.clone(), None).unwrap();
+        let c = seed(data.path(), &owner, c, &case);
+        let input = Ask {
+            conversation_id: c.id, question: case.question.clone(), expected_revision: c.revision,
+            parent_turn_id: c.active_leaf_id, request_id: uuid::Uuid::new_v4().to_string(),
+            regenerate_turn_id: None, semantic: Some(false), retrieval_mode: Some("keyword".into()),
+            general: Some(false), sources: None, vision_consent: None, memory_options: None,
+            web_access: Some(crate::assistant_sources::WebAccess::LocalOnly),
+        };
+        let capture = async {
+            let (mut socket, packet) = receive(&listener).await;
+            reply(&mut socket,"完成").await;
+            packet["messages"].clone()
+        };
+        let (wire,answer) = tokio::time::timeout(Duration::from_secs(8), async {
+            tokio::join!(capture, Box::pin(run_ask(None, &state, input)))
+        }).await.unwrap_or_else(|_| panic!("{} did not reach the provider",case.id));
+        let row = result_row(answer);
+        assert_eq!(row["trace"]["route"],"direct","{}: {}",case.id,row["trace"]);
+        assert!(!wire.to_string().contains("玄禾"),"{}",case.id);
+        if case.group == "history" {
+            assert!(wire.as_array().unwrap().iter().any(|m|m["role"]=="assistant"), "{}",case.id);
+        }
+        count += 1;
+    }
+    assert_eq!(count,24);
 }

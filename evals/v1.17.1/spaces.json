@@ -1,0 +1,824 @@
+{
+  "spaces": {
+    "space0": [
+      "space0d0",
+      "space0d1",
+      "space0d2"
+    ],
+    "space1": [
+      "space1d0",
+      "space1d1",
+      "space1d2"
+    ]
+  },
+  "documents": [
+    {
+      "id": "space0d0",
+      "title": "开放须知.md",
+      "text": "# 纸鹭展览开放须知\n\n入场时间为10:45。\n\n入场口为西二门。\n\n寄存凭证为黄格牌。\n\n讲解集合点为星窗厅。\n\n散场时间为17:20。\n\n雨天路线为青瓦廊。"
+    },
+    {
+      "id": "space0d1",
+      "title": "轮班手册.md",
+      "text": "# 纸鹭展览轮班手册\n\n当班主管为顾盈。\n\n应急分机为6203。\n\n物料柜为石青柜。\n\n签到表为冬青册。\n\n补给时段为午间。\n\n交班地点为布景台。"
+    },
+    {
+      "id": "space0d2",
+      "title": "现行修订.md",
+      "text": "# 纸鹭展览现行修订\n\n现行入场口为南一门。\n\n修订生效日为周六。"
+    },
+    {
+      "id": "space1d0",
+      "title": "采样说明.md",
+      "text": "# 海芽观测站采样说明\n\n采样深度为18米。\n\n样本编号为HZ-51。\n\n取样时间为06:35。\n\n封签颜色为薄荷绿。\n\n备用采样点为柚湾。\n\n取样器为月牙筒。"
+    },
+    {
+      "id": "space1d1",
+      "title": "送检登记.md",
+      "text": "# 海芽观测站送检登记\n\n交接员为任夏。\n\n冷藏柜为C-07。\n\n交接地点为澄池台。\n\n复核单为水纹单。\n\n留样期限为九天。\n\n运输容器为蓝纹箱。"
+    },
+    {
+      "id": "space1d2",
+      "title": "现行修订.md",
+      "text": "# 海芽观测站现行修订\n\n现行采样深度为12米。\n\n修订生效日为周三。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "S1-01",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，最早几点入场？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "入场时间为10:45",
+          "claim": "10:45"
+        }
+      ]
+    },
+    {
+      "id": "S1-02",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，从哪个门进展览？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "入场口为西二门",
+          "claim": "西二门"
+        }
+      ]
+    },
+    {
+      "id": "S1-03",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，取回寄存物品需要出示什么？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "寄存凭证为黄格牌",
+          "claim": "黄格牌"
+        }
+      ]
+    },
+    {
+      "id": "S1-04",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，听讲解去哪里集合？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "讲解集合点为星窗厅",
+          "claim": "星窗厅"
+        }
+      ]
+    },
+    {
+      "id": "S1-05",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，展览什么时候散场？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "散场时间为17:20",
+          "claim": "17:20"
+        }
+      ]
+    },
+    {
+      "id": "S1-06",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《开放须知》里，下雨时步行从哪里走？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "雨天路线为青瓦廊",
+          "claim": "青瓦廊"
+        }
+      ]
+    },
+    {
+      "id": "S1-07",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，谁负责当班协调？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "当班主管为顾盈",
+          "claim": "顾盈"
+        }
+      ]
+    },
+    {
+      "id": "S1-08",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，需要帮助时拨哪支内线？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "应急分机为6203",
+          "claim": "6203"
+        }
+      ]
+    },
+    {
+      "id": "S1-09",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，用品放在哪个柜子？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "物料柜为石青柜",
+          "claim": "石青柜"
+        }
+      ]
+    },
+    {
+      "id": "S1-10",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，轮班签到用哪本册子？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "签到表为冬青册",
+          "claim": "冬青册"
+        }
+      ]
+    },
+    {
+      "id": "S1-11",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，在什么时段补给？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "补给时段为午间",
+          "claim": "午间"
+        }
+      ]
+    },
+    {
+      "id": "S1-12",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《轮班手册》里，在哪里交班？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d1",
+          "quote": "交班地点为布景台",
+          "claim": "布景台"
+        }
+      ]
+    },
+    {
+      "id": "S1-13",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《现行修订》里，本周六执行的新入口是哪里？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d2",
+          "quote": "现行入场口为南一门",
+          "claim": "南一门"
+        }
+      ]
+    },
+    {
+      "id": "S1-14",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览的《现行修订》里，新入口从哪天启用？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d2",
+          "quote": "修订生效日为周六",
+          "claim": "周六"
+        }
+      ]
+    },
+    {
+      "id": "S1-15",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "对照纸鹭展览的《开放须知》和《轮班手册》，最早几点入场，同时谁负责当班协调？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "入场时间为10:45",
+          "claim": "10:45"
+        },
+        {
+          "document": "space0d1",
+          "quote": "当班主管为顾盈",
+          "claim": "顾盈"
+        }
+      ]
+    },
+    {
+      "id": "S1-16",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "对照纸鹭展览的《开放须知》和《轮班手册》，从哪个门进展览，同时需要帮助时拨哪支内线？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "入场口为西二门",
+          "claim": "西二门"
+        },
+        {
+          "document": "space0d1",
+          "quote": "应急分机为6203",
+          "claim": "6203"
+        }
+      ]
+    },
+    {
+      "id": "S1-17",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "对照纸鹭展览的《开放须知》和《轮班手册》，下雨时步行从哪里走，同时在哪里交班？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d0",
+          "quote": "雨天路线为青瓦廊",
+          "claim": "青瓦廊"
+        },
+        {
+          "document": "space0d1",
+          "quote": "交班地点为布景台",
+          "claim": "布景台"
+        }
+      ]
+    },
+    {
+      "id": "S1-18",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "对照纸鹭展览的《现行修订》和《轮班手册》，本周六执行的新入口是哪里，同时轮班签到用哪本册子？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space0d2",
+          "quote": "现行入场口为南一门",
+          "claim": "南一门"
+        },
+        {
+          "document": "space0d1",
+          "quote": "签到表为冬青册",
+          "claim": "冬青册"
+        }
+      ]
+    },
+    {
+      "id": "S1-19",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览资料给出的纪念章售价是什么？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S1-20",
+      "conversation": "standalone",
+      "space": "space0",
+      "question": "纸鹭展览资料给出的报名截止日是什么？",
+      "documents": [
+        "space0d0",
+        "space0d1",
+        "space0d2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S2-01",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，要下潜多深采样？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "采样深度为18米",
+          "claim": "18米"
+        }
+      ]
+    },
+    {
+      "id": "S2-02",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，这一批样本的编号是什么？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "样本编号为HZ-51",
+          "claim": "HZ-51"
+        }
+      ]
+    },
+    {
+      "id": "S2-03",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，什么时候开始取样？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "取样时间为06:35",
+          "claim": "06:35"
+        }
+      ]
+    },
+    {
+      "id": "S2-04",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，瓶上的封签选什么颜色？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "封签颜色为薄荷绿",
+          "claim": "薄荷绿"
+        }
+      ]
+    },
+    {
+      "id": "S2-05",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，原采样点不能用时到哪里？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "备用采样点为柚湾",
+          "claim": "柚湾"
+        }
+      ]
+    },
+    {
+      "id": "S2-06",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《采样说明》里，取样要拿哪种器具？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "取样器为月牙筒",
+          "claim": "月牙筒"
+        }
+      ]
+    },
+    {
+      "id": "S2-07",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，交给哪位登记人员？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "交接员为任夏",
+          "claim": "任夏"
+        }
+      ]
+    },
+    {
+      "id": "S2-08",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，登记后把样本放哪个柜子？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "冷藏柜为C-07",
+          "claim": "C-07"
+        }
+      ]
+    },
+    {
+      "id": "S2-09",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，交接要到哪里？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "交接地点为澄池台",
+          "claim": "澄池台"
+        }
+      ]
+    },
+    {
+      "id": "S2-10",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，复核用哪份单据？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "复核单为水纹单",
+          "claim": "水纹单"
+        }
+      ]
+    },
+    {
+      "id": "S2-11",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，送检后保留多少天？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "留样期限为九天",
+          "claim": "九天"
+        }
+      ]
+    },
+    {
+      "id": "S2-12",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《送检登记》里，运输时装在哪种箱子？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d1",
+          "quote": "运输容器为蓝纹箱",
+          "claim": "蓝纹箱"
+        }
+      ]
+    },
+    {
+      "id": "S2-13",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《现行修订》里，本周三起的采样深度为多少？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d2",
+          "quote": "现行采样深度为12米",
+          "claim": "12米"
+        }
+      ]
+    },
+    {
+      "id": "S2-14",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站的《现行修订》里，新深度哪天起生效？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d2",
+          "quote": "修订生效日为周三",
+          "claim": "周三"
+        }
+      ]
+    },
+    {
+      "id": "S2-15",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "对照海芽观测站的《采样说明》和《送检登记》，要下潜多深采样，同时交给哪位登记人员？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "采样深度为18米",
+          "claim": "18米"
+        },
+        {
+          "document": "space1d1",
+          "quote": "交接员为任夏",
+          "claim": "任夏"
+        }
+      ]
+    },
+    {
+      "id": "S2-16",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "对照海芽观测站的《采样说明》和《送检登记》，这一批样本的编号是什么，同时登记后把样本放哪个柜子？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "样本编号为HZ-51",
+          "claim": "HZ-51"
+        },
+        {
+          "document": "space1d1",
+          "quote": "冷藏柜为C-07",
+          "claim": "C-07"
+        }
+      ]
+    },
+    {
+      "id": "S2-17",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "对照海芽观测站的《采样说明》和《送检登记》，取样要拿哪种器具，同时运输时装在哪种箱子？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d0",
+          "quote": "取样器为月牙筒",
+          "claim": "月牙筒"
+        },
+        {
+          "document": "space1d1",
+          "quote": "运输容器为蓝纹箱",
+          "claim": "蓝纹箱"
+        }
+      ]
+    },
+    {
+      "id": "S2-18",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "对照海芽观测站的《现行修订》和《送检登记》，本周三起的采样深度为多少，同时复核用哪份单据？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "space1d2",
+          "quote": "现行采样深度为12米",
+          "claim": "12米"
+        },
+        {
+          "document": "space1d1",
+          "quote": "复核单为水纹单",
+          "claim": "水纹单"
+        }
+      ]
+    },
+    {
+      "id": "S2-19",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站资料给出的检测费用是什么？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S2-20",
+      "conversation": "standalone",
+      "space": "space1",
+      "question": "海芽观测站资料给出的样本酸度是什么？",
+      "documents": [
+        "space1d0",
+        "space1d1",
+        "space1d2"
+      ],
+      "expected": "refuse",
+      "required": []
+    }
+  ]
+}

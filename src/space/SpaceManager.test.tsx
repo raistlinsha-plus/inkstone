@@ -605,3 +605,20 @@ test("busy rules stay mounted and never offer discard until saving has finished"
   click("关闭空间管理");
   expect(p.onClose).toHaveBeenCalledOnce();
 });
+
+test("a changed trial hit keeps its question and never exposes the old line for editing", async () => {
+  const back = vi.fn();
+  render(<SpaceManager {...props()} initialTab="chunks" initialPath={docs[0].path}
+    initialLine={3} hitHash="old-revision" trialQuestion="哪天生效？" onReturnToTrial={back} />);
+  await screen.findByText(/命中后文档已更新/);
+  expect(screen.queryByRole("button", {name: "拆分"})).toBeNull();
+  click("返回试查原问题");
+  expect(back).toHaveBeenCalledOnce();
+});
+
+test("a removed trial document does not open an unrelated first document", async () => {
+  render(<SpaceManager {...props()} initialTab="chunks" initialPath="removed.md"
+    initialLine={3} hitHash="v1" trialQuestion="谁负责？" onReturnToTrial={vi.fn()} />);
+  await screen.findByText(/找不到原命中文档/);
+  expect(actions()).not.toContain("chunk_page");
+});

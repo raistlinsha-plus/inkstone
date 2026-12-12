@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.18.1 · 累计工作台更新（10269）
+
+v1.16.1 至 v1.18.1 共用一个安装包。问答、文档来源、单库试查、办公改稿与图片继续共用本地文档空间。从任务或日历回原文会根据当前正文中的任务 ID 定位。[中文说明与验证](docs/DELIVERY-v1.18.1.md) · [English release guide](docs/DELIVERY-v1.18.1.en.md)
+
+## v1.16.0 · Mac 本机修订 10268
+
+正文和分栏预览会隐藏文档中的 HTML 注释。源码可查看同步标记，代码示例仍按原样显示。
+
+## v1.12.3 至 v1.16.0 · Mac 本地开发版
+
+| 版本与构建 | 用户可见变化 |
+| --- | --- |
+| v1.12.3 · 10263 | 改善多轮预算排序、短文档事实核对和两种问答入口的阅读判断。 |
+| v1.13.0 · 10264 | 从 Mac 导入文字 PDF 或 Word，编辑副本、核对来源变化、导出原件或附件包。 |
+| v1.14.0 · 10265 | 从单库回答试查同一问题，调规则、回问并对照旧答案。跨篇取材会核对字段所属对象。 |
+| v1.15.0 · 10266 | 从回答生成通知、清单、简报与配图。会话可重用保存过的图，框选局部、比较并保存。 |
+| v1.16.0 · 10267 | 普通清单行可直接跟踪，按原文身份打开任务；日历可回到原行。 |
+
+[操作手册](docs/USER-MANUAL.zh-CN.md) · [本机评测](docs/DELIVERY-v1.16.0.md) · [Desktop guide](docs/USER-MANUAL.en.md)
+
+## v1.12.2 · 本地候选 / Local candidate
+
+- 文档旁可以直接聊日常问题。选定资料后，长文摘要和多项事实核对可回到对应原句。切换受众、沿用前稿和改用其他模型重答有专项回归。
+- 中断或停止的回答下可直接重新生成；有其他已配置的聊天模型时可以就地选择。已收到的文字及正在编辑的下一条问题都可以保留。
+
+[验收范围与已知问题](docs/DELIVERY-v1.12.2.md) · [五项能力与 2.0 路线图](docs/ROADMAP-v2.0.zh-CN.md)
+
+## v1.12.1 · 本机工作台更新 / Local workbench update
+
+- **v1.11.4（10258）** 改进多对象事实核对和跨轮改稿，可以找回指定回答再编辑。Select an earlier answer for revision or check the source passage for each requested item.
+- **v1.11.5（10259）** 从来源文档打开受影响的专题结论，逐条采纳或留待下次。Review a topic one changed conclusion at a time.
+- **v1.12.0（10260）** 从会议纪要提取决定、行动与未决问题，回看原句并保存跟进清单。逐项写入任务需主动开启本机试用。Review meeting actions against the minutes before approving individual changes.
+- **v1.12.1（10261）** 在笔记中指定一处配图改图，可以另存素材或替换后撤销。Edit a single Markdown image occurrence and keep the original asset available.
+
+[本机验收](docs/DELIVERY-v1.12.1.md) · [操作手册](docs/USER-MANUAL.zh-CN.md) · [Desktop guide](docs/USER-MANUAL.en.md)
+
 ## v1.11.3 · 问答与会议材料 / Chat and meeting materials
 
 - 等待问答时可以开另一个会话，断流后能找回已收到的文字并手动重试。Chat can keep running while you open a second conversation. A broken stream leaves its partial reply in the original conversation.

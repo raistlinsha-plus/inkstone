@@ -1,0 +1,178 @@
+{
+  "spaces": {
+    "x0": [
+      "x0a",
+      "x0b"
+    ],
+    "x1": [
+      "x1a",
+      "x1b"
+    ]
+  },
+  "documents": [
+    {
+      "id": "x0a",
+      "title": "出炉批次.md",
+      "text": "# 出炉批次\n\n首盘出炉时间定在07:42。\n\n本批面包送往槐树书房。"
+    },
+    {
+      "id": "x0b",
+      "title": "交货单.md",
+      "text": "# 交货单\n\n当班交货人是温苗。\n\n运输用浅灰布袋。"
+    },
+    {
+      "id": "x1a",
+      "title": "换灯清单.md",
+      "text": "# 换灯清单\n\n检查日期确定在周三。\n\n待换灯具位于三层东廊。"
+    },
+    {
+      "id": "x1b",
+      "title": "场务派工.md",
+      "text": "# 场务派工\n\n本次派工由张槐签收。\n\n完工照片存入紫丁香册。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "S1-C1",
+      "conversation": "standalone",
+      "space": "x0",
+      "question": "按《出炉批次》，第一盘什么时候可以取？",
+      "documents": [
+        "x0a",
+        "x0b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x0a",
+          "quote": "首盘出炉时间定在07:42",
+          "claim": "07:42"
+        }
+      ]
+    },
+    {
+      "id": "S1-C2",
+      "conversation": "standalone",
+      "space": "x0",
+      "question": "《交货单》上这趟是谁负责交给客户的？",
+      "documents": [
+        "x0a",
+        "x0b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x0b",
+          "quote": "当班交货人是温苗",
+          "claim": "温苗"
+        }
+      ]
+    },
+    {
+      "id": "S1-C3",
+      "conversation": "standalone",
+      "space": "x0",
+      "question": "先看《出炉批次》找送货地点，再从《交货单》找包装，分别是什么？",
+      "documents": [
+        "x0a",
+        "x0b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x0a",
+          "quote": "本批面包送往槐树书房",
+          "claim": "槐树书房"
+        },
+        {
+          "document": "x0b",
+          "quote": "运输用浅灰布袋",
+          "claim": "浅灰布袋"
+        }
+      ]
+    },
+    {
+      "id": "S1-C4",
+      "conversation": "standalone",
+      "space": "x0",
+      "question": "这些记录给了烤箱品牌吗？",
+      "documents": [
+        "x0a",
+        "x0b"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S2-C1",
+      "conversation": "standalone",
+      "space": "x1",
+      "question": "《场务派工》里要求照片收到哪里？",
+      "documents": [
+        "x1a",
+        "x1b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x1b",
+          "quote": "完工照片存入紫丁香册",
+          "claim": "紫丁香册"
+        }
+      ]
+    },
+    {
+      "id": "S2-C2",
+      "conversation": "standalone",
+      "space": "x1",
+      "question": "按《换灯清单》，需要去哪个楼层的什么位置？",
+      "documents": [
+        "x1a",
+        "x1b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x1a",
+          "quote": "待换灯具位于三层东廊",
+          "claim": "三层东廊"
+        }
+      ]
+    },
+    {
+      "id": "S2-C3",
+      "conversation": "standalone",
+      "space": "x1",
+      "question": "把《换灯清单》的检查日期和《场务派工》的签收人给我。",
+      "documents": [
+        "x1a",
+        "x1b"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "x1a",
+          "quote": "检查日期确定在周三",
+          "claim": "周三"
+        },
+        {
+          "document": "x1b",
+          "quote": "本次派工由张槐签收",
+          "claim": "张槐"
+        }
+      ]
+    },
+    {
+      "id": "S2-C4",
+      "conversation": "standalone",
+      "space": "x1",
+      "question": "这些资料里有灯具的订购价格吗？",
+      "documents": [
+        "x1a",
+        "x1b"
+      ],
+      "expected": "refuse",
+      "required": []
+    }
+  ]
+}

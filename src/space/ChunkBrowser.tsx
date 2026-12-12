@@ -27,6 +27,7 @@ interface Props {
   root: string;
   doc: SpaceDocument;
   initialLine?: number;
+  hitHash?: string;
   readOnly: boolean;
   busy: boolean;
   onReview: (change: Change) => void;
@@ -157,7 +158,12 @@ export default function ChunkBrowser(props: Props) {
           {read.error} {retryButton}
         </p>
       ) : (
-        page && (
+        page && (props.hitHash && page.sourceHash !== props.hitHash ? (
+          <p role="alert" className="sm-warning">{t(
+            "命中后文档已更新。请返回试查原问题，再检查对应切片。",
+            "This document changed after the search. Run the question again to locate its current chunk.",
+          )}</p>
+        ) : (
           <>
             {(obsolete || conflict) && (
               <div className="sm-warning" role="alert">
@@ -350,7 +356,7 @@ export default function ChunkBrowser(props: Props) {
               </div>
             )}
           </>
-        )
+        ))
       )}
     </div>
   );

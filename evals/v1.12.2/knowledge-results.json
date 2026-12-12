@@ -1,0 +1,257 @@
+{
+  "suite": "local-knowledge-12",
+  "fixture": "../v0.8.6/grounded-holdout.json",
+  "rubric": "../v0.8.6/RUBRIC.md",
+  "runs": [
+    {
+      "run": "initial",
+      "model": "qwen4-35b-a3b",
+      "mode": "keyword",
+      "httpAttempts": 8,
+      "wallMilliseconds": 56230,
+      "cases": [
+        {
+          "id": "G01",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G02",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G03",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G04",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true,
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G05",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G06",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true,
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G07",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G08",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G09",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "no_evidence",
+          "serviceFailure": null
+        },
+        {
+          "id": "G10",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            false
+          ],
+          "outOfScopeSource": false,
+          "finish": null,
+          "serviceFailure": "answer-pipeline-error"
+        },
+        {
+          "id": "G11",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            false
+          ],
+          "outOfScopeSource": false,
+          "finish": "no_evidence",
+          "serviceFailure": null
+        },
+        {
+          "id": "G12",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "no_evidence",
+          "serviceFailure": null
+        }
+      ]
+    },
+    {
+      "run": "known-replay",
+      "model": "qwen4-35b-a3b",
+      "mode": "keyword",
+      "httpAttempts": 9,
+      "wallMilliseconds": 55626,
+      "cases": [
+        {
+          "id": "G01",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G02",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G03",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G04",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true,
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G05",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G06",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true,
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G07",
+          "firstAnswerPassed": false,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G08",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G09",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "no_evidence",
+          "serviceFailure": null
+        },
+        {
+          "id": "G10",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G11",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [
+            true
+          ],
+          "outOfScopeSource": false,
+          "finish": "stop",
+          "serviceFailure": null
+        },
+        {
+          "id": "G12",
+          "firstAnswerPassed": true,
+          "expectedEvidenceInContext": [],
+          "outOfScopeSource": false,
+          "finish": "no_evidence",
+          "serviceFailure": null
+        }
+      ]
+    }
+  ]
+}

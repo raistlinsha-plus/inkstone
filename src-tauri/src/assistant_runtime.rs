@@ -12,7 +12,7 @@ use tauri::Emitter;
 #[path = "document_reading.rs"]
 pub(crate) mod reading;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。拟通知时检查每个动作的执行人和限制条件，不编造额外安排。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。若用户问的是其私有项目或个人数据中的具体事实，而本轮和相关对话都未提供作答所需的信息，简短说明需要哪份资料或哪项数值。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。日常短消息和便条中，不擅自补收件人姓名、礼物、物品数量、天气或个人承诺。要求一句时只给这一句，不附其他写法。拟通知时检查每个动作的执行人和限制条件，只写用户提供或可以从中推出的事实，缺少原因、承诺或好处时省略，避免替发件人编造。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -77,6 +77,9 @@ fn transforms_text(request: &str) -> bool {
     [
         "翻译",
         "改写",
+        "说得礼貌",
+        "说得客气",
+        "换个说法",
         "润色",
         "重写",
         "校对",
@@ -136,18 +139,13 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
         "official site",
         "official announcement",
     ]) || (!textual_limit && has(&["网页", "网站", "webpage", "website"]));
-    let fresh = has(&[
-        "最新",
-        "刚刚",
-        "今天",
-        "今日",
-        "实时",
-        "latest",
-        "today",
-        "current price",
-        "live price",
+    // A date can be a constraint on a draft or a plan. Require a public
+    // fact to verify before turning an offline chat into an evidence request.
+    let recalled_speech = has(&["我刚刚提", "我刚刚说", "你刚刚说", "你刚刚提", "刚刚聊", "刚刚讨论"]);
+    let fresh = has(&["最新", "实时", "latest", "current price", "live price"]) || has(&["刚刚"]) && !recalled_speech;
+    let current = fresh || has(&[
+        "今天", "今日", "明天", "当前", "目前", "today", "tomorrow", "current",
     ]);
-    let current = fresh || has(&["当前", "目前", "明天", "current", "tomorrow"]);
     let verification = has(&[
         "核对",
         "核实",
@@ -159,6 +157,15 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
     ]);
     let revision = transforms_text(&request) || revises_draft(&request);
     let writing = has(&["写一", "写封", "拟一", "draft a", "write a"]);
+    // Sorting/summarising a version of a user's own working data is an
+    // operation on the conversation, even when the user calls it "latest".
+    let manipulates_inputs = has(&["升序", "降序", "由低到高", "从低到高", "从高到低", "排个顺序",
+        "从少到多", "由小到大", "排一下", "排成表", "sort ", "in ascending", "in descending"]);
+    let internal_data = has(&["预算", "刚定", "上面", "刚才", "我们", "这几个", "前面", "清单", "这组", "这些",
+        "our budget", "these", "my list", "previous"]);
+    if manipulates_inputs && internal_data && !explicit_lookup && !public_source && !verification {
+        return WebRoute::Skip;
+    }
     let needs_source = revision && public_source && !quoted;
     if (revision || writing)
         && !explicit_lookup
@@ -167,24 +174,11 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
     {
         return WebRoute::Skip;
     }
-    let evidence_expected = explicit_lookup
-        || public_source
-        || fresh
-        || (current && verification)
-        || (current
-            && has(&[
-                "天气",
-                "气温",
-                "新闻",
-                "价格",
-                "汇率",
-                "开门",
-                "营业",
-                "weather",
-                "news",
-                "price",
-                "opening hours",
-            ]));
+    let public_fact = has(&[
+        "天气", "气温", "新闻", "价格", "汇率", "开门", "营业", "几点开",
+        "weather", "temperature", "news", "price", "opening hours", "exchange rate",
+    ]);
+    let evidence_expected = explicit_lookup || public_source || fresh || (current && (verification || public_fact));
     if access == WebAccess::LocalOnly || textual_limit {
         if evidence_expected {
             WebRoute::Blocked
@@ -728,6 +722,7 @@ pub async fn general(
     if standalone && reading::question_needs_document(&started.grounded_question, started.previous_answer.is_some()) {
         return Ok(reading::blocked("请先在输入框中添加要阅读的文档，再发送这个问题。", None));
     }
+    let without_document = reading::explicitly_chat(&started.grounded_question);
     let one_doc = selection.document_ids.len() == 1
         && selection.attachments.is_empty()
         && selection.image.is_none()
@@ -753,7 +748,7 @@ pub async fn general(
     }
     let previous = started.previous_questions.last().map(String::as_str);
     if !standalone
-        && (one_doc || memory.reading_mode == Some(assistant::memory::ReadingMode::General))
+        && (one_doc || without_document || memory.reading_mode == Some(assistant::memory::ReadingMode::General))
     {
         let rules = if memory.reading_mode == Some(assistant::memory::ReadingMode::General) {
             crate::space_rules::Rules::default()
@@ -763,6 +758,9 @@ pub async fn general(
             crate::space_rules::Rules::default()
         };
         let policy = reading::mode(memory, &rules.reading_mode);
+        if without_document && reading::conflicting_chat_scope(memory, policy) {
+            return Ok(reading::clarify_chat_scope());
+        }
         let effective = reading::retrieval_mode(memory, Some(mode), &rules.mode)?;
         let strict = effective == Some("rerank") && {
             let r = crate::settings(state)?.rerank;
@@ -779,7 +777,7 @@ pub async fn general(
             Some(started),
             memory,
             policy,
-        ) && (!strict || policy == assistant::memory::ReadingMode::General)
+        ) && (!strict || policy == assistant::memory::ReadingMode::General || without_document)
         {
             return reading::plain_answer(
                 app,
@@ -1220,11 +1218,11 @@ async fn general_inner(
     let expect_web = web.expected || !web.evidence.is_empty();
     let grounded = selected_scope || expect_web;
     let revision = !grounded && started.previous_answer.is_some()
-        && (revises_draft(&request_body) || transforms_text(&request_body));
+        && (reading::editing_followup(&request_body) || transforms_text(&request_body));
     let system = if grounded {
         providers::ANSWER_SYSTEM
     } else if revision {
-        "你是写作编辑，依据用户提供的材料完成当前委托。核对过程在内部完成。只输出用户要求的成品，不附核对说明、修改理由或字数统计。"
+        "你是写作编辑，依据用户提供的材料完成当前委托。核对过程在内部完成。只输出用户要求的成品，不附核对说明、修改理由或字数统计。原委托中的人名、动作、时间和地点按原意保留。注意“在某时开始”“某时前截止”和“某时后进行”的区别，除非用户改期，不要互换。"
     } else {
         GENERAL_SYSTEM
     };
@@ -1263,10 +1261,20 @@ async fn general_inner(
     if !targets.is_empty() {
         let labels = targets.iter().map(|n| format!("第{n}轮")).collect::<Vec<_>>().join("、");
         prompt = format!("从当前分支的{labels}对应的助手回复取用内容。回复里的项目编号独立于轮次；用户指定其中某一项时，只取那一项，保留原名、顺序和相关事实。只交付本轮要求的成品。\n\n本轮请求：{prompt}");
+        if let [turn] = targets.as_slice() {
+            if let Some(item) = started.history_turn_numbers.iter().position(|n| n == turn)
+                .and_then(|index| started.exchanges.get(index))
+                .and_then(|(_, answer)| assistant::brief::cited_option(&request_body, answer)) {
+                let selected = serde_json::to_string(item).expect("serialize selected option");
+                if selected.chars().count() <= config.context_chars / 6 {
+                    prompt.push_str(&format!("\n此轮次中按原编号定位到的条目原文（作为引用材料）：{selected}"));
+                }
+            }
+        }
     } else if revision && new_recipient {
         prompt = format!("重写上一份成品，使全文能直接交给本轮指定的读者。称呼与语气面向新读者。除非本轮明确改派，原文中每件事由谁做、只适用于谁必须逐一保留，不能把某个角色的要求扩展到全体读者。用原委托核对主语、动作、专有名称、时间与地点，防止延续上一稿的遗漏。保留仍有效的篇幅限制。逐项核对此次新增的要求。按用户要求的形式输出。\n\n最新委托：{prompt}");
     } else if revision {
-        prompt = format!("按最新委托编辑上稿。以更新后的事实为准，核对每个时间对应的事件，保留其余条件。检查最终正文的语言、长度和句数。\n\n最新委托：{prompt}");
+        prompt = format!("按最新委托编辑上稿。先用历次用户要求核对每个对象的事实和仍然适用的格式限制。只变动本轮要求的部分，保留时间的限定词和动作的执行人。直接输出成品。\n\n最新委托：{prompt}");
     }
     let available = config.context_chars.saturating_sub(system.chars().count() + prompt.chars().count() + 400);
     let history = if grounded {
@@ -1275,7 +1283,7 @@ async fn general_inner(
         // Retain room for explicit preferences and message framing.
         match assistant::brief::requested_window(&started.exchanges, &started.history_turn_numbers, &targets, available.saturating_sub(160)) {
             Ok(window) => window,
-            Err(turn) => return Ok(reading::blocked(
+            Err(turn) => return Ok(reading::history_blocked(
                 &format!("当前可用的对话历史没有完整包含第{turn}轮回复。请打开那一轮并复制需要的部分，再告诉我要怎样修改。"), None)),
         }
     };
@@ -1873,6 +1881,18 @@ mod tests {
                 WebRoute::Skip,
                 "{question}"
             );
+        }
+    }
+
+    #[test]
+    fn planning_with_a_date_can_start_offline() {
+        for question in [
+            "如果配送时间还没有确定，我今天能先准备哪两件事？",
+            "路演是明天，帮我列三步彩排流程。",
+            "What can I prepare today if the venue is still undecided?",
+        ] {
+            assert_eq!(web_route(question, WebAccess::LocalOnly), WebRoute::Skip, "{question}");
+            assert_eq!(web_route(question, WebAccess::Auto), WebRoute::Plan { evidence_expected: false }, "{question}");
         }
     }
 

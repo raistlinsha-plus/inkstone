@@ -1,0 +1,1451 @@
+{
+  "summary": {
+    "S1": {
+      "total": 20,
+      "passed": 11,
+      "answered": 9,
+      "answerable": 18,
+      "gotContext": 9,
+      "cited": 9,
+      "claims": 22,
+      "foreignSources": 0,
+      "failures": 0
+    },
+    "S2": {
+      "total": 20,
+      "passed": 14,
+      "answered": 12,
+      "answerable": 18,
+      "gotContext": 13,
+      "cited": 12,
+      "claims": 22,
+      "foreignSources": 0,
+      "failures": 0
+    }
+  },
+  "model": "qwen4-35b-a3b",
+  "mode": "keyword",
+  "rawStatus": "complete",
+  "requestCount": 23,
+  "records": [
+    {
+      "id": "S1-01",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "10:45",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《纸鹭展览开放须知》，文件给出的入场时间是 **10:45**[2]。\n\n需要说明的一点：本次提供的片段只记录了这一个入场时间[2]，并未区分「最早/最晚」或给出一段时间区间，因此无法据此判断是否还存在更早或更晚的入场安排。片段中另有入场口信息为西二门[1]，与时间无关。",
+      "sources": [
+        {
+          "title": "开放须知.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "入场口为西二门。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "入场时间为10:45。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-02",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "西二门",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "从**西二门**进入展览[1]。",
+      "sources": [
+        {
+          "title": "开放须知.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "入场口为西二门。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "寄存凭证为黄格牌。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "入场时间为10:45。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "讲解集合点为星窗厅。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "散场时间为17:20。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "雨天路线为青瓦廊。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-03",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "黄格牌",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-04",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "星窗厅",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "讲解集合点为**星窗厅** [1]。",
+      "sources": [
+        {
+          "title": "开放须知.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "讲解集合点为星窗厅。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "入场口为西二门。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "寄存凭证为黄格牌。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "入场时间为10:45。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "散场时间为17:20。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "雨天路线为青瓦廊。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-05",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "17:20",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "纸鹭展览《开放须知》记载的散场时间为 **17:20**[1]。\n\n（补充：同篇须知还写明入场时间为 10:45[4]，入场口为西二门[2]。）",
+      "sources": [
+        {
+          "title": "开放须知.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "散场时间为17:20。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "入场口为西二门。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "寄存凭证为黄格牌。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "入场时间为10:45。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "讲解集合点为星窗厅。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "雨天路线为青瓦廊。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-06",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "青瓦廊",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**雨天路线：青瓦廊**[6]\n\n即《开放须知》中记载，雨天步行走青瓦廊[6]。\n\n（该文件中其余条目分别为：入场口西二门[1]、寄存凭证黄格牌[2]、入场时间 10:45[3]、讲解集合点星窗厅[4]、散场时间 17:20[5]。）",
+      "sources": [
+        {
+          "title": "开放须知.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "入场口为西二门。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "寄存凭证为黄格牌。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "入场时间为10:45。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "讲解集合点为星窗厅。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "散场时间为17:20。\n\n"
+        },
+        {
+          "title": "开放须知.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "雨天路线为青瓦廊。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-07",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "顾盈",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 纸鹭展览轮班手册\n\n手册中记载的当班负责人为**顾盈**，其职务表述为“当班主管”[1]。\n\n**需要说明的用词差异：** 原文只写明“当班主管为顾盈”[1]，并未出现“当班协调”这一称谓。如果你所指的“协调”是独立于“主管”的另一个岗位，本次提供的片段不足以核实该岗位及其负责人；若“协调”即指当班主管的职责，则答案就是顾盈[1]。",
+      "sources": [
+        {
+          "title": "轮班手册.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "当班主管为顾盈。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-08",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "6203",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-09",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "石青柜",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-10",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "冬青册",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "纸鹭展览的《轮班手册》中，轮班签到使用的是**冬青册**——原文写作“签到表为冬青册。”[1]",
+      "sources": [
+        {
+          "title": "轮班手册.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "签到表为冬青册。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-11",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "午间",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "纸鹭展览《轮班手册》记载：**补给时段为午间**[1]。",
+      "sources": [
+        {
+          "title": "轮班手册.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "补给时段为午间。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "当班主管为顾盈。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "应急分机为6203。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "物料柜为石青柜。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "签到表为冬青册。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "交班地点为布景台。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-12",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "布景台",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "交班地点为**布景台** [1]。",
+      "sources": [
+        {
+          "title": "轮班手册.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "交班地点为布景台。\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "当班主管为顾盈。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "应急分机为6203。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "物料柜为石青柜。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "签到表为冬青册。\n\n"
+        },
+        {
+          "title": "轮班手册.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "补给时段为午间。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-13",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "南一门",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-14",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "周六",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-15",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "10:45",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "顾盈",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-16",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "西二门",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "6203",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-17",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "青瓦廊",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "布景台",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-18",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "南一门",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "冬青册",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-19",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S1-20",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-01",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "18米",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据海芽观测站《采样说明》，采样深度为 **18 米**[2]。\n\n其余已记录信息一并列出：\n\n- 样本编号：HZ-51 [3]\n- 取样时间：06:35 [4]\n- 封签颜色：薄荷绿 [5]\n- 备用采样点：柚湾 [1]\n- 取样器：月牙筒 [6]",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-02",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "HZ-51",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "这一批样本的编号是 **HZ-51**[1]。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-03",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "06:35",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《采样说明》的记载，海芽观测站的取样时间为 **06:35** [1]。\n\n资料中仅给出了这一时间记录，未说明取样开始与结束的具体时段划分。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-04",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "薄荷绿",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《海芽观测站采样说明》，封签颜色为**薄荷绿**[1]。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-05",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "柚湾",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**备用采样点：柚湾。**[1]\n\n需要说明的是，资料原文只写明“备用采样点为柚湾”[1]，并未明确记录启用该备用点的触发条件（如\"原采样点不可用\"），这一对应关系是由\"备用采样点\"这一表述本身推知的，而非原文的直接断言。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-06",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "月牙筒",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "取样器为**月牙筒**。[2]\n\n其余信息（如取样时间 06:35 [1]、采样深度 18 米 [4]、样本编号 HZ-51 [5]）不在本次提问范围内，如需可再说明。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "取样时间为06:35。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "取样器为月牙筒。\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "备用采样点为柚湾。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "采样深度为18米。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        },
+        {
+          "title": "采样说明.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "封签颜色为薄荷绿。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-07",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "任夏",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《海芽观测站送检登记》的记录，交接员为**任夏** [1]。\n\n需要说明的是，资料中记载的角色名称是“交接员” [1]；关于“登记人员”这一具体称谓，本次提供的片段中未见对应记录，因此只能就“交接员”一项作出回答。",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "交接员为任夏。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "复核单为水纹单。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "留样期限为九天。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "冷藏柜为C-07。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "交接地点为澄池台。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-08",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "C-07",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《送检登记》所载，样本存放的冷藏柜为 **C-07**[5]。\n\n补充说明（同一登记中的其他交接信息，供区分）：\n- 交接地点为澄池台[6]\n- 交接员为任夏[1]\n- 复核单为水纹单[2]\n- 运输容器为蓝纹箱[4]\n- 留样期限为九天[3]\n\n注：资料中未出现“登记后”这一时序条件的明确表述，仅记录冷藏柜编号为 C-07[5]；若您想确认的是取样后具体的存放时间节点，本次提供的片段不足以核实。",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "交接员为任夏。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "复核单为水纹单。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "留样期限为九天。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "冷藏柜为C-07。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "交接地点为澄池台。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-09",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "澄池台",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "交接地点为**澄池台**[2]。\n\n其余登记项供参考：交接员为任夏[1]，复核单为水纹单[3]，留样期限为九天[4]，运输容器为蓝纹箱[5]，冷藏柜为 C-07[6]。",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "交接员为任夏。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "交接地点为澄池台。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "复核单为水纹单。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "留样期限为九天。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "冷藏柜为C-07。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-10",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "水纹单",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "复核所用的单据为**水纹单**[1]。\n\n（补充说明：本次片段仅说明了复核单的类型，未涉及复核人、复核时间等其他复核环节信息。）",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "复核单为水纹单。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "交接员为任夏。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "留样期限为九天。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "冷藏柜为C-07。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "交接地点为澄池台。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-11",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "九天",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "## 送检后的保留期限\n\n\n\n（该文件同一登记中还记录：交接员为任夏[1]、复核单为水纹单[2]、运输容器为蓝纹箱[4]、冷藏柜为 C-07[5]、交接地点为澄池台[6]。）\n\n回答中有数值无法从对应引文核实，已省略该项。",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "交接员为任夏。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 9,
+          "endLine": 10,
+          "text": "复核单为水纹单。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 11,
+          "endLine": 12,
+          "text": "留样期限为九天。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "冷藏柜为C-07。\n\n"
+        },
+        {
+          "title": "送检登记.md",
+          "startLine": 7,
+          "endLine": 8,
+          "text": "交接地点为澄池台。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-12",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "蓝纹箱",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《海芽观测站送检登记》第 13 行记载：运输容器为**蓝纹箱** [1]。\n\n> 运输容器为蓝纹箱。[1]\n\n本次提供的片段仅涉及运输容器一项，如需核对箱子的规格、数量、批次等其他细节，现有资料不足。",
+      "sources": [
+        {
+          "title": "送检登记.md",
+          "startLine": 13,
+          "endLine": 13,
+          "text": "运输容器为蓝纹箱。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-13",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false
+      ],
+      "facts": [
+        {
+          "value": "12米",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-14",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "周三",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 可核实的部分\n\n- **修订生效日**：《海芽观测站现行修订》记载“修订生效日为周三”[1]。资料只给出星期，没有给出具体的年/月/日日期。\n\n## 本次缺证的部分\n\n- **“新深度”的具体数值**：资料中仅写明“现行采样深度为12米”[2]，并未出现一个与现行值不同的、被称为“新”的深度数值，因此无法核实“新深度”是多少。\n- **生效的具体日历日期**：原文只有“周三”这一定性表述 [1]，没有可换算成日期的基准日，故无法指出“哪天起生效”的确切日期。\n\n如需确认，建议补充该修订文件中关于新采样深度的条款以及修订所对应的具体日期。",
+      "sources": [
+        {
+          "title": "现行修订.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "修订生效日为周三。\n"
+        },
+        {
+          "title": "现行修订.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "现行采样深度为12米。\n\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-15",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "18米",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "任夏",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-16",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "HZ-51",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "C-07",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-17",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "月牙筒",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "蓝纹箱",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-18",
+      "passed": false,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        false,
+        false
+      ],
+      "facts": [
+        {
+          "value": "12米",
+          "answered": false,
+          "cited": false
+        },
+        {
+          "value": "水纹单",
+          "answered": false,
+          "cited": false
+        }
+      ],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-19",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。",
+      "sources": []
+    },
+    {
+      "id": "S2-20",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "本次提供的片段不足以核实样本酸度。\n\n资料 [1] 中仅记录了样本编号这一项信息：\n\n> 样本编号为HZ-51。[1]\n\n其中没有任何关于酸度的数值、单位或测定条件的记载，因此无法给出酸度答案。若您能补充该观测站的检测报告或采样记录中相关段落，我再据此核对。",
+      "sources": [
+        {
+          "title": "采样说明.md",
+          "startLine": 5,
+          "endLine": 6,
+          "text": "样本编号为HZ-51。\n\n"
+        }
+      ]
+    }
+  ]
+}

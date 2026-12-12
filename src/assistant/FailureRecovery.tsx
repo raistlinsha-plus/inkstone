@@ -14,7 +14,17 @@ export default function FailureRecovery({
   const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   const diagnostic = candidate.transport;
-  if (!diagnostic) return null;
+  const failed = candidate.status === "failed";
+  const modelNeedsAttention = failed && (
+    [401, 403, 404].some(status => diagnostic?.httpStatus === status)
+    || /凭据|API 密钥|模型服务尚未启用|无法连接模型服务/.test(candidate.error ?? "")
+  );
+  const settingsAction = modelNeedsAttention && onSettings && (
+    <button type="button" onClick={() => onSettings(candidate.modelReference)}>
+      {t("检查本轮模型服务", "Check this turn’s model service")}
+    </button>
+  );
+  if (!diagnostic) return settingsAction || null;
   const { phase, elapsedMs, httpStatus, retryAt } = diagnostic;
   const phaseLabel = {
     queued: t("排队", "Queued"),
@@ -63,14 +73,7 @@ export default function FailureRecovery({
           {retryTime.toLocaleString()}
         </p>
       )}
-      {(httpStatus === 401 || httpStatus === 403) && onSettings && (
-        <button
-          type="button"
-          onClick={() => onSettings(candidate.modelReference)}
-        >
-          {t("检查本轮模型服务", "Check this turn’s model service")}
-        </button>
-      )}
+      {settingsAction}
       <details className="assistant-evidence">
         <summary>{t("请求诊断", "Request diagnostics")}</summary>
         {fields.map(([key, value]) => (

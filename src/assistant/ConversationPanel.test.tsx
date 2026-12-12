@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { setLanguagePreference } from "../i18n";
 import { ConversationTimeline } from "./ConversationPanel";
-import type { Conversation } from "./types";
+import type { Conversation, Turn } from "./types";
 import type { ChatResponse } from "../types";
 
 afterEach(cleanup);
@@ -14,6 +14,9 @@ function timeline(
   onCopy = vi.fn(),
   alternate = false,
   onOrganize = vi.fn(),
+  history?: { answers: ChatResponse[]; recover: (instruction: string, answer: string) => void },
+  recovery?: { retry: (turn: Turn, model?: string) => void; archived?: boolean },
+  rules?: { onTest: (question: string, project: string, answer: string) => void; previousProject: string },
 ) {
   const createdAt = "2026-01-01T00:00:00Z";
   const conversation: Conversation = {
@@ -21,7 +24,7 @@ function timeline(
     title: "资料核对",
     scope: null,
     scopeLabel: "通用问答",
-    archived: false,
+    archived: recovery?.archived ?? false,
     revision: 1,
     draft: "",
     createdAt,
@@ -48,6 +51,10 @@ function timeline(
     ],
   };
   const turn = conversation.turns[0];
+  if (rules) turn.sources = { projectId: rules.previousProject };
+  if (recovery) {
+    Object.assign(turn.candidates[0], {status: "failed", modelReference: "model-a", error: "连接中断"});
+  }
   if (alternate)
     turn.candidates.push({
       ...turn.candidates[0],
@@ -55,6 +62,15 @@ function timeline(
       status: "stopped",
       response: null,
     });
+  if (history) {
+    const prior = history.answers.map((answer, index) => ({
+      ...turn, id: "prior" + index, question: "此前的请求 " + index,
+      parentTurnId: index ? "prior" + (index - 1) : null,
+      candidates: [{ ...turn.candidates[0], response: answer }],
+    }));
+    turn.parentTurnId = prior.at(-1)?.id ?? null;
+    conversation.turns.unshift(...prior);
+  }
   const onOpen = vi.fn();
   const noop = () => {};
   render(
@@ -65,11 +81,16 @@ function timeline(
       busy={false}
       live={null}
       onOpen={onOpen}
+      general={!!rules}
+      rulesProject={rules ? "current-space" : undefined}
+      onTestSpaceQuestion={rules?.onTest}
       onCreateTasks={onCreateTasks}
       onOrganize={onOrganize}
       onCopy={onCopy}
       onTransfer={noop}
-      onRetry={noop}
+      onRecoverDraft={history?.recover}
+      onRetry={recovery?.retry ?? noop}
+      retryModels={recovery && [{reference:"model-a",label:"Model A"},{reference:"model-b",label:"Model B"}]}
       onEdit={noop}
       onSelect={noop}
       onBranch={noop}
@@ -78,6 +99,19 @@ function timeline(
   );
   return onOpen;
 }
+
+test("carries the original question and answer only into its matching space", () => {
+  const response = { finishReason: "no_evidence", text: "资料未记录交接地点。", sources: [], warning: null };
+  const onTest = vi.fn();
+  const show = (previousProject: string) =>
+    timeline(response, undefined, undefined, false, undefined, undefined, undefined, { onTest, previousProject });
+  show("other-space");
+  expect(screen.queryByRole("button", { name: "在空间中试查这道问题" })).toBeNull();
+  cleanup();
+  show("current-space");
+  fireEvent.click(screen.getByRole("button", { name: "在空间中试查这道问题" }));
+  expect(onTest).toHaveBeenCalledWith("整理两份资料。", "current-space", response.text);
+});
 
 test("answer provenance opens the submitted evidence, and a flagged claim opens its exact source", () => {
   const first = {
@@ -273,4 +307,38 @@ test("organizing an answer carries its selected candidate and original provenanc
   fireEvent.click(screen.getByRole("button", {name:"整理到工作台"}));
   expect(organize).toHaveBeenCalledWith(expect.objectContaining({id:"turn"}),expect.objectContaining({id:"answer"}),
     expect.objectContaining({text:"Review the plan [1].", externalSources:[external]}));
+});
+
+test("recovers only a source-free earlier answer into a draft after a history clarification", () => {
+  setLanguagePreference("zh-CN");
+  const reply = (text: string, route: string, finishReason = "stop"): ChatResponse => ({
+    text, finishReason, sources: [], warning: null, trace: { route, steps: [], unread: [] },
+  });
+  const recover = vi.fn();
+  timeline(reply("请重新选择原回答", "history-clarification", "no_evidence"), undefined, undefined, false, undefined, {
+    answers: [reply("允许使用的草稿", "direct"), reply("另一次读取的材料", "direct-document")],
+    recover,
+  });
+  const picker = screen.getByRole("combobox", { name: "把原回答带入草稿" });
+  expect(picker.textContent).toContain("此前的请求 0");
+  expect(picker.textContent).not.toContain("此前的请求 1");
+  fireEvent.change(picker, { target: { value: "prior0" } });
+  expect(recover).toHaveBeenCalledWith("整理两份资料。", "允许使用的草稿");
+});
+
+test.each([false, true])("failed replies expose recovery next to the partial answer and respect archive state (%s)", archived => {
+  const retry = vi.fn();
+  timeline({text:"已收到的段落",sources:[],warning:null,finishReason:"interrupted"}, undefined, undefined, false, undefined, undefined, {retry,archived});
+  const actions = within(screen.getByRole("group", {name:"恢复本轮回答"}));
+  const regenerate = actions.getByRole("button", {name:"重新生成"}) as HTMLButtonElement;
+  const models = actions.getByRole("combobox") as HTMLSelectElement;
+  expect(regenerate.disabled).toBe(archived);
+  expect(models.disabled).toBe(archived);
+  expect(screen.getByText("已收到的段落")).toBeTruthy();
+  expect(actions.queryByRole("option",{name:"Model A"})).toBeNull();
+  if (!archived) {
+    fireEvent.click(regenerate);
+    fireEvent.change(models, {target:{value:"model-b"}});
+    expect(retry.mock.calls.map(([turn, model]) => [turn.id,model])).toEqual([["turn",undefined],["turn","model-b"]]);
+  }
 });

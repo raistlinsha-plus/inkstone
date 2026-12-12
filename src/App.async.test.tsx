@@ -3115,3 +3115,22 @@ test("an unbound reading request keeps its draft and lets the user attach the op
     question: "总结下这篇文档", sources: {projectId: "p1", documentIds: ["a.md"]},
   }));
 });
+
+test("an image follow-up in the chat composer opens its own saved reference before any model call", async () => {
+  enableTestChat();
+  const saved = { ...libraryDoc("配图.png.md"), id:"pict", projectId:"p1", title:"配图.png.md", status:"ready" };
+  overrides.set("image_generation_conversation", () => [saved]);
+  overrides.set("image_generation_settings", () => ({config:{model:"test-paint",baseUrl:"https://paint.invalid",useChatKey:false}}));
+  overrides.set("assistant_image_preview", () => ({url:"data:image/png;base64,AA", hash:"preview-digest"}));
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  const composer = await readyComposer("向 AI 提问");
+  fireEvent.change(composer, {target:{value:"沿用上张图，只换背景"}});
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  const image = await screen.findByRole("dialog",{name:"生成图片"});
+  expect((within(image).getByLabelText("修改要求") as HTMLTextAreaElement).value).toBe("只换背景");
+  await waitFor(() => expect(calls("assistant_image_preview").at(-1)?.[1]).toMatchObject({projectId:"p1",documentId:"pict"}));
+  expect(calls("assistant_ask")).toHaveLength(0);
+  expect(calls("image_generation_preview")).toHaveLength(0);
+});

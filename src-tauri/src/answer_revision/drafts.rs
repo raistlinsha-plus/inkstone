@@ -17,6 +17,8 @@ const MOVED: &str = "会话、分支或回答已变化，请重新打开改稿�
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Target {
+    #[serde(default)]
+    grounded: bool,
     general: bool,
     conversation_id: String,
     turn_id: String,
@@ -47,6 +49,8 @@ pub(crate) struct Overrides {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Draft {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    evidence: Vec<u16>,
     text: String,
     instruction: String,
     audience: String,
@@ -68,7 +72,10 @@ pub(crate) struct Stored {
 impl Draft {
     fn validate(&self) -> Result<(), String> {
         let bounded = |s: &str, n| s.chars().take(n + 1).count() <= n;
-        if !bounded(&self.text, 24000)
+        if self.evidence.len() > 128
+            || self.evidence.iter().any(|n| !(1..=128).contains(n))
+            || self.evidence.windows(2).any(|p| p[0] >= p[1])
+            || !bounded(&self.text, 24000)
             || !bounded(&self.instruction, 1500)
             || !bounded(&self.audience, 160)
             || !bounded(&self.limit, 12)
@@ -121,15 +128,19 @@ fn authorize(db: &Connection, workspace: &str, t: &Target) -> Result<(), String>
           WHERE t.conversation_id=?1 AND t.id=?3 AND a.id=?4 AND t.selected_candidate_id=a.id
             AND t.id IN path AND ?5 IN path AND a.status='complete'
             AND json_extract(a.response,'$.finishReason')='stop'
-            AND json_extract(a.response,'$.trace.route')='direct'
+            AND ((?6 AND (json_array_length(a.response,'$.sources')>0 OR EXISTS(SELECT 1 FROM json_each(a.response,'$.externalSources') x WHERE json_extract(x.value,'$.kind')='document')))
+            OR (NOT ?6 AND json_extract(a.response,'$.trace.route')='direct'
             AND json_extract(a.response,'$.memory.history') IS NULL
             AND json_array_length(a.response,'$.sources')=0
             AND IFNULL(json_array_length(a.response,'$.externalSources'),0)=0
-            AND IFNULL(json_array_length(a.response,'$.citationChecks'),0)=0)",
-        params![t.conversation_id,workspace,t.turn_id,t.candidate_id,t.branch_id], |r|r.get(0)
+            AND IFNULL(json_array_length(a.response,'$.citationChecks'),0)=0)))",
+        params![t.conversation_id,workspace,t.turn_id,t.candidate_id,t.branch_id,t.grounded], |r|r.get(0)
     ).map_err(error)?;
     if !allowed {
         return Err(MOVED.into());
+    }
+    if t.grounded {
+        return Ok(());
     }
     let selection: Option<String> = db
         .query_row(
@@ -191,12 +202,34 @@ fn save(
     draft: &Draft,
 ) -> Result<i64, String> {
     draft.validate()?;
+    if target.grounded == draft.evidence.is_empty() {
+        return Err(INVALID.into());
+    }
     let _permit = maintenance::mutation(data)?;
     let mut db = assistant::open(data)?;
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(error)?;
     authorize(&tx, workspace, target)?;
+    if target.grounded {
+        let mut check = tx.prepare(
+            "SELECT EXISTS (SELECT 1 FROM candidates a, json_each(a.response, '$.sources') s
+             WHERE a.id=?1 AND s.key+1=?2 AND json_extract(s.value,'$.documentId') IS NOT NULL
+             UNION ALL SELECT 1 FROM candidates a, json_each(a.response, '$.externalSources') s
+             WHERE a.id=?1 AND json_extract(s.value,'$.kind')='document'
+             AND json_extract(s.value,'$.citation')=?2 AND json_extract(s.value,'$.documentId') IS NOT NULL)"
+        ).map_err(error)?;
+        for citation in &draft.evidence {
+            if !check
+                .query_row(params![target.candidate_id, citation], |row| {
+                    row.get::<_, bool>(0)
+                })
+                .map_err(error)?
+            {
+                return Err(INVALID.into());
+            }
+        }
+    }
     let raw = serde_json::to_string(draft).map_err(error)?;
     let n=if expected==0{
         tx.execute("INSERT OR IGNORE INTO revision_drafts(candidate,branch,revision,draft) VALUES(?,?,1,?)",params![target.candidate_id,target.branch_id,raw])
@@ -274,6 +307,7 @@ mod tests {
         )
         .unwrap();
         let mut t = Target {
+            grounded: false,
             conversation_id: conv.id.clone(),
             turn_id: "turn".into(),
             candidate_id: "a".into(),
@@ -301,6 +335,23 @@ mod tests {
         .unwrap();
         assert!(load(data, "general", &t).is_err());
         c.execute("DELETE FROM turn_sources", []).unwrap();
+        t.grounded = true;
+        assert!(load(data, "general", &t).is_err());
+        c.execute(r#"UPDATE candidates SET response=json_set(response,'$.sources',json('[{"id":3,"documentId":"source-id","path":"guide.md","hash":"abc","text":"sample","startLine":1,"endLine":1}]')) WHERE id='b'"#, []).unwrap();
+        assert!(load(data, "general", &t).unwrap().draft.is_none());
+        assert!(save(data, "general", &t, 0, &d).is_err());
+        let mut selected: Draft =
+            serde_json::from_value(serde_json::to_value(&d).unwrap()).unwrap();
+        selected.evidence = vec![2];
+        assert!(save(data, "general", &t, 0, &selected).is_err());
+        selected.evidence = vec![1];
+        assert_eq!(save(data, "general", &t, 0, &selected).unwrap(), 1);
+        assert_eq!(
+            load(data, "general", &t).unwrap().draft.unwrap().evidence,
+            vec![1]
+        );
+        t.grounded = false;
+        assert!(load(data, "general", &t).is_err());
         assistant::validate_snapshot(&data.join("assistant.sqlite3")).unwrap();
         c.execute("UPDATE revision_drafts SET draft='{}'", [])
             .unwrap();

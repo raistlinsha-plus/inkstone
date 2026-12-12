@@ -94,14 +94,14 @@ pub(super) fn markdown(path: &str) -> bool {
         Some("md" | "markdown")
     )
 }
-fn image_urls(text: &str) -> Vec<String> {
+fn owned_attachment_urls(text: &str) -> Vec<String> {
     Parser::new(text)
         .filter_map(|event| match event {
             Event::Start(Tag::Image { dest_url, .. })
             | Event::Start(Tag::Link { dest_url, .. }) => {
                 let (path, _) = local_url(&dest_url)?;
                 let path = decoded(path).ok()?;
-                image_path(Path::new(&path)).then_some(path)
+                (image_path(Path::new(&path)) || office::original_link(Path::new(&path))).then_some(path)
             }
             _ => None,
         })
@@ -136,7 +136,7 @@ pub(super) fn managed(data: &Path, d: &Document) -> Result<Managed, String> {
     let mut seen = HashSet::new();
     let mut total = 0;
     if markdown(&d.path) {
-        for relative in image_urls(&text) {
+        for relative in owned_attachment_urls(&text) {
             if !seen.insert(relative.clone()) {
                 continue;
             }
@@ -285,10 +285,8 @@ fn incoming(data: &Path, d: &Document, b: Option<&Baseline>) -> Result<Incoming,
         return Err("原件已超出导入时的允许目录".into());
     }
     let attachments = b.is_none_or(|b| b.attachments);
-    let mut raw = files::read_text(&source)?;
-    if raw.starts_with('\u{feff}') {
-        raw.remove(0);
-    }
+    let input = Input {path:source.clone(), allowed:allowed.clone()};
+    let (raw, originals) = read_import(&input)?;
     let original_hash = files::hash(&raw);
     let source_fingerprint = import_fingerprint(
         &Input {
@@ -299,7 +297,7 @@ fn incoming(data: &Path, d: &Document, b: Option<&Baseline>) -> Result<Incoming,
         &original_hash,
         attachments,
     );
-    let mut assets = vec![];
+    let mut assets:Vec<_> = originals.into_iter().map(|o|(o.relative, o.bytes)).collect();
     let mut warnings = vec![];
     let mut usable = true;
     let mut total = 0;
@@ -311,6 +309,7 @@ fn incoming(data: &Path, d: &Document, b: Option<&Baseline>) -> Result<Incoming,
             |url, image| {
                 let (relative, suffix) = local_url(url)?;
                 let value = decoded(relative).ok()?;
+                if office::original_link(Path::new(&value)) {return None;}
                 let joined = source.parent()?.join(value);
                 let resolved = joined.canonicalize();
                 if !image && !image_path(&joined) {
@@ -366,10 +365,7 @@ fn incoming(data: &Path, d: &Document, b: Option<&Baseline>) -> Result<Incoming,
         raw
     };
     // Do not apply a snapshot whose source changed during attachment collection.
-    let mut recheck = files::read_text(&source)?;
-    if recheck.starts_with('\u{feff}') {
-        recheck.remove(0);
-    }
+    let (recheck, _) = read_import(&input)?;
     if import_fingerprint(
         &Input {
             path: source,
@@ -643,7 +639,7 @@ pub(super) fn replace_with_guard(
         let mut projected = vec![files::hash(text)];
         let mut seen = HashSet::new();
         if markdown(&d.path) {
-            for relative in image_urls(text) {
+            for relative in owned_attachment_urls(text) {
                 if !seen.insert(relative.clone()) {
                     continue;
                 }
@@ -789,18 +785,18 @@ pub fn restore_version(
         for asset in record.assets {
             files::validate_relative(&asset.path)?;
             let p = version.join(&asset.path).canonicalize().map_err(err)?;
-            if !p.starts_with(&version) || !image_path(&p) {
+            if !p.starts_with(&version) || !(image_path(&p) || office::original_link(&p)) {
                 return Err("历史附件路径无效".into());
             }
             let bytes = bounded_asset(&p, &mut total)?;
             if files::hash(&bytes) != asset.hash {
                 return Err("历史附件校验失败，当前文档未变化".into());
             }
-            let name = format!(
-                "assets/history-{}-{}",
-                asset.hash,
-                p.file_name().unwrap().to_string_lossy()
-            );
+            let name = if office::original_link(&p) {
+                format!("assets/inkstone-source-{}.{}",asset.hash,office::extension(&p).unwrap())
+            } else {
+                format!("assets/history-{}-{}", asset.hash, p.file_name().unwrap().to_string_lossy())
+            };
             names.insert(asset.path, name.clone());
             assets.push((name, bytes));
         }
@@ -893,6 +889,9 @@ fn keep_both_copy(
             let asset = stage.join(relative);
             fs::create_dir_all(asset.parent().unwrap()).map_err(err)?;
             files::write_atomic(&asset, bytes)?;
+        }
+        if let [relative] = office::linked_paths(&text).as_slice() {
+            office::remember(&stage, relative)?;
         }
         files::write_atomic(&stage.join(&name), text.as_bytes())?;
         fs::rename(&stage, &target).map_err(err)?;

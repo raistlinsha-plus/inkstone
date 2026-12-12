@@ -10,10 +10,11 @@
 | --- | --- | --- |
 | Ask an everyday question or revise an earlier draft | Open **AI chat**. For a revision, refer to the turn and option you want to change. | Open another conversation while you wait, then return to read the result. |
 | Summarize an open note and distinguish current material from history | Save the note and choose **Ask about this document**. | Open the cited text and check dates, versions and which person or project each fact describes. |
+| Turn verified facts into a guest notice | Check the correction in a space answer, draft the notice and save its artwork | Schedule the checklist item and return to its original line |
 | Prepare a meeting from weekly reports | In **Office tasks**, choose meeting materials, add the reports and specify the duration. | Reopen the job, review the quotes, then save the agenda and invitation separately. |
 | Inspect how a space retrieves sources | Open space management to inspect retrieval settings and document chunks. | Preview splits, merges and exclusions before applying them. [Guide to editing chunks](DELIVERY-v1.10.0.en.md) |
 
-On new questions, standalone chat passed 36/48 on the first attempt and the document sidebar passed 29/48. If a stream breaks, Inkstone keeps the text that arrived. You can retry manually. [v1.11.3 guide and results](DELIVERY-v1.11.3.en.md)
+In the v1.11.3 evaluation, standalone chat passed 36/48 on the first attempt and the document sidebar passed 29/48. If a stream breaks, Inkstone keeps the text that arrived. You can retry manually. [v1.11.3 guide and results](DELIVERY-v1.11.3.en.md)
 
 ## Bring a source change into an existing brief
 

@@ -290,7 +290,9 @@ async fn reading_release_comparison() {
                 }
                 let generic=["Markdown 是什么","举个例子"];
                 let extra=if std::env::var("INKSTONE_READING_RETRY").is_err() && !general && live && index=="keyword" {&generic[..]}else{&[]};
-                for (i,q) in QUESTIONS.iter().chain(extra.iter()).enumerate(){
+                let current_flow = ["总结下这篇", "文中写的本机版是哪一版", "把刚才的结论改成三句话"];
+                let questions = if std::env::var("INKSTONE_READING_FLOW").as_deref() == Ok("summary-rewrite") {&current_flow} else {&QUESTIONS};
+                for (i,q) in questions.iter().chain(extra.iter()).enumerate(){
                     let server=(!live && i==0).then(||loopback(&f.listener));
                     let trace=eval_trace::Trace::new(1,125);
                     let result=eval_trace::TRACE.scope(trace.clone(),f.ask(q,Default::default(),mode)).await;
@@ -666,6 +668,9 @@ async fn writing_with_an_open_document_and_unbound_reading_use_distinct_routes()
 fn document_picker_follows_explicit_requests_and_preserves_supplied_text_or_chat_edits() {
     assert!(question_needs_document("总结一下这篇文档", true));
     assert!(question_needs_document("总结一下", false));
+    assert!(question_needs_document("总结下这篇", false));
+    assert!(question_needs_document("请列出文中“采购人”的责任", false));
+    assert!(!question_needs_document("请总结“下午去看展览”", false));
     assert!(question_needs_document("Summarize the open document.", true));
     assert!(!question_needs_document("总结一下", true));
     assert!(!question_needs_document("请把“总结这篇文档”译成英文", false));
@@ -680,5 +685,182 @@ fn numeric_problems_can_supply_their_own_inputs_with_a_document_open() {
     }
     for question in ["依据这份账单，14 元和 31 元的条目是哪些？", "报告里的时长换算为多少分钟？"] {
         assert!(!generic(question), "{question}");
+    }
+}
+
+#[test]
+fn writing_an_acknowledgement_uses_only_the_brief_and_draft_edits_keep_their_parent() {
+    assert!(generic("帮我回一句，确认已收到这份活动邀请。"));
+    assert!(!generic("请根据这篇文档帮我回一句，确认已收到附件中的日期"));
+    assert!(plain_followup("上一稿再加一句提醒，其它照旧"));
+    assert!(!plain_followup("依据资料核对上一稿的日期"));
+}
+
+
+#[test]
+fn self_supplied_questions_and_references_retain_their_distinct_sources() {
+    for q in ["每箱 12 件，五箱取走 7 件，还剩多少？", "把编号 05、07、01 按降序排列。",
+              "用一句话解释为什么潮湿的地面会干。", "把“离开柜台”说得礼貌一点。"] {
+        assert!(generic(q), "{q}");
+    }
+    assert!(!generic("根据本周盘点报告，还剩多少件物品？"));
+    assert!(plain_followup("沿用刚才的决定，把值班人和登记人各写一行。"));
+    assert!(!plain_followup("请根据这份材料修改刚才的分工。"));
+    assert_eq!(version_tokens("已验收 r3.8，下一版 R4.0。"), ["r3.8", "R4.0"]);
+}
+
+#[tokio::test]
+async fn choosing_a_single_document_can_answer_named_items_without_sending_other_records() {
+    let body = "# 交接册\n青筒放在北柜。赤袋尚待确认归还日期。\n未被询问的暗号是冬幕。";
+    let mut f = Fixture::new(true, body, false, 16000);
+    let packet = json!({"quotes":[{"line":2,"quote":"放在北柜"},{"line":2,"quote":"确认归还日期"}],"missing":[]});
+    let server = respond_with(&f.listener, 200, packet.to_string());
+    let answer = f.ask("青筒和赤袋分别是什么情况？", Default::default(), "keyword").await.unwrap();
+    let sent = server.join().unwrap()["messages"].to_string();
+    assert!(sent.contains("青筒放在北柜") && sent.contains("赤袋尚待确认"));
+    assert!(!sent.contains("冬幕"));
+    assert!(answer.text.contains("赤袋尚待确认归还日期") && answer.text.contains("青筒放在北柜"));
+    assert_eq!(intervals(&answer), ["2-2","2-2"]);
+    let receipt = answer.trace.unwrap().reading.unwrap();
+    assert!(!receipt.full && receipt.sent_chars < receipt.total_chars);
+}
+
+#[tokio::test]
+async fn both_entries_read_all_relevant_rows_when_the_group_is_not_named() {
+    let text = "# 陶具交接\n青窑由涂晴点收，放入内柜。\n紫窑由方涟点收，存放位置待确认。";
+    for general in [true, false] {
+        let mut f = Fixture::new(general, text, false, 16000);
+        let packet = json!({"quotes":[{"line":2,"quote":"涂晴点收"},{"line":3,"quote":"存放位置待确认"}],"missing":["紫窑的存放位置"]});
+        let server = respond_with(&f.listener, 200, packet.to_string());
+        let answer = f.ask("两种陶具各由谁点收，存放位置在哪？", Default::default(), "keyword").await.unwrap();
+        let sent = server.join().unwrap()["messages"].to_string();
+        assert!(sent.contains("涂晴点收") && sent.contains("方涟点收"));
+        assert!(answer.text.contains("青窑由涂晴点收") && answer.text.contains("存放位置待确认") && answer.text.contains("紫窑的存放位置"));
+        assert_eq!(intervals(&answer), ["2-2", "3-3"]);
+    }
+}
+
+#[tokio::test]
+async fn short_notice_keeps_closing_exception_when_the_provider_is_unavailable() {
+    for general in [true, false] {
+        let text = "# 申领提醒\n需要持票。\n周五在南门登记。\n行动不便者可委托他人。";
+        let mut f = Fixture::new(general, text, false, 16000);
+        let server = respond(&f.listener, 503);
+        let answer = f.ask("概括这篇文档。", Default::default(), "keyword").await.unwrap();
+        server.join().unwrap();
+        assert_eq!(answer.finish_reason, "provider_error");
+        assert!(answer.text.contains("本机原文摘录") && answer.text.contains("可委托他人"));
+        assert!(intervals(&answer).contains(&"4-4".into()));
+    }
+}
+
+#[tokio::test]
+async fn declarations_on_the_same_line_keep_their_own_date_and_current_status() {
+    let text = "# 值班工具\n5 月 3 日验收 v1.2；当前版本 v2.4。\n> 当前版本 v98.7。\n[规划版本 v50.2](plans.md)";
+    for general in [true, false] {
+        let mut f = Fixture::new(general, text, false, 16000);
+        let answer = f.ask("文档里 5 月 3 日验收的是哪个版本，和现在分别是哪一个？", Default::default(), "keyword").await.unwrap();
+        let parts: Vec<_> = answer.text.split("\n\n").collect();
+        assert_eq!(parts.len(), 2, "{}", answer.text);
+        assert!(parts[0].contains("v2.4") && !parts[0].contains("v1.2"));
+        assert!(parts[1].contains("v1.2") && !parts[1].contains("v2.4"));
+        assert_eq!(intervals(&answer), ["2-2","2-2"]);
+        assert!(f.listener.accept().is_err());
+    }
+}
+
+
+#[test]
+fn ambient_sidebar_retains_local_evidence_for_the_seen_record_questions() {
+    let cases: Vec<Value> = serde_json::from_str(include_str!("../../evals/v1.12.2/questions.json")).unwrap();
+    let mut failures = Vec::new();
+    let mut count = 0;
+    for case in cases.iter().filter(|case|case["group"] == "evidence") {
+        let q = case["question"].as_str().unwrap();
+        let f = Fixture::new(false, case["body"].as_str().unwrap(), false, 12000);
+        let options = Options::default();
+        if plain(q, None, None, &options, ReadingMode::Auto)
+            || ambient_conversation(&f.state, &f.doc.path, q, None, &options, ReadingMode::Auto).unwrap()
+        {
+            failures.push((case["id"].as_str().unwrap(), q));
+        }
+        count += 1;
+    }
+    assert_eq!(count, 12);
+    assert!(failures.is_empty(), "missing local subjects: {failures:?}");
+}
+
+#[test]
+fn source_line_ranges_and_output_line_instructions_have_different_targets() {
+    for q in ["看第 2–4 行", "看第二至第三行", "第 9 章里写了什么", "总结第五节"] {
+        assert!(range_request(q), "{q}");
+    }
+    for q in ["第一行写忙完的事，第二行写接下来做什么", "第二件事请另起一行", "请在第二节填写草稿"] {
+        assert!(!range_request(q), "{q}");
+    }
+}
+
+#[tokio::test]
+async fn named_item_and_empty_field_are_read_from_the_selected_note() {
+    let text = "# 器具登记\n木钳由岑楠复核。\n入库日为周六，归架人尚未填写。";
+    for general in [false, true] {
+        let mut f = Fixture::new(general, text, false, 16000);
+        let packet = json!({"quotes":[{"line":2,"quote":"木钳由岑楠复核。"},{"line":3,"quote":"入库日为周六，归架人尚未填写。"}],"missing":[]});
+        let server = respond_with(&f.listener, 200, packet.to_string());
+        let answer = f.ask("木钳是谁复核，哪天入库？", Default::default(), "keyword").await.unwrap();
+        let sent = server.join().unwrap()["messages"].to_string();
+        assert!(sent.contains("木钳由岑楠复核"));
+        assert!(answer.text.contains("岑楠") && answer.text.contains("周六"));
+    }
+}
+
+
+#[tokio::test]
+async fn source_brief_uses_only_its_selected_record_and_free_history_stays_private() {
+    let prompt = "写一句给来客看的提醒，说明两种钥匙。";
+    for general in [false, true] {
+        let mut f = Fixture::new(general, "# 钥匙\n普通人可以借黄钥匙。\n红钥匙仅供管理员。", false, 16000);
+        library::create_document(f.data.path(), "inbox", "另一份通知.md", "# 钥匙\n金渠暗号只属于另一附件").unwrap();
+        let server = loopback(&f.listener);
+        let answer = f.ask(prompt, Default::default(), "keyword").await.unwrap();
+        let messages = server.join().unwrap()["messages"].to_string();
+        assert!(messages.contains("普通人可以借黄钥匙"), "{messages}");
+        assert!(!messages.contains("金渠暗号"));
+        assert!(answer.trace.as_ref().is_some_and(|trace| trace.route == "direct-document"));
+    }
+    let options = Options::default();
+    let f = Fixture::new(false, "# 柜门\n档架标签是玄禾。", false, 16000);
+    assert!(ambient_conversation(&f.state, &f.doc.path, prompt, None, &options, ReadingMode::Auto).unwrap());
+    assert!(plain("标签用纸变了吗？现在用什么？", Some("请用一句话回答"), None,
+        &options, ReadingMode::Auto) || plain_followup("标签用纸变了吗？现在用什么？"));
+    assert!(generic("不用文档，写一句关于两种钥匙的笑话。"));
+}
+
+
+#[test]
+fn an_unrelated_open_note_does_not_match_an_incidental_body_noun() {
+    let f = Fixture::new(false, "# 春季安排\n雨伞昨天送到仓库。", false, 16000);
+    assert!(generic("举出三个日常会用到沙漏的例子"));
+    assert!(!generic("根据这篇资料列出三个日常工具"));
+    assert!(ambient_conversation(&f.state, &f.doc.path, "半透明雨伞能透光吗？", None,
+        &Options::default(), ReadingMode::Auto).unwrap());
+}
+
+#[test]
+fn recall_of_a_conversation_is_not_a_fresh_web_fact() {
+    assert!(matches!(super::super::web_route("我刚刚说的颜色是什么？", crate::assistant_sources::WebAccess::LocalOnly), super::super::WebRoute::Skip));
+}
+
+#[tokio::test]
+async fn rewriting_a_local_version_declaration_only_reads_its_source_line() {
+    for general in [false, true] {
+        let mut f = Fixture::new(general, SAMPLE, false, 16000);
+        let first = f.ask("文中写的本机版是哪一版", Default::default(), "keyword").await.unwrap();
+        assert!(first.text.contains("v6.3.0"));
+        let server = loopback(&f.listener);
+        let response = f.ask("把刚才的结论改成三句话", Default::default(), "keyword").await.unwrap();
+        let wire = server.join().unwrap()["messages"].to_string();
+        assert!(wire.contains("v6.3.0") && !wire.contains("v99.0.0") && !wire.contains("尚未测多屏"));
+        assert_eq!(intervals(&response), intervals(&first));
     }
 }

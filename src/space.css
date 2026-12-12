@@ -149,6 +149,12 @@
   border-radius: 6px;
   line-height: 1.7;
 }
+.source-original-path, .source-differences pre { overflow-wrap: anywhere; }
+.source-diff-toggle { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.source-differences { max-height: 45vh; overflow: auto; }
+.source-diff-pair { border-top: 1px solid var(--line, #ced8c5); padding: 10px 0; }
+.source-diff-pair b { font-size: 12px; }
+.source-diff-pair pre { white-space: pre-wrap; font: inherit; margin: 4px 0 10px; }
 .source-comparison {
   display: grid;
   grid-template-columns: 1fr 1fr;

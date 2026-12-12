@@ -1,0 +1,322 @@
+{
+  "summary": {
+    "S1": {
+      "total": 4,
+      "passed": 4,
+      "answered": 3,
+      "answerable": 3,
+      "gotContext": 3,
+      "cited": 4,
+      "claims": 4,
+      "foreignSources": 0,
+      "failures": 0
+    },
+    "S2": {
+      "total": 4,
+      "passed": 4,
+      "answered": 3,
+      "answerable": 3,
+      "gotContext": 3,
+      "cited": 4,
+      "claims": 4,
+      "foreignSources": 0,
+      "failures": 0
+    }
+  },
+  "model": "qwen4-35b-a3b",
+  "mode": "keyword",
+  "rawStatus": "complete",
+  "requestCount": 6,
+  "records": [
+    {
+      "id": "S1-C1",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "07:42",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《出炉批次》，首盘出炉时间定在 **07:42**，即第一盘可于该时点取出。[2]\n\n同批面包的去处为槐树书房。[3]",
+      "sources": [
+        {
+          "title": "出炉批次.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 出炉批次\n\n"
+        },
+        {
+          "title": "出炉批次.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "首盘出炉时间定在07:42。\n\n"
+        },
+        {
+          "title": "出炉批次.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "本批面包送往槐树书房。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-C2",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "温苗",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《交货单》记载，本次**当班交货人是温苗**[2]。\n\n单据另注明运输使用浅灰布袋[3]，但关于交货的其他细节（如交付对象、时间）本次片段未提供。",
+      "sources": [
+        {
+          "title": "交货单.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 交货单\n\n"
+        },
+        {
+          "title": "交货单.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "当班交货人是温苗。\n\n"
+        },
+        {
+          "title": "交货单.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "运输用浅灰布袋。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-C3",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "槐树书房",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "浅灰布袋",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "## 送货地点（《出炉批次》）\n\n- 本批面包送往**槐树书房** [3]。\n\n## 包装（《交货单》）\n\n- 运输用**浅灰布袋** [6]。\n\n两项均已核到对应原文。另附《出炉批次》中的首盘出炉时间为 07:42 [2]，《交货单》中的当班交货人为温苗 [5]，如需可一并参考。",
+      "sources": [
+        {
+          "title": "出炉批次.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 出炉批次\n\n"
+        },
+        {
+          "title": "出炉批次.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "首盘出炉时间定在07:42。\n\n"
+        },
+        {
+          "title": "出炉批次.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "本批面包送往槐树书房。\n"
+        },
+        {
+          "title": "交货单.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 交货单\n\n"
+        },
+        {
+          "title": "交货单.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "当班交货人是温苗。\n\n"
+        },
+        {
+          "title": "交货单.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "运输用浅灰布袋。\n"
+        }
+      ]
+    },
+    {
+      "id": "S1-C4",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "请明确要继续核对的文档和指标；上一轮问题或回答不能替代本轮资料依据。",
+      "sources": []
+    },
+    {
+      "id": "S2-C1",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "紫丁香册",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《场务派工》的记载，完工照片要**存入紫丁香册**[3]。",
+      "sources": [
+        {
+          "title": "场务派工.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 场务派工\n\n"
+        },
+        {
+          "title": "场务派工.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "本次派工由张槐签收。\n\n"
+        },
+        {
+          "title": "场务派工.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "完工照片存入紫丁香册。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-C2",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true
+      ],
+      "facts": [
+        {
+          "value": "三层东廊",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "根据《换灯清单》：\n\n- **楼层与位置**：待换灯具位于**三层东廊**[3]。\n\n清单中另外提到检查日期确定在周三[2]，但未给出具体日期，也不属于本次所问的范围。",
+      "sources": [
+        {
+          "title": "换灯清单.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 换灯清单\n\n"
+        },
+        {
+          "title": "换灯清单.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "检查日期确定在周三。\n\n"
+        },
+        {
+          "title": "换灯清单.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "待换灯具位于三层东廊。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-C3",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [
+        true,
+        true
+      ],
+      "facts": [
+        {
+          "value": "周三",
+          "answered": true,
+          "cited": true
+        },
+        {
+          "value": "张槐",
+          "answered": true,
+          "cited": true
+        }
+      ],
+      "answer": "**《换灯清单》**\n\n- 检查日期：确定为周三 [2]（原文未给出具体日期数字，仅记录“周三”这一星期指称）\n\n**《场务派工》**\n\n- 本次派工签收人：张槐 [5]\n\n两项均已核实，无缺证子项。",
+      "sources": [
+        {
+          "title": "换灯清单.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 换灯清单\n\n"
+        },
+        {
+          "title": "换灯清单.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "检查日期确定在周三。\n\n"
+        },
+        {
+          "title": "换灯清单.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "待换灯具位于三层东廊。\n"
+        },
+        {
+          "title": "场务派工.md",
+          "startLine": 1,
+          "endLine": 2,
+          "text": "# 场务派工\n\n"
+        },
+        {
+          "title": "场务派工.md",
+          "startLine": 3,
+          "endLine": 4,
+          "text": "本次派工由张槐签收。\n\n"
+        },
+        {
+          "title": "场务派工.md",
+          "startLine": 5,
+          "endLine": 5,
+          "text": "完工照片存入紫丁香册。\n"
+        }
+      ]
+    },
+    {
+      "id": "S2-C4",
+      "passed": true,
+      "error": null,
+      "outOfScope": false,
+      "retrieved": [],
+      "facts": [],
+      "answer": "请明确要继续核对的文档和指标；上一轮问题或回答不能替代本轮资料依据。",
+      "sources": []
+    }
+  ]
+}

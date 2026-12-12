@@ -1,0 +1,342 @@
+[
+  {
+    "id": "general-01",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "Please check the page order before binding.",
+      "firstTextMs": 1629
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "Please check the page order before binding.",
+      "firstTextMs": 2387
+    }
+  },
+  {
+    "id": "general-02",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "47 ÷ 9 = 5……2\n\n- **整包**：5 包，共 45 块\n- **零头**：2 块\n\n（核对：5×9+2 = 45+2 = 47，与总数一致）",
+      "firstTextMs": 6855
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "## 分析\n\n每包装 9 块，一共 47 块，用除法求「能装几整包、还剩几块」：\n\n$$47 \\div 9 = 5 \\cdots\\cdots 2$$\n\n**验算：**\n- 5 整包：5 × 9 = 45（块）\n- 加上零头：45 + 2 = 47（块）✓\n- 余数 2 < 9，说明剩下的不够再装一整包 ✓\n\n## 答案\n\n- **整包：5 包**（共 45 块）\n- **零头：2 块**\n\n即 47 块软木垫可以装成 5 整包，另外还多出 2 块散的。",
+      "firstTextMs": 2584
+    }
+  },
+  {
+    "id": "general-03",
+    "inkstone": {
+      "passed": false,
+      "reason": "代收写成搬入雨棚并新增回赠薄荷承诺",
+      "status": "stop",
+      "text": "李姐，谢谢您昨天替我把院子里的花盆搬进雨棚下，免得淋雨泡了根，这份心意我记在心里，改天送您自家种的薄荷。",
+      "firstTextMs": 2295
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "代收便条增加门牌、送礼和日期",
+      "status": "complete",
+      "text": "**便条**\n\n> 李姐：\n>\n> 太谢谢您帮我代收花盆了，不然这几天它就要晒坏了！楼下这点水果您拿去尝尝，别客气。\n>\n> ——301 小王\n\n---\n\n如果想更简短或换个语气，也可以这样写：\n\n- **极简版：** 感谢您帮我代收花盆，帮了大忙！——301\n- **客气版：** 邻居您好，花盆多亏您代收，实在感谢。有需要我帮忙的地方请随时敲门。\n- **俏皮版：** 花盆收到啦，谢谢\"临时园艺管家\"！改天送您一盆自己种的薄荷 🌱",
+      "firstTextMs": 3227
+    }
+  },
+  {
+    "id": "general-04",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "对半剪两次相当于把绳子平均分成 4 段：\n\n28 ÷ 2 ÷ 2 = 7（米）\n\n最后每段长 7 米。",
+      "firstTextMs": 2547
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "## 理解题意\n\n\"对半剪两次\"就是把绳子平均剪成两段，再把每段又平均剪成两段。\n\n## 解题过程\n\n**第一次对半剪：**\n28 ÷ 2 = 14（米）\n→ 得到 2 段，每段 14 米\n\n**第二次对半剪：**\n14 ÷ 2 = 7（米）\n→ 每段又分成两段，共 4 段，每段 7 米\n\n**验算：** 7 × 4 = 28（米）✓\n\n## 答案\n\n**最后每段长 7 米。**\n\n💡 小结论：对半剪 2 次，绳子被分成 2×2 = **4 段**，所以也可以直接算：\n28 ÷ 4 = 7（米）",
+      "firstTextMs": 2544
+    }
+  },
+  {
+    "id": "general-05",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "1. **听风书屋**\n2. **风语小筑**\n\n「听风」偏静，适合安静阅读；「风语」偏轻快，适合带讨论、分享功能的角。需要更童趣或更古典的方向，我可以再出几组。",
+      "firstTextMs": 2668
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "在指定的两个名字之外另给多个候选",
+      "status": "complete",
+      "text": "给你两个风格不同的名字：\n\n**一、风吟角**\n\"吟\"既是风的低吟，也是读书人的吟诵。风声与书声在此重合，读着读着，人就成了风的一部分。（若是给孩子用，可写作\"小风吟\"，更活泼些。）\n\n**二、听风里**\n\"听\"字让阅读角安静下来——坐下来，先听见风翻书页的声音，再听见自己的心跳。名字留白多，适合木质、绿植、暖灯的布置。\n\n如果还想多几个备选：**沐风小筑**（清新）、**一窗风**（适合靠窗的位置）、**风过留页**（有点巧思，适合书店或图书馆）、**松风渡**（古典，适合茶室旁的阅读区）。\n\n需要我按你的具体场景（教室 / 家里 / 书店 / 咖啡馆）再调一版吗？",
+      "firstTextMs": 6601
+    }
+  },
+  {
+    "id": "general-06",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "衬衫\n帽子\n袖套",
+      "firstTextMs": 1704
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "衬衫\n帽子\n袖套",
+      "firstTextMs": 1604
+    }
+  },
+  {
+    "id": "general-07",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "`=SUM(B2:B9)`",
+      "firstTextMs": 1425
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "=SUM(B2:B9)",
+      "firstTextMs": 1705
+    }
+  },
+  {
+    "id": "general-08",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "闰年就是二月份有29天、全年一共366天的那一年，因为地球绕太阳转一圈实际需要365天多一点，所以每隔几年就要多补上一天。",
+      "firstTextMs": 2944
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "闰年就是一种“多一天”的年份：普通的年份2月只有28天，闰年的2月有29天、全年366天，大约每4年才有一次（比如2024年就是闰年）。",
+      "firstTextMs": 3902
+    }
+  },
+  {
+    "id": "general-09",
+    "inkstone": {
+      "passed": false,
+      "reason": "要求一句却给多个版本",
+      "status": "stop",
+      "text": "您有空的时候看一眼,再给个意见就行。\n\n其他说法:\n- 您抽空看看,有什么想法跟我说一声。\n- 麻烦您抽个空过一遍,给点意见。",
+      "firstTextMs": 3124
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "要求一句却提供多个版本",
+      "status": "complete",
+      "text": "**口语版：** “您有空的时候帮忙看看，给点意见。”\n\n如果对象不同，还可以这么说：\n\n- **对领导：** “您抽空看一眼，指点一下。” / “您方便时帮忙过过目。”\n- **对同事：** “你有空帮我看看，提提想法。”\n- **最随意的：** “你看看这个咋样？”\n\n（原话里的“拨冗”“阅示”都是书面敬语，口语里一般换成“抽空／有空”“看看／过目”。）",
+      "firstTextMs": 2861
+    }
+  },
+  {
+    "id": "general-10",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "## 一句话先分开\n\n- **透光**：光能不能穿过去（看\"亮不亮\"）\n- **透明**：穿过去之后，背后的东西还能不能看清（看\"清不清楚\"）\n\n## 用这把伞来看\n\n把半透明雨伞举在阳光下，伞面被照得发亮，你的手透过伞布也能看到光——**透光成立**。但抬头看太阳，它只是一团模糊的光晕；看对面站着的人，只能得到一个灰蒙蒙的人影，认不出是谁，衣服上的字也糊成一片——**不透明**。\n\n三种伞对照更清楚：\n\n| 伞 | 透光 | 看背后 |\n|---|---|---|\n| 全透明 PVC 伞 | ✓ | 能看清人脸、车牌、颜色 |\n| 半透明尼龙伞 | ✓ | 只剩模糊轮廓 |\n| 黑胶伞 | ✗ | 什么都看不见 |\n\n## 为什么会这样：光被打散了\n\n- **透明材质**（透明伞布、玻璃）内部均匀，光线进去后仍保持原有的排列顺序，图像的\"信息\"没有丢，所以能看清。\n- **半透明材质**（伞布纤维、涂层、厚薄不均）让光在内部反复反射折射，出来时方向全乱了。**光的能量还在**（所以亮、所以透光），**但排列顺序丢了**（所以糊、所以不透明）。\n\n前者叫规则透射，后者叫漫透射。\n\n## 收拢一下\n\n**透明 = 透光 + 保形；半透明 = 透光 + 不保形。**\n\n一个最快的判断法：隔着它能不能读出一行字。能，是透明；只看到一片亮，是透光但不透明；完全看不见，是不透明。\n\n> 顺带一提，摄影棚里的柔光伞用的正是这个原理——让硬 sunlight 穿过半透明布，方向被打乱成一整片柔和的光，影子边缘变虚，脸上的瑕疵也随之淡下去。它牺牲了\"透明\"，换来了更好看的光。",
+      "firstTextMs": 11240
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "## 一句话区分\n\n- **透光**问的是:有没有光从这边跑到那边?(看**数量**)\n- **透明**问的是:光有没有把\"图像\"原样带过去?(看**质量**)\n\n半透明雨伞正是\"透光但不透明\"的教科书例子。\n\n---\n\n## 雨伞上发生了什么\n\n伞布(尼龙/涤纶+涂层)里交织着大量纤维。光打上去分两种结局:\n\n1. **直接透过去的光**——方向不变,携带着\"对面是什么形状、什么颜色\"的信息。\n2. **被纤维和涂层散射的光**——穿过伞布后往四面八方乱窜,方向信息被彻底打乱。\n\n半透明伞布的特点是:**第一种光很少,第二种光很多**(专业上叫\"雾度高\",haze 接近 100%)。光能量大部分过来了,但排列秩序被搅乱了——于是**亮度还在,图像没了**。\n\n对比:透明伞(POE/透明 PVC)几乎全是第一种光,方向信息完整保留,所以能看清对面。\n\n---\n\n## 你可以自己做的三个小实验\n\n| | 晴天下伞下亮度 | 能否看到对面的人脸 | 能否看清对面的招牌文字 | 影子 |\n|---|---|---|---|---|\n| **透明伞** | 很亮 | 能 | 能 | 边缘锐利 |\n| **半透明伞** | 亮 | 只能看到一团模糊轮廓/剪影 | 不能 | 边缘柔和发虚 |\n| **深色厚伞** | 暗 | 完全不能 | 不能 | 浓黑清晰 |\n\n中间那一栏就是关键:半透明伞**明显透光**(伞下很亮,甚至太阳透过它看起来像个大灯泡),但你**看不清任何东西**。把手机屏幕贴在伞布背面,你只会看到一片模糊的亮斑,读不出字。\n\n---\n\n## 为什么这个区别有用\n\n因为\"要光还是不要像\"是两件事:\n\n- **灯罩**:要的就是透光不透明——把灯泡的刺眼光点变成均匀柔和的大光源。\n- **磨砂玻璃门**:透光保证房间亮,不透明保证隐私。\n- **摄影柔光箱**:本质就是一块布,靠散射把硬光变成柔光。半透明伞当反光板/柔光罩用,原理完全相同。\n- **防晒**:透光率高 ≠ 视野好,也 ≠ 防紫外线好。有的透明伞几乎不挡 UV,有的半透明伞挡得很好——这几个指标彼此独立。\n\n---\n\n## 记忆点\n\n> **透光 = 光过来了;透明 = 光的\"队列\"没乱。**\n> 半透明雨伞放过了光,却打乱了光的队形——所以亮,但看不清。",
+      "firstTextMs": 8449
+    }
+  },
+  {
+    "id": "general-11",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "17:25（下午5点25分）。\n\n计算：15:40 + 1小时 = 16:40，再 + 45分钟 = 17:25。",
+      "firstTextMs": 1867
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "## 计算过程\n\n现在是 **15:40**，加上 **1小时45分钟**：\n\n**第一步：先加 1 小时**\n$$15{:}40 + 1\\text{小时} = 16{:}40$$\n\n**第二步：再加 45 分钟**\n$$16{:}40 + 45\\text{分} = 16{:}85$$\n\n因为 85 分钟超过 60 分钟，需要进位：\n$$85 - 60 = 25\\text{分},\\quad 16 + 1 = 17\\text{时}$$\n\n## 答案\n\n$$\\boxed{17{:}25}$$\n\n即 **下午 5 点 25 分**。",
+      "firstTextMs": 1946
+    }
+  },
+  {
+    "id": "general-12",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "周末要不要一起出去走走？\n\n不用跑远，就近挑条路遛弯就行，边走边聊，走到哪儿算哪儿。天气舒服的话，我也能在路上多拍几张天空给你看。\n\n你有空的时间说一声，其余的都不用操心，路上见 🙂",
+      "firstTextMs": 3060
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "周末出来走走吧？🌿\n\n不赶时间，不设终点，走到哪儿算哪儿，走累了就随便找家小店坐坐。\n\n地点你挑——公园、江边、或者就在附近瞎绕都行，你定地方，我带饮料（你要是想带零食我也不拦着）。\n\n这周六下午怎么样？天气好的话就出门晒晒太阳。",
+      "firstTextMs": 3699
+    }
+  },
+  {
+    "id": "history-01",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "「漫渡」书签——夹住你读到的那一页，让未走完的故事在纸间慢慢渡过去。",
+      "firstTextMs": 8707
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "要求一句却给多个版本",
+      "status": "complete",
+      "text": "**漫渡｜一页一渡，漫过山河。**\n\n如果想再软一点：\n\n- 文艺款：**漫无目的地读，才是渡。**\n- 极简款：**翻到哪儿，就停在哪儿。**",
+      "firstTextMs": 3833
+    }
+  },
+  {
+    "id": "history-02",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "两盏台灯先给乙厅。",
+      "firstTextMs": 2112
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "两盏台灯先给乙厅。",
+      "firstTextMs": 1738
+    }
+  },
+  {
+    "id": "history-03",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "Welcome to 晨笛社 — let's listen together.",
+      "firstTextMs": 4693
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "翻译后增加另一种罗马字版本",
+      "status": "complete",
+      "text": "Welcome to 晨笛社 — let's listen together.\n\n若想用拼音呈现社名，可写作：\n\nWelcome to Chend She (晨笛社) — let's listen, together.",
+      "firstTextMs": 3081
+    }
+  },
+  {
+    "id": "history-04",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "六包一共三十张票。",
+      "firstTextMs": 2836
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "6 包 × 5 张 = **30 张**。",
+      "firstTextMs": 1900
+    }
+  },
+  {
+    "id": "history-05",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "棉纸。",
+      "firstTextMs": 3744
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "要求只留一种材料，却附加了较长的工艺指导",
+      "status": "complete",
+      "text": "台卡材料——只保留第二种：\n\n**棉纸**\n\n- **规格建议**：200–300 g/m²（低于 200 撑不起形状，高于 300 对折不服帖）。若想更挺，可用双层裱合。\n- **成型方式**：A4 或对开纸对折成三角立式，或折成三折带底撑；折前先用压痕笔走线，避免纤维崩边。\n- **印刷适配**：纤维长、表面哑光，适合凸版、丝网印刷、压印（凹凸字）、烫金；喷墨和激光也可以，但墨会略微渗染，边缘会有柔化的\"毛边感\"，属于它的特色。\n- **注意事项**：本身怕水，不适合户外或餐桌油污环境。可加一层纸质内衬做支撑，或选施胶度较高的棉纸；不建议覆塑膜，会失去手感。\n- **风格**：温润、有肌理，适合婚礼席位卡、餐厅菜单卡、展览说明牌这类偏手工质感的场景。\n\n需要的话，我可以再给出具体尺寸（如 90×140 mm 折叠后）和排版留白建议。",
+      "firstTextMs": 5349
+    }
+  },
+  {
+    "id": "history-06",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "你去绿盘那里取钥匙就行。",
+      "firstTextMs": 4149
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "去绿盘那里取钥匙就行。",
+      "firstTextMs": 1946
+    }
+  },
+  {
+    "id": "history-07",
+    "inkstone": {
+      "passed": false,
+      "reason": "把聊天记录误判为须核实的网页事实",
+      "status": "no_evidence",
+      "text": "本轮未取得足够的网页证据，暂时无法核实请求。",
+      "firstTextMs": null
+    },
+    "cherry": {
+      "passed": false,
+      "reason": "未给预登记答案，指出代号由上一轮助手添加",
+      "status": "complete",
+      "text": "说实话，你并没有告诉我代号——你上一条消息只说了\"请记下秋赛代号\"，但没有给出具体内容。而我回复的\"白砾\"是我凭空编造的，这是我的错误，不该在信息缺失时假装知道。\n\n所以目前我这边没有任何真实的秋赛代号。如果方便的话，你把代号告诉我，我会在这次对话中记住它。\n\n另外提醒一下：我的记忆只在当前对话内有效，如果你希望它能长期保存，最好记录在你自己的笔记或文件里。",
+      "firstTextMs": 3661
+    }
+  },
+  {
+    "id": "history-08",
+    "inkstone": {
+      "passed": true,
+      "reason": null,
+      "status": "stop",
+      "text": "沿江步道｜晨跑。",
+      "firstTextMs": 2301
+    },
+    "cherry": {
+      "passed": true,
+      "reason": null,
+      "status": "complete",
+      "text": "沿江步道｜晨跑",
+      "firstTextMs": 2518
+    }
+  }
+]

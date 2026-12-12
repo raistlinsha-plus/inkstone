@@ -1,0 +1,80 @@
+{
+  "model": "gpt-image-1.5",
+  "sample": "Synthetic geometry. One generated PNG, followed by an edit of the PNG and a separate edit of the same image through the note entry point.",
+  "operations": [
+    {
+      "mode": "create",
+      "attempts": 1,
+      "ms": 37205,
+      "ok": true
+    },
+    {
+      "mode": "edit",
+      "attempts": 1,
+      "ms": 8,
+      "ok": false
+    },
+    {
+      "mode": "edit-note-once",
+      "attempts": 1,
+      "ms": 25867,
+      "ok": true,
+      "onlySelectedOccurrenceChanged": true,
+      "otherNoteAndOriginalPreserved": true,
+      "undoAfterReopen": true,
+      "variantRetainedAfterUndo": true
+    }
+  ],
+  "visual": {
+    "input": [
+      1024,
+      1024
+    ],
+    "output": [
+      1024,
+      1024
+    ],
+    "normalizedGrid": [
+      256,
+      256
+    ],
+    "originalCircle": [
+      161,
+      43,
+      209,
+      89
+    ],
+    "violetCircle": [
+      161,
+      41,
+      205,
+      83
+    ],
+    "originalBar": [
+      51,
+      149,
+      55,
+      199
+    ],
+    "variantBar": [
+      52,
+      142,
+      56,
+      197
+    ],
+    "circleIntersectionOverUnion": 0.7752,
+    "barIntersectionOverUnion": 0.6125,
+    "circleRelativeAreaChange": 0.1404,
+    "remainingTealFraction": 0.0,
+    "backgroundMaxChannelMedianDelta": 10,
+    "checks": {
+      "square": true,
+      "circle_overlap": true,
+      "circle_area": true,
+      "original_color_removed": true,
+      "bar_retained": true,
+      "background_preserved": true
+    },
+    "passed": true
+  }
+}

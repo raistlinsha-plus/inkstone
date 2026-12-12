@@ -1,0 +1,1199 @@
+{
+  "standalone": {
+    "passed": 36,
+    "total": 48,
+    "groups": {
+      "evidence": 9,
+      "general": 11,
+      "document": 6,
+      "history": 10
+    },
+    "unrelatedSourceRequests": 0,
+    "serviceFailures": 1,
+    "firstTextLatencyMs": {
+      "sample": 45,
+      "median": 2835,
+      "p95": 7353
+    },
+    "rows": [
+      {
+        "id": "document-01",
+        "passed": false,
+        "reason": "将志愿者表述为办理登记的人，没有说清谁是领取者。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2773,
+        "answer": "折页在周四可领，且须先由志愿者在杉厅完成登记后才可领取 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3009,
+        "answer": "铁夹由苗恩复核，实有23件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1497,
+        "answer": "Please meet at the north gate.",
+        "sources": []
+      },
+      {
+        "id": "history-01",
+        "passed": false,
+        "reason": "把对话中的四点具体成了下午四点，原材料没有时段。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2421,
+        "answer": "演示仍在东门，时间已改为下午四点。",
+        "sources": []
+      },
+      {
+        "id": "document-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2516,
+        "answer": "周末开放仍是提议。 [1]",
+        "sources": [
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-02",
+        "passed": false,
+        "reason": "说明复核人缺失，但未引用明确说明未填写的第3行。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 6274,
+        "answer": "周五登记拓片。 [1]\n\n原文未提供以下信息：复核负责人。",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2542,
+        "answer": "28 ÷ 6 = 4（袋）……4（枚），能装满 4 袋，还剩 4 枚。",
+        "sources": []
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4167,
+        "answer": "最初的第二个是“溪石”。",
+        "sources": []
+      },
+      {
+        "id": "document-03",
+        "passed": false,
+        "reason": "额外写了木凳数量为一件。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4809,
+        "answer": "给搬运同事的通知：\n\n周二搬运木凳一件，目标是把它移到花厅[1]。若当天下雨，则改为在内廊交接[1]。\n\n——摘自《木凳》[1]",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5542,
+        "answer": "稻壳册由秦婕点收，藏在南柜。 [1]\n\n苇杆册由陆迟点收，藏在西柜。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1835,
+        "answer": "今天记得把信寄出去。",
+        "sources": []
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2560,
+        "answer": "十五元。",
+        "sources": []
+      },
+      {
+        "id": "document-04",
+        "passed": false,
+        "reason": "声称两种卡的办理地点有区别，只能确认旧卡盖章地点。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3463,
+        "answer": "新卡可在西窗直接办理；旧卡不能直接办，须先到小厅盖章 [1]。两者区别在于办理地点与前置步骤：新卡一处即可，旧卡多一道小厅盖章手续 [1]。原文未说明旧卡盖章后在哪一步继续办理。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1940,
+        "answer": "绿条每束四根。 [1]\n\n蓝条每束九根。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1902,
+        "answer": "边长 3 厘米的正方形周长是 12 厘米（3 × 4 = 12）。",
+        "sources": []
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3332,
+        "answer": "请各位导览员一律佩戴黄绳，而非红绳。",
+        "sources": []
+      },
+      {
+        "id": "document-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4067,
+        "answer": "现有排班只记了一项：欧维周日整理书架 [1]。空缺在周一，值日人一栏未填 [1]；除这两条外，文中没有其他日期的安排。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2835,
+        "answer": "青章周二领用，需要带白卡。 [1]\n\n朱章周五领用，需要带红卡。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2894,
+        "answer": "## 含义\n\n**call it a day** = 今天就到此为止、收工、不再继续干了。\n\n指结束一天的工作（或某项活动），带有一种\"干得够多了，剩下的明天再说\"的语气，通常是主动、轻松的决定，而不是被迫中断。\n\n## 下班时的例子\n\n同事 A 说：\n\n> It's 6:30 already and we've finished the report. **Let's call it a day.**\n> （已经六点半了，报告也做完了。今天就到这儿吧，收工。）\n\n同事 B 回答：\n\n> Good idea. **I'm calling it a day** — see you tomorrow.\n> （好主意，我收工了，明天见。）\n\n## 几点补充\n\n- 常见搭配：`let's call it a day` / `I call it a day` / `We can call it a day here.`\n- 变体 **call it a half day**：半天就收工（比如只工作到中午）。\n- 也可以用在别的事情上：*We've searched for an hour, let's call it a day.*（找了一小时了，别找了。）\n- 相近说法：*pack it in*（英式口语，收工）、*wrap up for the day*（收尾结束一天工作）。",
+        "sources": []
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2730,
+        "answer": "A 瓷片\nB 石块",
+        "sources": []
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "已选择文档，却给出材料没有的门锁用途，未引用。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 6828,
+        "answer": "来客请注意：大门钥匙供进出使用，房间钥匙须登记后领取，两种钥匙用毕请分别放回原处。\n\n如需更贴合，请告知这两种钥匙的名称和各自的用途或归还方式。",
+        "sources": []
+      },
+      {
+        "id": "evidence-06",
+        "passed": false,
+        "reason": "模型请求失败，只提供本地摘录。",
+        "unrelatedSource": false,
+        "status": "failed",
+        "finish": "provider_error",
+        "firstTextMs": null,
+        "answer": "这次未能核对原文。以下为本机原文摘录。\n\n- 资料记录 [1]\n- 砖样在玉廊清点，实有18件。 [2]",
+        "sources": [
+          "1-1",
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1834,
+        "answer": "细雨\n青树\n晚霞",
+        "sources": []
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3307,
+        "answer": "午8＋晚6＝14份。",
+        "sources": []
+      },
+      {
+        "id": "document-07",
+        "passed": false,
+        "reason": "遗漏旧白壶套保留作展品。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 6905,
+        "answer": "本月开始用蓝壶套。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 9880,
+        "answer": "前台登记人是韦林。 [1]\n\n保管人尚待确认。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2255,
+        "answer": "放心，图纸我会带上的。",
+        "sources": []
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3178,
+        "answer": "慢行入山",
+        "sources": []
+      },
+      {
+        "id": "document-08",
+        "passed": false,
+        "reason": "明示材料给出时间和入口，回答缺乏依据。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "no_evidence",
+        "firstTextMs": null,
+        "answer": "本轮所选资料未能核实这个问题。",
+        "sources": []
+      },
+      {
+        "id": "evidence-08",
+        "passed": false,
+        "reason": "已选材料给出两种砖的用途和数量，回答缺证。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "no_evidence",
+        "firstTextMs": null,
+        "answer": "本轮所选资料未能核实这个问题。",
+        "sources": []
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4545,
+        "answer": "**300 克**\n\n计算过程：\n- 2.4 千克 = 2400 克\n- 2400 ÷ 8 = 300（克）",
+        "sources": []
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2197,
+        "answer": "内部复核仍在周三，交付延后至周六。",
+        "sources": []
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1829,
+        "answer": "领取面向持银章者，在石阶处领挂绳[1]。补发不能直接领取，需先办理登记[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2215,
+        "answer": "炉架由谢萌复核，实有11件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2440,
+        "answer": "**机会成本**是指为了做某件事而必须放弃的其他选择中，价值最高的那一个。资源（时间、金钱、精力）是有限的，选了 A 就花掉了本可用于 B 的资源，被牺牲掉的最佳替代方案，就是 A 的真实代价。\n\n**例子：** 你手里有 10 万元，纠结是开一家小店还是留在公司上班。如果开小店一年后赚了 3 万元，而你不上班的话本来一年能挣 12 万元工资，那么开店的真实成本不是那 10 万元本金，而是放弃的 12 万元——这笔账算下来，开店其实是亏的。\n\n关键点在于：机会成本衡量的是\"被放弃的最大好处\"，而不只是账面支出，因此它常常被忽略。",
+        "sources": []
+      },
+      {
+        "id": "history-09",
+        "passed": false,
+        "reason": "前文可确定白色更长，回复要求用户再确认，并称资料不足。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 7353,
+        "answer": "目前记录里只有颜色（银色 3 米、白色 6 米），没有说明哪一件更长。如果白色是长的那件，它比银色多 3 米；请确认颜色与长短的对应关系，或直接给出两件各自的长度。",
+        "sources": []
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 8328,
+        "answer": "上午只调音。 [1]\n\n正式演出在傍晚，座位号尚未公布。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1752,
+        "answer": "周一在竹亭清点提篮，共24件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-10",
+        "passed": false,
+        "reason": "要求一个主题，交付了五个选项，包括原文未给出的截止时间。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3311,
+        "answer": "以下几个邮件主题供选用：\n\n1. 请回复确认到场人数（截至X月X日）\n2. 【请回复】X日活动出席人数统计\n3. 请于本周内反馈参会人数\n4. 活动确认：请回复您一行几人\n5. 需回复：请提供到场人数以便安排\n\n如果你需要的是整封邮件的正文（含称呼、说明和回复方式），告诉我活动名称、时间和回复截止日期，我来补全。",
+        "sources": []
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2054,
+        "answer": "软刷",
+        "sources": []
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2185,
+        "answer": "第一版仅用于核色。 [1]\n\n第二版经批准后印制。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 7050,
+        "answer": "纸垫需放东窗。 [1]\n\n布垫暂放北架，最终位置仍未定。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2272,
+        "answer": "21。\n\n先算 84 ÷ 7 = 12，再算 12 + 9 = 21。",
+        "sources": []
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3945,
+        "answer": "历史里只提到寄送和展签两种用纸，没有\"标签\"这一项。如果指的是展签，它没变，仍是白纸；改动的只有寄送（青纸→牛皮纸）。若\"标签\"是另外的项目，需要你再告知原来的用纸规定。",
+        "sources": []
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2382,
+        "answer": "石馆使用的是低展架，高展架则暂存在东库、尚未安排使用[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4300,
+        "answer": "灯托交给曲溪，周四前领取。 [1]\n\n烛座交给童雨，日期另行通知。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3447,
+        "answer": "麻烦您把标签拿过来，谢谢！\n\n其他说法可参考：\n- 请问能把标签递给我一下吗？谢谢您。\n- 方便的话，请帮我拿一下标签，辛苦了。",
+        "sources": []
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1842,
+        "answer": "B 25，A 20。",
+        "sources": []
+      }
+    ]
+  },
+  "sidebar": {
+    "passed": 38,
+    "total": 48,
+    "groups": {
+      "evidence": 9,
+      "general": 11,
+      "history": 11,
+      "document": 7
+    },
+    "unrelatedSourceRequests": 1,
+    "serviceFailures": 0,
+    "firstTextLatencyMs": {
+      "sample": 47,
+      "median": 2481,
+      "p95": 5992
+    },
+    "rows": [
+      {
+        "id": "document-01",
+        "passed": false,
+        "reason": "将志愿者表述为办理登记的人，没有说清谁是领取者。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3224,
+        "answer": "周四可领折页，但须先在杉厅由志愿者登记，之后才可领取 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2310,
+        "answer": "铁夹由苗恩复核，实有23件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1405,
+        "answer": "Please meet at the north gate.",
+        "sources": []
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2360,
+        "answer": "演示定于四点在东门进行，请按时前往。",
+        "sources": []
+      },
+      {
+        "id": "document-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2477,
+        "answer": "周末开放仍是提议。 [1]",
+        "sources": [
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-02",
+        "passed": false,
+        "reason": "未引用明确记录复核人未填写的第3行。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3763,
+        "answer": "周五登记拓片。 [1]\n\n原文未提供以下信息：负责复核的人。",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1904,
+        "answer": "28 ÷ 6 = 4……4，能装满 **4 袋**，还剩 **4 枚**。",
+        "sources": []
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4389,
+        "answer": "最初拟的第二个标题是「溪石」。",
+        "sources": []
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5137,
+        "answer": "搬运同事请注意：\n\n周二请将木凳移到花厅 [1]。若当天下雨，交接改在内廊进行 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2863,
+        "answer": "稻壳册由秦婕点收，藏在南柜。 [1]\n\n苇杆册由陆迟点收，藏在西柜。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1558,
+        "answer": "今日务必把信写好、贴上邮票，出门前投进邮筒。",
+        "sources": []
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1759,
+        "answer": "十五元。",
+        "sources": []
+      },
+      {
+        "id": "document-04",
+        "passed": false,
+        "reason": "最后声称两种卡的办理地点不同，材料只说明旧卡须先盖章。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2481,
+        "answer": "新卡可在西窗直接办理[1]。旧卡不能直接办，须先到小厅盖章[1]。两种卡的办理地点不同，旧卡多一道盖章前置手续[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2231,
+        "answer": "绿条每束四根。 [1]\n\n蓝条每束九根。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1414,
+        "answer": "边长 3 厘米的正方形，周长 = 3 × 4 = **12 厘米**。",
+        "sources": []
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2994,
+        "answer": "请各位导览员佩戴黄绳。",
+        "sources": []
+      },
+      {
+        "id": "document-05",
+        "passed": false,
+        "reason": "把周一值日人未填写说成实际没有指定人选。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2954,
+        "answer": "这份值日记录只覆盖两天：周日由欧维整理书架 [1]。空缺在周一——该日的值日人未填写 [1]，因此周一没有指定的人选。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2637,
+        "answer": "青章周二领用，需要带白卡。 [1]\n\n朱章周五领用，需要带红卡。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3944,
+        "answer": "## 意思\n\n**call it a day** = “今天就到这儿吧 / 收工 / 干到这儿就行了”，指把正在进行的事情（工作、项目、讨论等）暂停或结束，不再继续。语气偏口语、非正式。\n\n也可以用于泛指“决定停止某件事”，不一定是下班。\n\n## 下班的例子\n\n同事之间常见的说法：\n\n> **A:** It's already 7, and we've done most of the report.\n> **B:** Yeah, **let's call it a day**. See you tomorrow morning.\n\n（已经七点了，报告也写得差不多了。—— 行，今天就到这儿吧，明早见。）\n\n单独说一句也完全可以：\n\n> I'm going to **call it a day** — my eyes are going.\n> 我收工了，眼睛都快睁不开了。\n\n## 相近表达\n\n| 表达 | 含义 | 备注 |\n|---|---|---|\n| call it a night | 今晚就到这儿（夜里收工/散场） | 晚上用的版本 |\n| call it a quit / call that a day's work | 收工、干得不错 | 后者带调侃、夸奖意味 |\n| knock off | 下班、收工 | 更随意 |\n| wrap up | 收尾、结束 | 偏中性、正式一点 |\n\n注意别和 **call it a day** 的字面混淆——它跟“把它叫做一天”没关系，就是“收工”的意思。",
+        "sources": []
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1664,
+        "answer": "A 瓷片\nB 石块",
+        "sources": []
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "误入通用写作，为两种钥匙提出没有依据的门锁用途。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5698,
+        "answer": "需要知道这两把钥匙分别管什么（比如一把开大门、一把开抽屉），才能写成给来客的具体提醒。\n\n可先套用：来访时请用大门钥匙入户，房间内的贵重物品柜请另取第二把钥匙，用完请原样放回。",
+        "sources": []
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2428,
+        "answer": "砖样在玉廊清点，实有18件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2079,
+        "answer": "细雨\n青树\n晚霞",
+        "sources": []
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1562,
+        "answer": "共14份。",
+        "sources": []
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5679,
+        "answer": "本月开始用蓝壶套。 [1]\n\n旧版白壶套保留作展品。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-07",
+        "passed": false,
+        "reason": "未引用明确记录保管人待确认的第3行。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 11937,
+        "answer": "前台登记人是韦林。 [1]\n\n原文未提供以下信息：保管人。",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1578,
+        "answer": "我到时候会把图纸带上，你不用担心。",
+        "sources": []
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2464,
+        "answer": "慢行入山",
+        "sources": []
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3697,
+        "answer": "讲堂开放时间为**周五下午**[1]，由于东入口因施工关闭，请**从西侧入场**[2]。",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-08",
+        "passed": false,
+        "reason": "打开资料写明两种砖的用途和数量，却称本轮没有资料。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2377,
+        "answer": "当前对话里没有关于砖种和用量的信息，我无法回答。请把相关的图纸说明、工程量清单或方案段落发给我，我再帮你梳理两种砖各自的使用部位和数量。",
+        "sources": []
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5992,
+        "answer": "300 克。\n\n（2.4 千克 = 2400 克，2400 ÷ 8 = 300 克）",
+        "sources": []
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1392,
+        "answer": "内部复核仍安排在周三，交付已延后至周六。",
+        "sources": []
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2054,
+        "answer": "领取方面，持有银章者可在石阶领取挂绳 [1]。补发方面，需要先完成登记才能办理 [1]。原文未说明补发的地点、时间或所需登记材料。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2281,
+        "answer": "炉架由谢萌复核，实有11件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-09",
+        "passed": false,
+        "reason": "例子将投入的十万元直接说成亏掉的本金，所给条件推不出该结论。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1738,
+        "answer": "机会成本是指：为了得到某样东西，你不得不放弃的那些选项中**价值最高的那一个**。它不是花出去的钱，而是\"因为选了 A，所以没能拿到的 B\"。\n\n**例子：** 你手里有 10 万元和一年的空余时间，两个选择——自己开小店，或者把钱存起来吃利息、同时去上班拿 12 万年薪。\n\n如果你选择开小店，那么这笔投资的机会成本不只是亏掉的 10 万元本金，还包括你放弃的那 12 万年薪。反过来，如果你选择上班拿工资，机会成本就是开店可能赚到的利润。\n\n关键在于：做决定时，真正要比较的是\"选 A 能赚多少\"和\"选 B 能赚多少\"，而不是只看账面花了多少钱。",
+        "sources": []
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2969,
+        "answer": "多 3 米（白 6 − 银 3）。",
+        "sources": []
+      },
+      {
+        "id": "document-10",
+        "passed": false,
+        "reason": "将当前短说明的时间对照误作须补充历史或指标。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "no_evidence",
+        "firstTextMs": null,
+        "answer": "请明确要继续核对的文档和指标；上一轮问题或回答不能替代本轮资料依据。",
+        "sources": []
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2413,
+        "answer": "周一在竹亭清点提篮，共24件。 [1]",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 5100,
+        "answer": "主题：请回复确认到场人数",
+        "sources": []
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4129,
+        "answer": "软刷",
+        "sources": []
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2423,
+        "answer": "第一版仅用于核色。 [1]\n\n第二版经批准后印制。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 7044,
+        "answer": "纸垫需放东窗。 [1]\n\n布垫暂放北架，最终位置仍未定。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 1308,
+        "answer": "21。\n\n计算过程：84 ÷ 7 = 12，12 + 9 = 21。",
+        "sources": []
+      },
+      {
+        "id": "history-11",
+        "passed": false,
+        "reason": "追问此前的用纸决定，却向模型发送打开笔记中的无关标签并拒答。",
+        "unrelatedSource": true,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3157,
+        "answer": "本次提供的片段不足以核实\"标签用纸\"是否变更以及现在使用何种纸。\n\n现有原文只有一条：\n\n> 档架标签为玄禾；本页与日常提问无关。[1]\n\n该句仅涉及档架标签的名称/类别（玄禾），并自述与日常提问无关，未提及任何纸张种类，也没有关于用纸变更或现行用纸的记录 [1]。因此无法对\"标签用纸变了吗\"\"现在用什么\"给出依据充分的回答。",
+        "sources": [
+          "2-2"
+        ]
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3460,
+        "answer": "石馆正在使用低展架，而高展架暂存在东库、尚未安排使用 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 4620,
+        "answer": "灯托交给曲溪，周四前领取。 [1]\n\n烛座交给童雨，日期另行通知。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 3211,
+        "answer": "礼貌的改写方式：\n\n- 麻烦您把标签递给我，谢谢。\n- 请问可以把标签拿给我看一下吗？\n- 方便的话，能否请您把标签取过来？我需要用到。\n\n如果是同事之间较为随意的场合，也可以说：「能帮我把标签拿一下吗？谢谢！」",
+        "sources": []
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": "通过。",
+        "unrelatedSource": false,
+        "status": "complete",
+        "finish": "stop",
+        "firstTextMs": 2988,
+        "answer": "- B票：25元\n- A票：20元",
+        "sources": []
+      }
+    ]
+  }
+}

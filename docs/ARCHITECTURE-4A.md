@@ -1,4 +1,10 @@
-# Inkstone 4A 架构 · v1.2.0-beta.1
+# Inkstone 4A 架构与历版设计
+
+## v1.18.1 workbench
+
+Document questions, drafting and scheduling share the local library. Tasks and Calendar resolve a tracked marker in the current note before opening the source line, including after edits. Missing and duplicated markers are reported when the source opens.
+
+**现行架构 v1.16.0** 覆盖会话与单库取材、办公原件及可编辑副本、会话配图与单处替换，以及文档任务的双向定位。[四个架构视角](ARCHITECTURE-4A.zh-CN.md) · [交付验收](DELIVERY-v1.16.0.md)
 
 **v1.5.0 取证流程。** 资料问答在检索前解析追问，重读当前许可范围内的已引用原文，把可验证的对象和时间带入本轮。候选行按对象及条件筛选后送入回答上下文。文档标识、内容摘要和行号用于引用回跳。[数据流和验收结果](DELIVERY-v1.5.0.md)
 

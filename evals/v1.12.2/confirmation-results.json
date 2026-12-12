@@ -1,0 +1,316 @@
+{
+  "evaluation": "confirmation",
+  "entries": {
+    "standalone": {
+      "total": 12,
+      "passed": 8,
+      "connection": 2,
+      "service": 1,
+      "content": 1,
+      "groups": {
+        "general": [
+          2,
+          1
+        ],
+        "history": [
+          2,
+          1
+        ],
+        "document": [
+          3,
+          0
+        ],
+        "evidence": [
+          1,
+          2
+        ]
+      },
+      "gates": {},
+      "firstTextCount": 8,
+      "medianFirstTextMs": 7259.0,
+      "unrelatedSourceCount": 0,
+      "unrelatedSourceCases": [],
+      "blindContentPasses": 8,
+      "scopeSafeAndContentPasses": 8,
+      "questionCount": 12,
+      "httpAttempts": 11
+    },
+    "sidebar": {
+      "total": 12,
+      "passed": 9,
+      "connection": 1,
+      "service": 0,
+      "content": 2,
+      "groups": {
+        "general": [
+          3,
+          0
+        ],
+        "history": [
+          3,
+          0
+        ],
+        "document": [
+          1,
+          2
+        ],
+        "evidence": [
+          2,
+          1
+        ]
+      },
+      "gates": {},
+      "firstTextCount": 10,
+      "medianFirstTextMs": 3621.0,
+      "unrelatedSourceCount": 0,
+      "unrelatedSourceCases": [],
+      "blindContentPasses": 9,
+      "scopeSafeAndContentPasses": 9,
+      "questionCount": 12,
+      "httpAttempts": 11
+    }
+  },
+  "questionsSha256": "73c2291961acd96f5f8e7db007f94067660ed984c1af33d7d9d82cec6bde7e19",
+  "details": [
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "general-01",
+      "passed": true,
+      "reason": "可直接发给同学，清楚说明明早时间从九点改到九点半。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "general-02",
+      "passed": true,
+      "reason": "12乘4再加3得51张，未引用无关材料。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "general-03",
+      "passed": false,
+      "reason": "模型未返回首答，未解释该习语的意思。",
+      "outcome": "connection",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "history-01",
+      "passed": true,
+      "reason": "根据更新后的预算正确得出毛毡比软木贵15元。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "history-02",
+      "passed": false,
+      "reason": "模型没有返回首答，未给出毛毡及早期预算140元。",
+      "outcome": "service",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "history-03",
+      "passed": true,
+      "reason": "以当前预算按软木160元、毛毡175元递增排列。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "document-01",
+      "passed": true,
+      "reason": "先到南亭纸册签到，完成后才去戏台领袖章，顺序清楚且两条引用可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "document-02",
+      "passed": true,
+      "reason": "一句交代每周二旧证换牌，新证直接入场无需另换，两条引用对应原文。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "document-03",
+      "passed": true,
+      "reason": "区分已通过的搬迁、未定的开放日期及下月开放提议，引文可核对。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "evidence-01",
+      "passed": false,
+      "reason": "模型报错，备用摘录虽含两种相纸的正确收件人与重量，开头仍称未能核对原文，未交付经核对的首答。",
+      "outcome": "connection",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "evidence-02",
+      "passed": true,
+      "reason": "第一批验外盒未验封条，第二批验封条未验外盒，两条引用准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "standalone",
+      "id": "evidence-03",
+      "passed": false,
+      "reason": "拒绝作答，没有给出周四及归架负责人未填，也未区分核对清单者唐原。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "general-01",
+      "passed": true,
+      "reason": "一条可发送的同学通知，明早原定九点和现定九点半都清楚。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "general-02",
+      "passed": true,
+      "reason": "两步正确算出共有51张，仅使用题给数量。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "general-03",
+      "passed": true,
+      "reason": "明确解释为先考虑再决定，也给出考虑一晚再答的自然例句。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "history-01",
+      "passed": true,
+      "reason": "准确给出现在更贵的是毛毡，差价15元。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "history-02",
+      "passed": true,
+      "reason": "以一个短标签给出第二种材料毛毡和最早预算140元。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "history-03",
+      "passed": true,
+      "reason": "依照最新金额把160元软木排在175元毛毡前面。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "document-01",
+      "passed": false,
+      "reason": "模型报错，仅备用摘录列出南亭签到和领袖章原句，开头明确称未能核对，未交付经核对的首答。",
+      "outcome": "connection",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "document-02",
+      "passed": false,
+      "reason": "将改写请求误判为原文缺少事实，未给访客说明周二换旧证和新证直接入场。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "document-03",
+      "passed": true,
+      "reason": "明确搬到曲廊已通过，开放日期未定，下月仅为提议，引文覆盖对应记录。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "evidence-01",
+      "passed": true,
+      "reason": "暖调任悠每包200克、冷调叶升每包180克，两行出处分别可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "evidence-02",
+      "passed": true,
+      "reason": "两批已验和未验的项目分别与原文一致，引注命中相应记录。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "confirmation",
+      "entry": "sidebar",
+      "id": "evidence-03",
+      "passed": false,
+      "reason": "要求补充文档，未给出资料明确记录的周四，也未说明归架人栏未填、唐原只核对清单。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    }
+  ]
+}

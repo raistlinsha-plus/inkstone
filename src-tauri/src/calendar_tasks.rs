@@ -74,6 +74,8 @@ pub(crate) struct TaskRow {
     duplicate: bool,
 }
 impl TaskRow {
+    pub(crate) fn is_done(&self) -> bool { self.done }
+    pub(crate) fn line_number(&self) -> usize { self.line }
     pub(crate) fn id(&self) -> &str {
         &self.meta.id
     }

@@ -1,0 +1,97 @@
+{
+  "platform": "Apple Silicon macOS WKWebView",
+  "inputCount": 20,
+  "isolatedIdentifier": "local.inkstone.desktop.e2e",
+  "opening": "Programmatic click on production ImportDialog, real native IPC, isolated temporary catalog",
+  "reported": {
+    "phase": "complete",
+    "originalsComparedInWindow": 16,
+    "counts": {
+      "imported": 16,
+      "skipped": 1,
+      "failed": 3
+    }
+  },
+  "retainedOriginals": [
+    {
+      "savedTitle": "同名.docx 副本2.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "d7ca08fa927ed34973a84453c3f34f75f2d02e547bd14ced678e7d08a7ed724a"
+    },
+    {
+      "savedTitle": "同名.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "e94cec4d91e049b3ccb5f58522c826ee9c5ab495e03bb36b12224f76ed12f928"
+    },
+    {
+      "savedTitle": "同名.pdf 副本2.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "2b157e221b10d6216f2d53724b7ace37951f5785d890ae41f02f631e881973e7"
+    },
+    {
+      "savedTitle": "同名.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "742cc2998cf8d97690894c21d5e93b112d022c81cf345e15e9be8cd7c77f7bc2"
+    },
+    {
+      "savedTitle": "样本10.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "0e680ba00a7252e6f4eae75024a5f496a4383650e6aba2d422028a673809e56f"
+    },
+    {
+      "savedTitle": "样本11.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "39db42a663e6499a989b3fe1f19556073d29bf141f3bec819f05a028ce3280fc"
+    },
+    {
+      "savedTitle": "样本12.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "71c740d084b4784f36a604879729ca3d10cfc244babbb362cabb70384ead404c"
+    },
+    {
+      "savedTitle": "样本13.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "0875dd54bf0e4fe05a54d05aa11fc21f60ed117528100d326adfe1c51f564a55"
+    },
+    {
+      "savedTitle": "样本14.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "fa79e44b0524cc0994ec4dc9bfe2f58a2135e6a216b05d39f671db9dfb79ddae"
+    },
+    {
+      "savedTitle": "样本15.docx.md",
+      "sourceFormat": ".docx",
+      "originalSHA256": "52564cef6abe1056fe5cd764e12967e4b21cb92cb063bb780f1a018878c9a658"
+    },
+    {
+      "savedTitle": "样本2.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "f743edcd5561aba7548d76a49bb34717214e329b9971441cc6cae0cea99a4fee"
+    },
+    {
+      "savedTitle": "样本3.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "08193c047d0b9a06b0cf749104cb16fbb68a244ccc5c8f051969454fa6f1a6f8"
+    },
+    {
+      "savedTitle": "样本4.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "8e6707569091ef4127f03584837e21ed03e2f52aedb772c8f57d27c938cbe9f1"
+    },
+    {
+      "savedTitle": "样本5.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "a6e5b7b775bf7d7ac9c8930e396c0d8ae43396a28a7c2c32ef283c3e2bb3cdec"
+    },
+    {
+      "savedTitle": "样本6.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "01ffc1a0769f29c1ce1a2a92fdbb8a262f693513a0ee5a8a6862065f4c5e492d"
+    },
+    {
+      "savedTitle": "样本7.pdf.md",
+      "sourceFormat": ".pdf",
+      "originalSHA256": "7ea73f86916a11686077d341f5b152d3ddaf7405eae688f46d92c7a3c16174db"
+    }
+  ]
+}

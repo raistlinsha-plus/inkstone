@@ -390,3 +390,79 @@ async fn paired_writing_conversations() {
         }
     }).await;
 }
+
+#[tokio::test]
+async fn ambient_note_and_rules_stay_off_wire_for_new_topics_and_pasted_source() {
+    let mut f = Fixture::new(false, "# 储物须知\n库房暗号为铁青沙漏。", false, 16000);
+    set_rules(f.data.path(), "inbox", "scoped-only", "PRIVATE-RULE");
+    for q in ["讲讲植物如何利用晨露？", "Give me ideas for organising a birthday picnic.",
+        "把下面的文字整理成两行：项目文档已入库。检查安排在周六。",
+        "不用参考文档，送给新同事什么礼物合适？"] {
+        let server = loopback(&f.listener);
+        let answer = f.ask(q, Default::default(), "keyword").await.unwrap();
+        let body = server.join().unwrap();
+        assert_eq!(answer.trace.unwrap().route, "direct", "{q}");
+        assert!(answer.sources.is_empty());
+        assert_eq!(body["model"], "loopback");
+        assert!(!body["messages"].to_string().contains("铁青沙漏"));
+        assert!(!body["messages"].to_string().contains("PRIVATE-RULE"));
+    }
+    let server = loopback(&f.listener);
+    let _ = f.ask("请根据这篇文档总结储物须知", Default::default(), "keyword").await.unwrap();
+    let body = server.join().unwrap();
+    assert_eq!(body["model"], "scoped-only");
+    assert!(body["messages"].to_string().contains("铁青沙漏"));
+}
+
+#[tokio::test]
+async fn pinpoint_reply_can_reach_back_beyond_the_normal_history_window() {
+    for standalone in [false, true] {
+        let mut f = Fixture::new(standalone, "# unrelated\nDO-NOT-SEND", false, 12000);
+        let mut history = vec![("备选礼物".into(), "1. 黄铜夹\n2. 青梨书签\n3. 玻璃珠".into())];
+        history.extend((0..34).map(|i|(format!("独立提问 {i}"), format!("回答 {i}"))));
+        seed(&mut f, &history);
+        let server = loopback(&f.listener);
+        let reply = f.ask_scoped("把第一轮的第二个方案改成一句推荐语。", Default::default(), "keyword", false).await.unwrap();
+        let body = server.join().unwrap()["messages"].to_string();
+        assert!(body.contains("青梨书签") && !body.contains("DO-NOT-SEND"));
+        assert_eq!(reply.trace.unwrap().route, "direct");
+    }
+}
+
+#[tokio::test]
+async fn explicit_source_exclusion_never_falls_through_to_strict_retrieval() {
+    for standalone in [false, true] {
+        let mut f = Fixture::new(standalone, "# Private\nSCOPED-SENTINEL", false, 16000);
+        {
+            let mut settings = f.state.settings.lock().unwrap();
+            settings.rerank.enabled = true;
+            settings.rerank.strict = true;
+        }
+        let q = "不参考当前文档，列三个周末活动。";
+        let server = loopback(&f.listener);
+        let answer = f.ask(q, Options::default(), "rerank").await.unwrap();
+        assert_eq!(answer.trace.unwrap().route, "direct");
+        assert!(!server.join().unwrap()["messages"].to_string().contains("SCOPED-SENTINEL"));
+        let conflict = Options { reading_mode: Some(ReadingMode::Grounded), ..Default::default() };
+        let answer = f.ask(q, conflict, "rerank").await.unwrap();
+        assert!(answer.sources.is_empty() && answer.text.contains("资料范围"));
+        assert!(f.listener.accept().is_err());
+    }
+}
+
+#[tokio::test]
+async fn named_free_reply_can_cross_a_grounded_turn_without_its_sources_or_answer() {
+    for standalone in [false,true] {
+        let mut f = Fixture::new(standalone, "# 工具清单\nPRIVATE-SOURCE-FOR-SECOND-TURN", false, 12000);
+        seed(&mut f, &[("提供三件礼物".into(), "1. 彩纸\n2. 竹笛\n3. 水杯".into())]);
+        let server = respond_with(&f.listener, 200, "PRIVATE-GROUNDED-ANSWER [1]".into());
+        f.ask("总结这篇文档", Options::default(), "keyword").await.unwrap();
+        assert!(server.join().unwrap()["messages"].to_string().contains("PRIVATE-SOURCE"));
+        let server = loopback(&f.listener);
+        let reply = f.ask_scoped("帮我把第一轮的第二个方案写成一条推荐。", Options::default(), "keyword", false).await.unwrap();
+        let messages = server.join().unwrap()["messages"].to_string();
+        assert!(messages.contains("竹笛"));
+        assert!(!messages.contains("PRIVATE-SOURCE") && !messages.contains("PRIVATE-GROUNDED-ANSWER"));
+        assert_eq!(reply.trace.unwrap().route,"direct");
+    }
+}

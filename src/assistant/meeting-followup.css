@@ -1,0 +1,41 @@
+.meeting-review .office-body {
+  padding: 4px 8px 8px;
+}
+.meeting-review article {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+}
+.meeting-review article + article {
+  border-top: 1px solid var(--ui-line);
+}
+.meeting-review small {
+  color: var(--ui-muted);
+}
+.meeting-review .meeting-source {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  text-align: start;
+  color: var(--ui-accent);
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.meeting-review .meeting-source svg {
+  flex-shrink: 0;
+}
+.meeting-review select {
+  padding: 5px 8px;
+}
+.meeting-receipt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.meeting-review .office-body label.meeting-trial {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

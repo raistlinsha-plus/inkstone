@@ -64,6 +64,15 @@ it("shows dates inside editable Markdown and writes completion back to the same 
   }
   let active = await open(source);
   try {
+    const action = root.querySelector<HTMLButtonElement>('button[aria-label*="普通复选项"]')!;
+    expect(action.textContent).toBe("跟踪为任务");
+    action.click();
+    const promoted = scanTrackedTasks(active.markdown());
+    expect(promoted).toHaveLength(2);
+    expect(promoted[0]).toMatchObject({title: "普通复选项", done: false});
+    expect(promoted[1]).toMatchObject(task);
+    await active.editor.destroy();
+    active = await open(source);
     expect(root.querySelectorAll(".document-task-row")).toHaveLength(1);
     const row = root.querySelector<HTMLElement>(".document-task-row")!;
     expect(row.querySelector("strong")?.textContent).toBe("整理");

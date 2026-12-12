@@ -115,7 +115,7 @@ fn read_task_note(ws: &Workspace, data: &Path, path: &str) -> Result<FileData, S
 }
 #[derive(Serialize)]
 pub struct PreparedNote {
-    pub(super) id: String,
+    pub(crate) id: String,
     data: FileData,
 }
 
@@ -154,7 +154,7 @@ pub fn office_save_answer_note(
     prepare_office_note(data, &project_id, candidate, &title, &content)
 }
 
-pub(super) fn prepare_office_note(
+pub(crate) fn prepare_office_note(
     data: &Path,
     project_id: &str,
     candidate: &str,

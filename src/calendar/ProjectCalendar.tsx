@@ -1,3 +1,4 @@
+import type { PlanningSource } from "../tasks/project";
 import { changeTrackedTask, type TaskDraft } from "../content/tasks";
 import { msg } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
@@ -51,7 +52,7 @@ interface Props {
   session?: PlanningSession;
   documents: CalendarDocument[];
   onPatch: (patch: CalendarPatch) => Promise<void>;
-  onOpen: (target: { path: string; line: number }) => void;
+  onOpen: (target: PlanningSource) => void;
   onError: (message: string) => void;
   onUndo?: () => void;
   canUndo?: boolean;
@@ -556,6 +557,7 @@ export default function ProjectCalendar({
                 onOpen({
                   path: taskEditor.origin.document.path,
                   line: taskEditor.origin.task.line,
+                  taskId: taskEditor.origin.task.id,
                 })
               }
               onPatch={onPatch}
@@ -696,6 +698,7 @@ export default function ProjectCalendar({
                   onOpen({
                     path: dated.origin.document.path,
                     line: dated.origin.task.line,
+                    taskId: dated.origin.task.id,
                   });
                   return;
                 }

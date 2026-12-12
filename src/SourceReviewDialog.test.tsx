@@ -193,3 +193,13 @@ test("restoring waits for confirmation and releases the app mutation guard only 
   });
   expect(close).toHaveBeenCalledOnce();
 });
+
+test("compares changed paragraphs first and lets readers inspect both full documents", async () => {
+  setup({...preview,currentContent:"共同段落\n\n周五执行",sourceContent:"共同段落\n\n周六执行"});
+  render(<SourceReviewDialog document={document} onClose={vi.fn()} onChanged={vi.fn()} onBusy={vi.fn()}/>);
+  await screen.findByText("周五执行");
+  expect(screen.getByText("周六执行")).toBeTruthy();
+  expect(screen.queryByText("共同段落")).toBeNull();
+  fireEvent.click(screen.getByLabelText("仅显示有变化的段落"));
+  expect((screen.getByLabelText("当前副本内容") as HTMLTextAreaElement).value).toBe("共同段落\n\n周五执行");
+});

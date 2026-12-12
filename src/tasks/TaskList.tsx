@@ -1,3 +1,4 @@
+import type { PlanningSource } from "../tasks/project";
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -56,6 +57,8 @@ function initialView(spaceId: string): TaskView {
 }
 
 interface Props {
+  focusTask?: { path: string; id: string };
+  onFocusHandled?: () => void;
   session?: PlanningSession;
   navigationHost?: HTMLElement | null;
   spaceId: string;
@@ -63,7 +66,7 @@ interface Props {
   busy: boolean;
   onPatch: (patch: CalendarPatch) => Promise<void>;
   onQuickAdd: (draft: TaskDraft) => Promise<void>;
-  onOpen: (target: { path: string; line: number }) => void;
+  onOpen: (target: PlanningSource) => void;
   onCalendar: (day: string) => void;
   onUndo: () => void;
   canUndo: boolean;
@@ -72,6 +75,8 @@ interface Props {
 }
 
 export default function TaskList({
+  focusTask,
+  onFocusHandled,
   session,
   navigationHost,
   spaceId,
@@ -127,6 +132,23 @@ export default function TaskList({
       })),
     [documents, today, zone],
   );
+  const handledTask = useRef<Props["focusTask"]>(undefined);
+  useEffect(() => {
+    if (!focusTask || busy || handledTask.current === focusTask) return;
+    handledTask.current = focusTask;
+    const matches = rows.filter(({ row }) =>
+      row.document.path === focusTask.path && row.task.id === focusTask.id);
+    const origin = matches[0]?.row;
+    if (matches.length !== 1 || !origin || origin.task.duplicate) {
+      setError(t("当前笔记中的任务已变动，请回到原文核对。", "The task in this note changed. Check its source."));
+    } else if (detail?.form.changed) {
+      if (detail.origin.task.id !== origin.task.id || detail.origin.document.path !== origin.document.path)
+        setError(t("请先处理当前任务的未保存修改。", "Finish your open task edit first."));
+    } else {
+      setDetail({ origin, form: {} });
+    }
+    onFocusHandled?.();
+  }, [busy, detail, focusTask, onFocusHandled, rows]);
   const views = {
     today: [Sun, t("今天", "Today")],
     upcoming: [CalendarDays, t("接下来", "Upcoming")],
@@ -465,7 +487,7 @@ export default function TaskList({
                           className="task-row-source"
                           title={t("打开原文", "Open source document")}
                           onClick={() =>
-                            onOpen({ path: doc.path, line: task.line })
+                            onOpen({ path: doc.path, line: task.line, taskId: task.id })
                           }
                         >
                           {state.chat ? (
@@ -530,6 +552,7 @@ export default function TaskList({
               onOpen({
                 path: detail.origin.document.path,
                 line: detail.origin.task.line,
+                taskId: detail.origin.task.id,
               })
             }
             origin={detail.origin}

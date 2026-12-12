@@ -337,3 +337,42 @@ it("serializes pending writes and keeps the latest edit after a failed write", a
     }),
   );
 });
+
+it("prepares a brief without sending it and opens the image composer with the edited draft", async () => {
+  const service = mock(async () => "未调用");
+  const illustrate = vi.fn();
+  render(<RevisionDesk {...props} onIllustrate={illustrate}/>);
+  await open();
+  fireEvent.click(button("简报"));
+  expect((screen.getByLabelText("本次修改") as HTMLTextAreaElement).value).toContain("关键事实");
+  change("当前稿，可编辑", "已核对的活动说明");
+  fireEvent.click(button("为这稿配图…"));
+  await waitFor(() => expect(illustrate).toHaveBeenCalledWith("已核对的活动说明"));
+  expect(service.requests()).toHaveLength(0);
+});
+
+it("starts a grounded draft from checked passages and blocks sending an outdated excerpt", async () => {
+  const {requests} = mock(async()=>"new result");
+  const normal = vi.mocked(invoke).getMockImplementation()!;
+  const hash = "b".repeat(64);
+  let current = hash;
+  vi.mocked(invoke).mockImplementation((name,args)=>name === "library_answer_source"
+    ? Promise.resolve({hash:current, lines:20}) as ReturnType<typeof invoke> : normal(name,args));
+  const source = {documentId:"note",id:3,title:"通知",path:"notice.md",hash,startLine:3,endLine:4,heading:"",text:"周五入场。",score:1};
+  render(<RevisionDesk {...props} text={"通知周五入场[4]。\n\n未核实的其他安排"} target={{...target,grounded:true}}
+    evidence={[{number:4,source,excerpt:source.text}]}/>);
+  fireEvent.click(button("基于回答起草"));
+  await screen.findByText("选用回答中的段落");
+  expect(button("创建本机草稿").disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("通知周五入场[4]。"));
+  fireEvent.click(screen.getByRole("checkbox",{name:/^\[4\]/}));
+  fireEvent.click(button("创建本机草稿"));
+  await screen.findByText("本稿采用的原句");
+  change("本次修改","改成一份通知");
+  current = "c".repeat(64);
+  fireEvent.click(button("生成修改稿"));
+  await screen.findByText(/来源已变化或不可用/);
+  expect(requests()).toHaveLength(0);
+  fireEvent.click(button("另存为文档"));
+  await waitFor(()=>expect(props.onSave).toHaveBeenCalledWith("通知周五入场[1]。",[4]));
+});

@@ -452,7 +452,7 @@ export default function LibraryBrowser({
   }, [order]);
   const exportDoc = async (
     d?: LibraryDocument,
-    format: "bundle" | "document" | "original" = "bundle",
+    format: "bundle" | "document" | "original" | "office-original" = "bundle",
   ) => {
     try {
       if (!(await onBeforeAction())) return;
@@ -464,6 +464,7 @@ export default function LibraryBrowser({
         projectId: d?.projectId ?? projectId,
         documentId: d?.id ?? null,
         bundle: format === "bundle",
+        ...(format === "office-original" ? {original: true} : {}),
       });
     } catch (e) {
       onError(e);
@@ -710,6 +711,11 @@ export default function LibraryBrowser({
                   <History size={14} />
                   {msg("历史版本")}
                 </button>
+                {(/\.(pdf|docx)$/i.test(d.source) || /\.(pdf|docx)(?: 副本\d+)?\.md$/i.test(d.title)) && (
+                  <button role="menuitem" tabIndex={-1} onClick={() => void exportDoc(d, "office-original")}>
+                    {t("导出来源原件", "Export retained original")}
+                  </button>
+                )}
                 {imageName(d.path) && (
                   <button
                     role="menuitem"

@@ -1,0 +1,2 @@
+# Keep the system Calendar fixture's RFC 5545 line endings on every checkout.
+*.ics -text whitespace=trailing-space,cr-at-eol

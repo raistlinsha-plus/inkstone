@@ -314,7 +314,8 @@ pub(crate) fn status_message(code: reqwest::StatusCode) -> String {
 }
 // An EOF/reset during TLS setup precedes the HTTP request. Never replay
 // ambiguous delivery, response failures, certificate errors or timeouts.
-fn transient_handshake(error: &reqwest::Error) -> bool {
+pub(crate) const HANDSHAKE_BACKOFF_MS: [u64; 5] = [150, 300, 550, 800, 1100];
+pub(crate) fn transient_handshake(error: &reqwest::Error) -> bool {
     use std::{error::Error, io};
     if !error.is_connect()
         || error.is_timeout()
@@ -404,7 +405,6 @@ pub(crate) async fn request(
         let started = std::time::Instant::now();
         // Short, bounded backoff for interrupted setup only. Never retry a
         // delivered POST here. Stop promptly when the user cancels.
-        const BACKOFF_MS: [u64; 5] = [150, 300, 550, 800, 1100];
         let mut reconnects = 0;
         let mut response = loop {
             let mut req = client.post(&url).json(&body);
@@ -418,11 +418,11 @@ pub(crate) async fn request(
             match result {
                 Ok(response) => break response,
                 Err(e)
-                    if reconnects < BACKOFF_MS.len()
+                    if reconnects < HANDSHAKE_BACKOFF_MS.len()
                         && started.elapsed().as_secs() < 9
                         && transient_handshake(&e) =>
                 {
-                    let pause = std::time::Duration::from_millis(BACKOFF_MS[reconnects]);
+                    let pause = std::time::Duration::from_millis(HANDSHAKE_BACKOFF_MS[reconnects]);
                     reconnects += 1;
                     #[cfg(test)]
                     if let Some(trace) = &trace {

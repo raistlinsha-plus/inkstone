@@ -1,3 +1,4 @@
+import { resolvePlanningLine } from "./project";
 // @vitest-environment jsdom
 import {
   act,
@@ -213,7 +214,7 @@ it("writes a task to its chosen document, follows a due marker back to its line,
   });
   fireEvent.click(screen.getByRole("button", { name: "Calendar route" }));
   fireEvent.click(screen.getByRole("button", { name: "B ↗" }));
-  expect(open).toHaveBeenCalledWith({ path: "B.md", line: 3 });
+  expect(open).toHaveBeenCalledWith({ path: "B.md", line: 3, taskId: scanTrackedTasks(writes[0].content)[0].id });
   fireEvent.click(
     screen.getByRole("button", { name: /到期 · Revise appendix/ }),
   );
@@ -445,7 +446,7 @@ it("returns from the source note to the task list and restores only actual edits
   fireEvent.click(screen.getByRole("button", { name: /^全部任务/ }));
   fireEvent.click(screen.getByRole("button", { name: "确认手册" }));
   fireEvent.click(screen.getByRole("button", { name: "打开原文" }));
-  expect(open).toHaveBeenCalledWith({ path: "A.md", line: 1 });
+  expect(open).toHaveBeenCalledWith({ path: "A.md", line: 1, taskId: id });
   pane.unmount();
   pane = mount(changed);
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -468,4 +469,28 @@ it("returns from the source note to the task list and restores only actual edits
   pane.unmount();
   mount(changed);
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("opens the exact source note task even when the default view hides it and another note has the same title", async () => {
+  const task = { id: crypto.randomUUID(), title: "核对场地", done: true };
+  const first = {documentId:"one", title:"同名笔记", path:"one/plan.md", content:taskLine(task), hash:"a"};
+  const second = {...first, documentId:"two", path:"two/plan.md", hash:"b"};
+  const handled = vi.fn(), open = vi.fn();
+  render(<TaskList {...taskProps} documents={[first,second]} onPatch={vi.fn()} onOpen={open}
+    focusTask={{path:second.path, id:task.id}} onFocusHandled={handled} />);
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByDisplayValue(task.title)).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", {name:/来源|原文/}));
+  expect(open).toHaveBeenCalledWith({path:second.path,line:1,taskId:task.id});
+  expect(handled).toHaveBeenCalledTimes(1);
+});
+
+it("relocates a task in the reopened text and skips a deleted or duplicated marker", () => {
+  const task = {id: crypto.randomUUID(), title: "确认通知"};
+  const source = {path: "通知.md", line: 1, taskId: task.id};
+  const row = taskLine(task);
+  expect(resolvePlanningLine("# 通知\r\n\r\n" + row, source)).toBe(3);
+  expect(resolvePlanningLine("- [ ] 确认通知", source)).toBeUndefined();
+  expect(resolvePlanningLine(row + "\n" + row, source)).toBeUndefined();
+  expect(resolvePlanningLine(row, {path: source.path, line: 1})).toBe(1);
 });

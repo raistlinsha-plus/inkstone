@@ -1,3 +1,4 @@
+import { draftSources } from "./DraftEvidence";
 import RevisionDesk from "./RevisionDesk";
 import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
@@ -113,6 +114,8 @@ export { ConversationHeader } from "./ConversationHeader";
 
 function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
   if (!record.complete) return;
+  if (record.trace?.route === "history-clarification")
+    return { label: translate("选择要继续使用的回答", "Choose an earlier answer"), missing: true };
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
   if(record.trace?.reading && !record.trace.reading.sentChars)return {label:translate("本机原文核对","Local source check"),missing:false};
@@ -161,10 +164,14 @@ export function ConversationTimeline({
   onCreateTasks,
   onOrganize,
   revisionProvider,
+  onIllustrate,
   onContinue,
   onVerifyClaim,
+  onTestSpaceQuestion,
+  rulesProject,
   reuse,
   onRetry,
+  onRecoverDraft,
   onModelSettings,
   retryModels = [],
   onEdit,
@@ -196,12 +203,16 @@ export function ConversationTimeline({
   ) => void;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
+  onIllustrate?: (text: string) => void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
   onVerifyClaim?: (claim: string) => void;
+  onTestSpaceQuestion?: (question: string, project: string, originalAnswer: string) => void;
+  rulesProject?: string;
   onRetry: (turn: Turn, model?: string) => void;
+  onRecoverDraft?: (instruction: string, answer: string) => void;
   onModelSettings?: (reference?: string) => void;
-  retryModels?: {reference: string; label: string}[];
+  retryModels?: { reference: string; label: string }[];
   onEdit: (turn: Turn) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
   onBranch: (turn: Turn) => void;
@@ -241,6 +252,11 @@ export function ConversationTimeline({
     const choices = citations.filter((source): source is SearchResult =>
       Boolean(source),
     );
+    const draftEvidence = draftSources(citations);
+    const transferGroundedDraft = (kind: "save" | "insert", text: string, selected?: number[]) => {
+      const sources = draftEvidence.filter(item => selected?.includes(item.number)).map(item => ({...item.source, text: item.excerpt}));
+      onTransfer(kind, {...record, text, sources, externalSources: [], citationChecks: [], rejectedCharts: []});
+    };
     const first = choices[0];
     const basis = !active ? answerBasis(record, choices) : undefined;
     // Earlier releases stored this boilerplate as the whole answer. A detailed
@@ -267,19 +283,35 @@ export function ConversationTimeline({
     const transferable = useNoticeAsAnswer
       ? { ...record, text: notice }
       : record;
+    const earlierAnswers = turn && onRecoverDraft && record.trace?.route === "history-clarification"
+      ? path.slice(0, path.findIndex(item => item.id === turn.id)).map((item, index) => ({
+          item, index, reply: selectedCandidate(item)?.response,
+        })).filter(({ reply }) => reply?.finishReason === "stop" && reply.trace?.route === "direct"
+          && reply.text && !reply.sources?.length && !reply.externalSources?.length)
+      : [];
     const retry =
       turn && candidate?.status === "complete" && record.text
         ? () => onRetry(turn)
         : undefined;
+    const testedSpace = general ? turn?.sources?.projectId : rulesProject;
+    const mayTestSpace = turn && rulesProject && testedSpace === rulesProject && onTestSpaceQuestion &&
+      (choices.length > 0 || record.snapshot?.finishReason === "no_evidence") && !active;
+    const interrupted = candidate?.status === "failed" || candidate?.status === "stopped";
     const alternatives = retryModels.filter(model => model.reference !== candidate?.modelReference);
     const switchModel = turn && alternatives.length > 0 && (
       <label>
         {translate("改用其他模型重答", "Regenerate with a different model")}
-        <select value="" disabled={busy || switching || conversation?.archived} onChange={event => {
-          if (event.target.value) onRetry(turn, event.target.value);
-        }}>
-          <option value="">{translate("选择模型…","Choose model…")}</option>
-          {alternatives.map(model => <option key={model.reference} value={model.reference}>{model.label}</option>)}
+        <select
+          value=""
+          disabled={busy || switching || conversation?.archived}
+          onChange={event => {
+            if (event.target.value) onRetry(turn, event.target.value);
+          }}
+        >
+          <option value="">{translate("选择模型…", "Choose model…")}</option>
+          {alternatives.map(model => (
+            <option key={model.reference} value={model.reference}>{model.label}</option>
+          ))}
         </select>
       </label>
     );
@@ -389,6 +421,12 @@ export function ConversationTimeline({
             )}
           </div>
         )}
+        {mayTestSpace && (
+          <button type="button" className="sm-link" disabled={busy || switching}
+            onClick={() => onTestSpaceQuestion(turn.question, rulesProject, record.text || record.warning)}>
+            {translate("在空间中试查这道问题", "Test this question in the space")}
+          </button>
+        )}
         {!active && record.snapshot?.finishReason==="provider_error" && choices.length > 0 && <div role="status" className="sr-progress">{translate("模型未能作答，以下为原文摘录。","The model could not respond. Source excerpts follow.")}</div>}
         {!active && record.trace?.historyContext && <details className="assistant-evidence assistant-history-context">
           <summary>{translate("已参考前文","Earlier context")} · {record.trace.historyContext.used} / {record.trace.historyContext.available} {translate("轮","turns")}</summary>
@@ -396,6 +434,8 @@ export function ConversationTimeline({
         </details>}
         {!active && !!record.trace?.reading?.sentChars && <div className="sr-progress">
           <span>{translate("本轮读取","Read this turn")} {record.trace.reading.sentChars.toLocaleString()} / {record.trace.reading.totalChars.toLocaleString()} {translate("字","characters")}</span>
+          {record.trace.reading.lines && <span>{translate("原文行号", "Source lines")} {record.trace.reading.lines[0]}–{record.trace.reading.lines[1]}</span>}
+          {record.trace.reading.nextHeading && <span>{translate("接着读", "Next passage")} · {record.trace.reading.nextHeading}</span>}
           {record.trace.reading.next!=null && turn?.id===conversation?.activeLeafId && onContinue &&
             <button type="button" disabled={busy||switching} onClick={onContinue}>{translate("继续阅读","Continue reading")}</button>}
         </div>}
@@ -412,6 +452,21 @@ export function ConversationTimeline({
             onError={(message) => onError(message)}
           />
         )}
+        {turn && onRecoverDraft && earlierAnswers.length > 0 && (
+          <label className="assistant-recover-draft">
+            {translate("把原回答带入草稿", "Bring an answer into the draft")}
+            <select value="" disabled={busy || switching || conversation?.archived}
+              onChange={event => {
+                const selected = earlierAnswers.find(({ item }) => item.id === event.target.value);
+                if (selected?.reply?.text) onRecoverDraft(turn.question, selected.reply.text);
+              }}>
+              <option value="">{translate("选择本会话的回答…", "Select a chat answer…")}</option>
+              {earlierAnswers.map(({ item, index }) => <option key={item.id} value={item.id}>
+                {index + 1} · {item.question.slice(0, 64)}
+              </option>)}
+            </select>
+          </label>
+        )}
         {candidate && <FailureRecovery candidate={candidate} onSettings={onModelSettings} onError={onError} />}
         {record.warning &&
           (useNoticeAsAnswer ||
@@ -423,6 +478,14 @@ export function ConversationTimeline({
             {w}
           </div>
         ))}
+        {turn && interrupted && (
+          <div className="assistant-retry-actions" role="group" aria-label={translate("恢复本轮回答", "Recover this reply")}>
+            <button type="button" disabled={busy || switching || conversation?.archived} onClick={() => onRetry(turn)}>
+              {msg("重新生成")}
+            </button>
+            {switchModel}
+          </div>
+        )}
         {!!record.citationChecks?.length && (
           <section
             className="assistant-citation-checks"
@@ -505,12 +568,21 @@ export function ConversationTimeline({
                   text={record.text}
                   question={record.question}
                   provider={revisionProvider}
+                  onIllustrate={onIllustrate}
                   disabled={busy || switching || conversation.archived}
                   onSave={text => onTransfer("save", {...record, text})}
+                  onInsert={allowInsert ? text=>onTransfer("insert", {...record,text}) : undefined}
                 />
+              ) : conversation && turn && candidate?.status === "complete" && record.complete && record.snapshot?.finishReason === "stop" && record.text.trim() && draftEvidence.length ? (
+                <RevisionDesk key={JSON.stringify([conversation.id, conversation.activeLeafId, turn.id, candidate.id])}
+                  target={{...revisionTarget(conversation, path, turn, candidate.id, general), grounded: true}}
+                  question={record.question} text={record.text} evidence={draftEvidence} provider={revisionProvider}
+                  disabled={busy || switching || conversation.archived} onIllustrate={onIllustrate}
+                  onSave={(text, selected)=>transferGroundedDraft("save", text, selected)}
+                  onInsert={allowInsert ? (text, selected)=>transferGroundedDraft("insert",text,selected) : undefined}/>
               ) : null
             }
-            switchModel={switchModel}
+            switchModel={interrupted ? null : switchModel}
             onRetry={retry}
             onCreateTask={
               onCreateTasks &&
@@ -657,8 +729,8 @@ export function ConversationTimeline({
                       ))}
                     </select>
                   )}
-                  {(!candidate.response?.text ||
-                    candidate.status !== "complete") && (
+                  {(candidate.status === "source_changed" ||
+                    (candidate.status === "complete" && !candidate.response?.text)) && (
                     <button
                       disabled={busy || switching || conversation?.archived}
                       onClick={() => onRetry(turn)}

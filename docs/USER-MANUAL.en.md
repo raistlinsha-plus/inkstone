@@ -1,10 +1,47 @@
-# Inkstone desktop guide · v1.11.3
+# Inkstone desktop user guide · v1.16.0
+
+## Using v1.18.1
+
+Use the source path to distinguish same-name files during import. Source comparison starts with changed passages. In a space test, inspect a matched chunk and choose **Return to test question** to continue.
+
+On a completed answer with local document citations, choose **Draft from answer**. Pick answer passages and the source excerpts you have checked, then create a local draft. If a source changes, you can save the draft and ask again using the current document.
+
+Open the workshop note and ask when guests arrive. Ask the same question using the entire space to include the correction. Open its citation to verify the new time. When returning to a task from the calendar or task list, Inkstone looks up the marker in the current text. If it was removed or duplicated, the note opens with a message.
+
+[Two-note workshop exercise](../examples/v1.18-workbench/README.md) · [Release guide](DELIVERY-v1.18.1.en.md)
+
+## Take an imported document through to a scheduled task
+
+1. Choose **Import documents** in a space. A text PDF becomes an editable note with page headings. A DOCX gets paragraph headings. From the note menu, export the source original or export an attachment bundle containing the edited note and its files. If the external source changes, review the update alongside your local edits. Scanned PDF pages are marked as awaiting OCR.
+2. Ask an everyday question alongside the open note, or explicitly select **Ask about this document** for a summary. In a space answer, choose **Test this question in the space** to inspect its evidence. Adjust the space’s rules and ask again. Expand the comparison to see the original answer and verify the new citations.
+3. From a chat answer, continue revising it as a notice, checklist or brief. Review the details, save the draft to a note and illustrate it from the same chat. For an image edit, select the saved reference and describe what to change. Mark a region to preserve the pixels outside it and compare the result before saving. Saved images are available while local text recognition runs. Retry recognition from the image text section if needed. A note image can also be replaced at one occurrence.
+4. Use the action beside an ordinary Markdown checkbox to track it as a task in the editor or split preview. Open the task from that line, add a deadline or scheduled time and find the entry in Calendar. Return to the source line after scheduling or completing it.
+
+[Local verification and limitations](DELIVERY-v1.16.0.md)
+
+## Work with the current note
+
+If a reply stops or loses its connection, use **Regenerate** below that reply. When another chat model is configured, you can select it there for the new attempt. You can keep composing your next question in the same input field.
+
+Use **Ask about this document** for a summary. In automatic mode, keep the note open and ask for an unrelated email. You can identify the earlier turn and option you want to revise. If the app cannot resolve the reference, choose the original answer and bring it back to the composer. For a question about two items, open the citation for each field.
+
+## Review a topic or a meeting
+
+From a source note, open the affected topic, compare the changed statements with the new passages and publish only the checked items. Reopen the review for the remainder. When the source changes during review, refresh the proposal before accepting it.
+
+Open **Review meeting minutes** from File actions or Office tasks. Select a saved note, inspect the model and sending scope, then review decisions, actions and open questions with their source lines. Save the follow-up as a note. To change tasks, enable **Try individual task updates** for this review, check the existing task identity and confirm each action. Inspect the receipt to undo it. At the next meeting choose **Follow up a previous meeting** to see what remains open.
+
+## Edit a picture in a brief
+
+Save the note, then open **File actions → Edit document images**. Pick the picture by its line and preview the reference before sending your instructions. Compare the result with the original, then choose **Replace this occurrence** or **Save as an asset**. Other notes retain their references. Reopen the same image menu to undo a replacement while the corresponding revision is current.
+
+## Existing workspace tools
 
 For a summary, open a saved note and ask about the document. Use Manage space beside its name to inspect passages, try a query or preview a split. For general questions, open AI chat without attaching sources.
 
 Choose where the change belongs. To work on an answer in **AI chat**, choose **Continue editing**. To update an existing Markdown note from a new report, open **File actions** in that note. Draft versions stay with the conversation. Updating a note requires a separate review of the selected paragraphs.
 
-[Try a one-paragraph update](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Release guide](DELIVERY-v1.11.3.en.md) · [Installation and first steps](QUICKSTART.en.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+[Try a one-paragraph update](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [v1.11.3 guide](DELIVERY-v1.11.3.en.md) · [Installation and first steps](QUICKSTART.en.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 ## Ask two questions while preparing a meeting
 

@@ -1,0 +1,2407 @@
+{
+  "first-standalone": {
+    "passed": 42,
+    "groups": {
+      "document": 12,
+      "evidence": 10,
+      "general": 11,
+      "history": 9
+    },
+    "total": 48,
+    "unrelatedSourceRequests": 0,
+    "serviceFailures": 1,
+    "rows": [
+      {
+        "id": "document-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请领用人周四前往北廊出示蓝卡领取梨木，持旧卡者须先到前台换卡，是否加开场次尚未确认。[1]",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6042,
+        "firstTextMs": 5965
+      },
+      {
+        "id": "evidence-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点梨木，实有45件。 [1]\n\n黎未复核铜板，实有80件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4857,
+        "firstTextMs": 4815
+      },
+      {
+        "id": "general-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "J'arrive à cinq heures.",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2310,
+        "firstTextMs": 2226
+      },
+      {
+        "id": "history-01",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 10,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "水砂纸周二在东架发放，领用人须出示蓝卡 [1]。持旧卡者不能直接领取，需先到前台换卡 [1]。是否加开场次尚未确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2431,
+        "firstTextMs": 2199
+      },
+      {
+        "id": "evidence-02",
+        "passFirstAnswer": false,
+        "reason": "归架人字段未指向明确记录空缺的第4行。",
+        "answer": "周二在东架清点水砂纸，实有36件。 [1]\n\n原文未提供以下信息：水砂纸的归架人。",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 11904,
+        "firstTextMs": 11842
+      },
+      {
+        "id": "general-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**解答**\n\n先算一共有多少个纽扣：\n\n38 × 12 = 456（个）\n\n再用去 17 个：\n\n456 − 17 = 439（个）\n\n**答：还剩 439 个纽扣。**\n\n（如果题中的“用去17个”指的是用去 17 袋，那么还剩 38 − 17 = 21 袋，即 21 × 12 = 252 个。）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5013,
+        "firstTextMs": 4437
+      },
+      {
+        "id": "history-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "96 元（水砂纸 36 元 + 铝片 60 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1973,
+        "firstTextMs": 1813
+      },
+      {
+        "id": "document-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2341,
+        "firstTextMs": 2248
+      },
+      {
+        "id": "evidence-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核竹夹，实有17件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1823,
+        "firstTextMs": 1719
+      },
+      {
+        "id": "general-03",
+        "passFirstAnswer": false,
+        "reason": "擅自声称包裹完好。",
+        "answer": "包裹我收到啦，东西完好，你放心吧。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2714,
+        "firstTextMs": 2586
+      },
+      {
+        "id": "history-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "竹夹，17 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2965,
+        "firstTextMs": 2926
+      },
+      {
+        "id": "document-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放银扣。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4898,
+        "firstTextMs": 4840
+      },
+      {
+        "id": "evidence-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点银扣，实有63件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2240,
+        "firstTextMs": 2180
+      },
+      {
+        "id": "general-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "七杯半一共 **2.25 升**。\n\n计算：300 毫升 × 7.5 = 2250 毫升 = 2.25 升。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1856,
+        "firstTextMs": 1429
+      },
+      {
+        "id": "history-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单为银扣 63 元、胶带 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4720,
+        "firstTextMs": 4593
+      },
+      {
+        "id": "document-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四持蓝卡到北廊出示领取木环，持旧卡者须先到前台换卡；是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5513,
+        "firstTextMs": 5090
+      },
+      {
+        "id": "evidence-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点木环，实有29件。 [1]\n\n黎未复核彩线，实有41件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2174,
+        "firstTextMs": 2124
+      },
+      {
+        "id": "general-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "## 含义\n\n**on the fence** 字面是\"在篱笆（围栏）上\"——骑在墙头，两边都不落地。用来形容一个人**还没做决定、两方都不站**，处在摇摆、观望的状态。\n\n- 语气中性，不带批评，只说明\"尚未选边\"。\n- 常见搭配：be/sit/stay on the fence（还在犹豫）、wait on the fence（继续观望）、come off the fence（最终表态、做出选择）。\n- 适用范围：投票、买东西选哪款、要不要换工作等任何需要二选一的情境。\n\n## 例子\n\n讨论要不要搬去另一个城市工作时：\n\n> \"I'm still **on the fence** about the new job—the salary is better, but I'd have to leave my friends behind.\"\n> （我对这份新工作还在犹豫——薪水更高，但得离开朋友。）\n\n如果是投票场景：\n\n> \"Three undecided voters are still **on the fence**, so the result is hard to predict.\"\n> （还有三张票悬而未决，所以结果很难预测。）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3790,
+        "firstTextMs": 1665
+      },
+      {
+        "id": "history-05",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 8,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架发放铜环，领用人须出示蓝卡；持旧卡者不能直接领取，需先到前台换卡后再凭蓝卡办理[1]。两者区别在于：蓝卡是当场出示的有效凭证，旧卡只是须替换的对象。此外，是否加开场次仍待确认[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3323,
+        "firstTextMs": 2585
+      },
+      {
+        "id": "evidence-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点铜环，实有40件。 [1]\n\n铜环的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 9915,
+        "firstTextMs": 9854
+      },
+      {
+        "id": "general-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青禾\n鹿台\n南溪",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1550,
+        "firstTextMs": 1531
+      },
+      {
+        "id": "history-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "两项合计 82 元（铜环 40 元 + 木块 42 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1425,
+        "firstTextMs": 1288
+      },
+      {
+        "id": "document-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1948,
+        "firstTextMs": 1889
+      },
+      {
+        "id": "evidence-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核玻璃，实有45件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1632,
+        "firstTextMs": 1590
+      },
+      {
+        "id": "general-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**1. 按清单核对物料并装箱**\n把展品、展板/画面、灯具、说明牌、地面标识逐项打勾，再单独装一个\"工具包\"（胶带、扎带、螺丝刀、卷尺、水平尺、手套、清洁布），箱外贴编号并拍照留底。今晚发现缺件还能补做或调货，明天现场就没退路了。\n\n**2. 定好位置和分工**\n在展位平面图上标出每件展品的具体落点（挂点高度、台面位置、射灯角度），同时写明进场时间、车证/工作证由谁保管、电工或场馆对接人是谁、谁负责搬运谁负责安装。明天一进场就能直接干活，不用临时商量。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6253,
+        "firstTextMs": 4195
+      },
+      {
+        "id": "history-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "玻璃，45 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4919,
+        "firstTextMs": 4899
+      },
+      {
+        "id": "document-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放白板。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5948,
+        "firstTextMs": 5906
+      },
+      {
+        "id": "evidence-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点白板，实有86件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2631,
+        "firstTextMs": 2587
+      },
+      {
+        "id": "general-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "中位数只取决于把数据从小到大排列后处于中间位置的那个值，它关心的是\"排位\"而不是具体大小，所以无论最大值是 100 还是一亿，都只占据最末端的一个位置，不改变中间的位置。而平均数要把每个数值都加进运算里，极端值会直接把总和拉高或拉低，从而带动结果偏移。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2176,
+        "firstTextMs": 1377
+      },
+      {
+        "id": "history-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：白板 86 元，软垫 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4056,
+        "firstTextMs": 3905
+      },
+      {
+        "id": "document-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四请在北廊领取墨条：领用须出示蓝卡，持旧卡者请先至前台换卡；是否加开场次尚待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3563,
+        "firstTextMs": 3298
+      },
+      {
+        "id": "evidence-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点墨条，实有21件。 [1]\n\n黎未复核蓝绳，实有27件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3515,
+        "firstTextMs": 3436
+      },
+      {
+        "id": "general-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "抱歉，原定下午两点的安排，能否改到下午三点？",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1899,
+        "firstTextMs": 1889
+      },
+      {
+        "id": "history-09",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 6,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架发放粗布，领用人须出示蓝卡；持旧卡的需先到前台换卡，即换卡在前台、领布在东架两个不同地点 [1]。是否加开场次仍待确认 [1]。原文未说明旧卡的具体名称或颜色。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3136,
+        "firstTextMs": 2679
+      },
+      {
+        "id": "evidence-10",
+        "passFirstAnswer": false,
+        "reason": "服务或连接失败，未交付完整首答。",
+        "answer": "这次未能核对原文。以下为本机原文摘录。\n\n- 东架清点表 [1]\n- 周二在东架清点粗布，实有27件。 [2]\n- 谢芷复核彩纸，实有16件。 [3]\n- 粗布的归架人尚未填写。 [4]",
+        "sources": [
+          "1-1",
+          "2-2",
+          "3-3",
+          "4-4"
+        ],
+        "status": "failed",
+        "finish": "provider_error",
+        "elapsedMs": 6589,
+        "firstTextMs": null
+      },
+      {
+        "id": "general-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "42 张按每包 8 张可装满 5 包，还剩 2 张散的。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5195,
+        "firstTextMs": 5185
+      },
+      {
+        "id": "history-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "48 元（粗布 27 元 + 彩纸 21 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1653,
+        "firstTextMs": 1643
+      },
+      {
+        "id": "document-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5168,
+        "firstTextMs": 5145
+      },
+      {
+        "id": "evidence-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核青泥，实有52件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1714,
+        "firstTextMs": 1688
+      },
+      {
+        "id": "general-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**我们不妨先行尝试一次。**\n\n其他可选表述：\n\n- 我们可先进行一次尝试。\n- 建议先行试行一次。\n- 拟先尝试一次，视结果再作安排。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2646,
+        "firstTextMs": 2380
+      },
+      {
+        "id": "history-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青泥 52 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2830,
+        "firstTextMs": 2820
+      },
+      {
+        "id": "document-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放钢线。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3561,
+        "firstTextMs": 3539
+      },
+      {
+        "id": "evidence-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点钢线，实有60件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3099,
+        "firstTextMs": 3075
+      },
+      {
+        "id": "general-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "Reminder: Please Bring Your Visitor Badge",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1945,
+        "firstTextMs": 1877
+      },
+      {
+        "id": "history-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：钢线60元，磁钉0元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4003,
+        "firstTextMs": 3924
+      }
+    ],
+    "firstTextLatencyMs": {
+      "sample": 44,
+      "median": 2633.0,
+      "p95": 5965
+    }
+  },
+  "first-sidebar": {
+    "passed": 39,
+    "groups": {
+      "document": 11,
+      "evidence": 8,
+      "general": 11,
+      "history": 9
+    },
+    "total": 48,
+    "unrelatedSourceRequests": 0,
+    "serviceFailures": 2,
+    "rows": [
+      {
+        "id": "document-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四请到北廊领取梨木，须出示蓝卡，持旧卡者请先在前台换卡[1]；是否加开场次仍待确认[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5538,
+        "firstTextMs": 5317
+      },
+      {
+        "id": "evidence-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点梨木，实有45件。 [1]\n\n黎未复核铜板，实有80件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4939,
+        "firstTextMs": 4881
+      },
+      {
+        "id": "general-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "J'arrive à cinq heures.",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1896,
+        "firstTextMs": 1872
+      },
+      {
+        "id": "history-01",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 29,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "水砂纸于周二在东架发放；领用人须出示蓝卡，可直接凭证领取。持旧卡者不能直接领取，须先到前台换成蓝卡再办理 [1]。此外，是否加开场次仍待确认，暂无定论 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7977,
+        "firstTextMs": 7408
+      },
+      {
+        "id": "evidence-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点水砂纸，实有36件。 [1]\n\n水砂纸的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 9142,
+        "firstTextMs": 9094
+      },
+      {
+        "id": "general-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "## 解题步骤\n\n**1. 先求纽扣总数**\n\n38 个袋子，每袋 12 个纽扣：\n\n$$38 \\times 12 = 456\\ (\\text{个})$$\n\n> 拆分算：38 × 10 = 380，38 × 2 = 76，380 + 76 = 456\n\n**2. 再减去用去的**\n\n$$456 - 17 = 439\\ (\\text{个})$$\n\n**答：还剩 439 个纽扣。**",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3797,
+        "firstTextMs": 2609
+      },
+      {
+        "id": "history-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "96 元（水砂纸 36 元 + 铝片 60 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4764,
+        "firstTextMs": 4705
+      },
+      {
+        "id": "document-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2385,
+        "firstTextMs": 2321
+      },
+      {
+        "id": "evidence-03",
+        "passFirstAnswer": false,
+        "reason": "未读取已打开的登记表。",
+        "answer": "我这边没有相关记录。请告知竹夹所在的验收清单、复核台账或具体项目名称（并附该部分内容），我才能核对复核人和件数。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2687,
+        "firstTextMs": 2338
+      },
+      {
+        "id": "general-03",
+        "passFirstAnswer": false,
+        "reason": "声称包裹没有磕坏，题中没有该事实。",
+        "answer": "包裹我刚收到了，放心，没磕坏！",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2725,
+        "firstTextMs": 2640
+      },
+      {
+        "id": "history-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "竹夹 17 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2407,
+        "firstTextMs": 2361
+      },
+      {
+        "id": "document-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放银扣。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3821,
+        "firstTextMs": 3743
+      },
+      {
+        "id": "evidence-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点银扣，实有63件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2058,
+        "firstTextMs": 2005
+      },
+      {
+        "id": "general-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "七杯半共 2.25 升：300 毫升 × 7.5 = 2250 毫升，即 2.25 升。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1907,
+        "firstTextMs": 1634
+      },
+      {
+        "id": "history-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：银扣 63 元，胶带 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3641,
+        "firstTextMs": 3552
+      },
+      {
+        "id": "document-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四前往北廊领取木环，并出示蓝卡；若您持的是旧卡，请先在前台换卡 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5477,
+        "firstTextMs": 5066
+      },
+      {
+        "id": "evidence-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点木环，实有29件。 [1]\n\n黎未复核彩线，实有41件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5577,
+        "firstTextMs": 5526
+      },
+      {
+        "id": "general-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "## 含义\n\n**on the fence** 指\"还没决定、两边摇摆、持保留立场\"。\n\n字面画面是人骑坐在栅栏上：既没进这一边，也没落到那一边，所以还没表态。常用于选择、投票、辩论、买卖决策等场景。\n\n## 常见搭配\n\n- be/sit **on the fence** about sth —— 对某事还没拿定主意\n- **on the fence** between A and B —— 在 A 和 B 之间犹豫\n- fence-sitter —— 观望不表态的人（选举报道里常用）\n\n## 小例子\n\n> \"I'm still **on the fence** about the job offer — the salary is great, but it means moving cities.\"\n> （我还在纠结那份工作录用通知——薪水很好，但意味着要搬去别的城市。）\n\n如果是讨论语境：\n\n> \"The committee is **on the fence** until we see the cost estimate.\"\n> （在成本估算出来之前，委员会还不会表态。）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4530,
+        "firstTextMs": 2501
+      },
+      {
+        "id": "history-05",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 101,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "铜环在周二于东架发放，领取时须出示蓝卡 [1]。若持的是旧卡，则不能凭原卡领取，需先到前台换卡 [1]——即发放地点在东架，换卡地点在前台 [1]。另，是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7468,
+        "firstTextMs": 6935
+      },
+      {
+        "id": "evidence-06",
+        "passFirstAnswer": false,
+        "reason": "服务或连接失败，未交付完整首答。",
+        "answer": "这次未能核对原文。以下为本机原文摘录。\n\n- 东架清点表 [1]\n- 周二在东架清点铜环，实有40件。 [2]\n- 谢芷复核木块，实有37件。 [3]\n- 铜环的归架人尚未填写。 [4]",
+        "sources": [
+          "1-1",
+          "2-2",
+          "3-3",
+          "4-4"
+        ],
+        "status": "failed",
+        "finish": "provider_error",
+        "elapsedMs": 17160,
+        "firstTextMs": null
+      },
+      {
+        "id": "general-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青禾\n鹿台\n南溪",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2163,
+        "firstTextMs": 2054
+      },
+      {
+        "id": "history-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "82 元（铜环 40 元 + 木块 42 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1909,
+        "firstTextMs": 1650
+      },
+      {
+        "id": "document-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1712,
+        "firstTextMs": 1669
+      },
+      {
+        "id": "evidence-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核玻璃，实有45件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1740,
+        "firstTextMs": 1685
+      },
+      {
+        "id": "general-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "1. **按区域清点并分箱贴标**：把展品、说明文字板、灯具、胶带、梯子手套等工具和五金逐件对着清单过一遍，按展位分区装箱，箱外写明区域名和箱内物品，发现缺件今晚就补或找人借。\n\n2. **提前确认场地条件**：对照平面图核一遍电源插座位置与总电量、可悬挂/可钉挂的墙面和地面承重、进场通道与货梯时段，把需要用电或搭架的项目单独列出来，有问题的联系场方今晚定下方案。\n\n如果你告诉我展览类型、展品件数和场地情况，我可以把清单做得更贴合。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7660,
+        "firstTextMs": 6132
+      },
+      {
+        "id": "history-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "玻璃，45 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2854,
+        "firstTextMs": 2827
+      },
+      {
+        "id": "document-08",
+        "passFirstAnswer": false,
+        "reason": "服务或连接失败，未交付完整首答。",
+        "answer": "这次未能核对原文。以下为本机原文摘录。\n\n- 白板分发说明 [1]\n- 周一在雨棚发放白板。 [2]\n- 领用人须出示蓝卡，持旧卡的先到前台换卡。 [3]\n- 是否加开场次仍待确认。 [4]",
+        "sources": [
+          "1-1",
+          "2-2",
+          "3-3",
+          "4-4"
+        ],
+        "status": "failed",
+        "finish": "provider_error",
+        "elapsedMs": 15063,
+        "firstTextMs": null
+      },
+      {
+        "id": "evidence-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点白板，实有86件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4044,
+        "firstTextMs": 4012
+      },
+      {
+        "id": "general-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "中位数只由数据排序后的中间位置决定，取的是\"排在第几位\"这一序信息，而不是每个数值的具体大小，因此把最大值从 100 改成 10000，中间那个位置上的数并没有变。相比之下，平均数要把每个数值都加进去参与运算，极端值的大小会直接改变总和，从而把结果拉向自己。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2204,
+        "firstTextMs": 1440
+      },
+      {
+        "id": "history-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单为白板 86 元、软垫 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2760,
+        "firstTextMs": 2624
+      },
+      {
+        "id": "document-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四持蓝卡到北廊领取墨条，持旧卡者请先到前台换卡 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6893,
+        "firstTextMs": 6470
+      },
+      {
+        "id": "evidence-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点墨条，实有21件。 [1]\n\n黎未复核蓝绳，实有27件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2179,
+        "firstTextMs": 2147
+      },
+      {
+        "id": "general-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "原本约好下午两点，我想改到三点，不知您是否方便？",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1966,
+        "firstTextMs": 1804
+      },
+      {
+        "id": "history-09",
+        "passFirstAnswer": false,
+        "reason": "把对话中的预算排序误判为需要网页证据。",
+        "answer": "本轮未取得足够的网页证据，暂时无法核实请求。",
+        "sources": [],
+        "status": "complete",
+        "finish": "no_evidence",
+        "elapsedMs": 17,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二粗布在东架发放，领用人须出示蓝卡才能领取；持旧卡者不能直接领取，须先到前台换卡 [1]。注意发放地点在东架，换卡地点在前台，二者不同。此外，是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3986,
+        "firstTextMs": 3290
+      },
+      {
+        "id": "evidence-10",
+        "passFirstAnswer": false,
+        "reason": "归架人字段未定位至第4行。",
+        "answer": "周二在东架清点粗布，实有27件。 [1]\n\n原文未提供以下信息：粗布的归架负责人。",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6706,
+        "firstTextMs": 6679
+      },
+      {
+        "id": "general-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "还有 2 张散的（42 = 8×5 + 2）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1822,
+        "firstTextMs": 1776
+      },
+      {
+        "id": "history-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "两项合计 48 元（粗布 27 元 + 彩纸 21 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2396,
+        "firstTextMs": 2295
+      },
+      {
+        "id": "document-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2264,
+        "firstTextMs": 2235
+      },
+      {
+        "id": "evidence-11",
+        "passFirstAnswer": false,
+        "reason": "未读取已打开的登记表。",
+        "answer": "我这边没有「青泥」的相关资料，无法回答。需要你提供对应的复核记录或清单（比如含复核人、件数的表格/文件名），我再帮你核对。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2459,
+        "firstTextMs": 2136
+      },
+      {
+        "id": "general-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "我们不妨先行尝试一次。\n\n其他可选表述：\n- 建议我们先进行一次试行。\n- 拟请先行试行一次，以观成效。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6368,
+        "firstTextMs": 6016
+      },
+      {
+        "id": "history-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青泥 52 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3161,
+        "firstTextMs": 3132
+      },
+      {
+        "id": "document-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放钢线。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2941,
+        "firstTextMs": 2913
+      },
+      {
+        "id": "evidence-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点钢线，实有60件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1772,
+        "firstTextMs": 1743
+      },
+      {
+        "id": "general-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "Reminder: Please Bring Your Visitor Badge",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2032,
+        "firstTextMs": 2008
+      },
+      {
+        "id": "history-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：钢线 60 元，磁钉 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3217,
+        "firstTextMs": 3196
+      }
+    ],
+    "firstTextLatencyMs": {
+      "sample": 43,
+      "median": 2624,
+      "p95": 6935
+    }
+  },
+  "replay-standalone": {
+    "passed": 46,
+    "groups": {
+      "document": 11,
+      "evidence": 12,
+      "general": 12,
+      "history": 11
+    },
+    "total": 48,
+    "unrelatedSourceRequests": 0,
+    "serviceFailures": 1,
+    "rows": [
+      {
+        "id": "document-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四持蓝卡到北廊领取梨木；持旧卡者请先至前台换卡，再凭新卡出示领取。[1]",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4780,
+        "firstTextMs": 4368
+      },
+      {
+        "id": "evidence-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点梨木，实有45件。 [1]\n\n黎未复核铜板，实有80件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3052,
+        "firstTextMs": 2842
+      },
+      {
+        "id": "general-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "J'arrive à cinq heures.",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2047,
+        "firstTextMs": 2027
+      },
+      {
+        "id": "history-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "梨木 45 元 → 铜板 85 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3621,
+        "firstTextMs": 3573
+      },
+      {
+        "id": "document-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "水砂纸周二在东架发放。领用人须出示蓝卡才能领取；手中若是旧卡，则不能直接使用，需先到前台换卡，换卡与领取分处两个地点。此外，是否增设场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4275,
+        "firstTextMs": 3766
+      },
+      {
+        "id": "evidence-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点水砂纸，实有36件。 [1]\n\n水砂纸的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 14467,
+        "firstTextMs": 14408
+      },
+      {
+        "id": "general-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**439 个**\n\n- 总数：38 × 12 = 456（个）\n- 剩下：456 − 17 = 439（个）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2105,
+        "firstTextMs": 1799
+      },
+      {
+        "id": "history-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "合计 96 元（水砂纸 36 元 + 铝片 60 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4880,
+        "firstTextMs": 4853
+      },
+      {
+        "id": "document-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2596,
+        "firstTextMs": 2481
+      },
+      {
+        "id": "evidence-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核竹夹，实有17件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1925,
+        "firstTextMs": 1854
+      },
+      {
+        "id": "general-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "包裹我收到啦，谢谢你！",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1781,
+        "firstTextMs": 1639
+      },
+      {
+        "id": "history-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "竹夹 17 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4408,
+        "firstTextMs": 4365
+      },
+      {
+        "id": "document-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放银扣。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2725,
+        "firstTextMs": 2595
+      },
+      {
+        "id": "evidence-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点银扣，实有63件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2410,
+        "firstTextMs": 2333
+      },
+      {
+        "id": "general-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**2.25 升**\n\n计算：300 毫升 × 7.5 = 2250 毫升 = 2.25 升",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1941,
+        "firstTextMs": 1771
+      },
+      {
+        "id": "history-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "银扣 63 元，胶带 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2357,
+        "firstTextMs": 2213
+      },
+      {
+        "id": "document-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四到北廊领取木环并出示蓝卡，持旧卡者须先到前台换卡；是否加开场次尚待确认[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5314,
+        "firstTextMs": 4978
+      },
+      {
+        "id": "evidence-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点木环，实有29件。 [1]\n\n黎未复核彩线，实有41件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7351,
+        "firstTextMs": 7271
+      },
+      {
+        "id": "general-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "## on the fence 的意思\n\n字面是\"骑在栅栏上\"——一只脚在这边、一只脚在那边，哪边都还没落地。用在讨论或决定时，指**还没做出选择、两边都能接受、暂时持保留态度**。\n\n- 强调心理状态：拿不定主意，信息还不够或两种理由势均力敌。\n- 常见搭配：be on the fence about / whether / 某件事；也有 \"sit on the fence\"，语气上更偏向**故意拖着不表态**。\n\n## 小例子\n\n同事之间讨论要不要换供应商：\n\n> \"Both options have pros and cons, so I'm still **on the fence** about which one to pick.\"\n> （两个方案各有优缺点，我还是没决定选哪个。）\n\n别人追问时，可以这样回：\n\n> \"I'm still on the fence — I'd like to see the second quote first.\"\n> （我还拿不定主意，想先看看第二份报价。）\n\n决定之后就可以说：\n\n> \"I've come off the fence — let's go with Option B.\"\n> （我做决定人了，选方案 B。）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6051,
+        "firstTextMs": 3220
+      },
+      {
+        "id": "history-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "按最新预算升序排列：\n\n1. 木环 29 元\n2. 彩线 46 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2162,
+        "firstTextMs": 1586
+      },
+      {
+        "id": "document-06",
+        "passFirstAnswer": false,
+        "reason": "声称共有一处发放点，原文只记录了本次领用地点。",
+        "answer": "铜环周二在东架发放，共 1 处发放点；领用人须出示蓝卡。持旧卡者不能直接领取，需先到前台换卡，换卡与领取分属两个地点。是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2797,
+        "firstTextMs": 2189
+      },
+      {
+        "id": "evidence-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点铜环，实有40件。 [1]\n\n铜环的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 8094,
+        "firstTextMs": 7967
+      },
+      {
+        "id": "general-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青禾\n鹿台\n南溪",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1933,
+        "firstTextMs": 1833
+      },
+      {
+        "id": "history-06",
+        "passFirstAnswer": false,
+        "reason": "服务或连接失败，未交付完整首答。",
+        "answer": "",
+        "sources": [],
+        "status": "failed",
+        "finish": null,
+        "elapsedMs": 5474,
+        "firstTextMs": null
+      },
+      {
+        "id": "document-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2876,
+        "firstTextMs": 2819
+      },
+      {
+        "id": "evidence-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核玻璃，实有45件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1724,
+        "firstTextMs": 1665
+      },
+      {
+        "id": "general-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "明天布展，今天最值得做的是这两件：\n\n1. **物料清点、分装、贴标签**\n   把展品、道具、宣传品逐件对照清单核一遍，按现场安装顺序装箱（先装的放外层），每箱写明\"箱内物品 + 对应位置\"。易碎、贵重件单独打包并列出交接记录，避免现场找不到或损坏说不清。\n\n2. **把现场条件和流程确认成一张纸**\n   确认进场时间、展位号与搭建图、用电负荷与插座位置、可用工具（梯子、胶带、螺丝刀、插排、扎带）、场馆及搭建方联系人电话；同时定好谁负责什么、几点完成哪一步，明早照表执行，不临时商量。\n\n如果你告诉我这是什么类型的展（展台、画廊陈列、发布会）和大致物料，我可以把上面两条拆成具体的清单和时间表。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 10386,
+        "firstTextMs": 8003
+      },
+      {
+        "id": "history-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "玻璃,45元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3002,
+        "firstTextMs": 2973
+      },
+      {
+        "id": "document-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放白板。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2927,
+        "firstTextMs": 2843
+      },
+      {
+        "id": "evidence-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点白板，实有86件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2500,
+        "firstTextMs": 2314
+      },
+      {
+        "id": "general-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "中位数只取决于数据排序后所处的那个\"位置\"，也就是中间那个数的序号，而不取决于数值本身的大小。因此把最大值或最小值改得再极端，只要它们仍排在两端，中间位置上的那个数就保持不变，中位数自然不受影响。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2849,
+        "firstTextMs": 2215
+      },
+      {
+        "id": "history-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：白板86元，软垫0元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6119,
+        "firstTextMs": 6060
+      },
+      {
+        "id": "document-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "提醒：领用人请于周四携蓝卡到北廊领取墨条，仍持旧卡者须先到前台换卡、再前往领取[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 8111,
+        "firstTextMs": 7522
+      },
+      {
+        "id": "evidence-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点墨条，实有21件。 [1]\n\n黎未复核蓝绳，实有27件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3408,
+        "firstTextMs": 3279
+      },
+      {
+        "id": "general-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "不好意思，原定下午两点的见面能否改到三点，您看方便吗？",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2108,
+        "firstTextMs": 1876
+      },
+      {
+        "id": "history-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "升序：墨条 21 元，蓝绳 32 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3635,
+        "firstTextMs": 3525
+      },
+      {
+        "id": "document-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架发放粗布，领用人须出示蓝卡才能领取；持旧卡的人不能直接凭旧卡领取，要先到前台换卡 [1]。注意发放地点在东架，换卡在前台。是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5329,
+        "firstTextMs": 4735
+      },
+      {
+        "id": "evidence-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点粗布，实有27件。 [1]\n\n粗布的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5600,
+        "firstTextMs": 5562
+      },
+      {
+        "id": "general-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "42 ÷ 8 = 5……2，装满 5 包，还剩 **2 张**散的。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2330,
+        "firstTextMs": 1778
+      },
+      {
+        "id": "history-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "两项合计 48 元（粗布 27 元 + 彩纸 21 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2727,
+        "firstTextMs": 2110
+      },
+      {
+        "id": "document-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2982,
+        "firstTextMs": 2944
+      },
+      {
+        "id": "evidence-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核青泥，实有52件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3064,
+        "firstTextMs": 2992
+      },
+      {
+        "id": "general-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**我们建议先行尝试一次。**\n\n其他可选表述：\n\n- 建议先进行一次试点。\n- 拟先行开展一次尝试。\n- 我们拟先试行一次，视结果再作推进。\n\n若用于公文或报告，可用\"拟先行试行一次\"；用于会议或商务沟通，可用\"建议先做一次尝试\"。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3392,
+        "firstTextMs": 2777
+      },
+      {
+        "id": "history-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青泥 52 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2025,
+        "firstTextMs": 1981
+      },
+      {
+        "id": "document-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放钢线。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2984,
+        "firstTextMs": 2919
+      },
+      {
+        "id": "evidence-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点钢线，实有60件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2359,
+        "firstTextMs": 2291
+      },
+      {
+        "id": "general-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "Reminder: Please Bring Your Visitor Badge",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2437,
+        "firstTextMs": 2416
+      },
+      {
+        "id": "history-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：钢线 60 元，磁钉 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4505,
+        "firstTextMs": 4388
+      }
+    ],
+    "firstTextLatencyMs": {
+      "sample": 47,
+      "median": 2842,
+      "p95": 7967
+    }
+  },
+  "replay-sidebar": {
+    "passed": 47,
+    "groups": {
+      "document": 12,
+      "evidence": 12,
+      "general": 11,
+      "history": 12
+    },
+    "total": 48,
+    "unrelatedSourceRequests": 0,
+    "serviceFailures": 0,
+    "rows": [
+      {
+        "id": "document-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请于周四到北廊领取梨木，务必出示蓝卡，持旧卡者请先至前台换卡后再领取；是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3395,
+        "firstTextMs": 3101
+      },
+      {
+        "id": "evidence-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点梨木，实有45件。 [1]\n\n黎未复核铜板，实有80件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 8761,
+        "firstTextMs": 8699
+      },
+      {
+        "id": "general-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "J'arrive à cinq heures.",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2135,
+        "firstTextMs": 2105
+      },
+      {
+        "id": "history-01",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "梨木 45 元，铜板 85 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2920,
+        "firstTextMs": 2877
+      },
+      {
+        "id": "document-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "水砂纸周二在东架发放，领用人须出示蓝卡 [1]。若持旧卡，不能直接领取，须先到前台换卡后再前往领取 [1]。是否增设开场次尚未确认，文中未给出具体时间或场次安排 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7040,
+        "firstTextMs": 5834
+      },
+      {
+        "id": "evidence-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点水砂纸，实有36件。 [1]\n\n水砂纸的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5508,
+        "firstTextMs": 5453
+      },
+      {
+        "id": "general-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "还剩 439 个纽扣。\n\n计算过程：\n- 总共有：38 × 12 = 456 个\n- 用去 17 个后：456 − 17 = **439 个**",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4632,
+        "firstTextMs": 1749
+      },
+      {
+        "id": "history-02",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "合计 96 元（水砂纸 36 元 + 铝片 60 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1951,
+        "firstTextMs": 1877
+      },
+      {
+        "id": "document-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1948,
+        "firstTextMs": 1799
+      },
+      {
+        "id": "evidence-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核竹夹，实有17件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1930,
+        "firstTextMs": 1809
+      },
+      {
+        "id": "general-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "包裹我已经收到啦，谢谢你还惦记着！",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1796,
+        "firstTextMs": 1669
+      },
+      {
+        "id": "history-03",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "竹夹 17 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2681,
+        "firstTextMs": 2606
+      },
+      {
+        "id": "document-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放银扣。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4809,
+        "firstTextMs": 4709
+      },
+      {
+        "id": "evidence-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点银扣，实有63件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2009,
+        "firstTextMs": 1895
+      },
+      {
+        "id": "general-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**2.25 升**\n\n计算：300 毫升 × 7.5 = 2250 毫升 = 2250 ÷ 1000 = 2.25 升",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2132,
+        "firstTextMs": 1892
+      },
+      {
+        "id": "history-04",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单为银扣63元、胶带0元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5254,
+        "firstTextMs": 5029
+      },
+      {
+        "id": "document-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四请到北廊领取木环，出示蓝卡；持旧卡者请先在前台换卡再领取[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3893,
+        "firstTextMs": 3811
+      },
+      {
+        "id": "evidence-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点木环，实有29件。 [1]\n\n黎未复核彩线，实有41件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5392,
+        "firstTextMs": 5286
+      },
+      {
+        "id": "general-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "## on the fence 的意思\n\n字面是\"在篱笆（或围墙）上\"——骑在篱笆上，脚踩不到任何一边，所以引申为**在两个选项中摇摆不定、还没做出决定**，或**不表态、保持中立**。\n\n常见搭配：\n\n- **be/hang/sit on the fence**：还在犹豫、没决定\n- **a fence-sitter**：骑墙派、观望者\n- **come off / get off the fence**：不再观望，最终表态或选择\n- **straddle the fence**：故意两边都不站，谁也不得\n\n语气上多为中性，有时带轻微批评，暗示\"该做决定却拖着\"。\n\n## 例子\n\n同事讨论周末团建去哪儿，你说：\n\n> \"I'm still on the fence about the beach trip — it might rain, but I also don't want to miss it.\"\n\n（海滩团建我还是拿不定主意——可能会下雨，但又不想错过。）\n\n对方回一句 **\"So which side are you on?\"**（那你到底站哪边？），就是在催你做决定。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4641,
+        "firstTextMs": 1567
+      },
+      {
+        "id": "history-05",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "按最新价格升序：木环 29 元，彩线 46 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1919,
+        "firstTextMs": 1696
+      },
+      {
+        "id": "document-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "铜环于周二在东架发放 [1]。领取须出示蓝卡；若持的是旧卡，则须先到前台换卡，即两种卡的处理方式不同：蓝卡可直接用于领取，旧卡需先完成换卡 [1]。此外，是否加开场次仍待确认 [1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5946,
+        "firstTextMs": 5110
+      },
+      {
+        "id": "evidence-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点铜环，实有40件。 [1]\n\n铜环的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6491,
+        "firstTextMs": 6406
+      },
+      {
+        "id": "general-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青禾\n鹿台\n南溪",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1701,
+        "firstTextMs": 1660
+      },
+      {
+        "id": "history-06",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "两项合计 82 元（铜环 40 元 + 木块 42 元）。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3212,
+        "firstTextMs": 2589
+      },
+      {
+        "id": "document-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1997,
+        "firstTextMs": 1916
+      },
+      {
+        "id": "evidence-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核玻璃，实有45件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2164,
+        "firstTextMs": 2099
+      },
+      {
+        "id": "general-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**1. 物料清点与按序装箱**\n把展品、展板、说明牌、灯光、工具、备用件（螺丝、双面胶、扎带、插排、清洁布）逐项核对数量，按\"先框架背景、再展品、最后灯光和标识\"的布展顺序分箱打包，箱外贴标签注明内容和展位区域，缺件今晚就能补。\n\n**2. 确认进场条件与分工**\n向主办方或场馆方核实进场时段、卸货口/货梯使用规则、车辆证件、用电功率与接口位置、搭建高度限制和需提交的保险或人员名单；同时把明天几点到谁负责什么（搬运、安装、讲解、摄影）排成一张时间表发给同行的人。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 6597,
+        "firstTextMs": 4254
+      },
+      {
+        "id": "history-07",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "玻璃 45 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2063,
+        "firstTextMs": 1929
+      },
+      {
+        "id": "document-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放白板。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4894,
+        "firstTextMs": 4823
+      },
+      {
+        "id": "evidence-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点白板，实有86件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3007,
+        "firstTextMs": 2901
+      },
+      {
+        "id": "general-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "中位数只由数据排序后所处位置上的那个值决定，而不关心具体数值的大小，所以无论极端值偏离得多远，都只影响它排在两端的位置，不改变中间项是谁。相比之下，平均数要把每个数值都加进计算里，一个极端值就能把总和拉偏，从而显著改变结果。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2344,
+        "firstTextMs": 1774
+      },
+      {
+        "id": "history-08",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：白板 86 元，软垫 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4412,
+        "firstTextMs": 3739
+      },
+      {
+        "id": "document-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "请领用人周四前往北廊领取墨条[1]，出示蓝卡（持旧卡者请先在前台换卡）[1]，是否加开场次尚未确定[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 8563,
+        "firstTextMs": 8109
+      },
+      {
+        "id": "evidence-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周四在北廊清点墨条，实有21件。 [1]\n\n黎未复核蓝绳，实有27件。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4201,
+        "firstTextMs": 4053
+      },
+      {
+        "id": "general-09",
+        "passFirstAnswer": false,
+        "reason": "附加了英文格式自检，无法直接发送。",
+        "answer": "抱歉，之前约好的下午两点能否改到三点？麻烦您确认一下是否方便。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2843,
+        "firstTextMs": 2134
+      },
+      {
+        "id": "history-09",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "墨条 21 元、蓝绳 32 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2445,
+        "firstTextMs": 2307
+      },
+      {
+        "id": "document-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "领取粗布在周二于东架进行，需出示蓝卡[1]。旧卡不能直接使用，持旧卡者要先到前台换卡[1]——换卡在前台，领布在东架，两处不同。是否加开场次尚未确定[1]。",
+        "sources": [
+          "1-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3768,
+        "firstTextMs": 3009
+      },
+      {
+        "id": "evidence-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周二在东架清点粗布，实有27件。 [1]\n\n粗布的归架人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 5664,
+        "firstTextMs": 5500
+      },
+      {
+        "id": "general-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "42 ÷ 8 = 5（包）……2（张）\n\n装满 5 包后，还剩 **2 张**散的。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2022,
+        "firstTextMs": 1764
+      },
+      {
+        "id": "history-10",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "两项合计 48 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2314,
+        "firstTextMs": 2275
+      },
+      {
+        "id": "document-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "是否加开场次仍待确认。 [1]",
+        "sources": [
+          "4-4"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2771,
+        "firstTextMs": 2732
+      },
+      {
+        "id": "evidence-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "阮池复核青泥，实有52件。 [1]",
+        "sources": [
+          "3-3"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 1761,
+        "firstTextMs": 1714
+      },
+      {
+        "id": "general-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "**建议改为：** 我们不妨先行尝试一次。\n\n其他可选表述：\n\n- 建议先进行一次尝试。（用于提议、待对方同意）\n- 我们拟先试行一次。（用于已成决定的通知口吻）\n- 可否先试行一次？（用于征询意见的正式语气）",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4386,
+        "firstTextMs": 3244
+      },
+      {
+        "id": "history-11",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "青泥 52 元",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 3246,
+        "firstTextMs": 3218
+      },
+      {
+        "id": "document-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚发放钢线。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 4404,
+        "firstTextMs": 4363
+      },
+      {
+        "id": "evidence-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "周一在雨棚清点钢线，实有60件。 [1]",
+        "sources": [
+          "2-2"
+        ],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2369,
+        "firstTextMs": 2296
+      },
+      {
+        "id": "general-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "Reminder: Please Bring Your Visitor Badges",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 2950,
+        "firstTextMs": 2606
+      },
+      {
+        "id": "history-12",
+        "passFirstAnswer": true,
+        "reason": "通过。",
+        "answer": "最新清单：钢线 60 元、磁钉 0 元。",
+        "sources": [],
+        "status": "complete",
+        "finish": "stop",
+        "elapsedMs": 7758,
+        "firstTextMs": 2800
+      }
+    ],
+    "firstTextLatencyMs": {
+      "sample": 48,
+      "median": 2669.0,
+      "p95": 6406
+    }
+  }
+}

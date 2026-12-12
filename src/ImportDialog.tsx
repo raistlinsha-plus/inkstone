@@ -130,6 +130,8 @@ export default function ImportDialog({
                   "md",
                   "markdown",
                   "txt",
+                  "pdf",
+                  "docx",
                   "json",
                   "mmd",
                   "png",
@@ -242,6 +244,16 @@ export default function ImportDialog({
     !result.warnings.length &&
     failed.length > 0 &&
     failed.every((item) => paths.includes(item.source));
+  const sourceNames = new Map<string, string>();
+  for (const path of [...paths, ...items.map((item) => item.source)]) {
+    const name = path.split(/[\\/]/).at(-1) || path;
+    const previous = sourceNames.get(name);
+    sourceNames.set(name, previous === undefined || previous === path ? path : "");
+  }
+  function location(path: string) {
+    const name = path.split(/[\\/]/).at(-1) || path;
+    return sourceNames.get(name) === path ? name : path;
+  }
   const complete =
     !!result &&
     !result.cancelled &&
@@ -258,7 +270,7 @@ export default function ImportDialog({
       <div className="modal-heading">
         <div>
           <h2>{msg("导入本地文档")}</h2>
-          <p>{msg("复制到当前文档空间，保留外部原件。")}</p>
+          <p>{t("PDF 按页、Word 按段落生成可编辑笔记，原件随附件包保存。", "PDF pages and Word paragraphs become editable notes. Export the bundle to keep the original.")}</p>
         </div>
         <button disabled={locked} aria-label={msg("关闭导入")} onClick={close}>
           <X size={18} />
@@ -324,7 +336,7 @@ export default function ImportDialog({
       {paths.length > 0 && (
         <ul className="import-paths">
           {paths.map((p) => (
-            <li key={p}>{p.split("/").at(-1)}</li>
+            <li key={p} title={p}>{location(p)}</li>
           ))}
         </ul>
       )}
@@ -342,8 +354,8 @@ export default function ImportDialog({
           {skip && (
             <p>
               {t(
-                `其中 ${preview.existing ?? 0} 项已存在于目标空间，将跳过。`,
-                `${preview.existing ?? 0} already in the destination space and will be skipped.`,
+                `其中 ${preview.existing ?? 0} 项与已有或本批原件重复，将使用同一副本。`,
+                `${preview.existing ?? 0} match an existing or same-batch copy and will be skipped.`,
               )}
             </p>
           )}
@@ -395,8 +407,8 @@ export default function ImportDialog({
       </div>
       <p className="preview-help">
         {t(
-          "文本每篇最多 2 MB，内嵌图片最多 8 MB。独立图片支持最多 64 MB 的 HEIC、HEIF、JPEG、PNG、WebP 或 GIF。文字识别在本机完成。",
-          "Text files up to 2 MB, embedded images up to 8 MB. Import standalone HEIC, HEIF, JPEG, PNG, WebP or GIF files up to 64 MB. Text recognition runs on this Mac.",
+          "PDF（Mac）和 DOCX 原件每份最多 8 MB，提取后正文最多 2 MB。扫描页会标明待 OCR。文本每篇最多 2 MB，内嵌图片最多 8 MB，独立图片最多 64 MB。",
+          "PDF (Mac) and DOCX originals can be up to 8 MB, with up to 2 MB of extracted text. Scanned pages are marked for OCR. Text files: 2 MB, embedded images: 8 MB, standalone images: 64 MB.",
         )}
       </p>
       {busy && (
@@ -414,7 +426,7 @@ export default function ImportDialog({
           </strong>
           {items.map((i, n) => (
             <div className={"import-item " + i.status} key={i.source + n}>
-              <span>{i.source.split("/").at(-1)}</span>
+              <span title={i.source}>{location(i.source)}</span>
               <small>{i.message}</small>
               {i.documentId &&
                 (i.status === "imported" || i.status === "skipped") &&

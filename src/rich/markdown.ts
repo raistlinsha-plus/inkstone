@@ -1,4 +1,5 @@
 import { parseMarkdown, type MarkdownNode } from "../content/blocks";
+import { isHtmlComment } from "../content/htmlComments";
 import { taskAnnotation } from "../content/tasks";
 const rawTypes = new Set([
   "html",
@@ -43,7 +44,7 @@ const unsupported = (
   return (
     (rawTypes.has(n.type) &&
       !resolved &&
-      !(n.type === "html" && isSafeBreak(n.value))) ||
+      !(n.type === "html" && (isSafeBreak(n.value) || isHtmlComment(n.value)))) ||
     !!n.children?.some((child, i) => {
       const task = i === 0 && n.type === "listItem" ? taskAnnotation(n) : null;
       return task && child.children

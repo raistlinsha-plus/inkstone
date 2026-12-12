@@ -2,21 +2,17 @@
 
 [简体中文](docs/README.zh-CN.md) · **English**
 
-Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model to draft a message, ask questions with citations or update a brief. When a source changes, find the passage that relied on it and decide what to keep.
+Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model for everyday chat, read a document with citations or ask across one space. Turn a checked answer into a guest notice, illustrate it and schedule a checklist item in the same note.
 
-**v1.11.3 stable source release** · Chat with your own model, read an open document or turn a pair of reports into a meeting agenda and invitation.
-
-[**Get the v1.11.3 source release**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3) · [**Download the Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [**Try the preset brief demo**](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Desktop quickstart](docs/QUICKSTART.en.md)
+[**v1.18.1 release candidate and checksums**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1) · [**Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1) · [Desktop quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v1.18.1.en.md) · [Latest stable source (v1.11.3)](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
 
 The DMG is a prerelease for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445) Windows 11 x64 is a source-only engineering candidate.
 
-## Try a document question and a meeting
+## Try it with two notes
 
-Open a saved note, choose **Ask about this document** and ask for a three-sentence summary. Open a citation to check the source. While the answer is coming in, start another conversation in **AI chat** to draft an email, then return to the summary. If the connection drops, the conversation keeps the text it received. You decide whether to retry.
+Import the workshop announcement and its correction into a space. Ask the announcement when guests may enter, then ask the whole space for the revised room and arrival time. Follow the citation to the correction. Use the checked facts for a guest notice, add a picture and open the original checklist item in Calendar.
 
-To prepare for a meeting, open **Office tasks**, select meeting materials and attach two reports. Ask for a 30-minute agenda covering the open decisions. Return to chat while the job runs. Review the source quotes, then save the agenda and invitation to your space separately.
-
-On 48 new questions, standalone chat passed 36 on the first attempt and the document sidebar passed 29. Both had connection failures and incorrect answers. Check carried-over requirements when revising a draft and verify each fact when asking for several at once. [Release guide and evaluation](docs/DELIVERY-v1.11.3.en.md)
+[Workshop exercise and Markdown files](examples/v1.18-workbench/README.md) · [Desktop guide](docs/USER-MANUAL.en.md) · [Release evaluation](docs/DELIVERY-v1.18.1.en.md)
 
 ## One changed deadline, one paragraph to update
 
