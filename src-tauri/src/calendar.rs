@@ -641,6 +641,53 @@ mod tests {
         assert_eq!(refresh(data.path(), "inbox").unwrap().documents.len(), 1);
     }
     #[test]
+    fn tracked_row_survives_note_rename_folder_move_and_recovery_beside_a_namesake() {
+        let data = tempfile::tempdir().unwrap();
+        let root = data.path();
+        let id = "3d80bc87-409c-4a11-adae-624430c64a2d";
+        let other_id = "39257614-4df0-43c8-89fb-d1bc2ef068b4";
+        let source = format!("- [ ] 核对附件 <!--inkstone-task:v1 {{\"id\":\"{id}\"}}-->\n");
+        let doc = library::create_document(root, "inbox", "Checklist.md", &source).unwrap();
+        let other =
+            library::create_document(root, "inbox", "Weekly.md", &source.replace(id, other_id))
+                .unwrap();
+        library::rename(root, &doc.id, "Weekly.md").unwrap();
+        let layout = |action: &str, doc: Option<String>| {
+            crate::organization::change_layout(
+                root,
+                "inbox".into(),
+                Some(action.into()),
+                Some("资料".into()),
+                doc,
+            )
+            .unwrap()
+        };
+        layout("folder", None);
+        assert_eq!(
+            serde_json::to_value(layout("move", Some(doc.id.clone()))).unwrap()["locations"][&doc.id],
+            "资料"
+        );
+        let assert_rows = || {
+            let view = refresh(root, "inbox").unwrap();
+            for (document, task) in [(&doc, id), (&other, other_id)] {
+                let note = view
+                    .documents
+                    .iter()
+                    .find(|d| d.document_id == document.id)
+                    .unwrap();
+                assert_eq!(note.task_rows[0].id(), task);
+                assert_eq!(note.content, source.replace(id, task));
+            }
+        };
+        assert_rows();
+        library::trash(root, &doc.id, false).unwrap();
+        let view = refresh(root, "inbox").unwrap();
+        assert_eq!(view.documents.len(), 1);
+        assert_eq!(view.documents[0].document_id, other.id);
+        library::trash(root, &doc.id, true).unwrap();
+        assert_rows();
+    }
+    #[test]
     fn task_projection_rebuilds_and_refuses_to_overwrite_pending_drafts() {
         let data = tempfile::tempdir().unwrap();
         let id = "c729524a-9cc2-4ac2-a0f5-5a034429de64";

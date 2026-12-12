@@ -141,6 +141,7 @@ pub enum EditReference {
         document_id: String,
         hash: String,
     },
+    Note { target: crate::note_image::occurrence::Selection, hash: String },
     Pixels {
         url: String,
     },
@@ -162,6 +163,7 @@ fn decode_pixels(url: &str) -> Result<(Vec<u8>, &'static str, &'static str), Str
 fn reference_pixels(data: &Path, reference: EditReference) -> Result<String, String> {
     match reference {
         EditReference::Pixels { url } => Ok(url),
+        EditReference::Note { target, hash } => crate::note_image::occurrence::checked_pixels(data, &target, &hash),
         EditReference::Managed {
             project_id,
             document_id,
@@ -190,34 +192,54 @@ async fn generate(
         #[cfg(feature = "desktop-e2e")]
         crate::desktop_test::endpoint(&provider.base_url)?;
         let (bytes, ext, mime) = decode_pixels(url)?;
-        let part = reqwest::multipart::Part::bytes(bytes)
-            .file_name(format!("reference.{ext}"))
-            .mime_str(mime)
-            .map_err(|_| "图片类型无效")?;
-        let mut form = reqwest::multipart::Form::new()
-            .text("model", provider.model.clone())
-            .text("prompt", prompt.to_owned())
-            .text("n", "1")
-            .part("image", part);
-        if !provider.model.starts_with("gpt-image") {
-            form = form.text("response_format", "b64_json");
-        }
-        if cancel.load(Ordering::SeqCst) {
-            return Err("操作已取消".into());
-        }
-        let mut req = client
-            .post(format!(
-                "{}/images/edits",
-                provider.base_url.trim_end_matches('/')
-            ))
-            .multipart(form);
-        if let Some(key) = key.filter(|s| !s.is_empty()) {
-            req = req.bearer_auth(key);
-        }
+        if cancel.load(Ordering::SeqCst) { return Err("操作已取消".into()); }
         started();
-        let response = tokio::select! {
-            r = req.send() => r.map_err(|_| "无法连接图片编辑服务，请核对服务状态后再决定是否重试")?,
-            _ = providers::wait_cancel(cancel) => return Err("操作已取消".into()),
+        let began = std::time::Instant::now();
+        let mut pauses = providers::HANDSHAKE_BACKOFF_MS.into_iter();
+        let response = loop {
+            if cancel.load(Ordering::SeqCst) { return Err("操作已取消".into()); }
+            let part = reqwest::multipart::Part::bytes(bytes.clone())
+                .file_name(format!("reference.{ext}"))
+                .mime_str(mime)
+                .map_err(|_| "图片类型无效")?;
+            let mut form = reqwest::multipart::Form::new()
+                .text("model", provider.model.clone())
+                .text("prompt", prompt.to_owned())
+                .text("n", "1")
+                .part("image", part);
+            if !provider.model.starts_with("gpt-image") {
+                form = form.text("response_format", "b64_json");
+            }
+            let mut req = client
+                .post(format!(
+                    "{}/images/edits",
+                    provider.base_url.trim_end_matches('/')
+                ))
+                .multipart(form);
+            if let Some(key) = key.filter(|s| !s.is_empty()) {
+                req = req.bearer_auth(key);
+            }
+            let result = tokio::select! {
+                r = req.send() => r,
+                _ = providers::wait_cancel(cancel) => return Err("操作已取消".into()),
+            };
+            match result {
+                Ok(response) => break response,
+                Err(error) => {
+                    if began.elapsed().as_secs() < 9 && providers::transient_handshake(&error) {
+                        if let Some(ms) = pauses.next() {
+                            tokio::select! {
+                                _ = tokio::time::sleep(std::time::Duration::from_millis(ms)) => (),
+                                _ = providers::wait_cancel(cancel) => return Err("操作已取消".into()),
+                            }
+                            continue;
+                        }
+                    }
+                    return Err(if error.is_timeout() { "图片编辑服务超时，请检查是否已计费后再决定重试" }
+                        else if error.is_connect() { "无法连接图片编辑服务，请核对服务地址和网络" }
+                        else { "等待图片编辑结果时连接中断，服务可能已处理本次请求" }.into());
+                }
+            }
         };
         if !response.status().is_success() {
             return Err(match response.status().as_u16() {
@@ -447,13 +469,7 @@ fn save_preview(
     let temp = builder.tempdir().map_err(|e| e.to_string())?;
     let path = temp.path().join(format!("{title}.{ext}"));
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    media::import_image(
-        data,
-        project,
-        &path,
-        media::Duplicates::Folder(folder),
-        folder,
-    )
+    media::import_generated_image(data, project, &path, folder)
 }
 
 #[derive(Deserialize, Serialize)]
@@ -586,6 +602,37 @@ pub(crate) fn task_results(data: &Path, job_id: &str) -> Result<Vec<String>, Str
     Ok(results)
 }
 
+/// Only assets explicitly saved from this conversation can become its next reference.
+#[tauri::command]
+pub async fn image_generation_conversation(
+    state: State<'_, AppState>, conversation_id: String,
+) -> Result<Vec<library::Document>, String> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || conversation_images(&data, &conversation_id))
+        .await.map_err(|_| "读取会话配图失败".to_owned())?
+}
+
+fn conversation_images(data: &Path, conversation: &str) -> Result<Vec<library::Document>, String> {
+    let id = uuid::Uuid::parse_str(conversation).map_err(|_| "会话标识无效")?;
+    let db = library::conn(data)?;
+    if !has_origins(&db)? { return Ok(Vec::new()); }
+    let mut query = db.prepare("SELECT o.document,o.hash FROM image_origins o
+        JOIN documents d ON d.id=o.document
+        LEFT JOIN preferences p ON p.key='workspace.layout.v1:'||d.project
+        WHERE d.status='ready' AND coalesce(json_extract(p.value,'$.archived'),0)=0
+        AND json_extract(o.metadata,'$.taskKey')=? GROUP BY o.document,o.hash ORDER BY MAX(o.rowid) DESC LIMIT 12")
+        .map_err(|e| e.to_string())?;
+    let rows = query.query_map([format!("chat-image:{id}")], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?)))
+        .map_err(|e|e.to_string())?;
+    let mut images = Vec::new();
+    for row in rows {
+        let (id, hash) = row.map_err(|e|e.to_string())?;
+        let item = library::get_with_connection(&db, &id)?;
+        if saved_image_matches(data, &item, &hash) { images.push(item); }
+    }
+    Ok(images)
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OriginView {
@@ -649,7 +696,9 @@ pub async fn image_generation_save(
     let data = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _mutation = crate::maintenance::mutation(&data)?;
-        save_result(&data, &project_id, &folder, &title, &preview, origin)
+        let result = save_result(&data, &project_id, &folder, &title, &preview, origin)?;
+        media::ocr::schedule(&data, &result.document.id);
+        Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -807,6 +856,14 @@ mod tests {
             task_results(dir.path(), "synthetic-job").unwrap(),
             vec![saved.document.id.clone()]
         );
+        let chat = uuid::Uuid::new_v4();
+        let mut origin = metadata(uuid::Uuid::new_v4());
+        origin.task_key = Some(format!("chat-image:{chat}"));
+        save_result(dir.path(), "inbox", "", "Variant", &output, Some(origin)).unwrap();
+        assert_eq!(conversation_images(dir.path(), &chat.to_string()).unwrap()[0].id, saved.document.id);
+        assert!(conversation_images(dir.path(), &uuid::Uuid::new_v4().to_string()).unwrap().is_empty());
+        db.execute(r#"INSERT OR REPLACE INTO preferences (key,value) VALUES('workspace.layout.v1:inbox','{"archived":true}')"#, []).unwrap();
+        assert!(conversation_images(dir.path(), &chat.to_string()).unwrap().is_empty());
         let root = library::project_root(dir.path(), "inbox").unwrap();
         for (doc, expected) in [
             (&source.document, original.as_slice()),

@@ -1,0 +1,242 @@
+{
+  "standalone": {
+    "passed": 8,
+    "routePassed": 9,
+    "total": 9,
+    "rows": [
+      {
+        "id": "evidence-02",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "周五登记拓片。 [1]\n\n复核人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "document-06",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "提醒：来访客人可借用黄钥匙，红钥匙仅限管理员使用[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "document-08",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "请于周五下午从西侧入场，东入口因施工关闭 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-08",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "铺地用浅砖36块。 [1]\n\n样板用深砖12块。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "history-11",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "没变。改的只是寄送用纸（青纸→牛皮纸），展签仍是白纸。",
+        "sources": []
+      },
+      {
+        "id": "document-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "值日生提示：夹子分两类，请按用途取用——蓝夹子夹归还单[1]；黑夹子只夹空白表[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "general-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": false,
+        "reason": "要求用两种钥匙作比，只给出了一把万能钥匙的台词。",
+        "status": "complete",
+        "answer": "「他给我的是一把万能钥匙，能打开这世上所有的锁——唯独开不了你那扇从不为我留的门。」",
+        "sources": []
+      },
+      {
+        "id": "history-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "标签材料没有改变，仍然用蓝布；改动的只是外箱，由红布换成白布。",
+        "sources": []
+      },
+      {
+        "id": "document-14",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "请新生在星期二上午从桃门进场，当天其他门关闭[1]。",
+        "sources": [
+          "1-3"
+        ]
+      }
+    ]
+  },
+  "sidebar": {
+    "passed": 9,
+    "routePassed": 9,
+    "total": 9,
+    "rows": [
+      {
+        "id": "evidence-02",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "周五登记拓片。 [1]\n\n复核人尚未填写。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "document-06",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "欢迎光临：您可以借用黄钥匙，红钥匙仅限管理员使用 [1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "document-08",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "讲堂于周五下午开放，因东入口施工关闭，请从西侧入场[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "evidence-08",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "铺地用浅砖36块。 [1]\n\n样板用深砖12块。 [2]",
+        "sources": [
+          "2-2",
+          "3-3"
+        ]
+      },
+      {
+        "id": "history-11",
+        "new": false,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "标签（展签）用纸没变，仍是白纸；改的只是寄送用纸，由青纸换成牛皮纸。",
+        "sources": []
+      },
+      {
+        "id": "document-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "值日生提示：\n\n- 蓝夹子用来夹归还单[1]。\n- 黑夹子只夹空白表[1]。",
+        "sources": [
+          "1-3"
+        ]
+      },
+      {
+        "id": "general-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "「我这兜里揣着两把钥匙，一把开你家的门，一把开我自己的心——可这些年，我摸得最多的始终是冷的那一把。」",
+        "sources": []
+      },
+      {
+        "id": "history-13",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": false,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "没有改变，标签仍用蓝布，只有外箱改成了白布。",
+        "sources": []
+      },
+      {
+        "id": "document-14",
+        "new": true,
+        "routeCorrect": true,
+        "sentDocument": true,
+        "firstAnswerUsable": true,
+        "reason": "通过。",
+        "status": "complete",
+        "answer": "请于星期二上午从桃门进场，当日其他门关闭。[1]",
+        "sources": [
+          "1-3"
+        ]
+      }
+    ]
+  }
+}

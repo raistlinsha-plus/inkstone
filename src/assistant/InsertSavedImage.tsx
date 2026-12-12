@@ -19,7 +19,7 @@ interface Receipt {
 export const NoteImageContext = createContext<{
   library: LibraryView;
   check(note: LibraryDocument): void;
-  saved(note: LibraryDocument, preview: Preview, result: Receipt): void;
+  saved(note: LibraryDocument, preview: Pick<Preview, "noteHash">, result: Receipt): void;
 } | null>(null);
 
 export default function InsertSavedImage({

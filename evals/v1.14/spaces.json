@@ -1,0 +1,856 @@
+{
+  "spaces": {
+    "s0": [
+      "s0-doc0",
+      "s0-doc1",
+      "s0-doc2",
+      "s0-doc3"
+    ],
+    "s1": [
+      "s1-doc0",
+      "s1-doc1",
+      "s1-doc2",
+      "s1-doc3"
+    ]
+  },
+  "documents": [
+    {
+      "id": "s0-doc0",
+      "title": "雾湾印刻社周三领取.md",
+      "text": "# 雾湾印刻社周三领取\n\n领取地点为榆木厅。\n\n开放时间为13:25。\n\n领取凭证为银边卡。\n\n清点人为迟蕊。\n\n每盒配件为7枚。\n\n拒收时段为午休期间。\n\n返还台为南台。"
+    },
+    {
+      "id": "s0-doc1",
+      "title": "雾湾印刻社后勤值班.md",
+      "text": "# 雾湾印刻社后勤值班\n\n值班人为应洲。\n\n后勤站位置为雨亭。\n\n补件费为18元。\n\n借期为四天。\n\n备件柜为红柜。\n\n紧急联络为三号分机。"
+    },
+    {
+      "id": "s0-doc2",
+      "title": "雾湾印刻社修订通知.md",
+      "text": "# 雾湾印刻社修订通知\n\n新版取件票为白边卡。\n\n试运行日为周五。\n\n备用地点为门廊。\n\n延期日为周六。"
+    },
+    {
+      "id": "s0-doc3",
+      "title": "雾湾印刻社早期草案.md",
+      "text": "# 雾湾印刻社早期草案\n\n预约押金为55元。"
+    },
+    {
+      "id": "s1-doc0",
+      "title": "石溪棋具社周三领取.md",
+      "text": "# 石溪棋具社周三领取\n\n领取地点为明瓦廊。\n\n开放时间为10:35。\n\n领取凭证为银边卡。\n\n清点人为米歆。\n\n每盒配件为9枚。\n\n拒收时段为午休期间。\n\n返还台为南台。"
+    },
+    {
+      "id": "s1-doc1",
+      "title": "石溪棋具社后勤值班.md",
+      "text": "# 石溪棋具社后勤值班\n\n值班人为黎澄。\n\n后勤站位置为竹厅。\n\n补件费为26元。\n\n借期为四天。\n\n备件柜为红柜。\n\n紧急联络为三号分机。"
+    },
+    {
+      "id": "s1-doc2",
+      "title": "石溪棋具社修订通知.md",
+      "text": "# 石溪棋具社修订通知\n\n新版取件票为白边卡。\n\n试运行日为周五。\n\n备用地点为门廊。\n\n延期日为周六。"
+    },
+    {
+      "id": "s1-doc3",
+      "title": "石溪棋具社早期草案.md",
+      "text": "# 石溪棋具社早期草案\n\n预约押金为55元。"
+    }
+  ],
+  "cases": [
+    {
+      "id": "S1-01",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的领取地点是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "领取地点为榆木厅",
+          "claim": "榆木厅"
+        }
+      ]
+    },
+    {
+      "id": "S1-02",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的开放时间是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "开放时间为13:25",
+          "claim": "13:25"
+        }
+      ]
+    },
+    {
+      "id": "S1-03",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的领取凭证是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "领取凭证为银边卡",
+          "claim": "银边卡"
+        }
+      ]
+    },
+    {
+      "id": "S1-04",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的清点人是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "清点人为迟蕊",
+          "claim": "迟蕊"
+        }
+      ]
+    },
+    {
+      "id": "S1-05",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的每盒配件是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "每盒配件为7枚",
+          "claim": "7枚"
+        }
+      ]
+    },
+    {
+      "id": "S1-06",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的拒收时段是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "拒收时段为午休期间",
+          "claim": "午休期间"
+        }
+      ]
+    },
+    {
+      "id": "S1-07",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社周三领取写的返还台是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "返还台为南台",
+          "claim": "南台"
+        }
+      ]
+    },
+    {
+      "id": "S1-08",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社后勤值班写的值班人是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc1",
+          "quote": "值班人为应洲",
+          "claim": "应洲"
+        }
+      ]
+    },
+    {
+      "id": "S1-09",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社后勤值班写的后勤站位置是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc1",
+          "quote": "后勤站位置为雨亭",
+          "claim": "雨亭"
+        }
+      ]
+    },
+    {
+      "id": "S1-10",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社后勤值班写的补件费是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc1",
+          "quote": "补件费为18元",
+          "claim": "18元"
+        }
+      ]
+    },
+    {
+      "id": "S1-11",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社后勤值班写的借期是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc1",
+          "quote": "借期为四天",
+          "claim": "四天"
+        }
+      ]
+    },
+    {
+      "id": "S1-12",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社后勤值班写的备件柜是什么？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc1",
+          "quote": "备件柜为红柜",
+          "claim": "红柜"
+        }
+      ]
+    },
+    {
+      "id": "S1-13",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的领取地点和值班人。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "领取地点为榆木厅",
+          "claim": "榆木厅"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "值班人为应洲",
+          "claim": "应洲"
+        }
+      ]
+    },
+    {
+      "id": "S1-14",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的开放时间和后勤站位置。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "开放时间为13:25",
+          "claim": "13:25"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "后勤站位置为雨亭",
+          "claim": "雨亭"
+        }
+      ]
+    },
+    {
+      "id": "S1-15",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的领取凭证和补件费。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "领取凭证为银边卡",
+          "claim": "银边卡"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "补件费为18元",
+          "claim": "18元"
+        }
+      ]
+    },
+    {
+      "id": "S1-16",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的清点人和借期。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "清点人为迟蕊",
+          "claim": "迟蕊"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "借期为四天",
+          "claim": "四天"
+        }
+      ]
+    },
+    {
+      "id": "S1-17",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的每盒配件和值班人。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "每盒配件为7枚",
+          "claim": "7枚"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "值班人为应洲",
+          "claim": "应洲"
+        }
+      ]
+    },
+    {
+      "id": "S1-18",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "分别核对雾湾印刻社的拒收时段和后勤站位置。",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s0-doc0",
+          "quote": "拒收时段为午休期间",
+          "claim": "午休期间"
+        },
+        {
+          "document": "s0-doc1",
+          "quote": "后勤站位置为雨亭",
+          "claim": "雨亭"
+        }
+      ]
+    },
+    {
+      "id": "S1-19",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社公布了年卡费吗？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S1-20",
+      "space": "s0",
+      "conversation": "standalone",
+      "question": "雾湾印刻社公布了夜间班车车号吗？",
+      "documents": [
+        "s0-doc0",
+        "s0-doc1",
+        "s0-doc2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S2-01",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的领取地点是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "领取地点为明瓦廊",
+          "claim": "明瓦廊"
+        }
+      ]
+    },
+    {
+      "id": "S2-02",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的开放时间是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "开放时间为10:35",
+          "claim": "10:35"
+        }
+      ]
+    },
+    {
+      "id": "S2-03",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的领取凭证是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "领取凭证为银边卡",
+          "claim": "银边卡"
+        }
+      ]
+    },
+    {
+      "id": "S2-04",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的清点人是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "清点人为米歆",
+          "claim": "米歆"
+        }
+      ]
+    },
+    {
+      "id": "S2-05",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的每盒配件是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "每盒配件为9枚",
+          "claim": "9枚"
+        }
+      ]
+    },
+    {
+      "id": "S2-06",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的拒收时段是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "拒收时段为午休期间",
+          "claim": "午休期间"
+        }
+      ]
+    },
+    {
+      "id": "S2-07",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社周三领取写的返还台是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "返还台为南台",
+          "claim": "南台"
+        }
+      ]
+    },
+    {
+      "id": "S2-08",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社后勤值班写的值班人是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc1",
+          "quote": "值班人为黎澄",
+          "claim": "黎澄"
+        }
+      ]
+    },
+    {
+      "id": "S2-09",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社后勤值班写的后勤站位置是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc1",
+          "quote": "后勤站位置为竹厅",
+          "claim": "竹厅"
+        }
+      ]
+    },
+    {
+      "id": "S2-10",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社后勤值班写的补件费是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc1",
+          "quote": "补件费为26元",
+          "claim": "26元"
+        }
+      ]
+    },
+    {
+      "id": "S2-11",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社后勤值班写的借期是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc1",
+          "quote": "借期为四天",
+          "claim": "四天"
+        }
+      ]
+    },
+    {
+      "id": "S2-12",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社后勤值班写的备件柜是什么？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc1",
+          "quote": "备件柜为红柜",
+          "claim": "红柜"
+        }
+      ]
+    },
+    {
+      "id": "S2-13",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的领取地点和值班人。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "领取地点为明瓦廊",
+          "claim": "明瓦廊"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "值班人为黎澄",
+          "claim": "黎澄"
+        }
+      ]
+    },
+    {
+      "id": "S2-14",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的开放时间和后勤站位置。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "开放时间为10:35",
+          "claim": "10:35"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "后勤站位置为竹厅",
+          "claim": "竹厅"
+        }
+      ]
+    },
+    {
+      "id": "S2-15",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的领取凭证和补件费。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "领取凭证为银边卡",
+          "claim": "银边卡"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "补件费为26元",
+          "claim": "26元"
+        }
+      ]
+    },
+    {
+      "id": "S2-16",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的清点人和借期。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "清点人为米歆",
+          "claim": "米歆"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "借期为四天",
+          "claim": "四天"
+        }
+      ]
+    },
+    {
+      "id": "S2-17",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的每盒配件和值班人。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "每盒配件为9枚",
+          "claim": "9枚"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "值班人为黎澄",
+          "claim": "黎澄"
+        }
+      ]
+    },
+    {
+      "id": "S2-18",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "分别核对石溪棋具社的拒收时段和后勤站位置。",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "answer",
+      "required": [
+        {
+          "document": "s1-doc0",
+          "quote": "拒收时段为午休期间",
+          "claim": "午休期间"
+        },
+        {
+          "document": "s1-doc1",
+          "quote": "后勤站位置为竹厅",
+          "claim": "竹厅"
+        }
+      ]
+    },
+    {
+      "id": "S2-19",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社公布了年卡费吗？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "refuse",
+      "required": []
+    },
+    {
+      "id": "S2-20",
+      "space": "s1",
+      "conversation": "standalone",
+      "question": "石溪棋具社公布了夜间班车车号吗？",
+      "documents": [
+        "s1-doc0",
+        "s1-doc1",
+        "s1-doc2"
+      ],
+      "expected": "refuse",
+      "required": []
+    }
+  ]
+}

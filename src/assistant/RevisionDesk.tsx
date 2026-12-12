@@ -31,6 +31,7 @@ import {
   type RevisionTarget,
   type StoredDraft,
 } from "./revisionDraft";
+import { checkDraftSources, EvidencePicker, type DraftSource } from "./DraftEvidence";
 import "./revision-desk.css";
 
 interface Props {
@@ -39,7 +40,10 @@ interface Props {
   target: RevisionTarget;
   provider?: RevisionProvider;
   disabled: boolean;
-  onSave: (text: string) => void;
+  evidence?: DraftSource[];
+  onSave: (text: string, selected?: number[]) => void;
+  onInsert?: (text: string, selected?: number[]) => void;
+  onIllustrate?: (text: string) => void;
 }
 
 export default function RevisionDesk(props: Props) {
@@ -67,6 +71,19 @@ export default function RevisionDesk(props: Props) {
       setLoading(false);
     }
   }
+  async function begin(text: string, selection: number[]) {
+    if (loadingLock.current || !stored) return;
+    loadingLock.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const draft = {...newDraft(text, props.question), evidence: selection};
+      await checkDraftSources(props.evidence!.filter(item=>selection.includes(item.number)));
+      const revision = await invoke<number>("assistant_save_revision", {target: props.target, expectedRevision: stored.revision, draft});
+      setStored({revision, draft});
+    } catch (e) { setError(systemMessage(String(e))); }
+    finally { setLoading(false); loadingLock.current = false; }
+  }
   return (
     <>
       <button
@@ -80,15 +97,17 @@ export default function RevisionDesk(props: Props) {
         <PenLine size={15} aria-hidden="true" />
         {loading
           ? t("打开中…", "Opening…")
-          : t("继续改这版", "Continue editing")}
+          : props.evidence ? t("基于回答起草","Draft from answer") : t("继续改这版", "Continue editing")}
       </button>
-      {error && (
+      {error && !stored && (
         <span role="alert" className="revision-launch-error">
           {error}
         </span>
       )}
       {stored &&
         createPortal(
+          props.evidence && !stored.draft ? <EvidencePicker text={props.text} sources={props.evidence}
+            saving={loading} error={error} close={()=>{if (!loadingLock.current) setStored(undefined);}} begin={(text,selection)=>void begin(text,selection)}/> :
           <Editor
             {...props}
             stored={stored}
@@ -139,9 +158,12 @@ function Editor({
   target,
   provider,
   stored,
+  evidence,
   close,
   trigger,
   onSave,
+  onInsert,
+  onIllustrate,
 }: Props & { stored: StoredDraft; trigger?: HTMLElement; close: () => void }) {
   const [writer] = useState(() => new RevisionWriter(target, stored.revision));
   const [d, setDraft] = useState(
@@ -184,13 +206,18 @@ function Editor({
   const stale = !!proposal && proposal.base !== d.text;
   const warning = constraintWarning(prepared, proposal?.text);
   const locked = lockedLines(d.locked);
+  const selected = (evidence ?? []).filter(item=>d.evidence?.includes(item.number));
+  const context = selected.map(({source, excerpt}, i)=>`[${i+1}] ${source.title || source.path}\n${excerpt}`).join("\n\n");
+  const passage = context ? JSON.stringify({draft: d.text, verifiedExcerpts: context}) : d.text;
+  const tooLong = Array.from(passage).length > 12000;
   const invalid =
     !d.instruction.trim() ||
     !d.text.trim() ||
-    Array.from(d.text).length > 12000 ||
+    tooLong ||
+    (!!evidence && selected.length !== d.evidence?.length) ||
     !provider ||
     !!warning;
-  const heading = t("继续改这版", "Continue editing");
+  const heading = evidence ? t("基于回答起草","Draft from answer") : t("继续改这版", "Continue editing");
   function update(patch: Partial<RevisionDraft>) {
     if (exiting.current || !mounted.current) return;
     const next = { ...latest.current, ...patch };
@@ -264,7 +291,7 @@ function Editor({
       }
     };
   }, [writer]);
-  async function leave(saveDocument = false) {
+  async function leave(after?: (text: string) => void) {
     if (run.current) {
       setStopPrompt(true);
       return;
@@ -275,7 +302,7 @@ function Editor({
     try {
       await flush();
       close();
-      if (saveDocument) onSave(latest.current.text);
+      after?.(latest.current.text);
     } catch {
       exiting.current = false;
       setClosing(false);
@@ -323,9 +350,11 @@ function Editor({
     try {
       await flush();
       if (run.current !== requestId) return;
+      if (evidence) await checkDraftSources(selected);
+      if (run.current !== requestId) return;
       const result = await invoke<string>("assistant_revise_passage", {
-        passage: d.text,
-        instruction: revisionInstructions(prepared),
+        passage,
+        instruction: (evidence ? t("只改写 draft，依据 verifiedExcerpts 核实事实；未给出的事项保持未说明。","Rewrite draft only. Ground facts in verifiedExcerpts and preserve uncertainty.") + "\n" : "") + revisionInstructions(prepared),
         maxChars: fields.limit ? Number(fields.limit) : null,
         ...provider,
         requestId,
@@ -489,6 +518,7 @@ function Editor({
             ) : (
               <>
                 <p className="revision-question">{question}</p>
+                {context && <details open><summary>{t("本稿采用的原句","Source excerpts for this draft")}</summary><pre>{context}</pre></details>}
                 <pre>{text}</pre>
                 {d.versions.length > 1 && (
                   <div className="revision-log">
@@ -735,6 +765,15 @@ function Editor({
                     </button>
                   </div>
                 )}
+                {!d.instruction && <div className="revision-presets" aria-label={t("将这份回答整理成", "Turn this answer into")}>
+                  {[
+                    [t("通知", "Notice"), t("写成可直接发送的通知，交代受众、变动和行动要求。", "Write a ready-to-send notice with the audience, changes and required actions.")],
+                    [t("清单", "Checklist"), t("整理成按执行顺序排列的 Markdown 清单，保留原有条件、责任人和期限。", "Write a Markdown checklist in execution order, retaining conditions, owners and deadlines.")],
+                    [t("简报", "Brief"), t("整理成简报，先写结论，再列关键事实和待确认事项。", "Write a brief with the conclusion first, then facts and open questions.")],
+                  ].map(([label, value]) => <button key={label} type="button" disabled={busy} onClick={() => {
+                    update({instruction: value}); instruction.current?.focus();
+                  }}>{label}</button>)}
+                </div>}
                 <label className="revision-request">
                   {t("本次修改", "What should change?")}
                   <textarea
@@ -771,7 +810,7 @@ function Editor({
                 {provider ? (
                   <details className="revision-send">
                     <summary>
-                      {t(
+                      {evidence ? t("发送当前稿、勾选的原句与要求","Send the draft, selected excerpts and instructions") : t(
                         "仅发送当前稿与要求",
                         "Send draft and instructions only",
                       )}{" "}
@@ -807,15 +846,15 @@ function Editor({
         {(error ||
           saveError ||
           (!prior && warning) ||
-          (!secondary && Array.from(d.text).length > 12000)) && (
+          (!secondary && tooLong)) && (
           <div className="revision-error" role="alert">
             {saveError ||
               error ||
               warning ||
-              t(
+              (evidence ? t("当前稿和原句合计超过 12,000 字，请缩短稿件。", "The draft and excerpts exceed 12,000 characters. Shorten the draft to send.") : t(
                 "每次最多发送 12,000 字。请缩短原稿。",
                 "Shorten the draft to 12,000 characters to send.",
-              )}
+              ))}
             {saveError && (
               <button onClick={() => void flush().catch(() => {})}>
                 {t("重试本机保存", "Retry local save")}
@@ -921,11 +960,15 @@ function Editor({
               </button>
               <button
                 disabled={!d.text.trim() || busy || closing}
-                onClick={() => void leave(true)}
+                onClick={() => void leave(text=>d.evidence ? onSave(text,d.evidence) : onSave(text))}
               >
                 <FilePlus2 size={15} />
                 {t("另存为文档", "Save as document")}
               </button>
+              {onInsert && <button disabled={!d.text.trim() || busy || closing}
+                onClick={()=>void leave(text=>onInsert(text,d.evidence))}>{t("写入当前文档…","Insert into current document…")}</button>}
+              {onIllustrate && <button disabled={busy || closing || !d.text.trim()}
+                onClick={() => void leave(onIllustrate)}>{t("为这稿配图…", "Illustrate draft…")}</button>}
               <span className="revision-space" />
               {busy ? (
                 <button className="primary" onClick={stop}>

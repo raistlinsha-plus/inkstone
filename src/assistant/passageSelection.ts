@@ -111,6 +111,11 @@ export function capturePassage(
   const from = mappedEdge(first, start, true, last);
   const to = mappedEdge(last, end, false, first);
   if (from === undefined || to === undefined || from >= to) return result;
+  // Expanding a formatted selection can include a hidden comment even when
+  // the DOM selection begins just after it. Preserve the underlying source.
+  for (const comment of block.querySelectorAll<HTMLElement>("[data-md-comment]")) {
+    if (Number(comment.dataset.mdFrom) < to && Number(comment.dataset.mdTo) > from) return result;
+  }
   return {
     ...result,
     range: { start: from, end: to },

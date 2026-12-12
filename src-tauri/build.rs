@@ -15,7 +15,7 @@ fn main() {
             "x86_64"
         };
         let mut objects = Vec::new();
-        for source in ["native/media.m", "native/window_lifecycle.m"] {
+        for source in ["native/media.m", "native/window_lifecycle.m", "native/document_pdf.m"] {
             let object = out
                 .join(std::path::Path::new(source).file_stem().unwrap())
                 .with_extension("o");
@@ -47,6 +47,7 @@ fn main() {
         println!("cargo:rustc-link-lib=static=inkmedia");
         for framework in [
             "AppKit",
+            "PDFKit",
             "Foundation",
             "Vision",
             "ImageIO",

@@ -13,6 +13,9 @@ use std::{
 pub mod lifecycle;
 mod links;
 mod media_assets;
+mod office;
+#[cfg(test)]
+mod office_tests;
 mod recovery;
 mod updates;
 pub use links::{relink_apply, relink_preview, RelinkChoice, RelinkPreview};
@@ -775,7 +778,7 @@ fn inputs(paths: &[String], include_attachments: bool) -> (Vec<Input>, ImportPre
             if !e.file_type().is_file() {
                 continue;
             }
-            if !files::supported(e.path()) && !crate::media::supported(e.path()) {
+            if !files::supported(e.path()) && !crate::media::supported(e.path()) && office::extension(e.path()).is_none() {
                 report.skipped += 1;
                 if report.skipped <= 8 {
                     warnings.push(format!("{}：不支持的格式", e.path().display()));
@@ -836,13 +839,14 @@ fn inputs(paths: &[String], include_attachments: bool) -> (Vec<Input>, ImportPre
             };
             let Ok(relative) = decoded(url) else { continue };
             let joined = file.path.parent().unwrap_or(&file.allowed).join(relative);
-            if !(updates::image_path(&joined) || sidecar && crate::media::supported(&joined)) {
+            if !(updates::image_path(&joined) || office::original_link(&joined) || sidecar && crate::media::supported(&joined)) {
                 continue;
             }
             let Ok(path) = joined.canonicalize() else {
                 continue;
             };
             if path.starts_with(&file.allowed) && files::require_document_path(&path).is_ok() {
+                if office::original_link(&path) {required.insert(path.clone());}
                 if updates::image_path(&path)
                     && path
                         .metadata()
@@ -855,7 +859,7 @@ fn inputs(paths: &[String], include_attachments: bool) -> (Vec<Input>, ImportPre
         }
     }
     files.retain(|input| {
-        !crate::media::supported(&input.path)
+        !(crate::media::supported(&input.path) || office::original_link(&input.path))
             || !references.contains(&input.path)
             || explicit.contains(&input.path)
     });
@@ -897,6 +901,7 @@ fn preview_import(
         "SELECT EXISTS(SELECT 1 FROM documents WHERE project=? AND original_hash=? AND status IN ('ready','pending'))"
     ).map_err(err)?;
     let mut text_bytes = 0usize;
+    let mut batch_originals = std::collections::HashSet::new();
     for input in incoming {
         let matched = if crate::media::supported(&input.path) {
             if !have_images {
@@ -915,7 +920,7 @@ fn preview_import(
             )?
             .is_some()
         } else {
-            let Ok(content) = read_import_text(&input.path) else {
+            let Ok((content, originals)) = read_import(&input) else {
                 continue;
             };
             text_bytes += content.len();
@@ -923,6 +928,10 @@ fn preview_import(
                 continue;
             }
             let hash = files::hash(&content);
+            if office::extension(&input.path).is_some() && !batch_originals.insert(hash.clone()) {
+                preview.existing += 1;
+                continue;
+            }
             if !matching_hash
                 .query_row(params![project, hash], |r| r.get::<_, bool>(0))
                 .map_err(err)?
@@ -935,7 +944,7 @@ fn preview_import(
             let Ok(fp) = source_fingerprint(&input, &content, &hash, attachments, &assets) else {
                 continue;
             };
-            existing_note(&db, &root, project, &hash, &fp)?.is_some()
+            existing_note(&db, &root, project, &hash, &fp, &originals)?.is_some()
         };
         preview.existing += usize::from(matched);
     }
@@ -1046,12 +1055,14 @@ fn rewrite_links(
 }
 
 struct Plan {
+    duplicate_sources: Vec<PathBuf>,
     input: Input,
     id: String,
     path: String,
     title: String,
     text: String,
     original_hash: String,
+    originals: Vec<office::Original>,
     media_assets: Vec<media_assets::Asset>,
 }
 
@@ -1174,12 +1185,20 @@ pub(crate) fn existing_image(
     Ok(None)
 }
 
-fn read_import_text(path: &Path) -> Result<String, String> {
+fn read_import(input: &Input) -> Result<(String, Vec<office::Original>), String> {
+    let path = &input.path;
+    if let Some(ext) = office::extension(path) {
+        let (text, original) = office::extract(path, ext)?;
+        return Ok((text, vec![original]));
+    }
     let mut text = files::read_text(path)?;
     if text.starts_with('\u{feff}') {
         text.remove(0);
     }
-    Ok(text)
+    let originals = if updates::markdown(&path.to_string_lossy()) {
+        office::portable_originals(input, &text)?
+    } else { Vec::new() };
+    Ok((text, originals))
 }
 
 fn source_fingerprint(
@@ -1205,6 +1224,7 @@ fn existing_note(
     project: &str,
     hash: &str,
     fingerprint: &str,
+    originals: &[office::Original],
 ) -> Result<Option<String>, String> {
     let mut query = db.prepare_cached("SELECT id,path,import_fingerprint FROM documents WHERE project=? AND original_hash=? AND status IN ('ready','pending') ORDER BY updated,id").map_err(err)?;
     let candidates = query
@@ -1224,6 +1244,12 @@ fn existing_note(
         let Ok(stored) = files::resolve(root, &stored_path, false) else {
             continue;
         };
+        let directory=stored.parent().ok_or("副本目录不可用")?;
+        if originals.iter().any(|o|directory.join(&o.relative).canonicalize().ok()
+            .filter(|p|p.starts_with(directory))
+            .is_none_or(|p|office::checked_original(&p).is_err())) {
+            continue;
+        }
         let Ok(body) = files::read_text(&stored) else {
             continue;
         };
@@ -1318,9 +1344,16 @@ pub fn import_into_folder(
     let (incoming, preview) = inputs(paths, attachments);
     let mut warnings = preview.warnings;
     let total = incoming.len();
-    let mut plans = vec![];
+    enum Prepared {
+        Copy(Plan),
+        Finished(ImportItem),
+        SameOfficeCopy { index: usize, source: PathBuf },
+    }
+    let mut plans: Vec<Plan> = vec![];
+    let mut first_office = HashMap::<String, usize>::new();
     let mut items = vec![];
     let mut sum = 0usize;
+    let mut originals_bytes = 0usize;
     for input in incoming {
         if cancel.load(Ordering::SeqCst) {
             break;
@@ -1337,7 +1370,7 @@ pub fn import_into_folder(
                 if let Some(warning) = image.warning {
                     warnings.push(format!("{}：{warning}", image.document.title));
                 }
-                return Ok(Err(ImportItem {
+                return Ok(Prepared::Finished(ImportItem {
                     source: input.path.display().to_string(),
                     status: if image.existing {
                         "skipped"
@@ -1349,7 +1382,7 @@ pub fn import_into_folder(
                     message: String::new(),
                 }));
             }
-            let content = read_import_text(&input.path)?;
+            let (content, originals) = read_import(&input)?;
             sum += content.len();
             if sum > 30 * 1024 * 1024 {
                 return Err("本批文本超过 30 MB，请分批导入".to_string());
@@ -1359,12 +1392,17 @@ pub fn import_into_folder(
             let fingerprint =
                 source_fingerprint(&input, &content, &hash, attachments, &media_assets)?;
             if skip_duplicates {
-                if let Some(id) = existing_note(&c, &root, project, &hash, &fingerprint)? {
+                if office::extension(&input.path).is_some() {
+                    if let Some(&index) = first_office.get(&hash) {
+                        return Ok(Prepared::SameOfficeCopy { index, source: input.path.clone() });
+                    }
+                }
+                if let Some(id) = existing_note(&c, &root, project, &hash, &fingerprint, &originals)? {
                     c.execute(
                         "UPDATE documents SET import_fingerprint=? WHERE id=? AND import_fingerprint=''",
                         params![fingerprint, id],
                     ).map_err(err)?;
-                    return Ok(Err(ImportItem {
+                    return Ok(Prepared::Finished(ImportItem {
                         source: input.path.display().to_string(),
                         status: "skipped".into(),
                         document_id: Some(id),
@@ -1373,7 +1411,15 @@ pub fn import_into_folder(
                 }
             }
             let id = uuid::Uuid::new_v4().to_string();
-            let mut name = title(&input.path.file_name().unwrap_or_default().to_string_lossy())?;
+            let original_size:usize = originals.iter().map(|o|o.bytes.len()).sum();
+            if originals_bytes.saturating_add(original_size) > 100*1024*1024 {
+                return Err("本批原件超过 100 MB，请分批导入".into());
+            }
+            originals_bytes += original_size;
+            let filename = input.path.file_name().unwrap_or_default().to_string_lossy();
+            let mut name = if office::extension(&input.path).is_some() {
+                title(&format!("{filename}.md"))?
+            } else { title(&filename)? };
             if let Some(original) = media_assets
                 .iter()
                 .find(|a| a.name.starts_with("original."))
@@ -1408,19 +1454,27 @@ pub fn import_into_folder(
             tx.execute("INSERT INTO documents(id,project,path,title,original_hash,source,updated,status,import_fingerprint) VALUES(?,?,?,?,?,?,?,'pending',?)",params![id,project,path,name,hash,source,now(),fingerprint]).map_err(err)?;
             crate::organization::remember_destination(&tx, project, &id, folder)?;
             tx.commit().map_err(err)?;
-            Ok(Ok(Plan {
+            Ok(Prepared::Copy(Plan {
+                duplicate_sources: vec![],
                 input: input.clone(),
                 id,
                 path,
                 title: name,
                 text: content,
                 original_hash: hash,
+                originals,
                 media_assets,
             }))
         })();
         match result {
-            Ok(Ok(plan)) => plans.push(plan),
-            Ok(Err(item)) => items.push(item),
+            Ok(Prepared::Copy(plan)) => {
+                if skip_duplicates && office::extension(&plan.input.path).is_some() {
+                    first_office.insert(plan.original_hash.clone(), plans.len());
+                }
+                plans.push(plan);
+            }
+            Ok(Prepared::SameOfficeCopy { index, source }) => plans[index].duplicate_sources.push(source),
+            Ok(Prepared::Finished(item)) => items.push(item),
             Err(e) => items.push(ImportItem {
                 source: input.path.display().to_string(),
                 status: "failed".into(),
@@ -1431,14 +1485,12 @@ pub fn import_into_folder(
     }
     let mut preferred = vec![];
     for p in &plans {
-        preferred.push((
-            p.input.path.clone(),
-            links::LinkTarget {
-                id: p.id.clone(),
-                title: p.title.clone(),
-                path: p.path.clone(),
-            },
-        ));
+        let target = links::LinkTarget {
+            id: p.id.clone(), title: p.title.clone(), path: p.path.clone(),
+        };
+        for source in std::iter::once(&p.input.path).chain(&p.duplicate_sources) {
+            preferred.push((source.clone(), target.clone()));
+        }
     }
     for item in &items {
         if item.status == "skipped" {
@@ -1484,6 +1536,14 @@ pub fn import_into_folder(
         let target = root.join("documents").join(&plan.id);
         let result = (|| {
             fs::create_dir_all(&stage).map_err(err)?;
+            for original in &plan.originals {
+                let location = stage.join(&original.relative);
+                fs::create_dir_all(location.parent().ok_or("原件目录无效")?).map_err(err)?;
+                files::write_atomic(&location, &original.bytes)?;
+            }
+            if let [original] = plan.originals.as_slice() {
+                office::remember(&stage, &original.relative)?;
+            }
             let mut attached = HashMap::<PathBuf, String>::new();
             for asset in &plan.media_assets {
                 fs::create_dir_all(stage.join("assets")).map_err(err)?;
@@ -1501,6 +1561,7 @@ pub fn import_into_folder(
                     |url, image| {
                         let (url, suffix) = local_url(url)?;
                         let value = decoded(url).ok()?;
+                        if plan.originals.iter().any(|o|o.relative==value) {return None;}
                         let source = plan.input.path.parent()?.join(&value);
                         if !plan.media_assets.is_empty() {
                             if let Some(dest) =
@@ -1649,25 +1710,35 @@ pub fn import_into_folder(
                 }
             }
         };
-        c.execute(
-            "INSERT OR REPLACE INTO import_items VALUES(?,?,?,?,?)",
-            params![
-                job,
-                item.source,
-                item.status,
-                item.document_id,
-                item.message
-            ],
-        )
-        .map_err(err)?;
-        done += 1;
-        progress(ImportProgress {
-            job_id: job.clone(),
-            done,
-            total,
-            item: item.clone(),
+        let duplicate_items = plan.duplicate_sources.iter().map(|source| ImportItem {
+            source: source.display().to_string(),
+            status: if item.document_id.is_some() { "skipped".into() } else { "failed".into() },
+            document_id: item.document_id.clone(),
+            message: if item.document_id.is_some() {
+                "本批中原件相同，使用同一副本".into()
+            } else { item.message.clone() },
         });
-        items.push(item);
+        for item in std::iter::once(item.clone()).chain(duplicate_items) {
+            c.execute(
+                "INSERT OR REPLACE INTO import_items VALUES(?,?,?,?,?)",
+                params![
+                    job,
+                    item.source,
+                    item.status,
+                    item.document_id,
+                    item.message
+                ],
+            )
+            .map_err(err)?;
+            done += 1;
+            progress(ImportProgress {
+                job_id: job.clone(),
+                done,
+                total,
+                item: item.clone(),
+            });
+            items.push(item);
+        }
     }
     let cancelled = cancel.load(Ordering::SeqCst);
     c.execute(
@@ -1692,6 +1763,29 @@ pub fn import_into_folder(
         cancelled,
     })
 }
+pub(super) fn export_office_original(data: &Path, d:&Document, requested:Option<&str>) -> Result<(String, Vec<u8>),String> {
+    let root = project_root(data, &d.project_id)?;
+    let note = files::resolve(&root, &d.path, false)?;
+    let content = files::read_text(&note)?;
+    let dir = note.parent().ok_or("副本目录不可用")?;
+    let mut originals = office::linked_paths(&content);
+    if originals.is_empty() { originals.extend(office::saved_original(dir)?); }
+    let relative = match requested {
+        Some(requested) if originals.iter().any(|p|p==requested) => requested,
+        Some(_) => return Err("笔记中的原件引用已改变，请重新打开".into()),
+        None => match originals.as_slice() {
+            [only] => only.as_str(),
+            _ => return Err("请从笔记中的链接选择原件，或导出含附件包".into())
+        }
+    };
+    let path = files::resolve(dir, relative, false)?;
+    let ext=office::extension(&path).ok_or("原件格式不可用")?;
+    let bytes=office::checked_original(&path)?;
+    let stem=Path::new(&d.title).file_stem().and_then(|x|x.to_str()).unwrap_or("原件");
+    let name=if office::extension(Path::new(stem))==Some(ext) {stem.to_owned()} else {format!("{stem}.{ext}")};
+    Ok((name,bytes))
+}
+
 pub fn export_file(data: &Path, id: &str, target: &Path) -> Result<(), String> {
     let d = get(data, id)?;
     let root = project_root(data, &d.project_id)?;
@@ -1793,6 +1887,24 @@ pub fn export_bundle(
             let media_assets =
                 media_assets::read(&path, path.parent().ok_or("图片目录不可用")?, &content)?;
             let mut photo_files = HashMap::new();
+            if updates::markdown(&d.path) {
+                let input = Input {path:path.clone(), allowed:path.parent().ok_or("原件目录不可用")?.to_owned()};
+                let mut originals = office::portable_originals(&input, &content)?;
+                if originals.is_empty() {
+                    if let Some(relative) = office::saved_original(&input.allowed)? {
+                        let path = files::resolve(&input.allowed, &relative, false)?;
+                        originals.push(office::Original {relative, bytes:office::checked_original(&path)?});
+                    }
+                }
+                for original in originals {
+                    let name=Path::new(&original.relative).file_name().ok_or("原件文件名无效")?.to_string_lossy();
+                    let dest=format!("assets/{name}");
+                    let out=folder.join(&dest);
+                    fs::create_dir_all(out.parent().unwrap()).map_err(err)?;
+                    files::write_atomic(&out,&original.bytes)?;
+                    photo_files.insert(input.allowed.join(original.relative).canonicalize().map_err(err)?, dest);
+                }
+            }
             for asset in media_assets {
                 let dest = format!("assets/{}/{}", d.id, asset.name);
                 let target = folder.join(&dest);
@@ -2046,7 +2158,7 @@ mod tests {
         fs::write(dir.join("Notes.md"), "![board](embedded.png)").unwrap();
         fs::write(dir.join("embedded.png"), "attachment").unwrap();
         fs::write(dir.join("Gallery.heic"), "independent").unwrap();
-        fs::write(dir.join("Report.pdf"), "unsupported").unwrap();
+        fs::write(dir.join("Report.exe"), "unsupported").unwrap();
         let mut paths = vec![dir.display().to_string()];
         let (items, report) = inputs(&paths, true);
         assert_eq!(

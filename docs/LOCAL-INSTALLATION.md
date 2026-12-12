@@ -1,5 +1,9 @@
 # 本机应用、版本与资料管理
 
+## v1.18.1 · 构建 10269
+
+Apple Silicon Mac 可下载独立的、未经 Apple 公证的测试版 DMG。更新前保存文档，备份并验证资料库。安装后核对标题栏的 v1.18.1，再打开原空间和最近笔记。Windows 11 x64 仍处于工程候选阶段。[Mac 测试版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1) · [版本说明](DELIVERY-v1.18.1.md)
+
 **v1.11.3 · 构建 10257。** 更新前先保存正在编辑的文档并备份空间。Apple Silicon Mac 可从[独立测试版页面](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1)下载 DMG 和 SHA256SUMS.txt。磁盘映像里的应用采用 ad hoc 签名，未经 Apple 公证。安装后可在标题栏核对 v1.11.3，打开原有空间，试着在一个对话等待时发起第二个对话。[源码与安装步骤](QUICKSTART.md) · [会议与问答操作](DELIVERY-v1.11.3.md)
 
 ## 以往版本

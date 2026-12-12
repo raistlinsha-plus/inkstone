@@ -9,6 +9,19 @@ export interface ProjectTask {
   document: CalendarDocument;
   task: TrackedTask;
 }
+export interface PlanningSource {
+  path: string;
+  line: number;
+  taskId?: string;
+}
+
+export function resolvePlanningLine(content: string, source: PlanningSource) {
+  if (!source.taskId) return source.line;
+  const id = source.taskId.toLowerCase();
+  const task = scanTrackedTasks(content).find((row) => row.id.toLowerCase() === id);
+  return task && !task.duplicate ? task.line : undefined;
+}
+
 export function projectTasks(documents: CalendarDocument[]) {
   return documents.flatMap((document) =>
     (document.taskHash === document.hash && document.taskRows

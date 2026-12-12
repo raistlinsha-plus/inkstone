@@ -41,6 +41,9 @@ export interface SpaceManagerProps {
   initialTab?: SpaceTab;
   initialPath?: string | null;
   initialLine?: number;
+  hitHash?: string;
+  trialQuestion?: string;
+  onReturnToTrial?: () => void;
   retrievalRules: ReactNode;
   answerRules: ReactNode;
   onClose: () => void;
@@ -59,6 +62,9 @@ function Manager({
   initialTab = "overview",
   initialPath,
   initialLine,
+  hitHash,
+  trialQuestion,
+  onReturnToTrial,
   retrievalRules,
   answerRules,
   onClose,
@@ -154,7 +160,7 @@ function Manager({
   );
   const current =
     (tab === "chunks" ? shown : docs).find((d) => d.path === path) ??
-    (tab === "chunks" ? shown : docs)[0];
+    (tab === "chunks" && path === initialPath && hitHash ? undefined : (tab === "chunks" ? shown : docs)[0]);
   const checkedSet = new Set(checked);
   const selected = docs
     .filter((d) => d.included && checkedSet.has(d.path))
@@ -295,6 +301,14 @@ function Manager({
         </nav>
         <div className="sm-body sm-stack" ref={body}>
           {readOnly && readOnlyNote}
+          {tab === "chunks" && trialQuestion && onReturnToTrial && (
+            <div className="sm-between sm-note">
+              <span>{trialQuestion}</span>
+              <button type="button" className="sm-btn" disabled={locks} onClick={onReturnToTrial}>
+                {t("返回试查原问题", "Return to test question")}
+              </button>
+            </div>
+          )}
           {waiting && (
             <div role="status" className="sm-note sm-waiting">
               {t(
@@ -517,6 +531,7 @@ function Manager({
                   root={root}
                   doc={current}
                   initialLine={current.path === initialPath ? line : undefined}
+                  hitHash={current.path === initialPath ? hitHash : undefined}
                   readOnly={readOnly}
                   busy={locks}
                   onReview={setChange}
@@ -525,7 +540,7 @@ function Manager({
                 />
               ) : (
                 <p className="sm-note">
-                  {t("没有符合条件的文档。", "No matching documents.")}
+                  {hitHash && path === initialPath ? t("当前列表中找不到原命中文档。可返回试查以重新定位。", "The matched document is no longer in this list. Test the question again.") : t("没有符合条件的文档。", "No matching documents.")}
                 </p>
               )}
             </div>

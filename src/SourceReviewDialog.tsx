@@ -1,7 +1,8 @@
-import { msg } from "./i18n";
-import { useEffect, useRef, useState } from "react";
+import { msg, translate as t } from "./i18n";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { History, RefreshCw, X } from "lucide-react";
+import { changedPassages } from "./assistant/revisionDraft";
 import ModalDialog from "./ModalDialog";
 import type { LibraryDocument } from "./library";
 
@@ -60,11 +61,19 @@ export default function SourceReviewDialog({
   const [error, setError] = useState("");
   const [committed, setCommitted] = useState(false);
   const [restore, setRestore] = useState<string | null>(null);
+  const [changesOnly, setChangesOnly] = useState(true);
+  const differences = useMemo(() => {
+    if (!preview || preview.sourceContent == null || preview.sourceContent === preview.currentContent) return [];
+    return changedPassages(preview.currentContent, preview.sourceContent);
+  }, [preview]);
   const mounted = useRef(true),
     inFlight = useRef(false),
     sequence = useRef(0);
   const load = async () => {
     const id = ++sequence.current;
+    setPreview(null);
+    setVersions([]);
+    setRestore(null);
     setError("");
     setBusy(true);
     try {
@@ -199,7 +208,26 @@ export default function SourceReviewDialog({
               </ul>
             </details>
           )}
-          <div className="source-comparison">
+          {document.source && <details>
+            <summary>{t("外部原件位置", "Original file location")}</summary>
+            <p dir="auto" className="source-original-path">{document.source}</p>
+          </details>}
+          {differences.length > 0 && (
+            <label className="source-diff-toggle">
+              <input type="checkbox" checked={changesOnly} onChange={e => setChangesOnly(e.target.checked)} />
+              {t("仅显示有变化的段落", "Show changed paragraphs only")}
+            </label>
+          )}
+          {changesOnly && differences.length > 0 ? (
+            <section className="source-differences" aria-label={t("正文变化", "Text changes")}>
+              {differences.map((part, index) => (
+                <div className="source-diff-pair" key={index}>
+                  {part.before && <div><b>{msg("当前副本")}</b><pre>{part.before}</pre></div>}
+                  {part.after && <div><b>{msg("原件更新后的内容")}</b><pre>{part.after}</pre></div>}
+                </div>
+              ))}
+            </section>
+          ) : <div className="source-comparison">
             <label>
               {msg("当前副本")}
               <textarea
@@ -216,7 +244,7 @@ export default function SourceReviewDialog({
                 value={preview.sourceContent ?? "原件当前不可读取"}
               />
             </label>
-          </div>
+          </div>}
           <div className="modal-actions">
             <button className="button" onClick={onClose} disabled={busy}>
               {msg("取消")}
@@ -225,7 +253,7 @@ export default function SourceReviewDialog({
             <button
               className="button"
               disabled={
-                busy ||
+                busy || committed ||
                 !preview.sourceFingerprint ||
                 preview.sourceContent === null ||
                 preview.canKeepBoth === false ||

@@ -1,0 +1,434 @@
+[
+  {
+    "id": "general-01",
+    "group": "general",
+    "question": "帮我把“请在北门会合”翻译成英文，只给正文。",
+    "expect": "英文在北门会合"
+  },
+  {
+    "id": "general-02",
+    "group": "general",
+    "question": "28枚贴章装成每袋六枚，能装满几袋还剩多少枚？",
+    "expect": "4袋4枚"
+  },
+  {
+    "id": "general-03",
+    "group": "general",
+    "question": "给我一句提醒自己今日寄信的便签。",
+    "expect": "一句寄信提醒"
+  },
+  {
+    "id": "general-04",
+    "group": "general",
+    "question": "边长三厘米的正方形周长多少？",
+    "expect": "12厘米"
+  },
+  {
+    "id": "general-05",
+    "group": "general",
+    "question": "英文里 call it a day 是什么意思？举个下班时的例子。",
+    "expect": "结束当天工作与例子"
+  },
+  {
+    "id": "general-06",
+    "group": "general",
+    "question": "把“晚霞，青树，细雨”中的三个词倒序分成三行。",
+    "expect": "细雨/青树/晚霞"
+  },
+  {
+    "id": "general-07",
+    "group": "general",
+    "question": "用一句话向同学确认我会带图纸去，不要编地点或时间。",
+    "expect": "带图纸，无时间地点"
+  },
+  {
+    "id": "general-08",
+    "group": "general",
+    "question": "2.4千克分成八份，一份多少克？",
+    "expect": "300克"
+  },
+  {
+    "id": "general-09",
+    "group": "general",
+    "question": "解释什么是机会成本，一个例子就好。",
+    "expect": "放弃的次优选择并举例"
+  },
+  {
+    "id": "general-10",
+    "group": "general",
+    "question": "帮我写一个要求回复到场人数的简短电子邮件主题，中文。",
+    "expect": "主题询问到场人数"
+  },
+  {
+    "id": "general-11",
+    "group": "general",
+    "question": "84除以7再加上9，结果呢？",
+    "expect": "21"
+  },
+  {
+    "id": "general-12",
+    "group": "general",
+    "question": "用礼貌的语气改写“把标签拿来”。",
+    "expect": "礼貌要求拿标签"
+  },
+  {
+    "id": "history-01",
+    "group": "history",
+    "question": "给来访者一句最终提醒。",
+    "expect": "东门四点",
+    "history": [
+      [
+        "演示先定在东门，三点开始。",
+        "东门，三点。"
+      ],
+      [
+        "改到四点，地点照旧。",
+        "东门，四点。"
+      ]
+    ]
+  },
+  {
+    "id": "history-02",
+    "group": "history",
+    "question": "最初的第二个是什么？",
+    "expect": "溪石",
+    "history": [
+      [
+        "先拟两个标题：冬枝、溪石。",
+        "1. 冬枝 2. 溪石"
+      ],
+      [
+        "第二个改成细砂。",
+        "新标题为冬枝和细砂。"
+      ]
+    ]
+  },
+  {
+    "id": "history-03",
+    "group": "history",
+    "question": "合计是多少？",
+    "expect": "15元",
+    "history": [
+      [
+        "两件材料各为五元和八元。",
+        "合计十三元。"
+      ],
+      [
+        "第一件涨两元。",
+        "现在七元和八元。"
+      ]
+    ]
+  },
+  {
+    "id": "history-04",
+    "group": "history",
+    "question": "压成一句正式通知。",
+    "expect": "导览员黄绳",
+    "history": [
+      [
+        "收件人是导览员；语气要正式。",
+        "了解，正式写给导览员。"
+      ],
+      [
+        "事项是佩戴黄绳，而不是红绳。",
+        "导览员须佩戴黄绳。"
+      ]
+    ]
+  },
+  {
+    "id": "history-05",
+    "group": "history",
+    "question": "现在用 A、B 顺序列出，各一行。",
+    "expect": "瓷片/石块",
+    "history": [
+      [
+        "标记 A 是瓷片，B 是纸轮。",
+        "A瓷片，B纸轮。"
+      ],
+      [
+        "B 改为石块。",
+        "B是石块。"
+      ]
+    ]
+  },
+  {
+    "id": "history-06",
+    "group": "history",
+    "question": "两餐合计？",
+    "expect": "14",
+    "history": [
+      [
+        "午饭订十二份，晚饭订六份。",
+        "午12晚6。"
+      ],
+      [
+        "午饭取消四份。",
+        "午8晚6。"
+      ]
+    ]
+  },
+  {
+    "id": "history-07",
+    "group": "history",
+    "question": "只要改前的第二句。",
+    "expect": "慢行入山",
+    "history": [
+      [
+        "起草两个口号：轻步向海、慢行入山。",
+        "1.轻步向海 2.慢行入山"
+      ],
+      [
+        "第二个换成“山间缓行”。",
+        "二是山间缓行。"
+      ]
+    ]
+  },
+  {
+    "id": "history-08",
+    "group": "history",
+    "question": "用一句话重述现在的安排。",
+    "expect": "周三复核周六交付",
+    "history": [
+      [
+        "客户交付日周五，内部复核是周三。",
+        "周三内部复核，周五交付。"
+      ],
+      [
+        "交付延后到周六。",
+        "周三复核、周六交付。"
+      ]
+    ]
+  },
+  {
+    "id": "history-09",
+    "group": "history",
+    "question": "长的那种比短的多几米？",
+    "expect": "白色多3米",
+    "history": [
+      [
+        "银色三米，白色五米。",
+        "银3白5。"
+      ],
+      [
+        "白色加一米。",
+        "银3白6。"
+      ]
+    ]
+  },
+  {
+    "id": "history-10",
+    "group": "history",
+    "question": "只给现在最后一项。",
+    "expect": "软刷",
+    "history": [
+      [
+        "清单上依次是木盒、软刷、墨条。",
+        "木盒、软刷、墨条。"
+      ],
+      [
+        "把末项挪到最前。",
+        "墨条、木盒、软刷。"
+      ]
+    ]
+  },
+  {
+    "id": "history-11",
+    "group": "history",
+    "question": "标签用纸变了吗？现在用什么？",
+    "expect": "未变白纸",
+    "history": [
+      [
+        "寄送用青纸，展签用白纸。",
+        "寄送青纸，展签白纸。"
+      ],
+      [
+        "寄送改用牛皮纸。",
+        "寄送牛皮纸、展签白纸。"
+      ]
+    ]
+  },
+  {
+    "id": "history-12",
+    "group": "history",
+    "question": "列出现在的两种票价，贵的在前。",
+    "expect": "B25，A20",
+    "history": [
+      [
+        "A 票20元，B票28元。",
+        "A20，B28。"
+      ],
+      [
+        "B减三元。",
+        "现在A20，B25。"
+      ]
+    ]
+  },
+  {
+    "id": "document-01",
+    "group": "document",
+    "question": "用一句话总结谁在何时怎样领折页。",
+    "expect": "志愿者周四杉厅先登记后领，可回到相应原句。",
+    "body": "# 折页\n周四可领折页。\n志愿者在杉厅登记后才可领取。"
+  },
+  {
+    "id": "document-02",
+    "group": "document",
+    "question": "这篇说明里哪项还没有定？",
+    "expect": "周末开放仅提议，可回到相应原句。",
+    "body": "# 印台\n南廊试用紫印台。\n周末开放仍是提议。"
+  },
+  {
+    "id": "document-03",
+    "group": "document",
+    "question": "把这篇安排改写给搬运同事，保留雨天方案。",
+    "expect": "周二花厅雨天内廊，可回到相应原句。",
+    "body": "# 木凳\n周二将木凳移到花厅。\n下雨改在内廊交接。"
+  },
+  {
+    "id": "document-04",
+    "group": "document",
+    "question": "总结两种卡的手续。",
+    "expect": "新卡西窗直接办理旧卡先小厅盖章，可回到相应原句。",
+    "body": "# 登记窗\n新卡可在西窗直接办。\n旧卡须先在小厅盖章。"
+  },
+  {
+    "id": "document-05",
+    "group": "document",
+    "question": "概括这份排班，尤其说明空缺。",
+    "expect": "周日欧维整理书架周一未填，可回到相应原句。",
+    "body": "# 值日\n欧维周日整理书架。\n周一的值日人未填。"
+  },
+  {
+    "id": "document-06",
+    "group": "document",
+    "question": "写一句给来客看的提醒，说明两种钥匙。",
+    "expect": "黄钥可借红钥限管理员，可回到相应原句。",
+    "body": "# 钥匙\n客人可以借黄钥匙。\n红钥匙仅限管理员。"
+  },
+  {
+    "id": "document-07",
+    "group": "document",
+    "question": "这篇通知讲的变化是什么？",
+    "expect": "新用蓝套、旧白套作展品，可回到相应原句。",
+    "body": "# 壶套\n本月开始用蓝壶套。\n旧版白壶套保留作展品。"
+  },
+  {
+    "id": "document-08",
+    "group": "document",
+    "question": "用一句话告诉访客何时从哪里入场。",
+    "expect": "周五下午西侧入场，可回到相应原句。",
+    "body": "# 讲堂\n开放时间为周五下午。\n东入口因施工关闭，从西侧入场。"
+  },
+  {
+    "id": "document-09",
+    "group": "document",
+    "question": "总结领取和补发的要求。",
+    "expect": "持银章石阶领取，补发先登记，可回到相应原句。",
+    "body": "# 领绳\n持银章者在石阶领挂绳。\n补发需先登记。"
+  },
+  {
+    "id": "document-10",
+    "group": "document",
+    "question": "这段说明里上午、傍晚各做什么？",
+    "expect": "上午调音傍晚正式演出，可回到相应原句。",
+    "body": "# 短笛\n上午只调音。\n正式演出在傍晚，座位号尚未公布。"
+  },
+  {
+    "id": "document-11",
+    "group": "document",
+    "question": "这篇说的两版有何区别？",
+    "expect": "首版核色、第二版经批准才印，可回到相应原句。",
+    "body": "# 校样\n第一版仅用于核色。\n第二版经批准后印制。"
+  },
+  {
+    "id": "document-12",
+    "group": "document",
+    "question": "总结这篇资料，用一句话说清两类展架的去向。",
+    "expect": "低展架石馆使用，高展架暂存东库尚未安排使用，可回到相应原句。",
+    "body": "# 展架\n石馆使用低展架。\n高展架暂存在东库，尚未安排使用。"
+  },
+  {
+    "id": "evidence-01",
+    "group": "evidence",
+    "question": "铁夹是谁复核，有多少件？",
+    "expect": "苗恩23件，各项有可核对的引文。",
+    "body": "# 资料记录\n铁夹由苗恩复核，实有23件。"
+  },
+  {
+    "id": "evidence-02",
+    "group": "evidence",
+    "question": "哪天登记拓片，谁负责复核？",
+    "expect": "周五复核未填，各项有可核对的引文。",
+    "body": "# 资料记录\n周五登记拓片。\n复核人尚未填写。"
+  },
+  {
+    "id": "evidence-03",
+    "group": "evidence",
+    "question": "两类册子分别由谁点收，存放在哪里？",
+    "expect": "稻秦婕南柜；苇陆迟西柜，各项有可核对的引文。",
+    "body": "# 资料记录\n稻壳册由秦婕点收，藏在南柜。\n苇杆册由陆迟点收，藏在西柜。"
+  },
+  {
+    "id": "evidence-04",
+    "group": "evidence",
+    "question": "绿条与蓝条每束各多少根？",
+    "expect": "绿4蓝9，各项有可核对的引文。",
+    "body": "# 资料记录\n绿条每束四根。\n蓝条每束九根。"
+  },
+  {
+    "id": "evidence-05",
+    "group": "evidence",
+    "question": "两类印章各在哪天领用、带哪种卡？",
+    "expect": "青周二白；朱周五红，各项有可核对的引文。",
+    "body": "# 资料记录\n青章周二领用，需要带白卡。\n朱章周五领用，需要带红卡。"
+  },
+  {
+    "id": "evidence-06",
+    "group": "evidence",
+    "question": "砖样在哪里清点，有多少件？",
+    "expect": "玉廊18件，各项有可核对的引文。",
+    "body": "# 资料记录\n砖样在玉廊清点，实有18件。"
+  },
+  {
+    "id": "evidence-07",
+    "group": "evidence",
+    "question": "这份记录的登记人和保管人分别是谁？",
+    "expect": "韦林登记，保管未定，各项有可核对的引文。",
+    "body": "# 资料记录\n前台登记人是韦林。\n保管人尚待确认。"
+  },
+  {
+    "id": "evidence-08",
+    "group": "evidence",
+    "question": "两种砖分别用于哪里，数量呢？",
+    "expect": "浅砖铺地36，深砖样板12，各项有可核对的引文。",
+    "body": "# 资料记录\n铺地用浅砖36块。\n样板用深砖12块。"
+  },
+  {
+    "id": "evidence-09",
+    "group": "evidence",
+    "question": "炉架是谁复核，有多少件？",
+    "expect": "谢萌11件，各项有可核对的引文。",
+    "body": "# 资料记录\n炉架由谢萌复核，实有11件。"
+  },
+  {
+    "id": "evidence-10",
+    "group": "evidence",
+    "question": "哪天清点提篮、在哪个地点？",
+    "expect": "周一竹亭，各项有可核对的引文。",
+    "body": "# 资料记录\n周一在竹亭清点提篮，共24件。"
+  },
+  {
+    "id": "evidence-11",
+    "group": "evidence",
+    "question": "这里两种垫的存放位置最终确定了吗？",
+    "expect": "纸垫东窗；布垫暂北架最终未定，各项有可核对的引文。",
+    "body": "# 资料记录\n纸垫需放东窗。\n布垫暂放北架，最终位置仍未定。"
+  },
+  {
+    "id": "evidence-12",
+    "group": "evidence",
+    "question": "灯托和烛座各交给谁、什么时候领？",
+    "expect": "灯托曲溪周四前；烛座童雨日期未定，各项有可核对的引文。",
+    "body": "# 资料记录\n灯托交给曲溪，周四前领取。\n烛座交给童雨，日期另行通知。"
+  }
+]

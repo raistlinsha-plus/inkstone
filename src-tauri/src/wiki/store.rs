@@ -303,6 +303,12 @@ pub(super) fn changes(c: &Connection, space: &str) -> Result<Vec<Change>, String
     rows.collect::<Result<_, _>>().map_err(error)
 }
 
+pub(super) fn pending(c:&Connection,space:&str)->Result<Vec<Change>,String>{
+    let mut stmt=c.prepare(&format!("SELECT {CHANGE_FIELDS} FROM changes WHERE space=? AND status='pending' ORDER BY created DESC,rowid DESC LIMIT 200")).map_err(error)?;
+    let rows=stmt.query_map([space],change_row).map_err(error)?;
+    rows.collect::<Result<_,_>>().map_err(error)
+}
+
 pub(super) fn pending_title(
     c: &Connection,
     space: &str,

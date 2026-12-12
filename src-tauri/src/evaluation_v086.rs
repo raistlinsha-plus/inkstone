@@ -42,6 +42,44 @@ struct Suite {
     max_seconds: u64,
 }
 
+const TWO_SPACES: Suite = Suite {
+    id: "v1140", env_prefix: "INKSTONE_1140",
+    fixture: include_str!("../../evals/v1.14/spaces.json"),
+    rubric: include_str!("../../evals/v1.14/RUBRIC.md"),
+    hashes: include_str!("../../evals/v1.14/SHA256SUMS"),
+    max_requests: 160, max_seconds: 900,
+};
+
+#[test]
+#[ignore = "Explicit live evaluation of two synthetic spaces with configured model"]
+fn two_new_spaces() -> Result<(), &'static str> {
+    check_requirements(&fixture(&TWO_SPACES));
+    run_live(&TWO_SPACES)
+}
+
+const SPACE_WORKFLOWS: Suite = Suite {
+    id: "v1171", env_prefix: "INKSTONE_1171",
+    fixture: include_str!("../../evals/v1.17.1/spaces.json"),
+    rubric: include_str!("../../evals/v1.17.1/RUBRIC.md"),
+    hashes: include_str!("../../evals/v1.17.1/SHA256SUMS"),
+    max_requests: 160, max_seconds: 900,
+};
+
+#[test]
+#[ignore = "Opt-in live evaluation with synthetic exhibition and sampling spaces"]
+fn live_space_workflows() -> Result<(), &'static str> {
+    let suite = if std::env::var("INKSTONE_1171_SET").as_deref() == Ok("confirmation") {
+        Suite {
+            id: "v1171-confirmation",
+            fixture: include_str!("../../evals/v1.17.1/confirmation.json"),
+            hashes: include_str!("../../evals/v1.17.1/CONFIRMATION-SHA256SUMS"),
+            ..SPACE_WORKFLOWS
+        }
+    } else { SPACE_WORKFLOWS };
+    check_requirements(&fixture(&suite));
+    run_live(&suite)
+}
+
 const ORIGINAL: Suite = Suite {
     id: "v086",
     env_prefix: "INKSTONE_086",

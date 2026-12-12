@@ -23,6 +23,8 @@ import { layout } from "../library/Organization";
 import ModalDialog from "../ModalDialog";
 import InsertSavedImage from "./InsertSavedImage";
 import ImageEditReference, { type Reference } from "./ImageEditReference";
+import ImageRegionEditor from "./ImageRegionEditor";
+import { retainImageSurroundings, type ImageRegion } from "./imageRegion";
 import "./image-generation.css";
 
 type Config = { modelReference?: string; baseUrl: string; model: string; useChatKey: boolean };
@@ -60,6 +62,7 @@ interface Version {
   before: Reference | null;
   origin: Origin;
   receipt?: Receipt;
+  reviewFullImage?: boolean;
 }
 type ImageDraft = {
   prompt: string;
@@ -74,6 +77,9 @@ interface Props {
   conversationId?: string;
   documents?: LibraryDocument[];
   initialReference?: LibraryDocument;
+  startInEditMode?: boolean;
+  inlineReference?: Reference;
+  onReplaceOccurrence?: (photo: LibraryDocument) => Promise<void>;
   taskKey?: string;
   topicScope?: { projectId: string; pageId: string; revision: number };
   onAttempt?: (mode: "generate" | "edit", requestId: string) => void;
@@ -86,29 +92,11 @@ interface Props {
   onRefresh: () => Promise<unknown>;
   onOpen: (doc: LibraryDocument) => void;
 }
-export function ImageGenerationTool({
-  disabled,
-  ...props
-}: Props & { disabled: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        className="image-gen-trigger"
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen(true)}
-        title={t("生成图片", "Create image")}
-        aria-label={t("生成图片", "Create image")}
-      >
-        <ImagePlus size={16} />
-        <span className="composer-tool-label">
-          {t("生成图片", "Create image")}
-        </span>
-      </button>
-      {open && <ImageGeneration {...props} onClose={() => setOpen(false)} />}
-    </>
-  );
+export function ImageGenerationTool({ disabled, onOpen }: {disabled: boolean; onOpen: () => void}) {
+  return <button className="image-gen-trigger" type="button" disabled={disabled} onClick={onOpen}
+    aria-label={t("生成图片", "Create image")} title={t("生成图片", "Create image")}>
+    <ImagePlus size={16}/><span className="composer-tool-label">{t("生成图片", "Create image")}</span>
+  </button>;
 }
 
 export default function ImageGeneration({
@@ -118,6 +106,9 @@ export default function ImageGeneration({
   initialPrompt = "",
   documents = [],
   initialReference,
+  startInEditMode = false,
+  inlineReference,
+  onReplaceOccurrence,
   conversationId,
   taskKey,
   topicScope,
@@ -134,9 +125,11 @@ export default function ImageGeneration({
       conversationId ?? "",
       taskKey ?? "",
       initialReference?.id ?? "",
+      inlineReference?.noteSource?.target ?? null,
       topicScope?.pageId ?? "",
       topicScope?.revision ?? 0,
       initialPrompt,
+      startInEditMode,
     ]),
   );
   const [restored] = useState(() => imageDrafts.get(draftKey));
@@ -153,13 +146,18 @@ export default function ImageGeneration({
     "close" | "replace" | "send-edit" | "send-text" | "stop" | null
   >(null);
   const [mode, setMode] = useState<"generate" | "edit">(
-    restored?.mode ?? (initialReference ? "edit" : "generate"),
+    inlineReference || startInEditMode || initialReference ? "edit" : restored?.mode ?? "generate",
   );
   const initialReferenceConsumed = useRef(false);
-  const [reference, setReference] = useState<Reference | null>(null);
+  const [reference, setReference] = useState<Reference | null>(inlineReference ?? null);
   const [loadingReference, setLoadingReference] = useState(false);
+  const [region, setRegion] = useState<ImageRegion | null>(null);
+  useEffect(() => setRegion(null), [reference?.url]);
   const [versions, setVersions] = useState<Version[]>([]);
   const [versionId, setVersionId] = useState("");
+  const [actualSize, setActualSize] = useState(false);
+  const [compareId, setCompareId] = useState("");
+  const comparison = versions.find(v => v.origin.requestId === compareId && compareId !== versionId);
   const version = versions.find((v) => v.origin.requestId === versionId);
   const [service, setService] = useState<Settings | null>(null);
   const [config, setConfig] = useState<Config>({
@@ -332,7 +330,7 @@ export default function ImageGeneration({
         referenceDocument: input?.source?.documentId,
         referenceHash: inputHash,
         parentRequest: input?.parentRequest,
-        taskKey,
+        taskKey: taskKey ?? (conversationId ? `chat-image:${conversationId}` : undefined),
         topicScope,
       };
       if (onAttempt) {
@@ -344,7 +342,7 @@ export default function ImageGeneration({
         );
         if (active.current !== requestId) return;
       }
-      const image = await invoke<string>("image_generation_preview", {
+      let image = await invoke<string>("image_generation_preview", {
         requestId,
         config,
         apiKey: config.useChatKey ? null : key || null,
@@ -352,18 +350,31 @@ export default function ImageGeneration({
         ...(topicScope ? { topicScope } : {}),
         ...(input
           ? {
-              reference: input.source
+              reference: input.noteSource
+                ? { kind: "note", ...input.noteSource }
+                : input.source
                 ? { kind: "managed", ...input.source }
                 : { kind: "pixels", url: input.url },
             }
           : {}),
       });
       if (active.current !== requestId) return;
+      let reviewFullImage = false;
+      if (input && region) {
+        try {
+          image = await retainImageSurroundings(input.url, image, region);
+        } catch {
+          if (active.current !== requestId) return;
+          reviewFullImage = true;
+        }
+        if (active.current !== requestId) return;
+      }
       unsavedPreview.current = true;
       setVersions((old) => [
         ...old,
-        { url: image, prompt: prompt.trim(), before: input, origin },
+        { url: image, prompt: prompt.trim(), before: input, origin, reviewFullImage },
       ]);
+      setCompareId("");
       setVersionId(requestId);
       setReceipt(null);
       setPreview(image);
@@ -383,7 +394,11 @@ export default function ImageGeneration({
           .trim() || t("生成的图片", "Generated image"),
       );
     } catch (err) {
-      if (active.current === requestId) setError(describeError(err));
+      if (active.current === requestId) {
+        const message = describeError(err);
+        const uncertain = /请求已发出|响应读取未完成|等待图片编辑结果时连接中断/.test(String(err));
+        setError(uncertain ? message + " " + t("未取得完整图片。服务可能已计费，重新生成会发送新请求。", "No complete image was received. The service may have charged you. Generating again sends a new request.") : message);
+      }
     } finally {
       stopListening?.();
       if (active.current === requestId) {
@@ -393,9 +408,9 @@ export default function ImageGeneration({
       }
     }
   }
-  async function save() {
+  async function save(replace = false) {
     if (
-      saving.current ||
+      saving.current || version?.reviewFullImage ||
       !preview ||
       !project ||
       !title.trim() ||
@@ -410,7 +425,7 @@ export default function ImageGeneration({
     setWorking("save");
     setError("");
     try {
-      const result = await invoke<Receipt>("image_generation_save", {
+      const result = receipt ?? await invoke<Receipt>("image_generation_save", {
         projectId: project,
         folder,
         title: title.trim(),
@@ -429,6 +444,7 @@ export default function ImageGeneration({
       onSaved?.(result, versionId);
       window.dispatchEvent(new Event("inkstone-folders"));
       await onRefresh();
+      if (replace && onReplaceOccurrence) await onReplaceOccurrence(result.document);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -468,6 +484,7 @@ export default function ImageGeneration({
     });
   }
   function viewVersion(v: Version) {
+    setCompareId("");
     setVersionId(v.origin.requestId);
     setPreview(v.url);
     setPreviewPrompt(v.prompt);
@@ -545,6 +562,7 @@ export default function ImageGeneration({
               type="button"
               aria-pressed={mode === "generate"}
               disabled={!!working}
+              hidden={!!inlineReference}
               onClick={() => {
                 setMode("generate");
                 setLoadingReference(false);
@@ -561,7 +579,8 @@ export default function ImageGeneration({
               {t("参考图改图", "Edit an image")}
             </button>
           </div>
-          {mode === "edit" && (
+          {inlineReference && mode === "edit" && reference && <figure className="image-gen-preview"><img src={reference.url} alt={reference.name}/><figcaption>{reference.name}</figcaption></figure>}
+          {mode === "edit" && !inlineReference && (
             <ImageEditReference
               documents={documents.filter(
                 (d) => !projectId || d.projectId === projectId,
@@ -569,11 +588,9 @@ export default function ImageGeneration({
               initial={
                 version || initialReferenceConsumed.current
                   ? undefined
-                  : restored
-                    ? restoredDocument
-                    : initialReference
+                  : initialReference ?? restoredDocument
               }
-              initialHash={restored?.source?.hash}
+              initialHash={!initialReference || restored?.source?.documentId === initialReference.id ? restored?.source?.hash : undefined}
               reference={reference}
               disabled={!!working}
               onChange={(value) => {
@@ -587,6 +604,7 @@ export default function ImageGeneration({
               onError={setError}
             />
           )}
+          {mode === "edit" && reference && <ImageRegionEditor url={reference.url} value={region} disabled={!!working} change={setRegion}/>}
           {mode === "edit" && !reference && missingReference && (
             <p role="status">
               {t("请重新选择参考图", "Choose the reference again")} ·{" "}
@@ -738,8 +756,18 @@ export default function ImageGeneration({
               </select>
             </label>
           )}
-          <div className={version?.before ? "image-gen-compare" : ""}>
-            {version?.before && (
+          {versions.length > 1 && <label>{t("对照图片", "Compare with")}
+            <select value={compareId} disabled={!!working} onChange={e => setCompareId(e.target.value)}>
+              <option value="">{version?.before ? t("本次参考图", "Input reference") : t("仅看当前图片", "Current image only")}</option>
+              {versions.map((v, i) => v.origin.requestId !== versionId && <option key={v.origin.requestId} value={v.origin.requestId}>{i + 1} · {v.prompt}</option>)}
+            </select>
+          </label>}
+          <button type="button" className="image-gen-zoom" aria-pressed={actualSize} onClick={()=>setActualSize(!actualSize)}>
+            {actualSize ? t("适应窗口","Fit to window") : t("查看原始大小","View at actual size")}
+          </button>
+          <div data-actual-size={actualSize} className={comparison || version?.before ? "image-gen-compare" : ""}>
+            {comparison && <figure className="image-gen-preview"><img src={comparison.url} alt={comparison.prompt}/><figcaption>{t("对照候选", "Comparison")}</figcaption></figure>}
+            {!comparison && version?.before && (
               <figure className="image-gen-preview">
                 <img src={version.before.url} alt={version.before.name} />
                 <figcaption>{t("参考图", "Reference")}</figcaption>
@@ -828,17 +856,26 @@ export default function ImageGeneration({
       {(error || receipt?.warning) && (
         <p role="alert" className="image-gen-error">
           {error || receipt?.warning}
+          {error && !showingPreview && !working && versions.length > 0 &&
+            <button type="button" onClick={()=>viewVersion(version ?? versions[versions.length-1])}>
+              {t("返回已有候选","Return to existing image")}
+            </button>}
         </p>
       )}
+      {showingPreview && version?.reviewFullImage && <div role="alert">
+        <p>{t("图片尺寸或格式不一致，框外未能保留。当前显示模型返回的整图。", "The images could not be composited. This preview shows the full model output.")}</p>
+        <button type="button" onClick={() => setVersions(all => all.map(v =>
+          v.origin.requestId === versionId ? {...v, reviewFullImage:false} : v))}>{t("采用整图", "Use full image")}</button>
+      </div>}
       <footer>
         {showingPreview && (
-          <button type="button" disabled={!!working} onClick={editThisVersion}>
+          <button type="button" disabled={!!working || !!version?.reviewFullImage} onClick={editThisVersion}>
             {t("基于这版继续改", "Edit this version")}
           </button>
         )}
         {receipt && showingPreview ? (
           <>
-            <InsertSavedImage photo={receipt.document} documents={documents} />
+            {onReplaceOccurrence ? <button type="button" disabled={!!working} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button> : <InsertSavedImage photo={receipt.document} documents={documents} />}
             <button type="button" onClick={close}>
               {t("完成", "Done")}
             </button>
@@ -882,6 +919,7 @@ export default function ImageGeneration({
             )}
             {showingPreview ? (
               <>
+                {onReplaceOccurrence && <button type="button" className="primary" disabled={!!working || !!version?.reviewFullImage || !project || !title.trim() || destinations === null} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button>}
                 <button
                   type="button"
                   disabled={!!working}
@@ -899,7 +937,7 @@ export default function ImageGeneration({
                   type="button"
                   className="primary"
                   disabled={
-                    !!working ||
+                    !!working || !!version?.reviewFullImage ||
                     !project ||
                     !title.trim() ||
                     destinations === null
@@ -908,7 +946,7 @@ export default function ImageGeneration({
                 >
                   {working === "save"
                     ? t("正在保存…", "Saving…")
-                    : t("保存到空间", "Save to space")}
+                    : onReplaceOccurrence ? t("另存为素材","Save as an asset") : t("保存到空间", "Save to space")}
                 </button>
               </>
             ) : !service && error ? (

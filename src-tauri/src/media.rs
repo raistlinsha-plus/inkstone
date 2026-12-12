@@ -1,3 +1,4 @@
+pub(crate) mod ocr;
 use crate::{documents, library, AppState};
 use std::{fs, path::Path};
 use tauri::State;
@@ -74,6 +75,26 @@ pub(crate) fn import_image(
     duplicates: Duplicates<'_>,
     folder: &str,
 ) -> Result<ImageImportResult, String> {
+    import_image_with_ocr(data, project, source, duplicates, folder, true)
+}
+
+pub(crate) fn import_generated_image(
+    data: &Path,
+    project: &str,
+    source: &Path,
+    folder: &str,
+) -> Result<ImageImportResult, String> {
+    import_image_with_ocr(data, project, source, Duplicates::Folder(folder), folder, false)
+}
+
+fn import_image_with_ocr(
+    data: &Path,
+    project: &str,
+    source: &Path,
+    duplicates: Duplicates<'_>,
+    folder: &str,
+    recognize: bool,
+) -> Result<ImageImportResult, String> {
     let err = |e: std::io::Error| e.to_string();
     checked_source(source)?;
     let ext = source
@@ -104,7 +125,8 @@ pub(crate) fn import_image(
                 return Ok(existing);
             }
         }
-        let (text, preview) = match decode(&original, &tmp.join("preview.jpg"), true) {
+        let (text, preview) = match decode(&original, &tmp.join("preview.jpg"), recognize) {
+            Ok(_) if !recognize => (ocr::PENDING.to_owned(), true),
             Ok(text) => (text, true),
             #[cfg(windows)]
             Err(e) if e == windows_media::NEEDS_CODEC => (String::new(), false),
@@ -309,21 +331,19 @@ fn checked_source(path: &Path) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn media_preview(path: String) -> Result<String, String> {
-    use base64::Engine;
-    tauri::async_runtime::spawn_blocking(move || {
-        let source = Path::new(&path);
-        checked_source(source)?;
-        let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let preview = temp.path().join("preview.jpg");
-        decode(source, &preview, false)?;
-        let bytes = fs::read(preview).map_err(|e| e.to_string())?;
-        Ok(format!(
-            "data:image/jpeg;base64,{}",
-            base64::engine::general_purpose::STANDARD.encode(bytes)
-        ))
-    })
+    tauri::async_runtime::spawn_blocking(move || local_preview_url(Path::new(&path)))
     .await
     .map_err(|e| e.to_string())?
+}
+
+pub(crate) fn local_preview_url(source: &Path) -> Result<String, String> {
+    use base64::Engine;
+    checked_source(source)?;
+    let temp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let preview = temp.path().join("preview.jpg");
+    decode(source, &preview, false)?;
+    let bytes = fs::read(preview).map_err(|e| e.to_string())?;
+    Ok(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 /// Older photo packages were copied through the generic Markdown importer,

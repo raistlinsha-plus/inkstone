@@ -1,4 +1,5 @@
 import type { Node } from "@milkdown/kit/prose/model";
+import { isHtmlComment } from "../content/htmlComments";
 import { parseMarkdown, type MarkdownNode } from "../content/blocks";
 
 function inlineLeaves(block: MarkdownNode, node: Node, source: string) {
@@ -7,7 +8,8 @@ function inlineLeaves(block: MarkdownNode, node: Node, source: string) {
     !["paragraph", "heading"].includes(node.type.name)
   )
     return null;
-  const leaves: { value: string; from: number; to: number }[] = [];
+  const leaves: { value: string; from: number; to: number; size: number }[] =
+    [];
   let valid = true;
   const visit = (part: MarkdownNode) => {
     if (part.type === "text" || part.type === "inlineCode") {
@@ -23,8 +25,17 @@ function inlineLeaves(block: MarkdownNode, node: Node, source: string) {
       }
       leaves.push({
         value,
+        size: value.length,
         from: part.position.start.offset + at,
         to: part.position.start.offset + at + value.length,
+      });
+    } else if (part.type === "html" && isHtmlComment(part.value)) {
+      // An invisible inline atom still occupies one ProseMirror position.
+      leaves.push({
+        value: "",
+        size: 1,
+        from: part.position.start.offset,
+        to: part.position.end.offset,
       });
     } else part.children?.forEach(visit);
   };
@@ -59,11 +70,13 @@ export function sourceFromVisual(
     let length = 0;
     for (const leaf of leaves) {
       if (
-        local < length + leaf.value.length ||
-        (local === length + leaf.value.length && affinity === "backward")
+        local < length + leaf.size ||
+        (local === length + leaf.size && affinity === "backward")
       )
-        return leaf.from + Math.max(0, local - length);
-      length += leaf.value.length;
+        return local === length + leaf.size
+          ? leaf.to
+          : leaf.from + Math.max(0, local - length);
+      length += leaf.size;
     }
     return leaves.at(-1)?.to ?? block.position.start.offset;
   }
@@ -116,9 +129,11 @@ export function visualFromSource(doc: Node, offset: number, source: string) {
           start +
           1 +
           local +
-          Math.max(0, Math.min(leaf.value.length, offset - leaf.from))
+          (offset === leaf.to
+            ? leaf.size
+            : Math.max(0, Math.min(leaf.value.length, offset - leaf.from)))
         );
-      local += leaf.value.length;
+      local += leaf.size;
     }
     return start + 1 + node.content.size;
   }

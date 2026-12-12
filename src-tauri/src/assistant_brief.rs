@@ -121,6 +121,35 @@ pub(crate) fn cited_turns(question: &str) -> Vec<usize> {
     turns
 }
 
+/// Resolve a single numbered option in a cited answer. Keep multiline item
+/// descriptions intact and leave ambiguous or nested lists to normal chat.
+pub(crate) fn cited_option<'a>(question: &str, answer: &'a str) -> Option<&'a str> {
+    let mut wanted = question.split('第').skip(1).filter_map(|fragment| {
+        let end = fragment.find(|c: char| !(c.is_ascii_digit() || "零一二两三四五六七八九十".contains(c)))?;
+        let tail = fragment[end..].trim_start();
+        ["个方案", "项方案", "个选项", "个提案", "条路线", "条线路", "个主意"].iter()
+            .any(|unit| tail.starts_with(unit)).then(|| crate::assistant_runtime::reading::ordinal_number(&fragment[..end])).flatten()
+    });
+    let index = wanted.next()?;
+    if index == 0 || wanted.next().is_some() { return None; }
+    let mut items = Vec::new();
+    let mut offset = 0;
+    for line in answer.split_inclusive('\n') {
+        let digits = line.trim_start().chars().take_while(char::is_ascii_digit).count();
+        let text = line.trim_start();
+        if digits > 0 && text[digits..].starts_with(['.', '、', ')', '）']) {
+            if text.len() != line.len() || text[..digits].parse::<usize>().ok()? != items.len()+1 {
+                return None;
+            }
+            items.push(offset);
+        }
+        offset += line.len();
+    }
+    if items.len() < 2 { return None; }
+    let start = *items.get(index-1)?;
+    Some(answer[start..items.get(index).copied().unwrap_or(answer.len())].trim_end())
+}
+
 /// A requested exchange must reach the model intact. Prefer it over unrelated
 /// recent messages when fair allocation would cut out the middle of its list.
 pub(crate) fn requested_window(
@@ -155,6 +184,7 @@ pub(super) fn load(
     db: &Connection,
     conversation: &str,
     leaf: Option<&str>,
+    requested_turns: &[usize],
 ) -> Result<History, String> {
     let mut history = History::default();
     let mut contiguous = true;
@@ -189,6 +219,8 @@ pub(super) fn load(
             .is_none_or(Selection::is_empty);
         // A normal conversation turn may sit in a document sidebar or retain
         // a dormant source chip. Check what was actually sent and returned.
+        let ordinal = branch_length.saturating_sub(depth as usize);
+        let explicitly_requested = requested_turns.contains(&ordinal);
         if route == "direct" {
             let body: Option<String> = db
                 .query_row(
@@ -209,12 +241,18 @@ pub(super) fn load(
                 if depth < 8 {
                     history.requests.push(question.clone());
                 }
-                if contiguous {
+                if contiguous || explicitly_requested {
                     history.seen += 1;
+                    if explicitly_requested && history.exchanges.len() == 32 {
+                        // Keep the persisted 32-turn context limit. Displace the
+                        // oldest unrequested pair before adding this exact target.
+                        if let Some(at) = history.turn_numbers.iter().rposition(|n| !requested_turns.contains(n)) {
+                            history.turn_numbers.remove(at);
+                            history.exchanges.remove(at);
+                        }
+                    }
                     if history.exchanges.len() < 32 {
-                        history
-                            .turn_numbers
-                            .push(branch_length.saturating_sub(depth as usize));
+                        history.turn_numbers.push(ordinal);
                         history.exchanges.push((question, body));
                     }
                 }
@@ -224,7 +262,9 @@ pub(super) fn load(
         } else if !(unscoped && route == "failed") {
             contiguous = false;
         }
-        if depth >= 7 && !contiguous {
+        // Only a turn the user named may cross an intervening source-scoped
+        // answer. Its candidate still has to satisfy the source-free checks.
+        if depth >= 7 && !contiguous && !requested_turns.iter().any(|n| *n < ordinal) {
             break;
         }
         // A failed instruction is not a confirmed edit. Do not quietly apply it.
@@ -306,6 +346,15 @@ mod turn_references {
         assert_eq!(cited_turns("把第二轮的第三个方案和第 11 轮核对"), [2, 11]);
         assert_eq!(cited_turns("Rewrite item 3 from the second reply and turn eight."), [2, 8]);
         assert!(cited_turns("按第三轮面试的安排起草通知").is_empty());
+    }
+
+    #[test]
+    fn extracts_an_intact_numbered_option_only_from_unambiguous_lists() {
+        let answer = "1. 灯具\n2. 印章\n适用于夜班。\n3. 托盘";
+        assert_eq!(cited_option("把第一轮的第二个方案改成回信", answer), Some("2. 印章\n适用于夜班。"));
+        assert!(cited_option("第二个方案和第三个方案", answer).is_none());
+        assert!(cited_option("第九个方案", answer).is_none());
+        assert!(cited_option("第二个方案", "1. 灯具\n   1. 细则\n2. 印章").is_none());
     }
 
     #[test]

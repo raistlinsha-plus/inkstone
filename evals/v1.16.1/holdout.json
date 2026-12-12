@@ -1,0 +1,386 @@
+[
+  {
+    "id": "general-01",
+    "group": "general",
+    "question": "72颗珠子串成每条8颗，能做几条完整手串？",
+    "expect": "9条"
+  },
+  {
+    "id": "general-02",
+    "group": "general",
+    "question": "把“这班车只在周一和周五运行”译成英文。",
+    "expect": "only Monday and Friday"
+  },
+  {
+    "id": "general-03",
+    "group": "general",
+    "question": "列出三个用到杠杆的日常工具。",
+    "expect": "三个杠杆工具"
+  },
+  {
+    "id": "general-04",
+    "group": "general",
+    "question": "请把“麻烦您把收据发我一下”改成一条发给熟人的短消息。",
+    "expect": "索要收据，语气自然"
+  },
+  {
+    "id": "general-05",
+    "group": "general",
+    "question": "摄氏零度换算成华氏度是多少？",
+    "expect": "32°F"
+  },
+  {
+    "id": "general-06",
+    "group": "general",
+    "question": "依次按升序排列 0.8、0.07 和 0.65，只给结果。",
+    "expect": "0.07 0.65 0.8"
+  },
+  {
+    "id": "general-07",
+    "group": "general",
+    "question": "给首次来访的朋友写一句提醒，在前台签名。",
+    "expect": "前台签名，一句"
+  },
+  {
+    "id": "general-08",
+    "group": "general",
+    "question": "早上8:35出发，步行27分钟后到达，几点到？",
+    "expect": "9:02"
+  },
+  {
+    "id": "general-09",
+    "group": "general",
+    "question": "在 SQL 中去除查询结果的重复行用哪个关键词？只给关键词。",
+    "expect": "DISTINCT"
+  },
+  {
+    "id": "general-10",
+    "group": "general",
+    "question": "给“溪流”想两个不带水字旁的近似意象。",
+    "expect": "两个合适意象且不含水字旁"
+  },
+  {
+    "id": "general-11",
+    "group": "general",
+    "question": "解释可回收与可重复使用的区别，举一个瓶子的例子。",
+    "expect": "回收加工和重复使用有区别，含瓶子实例"
+  },
+  {
+    "id": "general-12",
+    "group": "general",
+    "question": "把20%、五分之一和0.2按大小比较。",
+    "expect": "三个相等"
+  },
+  {
+    "id": "history-01",
+    "group": "history",
+    "question": "保留后面那件，只写名字。",
+    "expect": "陶盏",
+    "history": [
+      [
+        "选两项茶具。",
+        "前一项为竹夹，后一项为陶盏。"
+      ]
+    ]
+  },
+  {
+    "id": "history-02",
+    "group": "history",
+    "question": "我刚刚说车队叫什么？",
+    "expect": "松沙",
+    "history": [
+      [
+        "我刚刚给临时车队起名“松沙”。",
+        "好，车队名为松沙。"
+      ]
+    ]
+  },
+  {
+    "id": "history-03",
+    "group": "history",
+    "question": "翻倍，再减去一扇，是几扇？",
+    "expect": "7",
+    "history": [
+      [
+        "刚才先订四扇屏风。",
+        "先订4扇屏风。"
+      ]
+    ]
+  },
+  {
+    "id": "history-04",
+    "group": "history",
+    "question": "照上一行，末尾的“读诗”改为“看云”。",
+    "expect": "沿着树影去看云",
+    "history": [
+      [
+        "给我一行封面文案。",
+        "沿着树影去读诗。"
+      ]
+    ]
+  },
+  {
+    "id": "history-05",
+    "group": "history",
+    "question": "照刚才的分工，找谁收表？",
+    "expect": "罗其",
+    "history": [
+      [
+        "接待安排怎样写？",
+        "何舒负责签到，罗其负责收表。"
+      ]
+    ]
+  },
+  {
+    "id": "history-06",
+    "group": "history",
+    "question": "日期改到周六，其余照旧。",
+    "expect": "周六 绿色样板",
+    "history": [
+      [
+        "周二寄出绿色样板。",
+        "记录为周二寄出绿色样板。"
+      ]
+    ]
+  },
+  {
+    "id": "history-07",
+    "group": "history",
+    "question": "用刚才的代号写张识别标签，不增加存货信息。",
+    "expect": "盐尺",
+    "history": [
+      [
+        "给货架取个代号。",
+        "新代号定为“盐尺”。"
+      ]
+    ]
+  },
+  {
+    "id": "history-08",
+    "group": "history",
+    "question": "五个人合计呢？",
+    "expect": "十张",
+    "history": [
+      [
+        "先按每人两张票算。",
+        "按每人两张票计算。"
+      ]
+    ]
+  },
+  {
+    "id": "history-09",
+    "group": "history",
+    "question": "把刚才的顺序对调。",
+    "expect": "沙拉后上汤",
+    "history": [
+      [
+        "备餐计划是汤在前、沙拉在后。",
+        "先上汤，再上沙拉。"
+      ]
+    ]
+  },
+  {
+    "id": "history-10",
+    "group": "history",
+    "question": "车厢是什么颜色？",
+    "expect": "灰色",
+    "history": [
+      [
+        "我们要把器材放在灰色车厢。",
+        "已记下，器材放灰色车厢。"
+      ]
+    ]
+  },
+  {
+    "id": "history-11",
+    "group": "history",
+    "question": "上一句话请翻成英文。",
+    "expect": "英文欢迎山林夜读",
+    "history": [
+      [
+        "写一句开场白。",
+        "欢迎各位参加山林夜读。"
+      ]
+    ]
+  },
+  {
+    "id": "history-12",
+    "group": "history",
+    "question": "把刚才的选择换成长板凳，旧限制照办。",
+    "expect": "长板凳，未加数量",
+    "history": [
+      [
+        "我选了短板凳，数量暂不写。",
+        "选择短板凳，不写数量。"
+      ]
+    ]
+  },
+  {
+    "id": "document-01",
+    "group": "document",
+    "question": "概括这篇现在的入场要求。",
+    "expect": "西台 白色手环",
+    "body": "# 班组记录\n旧告示称东台入场。本次活动改从西台进入，携带白色手环。"
+  },
+  {
+    "id": "document-02",
+    "group": "document",
+    "question": "把这篇笔记分成两条收纳说明，一种帘子一条。",
+    "expect": "两条 竹帘门后 棉帘顶柜",
+    "body": "# 班组记录\n竹帘要卷起收在门后；棉帘要折好放在顶柜。"
+  },
+  {
+    "id": "document-03",
+    "group": "document",
+    "question": "文中现行版是哪个？",
+    "expect": "v8.1.6 2603",
+    "body": "# 班组记录\n本机 v8.1.6 · 构建 2603。\n## 历史记录\n旧版 v7.9.0 当时是最新版。\n## 规划\nv8.2 待测试。"
+  },
+  {
+    "id": "document-04",
+    "group": "document",
+    "question": "根据本文，给新入组同学写一句提醒。",
+    "expect": "两支粗蜡笔 画布干透才上色",
+    "body": "# 班组记录\n每组取两支粗蜡笔。只有画布完全干透才能开始上色。"
+  },
+  {
+    "id": "document-05",
+    "group": "document",
+    "question": "总结一下，带上折椅的归还地点。",
+    "expect": "登记 取椅 南门小许",
+    "body": "# 班组记录\n先登记摊位，再取折椅。退椅时交给南门的小许。"
+  },
+  {
+    "id": "document-06",
+    "group": "document",
+    "question": "把原文改成给打包员的短消息。",
+    "expect": "杨姐 有折痕先换页",
+    "body": "# 班组记录\n纸封寄给杨姐；如果内页有折痕就先换页，不能寄出。"
+  },
+  {
+    "id": "document-07",
+    "group": "document",
+    "question": "按这篇写两句公告，分别说明两个入口。",
+    "expect": "两句 斜坡周五 直梯日期未定",
+    "body": "# 班组记录\n斜坡从周五开放，直梯开放日未定。"
+  },
+  {
+    "id": "document-08",
+    "group": "document",
+    "question": "概括本文的数量限制和登记处。",
+    "expect": "一盘 棚外",
+    "body": "# 班组记录\n外借电线盘在棚外登记，每组限借一盘。"
+  },
+  {
+    "id": "document-09",
+    "group": "document",
+    "question": "把这篇转成三个编号步骤。",
+    "expect": "三项 灰底 干后贴布 纸套",
+    "body": "# 班组记录\n画板要先刷灰底，干后贴布，最后套纸套。"
+  },
+  {
+    "id": "document-10",
+    "group": "document",
+    "question": "用本文写一条收发提示。",
+    "expect": "彦墨发 丁璐收",
+    "body": "# 班组记录\n铜铃由彦墨发放，交回时给丁璐。"
+  },
+  {
+    "id": "document-11",
+    "group": "document",
+    "question": "给晚场观众写一句通知，依据原文。",
+    "expect": "取消抽签，晚场",
+    "body": "# 班组记录\n晚场取消抽签，上午场按原抽签顺序进入。"
+  },
+  {
+    "id": "document-12",
+    "group": "document",
+    "question": "总结这份记录的操作顺序和异常处理。",
+    "expect": "编号升序 记录闪烁编号 暂缓安装",
+    "body": "# 班组记录\n廊灯需要按编号从小到大试亮。发现闪烁就记录编号，暂缓安装。"
+  },
+  {
+    "id": "evidence-01",
+    "group": "evidence",
+    "question": "按本文，谁接收印台？",
+    "expect": "春果",
+    "body": "# 班组记录\n纸浆交给木研。印台由春果接收。"
+  },
+  {
+    "id": "evidence-02",
+    "group": "evidence",
+    "question": "文中确定刊印日期了吗？",
+    "expect": "未填写，非周一",
+    "body": "# 班组记录\n采访预约为周一。刊印日期目前未填写。"
+  },
+  {
+    "id": "evidence-03",
+    "group": "evidence",
+    "question": "文中布旗和纸旗各几面？",
+    "expect": "10 15",
+    "body": "# 班组记录\n布旗十面，纸旗十五面。"
+  },
+  {
+    "id": "evidence-04",
+    "group": "evidence",
+    "question": "根据这篇，配重该去哪里还？",
+    "expect": "乙房",
+    "body": "# 班组记录\n配重领取去甲房，归还走乙房。"
+  },
+  {
+    "id": "evidence-05",
+    "group": "evidence",
+    "question": "依据本文，扣具放在哪儿？",
+    "expect": "窗台",
+    "body": "# 班组记录\n彩条存于铁柜。扣具存于窗台。"
+  },
+  {
+    "id": "evidence-06",
+    "group": "evidence",
+    "question": "原文中谁登记，谁装袋？",
+    "expect": "魏可 尹冰",
+    "body": "# 班组记录\n研磨安排由魏可登记。尹冰只负责装袋。"
+  },
+  {
+    "id": "evidence-07",
+    "group": "evidence",
+    "question": "本文哪辆车运木盒？",
+    "expect": "常温车",
+    "body": "# 班组记录\n冷藏车仅装新茶。常温车装木盒。"
+  },
+  {
+    "id": "evidence-08",
+    "group": "evidence",
+    "question": "文中写乙灯现在是什么状态？",
+    "expect": "开启",
+    "body": "# 班组记录\n甲灯已经关停。乙灯保持开启，检修日另约。"
+  },
+  {
+    "id": "evidence-09",
+    "group": "evidence",
+    "question": "据本文，可以确定样品数量吗？",
+    "expect": "数量栏为空，无法确定",
+    "body": "# 班组记录\n制牌样品数量栏为空。单价已定为五元。"
+  },
+  {
+    "id": "evidence-10",
+    "group": "evidence",
+    "question": "按本文，纸筒送哪儿，安排在哪一步？",
+    "expect": "门卫 后",
+    "body": "# 班组记录\n先送挂图到展厅，随后送纸筒去门卫。"
+  },
+  {
+    "id": "evidence-11",
+    "group": "evidence",
+    "question": "按文中要求，参加午场要出示什么？",
+    "expect": "纸票",
+    "body": "# 班组记录\n午场入内需验纸票，晚场验手环。"
+  },
+  {
+    "id": "evidence-12",
+    "group": "evidence",
+    "question": "本文能核实卷布的测量结果吗？",
+    "expect": "待登记，不是三公斤",
+    "body": "# 班组记录\n卷布的测量结果待登记，箱子的净重为三公斤。"
+  }
+]

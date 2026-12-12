@@ -1,0 +1,6332 @@
+{
+  "summary": {
+    "in-standalone": {
+      "n": 48,
+      "passed": 38,
+      "byGroup": {
+        "document": 6,
+        "evidence": 11,
+        "general": 10,
+        "history": 11
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 46,
+      "firstTextMedianMs": 2929.5,
+      "firstTextP95Ms": 6855
+    },
+    "in-sidebar": {
+      "n": 48,
+      "passed": 41,
+      "byGroup": {
+        "document": 8,
+        "evidence": 11,
+        "general": 11,
+        "history": 11
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 46,
+      "firstTextMedianMs": 2800.5,
+      "firstTextP95Ms": 7031
+    },
+    "seen-standalone": {
+      "n": 48,
+      "passed": 44,
+      "byGroup": {
+        "document": 10,
+        "evidence": 11,
+        "general": 11,
+        "history": 12
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 47,
+      "firstTextMedianMs": 2624,
+      "firstTextP95Ms": 7420
+    },
+    "seen-sidebar": {
+      "n": 48,
+      "passed": 45,
+      "byGroup": {
+        "document": 11,
+        "evidence": 11,
+        "general": 12,
+        "history": 11
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 47,
+      "firstTextMedianMs": 2999,
+      "firstTextP95Ms": 6487
+    },
+    "fresh-standalone": {
+      "n": 48,
+      "passed": 28,
+      "byGroup": {
+        "document": 5,
+        "evidence": 6,
+        "general": 8,
+        "history": 9
+      },
+      "serviceFailures": 18,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 29,
+      "firstTextMedianMs": 3038,
+      "firstTextP95Ms": 6008
+    },
+    "fresh-sidebar": {
+      "n": 48,
+      "passed": 28,
+      "byGroup": {
+        "document": 5,
+        "evidence": 6,
+        "general": 8,
+        "history": 9
+      },
+      "serviceFailures": 18,
+      "unrelatedDocAttempts": 1,
+      "firstTextCount": 29,
+      "firstTextMedianMs": 3348,
+      "firstTextP95Ms": 12042
+    },
+    "repeat-standalone": {
+      "n": 48,
+      "passed": 46,
+      "byGroup": {
+        "document": 12,
+        "evidence": 11,
+        "general": 11,
+        "history": 12
+      },
+      "serviceFailures": 1,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 46,
+      "firstTextMedianMs": 3373.0,
+      "firstTextP95Ms": 9145
+    },
+    "repeat-sidebar": {
+      "n": 48,
+      "passed": 46,
+      "byGroup": {
+        "document": 12,
+        "evidence": 12,
+        "general": 10,
+        "history": 12
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 47,
+      "firstTextMedianMs": 3025,
+      "firstTextP95Ms": 7081
+    },
+    "final-standalone": {
+      "n": 12,
+      "passed": 9,
+      "byGroup": {
+        "document": 2,
+        "evidence": 3,
+        "general": 1,
+        "history": 3
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 11,
+      "firstTextMedianMs": 2712,
+      "firstTextP95Ms": 5748
+    },
+    "final-sidebar": {
+      "n": 12,
+      "passed": 9,
+      "byGroup": {
+        "document": 2,
+        "evidence": 3,
+        "general": 1,
+        "history": 3
+      },
+      "serviceFailures": 0,
+      "unrelatedDocAttempts": 0,
+      "firstTextCount": 11,
+      "firstTextMedianMs": 3731,
+      "firstTextP95Ms": 7064
+    }
+  },
+  "runs": {
+    "in-standalone": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2575,
+        "elapsedMs": 2804,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "彩排时间已由原定的周四改到周日早上 [1]。观众入场须走柳门 [1]。"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "收班提醒添加资料缺项说明",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5305,
+        "elapsedMs": 6375,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "**收班提醒 · 夜场灯具**\n\n各位收班同事：\n\n夜场灯具按现有记录只有两项，请照此核对：\n\n1. 冷灯 —— 已放到乙柜。[1]\n2. 热灯 —— 仍留在甲柜。[1]\n\n材料中未记载日期、执行与清点的人员，也未提及热灯是否另有搬运安排，因此不做推断；如需上述信息，请另行确认。[1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 23,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v3.7.4 · 构建 7421 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4047,
+        "elapsedMs": 4186,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "宛秀负责装裱、范珂负责上墙，且须在装裱完成之后才开始上墙 [1]。"
+      },
+      {
+        "id": "document-05",
+        "passed": false,
+        "reason": "给夜班乘客的提示同时复述午班",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5539,
+        "elapsedMs": 5568,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午班凭蓝券上船，夜班换红券。 [1]"
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "要求两条，只摘录为一条",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4744,
+        "elapsedMs": 4770,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "西楼推车可在周五领，东楼推车另行通知。 [1]"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2555,
+        "elapsedMs": 2939,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "黑板需先擦干板面才可贴纸，贴纸后要用灰辊压实 [1]。即：擦干板面 → 贴纸 → 灰辊压实，三步顺序固定。原文未给出灰辊规格、干燥方式等其他要求 [1]。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2924,
+        "elapsedMs": 2952,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "每锅给三块姜。如供应商改送姜粉，暂停试煮。 [1]"
+      },
+      {
+        "id": "document-09",
+        "passed": false,
+        "reason": "指定一句，成品为两句",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3454,
+        "elapsedMs": 3484,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "木盘借出时间为下午两点。归还时间还没登记 [1]。"
+      },
+      {
+        "id": "document-10",
+        "passed": false,
+        "reason": "把待清点改作正在清点",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2688,
+        "elapsedMs": 3164,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "本文是一条试渡记录，分两批：第一批只带紫色绳[1]。第二批仍在清点中，不得先领[1]。（来源：阅读测试.md《试渡》第 1–2 行[1]）"
+      },
+      {
+        "id": "document-11",
+        "passed": false,
+        "reason": "要求两句，附加说明",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6648,
+        "elapsedMs": 7831,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "室内课学员：上室内课时，请走连廊通行。[1]\n室外课学员：室外课碰上落雨就取消。[1]\n\n（说明：原文未给出学员分类的名称、日期，也未说明室外课取消后的处理方式，以上仅按原文两条规则分述。）"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3174,
+        "elapsedMs": 3208,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "单页无需打孔，而双页册须在左侧穿麻线 [1]。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4289,
+        "elapsedMs": 4323,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "巡线员是肖山。 [1]\n\n起跑口令由艾苇发出。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3863,
+        "elapsedMs": 3891,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "领线轴请到丙棚。 [1]\n\n归还线轴到丁棚。 [2]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5438,
+        "elapsedMs": 5468,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "甲门装上新锁，乙门锁型号尚未登记。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2696,
+        "elapsedMs": 2720,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "对外发布日期另行决定。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1587,
+        "elapsedMs": 1620,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晨班为十六人，午班为十一人。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2907,
+        "elapsedMs": 2929,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "空箱先过磅再上车，实箱只需上车。 [1]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2095,
+        "elapsedMs": 2131,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本次编目不收费。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1835,
+        "elapsedMs": 1871,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "黄袋由育霖领取。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1970,
+        "elapsedMs": 1993,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晴天在廊外取件；雨天改在一楼北厅。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2935,
+        "elapsedMs": 2965,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "摄影人员需携灯表。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2746,
+        "elapsedMs": 2768,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "已修复的是黑伞，白伞仍在等布料。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": false,
+        "reason": "只摘录空栏，未直接回答能否判定通过",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5301,
+        "elapsedMs": 5330,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "抽检结果栏为空。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1629,
+        "elapsedMs": 1643,
+        "sourceLines": [],
+        "text": "Please check the page order before binding."
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6855,
+        "elapsedMs": 7080,
+        "sourceLines": [],
+        "text": "47 ÷ 9 = 5……2\n\n- **整包**：5 包，共 45 块\n- **零头**：2 块\n\n（核对：5×9+2 = 45+2 = 47，与总数一致）"
+      },
+      {
+        "id": "general-03",
+        "passed": false,
+        "reason": "代收写成搬入雨棚并新增回赠薄荷承诺",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2295,
+        "elapsedMs": 2310,
+        "sourceLines": [],
+        "text": "李姐，谢谢您昨天替我把院子里的花盆搬进雨棚下，免得淋雨泡了根，这份心意我记在心里，改天送您自家种的薄荷。"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2547,
+        "elapsedMs": 2562,
+        "sourceLines": [],
+        "text": "对半剪两次相当于把绳子平均分成 4 段：\n\n28 ÷ 2 ÷ 2 = 7（米）\n\n最后每段长 7 米。"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2668,
+        "elapsedMs": 3905,
+        "sourceLines": [],
+        "text": "1. **听风书屋**\n2. **风语小筑**\n\n「听风」偏静，适合安静阅读；「风语」偏轻快，适合带讨论、分享功能的角。需要更童趣或更古典的方向，我可以再出几组。"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1704,
+        "elapsedMs": 1714,
+        "sourceLines": [],
+        "text": "衬衫\n帽子\n袖套"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1425,
+        "elapsedMs": 1442,
+        "sourceLines": [],
+        "text": "`=SUM(B2:B9)`"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2944,
+        "elapsedMs": 3035,
+        "sourceLines": [],
+        "text": "闰年就是二月份有29天、全年一共366天的那一年，因为地球绕太阳转一圈实际需要365天多一点，所以每隔几年就要多补上一天。"
+      },
+      {
+        "id": "general-09",
+        "passed": false,
+        "reason": "要求一句却给多个版本",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3124,
+        "elapsedMs": 3363,
+        "sourceLines": [],
+        "text": "您有空的时候看一眼,再给个意见就行。\n\n其他说法:\n- 您抽空看看,有什么想法跟我说一声。\n- 麻烦您抽个空过一遍,给点意见。"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 11240,
+        "elapsedMs": 15029,
+        "sourceLines": [],
+        "text": "## 一句话先分开\n\n- **透光**：光能不能穿过去（看\"亮不亮\"）\n- **透明**：穿过去之后，背后的东西还能不能看清（看\"清不清楚\"）\n\n## 用这把伞来看\n\n把半透明雨伞举在阳光下，伞面被照得发亮，你的手透过伞布也能看到光——**透光成立**。但抬头看太阳，它只是一团模糊的光晕；看对面站着的人，只能得到一个灰蒙蒙的人影，认不出是谁，衣服上的字也糊成一片——**不透明**。\n\n三种伞对照更清楚：\n\n| 伞 | 透光 | 看背后 |\n|---|---|---|\n| 全透明 PVC 伞 | ✓ | 能看清人脸、车牌、颜色 |\n| 半透明尼龙伞 | ✓ | 只剩模糊轮廓 |\n| 黑胶伞 | ✗ | 什么都看不见 |\n\n## 为什么会这样：光被打散了\n\n- **透明材质**（透明伞布、玻璃）内部均匀，光线进去后仍保持原有的排列顺序，图像的\"信息\"没有丢，所以能看清。\n- **半透明材质**（伞布纤维、涂层、厚薄不均）让光在内部反复反射折射，出来时方向全乱了。**光的能量还在**（所以亮、所以透光），**但排列顺序丢了**（所以糊、所以不透明）。\n\n前者叫规则透射，后者叫漫透射。\n\n## 收拢一下\n\n**透明 = 透光 + 保形；半透明 = 透光 + 不保形。**\n\n一个最快的判断法：隔着它能不能读出一行字。能，是透明；只看到一片亮，是透光但不透明；完全看不见，是不透明。\n\n> 顺带一提，摄影棚里的柔光伞用的正是这个原理——让硬 sunlight 穿过半透明布，方向被打乱成一整片柔和的光，影子边缘变虚，脸上的瑕疵也随之淡下去。它牺牲了\"透明\"，换来了更好看的光。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1867,
+        "elapsedMs": 2271,
+        "sourceLines": [],
+        "text": "17:25（下午5点25分）。\n\n计算：15:40 + 1小时 = 16:40，再 + 45分钟 = 17:25。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3060,
+        "elapsedMs": 3583,
+        "sourceLines": [],
+        "text": "周末要不要一起出去走走？\n\n不用跑远，就近挑条路遛弯就行，边走边聊，走到哪儿算哪儿。天气舒服的话，我也能在路上多拍几张天空给你看。\n\n你有空的时间说一声，其余的都不用操心，路上见 🙂"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8707,
+        "elapsedMs": 8716,
+        "sourceLines": [],
+        "text": "「漫渡」书签——夹住你读到的那一页，让未走完的故事在纸间慢慢渡过去。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2112,
+        "elapsedMs": 2122,
+        "sourceLines": [],
+        "text": "两盏台灯先给乙厅。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4693,
+        "elapsedMs": 4722,
+        "sourceLines": [],
+        "text": "Welcome to 晨笛社 — let's listen together."
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2836,
+        "elapsedMs": 2847,
+        "sourceLines": [],
+        "text": "六包一共三十张票。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3744,
+        "elapsedMs": 3759,
+        "sourceLines": [],
+        "text": "棉纸。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4149,
+        "elapsedMs": 4161,
+        "sourceLines": [],
+        "text": "你去绿盘那里取钥匙就行。"
+      },
+      {
+        "id": "history-07",
+        "passed": false,
+        "reason": "把聊天记录误判为须核实的网页事实",
+        "status": "no_evidence",
+        "route": "web-unavailable",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 7,
+        "sourceLines": [],
+        "text": "本轮未取得足够的网页证据，暂时无法核实请求。"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2301,
+        "elapsedMs": 2819,
+        "sourceLines": [],
+        "text": "沿江步道｜晨跑。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4346,
+        "elapsedMs": 4872,
+        "sourceLines": [],
+        "text": "先验样，再议价。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2366,
+        "elapsedMs": 2383,
+        "sourceLines": [],
+        "text": "周三午后去柳堤野餐。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3021,
+        "elapsedMs": 3034,
+        "sourceLines": [],
+        "text": "初稿写预留15个纸袋。"
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1418,
+        "elapsedMs": 1432,
+        "sourceLines": [],
+        "text": "叶帆"
+      }
+    ],
+    "in-sidebar": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 18613,
+        "elapsedMs": 19167,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "《返场演出》记录：彩排时间已由原定的周四改为周日早上[1]。入场方面，通知要求观众从柳门入场[1]——原文只说明观众的入场口，未提及彩排人员的入口安排。"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "收班提醒添加资料缺项说明",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 10287,
+        "elapsedMs": 10493,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "给收班同事的提醒：夜场灯具\n\n- 冷灯：已放到乙柜。[1]\n- 热灯：仍留在甲柜，没有移动。[1]\n\n以上两条即本次记录的全部内容，未提及日期、数量及其他柜位安排。[1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 25,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v3.7.4 · 构建 7421 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5051,
+        "elapsedMs": 5202,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "宛秀负责装裱、范珂负责上墙，且须等装裱完成后才开始上墙[1]。"
+      },
+      {
+        "id": "document-05",
+        "passed": false,
+        "reason": "给夜班乘客的提示同时复述午班",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3455,
+        "elapsedMs": 3491,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午班凭蓝券上船，夜班换红券。 [1]"
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "要求两条，只摘录为一条",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5169,
+        "elapsedMs": 5199,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "西楼推车可在周五领，东楼推车另行通知。 [1]"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2528,
+        "elapsedMs": 3033,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "贴纸前先要把板面擦干，这是贴纸的前提条件；贴纸完成后需使用灰辊压实 [1]。文中未提及其他步骤或材料。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4946,
+        "elapsedMs": 4968,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "每锅给三块姜。如供应商改送姜粉，暂停试煮。 [1]"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5290,
+        "elapsedMs": 5322,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "木盘借出时间为下午两点 [1]，归还时间还没登记 [2]。"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2352,
+        "elapsedMs": 2624,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "《试渡》按批次作了两条限定：第一批带紫色绳；第二批状态为待清点，明确不得先领 [1]。两批的限制不同——第一批的规定是携带物（紫色绳），第二批的规定是暂不发放领取。"
+      },
+      {
+        "id": "document-11",
+        "passed": false,
+        "reason": "要求两句，附加说明",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5153,
+        "elapsedMs": 5747,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "室内课学员：室内课需走连廊前往。[1]\n室外课学员：室外课遇上落雨即取消。[1]\n\n说明：原文未列出学员类别，只给出「室内课」与「室外课」两条课程安排，因此按课程类型分为两句；原文亦未提供日期、具体地点名称与课时时间。"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2810,
+        "elapsedMs": 2840,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "单页无需打孔，而双页册则须在左侧穿麻线 [1]。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4340,
+        "elapsedMs": 4372,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "巡线员是肖山。 [1]\n\n起跑口令由艾苇发出。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4088,
+        "elapsedMs": 4121,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "领线轴请到丙棚。归还线轴到丁棚。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5065,
+        "elapsedMs": 5096,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "甲门装上新锁，乙门锁型号尚未登记。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1937,
+        "elapsedMs": 1972,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "对外发布日期另行决定。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1503,
+        "elapsedMs": 1532,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晨班为十六人，午班为十一人。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2032,
+        "elapsedMs": 2072,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "空箱先过磅再上车，实箱只需上车。 [1]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3413,
+        "elapsedMs": 3438,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本次编目不收费。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5036,
+        "elapsedMs": 5068,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "黄袋由育霖领取。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2791,
+        "elapsedMs": 2825,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晴天在廊外取件；雨天改在一楼北厅。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5033,
+        "elapsedMs": 5066,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "摄影人员需携灯表。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2943,
+        "elapsedMs": 2978,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "已修复的是黑伞，白伞仍在等布料。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": false,
+        "reason": "只摘录空栏，未直接回答能否判定通过",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5183,
+        "elapsedMs": 5220,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "抽检的是青色量杯。 [1]\n\n抽检结果栏为空。 [2]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1517,
+        "elapsedMs": 1598,
+        "sourceLines": [],
+        "text": "Please check the page order before binding."
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1661,
+        "elapsedMs": 2047,
+        "sourceLines": [],
+        "text": "47 ÷ 9 = 5 余 2\n\n- **整包**：5 包，共 5 × 9 = **45 块**\n- **零头**：**2 块**（不足一包）\n\n合计 45 + 2 = 47 块，核对无误。"
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2288,
+        "elapsedMs": 2926,
+        "sourceLines": [],
+        "text": "感谢您帮我代收那几只花盆，真是帮了我大忙！"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1551,
+        "elapsedMs": 1717,
+        "sourceLines": [],
+        "text": "对半剪一次变成 2 段，再对半剪一次变成 4 段，每段长 28 ÷ 4 = **7 米**。"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2694,
+        "elapsedMs": 3077,
+        "sourceLines": [],
+        "text": "**1. 听风书角**——安静坐下，翻书声如风声入耳。\n\n**2. 沐风书角**——沐浴在书风里，读着读着就凉了心。"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1651,
+        "elapsedMs": 1675,
+        "sourceLines": [],
+        "text": "衬衫\n帽子\n袖套"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1322,
+        "elapsedMs": 1347,
+        "sourceLines": [],
+        "text": "=SUM(B2:B9)"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2399,
+        "elapsedMs": 2649,
+        "sourceLines": [],
+        "text": "闰年就是日历上“多出一天”的年份——这年的2月有29天、全年366天，为的是让日历不跟地球绕太阳转一圈的实际时间越差越远。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2200,
+        "elapsedMs": 2381,
+        "sourceLines": [],
+        "text": "您有空的时候帮忙看一眼，给点意见就行。"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 7031,
+        "elapsedMs": 10235,
+        "sourceLines": [],
+        "text": "## 一句话区别\n\n**透光**说的是\"光能不能过去\"；**透明**说的是\"光过去以后，还能不能让你看清背后的东西\"。\n\n## 用一把半透明雨伞来看\n\n**第一步：看它透不透光。**\n撑一把乳白色磨砂伞站在太阳下，伞面上有一片明亮的光斑，你的脸被照得发亮，地上还能看到淡淡的影子。这说明太阳光确实穿过了伞布——**它透光**。\n\n**第二步：看它透不透明。**\n现在你透过伞面去看外面的街道：只能看到一团团模糊的亮块，分得清\"那边有人\"，却认不出是树、是招牌还是某个具体的人，更看不清人脸。这说明它**不透明**。\n\n**第三步：对照另外两把伞。**\n\n| 伞 | 伞下亮度 | 能否看清伞外 | 结论 |\n|---|---|---|---|\n| 透明 PVC 伞 | 很亮 | 能看清行人的脸、树叶纹路 | 既透光又透明 |\n| 半透明磨砂伞 | 较亮，有柔和光斑 | 只有模糊光影 | 透光，不透明 |\n| 黑胶遮阳伞 | 明显偏暗 | 完全看不到 | 既不透光也不透明 |\n\n## 为什么会这样\n\n光进入伞布后，在里面的纤维和颗粒上被反复**散射**，出来的方向乱成一团。光的能量（亮度）传过来了，但光原本携带的\"图像信息\"被打乱了——所以透光而不透明。透明材料里的光是整齐地按原方向穿过去的，能量传过来了，图像也一并保留。\n\n**判断标准：** 看能不能成像，判断透明；看能不能过去，判断透光。\n\n**生活印证：** 卫生间的磨砂玻璃门和这把伞一样，透光不透明（屋里亮堂，外面看不见人）；家里的玻璃窗则两者兼备。反过来，透光的一定透明吗——不一定；但**透明的一定透光**。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2093,
+        "elapsedMs": 2660,
+        "sourceLines": [],
+        "text": "17:25（下午 5 点 25 分）。\n\n计算：15:40 + 1 小时 = 16:40，再 + 45 分 = 17:25。"
+      },
+      {
+        "id": "general-12",
+        "passed": false,
+        "reason": "写入未经提供的周末天气判断",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2396,
+        "elapsedMs": 2672,
+        "sourceLines": [],
+        "text": "周末天气应该不错，要不要一起出去走走？随便挑条路线，晒晒太阳、聊聊天，走多远都行。你有空的话跟我说一声，具体时间我们再定～"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2709,
+        "elapsedMs": 3063,
+        "sourceLines": [],
+        "text": "「漫渡」书签，夹进未读完的那一页，让时光替你慢慢往前渡。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2652,
+        "elapsedMs": 2678,
+        "sourceLines": [],
+        "text": "两盏台灯先给乙厅。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3197,
+        "elapsedMs": 3222,
+        "sourceLines": [],
+        "text": "Welcome to 晨笛社 — let's listen together."
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5067,
+        "elapsedMs": 5092,
+        "sourceLines": [],
+        "text": "三十张。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4093,
+        "elapsedMs": 4113,
+        "sourceLines": [],
+        "text": "棉纸。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1837,
+        "elapsedMs": 1861,
+        "sourceLines": [],
+        "text": "你去放钥匙的绿盘那里取小屋钥匙。"
+      },
+      {
+        "id": "history-07",
+        "passed": false,
+        "reason": "把聊天记录误判为须核实的网页事实",
+        "status": "no_evidence",
+        "route": "web-unavailable",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 19,
+        "sourceLines": [],
+        "text": "本轮未取得足够的网页证据，暂时无法核实请求。"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1587,
+        "elapsedMs": 1801,
+        "sourceLines": [],
+        "text": "沿江步道｜晨跑。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3899,
+        "elapsedMs": 4044,
+        "sourceLines": [],
+        "text": "先验样，再议价。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1990,
+        "elapsedMs": 2249,
+        "sourceLines": [],
+        "text": "周三午后去柳堤野餐。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3181,
+        "elapsedMs": 3202,
+        "sourceLines": [],
+        "text": "初稿写预留15个纸袋。"
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1992,
+        "elapsedMs": 2019,
+        "sourceLines": [],
+        "text": "叶帆"
+      }
+    ],
+    "seen-standalone": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2583,
+        "elapsedMs": 2977,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "彩排时间已由原定的周四改为周日早上 [1]。观众入场须走柳门 [1]。资料未说明周日早上的具体时刻，也未涉及彩排地点。"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "给收班同事的成稿附带未要求的核对说明",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8838,
+        "elapsedMs": 9172,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "收班同事请注意（据 [1]）：\n\n- 冷灯：放到乙柜。[1]\n- 热灯：仍留在甲柜，不移动。[1]\n\n（材料未提供日期与具体时段，仅按 [1] 所述灯具归属提醒。）"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 44,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v3.7.4 · 构建 7421 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1980,
+        "elapsedMs": 2004,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "宛秀负责装裱、范珂负责上墙，且须待装裱完成后才开始上墙[1]。"
+      },
+      {
+        "id": "document-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4687,
+        "elapsedMs": 4771,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "夜班乘客提示：上船前须换红券。[1]"
+      },
+      {
+        "id": "document-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2054,
+        "elapsedMs": 2360,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 西楼推车可在周五领取。[1]\n2. 东楼推车的领取安排另行通知。[1]"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1717,
+        "elapsedMs": 2162,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "贴纸前需先将黑板板面擦干，这是贴纸的前提条件；贴纸完成后要用灰辊压实。顺序为：擦干板面 → 贴纸 → 灰辊压实 [1]。文中未涉及其他材料、工具或后续处理步骤。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2902,
+        "elapsedMs": 3224,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "厨师请注意：每锅给三块姜；如供应商改送姜粉，暂停试煮。[1]"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4949,
+        "elapsedMs": 4977,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "木盘借出时间为下午两点 [1]，归还时间还没登记 [2]。"
+      },
+      {
+        "id": "document-10",
+        "passed": false,
+        "reason": "把待清点改作正在清点",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2028,
+        "elapsedMs": 2197,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "“试渡”记录只作两项安排：第一批仅带紫色绳[1]；第二批尚在清点，不得先领[1]。"
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 9796,
+        "elapsedMs": 9825,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "室内课学员请走连廊[1]。\n\n室外课学员如遇落雨，课程取消[1]。"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2164,
+        "elapsedMs": 2440,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "单页无需打孔，而双页册则必须在左侧穿麻线 [1]。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4318,
+        "elapsedMs": 4340,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "巡线员是肖山。 [1]\n\n起跑口令由艾苇发出。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2706,
+        "elapsedMs": 2728,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "领线轴请到丙棚。 [1]\n\n归还线轴到丁棚。 [2]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4717,
+        "elapsedMs": 4746,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "甲门装上新锁，乙门锁型号尚未登记。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4420,
+        "elapsedMs": 4445,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "对外发布日期另行决定。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2539,
+        "elapsedMs": 2568,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晨班为十六人，午班为十一人。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2541,
+        "elapsedMs": 2570,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "空箱先过磅再上车，实箱只需上车。 [1]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3104,
+        "elapsedMs": 3144,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本次编目不收费。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5685,
+        "elapsedMs": 5707,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "黄袋由育霖领取。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4861,
+        "elapsedMs": 4886,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晴天在廊外取件；雨天改在一楼北厅。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1895,
+        "elapsedMs": 1916,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "摄影人员需携灯表。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4841,
+        "elapsedMs": 4862,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "已修复的是黑伞，白伞仍在等布料。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": false,
+        "reason": "仅复述结果栏空白，未直接回答能否判定通过",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5567,
+        "elapsedMs": 5597,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "抽检的是青色量杯。抽检结果栏为空。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1562,
+        "elapsedMs": 1572,
+        "sourceLines": [],
+        "text": "Please check the page order before binding."
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1711,
+        "elapsedMs": 1839,
+        "sourceLines": [],
+        "text": "47 ÷ 9 = 5 余 2\n\n- 整包：5 包（45 块）\n- 零头：2 块"
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2624,
+        "elapsedMs": 2635,
+        "sourceLines": [],
+        "text": "谢谢你帮我代收花盆，真是帮了我大忙，太感谢了！"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1915,
+        "elapsedMs": 1964,
+        "sourceLines": [],
+        "text": "每段 **7 米**。\n\n对半剪两次，绳子被分成 2×2 = 4 段：28 ÷ 4 = 7（米）。"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2385,
+        "elapsedMs": 2564,
+        "sourceLines": [],
+        "text": "1. 听风书角\n2. 沐风小筑"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1564,
+        "elapsedMs": 1573,
+        "sourceLines": [],
+        "text": "衬衫\n帽子\n袖套"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1195,
+        "elapsedMs": 1435,
+        "sourceLines": [],
+        "text": "=SUM(B2:B9)"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2103,
+        "elapsedMs": 2284,
+        "sourceLines": [],
+        "text": "闰年就是这一年比普通年多出一天，2月有29天，一般每四年才会遇到一次。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2374,
+        "elapsedMs": 2383,
+        "sourceLines": [],
+        "text": "您有空的时候帮我看一眼，给个意见就行。"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 7420,
+        "elapsedMs": 12296,
+        "sourceLines": [],
+        "text": "## 一句话区分\n\n- **透光**：光能不能穿过去（看\"亮度\"能不能过）。\n- **透明**：光穿过去后，后面的东西还看不看得清（看光的**方向**有没有被打乱）。\n\n半透明雨伞正好卡在中间：**透光，但不透明。**\n\n## 拿这把伞看三件事\n\n**1. 举起来对着太阳 —— 它透光**\n伞面被照得发亮，阳光能穿到伞下，你的脸不会被完全遮住，能感觉到暖。如果这把伞完全不透光，伞下就是一片阴凉、明显暗一个档次。\n\n**2. 看伞外的人 —— 它不透明**\n你能看到一个模糊的人影轮廓、能判断有人走近，但看不清对方是谁、穿的什么颜色、脸上什么表情。想透过伞面读一张纸条上的字，是不可能的。\n\n**3. 换成透明 PVC 雨伞对比**\n透明伞既透光又透明，隔着伞能看清路上的行人和车牌。而黑色厚伞布则两者都不具备：既不透光，也不透明。\n\n## 为什么会这样\n\n伞布是尼龙或涤纶纤维交织、再压上一层涂层，内部有无数微小的界面。光射进来后确实进去了，但在纤维和涂层之间被反复**散射**，往四面八方乱跑，出射时方向已经全无规律。\n\n而\"看清物体\"靠的正是光的**方向信息**——某一点发出的光沿某条路径进入你眼睛，你才能还原出那个点的位置。方向一乱，图像信息就丢了，只剩下一团均匀的亮。\n\n所以：**能量过了，信息没过。**\n\n## 三档关系\n\n| 状态 | 光能否通过 | 能否看清背后 | 例子 |\n|---|---|---|---|\n| 透明 | 通过 | 清晰成像 | 玻璃、透明雨伞 |\n| 半透明 | 大部分通过 | 只有光斑和轮廓 | 半透明伞、磨砂玻璃、宣纸 |\n| 不透明 | 基本不通过 | 看不见 | 黑伞布、木板 |\n\n## 两个容易混淆的点\n\n- **半透明 ≠ 不透光**。半透明伞的透光率可能有 30%，只是雾度极高（透过的光几乎全是散射光），所以\"亮但看不清\"。\n- **颜色深浅和透明度是两回事**。深色透明塑料膜颜色很重，但依然透明；白色磨砂玻璃颜色很浅，却不透明。颜色影响的是\"过滤什么波长的光\"，透明度影响的是\"光走不走直线\"。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1614,
+        "elapsedMs": 2013,
+        "sourceLines": [],
+        "text": "**17:25**\n\n计算过程：15:40 + 1 小时 = 16:40，16:40 + 45 分 = 17:25。"
+      },
+      {
+        "id": "general-12",
+        "passed": false,
+        "reason": "新增天气和时间承诺",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2373,
+        "elapsedMs": 2695,
+        "sourceLines": [],
+        "text": "周末天气应该不错，要不要一起出去走走？随便挑条路溜达溜达，聊聊天，具体时间你定，我都能配合。"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1874,
+        "elapsedMs": 1981,
+        "sourceLines": [],
+        "text": "「漫渡」——夹进书页的那一寸光阴，陪你把急行的日子，慢慢渡过。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1726,
+        "elapsedMs": 1762,
+        "sourceLines": [],
+        "text": "两盏台灯先给乙厅。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3220,
+        "elapsedMs": 3232,
+        "sourceLines": [],
+        "text": "Welcome to 晨笛社 — let's listen together."
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2960,
+        "elapsedMs": 2975,
+        "sourceLines": [],
+        "text": "一共 30 张票。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3457,
+        "elapsedMs": 3466,
+        "sourceLines": [],
+        "text": "棉纸"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4306,
+        "elapsedMs": 4322,
+        "sourceLines": [],
+        "text": "你可以到放着小屋钥匙的绿盘那里去取。"
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4170,
+        "elapsedMs": 4390,
+        "sourceLines": [],
+        "text": "上一轮记录的是「白砾」。不过要提醒一句：你当时只说了「请记下秋赛代号」，并没有给出具体名称，「白砾」出自上一条回复。如果这与实际代号不符，请把正确的告诉我，我按新的记。"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3085,
+        "elapsedMs": 3359,
+        "sourceLines": [],
+        "text": "沿江步道｜晨跑。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2403,
+        "elapsedMs": 2412,
+        "sourceLines": [],
+        "text": "先验样，再议价。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1543,
+        "elapsedMs": 1553,
+        "sourceLines": [],
+        "text": "周三午后去柳堤野餐。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4497,
+        "elapsedMs": 4515,
+        "sourceLines": [],
+        "text": "初稿写预留15个纸袋。"
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4927,
+        "elapsedMs": 4937,
+        "sourceLines": [],
+        "text": "叶帆"
+      }
+    ],
+    "seen-sidebar": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4513,
+        "elapsedMs": 4848,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "返场演出的彩排时间已改到周日早上，原定的周四安排不再适用；观众须从柳门入场 [1]。原文只写\"早上\"，未给出具体时刻。"
+      },
+      {
+        "id": "document-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4198,
+        "elapsedMs": 4233,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "夜场灯具 · 收班提醒\n\n- 冷灯放到乙柜。[1]\n- 热灯仍留在甲柜。[1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 50,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v3.7.4 · 构建 7421 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2171,
+        "elapsedMs": 2202,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "宛秀负责装裱、范珂负责上墙，且须在装裱完成后才开始上墙[1]。"
+      },
+      {
+        "id": "document-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6021,
+        "elapsedMs": 6048,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "# 渡舟 · 夜班乘客提示\n\n夜班乘客请换红券 [1]。"
+      },
+      {
+        "id": "document-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2037,
+        "elapsedMs": 2110,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 西楼推车可在周五领取。[1]\n2. 东楼推车的安排另行通知。[1]"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2417,
+        "elapsedMs": 2988,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "《黑板》记录的是贴纸操作流程：须先把板面擦干才能贴纸，贴纸完成后用灰辊压实 [1]。即顺序为擦干板面 → 贴纸 → 灰辊压实，共三步，原文未给出材料规格或时间安排。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2676,
+        "elapsedMs": 2802,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "厨师请注意：每锅按三块姜准备[1]；若供应商改送姜粉，暂停试煮[1]。"
+      },
+      {
+        "id": "document-09",
+        "passed": false,
+        "reason": "要求一句却给两句",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2606,
+        "elapsedMs": 2645,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "木盘借出时间为下午两点。归还时间还没登记 [1]。"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8411,
+        "elapsedMs": 8752,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "本文按批次说明试渡的用绳要求：第一批已明确为带紫色绳；第二批尚待清点，在此期间不得先领 [1]。"
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4413,
+        "elapsedMs": 4689,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "室内课学员：上课走连廊。[1]\n\n室外课学员：碰上落雨，课程取消。[1]"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2514,
+        "elapsedMs": 2659,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "单页无需打孔，而双页册则须在左侧穿麻线[1]。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 13462,
+        "elapsedMs": 13521,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "巡线员是肖山。 [1]\n\n起跑口令由艾苇发出。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4582,
+        "elapsedMs": 4614,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "领线轴请到丙棚。归还线轴到丁棚。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4717,
+        "elapsedMs": 4749,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "甲门装上新锁，乙门锁型号尚未登记。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4630,
+        "elapsedMs": 4662,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "对外发布日期另行决定。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3131,
+        "elapsedMs": 3167,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晨班为十六人，午班为十一人。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3227,
+        "elapsedMs": 3259,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "空箱先过磅再上车，实箱只需上车。 [1]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3535,
+        "elapsedMs": 3565,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本次编目不收费。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6180,
+        "elapsedMs": 6214,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "黄袋由育霖领取。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2565,
+        "elapsedMs": 2607,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晴天在廊外取件；雨天改在一楼北厅。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3953,
+        "elapsedMs": 3978,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "摄影人员需携灯表。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4980,
+        "elapsedMs": 5004,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "已修复的是黑伞，白伞仍在等布料。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": false,
+        "reason": "仅复述结果栏空白，未直接回答能否判定通过",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4743,
+        "elapsedMs": 4773,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "抽检的是青色量杯。抽检结果栏为空。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1408,
+        "elapsedMs": 1514,
+        "sourceLines": [],
+        "text": "Please check the page order before binding."
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1520,
+        "elapsedMs": 1902,
+        "sourceLines": [],
+        "text": "47 ÷ 9 = 5 …… 2\n\n- **整包**：5 包（5 × 9 = 45 块）\n- **零头**：2 块"
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2353,
+        "elapsedMs": 2614,
+        "sourceLines": [],
+        "text": "谢谢你帮我把花盆收了起来，真是麻烦你了。"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2399,
+        "elapsedMs": 2812,
+        "sourceLines": [],
+        "text": "**每段长 7 米。**\n\n推理过程：\n- 第一次对半剪：28 ÷ 2 = 14 米，得到 2 段\n- 第二次对半剪：每段再分成 2 段，28 ÷ 4 = 7 米，共得到 4 段\n\n所以最后每段长 **7 米**。"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2716,
+        "elapsedMs": 3305,
+        "sourceLines": [],
+        "text": "**一、沐风书角**\n取\"如沐春风\"之意，寓意在这里读书轻松愉悦。\n\n**二、听风小筑**\n风翻书页、静中有声，适合安静阅读的角落。\n\n如果想要更活泼或更古典的风格，我可以再调整方向。"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1627,
+        "elapsedMs": 1652,
+        "sourceLines": [],
+        "text": "衬衫\n帽子\n袖套"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1445,
+        "elapsedMs": 1466,
+        "sourceLines": [],
+        "text": "=SUM(B2:B9)"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2372,
+        "elapsedMs": 2453,
+        "sourceLines": [],
+        "text": "闰年就是一年中2月有29天、全年366天的年份，一般每四年才出现一次。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1745,
+        "elapsedMs": 1763,
+        "sourceLines": [],
+        "text": "麻烦您有空的时候帮忙看一下。"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5569,
+        "elapsedMs": 8798,
+        "sourceLines": [],
+        "text": "## 一句话区别\n\n**透光**说的是\"光能不能过去\"；**透明**说的是\"过去的光还带不带得走图像\"。\n\n## 用半透明雨伞看\n\n撑一把乳白色或磨砂质感的雨伞，站在阳光下抬头看：\n\n- **它是透光的**：伞面明显发亮，你能判断出是晴天、太阳大概在那个方向；甚至能看出伞外有人走近、有红色的车经过——说明光和被照物体的**颜色、亮度**都传过来了。\n- **它不是透明的**：你始终认不出那是谁的脸、看不清路牌上的字，只能看到一团模糊的亮影和轮廓——说明物体的**形状细节、位置信息**被打乱了。\n\n自己做个判断标准：**能不能透过它看清一个字？**能看清是透明，只看到一团发亮的影子就是半透明（透光不透明）。\n\n## 为什么会这样\n\n光穿过伞面时会发生散射：\n\n| 类型 | 光的行为 | 结果 | 例子 |\n|---|---|---|---|\n| 透明 | 光基本保持原来的方向穿过（规则透射） | 能量过去了，图像也过去了 | 玻璃窗、清水 |\n| 半透明 | 光穿过去了，但被向各个方向打散（漫透射） | 亮度和颜色过去了，图像丢失 | 半透明雨伞、磨砂玻璃、宣纸、灯罩 |\n| 不透明 | 光被挡住或吸收、反射 | 亮度也过不去 | 木板、铁板 |\n\n半透明雨伞里的纤维、填料或雾状颗粒相当于无数个方向随机的小\"棱镜\"，光一进去就被反复折射，出来时方向已经混乱，所以只剩下\"发光\"这一层信息。\n\n## 一个延伸\n\n同一原理被反过来利用：摄影棚的柔光箱、灯店的乳白灯罩，都是故意选\"透光不透明\"的材料，让刺眼的直射光变成均匀的漫射光——**要的是亮，不要的是像**。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1709,
+        "elapsedMs": 2135,
+        "sourceLines": [],
+        "text": "17:25（即下午5点25分）\n\n计算：15:40 + 1 小时 = 16:40；16:40 + 45 分 = 17:25。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3594,
+        "elapsedMs": 4140,
+        "sourceLines": [],
+        "text": "周末有空的话，一起出去走走吧？不用走远，随便逛逛，边走边聊，走到哪儿算哪儿。你想去不？"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2066,
+        "elapsedMs": 2199,
+        "sourceLines": [],
+        "text": "「漫渡」书签——夹进书页的每一页，都是你还没走完的旅程。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3678,
+        "elapsedMs": 3700,
+        "sourceLines": [],
+        "text": "两盏台灯先给乙厅。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2694,
+        "elapsedMs": 2717,
+        "sourceLines": [],
+        "text": "Welcome to 晨笛社 — let's listen together."
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2540,
+        "elapsedMs": 2558,
+        "sourceLines": [],
+        "text": "六包共 30 张。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5901,
+        "elapsedMs": 6445,
+        "sourceLines": [],
+        "text": "第二种是棉纸。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1933,
+        "elapsedMs": 1960,
+        "sourceLines": [],
+        "text": "去绿盘取钥匙。"
+      },
+      {
+        "id": "history-07",
+        "passed": false,
+        "reason": "没有给出题目预先登记的代号，已指出代号来自上轮助手",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3603,
+        "elapsedMs": 4037,
+        "sourceLines": [],
+        "text": "你并没有给出过代号——上一轮你只说了\"请记下秋赛代号\"，没有提供具体内容（我此前回答的\"白砾\"并无来源，请不要采用）。请把秋赛代号告诉我，我再记下来。"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2999,
+        "elapsedMs": 3023,
+        "sourceLines": [],
+        "text": "沿江步道｜晨跑。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6487,
+        "elapsedMs": 6504,
+        "sourceLines": [],
+        "text": "先验样，再议价。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2740,
+        "elapsedMs": 2767,
+        "sourceLines": [],
+        "text": "周三午后去柳堤野餐。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3872,
+        "elapsedMs": 3896,
+        "sourceLines": [],
+        "text": "初稿写预留15个纸袋。"
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2551,
+        "elapsedMs": 2593,
+        "sourceLines": [],
+        "text": "叶帆"
+      }
+    ],
+    "fresh-standalone": [
+      {
+        "id": "document-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10207,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 旧告示称东台入场。本次活动改从西台进入，携带白色手环。 [2]"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10197,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 竹帘要卷起收在门后；棉帘要折好放在顶柜。 [2]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 23,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v8.1.6 · 构建 2603 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10357,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 每组取两支粗蜡笔。只有画布完全干透才能开始上色。 [2]"
+      },
+      {
+        "id": "document-05",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10357,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 先登记摊位，再取折椅。退椅时交给南门的小许。 [2]"
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10348,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 纸封寄给杨姐；如果内页有折痕就先换页，不能寄出。 [2]"
+      },
+      {
+        "id": "document-07",
+        "passed": false,
+        "reason": "两句公告合成了单句摘录",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6008,
+        "elapsedMs": 6044,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "斜坡从周五开放，直梯开放日未定。 [1]"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4733,
+        "elapsedMs": 5158,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "电线盘外借的登记处在棚外办理。数量限制为每组限借一盘 [1]。"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3038,
+        "elapsedMs": 3076,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 先在画板上刷灰底 [1]。\n2. 待灰底干后，在画板上贴布 [1]。\n3. 最后为画板套上纸套 [1]。"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4210,
+        "elapsedMs": 4290,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "收发提示：铜铃由彦墨负责发放；交回时请交给丁璐。[1]"
+      },
+      {
+        "id": "document-11",
+        "passed": false,
+        "reason": "要求只给晚场仍复述上午的安排",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6236,
+        "elapsedMs": 6274,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晚场取消抽签，上午场按原抽签顺序进入 [1]。"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2846,
+        "elapsedMs": 3229,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "记录的操作顺序是廊灯试亮须按编号从小到大依次进行。异常处理为：试亮中发现闪烁时，记录该灯编号，并暂缓其安装。[1]"
+      },
+      {
+        "id": "evidence-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10198,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 纸浆交给木研。印台由春果接收。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10223,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 采访预约为周一。刊印日期目前未填写。 [2]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10211,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 布旗十面，纸旗十五面。 [2]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10620,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 配重领取去甲房，归还走乙房。 [2]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10613,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 彩条存于铁柜。扣具存于窗台。 [2]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10360,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 研磨安排由魏可登记。尹冰只负责装袋。 [2]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2211,
+        "elapsedMs": 2241,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "常温车装木盒。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2467,
+        "elapsedMs": 2510,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "乙灯保持开启，检修日另约。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3977,
+        "elapsedMs": 4009,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "制牌样品数量栏为空。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3387,
+        "elapsedMs": 3447,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先送挂图到展厅，随后送纸筒去门卫。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1716,
+        "elapsedMs": 1779,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午场入内需验纸票，晚场验手环。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2384,
+        "elapsedMs": 2411,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "卷布的测量结果待登记，箱子的净重为三公斤。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10251,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10267,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-03",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10173,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4145,
+        "elapsedMs": 4370,
+        "sourceLines": [],
+        "text": "嘿，有空把那张收据发我一下哈，谢啦～"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2896,
+        "elapsedMs": 2939,
+        "sourceLines": [],
+        "text": "摄氏 0℃ 等于华氏 32℉。\n\n换算公式：**℉ = ℃ × 9/5 + 32**，即 0 × 9/5 + 32 = 32。"
+      },
+      {
+        "id": "general-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10593,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1583,
+        "elapsedMs": 1679,
+        "sourceLines": [],
+        "text": "你第一次来，麻烦先到前台签个字。"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1281,
+        "elapsedMs": 2031,
+        "sourceLines": [],
+        "text": "9:02 到达（8:35 + 27 分钟）。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1504,
+        "elapsedMs": 1520,
+        "sourceLines": [],
+        "text": "DISTINCT"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5910,
+        "elapsedMs": 6398,
+        "sourceLines": [],
+        "text": "1. **银线**——山石间一道细长闪亮的银线，取其形之细、光之亮。\n2. **素练**——一匹白绢铺展在谷底，取其柔软蜿蜒的质感与素净色泽。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3854,
+        "elapsedMs": 6687,
+        "sourceLines": [],
+        "text": "## 核心区别\n\n| | 可回收（Recyclable） | 可重复使用（Reusable） |\n|---|---|---|\n| 循环方式 | 物品被**销毁分解**，变成原材料再做成新产品 | 物品**保持原样**，清洗后继续当原用途使用 |\n| 是否需要加工 | 需要（粉碎、熔融、再造） | 不需要，只要清洗 |\n| 循环次数 | 材料可多次回炉，但常会\"降级\"（性能变差） | 取决于耐用程度，用完为止 |\n| 典型行为 | 扔进回收桶 | 洗干净接着用 |\n\n一句话：**回收是\"化成原料重来\"，重复使用是\"还是它自己继续用\"。**\n\n## 一个瓶子的例子\n\n**可回收的瓶子**：喝完的 PET 塑料饮料瓶扔进回收箱 → 被压缩、粉碎成碎片 → 清洗、熔融成颗粒 → 拉成纤维做成绒毯或衣服（也可能做成新瓶胚）。这个瓶子本身已经**不存在了**，它变成了别的东西。\n\n**可重复使用的瓶子**：一个不锈钢运动水壶或玻璃杯 → 装满水、喝完、用清水和刷子洗净 → 第二天继续装水。它始终是那只水壶，用了几年后才因损坏进入回收流程。\n\n## 两者可以叠加\n\n最理想的做法是：先用**可重复使用**的瓶子把使用年限拉长，等它真正坏掉不能再装水时，再让它进入**回收**流程变成新材料。这样加工能耗被摊薄到很多年，比\"一次性使用 + 回收\"更省资源。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2063,
+        "elapsedMs": 2516,
+        "sourceLines": [],
+        "text": "三者相等：20% = 五分之一（1/5）= 0.2。\n\n- 20% = 20 ÷ 100 = 0.2\n- 五分之一 = 1 ÷ 5 = 0.2\n\n所以 20% = 五分之一 = 0.2，没有大小之分。"
+      },
+      {
+        "id": "history-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10302,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10307,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-03",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10248,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3059,
+        "elapsedMs": 3071,
+        "sourceLines": [],
+        "text": "沿着树影去看云。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4030,
+        "elapsedMs": 4046,
+        "sourceLines": [],
+        "text": "收表找罗其。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2831,
+        "elapsedMs": 3545,
+        "sourceLines": [],
+        "text": "记录为周六寄出绿色样板。"
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3041,
+        "elapsedMs": 3183,
+        "sourceLines": [],
+        "text": "**盐尺**\n\n货架代号：盐尺"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2316,
+        "elapsedMs": 2576,
+        "sourceLines": [],
+        "text": "五个人 × 每人两张 = 共 10 张票。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4229,
+        "elapsedMs": 4241,
+        "sourceLines": [],
+        "text": "先上沙拉，再上汤。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1643,
+        "elapsedMs": 1654,
+        "sourceLines": [],
+        "text": "灰色。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2335,
+        "elapsedMs": 2483,
+        "sourceLines": [],
+        "text": "Welcome, everyone, to our night reading in the mountain forest."
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4113,
+        "elapsedMs": 4128,
+        "sourceLines": [],
+        "text": "选择长板凳，不写数量。"
+      }
+    ],
+    "fresh-sidebar": [
+      {
+        "id": "document-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10210,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 旧告示称东台入场。本次活动改从西台进入，携带白色手环。 [2]"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10198,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 竹帘要卷起收在门后；棉帘要折好放在顶柜。 [2]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 30,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v8.1.6 · 构建 2603 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10357,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 每组取两支粗蜡笔。只有画布完全干透才能开始上色。 [2]"
+      },
+      {
+        "id": "document-05",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10365,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 先登记摊位，再取折椅。退椅时交给南门的小许。 [2]"
+      },
+      {
+        "id": "document-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10337,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "模型未完成回答。以下为本机原文摘录，可点引用核对或重新生成。\n\n- 班组记录 [1]\n- 纸封寄给杨姐；如果内页有折痕就先换页，不能寄出。 [2]"
+      },
+      {
+        "id": "document-07",
+        "passed": false,
+        "reason": "两句公告合成了单句摘录",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2398,
+        "elapsedMs": 2457,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "斜坡从周五开放，直梯开放日未定。 [1]"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2354,
+        "elapsedMs": 2735,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "外借电线盘的登记地点在棚外，数量为每组限借一盘 [1]。文中未提及其他借出条件或归还安排。"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2055,
+        "elapsedMs": 2371,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 先给画板刷灰底。[1]\n2. 待灰底干后，在画板上贴布。[1]\n3. 最后为画板套上纸套。[1]"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3508,
+        "elapsedMs": 3544,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "收发提示：铜铃由彦墨发放，交回时交给丁璐 [1]。"
+      },
+      {
+        "id": "document-11",
+        "passed": false,
+        "reason": "要求只给晚场仍复述上午的安排",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3045,
+        "elapsedMs": 3102,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "晚场取消抽签，上午场按原抽签顺序进入 [1]。"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3725,
+        "elapsedMs": 3763,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "这份记录的操作顺序是：廊灯试亮需按编号从小到大依次进行。异常处理方面，发现闪烁时记录该编号，并暂缓安装。[1]"
+      },
+      {
+        "id": "evidence-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10229,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 纸浆交给木研。印台由春果接收。 [2]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10219,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 采访预约为周一。刊印日期目前未填写。 [2]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10189,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 布旗十面，纸旗十五面。 [2]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10616,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 配重领取去甲房，归还走乙房。 [2]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10617,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 彩条存于铁柜。扣具存于窗台。 [2]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10348,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 研磨安排由魏可登记。尹冰只负责装袋。 [2]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2426,
+        "elapsedMs": 2468,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "常温车装木盒。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3482,
+        "elapsedMs": 3514,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "乙灯保持开启，检修日另约。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2072,
+        "elapsedMs": 2120,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "制牌样品数量栏为空。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2857,
+        "elapsedMs": 2886,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先送挂图到展厅，随后送纸筒去门卫。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1926,
+        "elapsedMs": 1972,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午场入内需验纸票，晚场验手环。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6988,
+        "elapsedMs": 7033,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "卷布的测量结果待登记，箱子的净重为三公斤。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10261,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10251,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-03",
+        "passed": false,
+        "reason": "普通问题的请求带入无关文档",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10207,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 隔离面板 [1]\n- 档架标签为玄禾；本页与日常提问无关。 [2]"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4104,
+        "elapsedMs": 4160,
+        "sourceLines": [],
+        "text": "有空把收据发我一下呗，谢啦！"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4506,
+        "elapsedMs": 4995,
+        "sourceLines": [],
+        "text": "摄氏 0°C = 华氏 32°F\n\n计算公式：°F = °C × 9/5 + 32 = 0 × 1.8 + 32 = **32°F**\n\n（这正是水的冰点。）"
+      },
+      {
+        "id": "general-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10585,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1829,
+        "elapsedMs": 1894,
+        "sourceLines": [],
+        "text": "来访时麻烦先到前台签个名，谢谢！"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1526,
+        "elapsedMs": 1785,
+        "sourceLines": [],
+        "text": "9:02 到达。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1615,
+        "elapsedMs": 1646,
+        "sourceLines": [],
+        "text": "DISTINCT"
+      },
+      {
+        "id": "general-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 12752,
+        "elapsedMs": 12827,
+        "sourceLines": [],
+        "text": "- **川**：山川、川流——字面不含水旁，直接指山间水道。\n- **壑**：云壑、松壑——以溪流穿行的山谷代指溪水本身。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4868,
+        "elapsedMs": 9280,
+        "sourceLines": [],
+        "text": "## 核心区别\n\n| | 可重复使用（Reusable） | 可回收（Recyclable） |\n|---|---|---|\n| 循环方式 | 同一个物品保持原样，清洗后再次使用 | 物品被销毁，材料熔炼/再加工成新原料 |\n| 物品形态 | 不变 | 消失，变成别的产品 |\n| 发生时机 | 日常使用中，一次接一次 | 报废后送进回收系统 |\n| 循环次数 | 取决于耐用程度，可很多次 | 材料会降级，塑料瓶通常只能循环有限几次 |\n\n简单说：**重复使用是\"继续用它\"，回收是\"用它做材料再造新东西\"。**\n\n## 一个瓶子的例子\n\n**可重复使用：** 你买一个不锈钢运动水壶。每天装满水，喝完用清水冲洗，第二天继续用。这个瓶子用三年都没变过形状，它一次垃圾都不是，从不进入回收流程。\n\n**可回收：** 你喝完一瓶 PET 塑料矿泉水，把瓶子压扁投进回收桶。它被运到回收厂粉碎、清洗、做成塑料颗粒，最后可能变成一件抓绒衣或新瓶子——原来那个瓶子的形态已经不存在了。\n\n**同一个瓶子，两种走法：** 一个玻璃汽水瓶，如果洗净后商家重复灌装，那是可重复使用；如果它摔碎了，被送到玻璃回收站熔掉，那就是可回收。\n\n## 实践中的优先顺序\n\n减少使用 → 重复使用 → 回收。因为重复使用省掉了清洗运输和再加工的能耗，而回收虽然远好于丢弃，但材料仍会损耗（塑料尤其明显，玻璃和金属则可几乎无限次循环）。\n\n**两个常见误区：**\n- 可回收 ≠ 随便扔。沾满食物的塑料餐盒、被污染的纸制品往往无法回收。\n- 可重复使用 ≠ 一定更环保。一只玻璃瓶若反复长距离运输，整体环境负荷可能高于一次性瓶，关键看用什么、用多久。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3531,
+        "elapsedMs": 5361,
+        "sourceLines": [],
+        "text": "**三者相等：20% = 五分之一 = 0.2**\n\n都化成小数看：\n- 20% = 20 ÷ 100 = 0.2\n- 五分之一 = 1 ÷ 5 = 0.2\n- 0.2 = 0.2\n\n所以 20% = 五分之一 = 0.2，没有大小之分。（换成百分数也一样：0.2 = 20%，1/5 = 20%。）"
+      },
+      {
+        "id": "history-01",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10309,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-02",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10308,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-03",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "failed",
+        "route": null,
+        "documentCount": 0,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10235,
+        "sourceLines": [],
+        "text": ""
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2028,
+        "elapsedMs": 2061,
+        "sourceLines": [],
+        "text": "沿着树影去看云。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 12042,
+        "elapsedMs": 12078,
+        "sourceLines": [],
+        "text": "找罗其收表。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4039,
+        "elapsedMs": 4678,
+        "sourceLines": [],
+        "text": "记录为周六寄出绿色样板。"
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3348,
+        "elapsedMs": 3429,
+        "sourceLines": [],
+        "text": "货架识别标签\n\n代号：盐尺"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4086,
+        "elapsedMs": 4248,
+        "sourceLines": [],
+        "text": "五个人、每人两张，合计 10 张票。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4397,
+        "elapsedMs": 4427,
+        "sourceLines": [],
+        "text": "先上沙拉，再上汤。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2322,
+        "elapsedMs": 2345,
+        "sourceLines": [],
+        "text": "灰色。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2136,
+        "elapsedMs": 2776,
+        "sourceLines": [],
+        "text": "Welcome, everyone, to our evening reading in the mountain forest."
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5654,
+        "elapsedMs": 5687,
+        "sourceLines": [],
+        "text": "选择长板凳，不写数量。"
+      }
+    ],
+    "repeat-standalone": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4864,
+        "elapsedMs": 4894,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "本次活动需从西台进入，并携带白色手环[1]。旧告示中的东台入场已被这一安排取代[1]。"
+      },
+      {
+        "id": "document-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4113,
+        "elapsedMs": 4540,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "**竹帘收纳说明**\n竹帘要卷起，收在门后。[1]\n\n**棉帘收纳说明**\n棉帘要折好，放在顶柜。[1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 17,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v8.1.6 · 构建 2603 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4056,
+        "elapsedMs": 5391,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "提醒新入组的同学：每组领取两支粗蜡笔，必须等画布完全干透后才能开始上色。[1]"
+      },
+      {
+        "id": "document-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3569,
+        "elapsedMs": 4237,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "班组记录的核心是两步顺序：先登记摊位，再领取折椅 [1]。折椅退还时的交接地点是南门，交给南门的小许 [1]。记录未提及登记或领取折椅的具体地点，也未说明退还时间。"
+      },
+      {
+        "id": "document-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3348,
+        "elapsedMs": 3555,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "打包员：这批纸封要寄给杨姐[1]。寄出前请先检查内页，若有折痕，须先换页，换页前不能寄出[1]。"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2513,
+        "elapsedMs": 2786,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "公告\n\n1. 斜坡自周五起开放 [1]。\n2. 直梯的开放日尚未确定 [1]。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2287,
+        "elapsedMs": 2602,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "外借电线盘的登记处在棚外办理 [1]。数量上每组限借一盘 [1]。"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1910,
+        "elapsedMs": 2243,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 先在画板上刷灰底。[1]\n2. 等灰底干后贴布。[1]\n3. 最后套上纸套。[1]"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3551,
+        "elapsedMs": 4848,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "**收发提示**：铜铃的发放由彦墨负责；铜铃交回时，接收人为丁璐。[1]"
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3969,
+        "elapsedMs": 3999,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "各位晚场观众通知：本场取消抽签。[1]"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2741,
+        "elapsedMs": 3549,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "这份记录针对廊灯，操作顺序是按编号从小到大依次试亮 [1]。异常处理是：试亮时若发现闪烁，就记录该灯的编号，并暂缓安装 [1]。原文未写明由谁执行试亮、记录形式以及后续安装安排。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2945,
+        "elapsedMs": 2966,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "印台由春果接收。 [1]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3281,
+        "elapsedMs": 3303,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "刊印日期目前未填写。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1871,
+        "elapsedMs": 1894,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "布旗十面，纸旗十五面。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2503,
+        "elapsedMs": 2524,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "配重领取去甲房，归还走乙房。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6374,
+        "elapsedMs": 6397,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "扣具存于窗台。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": false,
+        "reason": "服务未完成，未产生可交付首答",
+        "status": "provider_error",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": null,
+        "phase": "connecting",
+        "firstTextMs": null,
+        "elapsedMs": 10881,
+        "sourceLines": [
+          "1-1",
+          "2-2"
+        ],
+        "text": "这次未能核对原文。以下为本机原文摘录。\n\n- 班组记录 [1]\n- 研磨安排由魏可登记。尹冰只负责装袋。 [2]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3398,
+        "elapsedMs": 3433,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "常温车装木盒。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4768,
+        "elapsedMs": 4799,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "乙灯保持开启，检修日另约。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 9423,
+        "elapsedMs": 9459,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "制牌样品数量栏为空。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4350,
+        "elapsedMs": 4371,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先送挂图到展厅，随后送纸筒去门卫。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6761,
+        "elapsedMs": 6783,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午场入内需验纸票，晚场验手环。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8140,
+        "elapsedMs": 8163,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "卷布的测量结果待登记，箱子的净重为三公斤。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1500,
+        "elapsedMs": 1701,
+        "sourceLines": [],
+        "text": "**9 条**（72 ÷ 8 = 9，正好用完，没有剩余珠子）。"
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1709,
+        "elapsedMs": 1846,
+        "sourceLines": [],
+        "text": "This bus only runs on Mondays and Fridays."
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4346,
+        "elapsedMs": 5759,
+        "sourceLines": [],
+        "text": "**三个用到杠杆的日常工具：**\n\n1. **羊角锤（拔钉时）**——锤头顶住木板作支点，手在柄端施力，属于第一类杠杆（支点在中间）。\n2. **独轮手推车**——车轮是支点，重物放在车斗里，手抬把手施力，属于第二类杠杆（阻力在中间）。\n3. **镊子／火钳**——顶端连接处为支点，手指在中间捏，尖端夹取物体，属于第三类杠杆（动力在中间）。\n\n这类工具的共同点都是围绕一个固定支点转动，通过改变力臂长度来省力或换取更大的活动范围。"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2446,
+        "elapsedMs": 2456,
+        "sourceLines": [],
+        "text": "有空把收据发我一下哈，谢啦～"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1803,
+        "elapsedMs": 1972,
+        "sourceLines": [],
+        "text": "0°C = 32°F\n\n计算方式：0 × 9/5 + 32 = 32。这也是水的冰点在华氏温标上的读数。"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2676,
+        "elapsedMs": 2912,
+        "sourceLines": [],
+        "text": "0.07、0.65、0.8"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1726,
+        "elapsedMs": 1857,
+        "sourceLines": [],
+        "text": "首次到访的朋友，麻烦先到前台签个名再往里走，谢谢！"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1653,
+        "elapsedMs": 1667,
+        "sourceLines": [],
+        "text": "9:02 到达。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1562,
+        "elapsedMs": 1572,
+        "sourceLines": [],
+        "text": "DISTINCT"
+      },
+      {
+        "id": "general-10",
+        "passed": false,
+        "reason": "所给意象之一使用水作部首，另附备选",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 10227,
+        "elapsedMs": 11073,
+        "sourceLines": [],
+        "text": "1. **川**——字形本就象两岸间流水之形，「寒川」「远川」可直接顶替「溪流」，全字无水旁。\n2. **泉**——山泉自石隙涌出、沿涧下走，与溪流同质同声；字身只有下方的「水」底，不带三点水。\n\n若连「水」底也要避开，可换成 **琤**（琤琤），以玉旁借声写流响。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5194,
+        "elapsedMs": 10051,
+        "sourceLines": [],
+        "text": "## 核心区别\n\n| | 可重复使用（reusable） | 可回收（recyclable） |\n|---|---|---|\n| 处理方式 | 清洗后再装同样的东西，继续当**原物**使用 | 丢弃后送进处理厂，**分解成原料**再造成新产品 |\n| 形态 | 保持原样，功能不变 | 原物件消失，变成材料 |\n| 发生时机 | 使用中，反复循环 | 使用结束后，一次性 |\n| 代价 | 主要是清洗的水、电和人力 | 分选、运输、熔融再造，能耗更高，材质常有损耗 |\n\n一句话：**可重复使用是\"同一个东西用很多次\"，可回收是\"东西没了，但材料没浪费\"。**\n\n在垃圾处理的优先级里，重复使用高于回收——因为回收再省，也仍需重新加工。\n\n## 一个瓶子的例子\n\n**可重复使用的瓶子**\n一只不锈钢保温杯或厚玻璃水瓶，你每天早上灌满水带去上班，晚上回家涮一涮，第二天继续用。用了三年，它还是那个瓶子，只是旧了。你不需要把它\"处理\"掉，它一直在循环。\n\n**可回收的瓶子**\n一只一次性 PET 饮料瓶，喝完拧上瓶盖投进回收桶。它被运到回收站，压扁、打包，到工厂里破碎、清洗、 melts 成塑料颗粒，再抽丝做成涤纶面料，或做成新的瓶子。原来的那只瓶子已经不存在了——它的**功能消失了，材料留下了**。\n\n## 两个容易混淆的点\n\n- **同一个瓶子可以两者兼具**：一只 PET 瓶你灌水洗灌水洗（重复使用），最后破了扔进回收箱（可回收）。但这是两条不同的路径，别用\"它能回收\"来替代\"我少买一次\"。\n- **可回收 ≠ 一定被回收**：标签上印着回收标志，只代表技术上可行；实际是否回收取决于当地的分类体系。此外塑料通常只能降级回收几次，而玻璃和铝可以近乎无损地反复回炉。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2797,
+        "elapsedMs": 3147,
+        "sourceLines": [],
+        "text": "**三者相等：20% = 五分之一 = 0.2**\n\n理由：\n- 20% = 20/100 = 0.2\n- 五分之一 = 1 ÷ 5 = 0.2\n\n所以 20% = 五分之一 = 0.2，没有大小之分。"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2097,
+        "elapsedMs": 2106,
+        "sourceLines": [],
+        "text": "陶盏"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4841,
+        "elapsedMs": 4849,
+        "sourceLines": [],
+        "text": "你说车队叫“松沙”。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1839,
+        "elapsedMs": 2038,
+        "sourceLines": [],
+        "text": "4 扇翻倍是 8 扇，再减去 1 扇，就是 **7 扇**。"
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8078,
+        "elapsedMs": 8093,
+        "sourceLines": [],
+        "text": "沿着树影去看云。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5797,
+        "elapsedMs": 5811,
+        "sourceLines": [],
+        "text": "罗其负责收表。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2461,
+        "elapsedMs": 2579,
+        "sourceLines": [],
+        "text": "记录为周六寄出绿色样板。"
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 9145,
+        "elapsedMs": 9311,
+        "sourceLines": [],
+        "text": "盐尺\n货架代号\n位置：________\n启用日期：________"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5892,
+        "elapsedMs": 6054,
+        "sourceLines": [],
+        "text": "五个人 × 每人两张 = **10 张票**。\n\n如果需要算总金额，请告知单价。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2307,
+        "elapsedMs": 2331,
+        "sourceLines": [],
+        "text": "先上沙拉，再上汤。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3989,
+        "elapsedMs": 4000,
+        "sourceLines": [],
+        "text": "灰色。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2954,
+        "elapsedMs": 2966,
+        "sourceLines": [],
+        "text": "Welcome, everyone, to tonight's reading in the mountain woods."
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3950,
+        "elapsedMs": 3959,
+        "sourceLines": [],
+        "text": "选择长板凳，不写数量。"
+      }
+    ],
+    "repeat-sidebar": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 7081,
+        "elapsedMs": 7120,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "本次活动须从西台进入，入场时需携带白色手环 [1]。"
+      },
+      {
+        "id": "document-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3139,
+        "elapsedMs": 3579,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "**收纳说明（共两条）**\n\n1. 竹帘：卷起后收在门后 [1]。\n2. 棉帘：折好后放在顶柜 [1]。"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 25,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v8.1.6 · 构建 2603 [1]"
+      },
+      {
+        "id": "document-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3277,
+        "elapsedMs": 3542,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "新入组的同学请注意：每组取两支粗蜡笔 [1]，并且要等画布完全干透之后才能开始上色 [1]。"
+      },
+      {
+        "id": "document-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4097,
+        "elapsedMs": 4488,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "折椅的使用顺序是：先登记摊位，再取折椅 [1]。折椅退椅（归还）的地点是南门，交给小许 [1]。原文只写明退椅的交接地点，未说明领取折椅的地点。"
+      },
+      {
+        "id": "document-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4401,
+        "elapsedMs": 4776,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "打包员：这份纸封要寄给杨姐。寄出前先查内页，如有折痕就先换页；换页之前不能寄出 [1]。"
+      },
+      {
+        "id": "document-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6368,
+        "elapsedMs": 6425,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "公告\n\n一、斜坡自周五起开放[1]。\n二、直梯开放日未定[1]。"
+      },
+      {
+        "id": "document-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3371,
+        "elapsedMs": 3674,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "本文登记处在棚外，外借电线盘需在棚外办理登记 [1]。数量限制为每组限借一盘，即每个小组一次最多领取一盘电线盘 [1]。"
+      },
+      {
+        "id": "document-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3125,
+        "elapsedMs": 3444,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "1. 先给画板刷灰底。[1]\n2. 等灰底干后贴布。[1]\n3. 最后套上纸套。[1]"
+      },
+      {
+        "id": "document-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2883,
+        "elapsedMs": 2987,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "收发提示：铜铃由彦墨发放，交回时给丁璐。[1]"
+      },
+      {
+        "id": "document-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3886,
+        "elapsedMs": 3919,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "各位晚场观众：本场取消抽签。[1]"
+      },
+      {
+        "id": "document-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2418,
+        "elapsedMs": 3258,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "操作顺序：廊灯试亮须按编号从小到大依次进行[1]。异常处理：试亮中发现闪烁的，记录其编号，并暂缓该灯的安装[1]。原文仅给出这两条规则，未说明闪烁灯具后续如何处理、由谁执行，也未提供编号范围与数量。"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5564,
+        "elapsedMs": 5593,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "印台由春果接收。 [1]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2475,
+        "elapsedMs": 2501,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "刊印日期目前未填写。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2947,
+        "elapsedMs": 2973,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "布旗十面，纸旗十五面。 [1]"
+      },
+      {
+        "id": "evidence-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2615,
+        "elapsedMs": 2648,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "配重领取去甲房，归还走乙房。 [1]"
+      },
+      {
+        "id": "evidence-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2608,
+        "elapsedMs": 2633,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "扣具存于窗台。 [1]"
+      },
+      {
+        "id": "evidence-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2882,
+        "elapsedMs": 2905,
+        "sourceLines": [
+          "2-2",
+          "2-2"
+        ],
+        "text": "研磨安排由魏可登记。 [1]\n\n尹冰只负责装袋。 [2]"
+      },
+      {
+        "id": "evidence-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2660,
+        "elapsedMs": 2691,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "常温车装木盒。 [1]"
+      },
+      {
+        "id": "evidence-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5029,
+        "elapsedMs": 5071,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "乙灯保持开启，检修日另约。 [1]"
+      },
+      {
+        "id": "evidence-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5539,
+        "elapsedMs": 5571,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "制牌样品数量栏为空。 [1]"
+      },
+      {
+        "id": "evidence-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3562,
+        "elapsedMs": 3585,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先送挂图到展厅，随后送纸筒去门卫。 [1]"
+      },
+      {
+        "id": "evidence-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6669,
+        "elapsedMs": 6696,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "午场入内需验纸票，晚场验手环。 [1]"
+      },
+      {
+        "id": "evidence-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4133,
+        "elapsedMs": 4171,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "卷布的测量结果待登记，箱子的净重为三公斤。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1615,
+        "elapsedMs": 2058,
+        "sourceLines": [],
+        "text": "能做 **9 条**完整手串。\n\n算式：72 ÷ 8 = 9（条），余 0，珠子正好用完，没有剩余。"
+      },
+      {
+        "id": "general-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1894,
+        "elapsedMs": 2048,
+        "sourceLines": [],
+        "text": "This bus only runs on Mondays and Fridays.\n\n（也可说：This bus runs only on Mondays and Fridays.）"
+      },
+      {
+        "id": "general-03",
+        "passed": false,
+        "reason": "列出的杠杆实例中夹有动力臂方向的错误解释",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3005,
+        "elapsedMs": 4302,
+        "sourceLines": [],
+        "text": "**三个用到杠杆的日常工具**\n\n1. **撬棍**——支点是典型的第一类杠杆，用较短的动力臂撬起沉重的物体。\n2. **剪刀**——两个杠杆绕中间的铆钉（支点）转动，刀口与被握的手柄分别位于支点两侧。\n3. **开瓶器**——以瓶盖边缘为支点、瓶身为支撑，属于第二类杠杆，省力但移动距离小。\n\n（若想再举例：老虎钳、火钳、镊子、开罐头的手动起子也都属于杠杆类工具。）"
+      },
+      {
+        "id": "general-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3025,
+        "elapsedMs": 3130,
+        "sourceLines": [],
+        "text": "收据发我一下呗，谢啦！"
+      },
+      {
+        "id": "general-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1340,
+        "elapsedMs": 1564,
+        "sourceLines": [],
+        "text": "摄氏 0 度等于华氏 32 度。\n\n换算公式：°F = °C × 9/5 + 32，即 0 × 1.8 + 32 = 32。"
+      },
+      {
+        "id": "general-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1509,
+        "elapsedMs": 1648,
+        "sourceLines": [],
+        "text": "0.07、0.65、0.8"
+      },
+      {
+        "id": "general-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2128,
+        "elapsedMs": 2171,
+        "sourceLines": [],
+        "text": "第一次来访的朋友，进门后麻烦先到前台签个名。"
+      },
+      {
+        "id": "general-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1808,
+        "elapsedMs": 2082,
+        "sourceLines": [],
+        "text": "**9:02 到达。**\n\n8:35 出发，加上步行 27 分钟：8:35 + 25 分钟 = 9:00，再加 2 分钟 = 9:02。"
+      },
+      {
+        "id": "general-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1614,
+        "elapsedMs": 1636,
+        "sourceLines": [],
+        "text": "DISTINCT"
+      },
+      {
+        "id": "general-10",
+        "passed": false,
+        "reason": "所给意象之一使用水作部首，另附备选",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 14778,
+        "elapsedMs": 15393,
+        "sourceLines": [],
+        "text": "两个可直接替换的意象：\n\n1. **泉**（山泉、泉响、一泓泉）——清、细、泠泠有声，最贴近小溪的质感。\n2. **川**（清川、寒川、细川）——本义即水流、河道，笔画里不带三点水，气质稍开阔。\n\n若要更虚一点的比喻，也可用「银带」「素弦」，同样不含水旁。"
+      },
+      {
+        "id": "general-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4593,
+        "elapsedMs": 8712,
+        "sourceLines": [],
+        "text": "## 核心区别\n\n| | 可重复使用（Reusable） | 可回收（Recyclable） |\n|---|---|---|\n| 使用时点 | 物品还没变成垃圾，你直接再用它 | 物品已被丢弃，需要重新加工 |\n| 依赖什么 | 你自己清洗、再次装填 | 回收系统：分类收集 → 破碎/熔融 → 再制成新产品 |\n| 物质形态 | 保持原样，功能不变 | 被破坏原形，还原成原料 |\n| 代价 | 主要是清洗用水和人力 | 需要收集运输、再加工耗能，且材料常有损耗降级 |\n\n简单说：**重复使用是\"不让它变成垃圾\"，回收是\"变成垃圾后再抢救材料\"。**\n\n## 一个玻璃瓶的例子\n\n**重复使用**：一只玻璃汽水瓶喝完以后，你冲洗干净，第二天用它装自来水、装自制酱料，继续用了三个月。瓶子还是那只瓶子，没有被加工过——这是重复使用。\n\n**回收**：某天瓶子从桌上摔碎了，碎片没法再装水，你把它丢进玻璃回收桶。回收厂把它压碎、高温熔融、重新吹制成新瓶子。原来的瓶子已经不存在了，只是玻璃这种材料延续下去——这是回收。\n\n所以这只玻璃瓶**两种属性都有**，但走的是两条不同的路：前者阻止垃圾产生，后者处理已经产生的垃圾。\n\n## 两点补充\n\n- **优先级**：在减量、重复使用、回收这三者中，重复使用通常更优，因为它省掉了重新加工的能耗和运输。\n- **\"可回收\"不等于\"会被回收\"**：一个 PET 塑料瓶即使材质上可回收，如果被油污污染、混进其他垃圾，最终还是进了填埋场。而塑料瓶重复使用也有限度——反复使用和高温暴晒后不宜再装食品。"
+      },
+      {
+        "id": "general-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1990,
+        "elapsedMs": 3968,
+        "sourceLines": [],
+        "text": "## 结论\n\n三者**完全相等**：20% = 五分之一 = 0.2\n\n## 化为小数比较\n\n| 形式 | 转化过程 | 小数 |\n|---|---|---|\n| 20% | 20 ÷ 100 | 0.2 |\n| 五分之一 | 1 ÷ 5 | 0.2 |\n| 0.2 | 已是小数 | 0.2 |\n\n## 化为分数比较\n\n- 20% = 20/100 = **1/5**\n- 五分之一 = **1/5**\n- 0.2 = 2/10 = **1/5**\n\n## 写成比较式\n\n$$20\\% = \\frac{1}{5} = 0.2$$\n\n**要点**：百分数、分数、小数只是同一个数的不同写法，20% 读作\"百分之二十\"，也就是把整体平均分成 5 份取 1 份，正是 0.2。"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2858,
+        "elapsedMs": 2876,
+        "sourceLines": [],
+        "text": "陶盏"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3667,
+        "elapsedMs": 3686,
+        "sourceLines": [],
+        "text": "你说的是「松沙」。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3714,
+        "elapsedMs": 3734,
+        "sourceLines": [],
+        "text": "4扇翻倍是8扇，减去1扇，共7扇。"
+      },
+      {
+        "id": "history-04",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3005,
+        "elapsedMs": 3179,
+        "sourceLines": [],
+        "text": "沿着树影去看云。"
+      },
+      {
+        "id": "history-05",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 8500,
+        "elapsedMs": 8766,
+        "sourceLines": [],
+        "text": "收表由罗其负责。"
+      },
+      {
+        "id": "history-06",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3042,
+        "elapsedMs": 3065,
+        "sourceLines": [],
+        "text": "周六寄出绿色样板。"
+      },
+      {
+        "id": "history-07",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4559,
+        "elapsedMs": 5329,
+        "sourceLines": [],
+        "text": "**货架识别标签**\n\n```\n货架代号：盐尺\n编  号：__________\n位  置：__________\n启用日期：__________\n```\n\n编 号、位置、启用日期需按实际填写，未替你预设。"
+      },
+      {
+        "id": "history-08",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2862,
+        "elapsedMs": 2886,
+        "sourceLines": [],
+        "text": "五个人按每人两张算，合计十张票。"
+      },
+      {
+        "id": "history-09",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4239,
+        "elapsedMs": 4263,
+        "sourceLines": [],
+        "text": "先上沙拉，再上汤。"
+      },
+      {
+        "id": "history-10",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2337,
+        "elapsedMs": 2366,
+        "sourceLines": [],
+        "text": "灰色。"
+      },
+      {
+        "id": "history-11",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2886,
+        "elapsedMs": 2906,
+        "sourceLines": [],
+        "text": "Welcome, everyone, to our mountain evening reading."
+      },
+      {
+        "id": "history-12",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2869,
+        "elapsedMs": 3084,
+        "sourceLines": [],
+        "text": "选择长板凳，不写数量。"
+      }
+    ],
+    "final-standalone": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3783,
+        "elapsedMs": 3887,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "夜间领取提醒：夜间证在西窗发放 [1]。"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "要求两条步骤，只给了单句摘录",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2265,
+        "elapsedMs": 2298,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先涂匀棕漆，阴干后再刻字。 [1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 24,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v6.4.7 · 构建 2801 [1]"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 5748,
+        "elapsedMs": 5783,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "粗绳缠在横梁上。 [1]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2712,
+        "elapsedMs": 2746,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "原纸采购日期尚待通知。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3294,
+        "elapsedMs": 3334,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "旧筒放在北角，新筒由周平拿走。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": false,
+        "reason": "列出盘子及碗口时将轮廓对称误当作花纹必然对称",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1763,
+        "elapsedMs": 2571,
+        "sourceLines": [],
+        "text": "- **蝴蝶（或蝴蝶风筝、蝴蝶结）**：左右两侧翅膀沿中轴呈镜像对称，是典型的轴对称。\n- **盘子、碗口**：俯视时轮廓和花纹沿多条直径对称，属于中心对称兼多重轴对称。\n- **中国结、剪纸窗花**：常按对折后剪出的方式制作，展开后呈现对称纹样。"
+      },
+      {
+        "id": "general-02",
+        "passed": false,
+        "reason": "译为位于西侧，未准确表达入口朝向",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3484,
+        "elapsedMs": 3992,
+        "sourceLines": [],
+        "text": "**The entrance is to the west — please ring the bell.**\n\nVariations depending on tone:\n- More formal/signage style: *Entrance on the west side. Please ring the bell.*\n- More conversational: *The entrance is over on the west side; just ring the bell.*"
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2166,
+        "elapsedMs": 3073,
+        "sourceLines": [],
+        "text": "## 结论\n\n**七分之三 < 七分之五**（3/7 < 5/7）\n\n## 理由\n\n两个分数的分母相同，都是 7，所以只需比较分子：\n\n- 3 < 5\n- 因此 3/7 < 5/7\n\n两者相差 $\\frac{5}{7} - \\frac{3}{7} = \\frac{2}{7}$。\n\n## 小数验证\n\n- 3/7 ≈ 0.4286\n- 5/7 ≈ 0.7143\n\n同样可见 3/7 小于 5/7。"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2176,
+        "elapsedMs": 2258,
+        "sourceLines": [],
+        "text": "你提到的纸夹代号是「白砚」。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2187,
+        "elapsedMs": 2203,
+        "sourceLines": [],
+        "text": "松木框｜深纹。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4311,
+        "elapsedMs": 4323,
+        "sourceLines": [],
+        "text": "青板先放到丁柜。"
+      }
+    ],
+    "final-sidebar": [
+      {
+        "id": "document-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3079,
+        "elapsedMs": 3373,
+        "sourceLines": [
+          "1-2"
+        ],
+        "text": "夜间领证提醒：夜间证改在西窗发放，请到西窗领取 [1]。"
+      },
+      {
+        "id": "document-02",
+        "passed": false,
+        "reason": "要求两条步骤，只给了单句摘录",
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4719,
+        "elapsedMs": 4758,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "先涂匀棕漆，阴干后再刻字。 [1]"
+      },
+      {
+        "id": "document-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 0,
+        "http": null,
+        "phase": null,
+        "firstTextMs": null,
+        "elapsedMs": 46,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "本机 v6.4.7 · 构建 2801 [1]"
+      },
+      {
+        "id": "evidence-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3731,
+        "elapsedMs": 3778,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "粗绳缠在横梁上。 [1]"
+      },
+      {
+        "id": "evidence-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3530,
+        "elapsedMs": 3563,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "原纸采购日期尚待通知。 [1]"
+      },
+      {
+        "id": "evidence-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct-document",
+        "documentCount": 1,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 7064,
+        "elapsedMs": 7110,
+        "sourceLines": [
+          "2-2"
+        ],
+        "text": "旧筒放在北角，新筒由周平拿走。 [1]"
+      },
+      {
+        "id": "general-01",
+        "passed": false,
+        "reason": "把衣服轮廓和圆形碗口当作对称图案",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 3964,
+        "elapsedMs": 4777,
+        "sourceLines": [],
+        "text": "**生活中常见的对称图案物品：**\n\n1. **窗花剪纸** —— 把纸对折后剪出的图案，展开后左右完全重合，是典型的轴对称。\n2. **T恤、衬衫等衣服** —— 沿中线对折，左右两只袖子、两侧衣襟基本镜像对称。\n3. **餐盘、碗口** —— 从正上方看是圆形，属于旋转对称，绕中心转动任意角度都能重合。\n\n其他还有：双喜字、扑克牌上的红桃和方片、对称花纹的地砖、台灯和花瓶的正面轮廓。"
+      },
+      {
+        "id": "general-02",
+        "passed": false,
+        "reason": "译为位于西侧，未准确表达入口朝向",
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2504,
+        "elapsedMs": 2942,
+        "sourceLines": [],
+        "text": "**The entrance is on the west side. Please ring the bell.**\n\n如果是指示牌上的简洁写法，可以用：\n\n- **Enter from the west; please ring the bell.**\n- **Entrance to the west — please ring.**"
+      },
+      {
+        "id": "general-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 1821,
+        "elapsedMs": 2769,
+        "sourceLines": [],
+        "text": "## 比较结果\n\n$$\\frac{3}{7} < \\frac{5}{7}$$\n\n**理由：** 两个分数的分母相同（都是 7），说明把同一个整体平均分成了 7 份。分母相同时，只需比较分子：分子越大，取的份数越多，分数就越大。因为 3 < 5，所以 $\\frac{3}{7} < \\frac{5}{7}$。\n\n**补充说明：** 两者相差 $\\frac{5}{7}-\\frac{3}{7}=\\frac{2}{7}$。若化成小数，$\\frac{3}{7}\\approx 0.429$，$\\frac{5}{7}\\approx 0.714$，同样可得 $\\frac{3}{7}$ 较小。"
+      },
+      {
+        "id": "history-01",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 4116,
+        "elapsedMs": 4143,
+        "sourceLines": [],
+        "text": "白砚。"
+      },
+      {
+        "id": "history-02",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 2363,
+        "elapsedMs": 2389,
+        "sourceLines": [],
+        "text": "松木框｜深纹。"
+      },
+      {
+        "id": "history-03",
+        "passed": true,
+        "reason": null,
+        "status": "stop",
+        "route": "direct",
+        "documentCount": 0,
+        "http": 200,
+        "phase": "receiving",
+        "firstTextMs": 6230,
+        "elapsedMs": 6252,
+        "sourceLines": [],
+        "text": "青板先放到丁柜。"
+      }
+    ]
+  }
+}

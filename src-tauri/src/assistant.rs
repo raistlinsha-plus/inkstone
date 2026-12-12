@@ -897,7 +897,8 @@ pub fn begin_with_reading(
         .unwrap_or(requested_mode);
     let history;
     let mut sources = None;
-    let branch_history = brief::load(&tx, id, parent.as_deref())?;
+    let requested_turns = brief::cited_turns(&question);
+    let branch_history = brief::load(&tx, id, parent.as_deref(), &requested_turns)?;
     let mut previous_local_sources = Vec::new();
     if workspace == GENERAL_OWNER {
         let selection = if regenerate.is_some() {

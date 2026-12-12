@@ -10,6 +10,7 @@ import TopicCreator, {type TopicRequest} from "./TopicCreator";
 import {clearSubmittedDraft, draftKey} from "./topicDraft";
 import type { ComponentProps } from "react";
 import ModalDialog from "../ModalDialog";
+import { TopicConclusionReview, selectionKey, type ConclusionChange } from "./TopicConclusionReview";
 import Markdown from "../preview/Markdown";
 import WikiDocumentPicker from "./WikiDocumentPicker";
 
@@ -74,6 +75,7 @@ interface WikiPage extends WikiSummary {
   summaryIssues?: SummaryIssue[];
   claimReviews?: ClaimReview[];
   reviewComparison?: WikiReviewComparison;
+  conclusionChanges?: ConclusionChange[];
 }
 interface WikiReviewComparison {
   baseRevision: number;
@@ -92,7 +94,7 @@ interface WikiStatus {
   coverage?: WikiCoverage[];
 }
 type ReviewAction =
-  "publish" | "publish-excerpts" | "reject" | "restore" | "restore-excerpts";
+  "publish" | "publish-selected" | "publish-excerpts" | "reject" | "restore" | "restore-excerpts";
 interface WikiCoverage {
   documentId: string;
   title: string;
@@ -119,7 +121,7 @@ const changeLabels: Record<string, Message> = {
   rejected: "已拒绝",
   superseded: "已被替代",
 } as const;
-const reviewMessages: Record<ReviewAction, Message> = {
+const reviewMessages: Record<Exclude<ReviewAction, "publish-selected">, Message> = {
   publish: "改动已发布，可在主题中查看生效版本。",
   "publish-excerpts": "已发布核验过的原文摘录。",
   reject: "改动已拒绝，可重新整理。",
@@ -160,7 +162,7 @@ function InlineWiki({className,label,children}:ComponentProps<typeof ModalDialog
 export default function WikiPanel({
   projectId,
   workspaceRoot,
-  inline=false, initialSources, initialPageId, provider, onAskTopic,
+  inline=false, initialSources, initialPageId, initialChangeId, provider, onAskTopic,
   view,
   onClose,
   onImport,
@@ -172,6 +174,7 @@ export default function WikiPanel({
   inline?: boolean;
   initialSources?: string[];
   initialPageId?: string;
+  initialChangeId?: string;
   provider?: {baseUrl:string;model:string};
   onAskTopic?: (pageId:string,revision:number)=>void;
   view: LibraryView;
@@ -350,11 +353,13 @@ export default function WikiPanel({
   useEffect(() => {
     if (!status || !initialPageId || openedInitialPage.current === initialPageId) return;
     openedInitialPage.current = initialPageId;
+    const proposal = initialChangeId && status.changes.find(item => item.id === initialChangeId && item.pageId === initialPageId && item.status === "pending");
+    if (proposal) { selectChange(proposal); return; }
     setTab("pages");
     const initialPage = status.pages.find(item => item.id === initialPageId);
     if (initialPage) void inspect(initialPageId);
     else setError(translate("专题已更新或移除，请在列表重新核对。","The topic changed or was removed. Review the topics list."));
-  }, [status, initialPageId]);
+  }, [status, initialPageId, initialChangeId]);
 
   async function run(label: Message, task: () => Promise<unknown>) {
     setBusy(label);
@@ -454,14 +459,28 @@ export default function WikiPanel({
     }
   }
 
-  async function review(action: ReviewAction) {
+  async function review(action: ReviewAction, keys?: string[]) {
     if (!selectedChange || busy) return;
     const { id, pageId } = selectedChange;
     setReviewNotice("");
     await run("正在处理改动", async () => {
-      const result = await invoke<WikiStatus>("wiki_review", {
-        input: { id, action },
-      });
+      let result: WikiStatus;
+      try {
+        result = await invoke<WikiStatus>("wiki_review", {
+          input: { id, action, ...(keys ? { keys } : {}) },
+        });
+      } catch (cause) {
+        if (action === "publish-selected" && active.current) {
+          const fresh = await refresh().catch(() => undefined);
+          if (active.current) {
+            const pending = fresh?.changes.find(item=>item.pageId===pageId && item.status==="pending");
+            if (pending) await inspect(pageId,pending);
+            else { setChange(undefined); setPage(undefined); setBaseline(undefined); }
+          }
+        }
+        throw cause;
+      }
+      try { localStorage.removeItem(selectionKey(projectId,id)); } catch { /* Optional selection. */ }
       if (!active.current) return;
       ++latestPage.current;
       setChange(undefined);
@@ -470,7 +489,11 @@ export default function WikiPanel({
       if (result) applyStatus(result);
       const next = result ?? (await refresh());
       if (!active.current) return;
-      setReviewNotice(msg(reviewMessages[action]));
+      setReviewNotice(action === "publish-selected" ? translate("已发布所选结论。","Selected statements published.") : msg(reviewMessages[action]));
+      if (action === "publish-selected") {
+        const remaining = next?.changes.find(item => item.pageId === pageId && item.status === "pending");
+        if (remaining) { selectChange(remaining); return; }
+      }
       if (action === "reject") {
         const rejected = next?.changes.find(
           (item) => item.id === id && item.status === "rejected",
@@ -1119,7 +1142,13 @@ export default function WikiPanel({
                   compact={!!page.claimReviews?.length}
                 />
               )}
+              {selectedChange.status === "pending" && !baseOutdated && !!page.conclusionChanges?.length && (
+                <TopicConclusionReview key={selectedChange.id} draftKey={selectionKey(projectId,selectedChange.id)} items={page.conclusionChanges}
+                  disabled={!!busy || !status.policy.enabled || status.policy.paused}
+                  onPublish={(keys) => void review("publish-selected", keys)} />
+              )}
               {selectedChange.status === "pending" &&
+                !page.conclusionChanges?.length &&
                 comparison?.baseAvailable &&
                 !baseOutdated &&
                 baseline?.revision === comparison.baseRevision &&
@@ -1238,7 +1267,7 @@ export default function WikiPanel({
                     )
                   }
                 >
-                  {publishExcerpts ? msg("仅发布原文摘录") : msg("发布改动")}
+                  {publishExcerpts ? msg("仅发布原文摘录") : page.conclusionChanges?.length ? translate("发布整份候选稿","Publish entire proposal") : msg("发布改动")}
                 </button>
               </>
             )}
@@ -1378,7 +1407,7 @@ function WikiChangedQuotes({
       ref.excerpt ? [{ ...ref, quote: ref.excerpt }] : [],
     ),
   ];
-  const ids = [...new Set(current.refs.map((ref) => ref.documentId))];
+  const ids = [...new Set([...before, ...current.refs].map((ref) => ref.documentId))];
   const groups = ids.flatMap((id) => {
     const old = before.filter((ref) => ref.documentId === id);
     const next = current.refs.filter((ref) => ref.documentId === id);
@@ -1388,8 +1417,8 @@ function WikiChangedQuotes({
     const added = next.filter(
       (ref) => !old.some((row) => row.quote === ref.quote),
     );
-    return removed.length && added.length
-      ? [{ id, title: next[0].title, removed, added }]
+    return removed.length || added.length
+      ? [{ id, title: (next[0] ?? old[0]).title, removed, added }]
       : [];
   });
   if (!groups.length) return null;

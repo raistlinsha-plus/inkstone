@@ -70,3 +70,11 @@ test("rate limits expose the provider deadline and old answers tolerate absent d
   );
   expect(screen.queryByText("请求诊断")).toBeNull();
 });
+
+test("a local credential failure before a network attempt can reopen its provider", () => {
+  const onSettings = vi.fn();
+  render(<FailureRecovery candidate={{...candidate, error:"本机凭据配置无法读取", transport:null}}
+    onSettings={onSettings} onError={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:"检查本轮模型服务"}));
+  expect(onSettings).toHaveBeenCalledWith(candidate.modelReference);
+});

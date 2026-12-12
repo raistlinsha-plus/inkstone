@@ -468,65 +468,15 @@ async fn run_ask(
                     )
                 });
                 options.branch = Some(Box::new(started.clone()));
-                let prepared = if options.selection.is_some()
-                    || options.reading_mode == Some(memory::ReadingMode::General)
-                    || (started.previous_answer.is_some() && crate::assistant_runtime::reading::plain_followup(&started.grounded_question))
-                    || (started.scope.is_some() && crate::assistant_runtime::reading::facts::refers_to_document(&started.grounded_question))
-                    || crate::assistant_runtime::reading::self_contained(
-                        &started.grounded_question,
-                        started.previous_questions.last().map(String::as_str),
-                    ) {
-                    Ok(assistant::grounding::Prepared {
-                        retrieval_question: started.grounded_question.clone(),
-                        gate: None,
-                        clarification: None,
-                    })
-                } else {
-                    assistant::grounding::prepare(&state.data_dir, &ws, &started)
-                };
-                let result = match lease
-                    .ready_for(state, &started, &id, report)
-                    .await
-                    .and(prepared)
-                {
-                    Ok(prepared) if prepared.clarification.is_some() => Ok(ChatResponse {
-                        external_sources: vec![],
-                        trace: None,
-                        memory: None,
-                        finish_reason: "no_evidence".into(),
-                        text: prepared.clarification.unwrap_or_default(),
-                        sources: vec![],
-                        warning: Some("追问需要明确当前对象或指标，未调用模型。".into()),
-                        retrieval_mode: "none".into(),
-                        rerank_status: "not-requested".into(),
-                        model: String::new(),
-                        scope: started.scope.clone(),
-                        chart_warnings: vec![],
-                        rejected_charts: vec![],
-                        citation_checks: vec![],
-                    }),
-                    Ok(prepared) => match scope_label(state, &ws, started.scope.as_deref()) {
-                        Ok(_) => {
-                            crate::ask_pipeline(
-                                app,
-                                state,
-                                &prepared.retrieval_question,
-                                &started.prompt_question,
-                                started.scope.clone(),
-                                &request_id,
-                                semantic,
-                                retrieval_mode,
-                                prepared.gate.as_ref(),
-                                Some(memory::Run {
-                                    workspace: id.clone(),
-                                    options,
-                                }),
-                                Some(&started.grounded_question),
-                                started.web_access,
-                                started.previous_questions.last().map(String::as_str),
-                            )
-                            .await
-                        }
+                let result = match lease.ready_for(state, &started, &id, report).await {
+                    Ok(()) => match scope_label(state, &ws, started.scope.as_deref()) {
+                        Ok(_) => crate::ask_pipeline(
+                            app, state, &started.grounded_question, &started.prompt_question,
+                            started.scope.clone(), &request_id, semantic, retrieval_mode, None,
+                            Some(memory::Run { workspace: id.clone(), options }),
+                            Some(&started.grounded_question), started.web_access,
+                            started.previous_questions.last().map(String::as_str),
+                        ).await,
                         Err(e) => Err(e),
                     },
                     Err(e) => Err(e),

@@ -137,6 +137,11 @@ pub struct HistoryContext {
 pub struct ReadingReceipt {
     pub hash: String,
     pub selection: Option<crate::assistant::memory::Range>,
+    /// Absent in old conversations and local fact-only receipts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_heading: Option<String>,
     pub sent_chars: usize,
     pub total_chars: usize,
     pub start: usize,
@@ -273,6 +278,7 @@ pub fn validate_trace(value: &serde_json::Value) -> Result<(), String> {
         "mixed",
         "web",
         "no-evidence",
+        "history-clarification",
         "web-unavailable",
     ]
     .contains(&trace.route.as_str())

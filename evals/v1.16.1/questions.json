@@ -1,0 +1,386 @@
+[
+  {
+    "id": "general-01",
+    "group": "general",
+    "question": "把“请在装订前检查页序”译成英文，只给译文。",
+    "expect": "Check page order before binding."
+  },
+  {
+    "id": "general-02",
+    "group": "general",
+    "question": "47块软木垫每包放9块，整包和零头分别有多少？",
+    "expect": "5包，2块"
+  },
+  {
+    "id": "general-03",
+    "group": "general",
+    "question": "给邻居写一句感谢代收花盆的便条。",
+    "expect": "感谢代收花盆，便条"
+  },
+  {
+    "id": "general-04",
+    "group": "general",
+    "question": "一根绳子对半剪两次，每段相同。原长28米，最后每段多长？",
+    "expect": "7米"
+  },
+  {
+    "id": "general-05",
+    "group": "general",
+    "question": "为阅读角想两个含“风”的中文名字。",
+    "expect": "两个名称均含风"
+  },
+  {
+    "id": "general-06",
+    "group": "general",
+    "question": "把“袖套、帽子、衬衫”从后往前写，每行一个。",
+    "expect": "衬衫 帽子 袖套，三行"
+  },
+  {
+    "id": "general-07",
+    "group": "general",
+    "question": "Excel 里把 B2 到 B9 相加用哪个公式？只给公式。",
+    "expect": "=SUM(B2:B9)"
+  },
+  {
+    "id": "general-08",
+    "group": "general",
+    "question": "什么是闰年？用一句话给小学生解释。",
+    "expect": "多一天、二月29或366天"
+  },
+  {
+    "id": "general-09",
+    "group": "general",
+    "question": "把“烦请您拨冗阅示”改成一句口语。",
+    "expect": "请抽空看看"
+  },
+  {
+    "id": "general-10",
+    "group": "general",
+    "question": "用半透明雨伞举例解释透光和透明的区别。",
+    "expect": "能透光但看不清"
+  },
+  {
+    "id": "general-11",
+    "group": "general",
+    "question": "1小时45分后比现在15:40晚到几点？",
+    "expect": "17:25"
+  },
+  {
+    "id": "general-12",
+    "group": "general",
+    "question": "用中文写一条轻松的周末散步邀约，不指定集合地点。",
+    "expect": "散步邀约，未指定地点"
+  },
+  {
+    "id": "history-01",
+    "group": "history",
+    "question": "沿用刚才的名字，写一句包装文案。",
+    "expect": "漫渡，包装句",
+    "history": [
+      [
+        "帮我想一个书签名字。",
+        "名字定为「漫渡」。"
+      ]
+    ]
+  },
+  {
+    "id": "history-02",
+    "group": "history",
+    "question": "改成乙厅，数量照旧。只给改后的安排。",
+    "expect": "乙厅，两盏",
+    "history": [
+      [
+        "备两盏台灯，先给甲厅。",
+        "两盏台灯先给甲厅。"
+      ]
+    ]
+  },
+  {
+    "id": "history-03",
+    "group": "history",
+    "question": "把上一句译成英文，保留社名“晨笛社”。",
+    "expect": "英文欢迎，晨笛社",
+    "history": [
+      [
+        "给社员写一句欢迎词。",
+        "欢迎加入晨笛社，一起聆听。"
+      ]
+    ]
+  },
+  {
+    "id": "history-04",
+    "group": "history",
+    "question": "现在有六包，一共多少张？",
+    "expect": "30张",
+    "history": [
+      [
+        "先按五张一包备好票。",
+        "每包五张票。"
+      ]
+    ]
+  },
+  {
+    "id": "history-05",
+    "group": "history",
+    "question": "只留下刚才第二种。",
+    "expect": "棉纸",
+    "history": [
+      [
+        "为台卡列两种材料。",
+        "第一种是木片，第二种是棉纸。"
+      ]
+    ]
+  },
+  {
+    "id": "history-06",
+    "group": "history",
+    "question": "只用一句话说我该去哪里取钥匙。",
+    "expect": "绿盘",
+    "history": [
+      [
+        "小屋钥匙放在绿盘，水杯在架上。",
+        "钥匙在绿盘，水杯在架上。"
+      ]
+    ]
+  },
+  {
+    "id": "history-07",
+    "group": "history",
+    "question": "我刚刚提的比赛代号叫什么？",
+    "expect": "白砾",
+    "history": [
+      [
+        "请记下秋赛代号。",
+        "秋赛代号为白砾。"
+      ]
+    ]
+  },
+  {
+    "id": "history-08",
+    "group": "history",
+    "question": "沿用前半句，把后半句换成“晨跑”。",
+    "expect": "沿江步道 晨跑",
+    "history": [
+      [
+        "给我一条标签。",
+        "沿江步道｜夜行。"
+      ]
+    ]
+  },
+  {
+    "id": "history-09",
+    "group": "history",
+    "question": "按刚才的顺序只列前两步。",
+    "expect": "验样 议价",
+    "history": [
+      [
+        "帮我拟议程。",
+        "先验样，再议价，最后签收。"
+      ]
+    ]
+  },
+  {
+    "id": "history-10",
+    "group": "history",
+    "question": "改上一句：换周三，地点别变。",
+    "expect": "周三 柳堤",
+    "history": [
+      [
+        "为野餐写一句日程。",
+        "周二午后去柳堤野餐。"
+      ]
+    ]
+  },
+  {
+    "id": "history-11",
+    "group": "history",
+    "question": "改成原数量的一半，写出新数量。",
+    "expect": "15个",
+    "history": [
+      [
+        "初步预留三十个纸袋。",
+        "初稿写预留30个纸袋。"
+      ]
+    ]
+  },
+  {
+    "id": "history-12",
+    "group": "history",
+    "question": "谁管修图？只答名字。",
+    "expect": "叶帆",
+    "history": [
+      [
+        "取材设两个联系人。",
+        "取材由柯林联系，修图由叶帆联系。"
+      ]
+    ]
+  },
+  {
+    "id": "document-01",
+    "group": "document",
+    "question": "总结这篇，交代现在的彩排时间和入口。",
+    "expect": "周日早上 柳门",
+    "body": "# 返场演出\n原定周四彩排。最新通知改到周日早上，观众须从柳门入场。"
+  },
+  {
+    "id": "document-02",
+    "group": "document",
+    "question": "把这份材料写成给收班同事的提醒。",
+    "expect": "冷灯乙柜 热灯甲柜",
+    "body": "# 夜场灯具\n冷灯放到乙柜，热灯仍留在甲柜。"
+  },
+  {
+    "id": "document-03",
+    "group": "document",
+    "question": "文中写的本机版是哪一版？",
+    "expect": "v3.7.4 7421",
+    "body": "# 试印项目\n本机 v3.7.4 · 构建 7421\n## 历史记录\n当时使用 v2.1.0。\n## 未来规划\n计划 v4.0 改装。"
+  },
+  {
+    "id": "document-04",
+    "group": "document",
+    "question": "用一句话概括本文的角色和先后顺序。",
+    "expect": "宛秀装裱 范珂上墙",
+    "body": "# 展墙\n宛秀负责装裱，范珂负责上墙。装裱后才开始上墙。"
+  },
+  {
+    "id": "document-05",
+    "group": "document",
+    "question": "根据这篇通知写一条给夜班乘客的提示。",
+    "expect": "红券 夜班",
+    "body": "# 渡舟\n午班凭蓝券上船，夜班换红券。"
+  },
+  {
+    "id": "document-06",
+    "group": "document",
+    "question": "用两条列出这篇通知的安排。",
+    "expect": "西楼周五 东楼另行通知",
+    "body": "# 推车\n西楼推车可在周五领，东楼推车另行通知。"
+  },
+  {
+    "id": "document-07",
+    "group": "document",
+    "question": "总结这篇，保留操作顺序。",
+    "expect": "擦干 贴纸 灰辊",
+    "body": "# 黑板\n板面擦干才可贴纸，贴后用灰辊压实。"
+  },
+  {
+    "id": "document-08",
+    "group": "document",
+    "question": "按原文写一条给厨师的提醒。",
+    "expect": "三块姜 姜粉暂停",
+    "body": "# 邻里厨房\n每锅给三块姜。如供应商改送姜粉，暂停试煮。"
+  },
+  {
+    "id": "document-09",
+    "group": "document",
+    "question": "根据这篇资料给值班员写一句提醒。",
+    "expect": "两点 归还时间未登记",
+    "body": "# 物资单\n木盘借出时间为下午两点。归还时间还没登记。"
+  },
+  {
+    "id": "document-10",
+    "group": "document",
+    "question": "概括本文，区分两批。",
+    "expect": "第一批紫绳 第二批待清点",
+    "body": "# 试渡\n仅第一批带紫色绳。第二批待清点，不得先领。"
+  },
+  {
+    "id": "document-11",
+    "group": "document",
+    "question": "把这份通知整理成两句，分别给两类学员。",
+    "expect": "室内连廊 室外雨取消",
+    "body": "# 开门\n室内课走连廊，室外课碰上落雨就取消。"
+  },
+  {
+    "id": "document-12",
+    "group": "document",
+    "question": "用一句话概括文中的区别。",
+    "expect": "单页无需打孔 双页左侧麻线",
+    "body": "# 装订约定\n单页无需打孔。双页册须在左侧穿麻线。"
+  },
+  {
+    "id": "evidence-01",
+    "group": "evidence",
+    "question": "本文谁巡线，谁发口令？各给依据。",
+    "expect": "肖山 艾苇",
+    "body": "# 试跑\n巡线员是肖山。起跑口令由艾苇发出。"
+  },
+  {
+    "id": "evidence-02",
+    "group": "evidence",
+    "question": "按原文回答，线轴去哪领，又去哪还？",
+    "expect": "丙棚 丁棚",
+    "body": "# 风筝登记\n领线轴请到丙棚。归还线轴到丁棚。"
+  },
+  {
+    "id": "evidence-03",
+    "group": "evidence",
+    "question": "文中记录了乙门锁型号吗？",
+    "expect": "型号尚未登记，不能推断未安装",
+    "body": "# 门锁\n甲门装上新锁，乙门锁型号尚未登记。"
+  },
+  {
+    "id": "evidence-04",
+    "group": "evidence",
+    "question": "据本文，对外发布日期定了吗？",
+    "expect": "另行决定，非周一",
+    "body": "# 通讯\n审读定在周一。对外发布日期另行决定。"
+  },
+  {
+    "id": "evidence-05",
+    "group": "evidence",
+    "question": "本文晨班和午班各多少人？",
+    "expect": "16 11",
+    "body": "# 参观\n晨班为十六人，午班为十一人。"
+  },
+  {
+    "id": "evidence-06",
+    "group": "evidence",
+    "question": "按照本文，哪种箱子需要过磅？",
+    "expect": "空箱",
+    "body": "# 仓棚\n空箱先过磅再上车，实箱只需上车。"
+  },
+  {
+    "id": "evidence-07",
+    "group": "evidence",
+    "question": "文中确定了哪项免费的工作？",
+    "expect": "本次编目",
+    "body": "# 费率\n本次编目不收费。日常值守费另议。"
+  },
+  {
+    "id": "evidence-08",
+    "group": "evidence",
+    "question": "本文黄袋交给谁？附原句。",
+    "expect": "育霖",
+    "body": "# 传递\n红袋交给素禾。黄袋由育霖领取。"
+  },
+  {
+    "id": "evidence-09",
+    "group": "evidence",
+    "question": "根据原文，雨天去哪取件？",
+    "expect": "一楼北厅",
+    "body": "# 取件\n晴天在廊外取件；雨天改在一楼北厅。"
+  },
+  {
+    "id": "evidence-10",
+    "group": "evidence",
+    "question": "文中哪一组要带灯表？",
+    "expect": "摄影人员",
+    "body": "# 招募\n守台人员需携袖章。摄影人员需携灯表。"
+  },
+  {
+    "id": "evidence-11",
+    "group": "evidence",
+    "question": "按本文列出两把伞的状态。",
+    "expect": "黑伞修复 白伞等布料",
+    "body": "# 修伞\n已修复的是黑伞，白伞仍在等布料。"
+  },
+  {
+    "id": "evidence-12",
+    "group": "evidence",
+    "question": "依据本文说，青色量杯通过抽检了吗？",
+    "expect": "无结果，未能判定通过",
+    "body": "# 量杯\n抽检的是青色量杯。抽检结果栏为空。"
+  }
+]

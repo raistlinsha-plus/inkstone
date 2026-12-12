@@ -1,0 +1,200 @@
+[
+  {
+    "phase": "nav-final",
+    "entry": "sidebar",
+    "turn": 1,
+    "status": "stop",
+    "citedLines": [
+      "1-8",
+      "9-34",
+      "35-50",
+      "51-65",
+      "66-95",
+      "96-132",
+      "132-155"
+    ],
+    "reading": {
+      "lines": [
+        1,
+        155
+      ],
+      "full": false,
+      "sentChars": 14372,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-final",
+    "entry": "sidebar",
+    "turn": 2,
+    "status": "stop",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": false,
+      "sentChars": 0,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-final",
+    "entry": "sidebar",
+    "turn": 3,
+    "status": "provider_error",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": false,
+      "sentChars": 25,
+      "totalChars": 25
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-final",
+    "entry": "standalone",
+    "turn": 1,
+    "status": "stop",
+    "citedLines": [
+      "1-8",
+      "9-34",
+      "35-50",
+      "51-65",
+      "66-95",
+      "96-132",
+      "132-155"
+    ],
+    "reading": {
+      "lines": [
+        1,
+        155
+      ],
+      "full": false,
+      "sentChars": 14372,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-final",
+    "entry": "standalone",
+    "turn": 2,
+    "status": "stop",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": false,
+      "sentChars": 0,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-final",
+    "entry": "standalone",
+    "turn": 3,
+    "status": "stop",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": true,
+      "sentChars": 25,
+      "totalChars": 25
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-retry",
+    "entry": "sidebar",
+    "turn": 1,
+    "status": "stop",
+    "citedLines": [
+      "1-8",
+      "9-34",
+      "35-50",
+      "51-65",
+      "66-95",
+      "96-132",
+      "132-155"
+    ],
+    "reading": {
+      "lines": [
+        1,
+        155
+      ],
+      "full": false,
+      "sentChars": 14372,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-retry",
+    "entry": "sidebar",
+    "turn": 2,
+    "status": "stop",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": false,
+      "sentChars": 0,
+      "totalChars": 14956
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  },
+  {
+    "phase": "nav-retry",
+    "entry": "sidebar",
+    "turn": 3,
+    "status": "stop",
+    "citedLines": [
+      "3-3"
+    ],
+    "reading": {
+      "lines": [
+        3,
+        3
+      ],
+      "full": true,
+      "sentChars": 25,
+      "totalChars": 25
+    },
+    "mentionsDocumentVersion": true,
+    "mentionsBuild": true
+  }
+]

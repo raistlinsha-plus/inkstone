@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import {
   useEffect,
   useId,
@@ -15,8 +15,9 @@ import {
   textOf,
   type MarkdownNode,
 } from "../content/blocks";
+import { isHtmlComment } from "../content/htmlComments";
 import { replaceRange } from "../session";
-import { scanTrackedTasks, taskAnnotation } from "../content/tasks";
+import { scanTrackedTasks, taskAnnotation, trackSourceSelection } from "../content/tasks";
 import { taskDetails, taskToggleLabel } from "../content/taskPresentation";
 import "./taskRows.css";
 import { isSafeBreak } from "../rich/markdown";
@@ -46,7 +47,9 @@ function LocalImage({
   alt,
   path,
   readOnly,
+  offset,
 }: {
+  offset: number;
   url: string;
   alt: string;
   path: string;
@@ -82,7 +85,7 @@ function LocalImage({
     };
   }, [url, path, readOnly]);
   return src && !failed ? (
-    <img src={src} alt={alt} onError={() => setFailed(true)} />
+    <img src={src} alt={alt} data-note-image-offset={offset} onError={() => setFailed(true)} />
   ) : (
     <span className="preview-help">
       [{failed ? msg("图片不可读取") : readOnly ? msg("图片未自动加载") : msg("本地图片")}：
@@ -106,6 +109,7 @@ export default function Markdown({
   onLocate,
   onError,
   onOpenDoc,
+  onOpenTask,
   onOpenAnswerSource,
   viewKey = path,
   readOnly = false,
@@ -123,6 +127,7 @@ export default function Markdown({
   onLocate?: (line: number) => void;
   onError?: (error: string) => void;
   onOpenDoc?: (path: string) => void;
+  onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
   viewKey?: string;
   readOnly?: boolean;
@@ -147,8 +152,11 @@ export default function Markdown({
     const definitions = new Map<string, ReadNode>();
     const headings = new Map<number, string>();
     const duplicates = new Map<string, number>();
-    const visit = (raw: MarkdownNode) => {
+    const ordinaryChecks = new Set<number>();
+    const visit = (raw: MarkdownNode, quoted = false) => {
       const node = raw as ReadNode;
+      if (!quoted && typeof node.checked === "boolean" && !taskAnnotation(node) &&
+          textOf(node.children?.[0] ?? node).trim()) ordinaryChecks.add(node.position.start.offset);
       if (node.type === "definition" && node.identifier)
         definitions.set(node.identifier.toLowerCase(), node);
       if (node.type === "heading") {
@@ -157,10 +165,10 @@ export default function Markdown({
         duplicates.set(base, n + 1);
         headings.set(node.position.start.line, n ? `${base}-${n}` : base);
       }
-      node.children?.forEach(visit);
+      node.children?.forEach(child => visit(child, quoted || node.type === "blockquote"));
     };
     visit(ast);
-    return { definitions, headings };
+    return { definitions, headings, ordinaryChecks };
   }, [ast]);
   function text(
     value: string,
@@ -331,7 +339,9 @@ export default function Markdown({
               <input className="document-task-check" type="checkbox" checked={row.done} disabled={!toggle}
                 aria-label={taskToggleLabel(row.title, row.done)} onChange={toggle} />
               {render({ ...first, children: first.children?.filter(n => n !== annotation.node) }, key + ":title", allowCitations)}
-              <span className="document-task-details">{taskDetails(row, row.done).map(detail => <span key={detail}>{detail}</span>)}</span>
+              <span className="document-task-details">{taskDetails(row, row.done).map(detail => <span key={detail}>{detail}</span>)}
+                {!readOnly && onOpenTask && !row.duplicate && <button className="task-inline-action" type="button" onClick={() => onOpenTask(row.id)}>{t("查看任务", "Open task")}</button>}
+              </span>
               {node.children!.slice(1).map((child, i) => render(child, key + ":child" + i, allowCitations))}
             </li>
           );
@@ -349,6 +359,15 @@ export default function Markdown({
             )}{" "}
             {annotation && first ? [render({...first, children:first.children?.filter(n=>n!==annotation.node)},key+":title",allowCitations),
               ...node.children!.slice(1).map((child,i)=>render(child,key+":child"+i,allowCitations))] : children()}
+            {!readOnly && onApply && derived.ordinaryChecks.has(node.position.start.offset) && (
+              <button className="task-inline-action" type="button" onClick={() => {
+                try {
+                  const at = node.position.start.offset;
+                  const change = trackSourceSelection(source, at, at, "");
+                  if (change.insert) onApply(source, source.slice(0, change.from) + change.insert + source.slice(change.to));
+                } catch (error) { onError?.(String(error)); }
+              }}>{t("跟踪为任务", "Track as task")}</button>
+            )}
           </li>
         );
       }
@@ -401,6 +420,7 @@ export default function Markdown({
             path={path}
             url={node.url ?? ""}
             alt={node.alt ?? ""}
+            offset={node.position.start.offset}
             readOnly={readOnly}
           />
         );
@@ -414,6 +434,7 @@ export default function Markdown({
             path={path}
             url={def.url ?? ""}
             alt={node.alt ?? ""}
+            offset={node.position.start.offset}
             readOnly={readOnly}
           />
         ) : (
@@ -467,6 +488,9 @@ export default function Markdown({
       case "definition":
         return null;
       case "html":
+        if (isHtmlComment(node.value)) {
+          return mapPassages ? <span key={key} hidden data-md-comment="" {...offsets} /> : null;
+        }
         return isSafeBreak(node.value) ? (
           <br key={key} />
         ) : (

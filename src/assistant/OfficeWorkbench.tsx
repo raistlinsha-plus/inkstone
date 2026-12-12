@@ -73,6 +73,7 @@ type Props = {
   onRefresh: () => Promise<unknown>;
   onOpen: (doc: LibraryDocument) => void;
   onSource: (source: AnswerSourceLink) => void;
+  onFollowup?: (projectId: string, source?: string) => void;
   onBrief?: (projectId: string, sources?: AssistantSourcePlan) => void;
   onTasks: (message: ChatTaskMessage) => void;
 };
@@ -91,6 +92,7 @@ export default function OfficeWorkbench({
   onSource,
   onTasks,
   onBrief,
+  onFollowup,
 }: Props) {
   const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
@@ -549,6 +551,7 @@ export default function OfficeWorkbench({
                 role="group"
                 aria-label={t("办公任务类型", "Office task type")}
               >
+                {onFollowup && <button type="button" disabled={working || !validProject} onClick={() => { if (busy.current) return; close(); onFollowup(project, ids.length === 1 ? ids[0] : undefined); }}>{t("整理会后事项", "Review meeting minutes")}</button>}
                 <span aria-current="true">
                   {t("准备会议材料", "Prepare meeting materials")}
                 </span>

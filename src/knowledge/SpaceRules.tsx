@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { translate as t, systemMessage } from "../i18n";
-import type { Settings, SearchResponse, Workspace } from "../types";
+import type { Settings, SearchResponse, SearchResult, Workspace } from "../types";
 import { retrievalLabel, rerankLabel } from "./retrievalLabels";
 import "./space-rules.css";
 import {chatTarget,modelsFor} from "../modelCatalog";
@@ -180,8 +180,11 @@ export function SpaceRulesPanel({
   section,
   onSaved,
   onTest,
+  initialQuery,
+  originalAnswer,
   onPreferences,
   onOpen,
+  onInspect,
   disabled = false,
 }: {
   workspace: Workspace;
@@ -191,8 +194,11 @@ export function SpaceRulesPanel({
   disabled?: boolean;
   onSaved: (result: RuleSnapshot) => void;
   onTest: (q: string) => void;
+  initialQuery?: string;
+  originalAnswer?: string;
   onPreferences: () => void;
   onOpen: (path: string, line: number) => void;
+  onInspect?: (hit: SearchResult, query: string) => void;
 }) {
   const [base, setBase] = useState(snapshot);
   const [draft, setDraft] = useState(snapshot.rules);
@@ -202,7 +208,7 @@ export function SpaceRulesPanel({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [query, setQuery] = useState(
-    checkParts(draft.testQuestions[0] ?? "").question,
+    initialQuery ?? checkParts(draft.testQuestions[0] ?? "").question,
   );
   const [remote, setRemote] = useState(false);
   const [report, setReport] = useState<{
@@ -566,6 +572,10 @@ export function SpaceRulesPanel({
       {!answers && (
         <section className="sr-lab">
           <b>{t("用真实索引试查", "Test the current index")}</b>
+          {originalAnswer && query === initialQuery && <details>
+            <summary>{t("查看提出试查时的回答","View the original answer")}</summary>
+            <p className="sr-original-answer">{originalAnswer}</p>
+          </details>}
           {!!lines(tests).length && (
             <div className="sr-actions">
               {lines(tests)
@@ -742,6 +752,12 @@ export function SpaceRulesPanel({
                               <BookOpen size={13} />
                               {t("打开原文", "Open source")}
                             </button>
+                            {onInspect && !hit.external && (
+                              <button type="button" disabled={changed || busy}
+                                onClick={() => onInspect(hit, report.query)}>
+                                {t("检查命中切片", "Inspect matched chunk")}
+                              </button>
+                            )}
                           </details>
                         ))}
                       </div>

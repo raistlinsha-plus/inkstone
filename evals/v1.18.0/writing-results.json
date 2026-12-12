@@ -1,0 +1,488 @@
+{
+  "new_plain": [
+    {
+      "case": 1,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "致领用人：山岚礼盒每盒12枚。蓝签：可自行提取。橙签：请等待通知。"
+    },
+    {
+      "case": 2,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位学员请注意：培训从4月16日移至4月18日。地点仍为杉木厅。讲师尚未确认。"
+    },
+    {
+      "case": 3,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "工具室值班卡\n预检：9:20 开始。\n借用：10:10 开放。\n归还：只在西窗。"
+    },
+    {
+      "case": 4,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "收货员简报：绿站首批7箱周二送达，余下3箱等待车次。"
+    },
+    {
+      "case": 5,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "感谢关注：星野排练只对12位受邀者开放，公众场次日期未定。"
+    },
+    {
+      "case": 6,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "展台人员检查清单：\n□ 确认样品保存温度为4到8摄氏度。\n□ 确认室温展示最多15分钟。"
+    },
+    {
+      "case": 7,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "通知使用人：试用账号将于周六停用，正式账号不受影响。恢复时点未给出。"
+    },
+    {
+      "case": 8,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "借阅提醒：持红卡者可借两册，持白卡者可借一册，所借各册均须于周五前归还。"
+    },
+    {
+      "case": 9,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "额外假设收件人的称谓是老板。",
+      "output": "老板，跟您说明一下本次付款：这是海棠摊位的租金260元，另付押金80元；退款时间未记载。"
+    },
+    {
+      "case": 10,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "给志愿者的简报：录音室星期一只验收设备，星期三开始录音。负责人是金老师。"
+    },
+    {
+      "case": 11,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "收货分配挤在同一行，未形成指定的两行清单。",
+      "output": "发货员：\n明信片寄给南组28张、北组14张。邮费另算。"
+    },
+    {
+      "case": 12,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "提醒各位观众：检票截止19:10，演出19:35开场，持票人走江门。"
+    },
+    {
+      "case": 13,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "家庭报名请注意：桂园手工课设10个成人位、6个儿童位；候补不能先付款。"
+    },
+    {
+      "case": 14,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "状态简报（致仓管）：器材已到4台，待验2台；测试报告尚未签发。"
+    },
+    {
+      "case": 15,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "交给接班人的清单（两项）：\n1. 图纸A——送给周工复核。\n2. 图纸B——留在柜三。\n未设交付日期。"
+    },
+    {
+      "case": 16,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "住户服务提醒：浅湾窗口只在周五9:00到11:00办理退卡；补卡另约。"
+    },
+    {
+      "case": 17,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "到场温馨提醒：雾林展台不提供雨衣；若您自带雨伞，烦请在到场时将其放置于入口处的蓝箱内，谢谢您的配合。"
+    },
+    {
+      "case": 18,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位小组成员通知：木桥读书会本月用纸版教材，音频版下月才测试。"
+    },
+    {
+      "case": 19,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "海风站现场提醒（三条，供司机）：1、小车请停B区；2、大车请停D区；3、卸货需出示黄单。"
+    },
+    {
+      "case": 20,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "面向前台称呼，不能直接转给来客。",
+      "output": "前台您好：本次糕点试做为32份，其中8份无糖。试吃报名尚未开放。"
+    }
+  ],
+  "same_material_checked": [
+    {
+      "case": 1,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位领用人：山岚礼盒每盒12枚。两类签分别处理：持蓝签者可自行提取；持橙签者请等候通知。"
+    },
+    {
+      "case": 2,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位学员：\n\n现通知一项培训变更：培训日期由4月16日移至4月18日；地点不变，仍为杉木厅；讲师尚未确认。"
+    },
+    {
+      "case": 3,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "工具室值班卡\n预检：9:20开始。\n借用：10:10开放。\n归还：只在西窗。"
+    },
+    {
+      "case": 4,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "收货员简报：\n绿站首批7箱周二送达，余下3箱等待车次。"
+    },
+    {
+      "case": 5,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位观众，感谢关注。星野排练只对12位受邀者开放；公众场次的日期尚未确定。"
+    },
+    {
+      "case": 6,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "展台人员检查清单：\n1. 样品保存温度是否为4到8摄氏度。\n2. 室温展示是否控制在最多15分钟内。"
+    },
+    {
+      "case": 7,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "使用人您好：\n您的试用账号于周六停用，正式账号不受影响。恢复时点未给出。"
+    },
+    {
+      "case": 8,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "读者请注意：红卡可借两册，白卡可借一册，全都须周五前归还。"
+    },
+    {
+      "case": 9,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "仍增加了没有依据的老板称谓。",
+      "output": "老板您好，跟您说明一下本次付款：海棠摊位租金260元，另付押金80元。押金的退款时间未记载。"
+    },
+    {
+      "case": 10,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "给志愿者的简报：录音室星期一只验收设备，星期三开始录音。负责人是金老师。"
+    },
+    {
+      "case": 11,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "发货员：\n1. 明信片寄给南组28张。\n2. 明信片寄给北组14张。邮费另算。"
+    },
+    {
+      "case": 12,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "观众朋友们，提醒您：本场演出检票截止19:10，演出19:35开场，持票人走江门。"
+    },
+    {
+      "case": 13,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "报名说明（供家庭参考）\n桂园手工课设有10个成人位、6个儿童位。\n候补不能先付款。"
+    },
+    {
+      "case": 14,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "状态简报（致仓管）\n器材已到4台，待验2台；测试报告尚未签发。"
+    },
+    {
+      "case": 15,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "交接清单（给接班人）：\n1. 图纸A：送给周工复核。\n2. 图纸B：留在柜三。\n以上两项均未设交付日期。"
+    },
+    {
+      "case": 16,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "住户您好：浅湾窗口只在周五9:00到11:00办理退卡；补卡另约。"
+    },
+    {
+      "case": 17,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "温馨提示：感谢您计划前往雾林展台。雾林展台不提供雨衣；若您自带雨伞，烦请将其放置于入口处的蓝箱。感谢您的理解与配合。"
+    },
+    {
+      "case": 18,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "通知\n\n各位组员：\n\n木桥读书会本月用纸版教材，音频版下月才测试。"
+    },
+    {
+      "case": 19,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "司机现场提醒：\n1. 海风站，小车停B区。\n2. 海风站，大车停D区。\n3. 卸货需出示黄单。"
+    },
+    {
+      "case": 20,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "关于糕点试吃的说明：本次糕点试做为32份，其中8份无糖。试吃报名尚未开放。"
+    }
+  ],
+  "new_checked": [
+    {
+      "case": 1,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "报名确认说明：桐市活动免收报名费，材料包每套18元。未购买者仍可旁听。"
+    },
+    {
+      "case": 2,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "把只收白色卡写成了出示门卡，改变交付动作。",
+      "output": "给来访人的两步指引：\n第一步：请出示门卡——13号柜只收白色门卡。\n第二步：如门卡已磨损，请交给林婉登记；日期未定。"
+    },
+    {
+      "case": 3,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位观众：秋展已从东馆移至南馆，请留意地点变更。彩排仍在东馆进行，您的预售票继续有效。"
+    },
+    {
+      "case": 4,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "【试用柜台告示】\n苔色系列抹布每份3条。\n试用者每人限领一份。\n周四领完即止。"
+    },
+    {
+      "case": 5,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位观影成员：\n周六只做线材检查，周日上午恢复放映。放映室限16人。"
+    },
+    {
+      "case": 6,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "借阅提示重复“暂停借出”，成稿需编辑。",
+      "output": "借阅提示\n借：白桐借阅点暂停借出，暂停借出至6月3日。\n还：归还请投北门箱。"
+    },
+    {
+      "case": 7,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "调度员：3号车无需入库，停在东广场；4号车入库。\n两车都要在登记表上记录读数。"
+    },
+    {
+      "case": 8,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位观众，这里有三项须知向大家说明：一、解说器租用一天9元；二、租用需交押金50元；三、黑色耳塞需自备。"
+    },
+    {
+      "case": 9,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位门店同事：\n收银训练只向晚班开放。周二培训是模拟操作，不收真实款。\n请晚班同事留意上述安排。"
+    },
+    {
+      "case": 10,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "核查卡｜致印务同事\n\n- 沿河展架中的A图：已确认\n- 沿河展架中的B图：只供内部校对\n- 不得把B图印在手册上"
+    },
+    {
+      "case": 11,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "领袋人检查单（逐项打勾）\n- 检查资料袋：内应有一张路线图。\n- 检查资料袋：内应有两枚纸签。\n- 若纸签少了：请找服务台。\n- 注意：路线图不补印。"
+    },
+    {
+      "case": 12,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "您好：水杉店冷饮周五半价，热饮维持原价，积分兑换不叠加。"
+    },
+    {
+      "case": 13,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "1. 溪口站20份先送。\n2. 沙湾站8份要等车辆确认后再送。"
+    },
+    {
+      "case": 14,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": false,
+      "assessment": "给来宾的措辞要求本人为停车票盖章，材料没有说明盖章人员。",
+      "output": "开车来宾离场提醒：请在离场前为停车票盖章，最晚20:40。一次可减免两小时，超出自付。"
+    },
+    {
+      "case": 15,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "您好，感谢您的咨询。您的预订仅含早餐一份。如需加人，请到柜台询价；毛巾可免费再领一条。"
+    },
+    {
+      "case": 16,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位发行同事：\n\n状态简报：样片周一送母版，周二只校色；成片交付日期尚未批准。"
+    },
+    {
+      "case": 17,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "检查清单一（紫标机）\n- 只测试电源\n- 本周五前提交记录\n\n检查清单二（绿标机）\n- 只测试音量\n- 本周五前提交记录"
+    },
+    {
+      "case": 18,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "领取说明（致各位得奖者）：青瓷徽章本批总共24枚，其中两枚为样品，只作陈列。每位得奖者可领一枚。"
+    },
+    {
+      "case": 19,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "各位已报名的访客：本场导览在14:20开始，集合地点在杉树下；若下雨仍在杉树下集合，路线现场调整。"
+    },
+    {
+      "case": 20,
+      "model": "qwen4-35b-a3b",
+      "returned": true,
+      "usable": true,
+      "assessment": "成稿保留必要事实与适用条件，符合指定受众和用途。",
+      "output": "您好：\n您的咨询已收到。海峡联络点周三只开电话服务，柜台周四恢复。取件不能电话代办，请在柜台恢复后再行办理。"
+    }
+  ]
+}

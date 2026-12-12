@@ -144,7 +144,7 @@ export interface ExternalSource {
 }
 export interface RetrievalTrace {
   historyContext?: {used:number; available:number; characters:number; excerpted:boolean};
-  reading?: {hash:string; selection?: import("../knowledge/SpaceRules").Excerpt|null; sentChars:number; totalChars:number; start:number; next?:number|null; full:boolean}|null;
+  reading?: {lines?: [number, number]; nextHeading?: string; hash:string; selection?: import("../knowledge/SpaceRules").Excerpt|null; sentChars:number; totalChars:number; start:number; next?:number|null; full:boolean}|null;
   route: string;
   steps: string[];
   unread: string[];

@@ -162,3 +162,30 @@
 .assistant-recovery summary { cursor: pointer; color: var(--ui-muted); }
 .assistant-recovery small { display: block; overflow-wrap: anywhere; margin-block: 0.25rem; }
 .assistant-recovery button { padding: 0.25rem 0.55rem; }
+
+.assistant-recover-draft {
+  display: grid;
+  gap: .35rem;
+  margin-block: .5rem;
+}
+.assistant-recover-draft select { min-width: 0; max-width: 100%; }
+
+.assistant-retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .75rem;
+  margin-block: .5rem;
+}
+.assistant-retry-actions label {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  font-size: .875rem;
+}
+.assistant-retry-actions select { max-width: 100%; }
+
+.assistant-rule-comparison { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; }
+.assistant-rule-comparison p, .sr-original-answer { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }

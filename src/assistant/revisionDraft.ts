@@ -4,6 +4,7 @@ import type { Conversation, Turn } from "./types";
 import { paragraphs } from "./answerRevision";
 
 export interface RevisionTarget {
+  grounded?: boolean;
   general: boolean;
   conversationId: string;
   turnId: string;
@@ -12,6 +13,7 @@ export interface RevisionTarget {
 }
 type Version = { number: number; text: string; label: string };
 export type RevisionDraft = {
+  evidence?: number[];
   text: string;
   versions: Version[];
   audience: string;

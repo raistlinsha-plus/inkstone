@@ -1,6 +1,7 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
+import { isHtmlComment } from "./htmlComments";
 export interface Position {
   start: { offset: number; line: number };
   end: { offset: number; line: number };
@@ -19,8 +20,10 @@ export interface MarkdownNode {
 const parser = unified().use(remarkParse).use(remarkGfm);
 export const parseMarkdown = (source: string) =>
   parser.parse(source) as unknown as MarkdownNode;
-export const textOf = (node: MarkdownNode): string =>
-  node.value ?? node.children?.map(textOf).join("") ?? "";
+export function textOf(node: MarkdownNode): string {
+  if (node.type === "html" && isHtmlComment(node.value)) return "";
+  return node.value ?? node.children?.map(textOf).join("") ?? "";
+}
 export interface ContentBlock {
   id: string;
   lang: string;

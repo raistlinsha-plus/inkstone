@@ -71,3 +71,16 @@
   text-decoration: line-through;
   color: var(--ui-muted);
 }
+
+.task-inline-action {
+  margin-inline-start: .4rem;
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  font: 500 12px/1.5 var(--font-sans);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.task-inline-action:hover, .task-inline-action:focus-visible { background: var(--ui-selected); }

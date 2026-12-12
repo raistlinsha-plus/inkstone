@@ -13,6 +13,7 @@ mod brief;
 mod calendar;
 mod calendar_commands;
 mod task_note;
+mod meeting_followup;
 mod candidate_reading;
 mod companion;
 mod companion_commands;
@@ -248,6 +249,7 @@ fn sources_current(state: &AppState, ws: &Workspace, sources: &[SearchResult]) -
         Err(_) => false,
     };
     authorized && retrieval::source_versions_current(ws, sources)
+        && candidate_reading::named_sources::still_indexed(ws, sources)
 }
 #[cfg(test)]
 mod config_credential_tests {
@@ -2025,13 +2027,6 @@ async fn ask_pipeline(
 
     let cancel = chat_runs::cancel(state);
     let generation = chat_runs::generation(state);
-    let weekday_continuation = followup_gate.is_some_and(|gate| gate.recheck_weekday)
-        || web_question.is_some_and(|q| assistant::grounding::day_pointer(q).is_some());
-    let prompt_question = if weekday_continuation {
-        retrieval_question
-    } else {
-        prompt_question
-    };
     use assistant::memory::ReadingMode;
     use assistant_runtime::reading;
     let settings = chat_runs::settings(state)?;
@@ -2085,14 +2080,17 @@ async fn ask_pipeline(
     } else {
         assistant_sources::WebAccess::LocalOnly
     };
-    if reading::plain(
-        original,
-        previous_user,
-        options.branch.as_deref(),
-        options,
-        policy,
-    ) && (!strict || policy == ReadingMode::General)
-    {
+    let without_document = reading::explicitly_chat(original);
+    if without_document && reading::conflicting_chat_scope(options, policy) {
+        return Ok(reading::clarify_chat_scope());
+    }
+    let plain = reading::plain(original, previous_user, options.branch.as_deref(), options, policy);
+    let chat = if let Some(path) = scope.as_deref() {
+        plain || reading::ambient_conversation(state, path, original, previous_user, options, policy)?
+    } else {
+        plain && (!strict || policy == ReadingMode::General || without_document)
+    };
+    if chat {
         return reading::plain_answer(
             app,
             state,
@@ -2108,6 +2106,28 @@ async fn ask_pipeline(
     if policy == ReadingMode::General {
         return Err("不带资料时请先移除历史引用或选区".into());
     }
+    // Resolve evidence-dependent pronouns only after a turn actually chose
+    // local evidence. Doing this before routing treats chat drafts like files.
+    let prepared = match options.branch.as_deref() {
+        Some(started) if started.followup_sources.is_some() && followup_gate.is_none()
+            && original == retrieval_question && options.selection.is_none()
+            && !reading::self_contained(original, previous_user)
+            && !(scope.is_some() && reading::facts::refers_to_document(original)) =>
+            Some(assistant::grounding::prepare(&state.data_dir, &workspace(state)?, started)?),
+        _ => None,
+    };
+    if let Some(reason) = prepared.as_ref().and_then(|p| p.clarification.as_deref()) {
+        return Ok(reading::blocked(reason, scope.clone()));
+    }
+    let retrieval_question = prepared.as_ref().map_or(retrieval_question, |p| &p.retrieval_question);
+    let followup_gate = followup_gate.or_else(|| prepared.as_ref().and_then(|p| p.gate.as_ref()));
+    let weekday_continuation = followup_gate.is_some_and(|gate| gate.recheck_weekday)
+        || web_question.is_some_and(|q| assistant::grounding::day_pointer(q).is_some());
+    let prompt_question = if weekday_continuation {
+        retrieval_question
+    } else {
+        prompt_question
+    };
     let approval =
         crate::candidate_reading::ModelApproval::new(&config, &owner, options.model.as_deref());
     rules.configure(&mut config, options.model.as_deref())?;
@@ -3068,6 +3088,7 @@ fn cancel_app_quit() {
 }
 
 pub fn run() {
+    media::ocr::handle_helper_invocation();
     tauri::Builder::default()
         .manage(QuitGuardReady::default())
         .on_page_load(|webview, payload| {
@@ -3101,6 +3122,7 @@ pub fn run() {
                 .timeout(std::time::Duration::from_secs(120))
                 .build()?;
             maintenance::set_managed_error(&data_dir, library::lifecycle::recover(&data_dir).and_then(|_|library::recover(&data_dir)).err());
+            media::ocr::resume(data_dir.clone());
             app.manage(image_generation::ActiveGeneration::default());
             app.manage(AppState {
                 credentials: credentials::CredentialReader::default(),
@@ -3150,6 +3172,7 @@ pub fn run() {
             library_commands::library_create_document,
             media::media_import,
             media::media_preview,
+            media::ocr::media_image_ocr,
             media::media_export_original,
             media::media_describe,
             image_generation::image_generation_settings,
@@ -3157,6 +3180,7 @@ pub fn run() {
             image_generation::image_generation_cancel,
             image_generation::image_generation_save,
             image_generation::image_generation_history,
+            image_generation::image_generation_conversation,
             organization::library_layout,
             organization::library_archived_preview,
             library_commands::library_answer_source,
@@ -3237,12 +3261,21 @@ pub fn run() {
             answer_revision::assistant_cancel_revision,
             note_image::note_image_preview,
             note_image::note_image_append,
+            note_image::occurrence::note_image_gallery,
+            note_image::occurrence::note_image_reference,
+            note_image::occurrence::note_image_replace,
+            note_image::occurrence::note_image_undo,
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
             assistant::tasks::task_prepare_chat_note,
             assistant::office::office_edit_material,
             assistant::office::office_image_attempt,
             assistant::office::office_job,
+            meeting_followup::meeting_save_note,
+            meeting_followup::meeting_review,
+            meeting_followup::meeting_extract,
+            meeting_followup::meeting_apply,
+            meeting_followup::meeting_undo,
             assistant::office::office_jobs,
             assistant::office::office_plan,
             brief::brief_document,
@@ -3275,6 +3308,7 @@ pub fn run() {
             web_retrieval::save_web_search_settings,
             web_retrieval::test_web_search_connection,
             wiki::wiki_status,
+            wiki::selection::wiki_document_reviews,
             wiki::wiki_set_policy,
             wiki::wiki_removal_impact,
             wiki::wiki_compile,

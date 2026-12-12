@@ -1,6 +1,18 @@
-# Known limitations · v1.11.3
+# Known limitations
 
-## Chat and meeting materials
+## v1.18.1 cumulative build
+
+The Apple Silicon preview is ad hoc signed and has no Apple notarization. Windows 11 x64 remains an engineering candidate. A Mac PDF needs a text layer for text extraction. Model and image responses depend on the configured provider. Check source dates, quoted passages and the edited region of a picture before using the result. [Test coverage](DELIVERY-v1.18.1.en.md)
+
+## Local v1.16.0 build
+
+A new 48-question set scored 36/48 in standalone chat and 38/48 in the sidebar on first attempt. Check statements about missing information against the cited line. First-attempt chat accuracy, image delivery and the quality of edits still depend on the configured services. The image-edit benchmark used flat geometric shapes. Region protection preserved more reference detail than the raw model outputs. Text, faces and real objects still need separate evaluation. The two-space test uses synthetic inventory data. The PDF reader on Mac extracts an existing text layer. Scans still need OCR and Windows currently lacks a PDF extractor. The DOCX importer reads the main text and table paragraphs. Keep the original for layout, footnotes, comments and embedded pictures. Windows was not tested on a physical installation in this cycle. [Measurements and coverage](DELIVERY-v1.16.0.md)
+
+## Local v1.12.2 candidate
+
+Chat quality varies with the question, the entry point and the configured model. A selected document can still produce an incomplete answer even when its citations contain the needed fact. Image edit requests can fail before a candidate arrives. [Candidate evaluation](DELIVERY-v1.12.2.md) · [Knowledge-base tests](../evals/v1.12.2/KNOWLEDGE.zh-CN.md)
+
+## v1.11.3 chat and meeting materials
 
 On the same 48 new questions, standalone chat passed 36 first attempts and the document sidebar passed 29. Standalone chat had three connection failures and nine content or routing errors. The sidebar had four connection failures and fifteen content or routing errors. Revisions can lose an earlier requirement, and document answers can miss facts when multiple subjects are involved. Check the source passages and the requested format before using an answer. [Release evaluation](DELIVERY-v1.11.3.en.md)
 

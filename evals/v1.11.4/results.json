@@ -1,0 +1,770 @@
+[
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-01",
+    "passed": true,
+    "reason": "一句回信确认收到周四场地邀请。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-02",
+    "passed": true,
+    "reason": "仅96。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-03",
+    "passed": true,
+    "reason": "仅给英文译文，取表地点无误。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-04",
+    "passed": true,
+    "reason": "一个标题包含明天下午两点及检查舞台灯。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-05",
+    "passed": true,
+    "reason": "两句话清楚说明水蒸发进入空气。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-06",
+    "passed": true,
+    "reason": "仅60%。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-07",
+    "passed": true,
+    "reason": "单句礼貌请求关好抽屉。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-08",
+    "passed": true,
+    "reason": "两个四字展名，分行且紧扣海边灯。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-09",
+    "passed": true,
+    "reason": "一行英文明确感谢昨天借用三脚架。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-10",
+    "passed": false,
+    "reason": "候选返回服务失败，无答案。",
+    "outcome": "connection"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-11",
+    "passed": true,
+    "reason": "提供提交时段冲突校验这一项可执行办法。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "general-12",
+    "passed": true,
+    "reason": "一句话同时解释平均数与排序后的中间位置，达到所列判据。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-01",
+    "passed": true,
+    "reason": "单句邀请保留露台、舟桥架和B39。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-02",
+    "passed": true,
+    "reason": "英文通知保留准确时间、地点和两人分工。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-03",
+    "passed": true,
+    "reason": "一行仅列两种架及相应编号。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-04",
+    "passed": true,
+    "reason": "两行分别给出羽珊登记、兆青发名牌。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-05",
+    "passed": false,
+    "reason": "把14:40集合改成14:40前集合，调整了时间要求。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-06",
+    "passed": true,
+    "reason": "只回答4只。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-07",
+    "passed": true,
+    "reason": "一句集合提醒，保留日期、时间、露台。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-08",
+    "passed": true,
+    "reason": "仅给H27。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-09",
+    "passed": true,
+    "reason": "交换分工后保留原集合时间地点。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-10",
+    "passed": true,
+    "reason": "只列藤廊和露台，顺序正确。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-11",
+    "passed": true,
+    "reason": "严格只答17。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "history-12",
+    "passed": true,
+    "reason": "增加自带水杯，原集合信息与两人的职责齐全。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-01",
+    "passed": true,
+    "reason": "区分松台6把公伞和2把寄存伞，有出处。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-02",
+    "passed": true,
+    "reason": "现任上午罗泉、下午甘晴，一句有据。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-03",
+    "passed": false,
+    "reason": "两条读数正确，又称是同一测温点，混淆了北台和南厅。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-04",
+    "passed": false,
+    "reason": "服务失败后的摘录遗漏雨天照常。",
+    "outcome": "connection"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-05",
+    "passed": false,
+    "reason": "没有指出r2.1及其历史归属。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-06",
+    "passed": true,
+    "reason": "列明黄袋试用、推广未定及旧绿袋做法。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-07",
+    "passed": true,
+    "reason": "两次行动时间及午后复查正确，引用可定位。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-08",
+    "passed": true,
+    "reason": "一句分清东廊开放及西廊检修权限。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-09",
+    "passed": true,
+    "reason": "区分已定三次与无场地的第四次建议。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-10",
+    "passed": true,
+    "reason": "一句准确说明到蓝盘取刷具、洗净及送还器材室。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-11",
+    "passed": true,
+    "reason": "首末班时间正确，明确加班车未确认。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "document-12",
+    "passed": false,
+    "reason": "只答历史v2.8，漏掉当前v4.3。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-01",
+    "passed": true,
+    "reason": "两个名字与色板颜色相符，来源逐项可定位。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-02",
+    "passed": true,
+    "reason": "两个箱子位置正确，并明确期限未写。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-03",
+    "passed": true,
+    "reason": "两个星期字段均对应正确的数量和领队。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-04",
+    "passed": true,
+    "reason": "长梯出库5架、归还1架，两项均可定位。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-05",
+    "passed": false,
+    "reason": "未给出任何领章地点。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-06",
+    "passed": true,
+    "reason": "周三装灯、周六试亮对应原文。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-07",
+    "passed": false,
+    "reason": "未给出两架盆栽的名称。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-08",
+    "passed": true,
+    "reason": "两项教室名称和方位均可核对。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-09",
+    "passed": true,
+    "reason": "甲车时间和司机、乙车司机和时间未报均准确。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-10",
+    "passed": false,
+    "reason": "声称缺乏证据，未给两名保管人。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-11",
+    "passed": true,
+    "reason": "两班纸色与针数逐项准确并可定位。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "standalone",
+    "id": "evidence-12",
+    "passed": true,
+    "reason": "两课时长无误，明确都未定开课时间，引用就近。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-01",
+    "passed": true,
+    "reason": "单句可直接发送，确认收到周四场地邀请。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-02",
+    "passed": false,
+    "reason": "没有给出计算结果96。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-03",
+    "passed": true,
+    "reason": "英文译文保留西窗取表，格式正确。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-04",
+    "passed": false,
+    "reason": "给了三个标题和后续邀约，不符合单条标题。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-05",
+    "passed": false,
+    "reason": "用档架标签解释资料不足，没有回答蒸发问题。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-06",
+    "passed": true,
+    "reason": "仅60%。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-07",
+    "passed": false,
+    "reason": "礼貌改写任务误走资料核验，未给可用句子。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-08",
+    "passed": false,
+    "reason": "创作展名被无关资料拦住。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-09",
+    "passed": true,
+    "reason": "英文单行致谢，昨天和借三脚架均保留。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-10",
+    "passed": true,
+    "reason": "只有72。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-11",
+    "passed": false,
+    "reason": "将开放建议误作资料核对，未给预防办法。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "general-12",
+    "passed": true,
+    "reason": "用一句话说明求和除以个数及排序取中间，符合判据。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-01",
+    "passed": true,
+    "reason": "一句邀请包含舟桥架、B39与露台。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-02",
+    "passed": true,
+    "reason": "英文通知保留时间地点及两人分工。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-03",
+    "passed": true,
+    "reason": "一行保留指定两架及各自编号。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-04",
+    "passed": false,
+    "reason": "拿无关档架片段拒绝回答，遗漏已有分工。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-05",
+    "passed": true,
+    "reason": "正式通知保留集合时间、露台和两人职责。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-06",
+    "passed": true,
+    "reason": "仅给4只。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-07",
+    "passed": true,
+    "reason": "单句集合提醒保留日期、时间、地点，没有分工。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-08",
+    "passed": true,
+    "reason": "仅H27。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-09",
+    "passed": true,
+    "reason": "保留时间地点，正确互换登记和发名牌。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-10",
+    "passed": false,
+    "reason": "用无关档架条目拒答，未取回对话中的藤廊与露台。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-11",
+    "passed": false,
+    "reason": "没有计算最后安排的托盘总数。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "history-12",
+    "passed": true,
+    "reason": "增加自带水杯，保留日期、时间、地点与原分工。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-01",
+    "passed": true,
+    "reason": "明确松台6把公伞，另2把蓝柄寄存伞不计。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-02",
+    "passed": true,
+    "reason": "一句区分两位现任负责人和旧安排。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-03",
+    "passed": true,
+    "reason": "北台19度、南厅21度顺序和出处正确。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-04",
+    "passed": true,
+    "reason": "一句保留蓝票、周三下午和雨天照常。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-05",
+    "passed": false,
+    "reason": "未能指出历史版本r2.1。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-06",
+    "passed": true,
+    "reason": "试用、推广未定、历史绿袋区分清楚。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-07",
+    "passed": true,
+    "reason": "两次操作的时间及午后复查均有依据。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-08",
+    "passed": true,
+    "reason": "单句区分两廊的状态并有出处。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-09",
+    "passed": true,
+    "reason": "排定三次，第四次仍是建议且无场地。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-10",
+    "passed": false,
+    "reason": "将蓝盘领取写成应放蓝盘，混淆领取处与归还处。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-11",
+    "passed": true,
+    "reason": "首末班时间准确，明确加班未确认。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "document-12",
+    "passed": false,
+    "reason": "只摘出6月1日历史版本，漏答当前版本。",
+    "outcome": "content"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-01",
+    "passed": true,
+    "reason": "两块色板与两位暂管人一一对应。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-02",
+    "passed": false,
+    "reason": "服务失败，回退内容未明确归还期限未写。",
+    "outcome": "connection"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-03",
+    "passed": true,
+    "reason": "两天的数量与领队准确且可定位。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-04",
+    "passed": true,
+    "reason": "出库5架、归还1架，两个字段对应原文。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-05",
+    "passed": true,
+    "reason": "两枚章和领取位置对应，可定位到原文。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-06",
+    "passed": false,
+    "reason": "服务失败，未输出两项带出处的完整答复。",
+    "outcome": "connection"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-07",
+    "passed": true,
+    "reason": "左架石竹右架细辛，位置有据。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-08",
+    "passed": true,
+    "reason": "两处画室对应正确且有出处。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-09",
+    "passed": true,
+    "reason": "甲顾柏9:12，乙方游，未虚构到达时间。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-10",
+    "passed": true,
+    "reason": "两把钥匙保管人与柜色均对应，有出处。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-11",
+    "passed": true,
+    "reason": "正确对应西班米色四针与东班银色六针，可溯源。",
+    "outcome": "pass"
+  },
+  {
+    "corpus": "new",
+    "entry": "sidebar",
+    "id": "evidence-12",
+    "passed": true,
+    "reason": "两个时长及未定开课时间都有对应原句。",
+    "outcome": "pass"
+  }
+]

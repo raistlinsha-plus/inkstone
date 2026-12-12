@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::Path};
 use tauri::State;
 
+pub mod occurrence;
+
 #[derive(Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
@@ -94,6 +96,36 @@ pub fn note_image_preview(
     Ok(read_inputs(&state.data_dir, &photo, &note)?.3)
 }
 
+fn attachment_path(parent: &Path, preview: &Preview) -> Result<(std::path::PathBuf, bool), String> {
+    let dir = parent.join("assets");
+    if !dir.exists() {
+        fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    }
+    if dir.canonicalize().map_err(|e| e.to_string())? != dir {
+        return Err("笔记附件目录已变化".into());
+    }
+    let target = dir.join(&preview.attachment);
+    let existed = target.try_exists().map_err(|e| e.to_string())?;
+    if existed
+        && (!fs::symlink_metadata(&target).is_ok_and(|m| m.is_file())
+            || files::hash(fs::read(&target).map_err(|e| e.to_string())?) != preview.image_hash)
+    {
+        return Err("目标附件已变化，请核对笔记".into());
+    }
+    Ok((target, existed))
+}
+
+fn write_attachment(target: &Path, bytes: &[u8]) -> Result<(), String> {
+    let dir = target.parent().ok_or("目标附件目录无效")?;
+
+    let mut temp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+    temp.write_all(bytes)
+        .and_then(|_| temp.as_file().sync_all())
+        .map_err(|e| e.to_string())?;
+    temp.persist_noclobber(target).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn append(data: &Path, photo: &str, note_id: &str, approved: &Preview) -> Result<Receipt, String> {
     let _permit = maintenance::mutation(data)?;
     let (note, contents, bytes, preview) = read_inputs(data, photo, note_id)?;
@@ -104,21 +136,7 @@ fn append(data: &Path, photo: &str, note_id: &str, approved: &Preview) -> Result
         }
         let source = files::resolve(&ws.root, &note.path, false)?;
         let parent = source.parent().ok_or("笔记路径无效")?;
-        let dir = parent.join("assets");
-        if !dir.exists() {
-            fs::create_dir(&dir).map_err(|e| e.to_string())?;
-        }
-        if dir.canonicalize().map_err(|e| e.to_string())? != dir {
-            return Err("笔记附件目录已变化".into());
-        }
-        let target = dir.join(&preview.attachment);
-        let existed = target.try_exists().map_err(|e| e.to_string())?;
-        if existed
-            && (!fs::symlink_metadata(&target).is_ok_and(|m| m.is_file())
-                || files::hash(fs::read(&target).map_err(|e| e.to_string())?) != preview.image_hash)
-        {
-            return Err("目标附件已变化，请核对笔记".into());
-        }
+        let (target, existed) = attachment_path(parent, &preview)?;
         let fresh = documents::read(&ws, data, &note.path)?;
         if fresh.draft.is_some() || fresh.missing {
             return Err("请先保存目标笔记的编辑".into());
@@ -135,11 +153,7 @@ fn append(data: &Path, photo: &str, note_id: &str, approved: &Preview) -> Result
             return Err("笔记已变化，请重新预览".into());
         }
         if !existed {
-            let mut temp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
-            temp.write_all(&bytes)
-                .and_then(|_| temp.as_file().sync_all())
-                .map_err(|e| e.to_string())?;
-            temp.persist_noclobber(&target).map_err(|e| e.to_string())?;
+            write_attachment(&target, &bytes)?;
         }
         let after = format!("{}\n\n{}\n", fresh.content, preview.markdown);
         match documents::save_if_clean(&ws, data, &note.path, &after, &fresh.hash) {

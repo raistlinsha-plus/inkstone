@@ -55,6 +55,7 @@ interface Props {
   onRange?: (selected: boolean) => void;
   position?: EditorPosition;
   onOpenDoc?: (path: string) => void;
+  onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
 }
 const diagramTemplates: Record<string, string> = {
@@ -82,6 +83,7 @@ export default function Editor({
   onRange,
   position,
   onOpenDoc,
+  onOpenTask,
   onOpenAnswerSource,
 }: Props) {
   const session = useRef<DocumentSession | null>(null);
@@ -464,6 +466,7 @@ export default function Editor({
             onRange={onRange}
             onPosition={onPosition}
             onOpenDoc={onOpenDoc}
+            onOpenTask={onOpenTask}
             onOpenAnswerSource={onOpenAnswerSource}
             onChange={(value, structure) => {
               if (
@@ -568,6 +571,7 @@ export default function Editor({
                   onLocate={locate}
                   onError={onError}
                   onOpenDoc={onOpenDoc}
+                  onOpenTask={onOpenTask}
                   onOpenAnswerSource={onOpenAnswerSource}
                 />
               )}

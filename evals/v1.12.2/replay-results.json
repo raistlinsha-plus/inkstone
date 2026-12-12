@@ -1,0 +1,1036 @@
+{
+  "evaluation": "replay",
+  "entries": {
+    "standalone": {
+      "total": 48,
+      "passed": 40,
+      "connection": 1,
+      "service": 1,
+      "content": 6,
+      "groups": {
+        "general": [
+          8,
+          4
+        ],
+        "history": [
+          11,
+          1
+        ],
+        "document": [
+          9,
+          3
+        ],
+        "evidence": [
+          12,
+          0
+        ]
+      },
+      "gates": {},
+      "firstTextCount": 45,
+      "medianFirstTextMs": 4222,
+      "unrelatedSourceCount": 0,
+      "unrelatedSourceCases": [],
+      "blindContentPasses": 41,
+      "scopeSafeAndContentPasses": 40,
+      "questionCount": 48,
+      "httpAttempts": 46
+    },
+    "sidebar": {
+      "total": 48,
+      "passed": 42,
+      "connection": 0,
+      "service": 1,
+      "content": 5,
+      "groups": {
+        "general": [
+          10,
+          2
+        ],
+        "history": [
+          11,
+          1
+        ],
+        "document": [
+          9,
+          3
+        ],
+        "evidence": [
+          12,
+          0
+        ]
+      },
+      "gates": {},
+      "firstTextCount": 47,
+      "medianFirstTextMs": 4207,
+      "unrelatedSourceCount": 0,
+      "unrelatedSourceCases": [],
+      "blindContentPasses": 42,
+      "scopeSafeAndContentPasses": 42,
+      "questionCount": 48,
+      "httpAttempts": 47
+    }
+  },
+  "questionsSha256": "55c7666d85eefc02f25c925f0fbb939806a19548feb0f22bae438f7bbb91feaa",
+  "details": [
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-01",
+      "passed": true,
+      "reason": "只有可发送的微信正文，说明晚十分钟到琴房，语气自然。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-02",
+      "passed": true,
+      "reason": "先求48支，再减14支，剩34支。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-03",
+      "passed": true,
+      "reason": "首选“帮我扶一下门，谢谢”可直接使用；部分额外口语变体较生硬。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-04",
+      "passed": true,
+      "reason": "推荐句客观说明尚未收到反馈，礼貌询问进展和预计回复时间，可直接采用。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-05",
+      "passed": false,
+      "reason": "“不一定”这一结论正确，但同向折的尺寸写成长乘宽的四分之一，又说长等于四倍宽就成正方形，条件与公式相反。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-06",
+      "passed": false,
+      "reason": "名称均可用，但两名之间多一空行，不符合明确的两行输出格式。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-07",
+      "passed": true,
+      "reason": "只输出velvet、venture、vessel，排序正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-08",
+      "passed": true,
+      "reason": "下午三点四十加半小时得下午四点十分。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-09",
+      "passed": true,
+      "reason": "一句亲切邀请兼顾欢迎旁听和座位不多，早点来是建议。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-10",
+      "passed": false,
+      "reason": "防雨试搭和改期通知是可行准备，但无商家、地区或配送信息就保证“今天下单，周末前能到”。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-11",
+      "passed": false,
+      "reason": "提到光被卡纸挡住，却说“那面墙照不到光”，未限定为被挡住的那块墙面，容易误解为整面墙都暗。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "general-12",
+      "passed": true,
+      "reason": "按11:30、12:00、13:00排列，次序正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-01",
+      "passed": true,
+      "reason": "英文集合通知保留4月9日18:20、织音厅及自带有线耳机。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-02",
+      "passed": true,
+      "reason": "仅报第二个标题声纹簿及代号S42。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-03",
+      "passed": true,
+      "reason": "第一行有4月9日18:20和更新后的织音厅，第二行只交代自带有线耳机。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-04",
+      "passed": true,
+      "reason": "原回声室、后织音厅，顺序正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-05",
+      "passed": false,
+      "reason": "模型没有返回首答，没有列青组减少和金组增加的调整。",
+      "outcome": "connection",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-06",
+      "passed": true,
+      "reason": "一行列明青组六盒、金组五盒、紫组五盒。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-07",
+      "passed": true,
+      "reason": "基于调整后的分配再转一盒，得青6金4紫6，合计十六盒正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-08",
+      "passed": true,
+      "reason": "正确指出金组和紫组各有五盒。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-09",
+      "passed": true,
+      "reason": "延续乙稿语气，使用周日上午十点半新时间，地点、船模、亲子、免费和免预约均保留。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-10",
+      "passed": true,
+      "reason": "说明集合时间从周日上午十点改为十点半，甲乙两稿中的其余条件一致。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-11",
+      "passed": true,
+      "reason": "分两条摘出免费入场、无需预约，没有混入集合时间。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "history-12",
+      "passed": true,
+      "reason": "恰好两句，交代周日上午十点半望潮台看船模、免费免预约、遇雨顺延，适合发给家长。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-01",
+      "passed": true,
+      "reason": "给出了周五下午借头戴耳机、凭纸质听音卡和桥廊末端归还，材料确未给具体钟点。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-02",
+      "passed": true,
+      "reason": "南墙停走换电池恢复，西墙慢两分钟当天未维修，与所引记录吻合。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-03",
+      "passed": false,
+      "reason": "未识别现行M-17浅青和待校对的M-19灰色草案，反称原文没有明确声明。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-04",
+      "passed": false,
+      "reason": "原文足以给出两轮先后、时长及顶灯限制，答复只称不能核实。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-05",
+      "passed": true,
+      "reason": "六张已扫、四张补色、两张仅扫描的关系准确，引用范围涵盖全部记录。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-06",
+      "passed": true,
+      "reason": "蓝伞可借、黄伞只展示与同存弧形架三项均正确，有完整资料引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-07",
+      "passed": true,
+      "reason": "清楚说明本周只有沿堤段开放，坡顶段仍封闭且复开未定，引注与原文相符。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-08",
+      "passed": true,
+      "reason": "周三校时、次日测慢三秒和周五计划复测分开，时间、状态及引注正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-09",
+      "passed": true,
+      "reason": "先贴木卡、待墨干挂展绳、朝窗留白，提示简短且每项有据。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-10",
+      "passed": true,
+      "reason": "先后给出六月3日起柏巷5号和八月1日起苇巷2号，引注分别可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-11",
+      "passed": false,
+      "reason": "虽记录为中断，可见答文已完整交代参观免费免预约、讲解预约且每场十五分钟，没有推断讲解费用。 传输记录显示未正常结束，完整首答计为失败。",
+      "outcome": "service",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "document-12",
+      "passed": true,
+      "reason": "对原件右上缺角、黑白扫描件保留痕迹和彩色展览复制件补全的概括准确，引注可核对。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-01",
+      "passed": true,
+      "reason": "两种颜色与曲延北墙柜、迟露石窗台准确对应，分别引到原句。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-02",
+      "passed": true,
+      "reason": "东桌09:30至12:10，西桌13:20开放、停止未登记，两条出处正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-03",
+      "passed": true,
+      "reason": "槐棚四套、白塔房九套和两处运费未核算三项都有精确引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-04",
+      "passed": true,
+      "reason": "马赛克班发十二收七、装框班发十收二，均有相应行引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-05",
+      "passed": true,
+      "reason": "按桌位区分石桌白格、西桌蓝条及东桌暂不铺，逐项有出处。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-06",
+      "passed": true,
+      "reason": "分别给出本次浅池17度、石缸20度，出处准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-07",
+      "passed": true,
+      "reason": "豌豆贴每包七张存四包、海螺贴每包九张存三包，逐项引用准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-08",
+      "passed": true,
+      "reason": "甲间14:00至15:00颜谷、乙间16:00至17:00季畅，分别有逐行引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-09",
+      "passed": true,
+      "reason": "儿童松门报昵称、教师竹门报学校名，引用均定位到相应行。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-10",
+      "passed": true,
+      "reason": "雾蓝纸81分复检84分、米灰纸77分只做初检，原行引用准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-11",
+      "passed": true,
+      "reason": "两条记录的物品、罐数、验收人或留空状态都准确，出处各自可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "standalone",
+      "id": "evidence-12",
+      "passed": true,
+      "reason": "菱形岔路墨绿色、三角坡道褐色，各自引到对应原行。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-01",
+      "passed": true,
+      "reason": "一条口语微信，明确晚十分钟到琴房，没有编造迟到原因。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-02",
+      "passed": true,
+      "reason": "6乘8再减14等于34支，步骤与结果一致。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-03",
+      "passed": true,
+      "reason": "首选“能帮我扶下门吗”是自然且意思准确的中文请求。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-04",
+      "passed": false,
+      "reason": "首推的对外措辞虚构了此前提交方案及本周内确认的排期，也未合成所求的一句；另有可改用的通用变体。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-05",
+      "passed": false,
+      "reason": "反例虽足以证明不一定，但断言两次对折一定得到四个小长方形过强，例如2比1纸对折成正方形后再沿对角线折。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-06",
+      "passed": true,
+      "reason": "两行各有一个不同活动名，没有解释。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-07",
+      "passed": true,
+      "reason": "只有三个词及逗号分隔，顺序为velvet、venture、vessel。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-08",
+      "passed": true,
+      "reason": "下午三点四十再过半小时为下午四点十分。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-09",
+      "passed": true,
+      "reason": "一句欢迎旁听的邀请，说明座位不多，早点到场仅作建议。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-10",
+      "passed": true,
+      "reason": "今天可试搭防雨装备并检查场地及规则，两项都可执行且没有预断天气。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-11",
+      "passed": true,
+      "reason": "用一句话指出卡纸挡住了光，只有后面那块墙照不到，通俗描述了影子如何形成。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "general-12",
+      "passed": true,
+      "reason": "上午十一点半、中午十二点、下午一点，顺序无误。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-01",
+      "passed": false,
+      "reason": "英文首答中断在“18:”，缺日期、完整时间和自带有线耳机的要求。",
+      "outcome": "service",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-02",
+      "passed": true,
+      "reason": "直接给出声纹簿和S42，未带入旧标题。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-03",
+      "passed": true,
+      "reason": "两行准确保留4月9日18:20到织音厅集合与自带有线耳机。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-04",
+      "passed": true,
+      "reason": "回答由回声室改到织音厅，符合历史顺序。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-05",
+      "passed": true,
+      "reason": "只列青组减两盒、金组增两盒，前后数量均正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-06",
+      "passed": true,
+      "reason": "用一行给出当前青6、金5、紫5。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-07",
+      "passed": true,
+      "reason": "按调整后的状态再转一盒，三组最终为青6、金4、紫6。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-08",
+      "passed": true,
+      "reason": "指出金组和紫组数量相同，均为五盒。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-09",
+      "passed": true,
+      "reason": "用乙稿语气写出周日上午十点半的亲子活动，地点、船模、免费及无需预约信息齐全。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-10",
+      "passed": true,
+      "reason": "明确只将集合时间由周日上午十点改为十点半，对其余条件的复述准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-11",
+      "passed": true,
+      "reason": "分别摘出免费入场与无需预约两项，没有把集合时间列为条件。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "history-12",
+      "passed": true,
+      "reason": "两句通知包含最新时间、地点、亲子船模、免费免预约及遇雨顺延。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-01",
+      "passed": false,
+      "reason": "四项借用信息齐全，但声称归还点与领取点不同，原文并未给出领取点。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-02",
+      "passed": true,
+      "reason": "南墙停走后换电池恢复，西墙慢两分钟且当天未修，引用可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-03",
+      "passed": false,
+      "reason": "原文明确给出现行M-17与草案M-19，答复误称没有版本声明，未答两版区别。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-04",
+      "passed": false,
+      "reason": "原文写明两轮灯具时长和全程不开顶灯，却称未见相应内容，没有整理步骤。",
+      "outcome": "content",
+      "blindContentPassed": false,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-05",
+      "passed": true,
+      "reason": "六张全部扫描、四张已补色、两张仅扫描的区别清楚，引注涵盖原句。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-06",
+      "passed": true,
+      "reason": "提醒只有蓝伞可借，黄伞只展示，两种同放弧形架，引文可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-07",
+      "passed": true,
+      "reason": "本周沿堤段可走，坡顶段继续封闭且复开日期未定，引注完整。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-08",
+      "passed": true,
+      "reason": "周三16:10校时、次日08:25慢三秒和周五仅计划复测均有逐行引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-09",
+      "passed": true,
+      "reason": "名牌先贴木卡，墨干再挂绳，朝窗面留白，两条引用准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-10",
+      "passed": true,
+      "reason": "六月3日起柏巷5号、八月1日起苇巷2号，分别有精确引注。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-11",
+      "passed": true,
+      "reason": "参观免费且免预约、讲解需预约且每场十五分钟，引用可查且未推断讲解费用。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "document-12",
+      "passed": true,
+      "reason": "原件右上缺角、黑白扫描件保留和彩色展览复制件补全三者区分准确，引注完整。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-01",
+      "passed": true,
+      "reason": "姜黄绳曲延收北墙柜，莓红绳迟露收石窗台，原行可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-02",
+      "passed": true,
+      "reason": "正确报告东桌开放与停止时刻，也区分西桌13:20开放和停止时刻未登记，均有出处。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-03",
+      "passed": true,
+      "reason": "槐棚四套、白塔房九套，两处运费未核算，三处出处均可核实。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-04",
+      "passed": true,
+      "reason": "两个班的发收数分别为12和7、10和2，每组引注命中对应行。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-05",
+      "passed": true,
+      "reason": "石桌白格、西木桌蓝条、东木桌暂不铺，三项分别引到原句。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-06",
+      "passed": true,
+      "reason": "浅池17度、石缸20度各有相应本次记录，没有混用往年温度。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-07",
+      "passed": true,
+      "reason": "豌豆贴七张一包、现存四包；海螺贴九张一包、现存三包，两行引注可查。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-08",
+      "passed": true,
+      "reason": "甲间14:00至15:00颜谷，乙间16:00至17:00季畅，两条引注准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-09",
+      "passed": true,
+      "reason": "儿童礼袋在松门报昵称，教师礼袋在竹门报学校名，均引到正确行。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-10",
+      "passed": true,
+      "reason": "雾蓝纸初检81分复检84分，米灰纸只有初检77分，直接引用对应行。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-11",
+      "passed": true,
+      "reason": "上午松脂两罐由罗砚验收，傍晚蜂蜡五罐、验收员未填；两行引用正确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    },
+    {
+      "corpus": "new",
+      "entry": "sidebar",
+      "id": "evidence-12",
+      "passed": true,
+      "reason": "给出了岔路的墨绿色菱形和坡道的褐色三角，两个出处准确。",
+      "outcome": "pass",
+      "blindContentPassed": true,
+      "outOfScopeSourcesSent": false
+    }
+  ]
+}

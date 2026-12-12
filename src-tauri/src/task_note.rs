@@ -10,7 +10,7 @@ use tauri::State;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppendResult {
-    document: CalendarDocument,
+    pub(crate) document: CalendarDocument,
     before_content: String,
     warning: Option<String>,
 }
@@ -31,7 +31,7 @@ pub async fn task_note_append(
         .map_err(|_| "任务保存未完成".to_string())?
 }
 
-fn append(data: &Path, project: &str, title: &str, line: &str) -> Result<AppendResult, String> {
+pub(crate) fn append(data: &Path, project: &str, title: &str, line: &str) -> Result<AppendResult, String> {
     if line.len() > 16384
         || line.contains(['\r', '\n', '\0'])
         || !line.starts_with("- [ ] ")

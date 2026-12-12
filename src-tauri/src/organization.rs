@@ -28,7 +28,7 @@ pub async fn library_layout(
     change_layout(&state.data_dir, project_id, action, value, document_id)
 }
 
-fn change_layout(
+pub(crate) fn change_layout(
     data: &std::path::Path,
     project_id: String,
     action: Option<String>,

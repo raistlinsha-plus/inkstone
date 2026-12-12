@@ -322,7 +322,7 @@ test("shows the selected folder, waits for preflight and excludes archived desti
   expect(
     screen.getByText(/1 份文档 · 2 张独立图片 · 3 项附件 · 4 项跳过/),
   ).toBeTruthy();
-  expect(screen.getByText(/其中 2 项已存在于目标空间/)).toBeTruthy();
+  expect(screen.getByText(/其中 2 项与已有或本批原件重复/)).toBeTruthy();
   await act(async () => fireEvent.click(start));
   expect(api.invoke).toHaveBeenCalledWith(
     "library_import",
@@ -380,7 +380,7 @@ test("rechecks duplicate counts for the selected space and options, ignores stal
   fireEvent.change(screen.getByLabelText("导入目标空间"), {
     target: { value: "b" },
   });
-  expect(await screen.findByText(/其中 1 项已存在于目标空间/)).toBeTruthy();
+  expect(await screen.findByText(/其中 1 项与已有或本批原件重复/)).toBeTruthy();
   expect(api.preflight).toHaveBeenLastCalledWith(
     "library_preview_import",
     expect.objectContaining({
@@ -397,7 +397,7 @@ test("rechecks duplicate counts for the selected space and options, ignores stal
       screen.getByRole("button", { name: "复制导入" }).matches(":disabled"),
     ).toBe(false),
   );
-  expect(screen.queryByText(/项已存在于目标空间/)).toBeNull();
+  expect(screen.queryByText(/项与已有或本批原件重复/)).toBeNull();
   expect(api.preflight).toHaveBeenLastCalledWith(
     "library_preview_import",
     expect.objectContaining({ projectId: "b", skipDuplicates: false }),
@@ -407,6 +407,16 @@ test("rechecks duplicate counts for the selected space and options, ignores stal
     await screen.findByText("catalog busy", { exact: false }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "重新检查" }));
-  expect(await screen.findByText(/其中 2 项已存在于目标空间/)).toBeTruthy();
+  expect(await screen.findByText(/其中 2 项与已有或本批原件重复/)).toBeTruthy();
   expect(api.invoke).not.toHaveBeenCalled();
+});
+
+test("near-identical files reveal their source paths before import", async () => {
+  render(<ImportDialog view={{projects:[{id:"p",title:"项目"}],documents:[],pendingImports:[]}}
+    projectId="p" initialPaths={["/旧稿/通知.docx", "/修订/通知.docx", "/其他/须知.pdf"]}
+    onBusy={vi.fn()} onClose={vi.fn()} onFinished={vi.fn()} onOpen={vi.fn()}/>);
+  await screen.findByText(/导入预检/);
+  expect(screen.getByText("/旧稿/通知.docx")).toBeTruthy();
+  expect(screen.getByText("/修订/通知.docx")).toBeTruthy();
+  expect(screen.getByText("须知.pdf")).toBeTruthy();
 });

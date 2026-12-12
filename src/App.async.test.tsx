@@ -4,13 +4,15 @@ import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
+  getConfig,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { LibraryDocument, LibraryView } from "./library";
 import type { CalendarDocument } from "./content/calendar";
 import {
@@ -22,6 +24,17 @@ import type { EditorHandle } from "./Editor";
 import type { ComponentProps, Ref } from "react";
 import type { FileData, Settings, Workspace } from "./types";
 import { appVersion } from "./version";
+
+// These full-shell workflows cross several renders and mocked IPC round trips.
+// Give each async query its own limit inside the overall workflow budget.
+vi.setConfig({ testTimeout: 20_000 });
+const originalQueryTimeout = getConfig().asyncUtilTimeout;
+configure({ asyncUtilTimeout: 5_000 });
+afterAll(() => {
+  configure({ asyncUtilTimeout: originalQueryTimeout });
+  vi.resetConfig();
+});
+
 const api = vi.hoisted(() => ({
   invoke: vi.fn(),
   confirm: vi.fn(),
@@ -1917,7 +1930,8 @@ test("switching between a document and general chat restores the selected older 
   await boot();
   await openDocument("a.md");
   fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
-  const previous = await screen.findByRole("button", { name: old.title });
+  const recent = await screen.findByRole("region", { name: "最近会话" });
+  const previous = await within(recent).findByRole("button", { name: old.title });
   await waitFor(() =>
     expect((previous as HTMLButtonElement).disabled).toBe(false),
   );
@@ -2387,9 +2401,7 @@ test("source replacement and an in-flight file hash never save the old document 
     apply = deferred<void>();
   overrides.set("file_hash", () => hash.promise);
   overrides.set("test_source_apply", () => apply.promise);
-  await waitFor(() => expect(calls("file_hash").length).toBeGreaterThan(0), {
-    timeout: 5000,
-  });
+  await waitFor(() => expect(calls("file_hash").length).toBeGreaterThan(0));
   fireEvent.click(screen.getByRole("button", { name: "测试来源更新" }));
   await waitFor(() => expect(calls("test_source_apply")).toHaveLength(1));
   await act(async () => hash.resolve("externally-updated-hash"));
@@ -2407,7 +2419,7 @@ test("source replacement and an in-flight file hash never save the old document 
   expect(api.confirm).not.toHaveBeenCalled();
   expect(calls("save_file")).toHaveLength(0);
   expect(screen.queryByText("磁盘文件已变化。")).toBeNull();
-}, 10000);
+});
 
 test("assistant keeps multiple turns and transfers the explicitly selected older answer", async () => {
   await askSynthetic(syntheticAnswer);
@@ -3114,4 +3126,23 @@ test("an unbound reading request keeps its draft and lets the user attach the op
   await waitFor(() => expect(calls("assistant_ask")[0]?.[1]).toMatchObject({
     question: "总结下这篇文档", sources: {projectId: "p1", documentIds: ["a.md"]},
   }));
+});
+
+test("an image follow-up in the chat composer opens its own saved reference before any model call", async () => {
+  enableTestChat();
+  const saved = { ...libraryDoc("配图.png.md"), id:"pict", projectId:"p1", title:"配图.png.md", status:"ready" };
+  overrides.set("image_generation_conversation", () => [saved]);
+  overrides.set("image_generation_settings", () => ({config:{model:"test-paint",baseUrl:"https://paint.invalid",useChatKey:false}}));
+  overrides.set("assistant_image_preview", () => ({url:"data:image/png;base64,AA", hash:"preview-digest"}));
+  overrides.set("library_layout", () => ({folders:[],locations:{}}));
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  const composer = await readyComposer("向 AI 提问");
+  fireEvent.change(composer, {target:{value:"沿用上张图，只换背景"}});
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  const image = await screen.findByRole("dialog",{name:"生成图片"});
+  expect((within(image).getByLabelText("修改要求") as HTMLTextAreaElement).value).toBe("只换背景");
+  await waitFor(() => expect(calls("assistant_image_preview").at(-1)?.[1]).toMatchObject({projectId:"p1",documentId:"pict"}));
+  expect(calls("assistant_ask")).toHaveLength(0);
+  expect(calls("image_generation_preview")).toHaveLength(0);
 });

@@ -1,0 +1,842 @@
+[
+  {
+    "sample": 0,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 33781
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 26862
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        163,
+        46,
+        211,
+        93
+      ],
+      "violetCircle": [
+        163,
+        44,
+        209,
+        88
+      ],
+      "originalBar": [
+        56,
+        148,
+        60,
+        190
+      ],
+      "variantBar": [
+        56,
+        145,
+        61,
+        188
+      ],
+      "circleIntersectionOverUnion": 0.823,
+      "barIntersectionOverUnion": 0.6066,
+      "circleRelativeAreaChange": 0.085,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 6,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        163,
+        46,
+        211,
+        93
+      ],
+      "violetCircle": [
+        163,
+        44,
+        209,
+        88
+      ],
+      "originalBar": [
+        56,
+        148,
+        60,
+        190
+      ],
+      "variantBar": [
+        56,
+        148,
+        60,
+        190
+      ],
+      "circleIntersectionOverUnion": 0.823,
+      "barIntersectionOverUnion": 1.0,
+      "circleRelativeAreaChange": 0.085,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 60,
+      "top": 14,
+      "right": 86,
+      "bottom": 40
+    }
+  },
+  {
+    "sample": 1,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 24406
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": false,
+        "ms": 322
+      }
+    ]
+  },
+  {
+    "sample": 2,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 31219
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": false,
+        "ms": 539
+      }
+    ]
+  },
+  {
+    "sample": 3,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 22198
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 24607
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        105,
+        46,
+        150,
+        91
+      ],
+      "violetCircle": [
+        107,
+        44,
+        148,
+        84
+      ],
+      "originalBar": [
+        53,
+        157,
+        55,
+        194
+      ],
+      "variantBar": [
+        55,
+        146,
+        57,
+        186
+      ],
+      "circleIntersectionOverUnion": 0.7432,
+      "barIntersectionOverUnion": 0.1449,
+      "circleRelativeAreaChange": 0.2069,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 2,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": false,
+        "background_preserved": true
+      },
+      "passed": false
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        105,
+        46,
+        150,
+        91
+      ],
+      "violetCircle": [
+        107,
+        44,
+        148,
+        84
+      ],
+      "originalBar": [
+        53,
+        157,
+        55,
+        194
+      ],
+      "variantBar": [
+        53,
+        157,
+        55,
+        194
+      ],
+      "circleIntersectionOverUnion": 0.7432,
+      "barIntersectionOverUnion": 1.0,
+      "circleRelativeAreaChange": 0.2069,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 38,
+      "top": 14,
+      "right": 62,
+      "bottom": 39
+    }
+  },
+  {
+    "sample": 4,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 23022
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 26941
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        158,
+        135,
+        220,
+        195
+      ],
+      "violetCircle": [
+        154,
+        131,
+        213,
+        189
+      ],
+      "originalBar": [
+        49,
+        156,
+        52,
+        193
+      ],
+      "variantBar": [
+        52,
+        145,
+        56,
+        184
+      ],
+      "circleIntersectionOverUnion": 0.7155,
+      "barIntersectionOverUnion": 0.0898,
+      "circleRelativeAreaChange": 0.096,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 6,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": false,
+        "background_preserved": true
+      },
+      "passed": false
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        158,
+        135,
+        220,
+        195
+      ],
+      "violetCircle": [
+        154,
+        131,
+        213,
+        189
+      ],
+      "originalBar": [
+        49,
+        156,
+        52,
+        193
+      ],
+      "variantBar": [
+        49,
+        156,
+        52,
+        193
+      ],
+      "circleIntersectionOverUnion": 0.7155,
+      "barIntersectionOverUnion": 1.0,
+      "circleRelativeAreaChange": 0.096,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 58,
+      "top": 49,
+      "right": 89,
+      "bottom": 80
+    }
+  },
+  {
+    "sample": 5,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": false,
+        "ms": 5817
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": false,
+        "ms": 680
+      }
+    ]
+  },
+  {
+    "sample": 6,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 23058
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 25603
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        85,
+        75,
+        170,
+        156
+      ],
+      "violetCircle": [
+        89,
+        74,
+        167,
+        149
+      ],
+      "originalBar": [
+        49,
+        153,
+        51,
+        182
+      ],
+      "variantBar": [
+        54,
+        144,
+        57,
+        171
+      ],
+      "circleIntersectionOverUnion": 0.8344,
+      "barIntersectionOverUnion": 0.0,
+      "circleRelativeAreaChange": 0.1581,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 10,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": false,
+        "background_preserved": true
+      },
+      "passed": false
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        85,
+        75,
+        170,
+        156
+      ],
+      "violetCircle": [
+        89,
+        74,
+        167,
+        149
+      ],
+      "originalBar": [
+        49,
+        153,
+        51,
+        182
+      ],
+      "variantBar": [
+        49,
+        153,
+        51,
+        182
+      ],
+      "circleIntersectionOverUnion": 0.8344,
+      "barIntersectionOverUnion": 1.0,
+      "circleRelativeAreaChange": 0.1581,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 30,
+      "top": 26,
+      "right": 70,
+      "bottom": 64
+    }
+  },
+  {
+    "sample": 7,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 25409
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 27469
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        57,
+        77,
+        127,
+        144
+      ],
+      "violetCircle": [
+        61,
+        75,
+        125,
+        138
+      ],
+      "originalBar": [
+        57,
+        152,
+        59,
+        182
+      ],
+      "variantBar": [
+        60,
+        146,
+        61,
+        173
+      ],
+      "circleIntersectionOverUnion": 0.8216,
+      "barIntersectionOverUnion": 0.0,
+      "circleRelativeAreaChange": 0.154,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 7,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": false,
+        "background_preserved": true
+      },
+      "passed": false
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        57,
+        77,
+        127,
+        144
+      ],
+      "violetCircle": [
+        61,
+        75,
+        125,
+        138
+      ],
+      "originalBar": [
+        57,
+        152,
+        59,
+        182
+      ],
+      "variantBar": [
+        57,
+        146,
+        61,
+        182
+      ],
+      "circleIntersectionOverUnion": 0.8216,
+      "barIntersectionOverUnion": 0.819,
+      "circleRelativeAreaChange": 0.154,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 19,
+      "top": 27,
+      "right": 53,
+      "bottom": 60
+    }
+  },
+  {
+    "sample": 8,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 23567
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": true,
+        "ms": 25435
+      }
+    ],
+    "raw": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        37,
+        142,
+        93,
+        197
+      ],
+      "violetCircle": [
+        38,
+        142,
+        92,
+        194
+      ],
+      "originalBar": [
+        126,
+        39,
+        129,
+        73
+      ],
+      "variantBar": [
+        126,
+        38,
+        129,
+        72
+      ],
+      "circleIntersectionOverUnion": 0.8934,
+      "barIntersectionOverUnion": 0.9444,
+      "circleRelativeAreaChange": 0.0862,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 5,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "protected": {
+      "input": [
+        1024,
+        1024
+      ],
+      "output": [
+        1024,
+        1024
+      ],
+      "normalizedGrid": [
+        256,
+        256
+      ],
+      "originalCircle": [
+        37,
+        142,
+        93,
+        197
+      ],
+      "violetCircle": [
+        38,
+        142,
+        92,
+        194
+      ],
+      "originalBar": [
+        126,
+        39,
+        129,
+        73
+      ],
+      "variantBar": [
+        126,
+        39,
+        129,
+        73
+      ],
+      "circleIntersectionOverUnion": 0.8934,
+      "barIntersectionOverUnion": 1.0,
+      "circleRelativeAreaChange": 0.0862,
+      "remainingTealFraction": 0.0,
+      "backgroundMaxChannelMedianDelta": 0,
+      "checks": {
+        "square": true,
+        "circle_overlap": true,
+        "circle_area": true,
+        "original_color_removed": true,
+        "bar_retained": true,
+        "background_preserved": true
+      },
+      "passed": true
+    },
+    "region": {
+      "left": 11,
+      "top": 52,
+      "right": 40,
+      "bottom": 80
+    }
+  },
+  {
+    "sample": 9,
+    "model": "gpt-image-1.5",
+    "outcomes": [
+      {
+        "mode": "create",
+        "attempts": 1,
+        "ok": true,
+        "ms": 23745
+      },
+      {
+        "mode": "edit",
+        "attempts": 1,
+        "ok": false,
+        "ms": 27
+      }
+    ]
+  }
+]

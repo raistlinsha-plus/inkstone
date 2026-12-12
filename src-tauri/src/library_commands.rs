@@ -432,6 +432,8 @@ pub async fn library_export(
     project_id: String,
     document_id: Option<String>,
     bundle: bool,
+    original: Option<bool>,
+    relative: Option<String>,
 ) -> Result<(), String> {
     let data = state.data_dir.clone();
     let document = document_id
@@ -443,6 +445,20 @@ pub async fn library_export(
         .is_some_and(|d| d.project_id != project_id || d.status != "ready")
     {
         return Err("文档已移除或不在所选空间".into());
+    }
+    if original == Some(true) {
+        let document = document.ok_or("请选择单个文档")?;
+        let (name, bytes) = tauri::async_runtime::spawn_blocking(move || library::export_office_original(&data, &document, relative.as_deref()))
+            .await.map_err(|_| "读取原件失败")??;
+        let ext = Path::new(&name).extension().and_then(|x|x.to_str()).ok_or("原件缺少后缀")?;
+        if let Some(target) = crate::export_destination::choose(&app, &name, "原始文档", ext).await? {
+            if target.extension().and_then(|e|e.to_str()).is_none_or(|e|!e.eq_ignore_ascii_case(ext)) {
+                return Err("请保留原件的格式后缀".into());
+            }
+            return tauri::async_runtime::spawn_blocking(move || crate::files::write_atomic(&target, &bytes))
+                .await.map_err(|_| "导出原件失败")?;
+        }
+        return Ok(());
     }
     let (name, label, extension) = if bundle {
         let title = match &document {

@@ -24,6 +24,26 @@ test("split preview renders safe line breaks without executing other HTML or cha
   expect(screen.getByLabelText("Markdown 实时预览")).toBeTruthy();
 });
 
+test.each([false, true])("preview omits comments without hiding the enclosed document or code examples (readOnly=%s)", readOnly => {
+  const start = "<!-- inkstone-v1121-guide -->";
+  const end = "<!-- /inkstone-v1121-guide -->";
+  const source = [
+    "# 手册", "", start, "", "## 工作<!-- 内部 -->台", "",
+    "| 视角 | 说明 |", "| --- | --- |", "| 应用 | 原文 |", "", end, "",
+    "`<!-- 行内示例 -->`", "", "```html", start, "```", "",
+    "<!-- 注释结束 -->额外文本", "", "<!-- 未闭合", "待补全",
+  ].join("\r\n");
+  const { container } = render(<Markdown source={source} path="guide.md" readOnly={readOnly} />);
+  expect(screen.getByRole("heading", { name: "工作台" }).dataset.heading).toBe("工作台");
+  expect(screen.getByRole("cell", { name: "应用" })).toBeTruthy();
+  expect(container.textContent).not.toContain(end);
+  expect(container.querySelector("p code")?.textContent).toBe("<!-- 行内示例 -->");
+  expect(container.querySelector("pre code")?.textContent).toBe(start);
+  expect(Array.from(container.querySelectorAll(".raw-html"), n => n.textContent)).toEqual([
+    "<!-- 注释结束 -->额外文本", "<!-- 未闭合\r\n待补全",
+  ]);
+});
+
 const native = vi.hoisted(() => ({ enabled: false, invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => native.enabled,
@@ -259,4 +279,25 @@ test("tracked task preview exposes planning details and edits exactly the source
   rerender(<Markdown readOnly source={source} path="" onApply={apply}/>);
   expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).disabled).toBe(true);
   expect(container.textContent).not.toContain("inkstone-task");
+});
+
+test("promotes only the clicked ordinary checklist and opens its stable task across preview updates", async () => {
+  const source = "> - [ ] 示例\r\n\r\n- [x] **交付**\r\n- [ ] 交付\r\n";
+  const apply = vi.fn(), open = vi.fn();
+  const props = { path: "plan.md", onApply: apply, onOpenTask: open };
+  const { rerender } = render(<Markdown source={source} {...props} />);
+  const choices = screen.getAllByRole("button", { name: "跟踪为任务" });
+  expect(choices).toHaveLength(2);
+  fireEvent.click(choices[0]);
+  const [before, after] = apply.mock.calls[0];
+  expect(before).toBe(source);
+  expect(after.replace(/ <!--inkstone-task:v1 .*?-->/, "")).toBe(source);
+  const { scanTrackedTasks } = await import("../content/tasks");
+  const [item] = scanTrackedTasks(after);
+  expect(item).toMatchObject({ title: "**交付**", done: true, line: 3 });
+  rerender(<Markdown source={after} {...props} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看任务" }));
+  expect(open).toHaveBeenCalledWith(item.id);
+  rerender(<Markdown source={after} readOnly {...props} />);
+  expect(screen.queryByRole("button", { name: /查看任务|跟踪为任务/ })).toBeNull();
 });

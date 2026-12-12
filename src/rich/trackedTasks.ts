@@ -180,25 +180,22 @@ export function taskClipboardPlugin() {
     },
   });
 }
+export function trackListItem(view: EditorView, pos: number) {
+  const item = view.state.doc.nodeAt(pos);
+  if (!view.editable || item?.type.name !== "list_item" || item.attrs.taskMarker) return;
+  const attrs = { ...item.attrs, checked: item.attrs.checked ?? false, taskMarker: taskMarker({ id: crypto.randomUUID() }) };
+  view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, attrs).scrollIntoView());
+}
+
 /** Promote the active list item in place; otherwise turn the active paragraph into a tracked checkbox. */
 export function insertTrackedTask(view: EditorView, fallback: string) {
   const { $from } = view.state.selection;
-  const marker = taskMarker({ id: crypto.randomUUID() });
   for (let depth = $from.depth; depth > 0; depth--) {
-    const item = $from.node(depth);
-    if (item.type.name !== "list_item") continue;
-    if (item.attrs.taskMarker) return;
-    view.dispatch(
-      view.state.tr
-        .setNodeMarkup($from.before(depth), undefined, {
-          ...item.attrs,
-          checked: item.attrs.checked ?? false,
-          taskMarker: marker,
-        })
-        .scrollIntoView(),
-    );
+    if ($from.node(depth).type.name !== "list_item") continue;
+    trackListItem(view, $from.before(depth));
     return;
   }
+  const marker = taskMarker({ id: crypto.randomUUID() });
   const { schema } = view.state;
   const textBlock = $from.parent,
     paragraph = schema.nodes.paragraph;

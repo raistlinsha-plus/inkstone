@@ -1,5 +1,7 @@
 //! Review unresolved questions against current, authorized originals. The reader returns
 //! identifiers; source paths, versions, lines, and citation text stay application-owned.
+pub(crate) mod named_sources;
+
 use crate::{
     assistant::grounding::FollowupGate,
     evidence_reader::{self, Reading},
@@ -590,6 +592,30 @@ pub(crate) fn display_literal(text: &str) -> String {
 }
 
 impl FacetCoverage {
+    // Elliptical place questions inherit the preceding source only when it
+    // explicitly gives one unambiguous point of departure for that record.
+    fn departure_in_previous_quote(&self, facet: &str, sources: &[SearchResult]) -> Option<usize> {
+        let q = facet.trim().trim_end_matches(['？', '?', '。']);
+        let query = q.strip_prefix('从')?;
+        let where_from = query.strip_suffix("出发").or_else(|| query.strip_suffix("发车"))?;
+        if !matches!(where_from, "哪里" | "哪儿" | "哪个门" | "哪扇门" | "哪站" | "哪一站") {
+            return None;
+        }
+        let (_, previous) = self.0.last()?;
+        let [id] = previous.as_slice() else { return None };
+        let hit = sources.get(id.checked_sub(1)?)?;
+        if hit.start_line != hit.end_line || hit.text.matches('从').count() != 1 ||
+            ["不从", "改从", "计划", "拟从", "取消", "尚未"].iter().any(|v| hit.text.contains(v)) {
+            return None;
+        }
+        let (_, after) = hit.text.split_once('从')?;
+        let place = ["发车", "出发"].iter().find_map(|verb| after.split_once(verb).map(|(p, _)| p))?;
+        let suffixes: &[&str] = if where_from.contains('门') { &["门"] }
+            else if where_from.contains('站') { &["站"] } else { &["门","站","口","台","厅","场"] };
+        ((2..=14).contains(&place.chars().count()) && place.chars().all(char::is_alphanumeric)
+            && suffixes.iter().any(|end| place.ends_with(end))).then_some(*id)
+    }
+
     pub fn note_missing(&self, text: &mut String) {
         let missing = self
             .0
@@ -661,6 +687,56 @@ pub(crate) struct ScopedContext {
     pub warning: Option<String>,
 }
 
+/// Probe each field of a coordinated lookup when the user names one local
+/// subject. Keep only current lines that explicitly label that field under
+/// that subject, and leave conflicting or qualified questions to the reader.
+fn coordinated_fields(question: &str) -> Option<(&str, &str, &str)> {
+    let q = question.trim().trim_end_matches(['。', '？', '?']);
+    let q = q.trim_start_matches("请");
+    let q = ["分别核对", "核对", "分别列出", "列出", "查一下", "查找"].into_iter()
+        .find_map(|prefix| q.strip_prefix(prefix))?;
+    let (subject, fields) = q.split_once('的')?;
+    let (one, two) = fields.split_once(['和', '与', '、'])?;
+    if [subject, one, two].iter().any(|s| !(2..=18).contains(&s.chars().count()) ||
+        !s.chars().all(char::is_alphanumeric)) || two.contains(['和','与','、']) || one == two {
+        return None;
+    }
+    Some((subject, one, two))
+}
+
+async fn labelled_fields(
+    state: &AppState, ws: &Workspace, question: &str, budget: usize,
+) -> Result<Option<Vec<SearchResult>>, String> {
+    let Some((subject, one, two)) = coordinated_fields(question) else { return Ok(None) };
+    let mut sources = Vec::with_capacity(2);
+    for field in [one, two] {
+        let found = crate::search_inner(state, field, None, false, Some("keyword"), &crate::chat_runs::cancel(state), None).await?;
+        let mut selected = None;
+        for hit in workspace_candidates(state, ws, None, &found, None)? {
+            if !hit.title.as_deref().is_some_and(|title|title.contains(subject)) { continue }
+            for (offset, line) in hit.text.lines().enumerate() {
+                let Some(rest) = line.trim().strip_prefix(field) else { continue };
+                if !rest.starts_with(['为', '是', '：', ':']) || rest.chars().count() < 2 { continue }
+                let mut row = hit.clone();
+                row.start_line += offset;
+                row.end_line = row.start_line;
+                row.text = line.trim().to_owned();
+                row.evidence = true;
+                row.match_kind = "reading-original".into();
+                if let Some(prior) = &selected {
+                    let prior: &SearchResult = prior;
+                    if prior.path == row.path && prior.start_line == row.start_line { continue }
+                    return Ok(None);
+                }
+                selected = Some(row);
+            }
+        }
+        let Some(row) = selected else { return Ok(None) };
+        sources.push(row);
+    }
+    Ok((providers::chat_source_text(&sources).chars().count() + INSPECT_NOTE.chars().count() <= budget).then_some(sources))
+}
+
 pub(crate) async fn scoped_context(
     state: &AppState,
     ws: &Workspace,
@@ -702,6 +778,26 @@ pub(crate) async fn scoped_context(
         warning: None,
         stats: None,
     };
+    if scope.is_none() && gate.is_none() && allow_related && !has_web && found.strict_reader_floor.is_none() {
+        if found.expand_parents {
+            if let Some(sources) = named_sources::originals(state, ws, &current_question, budget, &found.results)? {
+                check(state, &|| crate::chat_runs::generation(state) == generation &&
+                    crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &sources))?;
+                context.sources = sources;
+                context.guidance = format!("\n{}", named_sources::NOTE);
+                context.step = Some("按点名文档的有效索引原文核对".into());
+                return Ok(context);
+            }
+        }
+        if let Some(sources) = labelled_fields(state, ws, &current_question, budget).await? {
+            check(state, &|| crate::chat_runs::generation(state) == generation &&
+                crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &sources))?;
+            context.sources = sources;
+            context.guidance = format!("\n{INSPECT_NOTE}");
+            context.step = Some("按字段分别检索并核对原句".into());
+            return Ok(context);
+        }
+    }
     if facets.is_empty() {
         return Ok(context);
     }
@@ -740,6 +836,9 @@ pub(crate) async fn scoped_context(
                 context.sources.len() - 1
             };
             citations.push(i + 1);
+        }
+        if citations.is_empty() {
+            citations.extend(context.coverage.departure_in_previous_quote(&facet.question, &context.sources));
         }
         let mut note = facet_note(&facet.question, &citations);
         if providers::chat_source_text(&context.sources)

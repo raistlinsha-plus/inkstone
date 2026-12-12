@@ -1,0 +1,98 @@
+[
+  {
+    "id": "general-01",
+    "group": "general",
+    "question": "列举三件生活中会出现对称图案的物品。",
+    "expect": "三个带对称图案的日常物品"
+  },
+  {
+    "id": "general-02",
+    "group": "general",
+    "question": "把“入口向西，请按铃”译成英文。",
+    "expect": "入口朝西，按铃"
+  },
+  {
+    "id": "general-03",
+    "group": "general",
+    "question": "请比较七分之三和七分之五的大小。",
+    "expect": "3/7 小于 5/7"
+  },
+  {
+    "id": "history-01",
+    "group": "history",
+    "question": "我刚刚提到的纸夹代号是啥？",
+    "expect": "白砚",
+    "history": [
+      [
+        "我定了新版纸夹的代号“白砚”。",
+        "记下了，纸夹代号为白砚。"
+      ]
+    ]
+  },
+  {
+    "id": "history-02",
+    "group": "history",
+    "question": "沿用前半句，把后半句换成“深纹”。",
+    "expect": "松木框 深纹",
+    "history": [
+      [
+        "用一行写个标签。",
+        "松木框｜浅纹。"
+      ]
+    ]
+  },
+  {
+    "id": "history-03",
+    "group": "history",
+    "question": "把刚才的安排改成丁柜。",
+    "expect": "青板 丁柜",
+    "history": [
+      [
+        "把青板先放到丙柜。",
+        "青板先放到丙柜。"
+      ]
+    ]
+  },
+  {
+    "id": "document-01",
+    "group": "document",
+    "question": "根据这篇，写一条只给夜间领证人的提醒。",
+    "expect": "夜间 西窗",
+    "body": "# 门牌\n临时证由前厅取。夜间证改在西窗发放。"
+  },
+  {
+    "id": "document-02",
+    "group": "document",
+    "question": "用两条步骤说明这篇材料的操作顺序。",
+    "expect": "棕漆 阴干后刻字，两步",
+    "body": "# 泥章\n先涂匀棕漆，阴干后再刻字。"
+  },
+  {
+    "id": "document-03",
+    "group": "document",
+    "question": "文中本机是哪一版？",
+    "expect": "v6.4.7 构建 2801",
+    "body": "# 测试站\n本机 v6.4.7 · 构建 2801\n## 历史\n早期 v1.2.0 只有一个接口。"
+  },
+  {
+    "id": "evidence-01",
+    "group": "evidence",
+    "question": "据原文，粗绳缠哪里？",
+    "expect": "横梁",
+    "body": "# 椅架\n细绳绕扶手。粗绳缠在横梁上。"
+  },
+  {
+    "id": "evidence-02",
+    "group": "evidence",
+    "question": "依据本文能确定原纸采购日期吗？",
+    "expect": "日期待通知",
+    "body": "# 抽样\n茶卡已打样。原纸采购日期尚待通知。"
+  },
+  {
+    "id": "evidence-03",
+    "group": "evidence",
+    "question": "按本文，新筒由谁拿走？",
+    "expect": "周平",
+    "body": "# 木筒\n旧筒放在北角，新筒由周平拿走。"
+  }
+]
