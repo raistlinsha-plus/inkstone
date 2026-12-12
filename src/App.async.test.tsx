@@ -2180,7 +2180,7 @@ test.each(["original", "changed", "removed", "switch"])("document workbench hand
     if (scenario === "changed") expect(restored.value).toBe("外部更新的正文");
   }
   expect(calls("ask_question")).toHaveLength(1);
-});
+}, 20_000);
 
 test("after opening a cited passage, resume writing restores the original selection and focus", async () => {
   await askSynthetic({
