@@ -1,15 +1,25 @@
 type PanePreference = "sidebar-closed" | "task-sidebar-closed" | "panel-open";
-export function readPanePreference(name: PanePreference): boolean {
+
+export function readLayoutSetting(key: string): string | null {
   try {
-    return localStorage.getItem(`inkstone:${name}`) === "true";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 }
-export function savePanePreference(name: PanePreference, value: boolean) {
+
+export function writeLayoutSetting(key: string, value: string) {
   try {
-    localStorage.setItem(`inkstone:${name}`, String(value));
+    localStorage.setItem(key, value);
   } catch {
     /* Layout preferences are optional; document persistence is independent. */
   }
+}
+
+export function readPanePreference(name: PanePreference): boolean {
+  return readLayoutSetting(`inkstone:${name}`) === "true";
+}
+
+export function savePanePreference(name: PanePreference, value: boolean) {
+  writeLayoutSetting(`inkstone:${name}`, String(value));
 }

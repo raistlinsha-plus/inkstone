@@ -563,7 +563,7 @@ pub async fn task_extract(
     if !config.chat.enabled {
         return Err("问答模型未启用；仍可手选原话".into());
     }
-    let key = crate::read_key(&state, "chat", &config.chat.base_url, &state.cancel_chat).await?;
+    let key = crate::model_catalog::chat_key(&state, &config.chat, &state.cancel_chat).await?;
     extract_selected(
         &state.client,
         &config.chat,

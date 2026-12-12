@@ -113,8 +113,35 @@ pub struct ExternalSource {
 #[serde(rename_all = "camelCase")]
 pub struct Trace {
     pub route: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history_context: Option<HistoryContext>,
     pub steps: Vec<String>,
     pub unread: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<ReadingReceipt>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoryContext {
+    pub used: usize,
+    pub available: usize,
+    pub characters: usize,
+    pub excerpted: bool,
+}
+
+/// Cursor offsets belong to the selected snapshot only. A changed document,
+/// different selection or a new branch can never resume this range.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingReceipt {
+    pub hash: String,
+    pub selection: Option<crate::assistant::memory::Range>,
+    pub sent_chars: usize,
+    pub total_chars: usize,
+    pub start: usize,
+    pub next: Option<usize>,
+    pub full: bool,
 }
 
 #[derive(Clone)]
@@ -214,8 +241,34 @@ pub fn validate_metadata(sources: &serde_json::Value, base: usize) -> Result<(),
 
 pub fn validate_trace(value: &serde_json::Value) -> Result<(), String> {
     let trace: Trace = serde_json::from_value(value.clone()).map_err(|_| "查阅轨迹格式无效")?;
+    if trace.history_context.as_ref().is_some_and(|h| h.used > h.available || h.available > 200 || h.used > 32) {
+        return Err("对话上下文范围无效".into());
+    }
+    if let Some(r) = &trace.reading {
+        if r.hash.len() != 64
+            || !r.hash.bytes().all(|c| c.is_ascii_hexdigit())
+            || r.sent_chars > r.total_chars
+            || r.total_chars == 0
+            || r.start > r.total_chars.saturating_mul(4)
+            || r.next
+                .is_some_and(|n| n <= r.start || n > r.total_chars.saturating_mul(4))
+            || r.full && (r.start != 0 || r.next.is_some() || r.sent_chars != r.total_chars)
+            || r.selection.as_ref().is_some_and(|s| {
+                s.hash != r.hash
+                    || s.start_line == 0
+                    || s.end_line < s.start_line
+                    || s.start_column == Some(0)
+                    || s.end_column == Some(0)
+            })
+        {
+            return Err("阅读轨迹的版本或范围无效".into());
+        }
+    }
     if ![
         "direct",
+        "app-info",
+        "direct-document",
+        "direct-selection",
         "local",
         "mixed",
         "web",

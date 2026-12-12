@@ -1,4 +1,4 @@
-import { msg, type Message } from "../i18n";
+import { translate as t, msg, type Message } from "../i18n";
 
 const labels = new Map<string, Message>([
   ["direct", "直接回答"],
@@ -13,6 +13,9 @@ const labels = new Map<string, Message>([
 ]);
 
 export const retrievalLabel = (code: string) => {
+  if (code === "app-info") return t("本机应用信息", "Application information");
+  if (code === "direct-selection") return t("读取选区", "Read selection");
+  if (code === "direct-document") return t("读取原文", "Read document");
   const key = labels.get(code);
   return key ? msg(key) : code;
 };

@@ -974,7 +974,7 @@ pub(super) async fn run(
         if plan.input.is_empty() {
             return persist_output(state, ws, space, &plan, serde_json::json!({"pages": []}), &job, generation);
         }
-        let key = crate::read_key(state, "chat", &provider.base_url, &job.cancelled).await?;
+        let key = crate::model_catalog::chat_key(state, &provider, &job.cancelled).await?;
         still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
         {
             let _permit = crate::maintenance::mutation(&state.data_dir)?;

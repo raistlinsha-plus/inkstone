@@ -25,9 +25,10 @@ import InsertSavedImage from "./InsertSavedImage";
 import ImageEditReference, { type Reference } from "./ImageEditReference";
 import "./image-generation.css";
 
-type Config = { baseUrl: string; model: string; useChatKey: boolean };
+type Config = { modelReference?: string; baseUrl: string; model: string; useChatKey: boolean };
 type Settings = {
   config: Config;
+  editConfig?: Config | null;
   chatBaseUrl: string;
   chatEnabled: boolean;
   hasKey: boolean;
@@ -257,14 +258,15 @@ export default function ImageGeneration({
       .then((value) => {
         if (!current) return;
         setService(value);
-        setConfig(value.config);
-        setEditConfig(!value.config.model);
+        const preferred=mode==="edit" ? value.editConfig ?? value.config : value.config;
+        setConfig(preferred);
+        setEditConfig(!preferred.model);
       })
       .catch((err) => current && setError(describeError(err)));
     return () => {
       current = false;
     };
-  }, [reload]);
+  }, [reload,mode]);
   useEffect(
     () => () => {
       const requestId = active.current;
@@ -637,6 +639,7 @@ export default function ImageGeneration({
                         setKey("");
                         setConfig({
                           ...config,
+                          modelReference: undefined,
                           useChatKey,
                           baseUrl: useChatKey
                             ? service.chatBaseUrl
@@ -665,7 +668,7 @@ export default function ImageGeneration({
                       disabled={!!working || config.useChatKey}
                       onChange={(e) => {
                         setKey("");
-                        setConfig({ ...config, baseUrl: e.target.value });
+                        setConfig({ ...config, modelReference:undefined, baseUrl: e.target.value });
                       }}
                     />
                   </label>
@@ -676,11 +679,11 @@ export default function ImageGeneration({
                       placeholder="gpt-image-1"
                       disabled={!!working}
                       onChange={(e) =>
-                        setConfig({ ...config, model: e.target.value })
+                        setConfig({ ...config, modelReference:undefined, model: e.target.value })
                       }
                     />
                   </label>
-                  {!config.useChatKey && (
+                  {!config.useChatKey && !config.modelReference && (
                     <label>
                       API Key
                       <input

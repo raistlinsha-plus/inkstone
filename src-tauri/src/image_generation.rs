@@ -20,6 +20,8 @@ const MAX_RESPONSE: usize = 32 * 1024 * 1024;
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GenerationConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    model_reference: Option<String>,
     base_url: String,
     model: String,
     use_chat_key: bool,
@@ -29,6 +31,7 @@ pub struct GenerationConfig {
 #[serde(rename_all = "camelCase")]
 pub struct ConfigView {
     config: GenerationConfig,
+    edit_config: Option<GenerationConfig>,
     chat_base_url: String,
     chat_enabled: bool,
     has_key: bool,
@@ -36,10 +39,12 @@ pub struct ConfigView {
 
 #[tauri::command]
 pub fn image_generation_settings(state: State<'_, AppState>) -> Result<ConfigView, String> {
-    let chat = crate::settings(&state)?.chat;
+    let settings = crate::settings(&state)?;
+    let chat = settings.chat;
     let mut config = match fs::read(state.data_dir.join(SETTINGS)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "无法读取图片生成设置")?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => GenerationConfig {
+            model_reference: None,
             base_url: chat.base_url.clone(),
             model: String::new(),
             use_chat_key: chat.enabled,
@@ -49,9 +54,45 @@ pub fn image_generation_settings(state: State<'_, AppState>) -> Result<ConfigVie
     if !chat.enabled || config.base_url != chat.base_url {
         config.use_chat_key = false;
     }
-    let has_key = crate::has_local_key(&state, "generation", &config.base_url)?;
+    let selected = |u: &str| {
+        settings
+            .model_catalog
+            .as_ref()
+            .and_then(|c| c.selected(u))
+            .map(|(s, m)| GenerationConfig {
+                base_url: s.address.clone(),
+                model: m.id.clone(),
+                model_reference: Some(m.reference.clone()),
+                use_chat_key: false,
+            })
+    };
+    let unassigned = || GenerationConfig {
+        base_url: chat.base_url.clone(),
+        model: String::new(),
+        use_chat_key: false,
+        model_reference: None,
+    };
+    if settings.model_catalog.is_some() {
+        config = selected("generation").unwrap_or_else(unassigned)
+    } else {
+        config.model_reference = None;
+    }
+    let edit_config = settings
+        .model_catalog
+        .as_ref()
+        .map(|_| selected("edit").unwrap_or_else(unassigned));
+    let has_key = if let Some((s, _)) = settings
+        .model_catalog
+        .as_ref()
+        .and_then(|c| c.selected("generation"))
+    {
+        crate::local_key_raw(&state, &s.credential_slot, &s.address)?.is_some()
+    } else {
+        crate::has_local_key(&state, "generation", &config.base_url)?
+    };
     Ok(ConfigView {
         config,
+        edit_config,
         chat_base_url: chat.base_url,
         chat_enabled: chat.enabled,
         has_key,
@@ -207,6 +248,28 @@ async fn generate(
     Ok(format!("data:{mime};base64,{b64}"))
 }
 
+pub(crate) async fn test_connection(
+    client: &reqwest::Client,
+    provider: &Provider,
+    key: Option<&str>,
+    edit: bool,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    // A fixed, valid 1×1 PNG; the test never uses a local document or user image.
+    let reference=edit.then_some("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY9sAAAAASUVORK5CYII=");
+    generate(
+        client,
+        provider,
+        key,
+        "Create a plain blue square.",
+        reference,
+        cancel,
+        || {},
+    )
+    .await
+    .map(|_| ())
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ImageTopic {
@@ -261,7 +324,30 @@ pub async fn image_generation_preview(
         ..Provider::default()
     };
     providers::validate(&p)?;
-    let chat = crate::settings(&state)?.chat;
+    let settings = crate::settings(&state)?;
+    let chosen_slot = if let Some(token) = config.model_reference.as_ref() {
+        let usage = if reference.is_some() {
+            "edit"
+        } else {
+            "generation"
+        };
+        let (s, m) = settings
+            .model_catalog
+            .as_ref()
+            .and_then(|c| c.find(token, usage))
+            .ok_or("该图片模型已停用或不支持本次操作")?;
+        if s.address != config.base_url
+            || m.id != config.model
+            || config.use_chat_key
+            || api_key.is_some()
+        {
+            return Err("目标图片服务已变化，请重新选择".into());
+        }
+        Some(s.credential_slot.clone())
+    } else {
+        None
+    };
+    let chat = settings.chat;
     if config.use_chat_key && (!chat.enabled || chat.base_url.trim() != config.base_url) {
         return Err("仅可在已启用的同一问答地址使用问答密钥".into());
     }
@@ -277,7 +363,9 @@ pub async fn image_generation_preview(
         let pixels = reference
             .map(|r| reference_pixels(&state.data_dir, r))
             .transpose()?;
-        let key = {
+        let key = if let Some(slot) = chosen_slot {
+            crate::local_key_raw(&state, &slot, &p.base_url)?
+        } else {
             let _mutation = crate::maintenance::mutation(&state.data_dir)?;
             if !config.use_chat_key {
                 local_credentials::save(

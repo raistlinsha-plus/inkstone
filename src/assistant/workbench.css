@@ -1116,3 +1116,13 @@
 .assistant-extra-actions .assistant-technical[open] { flex-basis: 100%; }
 
 .assistant-extra-actions[hidden] { display: none; }
+
+.assistant-history-context { margin-block: .35rem; font-size: .82em; }
+.assistant-history-context summary { cursor: pointer; }
+.workbench-history .conversation-activity {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  font-weight: normal;
+}

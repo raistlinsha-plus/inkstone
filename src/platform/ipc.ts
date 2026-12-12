@@ -1,5 +1,7 @@
 /** App orchestration boundary. Wire names/fields are unchanged; remaining dialogs migrate by domain. */
 import { invoke as transport } from "@tauri-apps/api/core";
+import type { Snapshot as CompanionSnapshot } from "../companion/types";
+import type { HistoryHit, QuickSearchQuery } from "../space/quickSearch";
 import type { LibraryView, LibraryDocument } from "../library";
 import type { CalendarDocument } from "../content/calendar";
 import type { RecoveryReport } from "../RecoveryDialog";
@@ -20,6 +22,7 @@ import type {
   IndexPlan,
   Chunk,
   SearchResponse,
+  SearchResult,
   ChatResponse,
 } from "../types";
 type Command<A, R> = { args: A; result: R };
@@ -30,6 +33,11 @@ type Query = Scope & {
   requestId: string;
 };
 export interface Commands {
+  quick_search_passages: Command<QuickSearchQuery, SearchResult[]>;
+  quick_search_history: Command<QuickSearchQuery, HistoryHit[]>;
+  companion_state: Command<undefined, CompanionSnapshot>;
+  question_needs_document: Command<{question:string;hasHistory:boolean},boolean>;
+  local_version_question: Command<{question:string},boolean>;
   wiki_active_run: Command<{ projectId: string }, string | null>;
   wiki_cancel: Command<{ projectId: string; runId: string }, void>;
   office_link_result: Command<{ jobId: string; kind: "tasks" | "cover"; documentId: string }, unknown>;

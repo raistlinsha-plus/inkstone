@@ -150,3 +150,15 @@
 .history-source-review li {display:grid;padding:8px 0;border-bottom:1px solid var(--ui-line);gap:3px}
 .history-source-review small, .history-source-review p {color:var(--ui-muted);line-height:1.6}
 .history-source-review footer {justify-content:flex-end;margin-top:18px}
+.assistant-recovery {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+  margin-block: 0.5rem;
+  font-size: 0.875rem;
+}
+.assistant-recovery p { margin: 0; }
+.assistant-recovery .assistant-evidence { margin: 0; }
+.assistant-recovery summary { cursor: pointer; color: var(--ui-muted); }
+.assistant-recovery small { display: block; overflow-wrap: anywhere; margin-block: 0.25rem; }
+.assistant-recovery button { padding: 0.25rem 0.55rem; }

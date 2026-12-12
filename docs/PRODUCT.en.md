@@ -4,7 +4,18 @@
 
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
-## What you can do in v1.8.3
+## Chat, read a note and prepare a meeting
+
+| What you want to do | Where to start | What to check |
+| --- | --- | --- |
+| Ask an everyday question or revise an earlier draft | Open **AI chat**. For a revision, refer to the turn and option you want to change. | Open another conversation while you wait, then return to read the result. |
+| Summarize an open note and distinguish current material from history | Save the note and choose **Ask about this document**. | Open the cited text and check dates, versions and which person or project each fact describes. |
+| Prepare a meeting from weekly reports | In **Office tasks**, choose meeting materials, add the reports and specify the duration. | Reopen the job, review the quotes, then save the agenda and invitation separately. |
+| Inspect how a space retrieves sources | Open space management to inspect retrieval settings and document chunks. | Preview splits, merges and exclusions before applying them. [Guide to editing chunks](DELIVERY-v1.10.0.en.md) |
+
+On new questions, standalone chat passed 36/48 on the first attempt and the document sidebar passed 29/48. If a stream breaks, Inkstone keeps the text that arrived. You can retry manually. [v1.11.3 guide and results](DELIVERY-v1.11.3.en.md)
+
+## Bring a source change into an existing brief
 
 A weekly report opens with a walkthrough on 11 December. Its final section moves the checklist deadline to 14 December. Select that section, compare it with the old wording and apply only the change to the checklist. When the report changes again, return to the source from your brief and decide whether it needs another edit. [Try the fictional brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo).
 
@@ -14,7 +25,7 @@ A weekly report opens with a walkthrough on 11 December. Its final section moves
 | A source changed after you used it in a brief. | Since v1.8.2, choose **Review changes** in the brief. | Compare the current draft with the source. Keep the wording if a sentence simply moved, or prepare a new suggestion if the decision changed. |
 | A long report leaves the decision until the end. | In v1.8.3, review excerpts for briefs, meetings and topics. | Check sections, line numbers and excluded passages. Topics also support custom ranges and selecting unsent text. Verify the quotes before writing or publishing. |
 
-[Release guide and limits](DELIVERY-v1.8.3.en.md) · [Changelog](../CHANGELOG.md)
+[Brief updates and limitations](DELIVERY-v1.8.3.en.md) · [Changelog](../CHANGELOG.md)
 
 ## Start with two notes
 

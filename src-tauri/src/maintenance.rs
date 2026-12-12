@@ -52,6 +52,7 @@ fn secure_tree(path: &Path) -> Result<(), String> {
 #[derive(Default)]
 struct GateState {
     active: usize,
+    answers: usize,
     preparing: bool,
     blocked: Option<String>,
 }
@@ -70,6 +71,28 @@ fn gate(data: &Path) -> Arc<Gate> {
         .or_default()
         .clone()
 }
+/// Keep a durable candidate writable until its remote response has been recorded.
+/// A snapshot declines a live answer instead of draining an unbounded network wait.
+pub(crate) struct AnswerPermit(Arc<Gate>);
+pub(crate) fn begin_answer(data: &Path) -> Result<AnswerPermit, String> {
+    let g = gate(data);
+    {
+        let mut state = g.state.lock().map_err(|_| "资料维护状态不可用")?;
+        if state.preparing {
+            return Err("资料库正在维护，请稍后重新发送。".into());
+        }
+        state.answers += 1;
+    }
+    Ok(AnswerPermit(g))
+}
+impl Drop for AnswerPermit {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.0.state.lock() {
+            state.answers = state.answers.saturating_sub(1);
+        }
+    }
+}
+
 pub struct MutationPermit(Arc<Gate>);
 impl Drop for MutationPermit {
     fn drop(&mut self) {
@@ -129,7 +152,7 @@ fn exclusive_inner(data: &Path, recovery: bool) -> Result<ExclusiveGuard, String
     let g = gate(data);
     {
         let mut s = g.state.lock().map_err(|_| "BUSY:资料维护状态不可用")?;
-        if s.preparing || s.active > 0 {
+        if s.preparing || s.active > 0 || s.answers > 0 {
             return Err("BUSY:资料正在处理中，请稍后重试".into());
         }
         if let Some(error) = s.blocked.as_ref().filter(|_| !recovery) {
@@ -155,6 +178,9 @@ impl SnapshotGuard {
             if s.preparing {
                 return Err("已有备份任务正在运行".into());
             }
+            if s.answers > 0 {
+                return Err("有回答正在生成或排队。请等待回答完成或停止后再备份。".into());
+            }
             s.preparing = true;
             while s.active > 0 {
                 match g.drained.wait(s) {
@@ -178,7 +204,7 @@ impl Drop for SnapshotGuard {
         }
     }
 }
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
 const STORES: [&str; 3] = ["assistant.sqlite3", "companion.sqlite3", "wiki.sqlite3"];
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_FILE: u64 = 128 * 1024 * 1024;
@@ -255,11 +281,22 @@ fn warnings() -> Vec<String> {
 }
 fn manifest_warnings(manifest: &Manifest) -> Vec<String> {
     let mut result = warnings();
-    if manifest.stores.iter().any(|s| s.path == "assistant.sqlite3") {
+    if manifest
+        .files
+        .iter()
+        .any(|e| e.path == crate::chunk_manager::portable::ENTRY)
+    {
+        result.push("包含受管文档切片规则及可用的上一版边界。恢复时按原文重建关键词索引，不含向量。无法对应原文的手动边界需重新核对。".into());
+    }
+    if manifest
+        .stores
+        .iter()
+        .any(|s| s.path == "assistant.sqlite3")
+    {
         result.push("简报准备草稿、未提交的审阅勾选、措辞修改和改期选择只保存在本机界面中，不随便携备份恢复。".into());
     }
     for (name, label) in [
-        ("assistant.sqlite3", "知识会话历史和草稿，以及库中已有的办公任务、简报要求、资料节选、写入回执和改期关联"),
+        ("assistant.sqlite3", "知识会话历史和草稿、已保存的空间问答规则，以及库中已有的办公任务、简报要求、资料节选、写入回执和改期关联"),
         ("companion.sqlite3", "角色进度、偏好和待处理经历"),
         ("wiki.sqlite3", "知识 Wiki 页面、来源和审阅记录"),
     ] {
@@ -284,6 +321,7 @@ fn validate_name(name: &str) -> Result<(), String> {
         return Err("备份条目路径不安全".into());
     }
     if name != "library/catalog.sqlite3"
+        && name != crate::chunk_manager::portable::ENTRY
         && !name.starts_with("library/projects/")
         && !name.starts_with("library/history/")
         && !name.starts_with("drafts/")
@@ -597,6 +635,14 @@ fn create_backup_with_hook(
         add_source(&mut sources, data, &data.join("library/projects"))?;
         add_source(&mut sources, data, &data.join("library/history"))?;
         let view = library::list(data)?;
+        let rules = crate::chunk_manager::portable::export(data, &view)?;
+        if let Some(bytes) = &rules {
+            let path = stage.join(crate::chunk_manager::portable::ENTRY);
+            let mut output = private_file(&path)?;
+            output.write_all(bytes).map_err(err)?;
+            output.sync_all().map_err(err)?;
+            sources.push((crate::chunk_manager::portable::ENTRY.into(), path));
+        }
         let mut drafts = vec![];
         for d in view.documents {
             let root = library::project_root(data, &d.project_id)?;
@@ -644,8 +690,10 @@ fn create_backup_with_hook(
             });
         }
         let manifest = Manifest {
-            format: if auxiliary_names.contains("wiki.sqlite3") {
+            format: if rules.is_some() {
                 FORMAT
+            } else if auxiliary_names.contains("wiki.sqlite3") {
+                3
             } else {
                 2
             },
@@ -687,6 +735,9 @@ fn create_backup_with_hook(
         // An external editor does not enter the application gate. Recheck all earlier
         // files and directory membership after the entire archive has been validated.
         recheck_sources(data, &sources, &manifest, &members, &catalog_hash)?;
+        if crate::chunk_manager::portable::export(data, &library::list(data)?)? != rules {
+            return Err("备份期间切片规则发生变化，请重试".into());
+        }
         if auxiliary_members(data)? != auxiliary_names {
             return Err("备份期间会话或角色数据库清单变化".into());
         }
@@ -743,6 +794,9 @@ fn inspect(zip: &mut ZipArchive<File>, manifest: &Manifest) -> Result<(), String
     }
     if !known.contains_key("library/catalog.sqlite3") {
         return Err("清单缺少目录数据库".into());
+    }
+    if known.contains_key(crate::chunk_manager::portable::ENTRY) != (manifest.format >= 4) {
+        return Err("切片规则清单与备份版本不一致".into());
     }
     let mut store_paths = HashSet::new();
     for store in &manifest.stores {
@@ -954,6 +1008,7 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
         let result = (|| {
             extract(zip, m, &stage)?;
             restored_catalog_check(&stage, m)?;
+            crate::chunk_manager::portable::import(&stage, None)?;
             Ok(BackupValidation {
                 valid: true,
                 path: path.display().to_string(),
@@ -1006,6 +1061,7 @@ fn restore_backup_with_hook(
         let result = (|| {
             extract(zip, m, &stage)?;
             restored_catalog_check(&stage, m)?;
+            crate::chunk_manager::portable::import(&stage, Some(&target))?;
             // Recovery draft filenames depend on the workspace root, so rebind to the final new root.
             for d in &m.drafts {
                 let ws = Workspace {
@@ -1245,9 +1301,15 @@ mod tests {
         drop(Connection::open(&db).unwrap());
         let connection = open_snapshot_db(&db).unwrap();
         assert!(rusqlite::version_number() >= 3_053_002);
-        assert!(connection.db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE).unwrap());
-        assert!(!connection.db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA).unwrap());
-        assert!(connection.execute("CREATE TABLE forbidden(id)", []).is_err());
+        assert!(connection
+            .db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE)
+            .unwrap());
+        assert!(!connection
+            .db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA)
+            .unwrap());
+        assert!(connection
+            .execute("CREATE TABLE forbidden(id)", [])
+            .is_err());
         #[cfg(unix)]
         {
             let link = data.path().join("link.sqlite3");

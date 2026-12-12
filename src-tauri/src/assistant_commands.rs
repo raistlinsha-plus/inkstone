@@ -124,6 +124,20 @@ fn scope_label(state: &AppState, ws: &Workspace, scope: Option<&str>) -> Result<
     }
 }
 #[tauri::command]
+pub fn assistant_pin(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    general: Option<bool>,
+    pinned: bool,
+) -> Result<(), String> {
+    assistant::set_pin(
+        &state.data_dir,
+        &owner(&state, general)?,
+        &conversation_id,
+        pinned,
+    )
+}
+#[tauri::command]
 pub fn assistant_list(
     state: State<'_, AppState>,
     include_archived: Option<bool>,
@@ -252,6 +266,21 @@ pub fn assistant_select_candidate(
         expected_revision,
     )
 }
+struct Ask {
+    conversation_id: String,
+    question: String,
+    parent_turn_id: Option<String>,
+    regenerate_turn_id: Option<String>,
+    request_id: String,
+    expected_revision: i64,
+    semantic: Option<bool>,
+    retrieval_mode: Option<String>,
+    memory_options: Option<memory::Options>,
+    general: Option<bool>,
+    sources: Option<crate::assistant_sources::Selection>,
+    vision_consent: Option<crate::assistant_images::VisionConsent>,
+    web_access: Option<crate::assistant_sources::WebAccess>,
+}
 #[tauri::command]
 pub async fn assistant_ask(
     app: tauri::AppHandle,
@@ -270,144 +299,264 @@ pub async fn assistant_ask(
     vision_consent: Option<crate::assistant_images::VisionConsent>,
     web_access: Option<crate::assistant_sources::WebAccess>,
 ) -> Result<assistant::Conversation, String> {
-    crate::request_receipt::observe(async {
-    let _busy = crate::begin_chat(&state, &request_id)?;
-    let options = memory_options.unwrap_or_default();
-    if general == Some(true) {
-        check_general_available()?;
-        if options.history.is_some() {
-            return Err("通用问答暂不支持附加其他会话的历史背景".into());
-        }
-        let mode = retrieval_mode.as_deref().unwrap_or("hybrid");
-        let mut started = assistant::begin_with_sources(
-            &state.data_dir,
-            assistant::GENERAL_OWNER,
-            &conversation_id,
+    run_ask(
+        Some(&app),
+        &state,
+        Ask {
+            conversation_id,
+            question,
+            parent_turn_id,
+            regenerate_turn_id,
+            request_id,
             expected_revision,
-            &question,
-            parent_turn_id.as_deref(),
-            regenerate_turn_id.as_deref(),
-            &request_id,
-            mode,
+            semantic,
+            retrieval_mode,
+            memory_options,
+            general,
             sources,
+            vision_consent,
             web_access,
-        )?;
-        started.vision_consent = vision_consent;
-        let _ = app.emit(
-            "assistant-accepted",
-            serde_json::json!({"requestId":request_id}),
-        );
-        let result = crate::assistant_runtime::general(
-            Some(&app),
-            &state,
-            &started,
-            &request_id,
-            mode,
-            &options,
-        )
-        .await;
-        return assistant::finish(
-            &state.data_dir,
-            assistant::GENERAL_OWNER,
-            &started,
-            result.as_ref().map_err(String::as_str),
-            state.cancel_chat.load(Ordering::SeqCst),
-        );
-    }
-    let (ws, id) = context(&state)?;
-    if let Some(reference) = &options.history {
-        if reference.digest.is_empty() {
-            return Err("请先预览历史问题".into());
-        }
-        let c = assistant::get(&state.data_dir, &id, &conversation_id)?;
-        memory::history(&state.data_dir, &id, c.scope.as_deref(), reference)?;
-    }
-    let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let started = assistant::begin_with_sources(
-        &state.data_dir,
-        &id,
-        &conversation_id,
-        expected_revision,
-        &question,
-        parent_turn_id.as_deref(),
-        regenerate_turn_id.as_deref(),
-        &request_id,
-        retrieval_mode
-            .as_deref()
-            .unwrap_or(if semantic == Some(false) {
-                "keyword"
-            } else {
-                "hybrid"
-            }),
-        None,
-        web_access,
-    )?;
-    // Acknowledgement follows durable acceptance. UI retains the input on all
-    // failures before begin; a dropped event falls back to the final response.
-    let _ = app.emit(
-        "assistant-accepted",
-        serde_json::json!({"requestId":request_id}),
-    );
-    let prepared = assistant::grounding::prepare(&state.data_dir, &ws, &started);
-    let result = match prepared {
-        Ok(prepared) if prepared.clarification.is_some() => Ok(ChatResponse {
-            external_sources: vec![],
-            trace: None,
-            memory: None,
-            finish_reason: "no_evidence".into(),
-            text: prepared.clarification.unwrap_or_default(),
-            sources: vec![],
-            warning: Some("追问需要明确当前对象或指标，未调用模型。".into()),
-            retrieval_mode: "none".into(),
-            rerank_status: "not-requested".into(),
-            model: String::new(),
-            scope: started.scope.clone(),
-            chart_warnings: vec![],
-            rejected_charts: vec![],
-            citation_checks: vec![],
-        }),
-        Ok(prepared) => match scope_label(&state, &ws, started.scope.as_deref()) {
-            Ok(_) => {
-                crate::ask_pipeline(
-                    Some(&app),
-                    &state,
-                    &prepared.retrieval_question,
-                    &started.prompt_question,
-                    started.scope.clone(),
-                    &request_id,
-                    semantic,
-                    retrieval_mode,
-                    prepared.gate.as_ref(),
-                    Some(memory::Run {
-                        workspace: id.clone(),
-                        options,
-                    }),
-                    Some(&started.grounded_question),
-                    started.web_access,
-                    started.previous_questions.last().map(String::as_str),
-                )
-                .await
-            }
-            Err(e) => Err(e),
         },
-        Err(e) => Err(e),
-    };
-    let changed = generation != state.workspace_generation.load(Ordering::SeqCst);
-    let result = if changed {
-        Err("资料空间已变化，已撤回本轮生成结果".into())
-    } else {
-        result
-    };
-    let result = assistant::finish(
-        &state.data_dir,
-        &id,
-        &started,
-        result.as_ref().map_err(String::as_str),
-        state.cancel_chat.load(Ordering::SeqCst),
-    );
-    if changed {
-        return Err("资料空间已变化，请在当前空间继续问答".into());
-    }
-    result
-    }).await
+    )
+    .await
 }
+
+async fn run_ask(
+    app: Option<&tauri::AppHandle>,
+    state: &AppState,
+    input: Ask,
+) -> Result<assistant::Conversation, String> {
+    let Ask {
+        conversation_id,
+        question,
+        parent_turn_id,
+        regenerate_turn_id,
+        request_id,
+        expected_revision,
+        semantic,
+        retrieval_mode,
+        memory_options,
+        general,
+        sources,
+        vision_consent,
+        web_access,
+    } = input;
+    let _writable = crate::maintenance::begin_answer(&state.data_dir)?;
+    let lease = state.chat_runs.register(&request_id, &conversation_id)?;
+    let report = |ahead| {
+        crate::chat_transport::queued();
+        let _ = app.map(|app|app.emit("chat-status", serde_json::json!({"requestId":request_id,"stage":"queued","detail": format!("排队中 · 前方 {ahead} 个会话")})));
+    };
+    lease
+        .observe(
+            state,
+            crate::chat_transport::observe(app, &request_id, crate::request_receipt::observe(async {
+                let mut options = memory_options.unwrap_or_default();
+                let configured = crate::settings(state)?;
+                options.require_pinned_retry = configured.chat.enabled;
+                if regenerate_turn_id.is_some() {
+                    // A draft's override cannot redirect an accepted turn. An explicit
+                    // replacement arrives as retry_model after reviewing its destination.
+                    options.model = None;
+                } else if configured.chat.enabled && options.model.is_none() {
+                    let catalog = crate::model_catalog::Catalog::current(&state.data_dir, &configured)?;
+                    let source_owner = if general == Some(true) {
+                        sources.as_ref().and_then(|s| s.project_id.as_ref()).map(|p| format!("managed:{p}"))
+                    } else {
+                        Some(context(state)?.1)
+                    };
+                    let mut selected = String::new();
+                    if let Some(owner) = source_owner.filter(|_| options.reading_mode != Some(memory::ReadingMode::General)) {
+                        selected = crate::space_rules::settings_snapshot(&state.data_dir, &owner)?.rules.model;
+                    }
+                    options.model = if selected.is_empty() {
+                        catalog.defaults.get("chat").cloned()
+                    } else if let Some((service,_)) = catalog.selected("chat") {
+                        Some(service.models.iter().find(|m| m.id == selected && m.uses.iter().any(|u| u=="chat"))
+                            .map_or(selected.clone(), |m| m.reference.clone()))
+                    } else {
+                        Some(selected)
+                    };
+                }
+                if general == Some(true) {
+                    check_general_available()?;
+                    if options.history.is_some() {
+                        return Err("通用问答暂不支持附加其他会话的历史背景".into());
+                    }
+                    let mode = retrieval_mode.as_deref().unwrap_or("hybrid");
+                    let mut started = assistant::begin_with_reading(
+                        &state.data_dir,
+                        assistant::GENERAL_OWNER,
+                        &conversation_id,
+                        expected_revision,
+                        &question,
+                        parent_turn_id.as_deref(),
+                        regenerate_turn_id.as_deref(),
+                        &request_id,
+                        mode,
+                        sources,
+                        web_access,
+                        &mut options,
+                    )?;
+                    started.vision_consent = vision_consent;
+                    let _ = app.map(|app| {
+                        app.emit(
+                            "assistant-accepted",
+                            serde_json::json!({"requestId":request_id}),
+                        )
+                    });
+                    let result = match lease
+                        .ready_for(state, &started, assistant::GENERAL_OWNER, report)
+                        .await
+                    {
+                        Err(e) => Err(e),
+                        Ok(()) => {
+                            crate::assistant_runtime::general(
+                                app,
+                                state,
+                                &started,
+                                &request_id,
+                                mode,
+                                &options,
+                            )
+                            .await
+                        }
+                    };
+                    return assistant::finish(
+                        &state.data_dir,
+                        assistant::GENERAL_OWNER,
+                        &started,
+                        result.as_ref().map_err(String::as_str),
+                        crate::chat_runs::cancel(state).load(Ordering::SeqCst),
+                    );
+                }
+                let (ws, id) = context(state)?;
+                if let Some(reference) = &options.history {
+                    if reference.digest.is_empty() {
+                        return Err("请先预览历史问题".into());
+                    }
+                    let c = assistant::get(&state.data_dir, &id, &conversation_id)?;
+                    memory::history(&state.data_dir, &id, c.scope.as_deref(), reference)?;
+                }
+                let generation = crate::chat_runs::generation(state);
+                let started = assistant::begin_with_reading(
+                    &state.data_dir,
+                    &id,
+                    &conversation_id,
+                    expected_revision,
+                    &question,
+                    parent_turn_id.as_deref(),
+                    regenerate_turn_id.as_deref(),
+                    &request_id,
+                    retrieval_mode
+                        .as_deref()
+                        .unwrap_or(if semantic == Some(false) {
+                            "keyword"
+                        } else {
+                            "hybrid"
+                        }),
+                    None,
+                    web_access,
+                    &mut options,
+                )?;
+                // Acknowledgement follows durable acceptance. UI retains the input on all
+                // failures before begin; a dropped event falls back to the final response.
+                let _ = app.map(|app| {
+                    app.emit(
+                        "assistant-accepted",
+                        serde_json::json!({"requestId":request_id}),
+                    )
+                });
+                options.branch = Some(Box::new(started.clone()));
+                let prepared = if options.selection.is_some()
+                    || options.reading_mode == Some(memory::ReadingMode::General)
+                    || (started.previous_answer.is_some() && crate::assistant_runtime::reading::plain_followup(&started.grounded_question))
+                    || (started.scope.is_some() && crate::assistant_runtime::reading::facts::refers_to_document(&started.grounded_question))
+                    || crate::assistant_runtime::reading::self_contained(
+                        &started.grounded_question,
+                        started.previous_questions.last().map(String::as_str),
+                    ) {
+                    Ok(assistant::grounding::Prepared {
+                        retrieval_question: started.grounded_question.clone(),
+                        gate: None,
+                        clarification: None,
+                    })
+                } else {
+                    assistant::grounding::prepare(&state.data_dir, &ws, &started)
+                };
+                let result = match lease
+                    .ready_for(state, &started, &id, report)
+                    .await
+                    .and(prepared)
+                {
+                    Ok(prepared) if prepared.clarification.is_some() => Ok(ChatResponse {
+                        external_sources: vec![],
+                        trace: None,
+                        memory: None,
+                        finish_reason: "no_evidence".into(),
+                        text: prepared.clarification.unwrap_or_default(),
+                        sources: vec![],
+                        warning: Some("追问需要明确当前对象或指标，未调用模型。".into()),
+                        retrieval_mode: "none".into(),
+                        rerank_status: "not-requested".into(),
+                        model: String::new(),
+                        scope: started.scope.clone(),
+                        chart_warnings: vec![],
+                        rejected_charts: vec![],
+                        citation_checks: vec![],
+                    }),
+                    Ok(prepared) => match scope_label(state, &ws, started.scope.as_deref()) {
+                        Ok(_) => {
+                            crate::ask_pipeline(
+                                app,
+                                state,
+                                &prepared.retrieval_question,
+                                &started.prompt_question,
+                                started.scope.clone(),
+                                &request_id,
+                                semantic,
+                                retrieval_mode,
+                                prepared.gate.as_ref(),
+                                Some(memory::Run {
+                                    workspace: id.clone(),
+                                    options,
+                                }),
+                                Some(&started.grounded_question),
+                                started.web_access,
+                                started.previous_questions.last().map(String::as_str),
+                            )
+                            .await
+                        }
+                        Err(e) => Err(e),
+                    },
+                    Err(e) => Err(e),
+                };
+                let changed = generation != crate::chat_runs::generation(state);
+                let result = if changed {
+                    Err("资料空间已变化，已撤回本轮生成结果".into())
+                } else {
+                    result
+                };
+                let result = assistant::finish(
+                    &state.data_dir,
+                    &id,
+                    &started,
+                    result.as_ref().map_err(String::as_str),
+                    crate::chat_runs::cancel(state).load(Ordering::SeqCst),
+                );
+                if changed {
+                    return Err("资料空间已变化，请在当前空间继续问答".into());
+                }
+                result
+            })),
+        )
+        .await
+}
+
+#[cfg(test)]
+#[path = "parallel_chat_tests.rs"]
+mod parallel_tests;
+
+#[cfg(test)]
+#[path = "release_panel_tests.rs"]
+mod release_panel;

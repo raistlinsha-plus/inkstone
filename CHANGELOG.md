@@ -1,5 +1,44 @@
 # Changelog
 
+## v1.11.3 · 问答与会议材料 / Chat and meeting materials
+
+- 等待问答时可以开另一个会话，断流后能找回已收到的文字并手动重试。Chat can keep running while you open a second conversation. A broken stream leaves its partial reply in the original conversation.
+- 从正文直接总结一篇笔记，在普通对话里接着改上一轮的指定方案。读多项事实或改稿时，请逐项核对出处和要求。Ask for a summary from the editor, or refer to a numbered option in an earlier turn to revise a draft.
+- 办公任务生成期间可返回聊天，再次打开原任务后可分别保存议程和邀请。Return to chat while meeting materials are generated, then review the quotes and save the agenda and invitation separately.
+- 从上次公开的 v1.8.3 升级还可获得单空间问答和检索规则、手动调整文档切片、顶栏搜索和按用途选模型。See the entries below for per-space retrieval rules, editable chunks, top-bar search and model providers.
+- 新题首答独立问答通过 36/48，文档侧栏通过 29/48。Both entry points had connection failures and incorrect answers. [完整结果 / Evaluation](evals/v1.11.3/RESULTS.zh-CN.md)
+
+[稳定源码 / Stable source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3) · [单列 Mac 测试包 / Unnotarized Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [中文指南](docs/DELIVERY-v1.11.3.md) · [English guide](docs/DELIVERY-v1.11.3.en.md)
+
+## v1.11.1 · Mac 本机版 / Local Mac build
+
+- v1.10.1 支持并行会话和按请求停止。Two conversations can generate independently.
+- v1.10.2 提供顶栏本地资料和会话搜索。Find a document, indexed passage or earlier question.
+- v1.11.0 按服务管理连接、模型与默认用途。Manage provider connections and choose models by role.
+- v1.11.1 改进跨轮引用及本机版本问答。Refer to earlier turns and ask about the running app.
+
+[中文使用说明](docs/DELIVERY-v1.11.1.md) · [English guide](docs/DELIVERY-v1.11.1.en.md)
+
+## v1.10.0 · 调整切片 / Adjust chunks
+
+按文档或空间试切，手动拆分、合并、排除与恢复。确认后事务写入，可回退单篇上一版。Preview, edit and roll back per-document layouts. [中文](docs/DELIVERY-v1.10.0.md) · [English](docs/DELIVERY-v1.10.0.en.md)
+
+## v1.9.1 · 检索规则与试问 / Test retrieval
+
+用预期原句比较已生效与草案，保存或载入前一版规则。Compare active and draft retrieval settings against expected quotes.
+
+## v1.9.0 · 独立问答与单库要求 / Chat and space instructions
+
+选取范围、模型与回答方式，继续阅读或改写，置顶和查找会话。Choose scope and model, continue reading or revising, and pin or find chats.
+
+## v1.8.5 · 空间管理 / Manage a space
+
+从文档进入空间或单篇切片，区分关键词、向量和待处理资料。Inspect index coverage and jump from chunks to their original lines.
+
+## v1.8.4 · 单篇直读 / Read a document
+
+两处问答入口共用单篇阅读逻辑。区分现行声明、历史和规划。Read the saved document from either entry point and distinguish current status from historical records.
+
 ## v1.8.3 · 从文末开始核对 / Read the closing decision
 
 在简报、准备会议和知识专题中先核对准备发出的节选。跳到末尾，按用途和资料版本查看发送记录。改稿、资料变化提醒与更新已有笔记一起交付。[中文](docs/DELIVERY-v1.8.3.md) · [English](docs/DELIVERY-v1.8.3.en.md)

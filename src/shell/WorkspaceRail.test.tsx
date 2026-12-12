@@ -41,12 +41,16 @@ function Rail({ location = "tasks" }: { location?: string }) {
   );
 }
 
-it("keeps destinations icon-only and shows one anchored hint after dwelling, dismissed as soon as the pointer leaves", () => {
+it("keeps short captions with their icons and shows a single anchored hint, dismissed on pointer leave", () => {
   vi.useFakeTimers();
   render(<Rail />);
   const tasks = screen.getByRole("button", { name: "任务" });
   const cal = screen.getByRole("button", { name: "日历" });
-  expect(tasks.textContent).toBe("");
+  expect(tasks.querySelector("svg")).not.toBeNull();
+  expect(tasks.querySelector(".rail-caption")?.textContent).toBe("任务");
+  const docs = screen.getByRole("button", { name: "我的文档" });
+  expect(docs.textContent).toBe("文档");
+  expect(screen.getByRole("button", { name: "搜索资料" })).toBeTruthy();
   expect(tasks.getAttribute("aria-current")).toBe("page");
   expect(cal.getAttribute("aria-current")).toBe(null);
   expect(document.querySelector(".workspace-rail [title]")).toBeNull();
@@ -91,4 +95,18 @@ it("shows the accessible label on keyboard focus and closes on Escape, activatio
   expect(
     screen.getByRole("button", { name: "日历" }).getAttribute("aria-current"),
   ).toBe("page");
+});
+
+it("expands the short document caption to its complete accessible name on hover", () => {
+  vi.useFakeTimers();
+  render(<Rail />);
+  const docs = screen.getByRole("button", { name: "我的文档" });
+  const caption = docs.querySelector(".rail-caption")!;
+  fireEvent.pointerOver(caption);
+  act(() => {
+    vi.advanceTimersByTime(350);
+  });
+  expect(screen.getByRole("tooltip").textContent).toBe("我的文档");
+  fireEvent.pointerOut(caption);
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });

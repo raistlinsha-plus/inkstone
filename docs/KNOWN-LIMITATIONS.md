@@ -1,4 +1,12 @@
-# Known limitations · v1.8.3
+# Known limitations · v1.11.3
+
+## Chat and meeting materials
+
+On the same 48 new questions, standalone chat passed 36 first attempts and the document sidebar passed 29. Standalone chat had three connection failures and nine content or routing errors. The sidebar had four connection failures and fifteen content or routing errors. Revisions can lose an earlier requirement, and document answers can miss facts when multiple subjects are involved. Check the source passages and the requested format before using an answer. [Release evaluation](DELIVERY-v1.11.3.en.md)
+
+A stream may fail before the first word or after part of an answer. Text already received stays in the conversation. Retry manually when appropriate. The provider may have processed the first request. Meeting tasks can also need a retry. Check the quotes, duration and recipients before saving an agenda or invitation.
+
+## Revising drafts and briefs
 
 Drafts and excerpts are local records. A draft can include unsent instructions and editable text in a portable backup. Keep backups private. Generated revisions can omit audience details. Check recipients, actions and deadlines before using a draft.
 

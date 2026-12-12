@@ -176,8 +176,8 @@ test("a late answer cannot populate another workspace", async () => {
   );
   h.rerender({ root: "/space/b" });
   await act(async () => {
-    pending.resolve(make("old"));
-    await expect(request).rejects.toThrow("空间已变化");
+    pending.resolve(make("created"));
+    await expect(request).resolves.toMatchObject({ id: "created" });
   });
   expect(h.result.current.conversation).toBeNull();
 });

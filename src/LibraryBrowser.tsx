@@ -11,7 +11,7 @@ import {
 import { imageName, mindName, label } from "./library/mediaTypes";
 import { layout, empty, FolderTree } from "./library/Organization";
 
-import { Image as Photo, Network, Layers, Folder } from "lucide-react";
+import { Image as Photo, Network, Layers, Folder, Settings2, BookOpen } from "lucide-react";
 import ModalDialog from "./ModalDialog";
 import SpaceNameDialog from "./library/SpaceNameDialog";
 import { translate as t, msg, documentCount } from "./i18n";
@@ -85,6 +85,8 @@ interface Props {
   onPin?: (id: string, pinned: boolean) => Promise<void>;
   onIndex?: () => void;
   onBackup?: () => void;
+  onManage?: () => void;
+  onChunks?: (path:string) => void;
   onTopics?: (ids?: string[]) => void;
   firstUseGuide?: ReactNode;
 }
@@ -115,7 +117,7 @@ export default function LibraryBrowser({
   onPin,
   onIndex,
   onBackup,
-  onTopics,
+  onTopics, onManage, onChunks,
   firstUseGuide,
 }: Props) {
   const [topicDocs,setTopicDocs]=useState<string[]>([]);
@@ -611,6 +613,11 @@ export default function LibraryBrowser({
                 }}
                 aria-label={d.title + "的操作"}
               >
+                {onChunks && d.projectId === projectId && d.status === "ready" && !imageName(d.path) && (
+                  <button role="menuitem" tabIndex={-1} disabled={busy} onClick={() => onChunks(d.path)}>
+                    <Database size={14} />{t("查看切片", "View chunks")}
+                  </button>
+                )}
                 {onPin && (
                   <button
                     role="menuitem"
@@ -962,6 +969,9 @@ export default function LibraryBrowser({
             </p>
           </div>
           <div className="library-heading-actions">
+            {onManage && <button type="button" className="button" disabled={busy} onClick={onManage}>
+              <Settings2 size={15}/>{t("空间管理","Manage space")}
+            </button>}
             <button
               className="button primary"
               disabled={busy}
@@ -1086,6 +1096,8 @@ export default function LibraryBrowser({
             >
               <Pencil size={16} />
             </button>
+            {onManage && <button className="icon-button" type="button" disabled={busy} onClick={onManage}
+              aria-label={t("空间管理","Manage space")} title={t("空间管理","Manage space")}><Settings2 size={16}/></button>}
             {!compact && (
               <>
                 <button
@@ -1138,6 +1150,7 @@ export default function LibraryBrowser({
               <Upload size={13} strokeWidth={2} aria-hidden="true" />
               <span>{msg("导入文档")}</span>
             </button>
+            {onTopics && <button type="button" disabled={busy} onClick={()=>onTopics()} title={t("知识专题","Topics")} aria-label={t("知识专题","Topics")}><BookOpen size={13}/><span>{t("专题","Topics")}</span></button>}
           </div>
         )}
         {compact && (

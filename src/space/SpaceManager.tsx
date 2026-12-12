@@ -1,0 +1,644 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import {
+  BookOpen,
+  ChevronRight,
+  FlaskConical,
+  Layers3,
+  LayoutDashboard,
+  MessageSquare,
+  RefreshCw,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import ModalDialog from "../ModalDialog";
+import { useLocale } from "../i18n";
+import { imeBoundary, isImeEvent } from "../platform/ime";
+import type { Workspace } from "../types";
+import { chunkApi, type Change, type Plan } from "./chunkApi";
+import {
+  cancelUpdate,
+  dismissUpdate,
+  filters,
+  filterOptions,
+  running,
+  stateLabel,
+  submitUpdate,
+  useRead,
+  useUpdate,
+  type Filter,
+} from "./state";
+import Overview from "./Overview";
+import ChunkBrowser from "./ChunkBrowser";
+import Trial from "./Trial";
+import ReviewChanges from "./ReviewChanges";
+import "./manager.css";
+
+export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki";
+type Destination = { tab: SpaceTab } | { sub: "rules" | "trial" } | "close";
+export interface SpaceManagerProps {
+  workspace: Workspace;
+  initialTab?: SpaceTab;
+  initialPath?: string | null;
+  initialLine?: number;
+  retrievalRules: ReactNode;
+  answerRules: ReactNode;
+  onClose: () => void;
+  onWiki: () => void;
+  onIndex: () => void;
+  onChanged?: () => void;
+  onOpenDocument?: (path: string, line: number) => void;
+  busy?: boolean;
+  readOnly?: boolean;
+}
+export default function SpaceManager(props: SpaceManagerProps) {
+  return <Manager key={props.workspace.root} {...props} />;
+}
+function Manager({
+  workspace,
+  initialTab = "overview",
+  initialPath,
+  initialLine,
+  retrievalRules,
+  answerRules,
+  onClose,
+  onWiki,
+  onIndex,
+  onChanged,
+  onOpenDocument,
+  busy = false,
+  readOnly = false,
+}: SpaceManagerProps) {
+  const { t } = useLocale();
+  const root = workspace.root;
+  const [tab, setTab] = useState<SpaceTab>(initialTab);
+  const [sub, setSub] = useState<"trial" | "rules">("rules");
+  const [path, setPath] = useState(initialPath ?? "");
+  const [batch, setBatch] = useState(false);
+  const [line, setLine] = useState(initialLine);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [search, setSearch] = useState("");
+  const [checked, setChecked] = useState<string[]>([]);
+  const [version, setVersion] = useState(0);
+  const [change, setChange] = useState<Change | null>(null);
+  const update = useUpdate(root),
+    working = running(update);
+  const locks = busy || working;
+  const body = useRef<HTMLDivElement>(null);
+  const [leave, setLeave] = useState<Destination | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  // The rules pane owns its draft. Check synchronously at the actual boundary
+  // so a save/blur in the same interaction cannot discard an in-flight edit.
+  const busyRules = () =>
+    body.current?.querySelector('[data-rules-busy="true"]');
+  const navigate = (to: Destination, discard = false) => {
+    if (to !== "close" && ("tab" in to ? tab === to.tab : sub === to.sub))
+      return true;
+    if (busyRules()) {
+      setWaiting(true);
+      return false;
+    }
+    if (!discard && body.current?.querySelector('[data-rules-dirty="true"]')) {
+      setLeave(to);
+      return false;
+    }
+    setWaiting(false);
+    if (to === "close") onClose();
+    else if ("tab" in to) setTab(to.tab);
+    else {
+      setBatch(false);
+      setSub(to.sub);
+    }
+    return true;
+  };
+  useEffect(() => {
+    if (!waiting || !body.current) return;
+    if (!busyRules()) {
+      setWaiting(false);
+      return;
+    }
+    const monitor = new MutationObserver(() => {
+      if (!busyRules()) setWaiting(false);
+    });
+    monitor.observe(body.current, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-rules-busy"],
+    });
+    return () => monitor.disconnect();
+  }, [waiting]);
+  const pages = [
+    ["overview", LayoutDashboard, t("概览", "Overview")],
+    ["chunks", Layers3, t("文档与切片", "Documents & chunks")],
+    ["retrieval", SlidersHorizontal, t("切片与检索", "Splitting & retrieval")],
+    ["answers", MessageSquare, t("问答规则", "Answer rules")],
+    ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
+  ] as const;
+  const labels: Record<SpaceTab, string> = {
+    overview: t("概览", "Overview"),
+    chunks: t("文档", "Chunks"),
+    retrieval: t("检索", "Search"),
+    answers: t("问答", "Answers"),
+    wiki: t("专题", "Topics"),
+  };
+  const data = useRead(JSON.stringify([root, version]), chunkApi.status);
+  const snapshot = data?.value;
+  const docs = snapshot?.documents ?? [];
+  const shown = docs.filter(
+    (d) =>
+      filters[filter](d) &&
+      (d.title + " " + d.path)
+        .toLocaleLowerCase()
+        .includes(search.trim().toLocaleLowerCase()),
+  );
+  const current =
+    (tab === "chunks" ? shown : docs).find((d) => d.path === path) ??
+    (tab === "chunks" ? shown : docs)[0];
+  const checkedSet = new Set(checked);
+  const selected = docs
+    .filter((d) => d.included && checkedSet.has(d.path))
+    .map((d) => d.path);
+  const selectedSet = new Set(selected);
+  const applied = useRef(update);
+  useEffect(() => {
+    if (update?.state === "done" && applied.current !== update) {
+      setLine(undefined);
+      setVersion((v) => v + 1);
+      setChecked([]);
+    }
+    applied.current = update;
+  }, [update]);
+  useEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [tab, sub]);
+  const select = (next: string) => {
+    setPath(next);
+    setLine(undefined);
+  };
+  const openList = (next: Filter, target = "") => {
+    setFilter(next);
+    setSearch("");
+    select(target);
+    setTab("chunks");
+  };
+  const trial = (useSelection = false) => {
+    setBatch(useSelection);
+    if (current) select(current.path);
+    setSub("trial");
+    setTab("retrieval");
+  };
+  const confirm = (plan?: Plan) => {
+    if (!change || locks || readOnly) return;
+    if (change.kind === "undo")
+      void submitUpdate(root, true, () => chunkApi.undo(change), onChanged);
+    else if (plan?.token && plan.changed)
+      void submitUpdate(
+        root,
+        false,
+        () => chunkApi.apply(change.request, plan.token),
+        onChanged,
+      );
+    else return;
+    setChange(null);
+  };
+  const title = t("管理此空间", "Manage this space");
+  const needData =
+    tab === "overview" ||
+    tab === "chunks" ||
+    (tab === "retrieval" && sub === "trial");
+  const retry = () => setVersion((v) => v + 1);
+  const readOnlyNote = (
+    <p className="sm-note">
+      {t(
+        "该空间为只读状态，可以查看现有索引或在本机试切。",
+        "This space is read-only. You can inspect the index or preview local splits.",
+      )}
+    </p>
+  );
+  return (
+    <ModalDialog
+      label={title + " · " + workspace.name}
+      onClose={() => navigate("close")}
+      backdropClassName="sm-cover"
+      className="sm-manager"
+    >
+      <header className="sm-header">
+        <div className="sm-row sm-ident">
+          <Layers3 size={21} />
+          <div>
+            <small>
+              {title} ·{" "}
+              {workspace.managedProjectId
+                ? t("本机空间", "Local space")
+                : t("外部目录", "External folder")}
+            </small>
+            <h2 title={workspace.name}>{workspace.name}</h2>
+          </div>
+        </div>
+        <div className="sm-row">
+          <button
+            className="sm-icon"
+            disabled={!data || working}
+            onClick={retry}
+            aria-label={t("重新核对索引", "Refresh index status")}
+            title={t("重新核对索引", "Refresh index status")}
+          >
+            <RefreshCw size={16} />
+          </button>
+          <button
+            className="sm-icon"
+            aria-label={t("关闭空间管理", "Close space manager")}
+            onClick={() => navigate("close")}
+          >
+            <X size={19} />
+          </button>
+        </div>
+      </header>
+      <div className="sm-layout" {...imeBoundary}>
+        <nav className="sm-nav" aria-label={title}>
+          {pages.map(([id, Icon, label], i) => (
+            <button
+              type="button"
+              key={id}
+              aria-label={label}
+              data-short={labels[id]}
+              data-autofocus={tab === id ? "" : undefined}
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => navigate({ tab: id })}
+              onKeyDown={(e) => {
+                if (isImeEvent(e)) return;
+                const step =
+                  e.key === "ArrowLeft" || e.key === "ArrowUp"
+                    ? -1
+                    : e.key === "ArrowDown" || e.key === "ArrowRight"
+                      ? 1
+                      : 0;
+                if (!step && e.key !== "Home" && e.key !== "End") return;
+                e.preventDefault();
+                const n =
+                  e.key === "Home"
+                    ? 0
+                    : e.key === "End"
+                      ? pages.length - 1
+                      : (i + step + pages.length) % pages.length;
+                if (navigate({ tab: pages[n][0] }))
+                  (
+                    e.currentTarget.parentElement?.children[n] as HTMLElement
+                  )?.focus();
+              }}
+            >
+              <Icon size={16} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="sm-body sm-stack" ref={body}>
+          {readOnly && readOnlyNote}
+          {waiting && (
+            <div role="status" className="sm-note sm-waiting">
+              {t(
+                "正在处理空间规则，请完成后再离开。",
+                "Wait for the current rules operation to finish before leaving.",
+              )}
+            </div>
+          )}
+          {update && (
+            <div
+              className={
+                "sm-between " +
+                (update.state === "error" ? "sm-warning" : "sm-note")
+              }
+              role={update.state === "error" ? "alert" : "status"}
+            >
+              <span>
+                {update.state === "running"
+                  ? t(
+                      "正在更新本机索引，可关闭此窗口。",
+                      "Updating locally. You may close this window.",
+                    )
+                  : update.state === "cancelling"
+                    ? t(
+                        "正在取消，等待本机事务完成…",
+                        "Cancelling, waiting for the local transaction…",
+                      )
+                    : update.state === "done"
+                      ? update.undo
+                        ? t("已回退文档索引", "Document index rolled back")
+                        : t(
+                            "已更新 " + update.count + " 篇文档的索引",
+                            "Updated indexes for " +
+                              update.count +
+                              " document(s)",
+                          )
+                      : t(
+                          "更新未完成，请重新核对后重试。",
+                          "Update incomplete. Refresh and retry.",
+                        )}{" "}
+                {update.error}
+              </span>
+              {working ? (
+                !update.undo && (
+                  <button
+                    className="sm-btn"
+                    disabled={update.state === "cancelling"}
+                    onClick={() => void cancelUpdate(root)}
+                  >
+                    {t("取消更新", "Cancel update")}
+                  </button>
+                )
+              ) : (
+                <div className="sm-row">
+                  {update.state === "error" && (
+                    <button
+                      className="sm-btn"
+                      onClick={() => {
+                        retry();
+                        dismissUpdate(root);
+                      }}
+                    >
+                      {t("重新核对", "Refresh")}
+                    </button>
+                  )}
+                  <button
+                    className="sm-icon"
+                    aria-label={t("关闭通知", "Dismiss notification")}
+                    onClick={() => dismissUpdate(root)}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {tab === "retrieval" && (
+            <div
+              className="sm-sub"
+              role="group"
+              aria-label={t("切片与检索", "Splitting & retrieval")}
+            >
+              <button
+                aria-pressed={sub === "rules"}
+                onClick={() => navigate({ sub: "rules" })}
+              >
+                <SlidersHorizontal size={15} />
+                {t("检索规则与试问", "Retrieval & testing")}
+              </button>
+              <button
+                aria-pressed={sub === "trial"}
+                onClick={() => navigate({ sub: "trial" })}
+              >
+                <FlaskConical size={15} />
+                {t("切片策略与试切", "Splitting preview")}
+              </button>
+            </div>
+          )}
+          {needData &&
+            !snapshot &&
+            (!data ? (
+              <p role="status">
+                {t("正在核对文档与索引…", "Checking documents and indexes…")}
+              </p>
+            ) : (
+              <div className="sm-warning" role="alert">
+                {data.error}
+                <button className="sm-btn" onClick={retry}>
+                  {t("重试", "Retry")}
+                </button>
+              </div>
+            ))}
+          {tab === "overview" && snapshot && (
+            <Overview
+              snapshot={snapshot}
+              onFilter={openList}
+              onDoc={(p) => openList("all", p)}
+              onIndex={onIndex}
+              onRules={() => trial(false)}
+              readOnly={readOnly}
+            />
+          )}
+          {tab === "chunks" && snapshot && (
+            <div className="sm-documents">
+              <aside
+                className="sm-picker sm-stack"
+                aria-label={t("空间文档", "Space documents")}
+              >
+                <input
+                  type="search"
+                  aria-label={t("查找文档", "Find document")}
+                  placeholder={t("查找标题或路径…", "Find title or path…")}
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setLine(undefined);
+                  }}
+                />
+                <select
+                  aria-label={t("筛选文档", "Filter documents")}
+                  value={filter}
+                  onChange={(e) => {
+                    setFilter(e.target.value as Filter);
+                    setLine(undefined);
+                  }}
+                >
+                  {Object.entries(filterOptions()).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label} · {docs.filter(filters[key as Filter]).length}
+                    </option>
+                  ))}
+                </select>
+                <div className="sm-between">
+                  <small>
+                    {t("匹配", "Matches")} · {shown.length}
+                  </small>
+                  {!!selected.length && (
+                    <button className="sm-link" onClick={() => setChecked([])}>
+                      {t("清空勾选", "Clear")}
+                    </button>
+                  )}
+                </div>
+                <div className="sm-doc-list">
+                  {shown.map((d) => (
+                    <div
+                      className="sm-doc"
+                      key={d.path}
+                      data-selected={current?.path === d.path}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={t("选择 ", "Select ") + d.title}
+                        checked={selectedSet.has(d.path)}
+                        disabled={!d.included}
+                        title={
+                          !d.included && /\.json$/i.test(d.path)
+                            ? t(
+                                "请先单独纳入此 JSON",
+                                "Include this JSON individually first",
+                              )
+                            : undefined
+                        }
+                        onChange={(e) =>
+                          setChecked(
+                            e.target.checked
+                              ? [...selected, d.path]
+                              : selected.filter((p) => p !== d.path),
+                          )
+                        }
+                      />
+                      <button
+                        title={d.path}
+                        aria-current={
+                          current?.path === d.path ? "true" : undefined
+                        }
+                        onClick={() => select(d.path)}
+                      >
+                        <span>{d.title}</span>
+                        <small>
+                          {d.chunkCount} {t("片", "chunks")} ·{" "}
+                          {d.keywordState !== "ready"
+                            ? stateLabel(d.keywordState)
+                            : d.vectorCount
+                              ? t("有向量", "Vectors")
+                              : t("仅关键词", "Keyword only")}
+                        </small>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {!!selected.length && (
+                  <button className="sm-btn" onClick={() => trial(true)}>
+                    {t("试切已选", "Preview selected")} · {selected.length}
+                  </button>
+                )}
+              </aside>
+              {current ? (
+                <ChunkBrowser
+                  key={JSON.stringify([current.path, version, line])}
+                  root={root}
+                  doc={current}
+                  initialLine={current.path === initialPath ? line : undefined}
+                  readOnly={readOnly}
+                  busy={locks}
+                  onReview={setChange}
+                  onTrial={() => trial(false)}
+                  onOpen={onOpenDocument}
+                />
+              ) : (
+                <p className="sm-note">
+                  {t("没有符合条件的文档。", "No matching documents.")}
+                </p>
+              )}
+            </div>
+          )}
+          {tab === "retrieval" && sub === "trial" && snapshot && (
+            <Trial
+              root={root}
+              documents={docs}
+              current={current}
+              selected={selected}
+              initialBatch={batch}
+              onReview={setChange}
+              onSelect={select}
+              busy={locks}
+            />
+          )}
+          {tab === "retrieval" && sub === "rules" && !readOnly && (
+            <div className="sm-injected">{retrievalRules}</div>
+          )}
+          {tab === "answers" && !readOnly && (
+            <div className="sm-injected">{answerRules}</div>
+          )}
+          {tab === "wiki" && (
+            <div className="sm-stack">
+              <div>
+                <h3>{t("知识专题", "Knowledge topics")}</h3>
+                <p>
+                  {t(
+                    "从文档区阅读已发布专题，核对来源变化，审阅草稿或管理维护授权。",
+                    "Open topics under Documents to read published material, review drafts and changes, or manage permissions.",
+                  )}
+                </p>
+              </div>
+              <div className="sm-box sm-stack">
+                <h4>{t("专题资料范围", "Topic scope")}</h4>
+                <p>
+                  {t(
+                    "专题问答仅使用已发布、仍然有效的核验原句。切片与检索设置不会扩大专题授权。",
+                    "Topic answers use only verified, still-valid passages in published topics. Retrieval settings do not expand access.",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "手动选段和后续整篇自动维护分别授权。更新索引不会自动发布专题。",
+                    "Selecting passages and enabling ongoing full-document maintenance are separate permissions. Index updates do not publish topics.",
+                  )}
+                </p>
+              </div>
+              {!readOnly && (
+                <div className="sm-row">
+                  <button className="sm-btn sm-primary" onClick={onWiki}>
+                    <BookOpen size={15} />
+                    {t("打开知识专题", "Open knowledge topics")}
+                    <ChevronRight size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+      {leave &&
+        createPortal(
+          <ModalDialog
+            label={t("放弃未保存的规则？", "Discard unsaved rules?")}
+            className="sm-review sm-discard"
+            backdropClassName="sm-cover sm-review-cover"
+            onClose={() => setLeave(null)}
+          >
+            <header className="sm-header">
+              <h2>{t("放弃未保存的规则？", "Discard unsaved rules?")}</h2>
+            </header>
+            <div className="sm-body sm-stack">
+              <p>
+                {t(
+                  "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
+                  "Leaving will discard this draft. Saved settings will stay unchanged.",
+                )}
+              </p>
+            </div>
+            <footer className="sm-footer">
+              <button
+                type="button"
+                data-autofocus
+                className="sm-btn sm-primary"
+                onClick={() => setLeave(null)}
+              >
+                {t("继续编辑", "Keep editing")}
+              </button>
+              <button
+                type="button"
+                className="sm-btn sm-destructive"
+                onClick={() => {
+                  setLeave(null);
+                  navigate(leave, true);
+                }}
+              >
+                {t("放弃更改", "Discard changes")}
+              </button>
+            </footer>
+          </ModalDialog>,
+          document.body,
+        )}
+      {change && (
+        <ReviewChanges
+          change={change}
+          name={workspace.name}
+          documents={docs}
+          disabled={readOnly || locks}
+          onClose={() => setChange(null)}
+          onConfirm={confirm}
+        />
+      )}
+    </ModalDialog>
+  );
+}

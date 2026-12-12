@@ -182,7 +182,8 @@ pub(crate) fn isolated_state(
         import_cancel: Arc::new(AtomicBool::new(false)),
         cancel_index: AtomicBool::new(false),
         indexing_path: Mutex::new(None),
-        cancel_chat: AtomicBool::new(false),
+        cancel_chat: std::sync::Arc::new(AtomicBool::new(false)),
+        chat_runs: Default::default(),
         provider_test: Mutex::new(None),
         search_request: Mutex::new(None),
         chat_request: Mutex::new(None),
@@ -466,6 +467,7 @@ async fn offline_context(
         &found,
         prepared.gate.as_ref(),
         &crate::settings(state)?.chat,
+        None,
         budget,
         false,
         state

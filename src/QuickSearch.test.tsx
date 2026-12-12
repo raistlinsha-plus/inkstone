@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import QuickSearch from "./shell/QuickSearch";
+import {
+  rememberLocation,
+  rememberStartup,
+  restoreLocation,
+  searchPinned,
+} from "./shell/workLocation";
+import { setLanguagePreference } from "./i18n";
+import type { Workspace } from "./types";
+import type { LibraryDocument } from "./library";
+
+const api = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", () => ({ invoke: api }));
+const workspace: Workspace = {
+  root: "/library/a",
+  name: "Notes",
+  managedProjectId: "a",
+  files: [],
+  stats: { documents: 2, chunks: 2, vectors: 0, embeddingReady: false },
+};
+const doc = (
+  projectId: string,
+  title: string,
+  status: "ready" | "trashed" = "ready",
+): LibraryDocument => ({
+  id: projectId + title,
+  projectId,
+  title,
+  path: title,
+  updated: 1,
+  opened: 0,
+  source: "",
+  status,
+});
+const library = {
+  projects: [
+    { id: "a", title: "Notes" },
+    { id: "b", title: "Travel" },
+  ],
+  documents: [
+    doc("a", "Plan"),
+    doc("a", "Old plan", "trashed"),
+    doc("b", "Trip plan"),
+  ],
+  pendingImports: [],
+};
+beforeEach(() => {
+  setLanguagePreference("en");
+  api.mockReset();
+  api.mockResolvedValue([]);
+});
+afterEach(() => {
+  cleanup();
+  setLanguagePreference("zh-CN");
+  localStorage.clear();
+});
+test("visible scope, keyboard open, no stale result during space switch and title matching without an index", async () => {
+  let finish!: (v: unknown[]) => void;
+  api.mockImplementation((_cmd, args) =>
+    args.projectId === "a"
+      ? new Promise((r) => {
+          finish = r;
+        })
+      : Promise.resolve([]),
+  );
+  const open = vi.fn().mockResolvedValue(true),
+    close = vi.fn();
+  render(
+    <QuickSearch
+      workspace={workspace}
+      library={library}
+      onClose={close}
+      onOpen={open}
+    />,
+  );
+  const field = screen.getByRole("combobox", {
+    name: "Find a title or passage",
+  });
+  expect(document.activeElement).toBe(field);
+  fireEvent.change(field, { target: { value: "plan" } });
+  expect(screen.getByRole("option", { name: "Documents · Plan" })).toBeTruthy();
+  expect(screen.queryByText("Old plan")).toBeNull();
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith("quick_search_passages", {
+      projectId: "a",
+      query: "plan",
+    }),
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Search in space" }), {
+    target: { value: "b" },
+  });
+  await act(async () =>
+    finish([{ id: 2, title: "STALE", path: "private", text: "past" }]),
+  );
+  expect(screen.queryByText(/STALE/)).toBeNull();
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.keyDown(field, { key: "Enter" });
+  await waitFor(() =>
+    expect(open).toHaveBeenCalledWith({ kind: "file", path: "Trip plan" }, "b"),
+  );
+  expect(close).toHaveBeenCalledOnce();
+});
+test("history preserves ownership and search dismissal restores the composer", async () => {
+  const composer = document.createElement("textarea");
+  document.body.appendChild(composer);
+  composer.focus();
+  api.mockResolvedValue([
+    {
+      id: "chat-B",
+      general: false,
+      title: "Revisions",
+      scopeLabel: "Brief.md",
+    },
+  ]);
+  const open = vi.fn().mockResolvedValue(true),
+    close = vi.fn();
+  const ui = render(
+    <QuickSearch
+      workspace={workspace}
+      library={library}
+      onClose={close}
+      returnFocus={composer}
+      onOpen={open}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Chat history" }));
+  const row = await screen.findByRole("option", {
+    name: "Conversations · Revisions",
+  });
+  expect(within(row).getByText("Brief.md")).toBeTruthy();
+  fireEvent.click(row);
+  await waitFor(() =>
+    expect(open).toHaveBeenCalledWith(
+      { kind: "history", id: "chat-B", general: false },
+      "a",
+    ),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  ui.unmount();
+  expect(document.activeElement).toBe(composer);
+  composer.remove();
+});
+test("new and returning installs, explicit startup and saved chat selection", () => {
+  expect(restoreLocation(false)).toEqual({ destination: "chat" });
+  expect(restoreLocation(true)).toEqual({ destination: "documents" });
+  rememberLocation({ destination: "chat", project: "a", conversation: "B" });
+  expect(restoreLocation(true).conversation).toBe("B");
+  rememberStartup("documents");
+  expect(restoreLocation(true).destination).toBe("documents");
+  expect(restoreLocation(true).conversation).toBeUndefined();
+  expect(searchPinned()).toBe(true);
+});

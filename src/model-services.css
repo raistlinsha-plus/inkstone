@@ -1,0 +1,237 @@
+.modal.model-services-modal {
+  width: min(850px, calc(100vw - 36px));
+  max-width: calc(100vw - 16px);
+  height: min(740px, calc(100dvh - 36px));
+  max-height: calc(100dvh - 16px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ui-text);
+}
+.modal.model-services-modal h2,
+.model-services-modal .icon-button,
+.model-services-modal .mc-row {
+  color: var(--ui-text);
+}
+.model-services-modal input::placeholder {
+  color: var(--ui-placeholder);
+}
+.model-services-modal .button:not(.primary) {
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border-color: var(--ui-control-line);
+}
+.model-services-modal .button.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+}
+.model-services-modal > .modal-heading {
+  padding: 18px 22px;
+  margin: 0;
+  border-bottom: 1px solid var(--ui-line, #d6d9d3);
+}
+.mc-fields {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+}
+.mc-body {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(155px, 26%) 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.mc-nav,
+.mc-content {
+  overflow: auto;
+  min-width: 0;
+  padding: 18px;
+}
+.mc-nav {
+  border-right: 1px solid var(--ui-line, #d6d9d3);
+  background: var(--ui-surface, transparent);
+}
+.mc-nav-header,
+.mc-title,
+.mc-model,
+.mc-actions,
+.mc-footer,
+.mc-search,
+.mc-add,
+.mc-row,
+.mc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mc-nav-header,
+.mc-title,
+.mc-model {
+  justify-content: space-between;
+}
+.mc-list {
+  margin: 9px 0;
+}
+.mc-row {
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  color: inherit;
+}
+.mc-row span {
+  overflow-wrap: anywhere;
+}
+.mc-row[aria-current="page"] {
+  background: var(--ui-selected, #dfebe2);
+  color: var(--ui-accent, #245943);
+}
+.mc-default {
+  margin-top: 12px;
+  border-top: 1px solid var(--ui-line, #d6d9d3);
+}
+.mc-search {
+  margin-top: 8px;
+}
+.mc-search input,
+.mc-add input {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+}
+.mc-content h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.mc-label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.mc-label input,
+.mc-label select,
+.mc-add input,
+.mc-add select,
+.mc-search input,
+.mc-discovery input {
+  border: 1px solid var(--ui-line, #cbd2ca);
+  border-radius: 7px;
+  background: var(--ui-field, #fff);
+  color: inherit;
+  padding: 7px 9px;
+}
+.mc-check {
+  font-size: 12px;
+}
+.mc-check input {
+  flex: 0 0 auto;
+}
+.mc-model-heading {
+  margin-top: 20px;
+}
+.mc-add {
+  margin: 10px 0;
+}
+.mc-model {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ui-line, #d6d9d3);
+}
+.mc-model strong,
+.mc-model small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.mc-model small {
+  font-weight: 400;
+  opacity: 0.78;
+  font-size: 11px;
+}
+.mc-actions {
+  flex-shrink: 0;
+}
+.mc-discovery {
+  display: grid;
+  max-height: 160px;
+  overflow: auto;
+  padding: 8px;
+  gap: 3px;
+}
+.mc-discovery button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+.mc-footer {
+  border-top: 1px solid var(--ui-line, #d6d9d3);
+  padding: 12px 18px;
+}
+.mc-footer > div {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.mc-footer [role="alert"] {
+  color: var(--danger, #a63830);
+}
+@media (max-width: 650px) {
+  .modal.model-services-modal {
+    width: calc(100vw - 16px);
+  }
+  .mc-body {
+    display: block;
+    overflow: auto;
+  }
+  .mc-nav,
+  .mc-content {
+    overflow: visible;
+    padding: 12px;
+  }
+  .mc-nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--ui-line);
+  }
+  .mc-list {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .mc-list .mc-row {
+    width: auto;
+  }
+  .mc-default {
+    margin-top: 3px;
+  }
+  .mc-footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .mc-footer > div {
+    flex-basis: 100%;
+  }
+  .mc-label input,
+  .mc-label select {
+    width: 100%;
+  }
+}

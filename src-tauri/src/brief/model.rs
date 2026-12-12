@@ -487,7 +487,7 @@ pub(super) async fn run(state: &AppState, id: &str, request: &str) -> Result<Job
     let (outcome, attempts) = crate::request_receipt::observe(async {
         let result: Result<(), String> = async {
             let config = preflight(state, &running)?;
-            let key = crate::read_key(state, "chat", &config.base_url, &state.cancel_chat).await?;
+            let key = crate::model_catalog::chat_key(state, &config, &state.cancel_chat).await?;
             let config = preflight(state, &running)?;
             let body = payload(&running, &config)?;
             let result = crate::providers::json_completion(

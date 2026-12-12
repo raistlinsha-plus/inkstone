@@ -1,8 +1,16 @@
-# Inkstone desktop guide · v1.8.3
+# Inkstone desktop guide · v1.11.3
+
+For a summary, open a saved note and ask about the document. Use Manage space beside its name to inspect passages, try a query or preview a split. For general questions, open AI chat without attaching sources.
 
 Choose where the change belongs. To work on an answer in **AI chat**, choose **Continue editing**. To update an existing Markdown note from a new report, open **File actions** in that note. Draft versions stay with the conversation. Updating a note requires a separate review of the selected paragraphs.
 
-[Try a one-paragraph update](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Release guide](DELIVERY-v1.8.3.en.md) · [Installation and first steps](QUICKSTART.en.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+[Try a one-paragraph update](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Release guide](DELIVERY-v1.11.3.en.md) · [Installation and first steps](QUICKSTART.en.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+
+## Ask two questions while preparing a meeting
+
+Open AI chat and start a conversation. While the reply is streaming, open another conversation to work on a different question. Two conversations can generate at once. A third waits in the queue. Return to the original chat for its answer. If the connection drops, review the text received before choosing whether to retry.
+
+In **Office tasks**, choose meeting materials and select the notes. While the agenda and invitation are being prepared, you can return to chat. Reopen the job and review each draft before saving it to your space. [Meeting walkthrough and evaluation](DELIVERY-v1.11.3.en.md)
 
 ## Start in Documents or AI chat
 

@@ -82,6 +82,10 @@ pub struct DocumentIndexState {
     title: String,
     document_id: Option<String>,
     included: bool,
+    chunk_count: usize,
+    vector_count: usize,
+    excluded_count: usize,
+    can_undo: bool,
     reason: Option<String>,
     source_hash: Option<String>,
     indexed_hash: Option<String>,
@@ -136,7 +140,7 @@ pub fn index_status(
         flatten(files::list_tree(&ws.root)?, &mut out);
         out
     };
-    let index = db::open(&ws.db);
+    let index = db::inspect(&ws.db);
     let mut states = vec![];
     for (path, title, document_id) in candidates {
         let stored = index.as_ref().ok().and_then(|c| {
@@ -243,7 +247,22 @@ pub fn index_status(
         if excluded {
             keyword = "excluded";
         }
+        let (chunk_count, vector_count, excluded_count, can_undo) = index
+            .as_ref()
+            .ok()
+            .and_then(|c| crate::chunk_manager::counts(c, &path, source_hash.as_deref()).ok())
+            .unwrap_or_default();
+        if manifest.as_ref().is_some_and(|m| m.strategy == "conflict") {
+            keyword = "error";
+            error = Some(
+                "原文已变化，手动切片无法唯一定位。本篇检索已暂停，请核对后恢复自动切片。".into(),
+            );
+        }
         states.push(DocumentIndexState {
+            chunk_count,
+            vector_count,
+            excluded_count,
+            can_undo,
             path,
             title,
             document_id,

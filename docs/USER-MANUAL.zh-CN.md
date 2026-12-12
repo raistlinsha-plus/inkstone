@@ -1,8 +1,16 @@
-# Inkstone 操作手册 · v1.8.3
+# Inkstone 操作手册 · v1.11.3
+
+打开文档后点「问这篇文档」，试试「总结下这篇」和「当前是哪一版」。在空间名旁打开「空间管理」，可查看每篇文档的切片、试查命中、调整回答要求，并按需试切。普通聊天可直接打开左侧 AI 问答。
 
 先想清楚要改的是哪一份文字。要反复改一条回答，在「AI 问答」里点「继续改这版」。要把新消息写回已有笔记，从那份笔记的「文件操作」开始。前者保留对话里的版本，后者由你逐段确认后写入 Markdown。
 
-[试着更新一段简报](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [本版更新指南](DELIVERY-v1.8.3.md) · [安装与首次使用](QUICKSTART.md) · [English manual](USER-MANUAL.en.md)
+[试着更新一段简报](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [本版更新指南](DELIVERY-v1.11.3.md) · [安装与首次使用](QUICKSTART.md) · [English manual](USER-MANUAL.en.md)
+
+## 等回复时继续工作
+
+在「AI 问答」发出第一个问题，等待回复时可新开对话问另一件事。最多两个会话同时生成，第三个会排队。切回原会话即可接着读。如果连接中断，先查看已收到的文字，再决定是否重试。
+
+在「办公任务」中选择会议材料，选好来源笔记后发起生成。此时可以回到聊天，稍后重新打开任务，核对议程和邀请，分别保存到空间。[会议操作与实测](DELIVERY-v1.11.3.md)
 
 ## 从文档或问答开始
 

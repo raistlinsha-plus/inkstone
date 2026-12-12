@@ -1,8 +1,11 @@
+mod app_facts;
 mod answer_validation;
 mod answer_revision;
 mod note_image;
 mod assistant;
 mod assistant_commands;
+mod space_rules;
+mod workspace_search;
 mod assistant_runtime;
 mod assistant_sources;
 mod assistant_images;
@@ -15,6 +18,7 @@ mod companion;
 mod companion_commands;
 mod credentials;
 mod db;
+mod chunk_manager;
 #[cfg(feature = "desktop-e2e")]
 mod desktop_test;
 mod desktop_open;
@@ -53,9 +57,11 @@ mod local_credentials;
 #[cfg(test)]
 mod local_provider_key_tests;
 mod maintenance;
+mod model_catalog;
 mod models;
 mod providers;
 mod request_receipt;
+mod chat_transport;
 mod retrieval;
 mod web_retrieval;
 mod wiki;
@@ -76,6 +82,8 @@ use std::{
 };
 use tauri::{Emitter, Manager, State};
 
+mod chat_runs;
+
 struct AppState {
     credentials: credentials::CredentialReader,
     workspace: Mutex<Option<Workspace>>,
@@ -89,7 +97,8 @@ struct AppState {
     import_cancel: Arc<AtomicBool>,
     cancel_index: AtomicBool,
     indexing_path: Mutex<Option<(String, String)>>,
-    cancel_chat: AtomicBool,
+    cancel_chat: Arc<AtomicBool>,
+    chat_runs: chat_runs::Runs,
     provider_test: Mutex<Option<Arc<AtomicBool>>>,
     search_request: Mutex<Option<(String, Arc<AtomicBool>)>>,
     chat_request: Mutex<Option<String>>,
@@ -499,6 +508,7 @@ mod config_credential_tests {
     }
 }
 fn workspace(state: &AppState) -> Result<Workspace, String> {
+    if let Some(pinned) = chat_runs::workspace() {return pinned.ok_or_else(|| "请先打开一个本地目录".into());}
     state
         .workspace
         .lock()
@@ -507,7 +517,9 @@ fn workspace(state: &AppState) -> Result<Workspace, String> {
         .ok_or("请先打开一个本地目录".into())
 }
 fn settings(state: &AppState) -> Result<Settings, String> {
-    Ok(state.settings.lock().map_err(|_| "内部状态不可用")?.clone())
+    let mut config = state.settings.lock().map_err(|_| "内部状态不可用")?.clone();
+    model_catalog::hydrate(&mut config);
+    Ok(config)
 }
 fn persist(state: &AppState) -> Result<(), String> {
     let config = SavedConfig {
@@ -583,7 +595,9 @@ async fn get_settings(state: State<'_, AppState>) -> Result<SettingsView, String
         } else {
             None
         };
+    let model_catalog = model_catalog::Catalog::current(&state.data_dir,&s)?.view(&state)?;
     Ok(SettingsView {
+        model_catalog,
         candidate_reading: s.candidate_reading,
         embedding: s.embedding,
         chat: s.chat,
@@ -597,7 +611,7 @@ async fn get_settings(state: State<'_, AppState>) -> Result<SettingsView, String
 #[tauri::command]
 async fn save_settings(
     state: State<'_, AppState>,
-    value: Settings,
+    mut value: Settings,
     embedding_key: Option<String>,
     chat_key: Option<String>,
     clear_embedding_key: bool,
@@ -636,6 +650,15 @@ async fn save_settings(
         providers::validate(&value.chat)?;
         providers::validate_reranker(&value.rerank)?;
         let old = settings(&state)?;
+        value.model_catalog = old.model_catalog.clone();
+        if old.model_catalog.is_some() {
+            if value.chat.base_url!=old.chat.base_url || value.chat.model!=old.chat.model || value.chat.enabled!=old.chat.enabled ||
+                value.embedding.base_url!=old.embedding.base_url || value.embedding.model!=old.embedding.model || value.embedding.enabled!=old.embedding.enabled ||
+                value.rerank.endpoint!=old.rerank.endpoint || value.rerank.model!=old.rerank.model || value.rerank.enabled!=old.rerank.enabled ||
+                clear_chat_key || clear_embedding_key || clear_rerank_key.unwrap_or(false) || chat_key.is_some() || embedding_key.is_some() || rerank_key.is_some() || reuse.is_some(){
+                return Err("请在模型服务页更改连接和默认模型".into());
+            }
+        }
         let reused = if let Some((role, address)) = &reuse {
             if providers::key_reuse_address(&old, role, &value.rerank.endpoint)? != *address {
                 return Err("来源服务配置已变化，请重新选择复用来源".into());
@@ -708,6 +731,15 @@ async fn read_key(
 }
 
 fn local_key(state: &AppState, kind: &str, address: &str) -> Result<Option<String>, String> {
+    let config = settings(state)?;
+    if let Some((service,_)) = config.model_catalog.as_ref().and_then(|c| c.selected(kind)) {
+        if service.endpoint(kind) == address {
+            return local_key_raw(state,&service.credential_slot,&service.address);
+        }
+    }
+    local_key_raw(state, kind,address)
+}
+fn local_key_raw(state: &AppState, kind: &str, address: &str) -> Result<Option<String>, String> {
     let data = &state.data_dir;
     #[cfg(test)]
     let data = evaluation_v086::credential_directory(data);
@@ -1311,6 +1343,7 @@ async fn begin_index(
     check_idle(&state)?;
     let ws = workspace(&state)?;
     let managed = managed_sources(&state.data_dir, &ws)?.is_some();
+    chunk_manager::writable(&state.data_dir, &ws)?;
     let _permit = maintenance::mutation_scope(&state.data_dir, managed)?;
     let config = settings(&state)?.embedding;
     providers::validate(&config)?;
@@ -1350,7 +1383,8 @@ async fn begin_index(
                     .ok()
                     .flatten()
                     .is_some_and(|m| {
-                        m.strategy == "structured" && m.version == 1 && m.source_hash == d.hash
+                        (m.strategy == "structured" || chunk_manager::is_configured(&conn, &d.path))
+                            && m.version == 1 && m.source_hash == d.hash
                     })
         })
         .collect::<Vec<_>>();
@@ -1496,48 +1530,41 @@ async fn index_document_inner(
     {
         return Err("切片长度或来源范围无效".into());
     }
-    let ids = documents::with_write_lock(&file, || {
+    let pending = documents::with_write_lock(&file, || {
         validate_job(&state, &job_id, &ws, &profile)?;
-        if files::hash(files::read_text(&file)?) != hash {
+        library::lifecycle::require_ready(&state.data_dir, &ws, &path)?;
+        chunk_manager::writable(&state.data_dir, &ws)?;
+        let content = files::read_text(&file)?;
+        if files::hash(&content) != hash {
             return Err("文档已变化，请再次更新索引".into());
         }
-        let mut conn = db::open(&ws.db)?;
-        let ids = db::index_text(&mut conn, &path, &hash, &chunks)?;
-        db::set_chunk_manifest(&conn, &path, &manifest)?;
-        if let Some((_, title)) = library::title_for(&state.data_dir, &ws.root, &path) {
-            db::update_title(&conn, &path, &title)?;
-        }
-        if !config.enabled || chunks.is_empty() {
-            db::mark_plain(&conn, &path, &profile)?;
-        }
-        Ok(ids)
+        chunk_manager::pending(&db::inspect(&ws.db)?, &path, &content, chunks, &config, &profile)
     })?;
-    if !config.enabled || chunks.is_empty() {
-        return Ok(ids.len());
-    }
-    let inputs = chunks
-        .iter()
-        .map(|c| format!("{}\n\n{}", c.heading, c.text))
-        .collect::<Vec<_>>();
-    let key = read_key(&state, "embedding", &config.base_url, &state.cancel_index).await?;
-    let vectors = providers::embed(
-        &state.client,
-        &config,
-        key.as_deref(),
-        &inputs,
-        &state.cancel_index,
-    )
-    .await?;
+    let vectors = if pending.inputs.is_empty() {
+        vec![]
+    } else {
+        let key = read_key(&state, "embedding", &config.base_url, &state.cancel_index).await?;
+        validate_job(&state, &job_id, &ws, &profile)?;
+        library::lifecycle::require_ready(&state.data_dir, &ws, &path)?;
+        chunk_manager::writable(&state.data_dir, &ws)?;
+        if files::hash(files::read_text(&file)?) != hash {
+            return Err("文档已变化，未发送过期内容".into());
+        }
+        providers::embed(&state.client, &config, key.as_deref(), &pending.inputs, &state.cancel_index).await?
+    };
     documents::with_write_lock(&file, || {
         validate_job(&state, &job_id, &ws, &profile)?;
+        let _permit = maintenance::mutation_scope(&state.data_dir, maintenance::is_managed_root(&state.data_dir, &ws.root))?;
+        library::lifecycle::require_ready(&state.data_dir, &ws, &path)?;
+        chunk_manager::writable(&state.data_dir, &ws)?;
         if files::hash(files::read_text(&file)?) != hash {
-            db::delete_document_if_hash(&mut db::open(&ws.db)?, &path, &hash)?;
             return Err("文档在处理期间变化，请再次更新索引".into());
         }
+        let title = library::title_for(&state.data_dir, &ws.root, &path)
+            .map(|(_,title)|title).unwrap_or_else(||file.file_name().unwrap_or_default().to_string_lossy().into_owned());
         let mut conn = db::open(&ws.db)?;
-        db::put_vectors_checked(&mut conn, &path, &hash, &profile, &ids, &vectors)
-    })?;
-    Ok(ids.len())
+        chunk_manager::finish(&mut conn, &path, &title, &hash, pending, manifest, &profile, &vectors)
+    })
 }
 #[tauri::command]
 async fn end_index(state: State<'_, AppState>, job_id: String) -> Result<(), String> {
@@ -1555,6 +1582,8 @@ fn cancel_index(state: State<'_, AppState>) {
 async fn clear_index(state: State<'_, AppState>) -> Result<(), String> {
     check_idle(&state)?;
     let ws = workspace(&state)?;
+    chunk_manager::writable(&state.data_dir, &ws)?;
+    let _permit = maintenance::mutation_scope(&state.data_dir, maintenance::is_managed_root(&state.data_dir, &ws.root))?;
     let mut conn = db::open(&ws.db)?;
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     tx.execute_batch("DROP TABLE IF EXISTS vectors; DROP TABLE IF EXISTS chunk_fts; CREATE VIRTUAL TABLE chunk_fts USING fts5(title,heading,field_path,text); DELETE FROM chunks; DELETE FROM documents; DELETE FROM meta; DELETE FROM index_attempts;").map_err(|e|e.to_string())?;
@@ -1591,6 +1620,20 @@ async fn search_workspace(
     progress: Option<(&tauri::AppHandle, &str)>,
     fixed_workspace: Option<Workspace>,
 ) -> Result<SearchResponse, String> {
+    search_with_rules(state, query, scope, semantic, requested_mode, cancel, progress, fixed_workspace, None).await
+}
+
+async fn search_with_rules(
+    state: &AppState,
+    query: &str,
+    scope: Option<&str>,
+    semantic: bool,
+    requested_mode: Option<&str>,
+    cancel: &AtomicBool,
+    progress: Option<(&tauri::AppHandle, &str)>,
+    fixed_workspace: Option<Workspace>,
+    draft: Option<&space_rules::Rules>,
+) -> Result<SearchResponse, String> {
     if query.trim().is_empty() || query.chars().count() > 1500 {
         return Err("请输入 1～1500 字符的查询内容".into());
     }
@@ -1602,11 +1645,21 @@ async fn search_workspace(
         Some(ws) => ws,
         None => workspace(state)?,
     };
-    let generation = state.workspace_generation.load(Ordering::SeqCst);
+    let generation = chat_runs::generation(state);
     if let Some(scope) = scope {
         files::resolve(&ws.root, scope, false)?;
     }
-    let settings = settings(state)?;
+    let mut settings = settings(state)?;
+    let saved;
+    let rules=if let Some(rules)=draft {rules} else {
+        let owner=assistant::workspace_id(&state.data_dir,&ws);
+        saved=space_rules::resolve(&state.data_dir, &owner)?;
+        &saved
+    };
+    let requested_mode=requested_mode.or_else(|| (!rules.mode.is_empty()&&semantic).then_some(rules.mode.as_str()));
+    if let Some(score)=rules.min_score {
+        settings.rerank.min_score=if settings.rerank.strict {score.max(settings.rerank.min_score)}else{score};
+    }
     let plan = retrieval::query_plan(requested_mode, semantic, settings.rerank.enabled)?;
     let semantic = plan.semantic;
     let report = |stage: &str, detail: &str| {
@@ -1625,7 +1678,7 @@ async fn search_workspace(
     let config = settings.embedding;
     let profile = providers::fingerprint(&config);
     let catalogue = managed_sources(&state.data_dir, &ws)?;
-    let (lexical, ready) = {
+    let (mut lexical, ready) = {
         let conn = db::open(&ws.db)?;
         if let Some(documents) = &catalogue {
             for (path, (_, title)) in documents {
@@ -1680,12 +1733,14 @@ async fn search_workspace(
     }
     if !fixed
         && (workspace(state)?.root != ws.root
-            || state.workspace_generation.load(Ordering::SeqCst) != generation)
+            || chat_runs::generation(state) != generation)
     {
         return Err("项目已切换，已忽略旧检索".into());
     }
+    lexical.truncate(rules.recall);
+    vectors.truncate(rules.recall);
     let mut results = db::merge_candidates(&db::open(&ws.db)?, &ws, &lexical, &vectors)?;
-    if catalogue.is_some() {
+    if rules.wiki && catalogue.is_some() {
         match wiki::recall(&state.data_dir, &ws, query, scope) {
             Ok(wiki_hits) => retrieval::merge_wiki(&mut results, wiki_hits),
             Err(_) => warnings.push("Wiki 暂不可用，已继续检索原文".into()),
@@ -1701,6 +1756,11 @@ async fn search_workspace(
                 false
             }
         });
+    }
+    // Topic hints must not resurrect a fragment that has been manually excluded.
+    {
+        let conn = db::open(&ws.db)?;
+        results.retain(|hit|chunk_manager::active_hit(&conn,hit));
     }
     retrieval::mark_lexical_evidence(query, &mut results);
     let reranker = settings.rerank;
@@ -1781,7 +1841,7 @@ async fn search_workspace(
     }
     if !fixed
         && (workspace(state)?.root != ws.root
-            || state.workspace_generation.load(Ordering::SeqCst) != generation)
+            || chat_runs::generation(state) != generation)
     {
         return Err("项目已切换，已忽略旧检索".into());
     }
@@ -1813,11 +1873,16 @@ async fn search_workspace(
     }
     if !fixed
         && (workspace(state)?.root != ws.root
-            || state.workspace_generation.load(Ordering::SeqCst) != generation)
+            || chat_runs::generation(state) != generation)
     {
         return Err("项目已切换，已忽略旧检索".into());
     }
     retrieval::finish_ranking(&mut results);
+    rules.trim(&mut results);
+    let expand_parents = if rules.expand_parents && !(plan.rerank && reranker.strict) {
+        let conn = db::open(&ws.db)?;
+        !results.iter().any(|hit| chunk_manager::is_configured(&conn, &hit.path))
+    } else { false };
     let evidence_count = results.iter().filter(|r| r.evidence).count();
     if evidence_count == 0 && candidate_count > 0 {
         warnings.push("只找到可能相关的候选，尚无足够直接证据；候选不会自动用于生成答案。".into());
@@ -1835,6 +1900,7 @@ async fn search_workspace(
         semantic: used,
         evidence_count,
         candidate_count,
+        expand_parents,
         strict_reader_floor: (plan.rerank && reranker.strict).then_some(reranker.min_score),
         retrieval_mode: if used { "hybrid" } else { "bm25" }.into(),
         rerank_status,
@@ -1957,7 +2023,8 @@ async fn ask_pipeline(
 ) -> Result<ChatResponse, String> {
     use assistant_runtime::AnswerRoute;
 
-    let generation = state.workspace_generation.load(Ordering::SeqCst);
+    let cancel = chat_runs::cancel(state);
+    let generation = chat_runs::generation(state);
     let weekday_continuation = followup_gate.is_some_and(|gate| gate.recheck_weekday)
         || web_question.is_some_and(|q| assistant::grounding::day_pointer(q).is_some());
     let prompt_question = if weekday_continuation {
@@ -1965,9 +2032,107 @@ async fn ask_pipeline(
     } else {
         prompt_question
     };
-    let config = settings(&state)?.chat;
+    use assistant::memory::ReadingMode;
+    use assistant_runtime::reading;
+    let settings = chat_runs::settings(state)?;
+    let mut config = settings.chat;
+    let default_options = assistant::memory::Options::default();
+    let options = memory.as_ref().map_or(&default_options, |run| &run.options);
+    let owner = if let Some(run) = memory.as_ref() {
+        run.workspace.clone()
+    } else {
+        assistant::workspace_id(&state.data_dir, &workspace(state)?)
+    };
+    let original = web_question.unwrap_or(retrieval_question);
+    if options.selection.is_some()
+        && (scope.is_none() || options.reading_mode == Some(ReadingMode::General))
+    {
+        return Err("选区必须绑定一篇文档，不能同时指定不带资料".into());
+    }
+    let space_rules::Snapshot {
+        rules, revision, ..
+    } = space_rules::settings_snapshot(
+        &state.data_dir,
+        if options.reading_mode == Some(ReadingMode::General) {
+            assistant::GENERAL_OWNER
+        } else {
+            &owner
+        },
+    )?;
+    let policy = reading::mode(options, &rules.reading_mode);
+    if let Some(fact) = app_facts::answer(original, options, policy) {
+        return Ok(fact);
+    }
     if !config.enabled {
         return Err("请在模型设置中启用问答服务".into());
+    }
+    let requested = if semantic == Some(false) && retrieval_mode.is_none() {
+        Some("keyword")
+    } else {
+        retrieval_mode.as_deref()
+    };
+    let retrieval_mode =
+        reading::retrieval_mode(options, requested, &rules.mode)?.map(str::to_owned);
+    let strict = settings.rerank.strict
+        && retrieval::query_plan(
+            retrieval_mode.as_deref(),
+            semantic.unwrap_or(true),
+            settings.rerank.enabled,
+        )?
+        .rerank;
+    let web_access = if rules.allow_web && policy != ReadingMode::Grounded {
+        web_access
+    } else {
+        assistant_sources::WebAccess::LocalOnly
+    };
+    if reading::plain(
+        original,
+        previous_user,
+        options.branch.as_deref(),
+        options,
+        policy,
+    ) && (!strict || policy == ReadingMode::General)
+    {
+        return reading::plain_answer(
+            app,
+            state,
+            options.branch.as_deref(),
+            original,
+            previous_user,
+            request_id,
+            options,
+            web_access,
+        )
+        .await;
+    }
+    if policy == ReadingMode::General {
+        return Err("不带资料时请先移除历史引用或选区".into());
+    }
+    let approval =
+        crate::candidate_reading::ModelApproval::new(&config, &owner, options.model.as_deref());
+    rules.configure(&mut config, options.model.as_deref())?;
+    model_catalog::configure_chat(state,&mut config, settings.model_catalog.as_ref())?;
+    if let Some(path) = scope.as_deref() {
+        let input = reading::Request {
+            app,
+            state,
+            question: original,
+            previous: previous_user,
+            request_id,
+            branch: options.branch.as_deref(),
+            options,
+            config: &config,
+            approval: &approval,
+            owner: &owner,
+            policy,
+            strict,
+        };
+        if let Some(mut answer) = reading::answer(input, reading::Target::Sidebar(path)).await? {
+            if let Some(trace) = &mut answer.trace {
+                space_rules::record(trace, revision);
+            }
+            return Ok(answer);
+        }
     }
     let (local, web) = tokio::join!(
         search_inner(
@@ -1976,7 +2141,7 @@ async fn ask_pipeline(
             scope.as_deref(),
             semantic.unwrap_or(true),
             retrieval_mode.as_deref(),
-            &state.cancel_chat,
+            &cancel,
             app.map(|app| (app, request_id))
         ),
         async {
@@ -1990,10 +2155,10 @@ async fn ask_pipeline(
         }
     );
     let mut found = local?;
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
-    if generation != state.workspace_generation.load(Ordering::SeqCst) {
+    if generation != chat_runs::generation(state) {
         return Err("资料空间已变化，已撤回旧回答".into());
     }
     if let Some(gate) = followup_gate {
@@ -2014,6 +2179,7 @@ async fn ask_pipeline(
         &found,
         followup_gate,
         &config,
+        Some(&approval),
         budget,
         !web.evidence.is_empty(),
         generation,
@@ -2027,6 +2193,8 @@ async fn ask_pipeline(
     let provider_reviewed = reviewed.stats.is_some_and(|stats| stats.calls > 0);
     let mut trace = assistant_sources::Trace::default();
     trace.steps.extend(reviewed.step);
+    space_rules::record(&mut trace,revision);
+    trace.steps.push(format!("检索 · {} 候选 · {} 条可用依据 · {} 处原文入选",found.candidate_count,found.evidence_count,sources.len()));
 
     trace.steps.push(if sources.iter().any(|s| s.match_kind == "reading-original") {
         format!("已选文档 · {} 处原文供核对", sources.len())
@@ -2102,8 +2270,7 @@ async fn ask_pipeline(
         } else {
             "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。"
         };
-        let mut text = text.to_owned();
-        reviewed.coverage.note_missing(&mut text);
+        let text = text.to_owned();
         return Ok(ChatResponse {
             external_sources: vec![],
             trace: Some(trace),
@@ -2129,19 +2296,19 @@ async fn ask_pipeline(
         None
     };
     let key = if partial.is_none() {
-        read_key(&state, "chat", &config.base_url, &state.cancel_chat).await?
+        crate::model_catalog::chat_key(&state, &config, &cancel).await?
     } else {
         None
     };
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
-    if provider_reviewed && !candidate_reading::provider_allowed(state, &config)? {
+    if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    let current = generation == state.workspace_generation.load(Ordering::SeqCst)
+    let current = generation == chat_runs::generation(state)
         && sources_current(state, &context_workspace, &sources);
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
     if !current {
@@ -2249,17 +2416,17 @@ async fn ask_pipeline(
         key.as_deref(),
         providers::ANSWER_SYSTEM,
         &prompt,
-        &state.cancel_chat,
+        &cancel,
         app.filter(|_| !check_numbers),
         request_id,
     ))
     .await;
-    if provider_reviewed && !candidate_reading::provider_allowed(state, &config)? {
+    if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    let current = generation == state.workspace_generation.load(Ordering::SeqCst)
+    let current = generation == chat_runs::generation(state)
         && sources_current(state, &context_workspace, &sources);
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if cancel.load(Ordering::SeqCst) {
         if reader_used {
             return Err("已停止生成，已撤回候选核对结果".into());
         }
@@ -2303,7 +2470,7 @@ async fn ask_pipeline(
         warnings.push("已停止，保留的内容尚未完成，请核对后再使用。".into());
     } else if output.finish_reason == "length" {
         warnings.push("回答达到输出长度限制，内容已截断。请缩小问题范围后重试。".into());
-    } else if output.finish_reason != "stop" {
+    } else if output.finish_reason != "stop" && output.finish_reason != "interrupted" {
         warnings.push(format!(
             "服务结束原因：{}，请核对回答是否完整。",
             output.finish_reason
@@ -2332,6 +2499,7 @@ async fn ask_pipeline(
 }
 #[tauri::command]
 fn cancel_chat(state: State<'_, AppState>, request_id: Option<String>) {
+    if let Some(id) = &request_id {state.chat_runs.cancel(id);}
     if let Ok(active) = state.chat_request.lock() {
         if chat_cancel_matches(active.as_deref(), request_id.as_deref()) {
             state.cancel_chat.store(true, Ordering::SeqCst);
@@ -2418,7 +2586,8 @@ mod v05_io_tests {
             import_cancel: Arc::new(AtomicBool::new(false)),
             cancel_index: AtomicBool::new(false),
             indexing_path: Mutex::new(None),
-            cancel_chat: AtomicBool::new(false),
+            cancel_chat: std::sync::Arc::new(AtomicBool::new(false)),
+            chat_runs: Default::default(),
             provider_test: Mutex::new(None),
             search_request: Mutex::new(None),
             chat_request: Mutex::new(None),
@@ -2837,7 +3006,8 @@ mod v05_io_tests {
             import_cancel: Arc::new(AtomicBool::new(false)),
             cancel_index: AtomicBool::new(false),
             indexing_path: Mutex::new(None),
-            cancel_chat: AtomicBool::new(false),
+            cancel_chat: std::sync::Arc::new(AtomicBool::new(false)),
+            chat_runs: Default::default(),
             provider_test: Mutex::new(None),
             search_request: Mutex::new(None),
             chat_request: Mutex::new(None),
@@ -2945,7 +3115,8 @@ pub fn run() {
                 job: Mutex::new(None),
                 cancel_index: AtomicBool::new(false),
                 indexing_path: Mutex::new(None),
-                cancel_chat: AtomicBool::new(false),
+                cancel_chat: std::sync::Arc::new(AtomicBool::new(false)),
+                chat_runs: Default::default(),
                 provider_test: Mutex::new(None),
                 search_request: Mutex::new(None),
                 chat_request: Mutex::new(None),
@@ -3006,6 +3177,8 @@ pub fn run() {
             library_commands::library_relink_preview,
             library_commands::library_relink_apply,
             bootstrap,
+            model_catalog::model_catalog_save,
+            model_catalog::model_catalog_probe,
             get_settings,
             save_settings,
             import_legacy_model_key,
@@ -3024,6 +3197,11 @@ pub fn run() {
             rename_file,
             index_stats,
             workspace_index_status,
+            chunk_manager::chunk_page,
+            chunk_manager::chunk_plan,
+            chunk_manager::apply_chunk_plan,
+            chunk_manager::cancel_chunk_update,
+            chunk_manager::undo_chunk_plan,
             workspace_pins,
             workspace_set_pin,
             library_create_backup,
@@ -3036,6 +3214,7 @@ pub fn run() {
             clear_index,
             search,
             cancel_search,
+            assistant_commands::assistant_pin,
             assistant_commands::assistant_list,
             assistant_commands::assistant_create,
             assistant_commands::assistant_get,
@@ -3044,7 +3223,14 @@ pub fn run() {
             assistant_commands::assistant_delete,
             assistant_commands::assistant_export,
             assistant_commands::assistant_select_candidate,
+            app_facts::local_version_question,
+            assistant_runtime::reading::question_needs_document,
             assistant_commands::assistant_ask,
+            workspace_search::quick_search_passages,
+            workspace_search::quick_search_history,
+            space_rules::space_answer_rules,
+            space_rules::save_space_answer_rules,
+            space_rules::preview_space_retrieval,
             answer_revision::assistant_revise_passage,
             answer_revision::drafts::assistant_load_revision,
             answer_revision::drafts::assistant_save_revision,

@@ -1,0 +1,296 @@
+.sr-editor,
+.sr-lab,
+.sr-details {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.sr-editor :is(small, aside),
+.sr-details small,
+.sr-current,
+.sr-progress {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.sr-editor small {
+  display: block;
+}
+.sr-editor :is([role="status"], [role="alert"]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.sr-editor [role="alert"] {
+  background: var(--ui-warning-surface);
+  color: var(--ui-warning-text);
+}
+.sr-toolbar,
+.sr-actions,
+.sr-current,
+.sr-probe,
+.sr-progress,
+.sr-editor .sr-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sr-toolbar,
+.sr-probe {
+  gap: 10px;
+}
+.sr-toolbar > b,
+.sr-lab > b {
+  font-size: 15px;
+}
+.sr-toolbar > .sr-actions,
+.sr-current > .sr-model {
+  margin-inline-start: auto;
+}
+.sr-fields,
+.sr-columns {
+  display: grid;
+  gap: 14px 18px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  align-items: start;
+}
+.sr-fields > *,
+.sr-columns > * {
+  min-width: 0;
+}
+.sr-fields > button,
+.sr-fields > .sr-check {
+  align-self: center;
+}
+.sr-fields label:not(.sr-check),
+.sr-details label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--ui-text);
+  font-size: 13px;
+}
+.sr-editor .sr-check {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  font-size: 13px;
+}
+.sr-editor input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--ui-action);
+  margin: 0;
+}
+.sr-wide {
+  grid-column: 1/-1;
+}
+.sr-editor aside,
+.sr-columns > div {
+  border-radius: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-paper);
+  display: grid;
+  gap: 5px;
+  white-space: pre-wrap;
+}
+.sr-editor details {
+  padding: 8px 0;
+  border-top: 1px solid var(--ui-line);
+}
+.sr-editor summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+}
+.sr-editor details p {
+  max-height: 190px;
+  overflow: auto;
+  font-size: 12px;
+  padding: 6px 0;
+}
+.sm-manager .sr-editor :is(input:not([type="checkbox"]), select, textarea),
+.sr-turn .sr-details :is(input, select) {
+  box-sizing: border-box;
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: var(--ui-field);
+  font: inherit;
+  color: var(--ui-text);
+  line-height: 1.5;
+  resize: vertical;
+  box-shadow: none;
+}
+.sm-manager .sr-editor .sr-probe input {
+  flex: 1 1 160px;
+}
+.sm-manager .sr-editor button,
+.sr-turn button,
+.sr-progress button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--ui-accent);
+  background: var(--ui-hover);
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.sm-manager .sr-editor button.sr-primary {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.sm-manager .sr-editor button:hover:not(:disabled),
+.sr-turn button:hover:not(:disabled),
+.sr-progress button:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+}
+.sr-lab {
+  border-top: 1px solid var(--ui-line);
+  padding: 16px 0;
+  gap: 9px;
+}
+.sr-turn {
+  flex: none;
+  padding: 3px 14px 6px;
+  min-width: 0;
+  border-bottom: 1px solid var(--ui-line);
+  container-type: inline-size;
+}
+.sr-current {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.sr-current span,
+.sr-current .sr-model span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-current svg {
+  flex: none;
+}
+.sr-current :is(button, select) {
+  appearance: auto;
+  min-width: 0;
+  max-width: 57%;
+  height: 28px;
+  padding: 2px 6px;
+  line-height: 1.4;
+  font-size: 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ui-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.sr-current select {
+  flex-shrink: 0;
+  color: var(--ui-accent);
+  width: 105px;
+}
+.sr-current :is(button, select):hover,
+.sr-current button[aria-expanded="true"] {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.sr-current .sr-model {
+  flex: 0 1 auto;
+}
+.sr-details {
+  margin-top: 7px;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  gap: 8px;
+  background: var(--ui-paper);
+  max-height: min(240px, 32vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.sr-progress {
+  margin: 0 0 6px;
+  color: var(--ui-muted);
+}
+.sr-editor :is(button, input, textarea, select):disabled,
+.sr-turn :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sm-cover
+  .sr-editor
+  :is(input, select, textarea, button, summary):focus-visible,
+.sr-turn :is(input, select, button):focus-visible {
+  outline: 2px solid var(--ui-focus, var(--ui-accent));
+  outline-offset: 1px;
+  box-shadow: none;
+}
+.workspace-shell .library-browser.compact .library-shortcuts {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.workspace-shell .library-browser.compact .library-shortcuts button {
+  padding-inline: 6px;
+}
+.workspace-shell .library-browser.compact .library-project {
+  gap: 3px;
+}
+.workspace-shell .library-browser.compact .library-project button {
+  padding: 4px;
+  min-width: 26px;
+}
+@container (max-width:300px) {
+  .sr-current .sr-model {
+    max-width: 46%;
+  }
+}
+@media (max-height: 620px) {
+  .sr-turn {
+    padding-block: 1px;
+  }
+  .sr-details {
+    max-height: 135px;
+  }
+}
+
+.assistant-history-list .assistant-history-row button.sr-pin {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  padding: 4px;
+  color: var(--ui-muted);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+}
+.assistant-history-list
+  .assistant-history-row
+  button.sr-pin:is(:hover, [aria-pressed="true"]) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}

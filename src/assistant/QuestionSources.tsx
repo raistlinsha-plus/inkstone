@@ -469,7 +469,7 @@ export default function QuestionSources({
                   });
                 }}
               >
-                {msg("添加当前文档")}
+                {msg("添加当前文档")} · {currentDocument.title}
               </button>
             )}
           </div>

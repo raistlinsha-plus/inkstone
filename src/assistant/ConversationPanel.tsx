@@ -5,9 +5,10 @@ import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
 import HistorySources, { topicVersion, type SourceReuse } from "./HistorySources";
+import FailureRecovery from "./FailureRecovery";
 import ContextReceipt from "./ContextReceipt";
 import { msg, systemMessage, translate, type Message } from "../i18n";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   CircleAlert,
@@ -114,6 +115,8 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
   if (!record.complete) return;
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
+  if(record.trace?.reading && !record.trace.reading.sentChars)return {label:translate("本机原文核对","Local source check"),missing:false};
+  if(record.trace?.reading) return {label:record.trace.reading.selection?translate("仅选区","Selection only"):record.trace.reading.full?translate("已读全文","Full document"):translate("分段阅读","Partial reading"),missing:false};
   if (choices.length) {
     const web = choices.some((source) => source.external?.kind === "web");
     const local = choices.some((source) => source.external?.kind !== "web");
@@ -127,8 +130,18 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
       missing: false,
     };
   }
+  if (record.trace?.route === "app-info") return {label:translate("来自本机 Inkstone","From this installation of Inkstone"), missing:false};
   if (record.trace?.route === "direct")
     return { label: msg("直接回答 · 本轮未附来源"), missing: false };
+}
+
+// Keep the reading position when the timeline unmounts between workspaces.
+const timelinePositions = new Map<string, number>();
+function rememberPosition(id: string, top: number, bottom: boolean) {
+  timelinePositions.delete(id);
+  if (bottom) return;
+  timelinePositions.set(id, top);
+  if (timelinePositions.size > 80) timelinePositions.delete(timelinePositions.keys().next().value!);
 }
 
 export function ConversationTimeline({
@@ -148,9 +161,12 @@ export function ConversationTimeline({
   onCreateTasks,
   onOrganize,
   revisionProvider,
+  onContinue,
   onVerifyClaim,
   reuse,
   onRetry,
+  onModelSettings,
+  retryModels = [],
   onEdit,
   onSelect,
   onBranch,
@@ -181,8 +197,11 @@ export function ConversationTimeline({
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
   reuse?: SourceReuse;
+  onContinue?:()=>void;
   onVerifyClaim?: (claim: string) => void;
-  onRetry: (turn: Turn) => void;
+  onRetry: (turn: Turn, model?: string) => void;
+  onModelSettings?: (reference?: string) => void;
+  retryModels?: {reference: string; label: string}[];
   onEdit: (turn: Turn) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
   onBranch: (turn: Turn) => void;
@@ -192,8 +211,10 @@ export function ConversationTimeline({
     atBottom = useRef(true),
     [unread, setUnread] = useState(false);
   const path = conversation ? branchTurns(conversation) : [];
-  useEffect(() => {
-    atBottom.current = true;
+  useLayoutEffect(() => {
+    const position = conversation && timelinePositions.get(conversation.id);
+    atBottom.current = position == null;
+    if (position != null && scroll.current) scroll.current.scrollTop = position;
   }, [conversation?.id]);
   useEffect(() => {
     if (atBottom.current) {
@@ -250,6 +271,18 @@ export function ConversationTimeline({
       turn && candidate?.status === "complete" && record.text
         ? () => onRetry(turn)
         : undefined;
+    const alternatives = retryModels.filter(model => model.reference !== candidate?.modelReference);
+    const switchModel = turn && alternatives.length > 0 && (
+      <label>
+        {translate("改用其他模型重答", "Regenerate with a different model")}
+        <select value="" disabled={busy || switching || conversation?.archived} onChange={event => {
+          if (event.target.value) onRetry(turn, event.target.value);
+        }}>
+          <option value="">{translate("选择模型…","Choose model…")}</option>
+          {alternatives.map(model => <option key={model.reference} value={model.reference}>{model.label}</option>)}
+        </select>
+      </label>
+    );
     const technical = (record.snapshot ||
       record.trace ||
       record.memory ||
@@ -356,6 +389,16 @@ export function ConversationTimeline({
             )}
           </div>
         )}
+        {!active && record.snapshot?.finishReason==="provider_error" && choices.length > 0 && <div role="status" className="sr-progress">{translate("模型未能作答，以下为原文摘录。","The model could not respond. Source excerpts follow.")}</div>}
+        {!active && record.trace?.historyContext && <details className="assistant-evidence assistant-history-context">
+          <summary>{translate("已参考前文","Earlier context")} · {record.trace.historyContext.used} / {record.trace.historyContext.available} {translate("轮","turns")}</summary>
+          <p>{translate("当前分支从近到远选取，按原顺序发送。","Recent turns from this branch were sent in conversation order.")} {record.trace.historyContext.characters.toLocaleString()} {translate("字","characters")}{record.trace.historyContext.excerpted ? translate("，较长消息已节选。", ". Longer messages were excerpted.") : ""}</p>
+        </details>}
+        {!active && !!record.trace?.reading?.sentChars && <div className="sr-progress">
+          <span>{translate("本轮读取","Read this turn")} {record.trace.reading.sentChars.toLocaleString()} / {record.trace.reading.totalChars.toLocaleString()} {translate("字","characters")}</span>
+          {record.trace.reading.next!=null && turn?.id===conversation?.activeLeafId && onContinue &&
+            <button type="button" disabled={busy||switching} onClick={onContinue}>{translate("继续阅读","Continue reading")}</button>}
+        </div>}
         {record.text && !useNoticeAsAnswer && (
           <Answer
             text={record.text}
@@ -369,6 +412,7 @@ export function ConversationTimeline({
             onError={(message) => onError(message)}
           />
         )}
+        {candidate && <FailureRecovery candidate={candidate} onSettings={onModelSettings} onError={onError} />}
         {record.warning &&
           (useNoticeAsAnswer ||
             record.warning.trim() !== record.text.trim()) && (
@@ -466,6 +510,7 @@ export function ConversationTimeline({
                 />
               ) : null
             }
+            switchModel={switchModel}
             onRetry={retry}
             onCreateTask={
               onCreateTasks &&
@@ -502,9 +547,10 @@ export function ConversationTimeline({
       ref={scroll}
       onScroll={() => {
         const el = scroll.current;
-        if (el)
-          atBottom.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+        if (el) {
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+          if (conversation) rememberPosition(conversation.id, el.scrollTop, atBottom.current);
+        }
       }}
     >
       {path.length > 1 && (
@@ -515,6 +561,7 @@ export function ConversationTimeline({
       )}
       {path.map((turn, index) => {
         const candidate = selectedCandidate(turn);
+        if (candidate?.requestId && candidate.requestId === live?.snapshot?.id) return null;
         return (
           <section className="assistant-turn" key={turn.id}>
             <div className="chat-question-group">
@@ -633,13 +680,13 @@ export function ConversationTimeline({
           >
             <p>{live.question}</p>
           </div>
-          <p
+          {!live.text && <p
             className="assistant-run-progress"
             role="status"
             aria-atomic="true"
           >
             {progress || msg("正在准备本轮资料…")}
-          </p>
+          </p>}
           {renderAnswer(live, live.snapshot?.id || "live", busy)}
         </section>
       )}
@@ -682,6 +729,7 @@ function ReplyActions({
   source,
   hasText,
   retryDisabled,
+  switchModel,
   taskDisabled,
   workbench,
   onCopy,
@@ -697,6 +745,7 @@ function ReplyActions({
   source: string;
   hasText: boolean;
   retryDisabled?: boolean;
+  switchModel?: React.ReactNode;
   taskDisabled: boolean;
   workbench: boolean;
   onCopy: () => void;
@@ -834,6 +883,7 @@ function ReplyActions({
             )}
           </div>
         )}
+        {switchModel}
         {children}
       </div>
     </div>

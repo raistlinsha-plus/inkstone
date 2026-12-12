@@ -1,24 +1,31 @@
 import { msg, useLocale } from "../i18n";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { version } from "../../package.json";
 export default function Titlebar({
   sidebarToggle,
   workspaceName,
   panelOpen,
   onToggle,
+  onSearch,
 }: {
   sidebarToggle?: React.ReactNode;
   workspaceName?: string;
   panelOpen: boolean;
   onToggle: () => void;
+  onSearch?: () => void;
 }) {
-  const { language } = useLocale();
+  const { language, t } = useLocale();
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="traffic-space" data-tauri-drag-region />
       <div className="titlebar-sidebar-control">{sidebarToggle}</div>
       <span className="titlebar-name" data-tauri-drag-region>
-        {language === "zh-CN" && <>砚台 <span>/</span> </>}Inkstone
+        {language === "zh-CN" && (
+          <>
+            砚台 <span>/</span>{" "}
+          </>
+        )}
+        Inkstone
       </span>
       <span
         className="app-version"
@@ -30,6 +37,24 @@ export default function Titlebar({
       <span className="titlebar-center" data-tauri-drag-region>
         {workspaceName ?? msg("本地写作与知识空间")}
       </span>
+      {onSearch && (
+        <button
+          type="button"
+          className="quick-search-trigger"
+          aria-haspopup="dialog"
+          aria-label={t("搜索工作台", "Search workspace")}
+          title={
+            t("搜索工作台", "Search workspace") +
+            " · " +
+            (/Mac/i.test(navigator.platform) ? "⌘⇧F" : "Ctrl+Shift+F")
+          }
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onSearch}
+        >
+          <Search size={15} />
+          <span>{t("搜索", "Search")}</span>
+        </button>
+      )}
       <button
         className="icon-button"
         title={panelOpen ? msg("收起侧栏") : msg("打开侧栏")}

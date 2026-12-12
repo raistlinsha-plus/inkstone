@@ -30,6 +30,7 @@ export const defaultRerankProvider: RerankProvider = {
   strict: false,
 };
 export interface Settings {
+  modelCatalog?: import("./modelCatalog").ModelCatalog;
   candidateReading?: boolean;
   embedding: Provider;
   chat: Provider;

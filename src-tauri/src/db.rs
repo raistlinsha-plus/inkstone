@@ -10,12 +10,34 @@ static INIT: Once = Once::new();
 pub fn open(path: &Path) -> Result<Connection, String> {
     open_with_timeout(path, std::time::Duration::from_secs(5))
 }
-pub fn open_with_timeout(path: &Path, timeout: std::time::Duration) -> Result<Connection, String> {
+fn register_extensions() {
     INIT.call_once(|| unsafe {
         rusqlite::ffi::sqlite3_auto_extension(Some(std::mem::transmute(
             sqlite_vec::sqlite3_vec_init as *const (),
         )));
     });
+}
+/// Preview an existing workspace without migrations, schema writes or creating the
+/// index. An empty in-memory schema represents a space which has never been indexed.
+pub(crate) fn inspect(path: &Path) -> Result<Connection, String> {
+    register_extensions();
+    if !path.try_exists().map_err(|e| e.to_string())? {
+        return open(Path::new(":memory:"));
+    }
+    let c = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|e| e.to_string())?;
+    c.execute_batch("PRAGMA query_only=ON; BEGIN;")
+        .map_err(|e| e.to_string())?;
+    let version: i64 = c
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    if version != 3 {
+        return Err("索引版本不兼容，请先从工作区核对或迁移旧索引".into());
+    }
+    Ok(c)
+}
+pub fn open_with_timeout(path: &Path, timeout: std::time::Duration) -> Result<Connection, String> {
+    register_extensions();
     let mut conn = Connection::open(path).map_err(|e| e.to_string())?;
     conn.busy_timeout(timeout).map_err(|e| e.to_string())?;
     let version: i64 = conn
@@ -78,6 +100,9 @@ pub fn open_with_timeout(path: &Path, timeout: std::time::Duration) -> Result<Co
     conn.execute_batch("CREATE TABLE IF NOT EXISTS chunk_manifests(path TEXT PRIMARY KEY REFERENCES documents(path) ON DELETE CASCADE,manifest TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS index_attempts(path TEXT PRIMARY KEY,source_hash TEXT NOT NULL,profile TEXT NOT NULL,status TEXT NOT NULL,updated INTEGER NOT NULL DEFAULT (unixepoch()));
 CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(title,heading,field_path,text);
+CREATE TABLE IF NOT EXISTS slice_layout(path TEXT PRIMARY KEY REFERENCES documents(path) ON DELETE CASCADE,layout TEXT NOT NULL,excluded INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS slice_history(path TEXT PRIMARY KEY REFERENCES documents(path) ON DELETE CASCADE,snapshot TEXT NOT NULL,source_hash TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS slice_history_vectors(path TEXT NOT NULL REFERENCES slice_history(path) ON DELETE CASCADE,ordinal INTEGER NOT NULL,embedding BLOB NOT NULL,PRIMARY KEY(path,ordinal));
 PRAGMA user_version=3;").map_err(|e|e.to_string())?;
     Ok(conn)
 }
@@ -198,7 +223,7 @@ pub fn set_meta(conn: &Connection, key: &str, value: &str) -> Result<(), String>
     .map_err(|e| e.to_string())?;
     Ok(())
 }
-fn has_vectors(conn: &Connection) -> bool {
+pub(crate) fn has_vectors(conn: &Connection) -> bool {
     conn.query_row(
         "SELECT count(*) FROM sqlite_master WHERE name='vectors'",
         [],
@@ -225,6 +250,7 @@ pub fn delete_document(conn: &Connection, path: &str) -> Result<(), String> {
     Ok(())
 }
 /// An expired indexing job may invalidate only its own document version.
+#[cfg(test)]
 pub fn delete_document_if_hash(
     conn: &mut Connection,
     path: &str,
@@ -262,6 +288,7 @@ pub fn tokenize(text: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+#[cfg(test)]
 pub fn index_text(
     conn: &mut Connection,
     path: &str,
@@ -291,24 +318,85 @@ fn replace_text(
     };
     let title = title.as_str();
     let tx = conn.transaction().map_err(|e| e.to_string())?;
-    delete_document(&tx, path)?;
+    let ids = replace_rows(&tx, path, hash, chunks, title)?;
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(ids)
+}
+/// All derived rows for one document are written in the caller's transaction.
+/// Same-source replacements keep the previous generation until explicitly rotated.
+pub(crate) fn replace_rows(
+    tx: &Connection,
+    path: &str,
+    hash: &str,
+    chunks: &[ChunkInput],
+    title: &str,
+) -> Result<Vec<i64>, String> {
+    // A search can be awaiting an embedding while a local edit switches
+    // layouts. Source hashes alone cannot distinguish two layouts of the same
+    // bytes. Reserve fresh rowids for these generations, including undo.
+    let same_source: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM documents WHERE path=? AND hash=?)",
+            params![path, hash],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let watermark = meta(tx, "slice_rowid_floor").and_then(|x| x.parse::<i64>().ok());
+    let mut rowid = if same_source || watermark.is_some() {
+        let high: i64 = tx
+            .query_row("SELECT coalesce(max(id),0) FROM chunks", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let start = high.max(watermark.unwrap_or(0));
+        let end = start
+            .checked_add(chunks.len() as i64)
+            .ok_or("切片编号超出范围")?;
+        set_meta(tx, "slice_rowid_floor", &end.to_string())?;
+        Some(start)
+    } else {
+        None
+    };
+    if has_vectors(tx) {
+        tx.execute(
+            "DELETE FROM vectors WHERE rowid IN (SELECT id FROM chunks WHERE path=?)",
+            [path],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     tx.execute(
-        "INSERT INTO documents(path,hash,title) VALUES(?,?,?)",
+        "DELETE FROM chunk_fts WHERE rowid IN (SELECT id FROM chunks WHERE path=?)",
+        [path],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute("DELETE FROM chunks WHERE path=?", [path])
+        .map_err(|e| e.to_string())?;
+    for table in ["slice_layout", "chunk_manifests", "index_attempts"] {
+        tx.execute(&format!("DELETE FROM {table} WHERE path=?"), [path])
+            .map_err(|e| e.to_string())?;
+    }
+    tx.execute(
+        "DELETE FROM slice_history WHERE path=? AND source_hash<>?",
+        params![path, hash],
+    )
+    .map_err(|e| e.to_string())?;
+    tx.execute(
+        "INSERT INTO documents(path,hash,title) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET hash=excluded.hash,title=excluded.title,indexed_at=unixepoch(),embedding_profile=''",
         params![path, hash, title],
     )
     .map_err(|e| e.to_string())?;
     let mut ids = vec![];
     for c in chunks {
+        if let Some(id) = &mut rowid {
+            *id += 1;
+        }
         tx.execute(
-            "INSERT INTO chunks(path,hash,text,heading,start_line,end_line) VALUES(?,?,?,?,?,?)",
-            params![path, hash, c.text, c.heading, c.start_line, c.end_line],
+            "INSERT INTO chunks(id,path,hash,text,heading,start_line,end_line) VALUES(?,?,?,?,?,?,?)",
+            params![rowid, path, hash, c.text, c.heading, c.start_line, c.end_line],
         )
         .map_err(|e| e.to_string())?;
         let id = tx.last_insert_rowid();
-        write_fts(&tx, id, title, &c.heading, &c.text)?;
+        write_fts(tx, id, title, &c.heading, &c.text)?;
         ids.push(id);
     }
-    tx.commit().map_err(|e| e.to_string())?;
     Ok(ids)
 }
 pub fn update_title(conn: &Connection, path: &str, title: &str) -> Result<(), String> {
@@ -521,12 +609,22 @@ pub fn ensure_vectors(conn: &Connection, profile: &str, dim: usize) -> Result<()
         || meta(conn, "vector_dim").as_deref() != Some(&dim.to_string())
         || !has_vectors(conn)
     {
+        if has_vectors(conn)
+            && conn
+                .query_row("SELECT EXISTS(SELECT 1 FROM vectors)", [], |r| {
+                    r.get::<_, bool>(0)
+                })
+                .map_err(|e| e.to_string())?
+        {
+            return Err("向量模型或维度已改变，已保留原向量。请恢复原模型，或确认备份后清空空间索引再全量建库。".into());
+        }
         conn.execute_batch(&format!("DROP TABLE IF EXISTS vectors; CREATE VIRTUAL TABLE vectors USING vec0(embedding float[{dim}], doc_path text); UPDATE documents SET embedding_profile='';")).map_err(|e|e.to_string())?;
         set_meta(conn, "vector_profile", profile)?;
         set_meta(conn, "vector_dim", &dim.to_string())?;
     }
     Ok(())
 }
+#[cfg(test)]
 pub fn put_vectors_checked(
     conn: &mut Connection,
     path: &str,
@@ -976,8 +1074,13 @@ mod tests {
         assert_eq!(merge(&c, &ws, &ranks).len(), 1);
         delete_document(&c, "b.md").unwrap();
         assert_eq!(stats(&c, "model-a").vectors, 1);
-        ensure_vectors(&c, "model-b", 3).unwrap();
+        // A scoped repair may not discard another model's paid vectors.
+        assert!(ensure_vectors(&c, "model-b", 3).is_err());
+        assert_eq!(stats(&c, "model-a").vectors, 1);
         assert_eq!(stats(&c, "model-b").vectors, 0);
+        delete_document(&c, "a.md").unwrap();
+        ensure_vectors(&c, "model-b", 3).unwrap();
+        assert_eq!(meta(&c, "vector_profile").as_deref(), Some("model-b"));
     }
 }
 

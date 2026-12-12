@@ -33,7 +33,7 @@ pub(crate) fn fast_context(
     scope: Option<&str>,
     gate: Option<&FollowupGate>,
 ) -> Vec<SearchResult> {
-    if found.strict_reader_floor.is_none() && gate.is_none() {
+    if found.expand_parents && found.strict_reader_floor.is_none() && gate.is_none() {
         return retrieval::generation_context(ws, &found.results, budget, scope.is_some());
     }
     approved_ranges(ws, found, budget, scope, gate, false)
@@ -47,6 +47,7 @@ fn approved_ranges(
     gate: Option<&FollowupGate>,
     include_scoped_clues: bool,
 ) -> Vec<SearchResult> {
+    let Ok(index) = crate::db::inspect(&ws.db) else {return vec![]};
     let mut sources = Vec::new();
     let mut originals = HashMap::new();
     let mut remaining = budget;
@@ -80,8 +81,11 @@ fn approved_ranges(
         let Some(lines) = lines.get(hit.start_line - 1..hit.end_line) else {
             continue;
         };
+        if !crate::chunk_manager::active_hit(&index, hit) {continue;}
         let mut exact = hit.clone();
-        exact.text = lines.join("\n");
+        if !crate::chunk_manager::is_configured(&index,&hit.path) {
+            exact.text = lines.join("\n");
+        }
         let cost = exact.text.chars().count() + 200;
         if cost > remaining {
             continue;
@@ -155,6 +159,7 @@ pub(crate) fn workspace_candidates(
     gate: Option<&FollowupGate>,
 ) -> Result<Vec<SearchResult>, String> {
     let catalogue = crate::managed_sources(&state.data_dir, ws)?;
+    let index=crate::db::inspect(&ws.db)?;
     let mut passages = Vec::new();
     let mut originals = HashMap::new();
     // The public search list puts pre-approved evidence first. For unresolved
@@ -210,18 +215,22 @@ pub(crate) fn workspace_candidates(
         if scope.is_some() {
             passage.match_kind = "scoped-original".into();
         }
-        let (from, to) = if gate.is_some() || found.strict_reader_floor.is_some() {
-            (start, hit.end_line - 1)
-        } else {
-            retrieval::parent_range(&lines, start, hit.end_line - 1, 4000)
-        };
-        passage.start_line = from + 1;
-        passage.end_line = to + 1;
-        passage.text = lines[from..=to].join("\n");
+        if !crate::chunk_manager::active_hit(&index, hit) {continue;}
+        if !crate::chunk_manager::is_configured(&index,&hit.path) {
+            let (from, to) = if !found.expand_parents || gate.is_some() || found.strict_reader_floor.is_some() {
+                (start, hit.end_line - 1)
+            } else {
+                retrieval::parent_range(&lines, start, hit.end_line - 1, 4000)
+            };
+            passage.start_line = from + 1;
+            passage.end_line = to + 1;
+            passage.text = lines[from..=to].join("\n");
+        }
         if passages.iter().any(|s: &SearchResult| {
             s.path == passage.path
                 && s.start_line == passage.start_line
                 && s.end_line == passage.end_line
+                && s.text == passage.text
         }) {
             continue;
         }
@@ -256,6 +265,11 @@ fn short_original(
     path: &str,
     doc: Option<&(String, String)>,
 ) -> Result<Option<SearchResult>, String> {
+    // This fallback is implicit retrieval. Explicit direct reading has its
+    // own authorization path and is not affected by retrieval exclusions.
+    if crate::chunk_manager::is_configured(&crate::db::inspect(&ws.db)?,path) {
+        return Ok(None);
+    }
     let body = files::read_text(&files::resolve(&ws.root, path, false)?)?;
     if body.trim().is_empty() || body.chars().count() > 2800 {
         return Ok(None);
@@ -319,7 +333,7 @@ pub(crate) struct Review {
 }
 
 fn check(state: &AppState, current: &impl Fn() -> bool) -> Result<(), String> {
-    if state.cancel_chat.load(Ordering::SeqCst) {
+    if crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
         return Err("已停止候选核对，已撤回本轮结果".into());
     }
     if !current() {
@@ -328,18 +342,65 @@ fn check(state: &AppState, current: &impl Fn() -> bool) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn provider_allowed(state: &AppState, config: &Provider) -> Result<bool, String> {
-    crate::settings(state).map(|s| {
-        s.candidate_reading
-            && s.chat.enabled
-            && s.chat.base_url == config.base_url
-            && s.chat.model == config.model
-    })
+/// Keep the approved connection and the effective model distinct. Overrides may
+/// choose a model on this connection only; changing the base model/address or
+/// revoking the active workspace override invalidates the in-flight approval.
+pub(crate) struct ModelApproval {
+    global_model: String,
+    owner: String,
+    requested: Option<String>,
+}
+
+impl ModelApproval {
+    pub(crate) fn new(config: &Provider, owner: &str, requested: Option<&str>) -> Self {
+        Self {
+            global_model: config.model.clone(),
+            owner: owner.to_owned(),
+            requested: requested.map(str::to_owned),
+        }
+    }
+
+    pub(crate) fn current(&self, state: &AppState, config: &Provider) -> Result<bool, String> {
+        let settings = crate::settings(state)?;
+        let mut active = settings.chat;
+        let rules = crate::space_rules::resolve(&state.data_dir, &self.owner)?;
+        let selected = self.requested.as_deref().unwrap_or(&rules.model);
+        if selected.starts_with("ink:model:") {
+            active.model=selected.to_owned();
+            if crate::model_catalog::configure_chat(state,&mut active,settings.model_catalog.as_ref()).is_err(){return Ok(false);}
+            return Ok(active.enabled && active.base_url==config.base_url && active.model==config.model && active.key_slot==config.key_slot);
+        }
+        if !active.enabled
+            || active.base_url != config.base_url
+            || active.model != self.global_model
+        {
+            return Ok(false);
+        }
+        rules.configure(&mut active, self.requested.as_deref())?;
+        Ok(active.model == config.model)
+    }
+}
+
+pub(crate) fn provider_allowed(
+    state: &AppState,
+    config: &Provider,
+    approval: Option<&ModelApproval>,
+) -> Result<bool, String> {
+    let s = crate::settings(state)?;
+    if !s.candidate_reading || !s.chat.enabled || s.chat.base_url != config.base_url {
+        return Ok(false);
+    }
+    if let Some(approval) = approval {
+        approval.current(state, config)
+    } else {
+        Ok(s.chat.model == config.model)
+    }
 }
 
 pub(crate) async fn review(
     state: &AppState,
     config: &Provider,
+    approval: Option<&ModelApproval>,
     facets: &[String],
     passages: &[SearchResult],
     admitted: &[SearchResult],
@@ -354,7 +415,7 @@ pub(crate) async fn review(
             .context_chars
             .saturating_sub(evidence_reader::SYSTEM_PROMPT.chars().count()),
     );
-    let dispatch_enabled = allow_model && provider_allowed(state, config)?;
+    let dispatch_enabled = allow_model && provider_allowed(state, config, approval)?;
     let (mut reading, payload) = loop {
         let mut reading = evidence_reader::prepare_facets(facets, passages, limit);
         reading.recover_fast(passages, admitted);
@@ -378,10 +439,10 @@ pub(crate) async fn review(
     let mut calls = 0;
     let mut warning = None;
     if let Some(payload) = payload {
-        if dispatch_enabled && provider_allowed(state, config)? {
-            let key = crate::read_key(state, "chat", &config.base_url, &state.cancel_chat).await;
+        if dispatch_enabled && provider_allowed(state, config, approval)? {
+            let key = crate::model_catalog::chat_key(state, &config, &crate::chat_runs::cancel(state)).await;
             check(state, &current)?;
-            if !provider_allowed(state, config)? {
+            if !provider_allowed(state, config, approval)? {
                 return Err("候选核对的传输设置已变化，请重新提问".into());
             }
             let result = match key {
@@ -396,7 +457,7 @@ pub(crate) async fn review(
                             key.as_deref(),
                             evidence_reader::SYSTEM_PROMPT,
                             &payload,
-                            &state.cancel_chat,
+                            &crate::chat_runs::cancel(state),
                             1,
                         ),
                     )
@@ -405,7 +466,7 @@ pub(crate) async fn review(
                 Err(reason) => Err(reason),
             };
             check(state, &current)?;
-            if !provider_allowed(state, config)? {
+            if !provider_allowed(state, config, approval)? {
                 return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
             }
             if result.and_then(|json| reading.apply_model(&json)).is_err() {
@@ -608,6 +669,7 @@ pub(crate) async fn scoped_context(
     found: &SearchResponse,
     gate: Option<&FollowupGate>,
     config: &Provider,
+    approval: Option<&ModelApproval>,
     budget: usize,
     has_web: bool,
     generation: u64,
@@ -644,7 +706,7 @@ pub(crate) async fn scoped_context(
         return Ok(context);
     }
     let same_workspace = || {
-        state.workspace_generation.load(Ordering::SeqCst) == generation
+        crate::chat_runs::generation(state) == generation
             && crate::workspace(state).is_ok_and(|w| w.root == ws.root)
     };
     check(state, &same_workspace)?;
@@ -652,6 +714,7 @@ pub(crate) async fn scoped_context(
     let review = review(
         state,
         config,
+        approval,
         &facets,
         &passages,
         &found.results,
@@ -829,7 +892,7 @@ pub(crate) async fn scoped_context(
                 None,
                 false,
                 Some("keyword"),
-                &state.cancel_chat,
+                &crate::chat_runs::cancel(state),
                 None,
             )
             .await?;
