@@ -4,13 +4,15 @@ import { useImperativeHandle, useLayoutEffect, useRef } from "react";
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
+  getConfig,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { LibraryDocument, LibraryView } from "./library";
 import type { CalendarDocument } from "./content/calendar";
 import {
@@ -22,6 +24,17 @@ import type { EditorHandle } from "./Editor";
 import type { ComponentProps, Ref } from "react";
 import type { FileData, Settings, Workspace } from "./types";
 import { appVersion } from "./version";
+
+// These full-shell workflows cross several renders and mocked IPC round trips.
+// Give each async query its own limit inside the overall workflow budget.
+vi.setConfig({ testTimeout: 20_000 });
+const originalQueryTimeout = getConfig().asyncUtilTimeout;
+configure({ asyncUtilTimeout: 5_000 });
+afterAll(() => {
+  configure({ asyncUtilTimeout: originalQueryTimeout });
+  vi.resetConfig();
+});
+
 const api = vi.hoisted(() => ({
   invoke: vi.fn(),
   confirm: vi.fn(),
@@ -1917,7 +1930,8 @@ test("switching between a document and general chat restores the selected older 
   await boot();
   await openDocument("a.md");
   fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
-  const previous = await screen.findByRole("button", { name: old.title });
+  const recent = await screen.findByRole("region", { name: "最近会话" });
+  const previous = await within(recent).findByRole("button", { name: old.title });
   await waitFor(() =>
     expect((previous as HTMLButtonElement).disabled).toBe(false),
   );
@@ -2180,7 +2194,7 @@ test.each(["original", "changed", "removed", "switch"])("document workbench hand
     if (scenario === "changed") expect(restored.value).toBe("外部更新的正文");
   }
   expect(calls("ask_question")).toHaveLength(1);
-}, 20_000);
+});
 
 test("after opening a cited passage, resume writing restores the original selection and focus", async () => {
   await askSynthetic({
@@ -2387,9 +2401,7 @@ test("source replacement and an in-flight file hash never save the old document 
     apply = deferred<void>();
   overrides.set("file_hash", () => hash.promise);
   overrides.set("test_source_apply", () => apply.promise);
-  await waitFor(() => expect(calls("file_hash").length).toBeGreaterThan(0), {
-    timeout: 5000,
-  });
+  await waitFor(() => expect(calls("file_hash").length).toBeGreaterThan(0));
   fireEvent.click(screen.getByRole("button", { name: "测试来源更新" }));
   await waitFor(() => expect(calls("test_source_apply")).toHaveLength(1));
   await act(async () => hash.resolve("externally-updated-hash"));
@@ -2407,7 +2419,7 @@ test("source replacement and an in-flight file hash never save the old document 
   expect(api.confirm).not.toHaveBeenCalled();
   expect(calls("save_file")).toHaveLength(0);
   expect(screen.queryByText("磁盘文件已变化。")).toBeNull();
-}, 10000);
+});
 
 test("assistant keeps multiple turns and transfers the explicitly selected older answer", async () => {
   await askSynthetic(syntheticAnswer);
