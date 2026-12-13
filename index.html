@@ -4,21 +4,22 @@
 <meta charset="utf-8">
 <link rel="icon" href="favicon.ico">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Bring your own model to Inkstone for everyday chat, source-backed drafts, pictures and tasks on your Mac. Get the v2.0.4 source release, try the separate unnotarized Apple Silicon test DMG or explore the offline examples.">
+<meta name="description" content="Two notes disagree. Check the correction, follow a citation and draft an invitation in the Inkstone v2.0.4 browser demo. Try it without a model key.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone v2.0.4 · Chat with your notes, draft a notice and schedule a task</title>
+<title>Inkstone v2.0.4 · Ask your Markdown notes on Mac</title>
+<link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Inkstone v2.0.4 · Chat with your notes, draft a notice and schedule a task">
-<meta property="og:description" content="Bring your own model to Inkstone for everyday chat, source-backed drafts, pictures and tasks on your Mac. Get the v2.0.4 source release, try the separate unnotarized Apple Silicon test DMG or explore the offline examples.">
-<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Inkstone, a bilingual Markdown workspace for cited answers, tasks and calendars on macOS">
+<meta property="og:title" content="Inkstone v2.0.4 · Ask your Markdown notes on Mac">
+<meta property="og:description" content="Two notes disagree. Check the correction, follow a citation and draft an invitation in the Inkstone v2.0.4 browser demo. Try it without a model key.">
+<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The correction changes guest entry from Pine Hall at 09:40 to Bamboo Hall at 09:50.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone v2.0.4 · Chat with your notes, draft a notice and schedule a task">
-<meta name="twitter:description" content="Bring your own model to Inkstone for everyday chat, source-backed drafts, pictures and tasks on your Mac. Get the v2.0.4 source release, try the separate unnotarized Apple Silicon test DMG or explore the offline examples.">
-<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share.png">
+<meta name="twitter:title" content="Inkstone v2.0.4 · Ask your Markdown notes on Mac">
+<meta name="twitter:description" content="Two notes disagree. Check the correction, follow a citation and draft an invitation in the Inkstone v2.0.4 browser demo. Try it without a model key.">
+<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-en.png">
 <style>
 :root{color-scheme:light;--paper:#f8f7f2;--surface:#fffefa;--ink:#192e25;--muted:#495d52;--rule:#d1d9ce;--accent:#1e624a;--soft:#e8f1e9;--warm:#f6eddb;--warn:#654a23;--focus:#994328;--serif:Georgia,"Songti SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}a{color:var(--accent);text-underline-offset:.2em}button{font:inherit;cursor:pointer}button,a{touch-action:manipulation}button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.shell{max-width:1158px;margin:0 auto;padding:0 clamp(17px,4.2vw,52px)}header{border-bottom:1px solid var(--rule)}.top{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px}.wordmark{display:flex;align-items:center;gap:9px;font:700 23px/1 var(--serif);text-decoration:none;color:var(--ink);white-space:nowrap}.wordmark span{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:var(--accent);color:white;font:16px/1 var(--serif)}.navlinks{display:flex;align-items:center;gap:clamp(12px,3vw,24px);font-size:14px}.navlinks button{padding:4px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);min-height:38px}.intro{padding:42px 0 25px;max-width:720px}.eyebrow,.section-label{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:var(--accent);margin:0}.intro h1{font:700 clamp(35px,6vw,64px)/1.03 var(--serif);letter-spacing:-.03em;margin:13px 0 15px}.intro p:last-child{font-size:clamp(16px,2vw,19px);color:var(--muted);margin:0;max-width:650px}.questions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.questions button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:9px 13px;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:9px;text-align:left;font-weight:600;font-size:14px}.questions button[aria-pressed="true"]{background:var(--soft);border-color:#68917c;color:#153d2c}.ordinal{font:600 11px/1 var(--mono);color:var(--accent);min-width:19px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:14px;align-items:stretch}.panel{border:1px solid var(--rule);border-radius:14px;background:var(--surface);min-width:0;overflow:hidden}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 21px;background:#f1f3ec;border-bottom:1px solid var(--rule)}.panel-head h2{font-size:14px;margin:0;font-weight:700}.panel-head span{font-size:12px;color:var(--muted);text-align:end}.answer{padding:22px;min-height:275px}.answer h3{font:700 clamp(23px,4vw,32px)/1.15 var(--serif);margin:0 0 11px}.answer p{margin:0 0 14px;color:var(--muted)}.result-chart{margin:16px 0}.bar-row{display:grid;grid-template-columns:22px 1fr 46px;align-items:center;gap:8px;font-size:13px;margin:7px 0}.bar-row i{height:7px;background:#3b8166;border-radius:9px;display:block}.bar-row:nth-child(2) i{width:66.67%;background:#6b957f}.bar-row strong{font:600 13px/1 var(--mono);text-align:end;margin-right:2px}.citation{border:1px solid #8db3a1;background:var(--soft);color:var(--accent);border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;text-align:left;min-height:44px;max-width:100%}.citation:hover,.questions button:hover{border-color:var(--accent)}.note{background:var(--warm);color:var(--warn)!important;padding:11px 13px;border-radius:7px;font-size:14px;margin:11px 0 17px!important}.source-empty{padding:22px;color:var(--muted);margin:0}.source-meta{padding:14px 18px 9px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 13px;color:var(--muted);font-size:13px}.source-meta strong{color:var(--ink)}.source-meta a{font-size:12px}.source-lines{padding:0;margin:0 0 11px;list-style:none;font:13px/1.55 var(--mono)}.source-lines li{padding:5px 12px 5px 0;display:grid;grid-template-columns:38px 1fr;align-items:baseline;overflow-wrap:anywhere;min-height:30px;border-left:3px solid transparent}.source-lines li mark{background:none;color:inherit}.source-lines li.match{background:var(--soft);border-left-color:#398768}.line-no{text-align:center;user-select:none;color:#526b5e;font-size:11px}.footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:21px 0 29px;padding:18px 0;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}.footer p{margin:0;max-width:620px}.footer a{white-space:normal}.footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}.status{min-height:1.6em;font-size:13px;color:var(--muted);margin:9px 0 0}.visually-hidden{clip-path:inset(50%);width:1px;height:1px;overflow:hidden;position:absolute;white-space:nowrap}[hidden]{display:none!important}
@@ -140,32 +141,131 @@
 .desktop-links {display:flex;flex-wrap:wrap;align-items:center;gap:5px 17px;border-top:1px solid var(--rule);padding-top:12px;font-size:14px}
 .desktop-links a {padding-block:4px}
 #brief-help {margin-top:12px}
+
+/* Two-note workshop */
+.workbench-intro{align-items:start;padding-block:clamp(26px,5vw,58px) 32px}
+.workbench-intro .intro{padding-top:8px}
+.workbench-intro .eyebrow{letter-spacing:.09em}
+.wordmark span{background:#a73923;border-radius:5px;transform:rotate(-4deg);font-weight:700}
+#qa-demo{padding:clamp(18px,2.5vw,28px);border-radius:14px;border:1px solid #bfccbf;background:var(--surface);min-width:0;scroll-margin-top:38px;box-shadow:0 10px 32px rgb(32 68 44 / 6%)}
+.qa-top,.qa-tools{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.qa-top{color:var(--muted);font-size:13px}
+.qa-kicker{font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:700;color:#9c341f}
+#qa-title{font:700 clamp(22px,2.3vw,27px)/1.23 var(--serif);margin:14px 0 18px;text-wrap:balance}
+.qa-picker{display:grid;grid-template-columns:1fr 1.32fr;gap:4px;background:#eff0e9;border:1px solid #dfe4d9;border-radius:10px;padding:4px}
+.qa-picker button{padding:7px 5px;font-weight:600;font-size:14px;line-height:1.3;min-height:38px;border:0;border-radius:7px;color:var(--muted);background:transparent}
+.qa-picker button:hover,.qa-tools button:hover{background:#e4ece2;color:var(--ink)}
+.qa-picker button[aria-pressed=true]{color:#fff;background:#20503e}
+.qa-answer{padding:18px 0 14px}
+.qa-metric{display:flex;align-items:center;gap:clamp(12px,2.5vw,24px);font-variant-numeric:tabular-nums}
+#qa-clock{font:500 clamp(48px,5.1vw,68px)/1.08 var(--serif);letter-spacing:-.04em;color:#154937;font-variant-numeric:lining-nums tabular-nums}
+.qa-metric div{display:grid;gap:3px;line-height:1.3}
+#qa-hall{font-size:20px;font-weight:650}
+#qa-scope{color:var(--muted);font-size:13px}
+#qa-facts{font-size:15px;line-height:1.55;margin:12px 0 0;min-height:4.65em}
+:lang(zh-CN) #qa-facts{min-height:3.1em}
+.qa-tools{border-top:1px solid var(--rule);padding-top:12px}
+.qa-tools button{font-size:14px;color:var(--accent);font-weight:600;border:0;min-height:40px;padding:7px 9px;border-radius:6px;background:transparent}
+#qa-cite{margin-left:-7px;text-decoration:underline;text-underline-offset:4px;text-align:left}
+#qa-next{background:var(--soft)}
+#qa-next:hover{background:#d3e7d8}
+#qa-passage,#qa-draft{padding:13px 15px;margin:14px 0 0;font-size:14px;line-height:1.6;color:var(--ink);background:#f7f1e3;border-inline-start:3px solid #a97742;border-radius:2px 6px 6px 2px;white-space:pre-line}
+#qa-passage mark{background:#f6de90;color:inherit}
+#qa-draft{background:var(--soft);border-color:var(--accent)}
+#qa-draft p{margin:5px 0 0}
+.qa-after{display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);align-items:start;gap:clamp(22px,3vw,42px);padding:30px 0 34px;border-top:1px solid var(--rule)}
+.qa-evidence{padding:12px 0;font-size:15px}
+.qa-evidence h2{font:700 clamp(24px,2.5vw,30px)/1.2 var(--serif);margin:0}
+.qa-evidence p{margin:13px 0}
+.qa-evidence a{font-weight:600;font-size:14px}
+:lang(zh-CN) .workbench-intro h1{line-height:1.16}
+@media(max-width:840px){.qa-after{grid-template-columns:1fr}.workbench-intro .intro{padding-top:0}.qa-evidence{padding:0}#qa-facts{min-height:0}.workbench-intro{padding-top:24px}}
+@media(max-width:520px){.qa-top{font-size:12px}.qa-kicker{font-size:11px}.qa-picker button{font-size:13px}#qa-demo{padding:17px}#qa-hall{font-size:18px}.qa-tools button{font-size:13px;padding:6px 7px}.qa-tools{gap:4px 8px}.qa-metric{gap:13px}#qa-scope{font-size:12px}#qa-clock{font-size:44px}}
+.qa-share{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;margin-top:15px;padding-top:9px;border-top:1px solid var(--rule)}
+.qa-share button,.qa-share a{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13px;min-height:36px;color:var(--muted);padding:0;border:0;background:transparent;text-decoration:none}
+.qa-share button:hover,.qa-share a:hover{text-decoration:underline;text-underline-offset:3px;color:var(--accent)}
+.qa-share svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#qa-share-address{padding:6px;width:100%;font:14px var(--sans);background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:4px}
+#qa-demo{scroll-margin-top:84px}
+@media(max-width:520px){.qa-share{margin-top:9px}.qa-share a,.qa-share button{font-size:12px}.workbench-intro .eyebrow{letter-spacing:.05em}.workbench-intro .release-actions{gap:6px 10px}.workbench-intro .release-actions a{font-size:13px}.qa-top{gap:4px 8px}#qa-title:lang(zh-CN){font-size:20px;text-wrap:pretty}}
+#case-m02{padding:8px 0;margin:14px 0;border-block:1px solid var(--rule);scroll-margin-top:36px}
+#case-m02 summary{font-weight:600;cursor:pointer;padding:5px 0}
+#case-m02 p{margin:8px 0}
+#case-m02 a{display:inline-block;padding:5px 0}
 </style>
 </head>
 <body>
-<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#brief-demo" data-i="desktopNav">Browser demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
+<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#qa-demo" data-i="desktopNav">Try the demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
   <section class="workbench-intro" aria-labelledby="workbench-title">
     <div class="intro">
-      <p class="eyebrow" data-i="eyebrow">Inkstone v2.0.4 · Local Markdown workspace</p>
-      <h1 id="workbench-title" data-i="heading">Ask a question.<br>Bring the right note.</h1>
-      <p class="lead" data-i="lead">See which notes will be sent before you ask. Check a correction against the original passage, draft a notice and drag the follow-up into your week.</p>
-      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4" data-i="release">Get the v2.0.4 source release</a><a href="#brief-demo" data-i="tryOld">Try the browser examples</a></div>
+      <p class="eyebrow" data-i="eyebrow">Inkstone v2.0.4 · Markdown for Mac</p>
+      <h1 id="workbench-title" data-i="heading">Two notes.<br>09:40 or 09:50?</h1>
+      <p class="lead" data-i="lead">Ask one note, then include the correction. Open a citation to see what changed. In Inkstone, you can use your own model with the Markdown files on your Mac.</p>
+      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4" data-i="release">Get the v2.0.4 source release</a><a href="#qa-demo" data-i="tryOld">Try demo ↓</a></div>
       <p class="platform" data-i="platform">Apple Silicon Mac · macOS 13 or later. Windows 11 x64 support is experimental. Only source code is available for testing on Windows.</p>
       <aside class="mac-preview" aria-labelledby="mac-preview-link"><a id="mac-preview-link" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1" aria-describedby="mac-preview-signing" data-i="macPreview">Apple Silicon Mac test DMG · v2.0.4-macos-preview.1</a><p id="mac-preview-signing" data-i="signingNote">This separate test build uses ad hoc signing. It has no Developer ID signature and Apple has not notarized it. Gatekeeper may prevent it from opening.</p></aside>
     </div>
+    <section id="qa-demo" aria-labelledby="qa-title">
+      <div class="qa-top">
+        <span class="qa-kicker" data-i="qaKicker">Try the example</span>
+        <span data-i="qaFixed">Fictional notes · Preset answers</span>
+      </div>
+      <h2 id="qa-title" data-i="qaTitle">Where and when should guests arrive on 18 December?</h2>
+      <div class="qa-picker" role="group" aria-labelledby="qa-title">
+        <button type="button" id="qa-one" aria-pressed="true" data-i="qaOne">Original only</button>
+        <button type="button" id="qa-both" aria-pressed="false" data-i="qaBoth">Include the correction</button>
+      </div>
+      <div class="qa-answer" aria-live="polite" aria-atomic="true">
+        <div class="qa-metric">
+          <span id="qa-clock">09:40</span>
+          <div><span id="qa-hall">Pine Hall</span><span id="qa-scope">1 note · Original</span></div>
+        </div>
+        <p id="qa-facts">The workshop starts at 10:00. This note gives no closing time. The earlier 09:20 entry belongs to a previous event.</p>
+      </div>
+      <div class="qa-tools">
+        <button type="button" id="qa-cite" aria-expanded="false" aria-controls="qa-passage">[1] Read the announcement</button>
+        <button type="button" id="qa-next" aria-controls="qa-draft">Add correction →</button>
+      </div>
+      <blockquote id="qa-passage" hidden></blockquote>
+      <div id="qa-draft" hidden>
+        <strong data-i="qaDraftTitle">Sample invitation</strong>
+        <p data-i="qaInvitation">Please join us in Bamboo Hall on 18 December. Doors open at 09:50 and the workshop starts at 10:00. We’ll share the closing time once confirmed.</p>
+      </div>
+      <div class="qa-share">
+        <a href="downloads/inkstone-2.0.4-workshop.zip" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span data-i="qaDownload">Get both notes (.zip)</span></a>
+        <button type="button" id="qa-copy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4M8 11l-2 2a4.24 4.24 0 1 0 6 6l2-2m-4-10 2-2a4.24 4.24 0 1 1 6 6l-2 2"/></svg><span id="qa-copy-label" data-i="qaCopy" aria-live="polite">Copy demo link</span></button>
+        <input id="qa-share-address" readonly hidden aria-labelledby="qa-copy-label">
+      </div>
+      <noscript>The correction moves guest entry to Bamboo Hall at 09:50. Enable JavaScript to compare the notes.</noscript>
+    </section>
+  </section>
+  <div class="qa-after">
+    <section class="qa-evidence" aria-labelledby="qa-evidence-title">
+      <h2 id="qa-evidence-title" data-i="qaEvidenceTitle">What changed in 2.0.4?</h2>
+      <p data-i="qaEvidence">Find an exact record ID, compare selected notes or ask a whole space. Check how many notes supplied the answer, then open the supporting passages.</p>
+      <p data-i="qaResults">With the same model and keyword search, complete answers on 18 synthetic development questions went from 4 to 17. The cases informed development. Results will vary on other material.</p>
+      <details id="case-m02">
+        <summary data-i="caseTitle">Test case M02 · How many audio guides are missing?</summary>
+        <p data-i="caseInput">One note records 48 audio guides issued and 29 returned. A second records 13 more returns and four pairs of headphones.</p>
+        <p data-i="caseResult">In this run, 2.0.3 could not verify the count. Version 2.0.4 cited both notes and kept headphones separate. 48 − 29 − 13 = 6 audio guides outstanding.</p>
+        <p data-i="caseTry">Select the two files and ask “How many audio guides are still out? Show the calculation and exclude headphones.”</p>
+        <a href="downloads/inkstone-2.0.4-M02.zip" download data-i="caseDownload">Download the original Chinese notes (.zip)</a>
+      </details>
+      <a href="https://github.com/raistlinsha-plus/inkstone/tree/v2.0.4/evals/v2.0.4" data-i="qaEvalLink">Read the cases and limitations ↗</a>
+    </section>
     <section id="desktop-trial" class="desktop-trial" aria-labelledby="desktop-trial-title">
       <h2 id="desktop-trial-title" data-i="desktopTry">Try it in the desktop app</h2>
         <details open><summary data-i="trialWriting">Write a reply with a note open</summary><p data-i="writingNote">Ask for a one-line reply confirming receipt of an agenda. Check the source indicator before sending. Now ask for a summary of the open note and compare the two scopes.</p></details>
         <details><summary data-i="trialReading">Ask about the note you are reading</summary><p data-i="readingNote">Save a note that says “The test is on Friday. The launch date is open.” Choose Ask this document and ask for a summary. Check that Friday is attached to the test.</p></details>
         <details><summary data-i="trialMeeting">From two notes to one guest notice</summary><p data-i="meetingNote">Ask the original note about guest arrival, then ask the space about the correction. Check 09:40 against 09:50, write the notice and drag the task into Week view.</p></details>
       <div class="desktop-links">
-        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.en.md" data-i="guide1113">Read the desktop guide</a>
-        <a id="current-reports" href="downloads/workshop-v2.0.0.zip" download data-i="sampleReports">Download the two workshop notes</a>
-        <a href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.md" data-i="askResults">Review release coverage</a>
+        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
+        <a id="current-reports" href="downloads/inkstone-2.0.4-workshop.zip" download data-i="sampleReports">Download the bilingual exercise (.zip)</a>
+        <a href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.en.md" id="qa-limits" data-i="askResults">Review release coverage</a>
       </div>
     </section>
-  </section>
+  </div>
   <section id="brief-demo" aria-labelledby="brief-title">
       <div class="trial-head"><span data-i="briefDemo">Interactive example</span><span data-i="briefOffline">Fictional notes · No model calls</span></div>
       <div class="trial-body">
@@ -216,7 +316,7 @@
   </section>
   <section class="meeting-sample" id="meeting-sample" aria-labelledby="meeting-title">
     <article><h2 id="meeting-title" data-i="meetingTitle">Can the invitation promise a Friday launch?</h2>
-    <p data-i="meetingIntro">Import the two fictional reports into a new space. The testing note schedules acceptance testing for Friday. The release note leaves the launch date open.</p><p data-i="meetingSteps">In Documents, create a knowledge topic from both reports. Review the excerpts and publish the topic, then ask which date the invitation can promise. In AI chat → Office tasks, select the reports to prepare the 30-minute review.</p>
+    <p data-i="meetingIntro">Import the two fictional reports into a new space. The testing note schedules acceptance testing for Friday. The release note leaves the launch date open.</p><p data-i="meetingSteps">In Documents, create a knowledge topic from both reports. Review the excerpts and publish the topic, then ask which date the invitation can promise. In AI chat → Write → Meeting templates, select the reports to prepare the 30-minute review.</p>
     <div class="sample-links"><a id="meeting-reports" href="downloads/meeting/reports-en.zip" download data-i="reportsDownload">Download the two reports (ZIP)</a>
     <a id="meeting-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v1.7.0/docs/DELIVERY-v1.7.0.en.md" data-i="meetingGuide">Read the v1.7 desktop guide</a></div></article>
     <article><h3 data-i="coverTitle">Change the colour of the cover</h3>
@@ -296,7 +396,7 @@
 <script>
 'use strict';
 const copy={
-  en:{repo:'GitHub',eyebrow:'Inkstone v2.0.4 · Local Markdown workspace',heading:'Ask a question.<br>Bring the right note.',lead:'See which notes will be sent before you ask. Check a correction against the original passage, draft a notice and drag the follow-up into your week.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.',release:'Get the v2.0.4 source release',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone v2.0.4 · Chat with your notes, draft a notice and schedule a task',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
+  en:{repo:'GitHub',eyebrow:'Inkstone v2.0.4 · Local Markdown workspace',heading:'Ask a question.<br>Bring the right note.',lead:'See which notes will be sent before you ask. Check a correction against the original passage, draft a notice and drag the follow-up into your week.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.',release:'Get the v2.0.4 source release',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone v2.0.4 · Ask your Markdown notes on Mac',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
   'zh-CN':{repo:'GitHub',eyebrow:'砚台 v2.0.4 · 本地 Markdown 工作台',heading:'随手问一句，<br>也能问手边的文档。',lead:'用自己的模型随手问，发送前看清本轮是否附带笔记。查到一份修订，点开引文核对原句，写成通知，再把待办拖进周历。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会清空示例里的修改和任务。',release:'获取 v2.0.4 正式版源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone v2.0.4 · 查证资料、写通知和排任务',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
 };
 Object.assign(copy.en, {
@@ -313,7 +413,7 @@ Object.assign(copy.en, {
   tryOld: "Try the browser examples",
   meetingTitle:"Can the invitation promise a Friday launch?",
   meetingIntro:"Import the two fictional reports into a new space. The testing note schedules acceptance testing for Friday. The release note leaves the launch date open.",
-  meetingSteps:"In Documents, create a knowledge topic from both reports. Review the excerpts and publish the topic, then ask which date the invitation can promise. In AI chat → Office tasks, select the reports to prepare the 30-minute review.",
+  meetingSteps:"In Documents, create a knowledge topic from both reports. Review the excerpts and publish the topic, then ask which date the invitation can promise. In AI chat → Write → Meeting templates, select the reports to prepare the 30-minute review.",
   reportsDownload:"Download the two reports (ZIP)",
   meetingGuide:"Read the v1.7 desktop guide",
   coverTitle:"Change the colour of the cover",
@@ -361,7 +461,7 @@ Object.assign(copy['zh-CN'], {
   tryOld: "试用浏览器里的交互示例",
   meetingTitle:"邀请里能承诺周五上线吗？",
   meetingIntro:"把两份虚构周报导入新空间。测试周报约定周五验收，发布周报写的是上线时间待定。",
-  meetingSteps:"在「文档」里选两份周报创建知识专题，核对原句后发布，再问邀请里可以承诺哪个日期。在「AI 问答 → 办公任务」选择这两份资料，即可起草一场 30 分钟评审会。",
+  meetingSteps:"在「文档」里选两份周报创建知识专题，核对原句后发布，再问邀请里可以承诺哪个日期。在「AI 问答 → 写作 → 会议模板」选择这两份资料，即可起草一场 30 分钟评审会。",
   reportsDownload:"下载两份虚构周报（ZIP）",
   meetingGuide:"查看 v1.7 桌面版指南",
   coverTitle:"给会议封面换个颜色",
@@ -431,7 +531,8 @@ const sourceText={
   en:['## Two activities','', '| Plan | Day | Attendance |','| --- | --- | --- |','| A | Tuesday | 120 |','| B | Thursday | 80 |','','Plan A is at the North Shore Reading Room. Plan B is at the Community Book House. The notes do not provide satisfaction, cost or long-term outcomes.'],
   'zh-CN':['## 两种活动','', '| 方案 | 时间 | 人数 |','| --- | --- | --- |','| 甲 | 周二 | 120 |','| 乙 | 周四 | 80 |','','甲方案安排在北岸阅览室，乙方案安排在社区书屋。资料没有提供满意度、费用或长期效果。']
 };
-let lang=new URLSearchParams(location.search).get('lang')==='zh-CN'?'zh-CN':'en',mode='attendance',opened=false;
+const preferredLang=new URLSearchParams(location.search).get('lang');
+let lang=preferredLang==='zh-CN'||(!preferredLang&&navigator.language.toLowerCase().startsWith('zh'))?'zh-CN':'en',mode='attendance',opened=false;
 const el=id=>document.getElementById(id);
 const t=key=>copy[lang][key];
 // This walkthrough has no network or storage layer. Keep progress in memory
@@ -560,6 +661,127 @@ el('schedule-task').addEventListener('click', () => {
   el('calendar-event').focus();
 });
 el('completed').addEventListener('change', renderTask);
+Object.assign(copy.en, {
+  title:'Inkstone v2.0.4 · Ask your Markdown notes on Mac',
+  eyebrow:'Inkstone v2.0.4 · Markdown for Mac',
+  heading:'Two notes.<br>09:40 or 09:50?',
+  lead:'Ask one note, then include the correction. Open a citation to see what changed. In Inkstone, you can use your own model with the Markdown files on your Mac.',
+  tryOld:'Try demo ↓', desktopNav:'Try the demo',
+  qaCopy:'Copy demo link',qaCopied:'Link copied',qaManual:'Select and copy this link',qaDownload:'Get both notes (.zip)',qaKicker:'Try the example',qaFixed:'Fictional notes · Preset answers',
+  qaTitle:'Where and when should guests arrive on 18 December?',
+  qaOne:'Original only',qaBoth:'Include the correction',
+  qaNotes:['1 note · Original','2 notes · Revised'],
+  qaHalls:['Pine Hall','Bamboo Hall'],
+  qaFacts:['The workshop starts at 10:00. This note gives no closing time. The earlier 09:20 entry belongs to a previous event.','Guest entry moved back ten minutes. Volunteers still arrive at 09:15 and the workshop starts at 10:00. The closing time is unconfirmed.'],
+  qaCites:['[1] Read the announcement','[2] Read the correction'],
+  qaNext:'Add correction →',qaDraft:'See invitation',qaHide:'Hide invitation',
+  qaDraftTitle:'Sample invitation',qaInvitation:'Please join us in Bamboo Hall on 18 December. Doors open at 09:50 and the workshop starts at 10:00. We’ll share the closing time once confirmed.',
+  qaEvidenceTitle:'What changed in 2.0.4?',
+  qaEvidence:'Find an exact record ID, compare selected notes or ask a whole space. Check how many notes supplied the answer, then open the supporting passages.',
+  qaResults:'With the same model and keyword search, complete answers on 18 synthetic development questions went from 4 to 17. The cases informed development. Results will vary on other material.',
+  qaEvalLink:'Read the cases and limitations ↗',
+  sampleReports:'Download the bilingual exercise (.zip)',
+  meetingNote:'Unzip the exercise. Import only the two files in en into a new space. Keep the answer key outside it. Connect a model, ask the note first, then the space. Draft an invitation from the checked facts. Your provider may receive the question and related excerpts.',
+  caseTitle:'Test case M02 · How many audio guides are still out?',
+  caseInput:'One note records 48 audio guides issued and 29 returned. A second records 13 more returns and four pairs of headphones.',
+  caseResult:'In this run, 2.0.3 could not verify the count. Version 2.0.4 cited both notes and kept headphones separate. 48 − 29 − 13 = 6 audio guides outstanding.',
+  caseTry:'Select both files and ask “How many audio guides are still out? Show the calculation and exclude headphones.”',
+  caseDownload:'Download the original Chinese notes (.zip)',
+  qaText:["The paper craft workshop will take place in Pine Hall on 18 December. Guests can enter at 09:40. The workshop starts at 10:00. Volunteers should arrive at 09:15 to set up the tables.\n\nThe previous workshop took place in Cypress Hall. Guests entered at 09:20. This record is for review only.", "The workshop on 18 December has moved from Pine Hall to Bamboo Hall. Guest entry has changed from 09:40 to 09:50. The workshop still starts at 10:00. Volunteers must still arrive at 09:15.\n\nThe closing time is still undecided. We will send an update once the venue confirms it."]
+});
+Object.assign(copy['zh-CN'], {
+  title:'砚台 Inkstone v2.0.4 · 在 Mac 上问自己的 Markdown 笔记',
+  eyebrow:'Inkstone v2.0.4 · Mac 上的笔记',
+  heading:'两份通知，<br>到底几点入场？',
+  lead:'先问一篇笔记，再把修订通知加进来。点开引文，看看哪句话改了时间。用砚台连接自己的模型，就能这样查证 Mac 上的 Markdown 笔记。',
+  tryOld:'免安装试用 ↓',desktopNav:'互动演示',
+  qaCopy:'复制演示链接',qaCopied:'链接已复制',qaManual:'请手动复制链接',qaDownload:'下载两篇笔记（ZIP）',qaKicker:'12 月 18 日 · 工作坊',qaFixed:'虚构笔记 · 预设答案',
+  qaTitle:'来宾到哪个厅，几点入场？',
+  qaOne:'只读活动说明',qaBoth:'加入修订通知',
+  qaNotes:['单篇 · 原安排','空间内两篇 · 新安排'],
+  qaHalls:['松厅','竹厅'],
+  qaFacts:['活动 10:00 开始，原文没有写散场时间。文中另一个入场时间 09:20 属于上次活动。','来宾入场推迟了 10 分钟。志愿者仍在 09:15 到场，活动仍在 10:00 开始。散场时间待定。'],
+  qaCites:['[1] 查看活动说明','[2] 查看修订通知'],
+  qaNext:'加入修订通知 →',qaDraft:'看邀请函示例',qaHide:'收起邀请函',
+  qaDraftTitle:'给来宾的邀请函',qaInvitation:'欢迎参加 12 月 18 日的纸艺工作坊。请于 09:50 从竹厅入场，活动 10:00 开始。散场时间待场地方确认后另行通知。',
+  qaEvidenceTitle:'2.0.4 改进了什么？',
+  qaEvidence:'用完整编号找一条记录，选几篇文档对照，或问整个空间。查看本轮实际取用了几篇笔记，点开引用就能核对原句。',
+  qaResults:'同一模型、关键词模式下，18 道合成开发题中，完整回答从 4 题增至 17 题。这些题参与过开发调试，结果只代表这组样本。',
+  qaEvalLink:'看逐题结果和局限 ↗',
+  sampleReports:'下载双语练习包（ZIP）',
+  meetingNote:'解压练习包，只将 zh-CN 目录里的两篇笔记导入新空间。参考答案留在空间外。接入模型，先问单篇，再问整个空间。核对原句后起草邀请函。远程模型可能收到问题和相关原文。',
+  caseTitle:'实测 M02 · 还有几台讲解器没还？',
+  caseInput:'交接单写着领用讲解器 48 台，周二归还 29 台。另一份补记写着周三又还了 13 台，另有耳机 4 副。',
+  caseResult:'这次测试中，2.0.3 未能核实数量。2.0.4 引用了两张单据，单独处理耳机，算出还有 48 − 29 − 13 = 6 台未归还。',
+  caseTry:'在桌面版选中两篇笔记，问“请结合这两份记录算一下，还有几台导览讲解器没归还？列出计算过程，耳机除外。”',
+  caseDownload:'下载这两张原始单据（ZIP）',
+  qaText:["12 月 18 日在松厅举办纸艺工作坊。来宾 09:40 入场，10:00 开始。志愿者 09:15 到场整理桌面。\n\n上次工作坊安排在柏厅，来宾 09:20 入场。该记录供复盘时使用。", "本次 12 月 18 日的工作坊从松厅改到竹厅。来宾入场时间从 09:40 改为 09:50。活动仍在 10:00 开始，志愿者仍须 09:15 到场。\n\n散场时间尚未确定，等场地方确认后另行通知。"]
+});
+let qaScope=0;
+function renderWorkshop(){
+  const updated=qaScope===1;
+  const time=updated?'09:50':'09:40';
+  el('qa-one').setAttribute('aria-pressed',String(!updated));
+  el('qa-both').setAttribute('aria-pressed',String(updated));
+  el('qa-clock').textContent=time;
+  el('qa-hall').textContent=t('qaHalls')[qaScope];
+  el('qa-scope').textContent=t('qaNotes')[qaScope];
+  el('qa-facts').textContent=t('qaFacts')[qaScope];
+  el('qa-cite').textContent=t('qaCites')[qaScope];
+  el('qa-cite').setAttribute('aria-expanded',String(!el('qa-passage').hidden));
+  const [before,after]=t('qaText')[qaScope].split(time);
+  const mark=document.createElement('mark');
+  mark.textContent=time;
+  el('qa-passage').replaceChildren(before,mark,after);
+  el('qa-next').textContent=t(updated?(el('qa-draft').hidden?'qaDraft':'qaHide'):'qaNext');
+  el('qa-next').setAttribute('aria-controls',updated?'qa-draft':'qa-demo');
+  if(updated)el('qa-next').setAttribute('aria-expanded',String(!el('qa-draft').hidden));
+  else el('qa-next').removeAttribute('aria-expanded');
+}
+function chooseWorkshop(scope){
+  if(scope===qaScope)return;
+  qaScope=scope;
+  el('qa-draft').hidden=true;
+  renderWorkshop();
+}
+el('qa-one').addEventListener('click',()=>chooseWorkshop(0));
+el('qa-both').addEventListener('click',()=>chooseWorkshop(1));
+el('qa-cite').addEventListener('click',()=>{
+  el('qa-passage').hidden=!el('qa-passage').hidden;
+  renderWorkshop();
+});
+el('qa-next').addEventListener('click',()=>{
+  if(qaScope===0)return chooseWorkshop(1);
+  el('qa-draft').hidden=!el('qa-draft').hidden;
+  renderWorkshop();
+});
+
+const qaLink=()=> 'https://raistlinsha-plus.github.io/inkstone/?lang='+lang+'#qa-demo';
+let copyTimer;
+el('qa-copy').addEventListener('click',async()=>{
+  const label=el('qa-copy-label'),field=el('qa-share-address');
+  const url=qaLink();
+  clearTimeout(copyTimer);
+  try{
+    await navigator.clipboard.writeText(url);
+    if(url!==qaLink())return;
+    field.hidden=true;
+    label.textContent=t('qaCopied');
+    copyTimer=setTimeout(()=>{label.textContent=t('qaCopy')},2000);
+  }catch{
+    field.value=qaLink();
+    field.hidden=false;
+    label.textContent=t('qaManual');
+    field.select();
+  }
+});
+function openCase(){
+  if(location.hash==='#case-m02')el('case-m02').open=true;
+}
+window.addEventListener('hashchange',openCase);
+openCase();
+el('language').addEventListener('click',()=>{el('qa-share-address').hidden=true;clearTimeout(copyTimer)});
+
 function render(){
   document.documentElement.lang=lang;document.title=t('title');
   document.querySelectorAll('[data-i]').forEach(node=>{if(node.dataset.i==='heading'){const [first,second]=t('heading').split('<br>');node.replaceChildren(first,document.createElement('br'),second);}else node.textContent=t(node.dataset.i)});
@@ -567,8 +789,9 @@ function render(){
   el('resources').setAttribute('aria-label',t('resources'));
   el('workbench-image').setAttribute('aria-label',t('screenshotLabel'));
   el('workbench-preview').alt=t('screenshotAlt');
-  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4'+(lang==='en'?'.en':'')+'.md';
-  el('current-reports').href='downloads/workshop-v2.0.0.zip';
+  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.'+lang+'.md';
+  el('qa-limits').href='https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4'+(lang==='en'?'.en':'')+'.md';
+  el('current-reports').href='downloads/inkstone-2.0.4-workshop.zip';
   el('meeting-reports').href='downloads/meeting/reports-'+(lang==='en'?'en':'zh-CN')+'.zip';
   el('meeting-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v1.7.0/docs/DELIVERY-v1.7.0'+(lang==='en'?'.en':'')+'.md';
   el('cover-before').alt=t('beforeAlt'); el('cover-after').alt=t('afterAlt');
@@ -580,7 +803,7 @@ function render(){
   el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/main/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
   el('questions').setAttribute('aria-label',t('questions'));
   document.querySelectorAll('.question').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
-  shapeAnswer();showSource();renderTask();renderBrief();renderDraft();
+  renderWorkshop();shapeAnswer();showSource();renderTask();renderBrief();renderDraft();
 }
 document.querySelectorAll('.question').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode)return;mode=b.dataset.mode;opened=false;render();el('status').textContent=t('updated')+t(mode);}));
 el('language').addEventListener('click',()=>{lang=lang==='en'?'zh-CN':'en';render();el('status').textContent='';
