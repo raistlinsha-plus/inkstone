@@ -192,6 +192,7 @@
 #case-m02 summary{font-weight:600;cursor:pointer;padding:5px 0}
 #case-m02 p{margin:8px 0}
 #case-m02 a{display:inline-block;padding:5px 0}
+.qa-resources{display:flex;flex-wrap:wrap;column-gap:16px;row-gap:8px}
 </style>
 </head>
 <body>
@@ -252,7 +253,10 @@
         <p data-i="caseTry">Select the two files and ask “How many audio guides are still out? Show the calculation and exclude headphones.”</p>
         <a href="downloads/inkstone-2.0.4-M02.zip" download data-i="caseDownload">Download the original Chinese notes (.zip)</a>
       </details>
-      <a href="https://github.com/raistlinsha-plus/inkstone/tree/v2.0.4/evals/v2.0.4" data-i="qaEvalLink">Read the cases and limitations ↗</a>
+      <div class="qa-resources">
+        <a href="https://github.com/raistlinsha-plus/inkstone/tree/v2.0.4/evals/v2.0.4" data-i="qaEvalLink">Read the cases and limitations ↗</a>
+        <a href="https://github.com/raistlinsha-plus/inkstone/discussions/37" data-i="qaDiscuss">Share a test case ↗</a>
+      </div>
     </section>
     <section id="desktop-trial" class="desktop-trial" aria-labelledby="desktop-trial-title">
       <h2 id="desktop-trial-title" data-i="desktopTry">Try it in the desktop app</h2>
@@ -260,6 +264,7 @@
         <details><summary data-i="trialReading">Ask about the note you are reading</summary><p data-i="readingNote">Save a note that says “The test is on Friday. The launch date is open.” Choose Ask this document and ask for a summary. Check that Friday is attached to the test.</p></details>
         <details><summary data-i="trialMeeting">From two notes to one guest notice</summary><p data-i="meetingNote">Ask the original note about guest arrival, then ask the space about the correction. Check 09:40 against 09:50, write the notice and drag the task into Week view.</p></details>
       <div class="desktop-links">
+        <a id="qa-video" href="downloads/inkstone-2.0.4-en.mp4" data-i="qaFilm">Watch the demo (22s)</a>
         <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
         <a id="current-reports" href="downloads/inkstone-2.0.4-workshop.zip" download data-i="sampleReports">Download the bilingual exercise (.zip)</a>
         <a href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.en.md" id="qa-limits" data-i="askResults">Review release coverage</a>
@@ -667,6 +672,7 @@ Object.assign(copy.en, {
   heading:'Two notes.<br>09:40 or 09:50?',
   lead:'Ask one note, then include the correction. Open a citation to see what changed. In Inkstone, you can use your own model with the Markdown files on your Mac.',
   tryOld:'Try demo ↓', desktopNav:'Try the demo',
+  qaFilm:'Watch the demo (22s)',qaDiscuss:'Share a test case ↗',
   qaCopy:'Copy demo link',qaCopied:'Link copied',qaManual:'Select and copy this link',qaDownload:'Get both notes (.zip)',qaKicker:'Try the example',qaFixed:'Fictional notes · Preset answers',
   qaTitle:'Where and when should guests arrive on 18 December?',
   qaOne:'Original only',qaBoth:'Include the correction',
@@ -695,6 +701,7 @@ Object.assign(copy['zh-CN'], {
   heading:'两份通知，<br>到底几点入场？',
   lead:'先问一篇笔记，再把修订通知加进来。点开引文，看看哪句话改了时间。用砚台连接自己的模型，就能这样查证 Mac 上的 Markdown 笔记。',
   tryOld:'免安装试用 ↓',desktopNav:'互动演示',
+  qaFilm:'看 22 秒演示短片',qaDiscuss:'到讨论区出一道题 ↗',
   qaCopy:'复制演示链接',qaCopied:'链接已复制',qaManual:'请手动复制链接',qaDownload:'下载两篇笔记（ZIP）',qaKicker:'12 月 18 日 · 工作坊',qaFixed:'虚构笔记 · 预设答案',
   qaTitle:'来宾到哪个厅，几点入场？',
   qaOne:'只读活动说明',qaBoth:'加入修订通知',
@@ -803,6 +810,7 @@ function render(){
   el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/main/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
   el('questions').setAttribute('aria-label',t('questions'));
   document.querySelectorAll('.question').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  el('qa-video').href='downloads/inkstone-2.0.4-'+lang+'.mp4';
   renderWorkshop();shapeAnswer();showSource();renderTask();renderBrief();renderDraft();
 }
 document.querySelectorAll('.question').forEach(b=>b.addEventListener('click',()=>{if(mode===b.dataset.mode)return;mode=b.dataset.mode;opened=false;render();el('status').textContent=t('updated')+t(mode);}));
