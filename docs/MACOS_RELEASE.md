@@ -1,6 +1,6 @@
 # macOS 公证发布手册
 
-面向 macOS 13+、Apple Silicon 的公开 ZIP。v0.9.0-beta.1 的 GitHub 预发布提供源码及校验文件。公开安装包等待有效的签名身份、Apple 公证、干净 Mac 验收和二进制分发许可复核。需要本机构建时请使用现有本机升级流程。 [v0.9.0-beta.1 交付](DELIVERY-v0.9.0-beta.1.md) · [本机升级与回退](LOCAL-INSTALLATION.md)
+本手册用于以后发布经过公证的安装包。当前 [v2.0.4 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4)提供源码。另有 [Apple Silicon Mac 测试 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1)，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
 
 ## 签名与提交
 

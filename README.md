@@ -2,19 +2,29 @@
 
 [简体中文](docs/README.zh-CN.md) · **English**
 
-Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model for everyday chat, read a document with citations or ask across one space. Turn a checked answer into a guest notice, illustrate it and schedule a checklist item in the same note.
+Inkstone is a local-first Markdown workspace for Apple Silicon Macs. Ask your own model about one note or compare a whole space. Jump from a citation to the original passage, draft a reply and schedule follow-up work on your calendar.
+
+[**Try two notes in your browser**](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Download the sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) · [See the v2.0.4 evaluation](evals/v2.0.4/README.md)
+
+[![Which time goes on the invite? The correction moves guest entry from Pine Hall at 09:40 to Bamboo Hall at 09:50. Open the interactive example.](docs/assets/v2.0.4/inkstone-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo)
 
 [**v2.0.4 stable source and checksum**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [Desktop quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v2.0.4.en.md)
 
-**New in 2.0.4** · Find a record by its full ID, compare several notes and follow citations across a space. [Results and limitations](docs/DELIVERY-v2.0.4.en.md)
-
 The separate test DMG is for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445) Windows 11 x64 is a source-only engineering candidate.
 
-## Try it with two notes
+## Ask the same question with different sources
 
-Import the workshop announcement and correction into one space. Open the announcement and ask when guests may enter. It says **09:40**. Now ask the whole space for the latest room and time. Follow the citation to check **Bamboo Hall at 09:50**. Draft a guest notice and drag the checklist item into the calendar. Before sharing, review which files the ZIP will include.
+“Where and when should guests arrive on 18 December? When does the workshop end?” In the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo), switch sources and open a citation. It uses fictional notes and preset answers. No installation or API key is needed.
 
-[Workshop exercise and Markdown files](examples/v1.18-workbench/README.md) · [Desktop guide](docs/USER-MANUAL.en.md) · [What changed in 2.0](docs/DELIVERY-v2.0.4.en.md)
+| What you check | What the notes support |
+| --- | --- |
+| Announcement alone | Guests enter Pine Hall at 09:40. The 09:20 entry belongs to a previous workshop. |
+| Include the correction | Guests now enter Bamboo Hall at 09:50. Volunteers still arrive at 09:15 and the workshop still starts at 10:00. |
+| Closing time | The venue has yet to confirm it. Leave it open in the invitation. |
+
+To try your own model, unzip the [exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) and import just the two Markdown files in `en` into an empty space. Keep `START-HERE.md` outside the space because it contains the answers. Ask the open note first, then ask the whole space. Remote providers may receive your question and relevant excerpts.
+
+**Also in 2.0.4** · Look up a full record ID, name notes inside 《brackets》 or search by topic with keyword or hybrid retrieval. On 18 synthetic development questions, complete answers rose from 4 in 2.0.3 to 17 in 2.0.4. These cases informed development. Results on other documents will vary. [Method and missed answers](evals/v2.0.4/README.md)
 
 ## One changed deadline, one paragraph to update
 

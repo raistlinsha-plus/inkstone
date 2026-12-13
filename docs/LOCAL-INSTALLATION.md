@@ -1,5 +1,15 @@
 # 本机应用、版本与资料管理
 
+## v2.0.4 · 构建 10274
+
+[正式版源码与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [Apple Silicon Mac 测试包](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [安装步骤](QUICKSTART.md)
+
+1. 适用于 macOS 13 及以上。先保存文档，验证备份，保留原应用和配套的资料副本。
+2. 在同一发布页下载 DMG 和 SHA256SUMS.txt 并校验。Mac 测试包采用临时签名，未经 Apple 公证，系统可能阻止首次打开。
+3. 安装后核对 v2.0.4 和构建号 10274。打开原空间、常用笔记和最近一次问答。若需回退，先另存升级后新增的内容，再恢复原应用和匹配的资料快照。[交付与限制](DELIVERY-v2.0.4.md)
+
+## 旧版安装记录
+
 ## v2.0.0 · 构建 10270
 
 在 Apple Silicon Mac 上使用 macOS 13 或更高版本。先保存工作并验证备份，保留原应用和配套资料副本。下载[未公证的 Mac 测试版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0-macos-preview.1)与同页校验文件，按[快速开始](QUICKSTART.md)操作。升级后核对版本和原空间。使用旧版前先另存新增资料，恢复配套的旧应用与升级前快照。[已知限制和回退说明](DELIVERY-v2.0.0.md)

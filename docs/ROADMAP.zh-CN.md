@@ -1,5 +1,22 @@
 # 砚台产品路线图
 
+## 当前版本 · 2.0.4（10274）
+
+[正式版源码](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4)已发布。单篇定位、跨篇比较和空间查找采用不同的取证方式。[试用双文档示例](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [本版交付](DELIVERY-v2.0.4.md)
+
+接下来值得验证的三件事
+
+- 用未参与开发的新材料测试换词提问、版本冲突和缺证回答，同时记录引用能否支撑结论。
+- 在干净的 Apple Silicon Mac 上验证首次启动、升级与恢复。目前只有独立的未公证测试包。
+- 排查 [Windows Server 检查](https://github.com/raistlinsha-plus/inkstone/actions/runs/49108742597)中 WebView2 打开应用页面超时的问题。Windows 暂无公开安装包。
+
+## 历史规划
+
+以下保留各版本当时的计划和验收条件。
+
+<details>
+<summary>查看 2.0 候选版及更早记录</summary>
+
 ## v2.0.0 公开候选
 
 工作台已支持发送前查看当前文档范围、按原句核对草稿、检查导出清单和从待安排任务直接排期。稳定版仍需验证不同问法下的准确性、图片服务的可靠性和升级恢复流程。[验收结果与限制](DELIVERY-v2.0.0.md)
@@ -57,7 +74,7 @@ v1.13.0 在同一空间接续上次会议，安排 4 人各两场相隔至少 7 
 
 问答基线取自已冻结的离线关键词回放。53 个标注要点中有 21 个进入模型上下文，追问仅覆盖 13 个中的 2 个。候选版优先分析追问丢掉了哪段原文，分别公布证据覆盖、真实回答正确性和引用支持度。若同题对照出现倒退，定位并复测后再放行。[评测记录](../evals/v1.0/rc5/README.md) · [已知限制](KNOWN-LIMITATIONS.md) · [原生界面回归清单](design/v1.2-frontend-roadmap.zh-CN.md)
 
-**Mac 安装包单独验收。** GitHub 提供稳定版源码和校验和，另在预发布页提供使用 ad hoc 临时签名、未经 Apple 公证的测试包。后续正式公证安装包需完成第三方许可与美术来源复核、Developer ID 签名及 Apple 公证，并在启用 Gatekeeper 的干净 Apple Silicon Mac 上验证同一下载文件的首次启动、升级和回退。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [macOS 发布流程](MACOS_RELEASE.md)
+**Mac 安装包单独验收。** GitHub 提供稳定版源码和校验和，另在预发布页提供使用 ad hoc 临时签名、未经 Apple 公证的测试包。后续正式公证安装包需完成第三方许可与美术来源复核、Developer ID 签名及 Apple 公证，并在启用 Gatekeeper 的干净 Apple Silicon Mac 上验证同一下载文件的首次启动、升级和回退。[Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [macOS 发布流程](MACOS_RELEASE.md)
 
 ## 稳定版之后的建议顺序
 
@@ -134,5 +151,7 @@ v1.13.0 在同一空间接续上次会议，安排 4 人各两场相隔至少 7 
 接下来先评测中文问法与复合问题的取证，再决定候选版本号。用已交付的 Wiki 审阅和写作流程开展用户观察，同时准备未曝光的盲评材料、采集性能基线，分别记录实测结果。开发时按改动模块跑对应回归，保留可复用的依赖和构建缓存；每个准备交付的候选跑一次全套，原生验收集中使用同一制品。分开记录开发、构建、真实服务和等待人工操作的时间，下一轮按耗时最大的环节优化。
 
 后续大功能按使用反馈单独立项。如果首次导入持续卡在资料格式，优先做带页码引用的文本型 PDF，再评估扫描件 OCR。如果用户能顺利完成知识任务且愿意经常唤起同伴，再扩大动作、成长和剧情 CG。跨空间检索、云协作与系统级悬浮桌宠保留为后续选项。
+
+</details>
 
 </details>

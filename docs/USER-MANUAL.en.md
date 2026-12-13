@@ -1,5 +1,13 @@
 # Inkstone desktop user guide · v2.0.4
 
+## Choose sources in 2.0.4
+
+- **One note** · Save and open the note, then choose **Ask about this document**. Keep the original phrase or ID for a precise lookup. For a long summary, inspect citations from the middle and end.
+- **Several notes** · Attach the documents in **AI chat**. Specify the comparison, for example “What changed for guests, volunteers and the venue?” Follow each claim to its own source.
+- **A space** · Attach the space. Use 《full titles》 to narrow the scope or enter a complete record ID. Check how many notes supplied evidence. An overview may sample the space. Keyword search can miss paraphrases. Review what goes to your provider before sending.
+
+[Try switching sources](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Download two notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) · [Evaluation cases](../evals/v2.0.4/README.md)
+
 ## Using v2.0.4
 
 Start in AI chat or ask from a note. Review the scope next to the composer before sending. Choose Write to draft, revise, prepare a notice or extract a checklist. Review each cited excerpt before creating a sourced draft. You can also start a plain draft without citations. Check the destination before sending an image, writing a note or creating tasks.
@@ -37,7 +45,7 @@ Use **Ask about this document** for a summary. In automatic mode, keep the note 
 
 From a source note, open the affected topic, compare the changed statements with the new passages and publish only the checked items. Reopen the review for the remainder. When the source changes during review, refresh the proposal before accepting it.
 
-Open **Review meeting minutes** from File actions or Office tasks. Select a saved note, inspect the model and sending scope, then review decisions, actions and open questions with their source lines. Save the follow-up as a note. To change tasks, enable **Try individual task updates** for this review, check the existing task identity and confirm each action. Inspect the receipt to undo it. At the next meeting choose **Follow up a previous meeting** to see what remains open.
+Open **Review meeting minutes** from File actions or **AI chat → Write → Meeting templates**. Select a saved note, inspect the model and sending scope, then review decisions, actions and open questions with their source lines. Save the follow-up as a note. To change tasks, enable **Try individual task updates** for this review, check the existing task identity and confirm each action. Inspect the receipt to undo it. At the next meeting choose **Follow up a previous meeting** to see what remains open.
 
 ## Edit a picture in a brief
 
@@ -55,12 +63,12 @@ Choose where the change belongs. To work on an answer in **AI chat**, choose **C
 
 Open AI chat and start a conversation. While the reply is streaming, open another conversation to work on a different question. Two conversations can generate at once. A third waits in the queue. Return to the original chat for its answer. If the connection drops, review the text received before choosing whether to retry.
 
-In **Office tasks**, choose meeting materials and select the notes. While the agenda and invitation are being prepared, you can return to chat. Reopen the job and review each draft before saving it to your space. [Meeting walkthrough and evaluation](DELIVERY-v1.11.3.en.md)
+In **AI chat → Write → Meeting templates**, choose meeting materials and select the notes. While the agenda and invitation are being prepared, you can return to chat. Reopen the job and review each draft before saving it to your space. [Meeting walkthrough and evaluation](DELIVERY-v1.11.3.en.md)
 
 ## Start in Documents or AI chat
 
 - **Build a topic.** Open a note, choose **Create a topic**, search by title and select the sources. Review the scope before sending. You can reopen your preparation draft. After reviewing and publishing the topic, ask about its displayed revision. Choosing a suggested question fills the composer so you can edit it before sending.
-- **Prepare a meeting.** Open **Office tasks** in AI chat, under **Tools** in compact layouts. Enter your instructions and duration, then select the notes. Open **Choose section or end** for each note and inspect what is included and left out. Each note contributes up to 3,000 characters. Choose **Prepare and review sources** before sending for an agenda, suggested actions and an invitation draft.
+- **Prepare a meeting.** Open **AI chat → Write → Meeting templates**. Enter your instructions and duration, then select the notes. Open **Choose section or end** for each note and inspect what is included and left out. Each note contributes up to 3,000 characters. Choose **Prepare and review sources** before sending for an agenda, suggested actions and an invitation draft.
 - **Make an illustration.** Open **Create image → Edit an image**, check the reference and destination service, then send. After previewing, save it to a space. Choose **Insert into a note** on the saved result to embed a copy in your chosen note.
 
 ## Draft and revise without sources
@@ -77,7 +85,7 @@ To edit a particular passage, select its words in a direct answer and open **Rev
 
 ## Update a paragraph from a weekly report
 
-1. Import a Markdown brief and a report into the same space. Select a paragraph in the brief and choose **File actions → Update from new sources**, or start in **AI chat → Office tasks → Update an existing brief**. Check the selected paragraphs. Select manually if the passage occurs twice. Headings, tables, pictures, tasks and code stay in place.
+1. Import a Markdown brief and a report into the same space. Select a paragraph in the brief and choose **File actions → Update from new sources**, or select a space and open **AI chat → Write → Update a brief**. Check the selected paragraphs. Select manually if the passage occurs twice. Headings, tables, pictures, tasks and code stay in place.
 2. For **Sources**, choose 1–5 notes or one current published topic. For notes, choose a section or **End**. Check the line numbers, dates, conditions and excluded text. For practice, unzip and import both [sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/brief/brief-en.zip). Select the checklist paragraph in Harbour brief and the **Closing decision** section in Weekly report.
 3. Enter instructions such as “Update only the checklist deadline. Keep the walkthrough date and all open decisions.” Choose **Preview request**, check the paragraphs, excerpts, model and endpoint, then **Send and suggest changes**. The brief is for comparison. Each confirmation can make one billable text request.
 4. Open **Evidence** next to a suggestion. Check that 14 December applies to the checklist and the walkthrough stays on 11 December. If you use **Edit wording**, check the quotes, save, then select that suggestion again. **Apply selected** writes only the checked paragraphs. Issues marked for review stay out of the note.
@@ -115,7 +123,7 @@ Closing the main window minimizes it to the Dock. Click the Dock icon to resume.
 
 ## Switch between documents, tasks and calendar
 
-Documents stays first in the left navigation. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
+In the left sidebar, open **More** to toggle **Put AI chat first**. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
 
 While editing, you can visit another page and return to the task or event draft in the same space. Calendar also restores your date and filters. To change an archived note, restore its space first.
 

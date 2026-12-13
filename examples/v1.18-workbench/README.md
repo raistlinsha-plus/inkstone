@@ -1,5 +1,9 @@
 # 从两份资料做出来宾通知
 
+[在线切换单篇和空间](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [Try the browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [下载双语练习包 / Download the exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip)
+
+只导入一种语言的两篇笔记。请将含答案的指南留在练习空间外。Import just the two notes from one language folder. Keep the answer key outside your space.
+
 这是一个虚构的纸艺工作坊。下载下方两份 Markdown，导入同一个 Inkstone 空间。
 
 1. 打开活动说明，点「问这篇文档」，问“本文写的来宾入场时间和志愿者到场时间是什么？”答案应分别为 09:40 和 09:15。

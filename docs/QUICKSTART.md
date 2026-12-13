@@ -2,7 +2,9 @@
 
 使用 macOS 13 或更高版本的 Apple Silicon Mac。界面可选简体中文、英语或跟随系统。v2.0.4 正式版的源码发布页提供 SHA-256 校验文件，Mac 测试版 DMG 单独提供。Windows 11 x64 仍是工程候选版。
 
-**先试一段简报。** 在[浏览器演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo)里点「查看变化 → 末尾」，勾选清单改期的建议并应用，再撤销。试着[改一封邀请函](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#draft-demo)，删掉必留原句，看看提示。两个练习都用虚构资料，无需安装或模型密钥。
+**先看两份通知。** 在[网页演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)切换资料范围，看看 09:40 为什么改成了 09:50。点开引用核对时间和地点。演示使用虚构笔记与预设答案，无需密钥。也可以试试[只更新简报的一段](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo)或[改写邀请函](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#draft-demo)。
+
+**换成自己的模型。** 解压[练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip)，仅将 `zh-CN` 下的两份文档导入同一空白空间。保留 `START-HERE.md` 在空间外。连接模型后，打开活动说明，点「问这篇文档」，再到「AI 问答」添加整个练习空间。两次都问“12 月 18 日来宾几点进哪个厅？”核对引用，看看哪次能读到修订通知。
 
 [English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v2.0.4.md)
 
@@ -61,7 +63,7 @@ npm run desktop
 
 1. 在一篇已保存的笔记里点「问这篇文档」，问“总结这篇文档，并标出结论的出处”。随后切到「AI 问答」新开一个会话，输入“帮我写一封给来宾的邀请邮件”。两个会话各自保留进度。
 2. 返回原会话，打开依据核对摘要。若服务中断，可以先读已收到的文字，再手动重试。限流时留意服务给出的建议重试时间。
-3. 在「办公任务」选择会议材料，添加两份周报，要求生成 30 分钟议程及参会邀请。生成时可返回问答，再打开同一任务核对引用，分别保存议程和邀请。纯通报会议允许没有待办项。
+3. 在「AI 问答 → 写作 → 会议模板」选择会议材料，添加两份周报，要求生成 30 分钟议程及参会邀请。生成时可返回问答，再打开同一任务核对引用，分别保存议程和邀请。纯通报会议允许没有待办项。
 
 ## 接下来可以做什么
 

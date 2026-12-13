@@ -2,19 +2,31 @@
 
 **简体中文** · [English](../README.md)
 
-砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。接入自己的模型，日常可以直接聊天，也可以请它阅读一篇文档或在一个空间里查证。核对原句后，把回答写成通知、配上图片，再将文中的清单排进日历。
+砚台是 Apple Silicon Mac 上的本地 Markdown 工作台。用自己的模型问一篇笔记，或对照整个空间里的多份资料。点开引用回到原句，核实后写成文稿、建立待办，再排进日历。
+
+[**在线试用两篇笔记**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [下载双语练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) · [2.0.4 逐题评测](../evals/v2.0.4/README.md)
+
+[![邀请函上该写几点？原说明是松厅 09:40，修订通知改为竹厅 09:50。点击切换资料范围。](assets/v2.0.4/inkstone-zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)
 
 [**获取 v2.0.4 正式版源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v2.0.4.md)
 
-**2.0.4 正式版** · 按完整编号查记录、跨篇对照版本、追溯空间问答的原文出处。[实测结果与限制](DELIVERY-v2.0.4.md)
-
 单独提供的测试版 DMG 适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
 
-## 用两份笔记做出来宾通知
+## 试试同一个问题，换一组资料
 
-把活动说明和修订通知导入同一空间。先问原说明“来宾几点入场”，原文写的是 **09:40**。再问整个空间“最新安排在哪个厅、几点入场”，点开引文核对新安排 **竹厅、09:50**。把核对过的结论写成来宾通知，把清单里的待办拖进周历。分享前先核对导出包里的文件。
+问“12 月 18 日，来宾几点到哪个厅？什么时候散场？”在[网页演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)里切换资料范围，点开引用核对原句。演示使用虚构笔记和预设答案，无需安装或密钥。
 
-[两份可下载的 Markdown 与操作练习](../examples/v1.18-workbench/README.md) · [中文手册](USER-MANUAL.zh-CN.md) · [2.0 分步操作手册](WORKBENCH-v2.0.zh-CN.md) · [文档与空间指南](2.0-LIBRARY.zh-CN.md)
+| 资料范围 | 该怎样核对 |
+| --- | --- |
+| 只读活动说明 | 来宾 09:40 到松厅。09:20 是上次的记录。 |
+| 加入修订通知 | 来宾改为 09:50 到竹厅。志愿者仍是 09:15，活动仍在 10:00 开始。 |
+| 追问散场时间 | 修订通知只说待定。不要替主办方补一个时间。 |
+
+在桌面版中，解压[练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip)，只把 `zh-CN` 下的两篇 Markdown 导入一个空白空间。连接模型后先问当前文档，再问整个空间。`START-HERE.md` 含参考答案，请留在空间外。使用远程服务时，问题和相关原文可能发给服务商。
+
+**2.0.4 还可以这样问。** 完整编号适合查一条记录，用《完整标题》指定要比较的文档，按主题查找时可用关键词或混合检索。18 道合成开发题中，完整回答从 2.0.3 的 4 题增至 17 题。题目参与过调试，不能据此推断其他文档的准确率。[测试条件和失败案例](../evals/v2.0.4/README.md)
+
+[中文手册](USER-MANUAL.zh-CN.md) · [通知、配图和排期](WORKBENCH-v2.0.zh-CN.md) · [文档与空间指南](2.0-LIBRARY.zh-CN.md)
 
 ## 一份周报，只改一句
 
