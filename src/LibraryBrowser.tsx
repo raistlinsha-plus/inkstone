@@ -35,6 +35,7 @@ import {
   type DocumentSort,
 } from "./library/selectors";
 import { useViewPreferences } from "./library/useViewPreferences";
+import BundleDialog from "./library/BundleDialog";
 import TrashDialog from "./library/TrashDialog";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -450,6 +451,11 @@ export default function LibraryBrowser({
     }
     rememberAnchor();
   }, [order]);
+  const [bundle,setBundle] = useState<{projectId: string; documentId: string|null; title: string}|null>(null);
+  const [pages, setPages] = useState<Record<string, {start:number;limit:number}>>({});
+  useEffect(() => {
+    setPages(prev => Object.keys(prev).length ? {} : prev);
+  }, [projectId,tab,folder,query,sortBy,typeFilter]);
   const exportDoc = async (
     d?: LibraryDocument,
     format: "bundle" | "document" | "original" | "office-original" = "bundle",
@@ -460,18 +466,35 @@ export default function LibraryBrowser({
         await invoke("media_export_original", { documentId: d.id });
         return;
       }
+      if(format==="bundle"){
+        setMenu("");
+        setBundle({projectId:d?.projectId??projectId,documentId:d?.id??null,title:d?.title??project?.title??""});
+        return;
+      }
       await invoke("library_export", {
         projectId: d?.projectId ?? projectId,
         documentId: d?.id ?? null,
-        bundle: format === "bundle",
+        bundle: false,
         ...(format === "office-original" ? {original: true} : {}),
       });
     } catch (e) {
       onError(e);
     }
   };
-  const renderRows = (scopedDocs: LibraryDocument[]) =>
-    scopedDocs.slice(0, tab === "recent" ? 50 : 2000).map((d, i) => (
+  const renderRows = (scopedDocs: LibraryDocument[], key="") => {
+    const step = tab === "recent" ? 50 : 60;
+    const focus = selected ? scopedDocs.findIndex(d=>d.path===selected) : -1;
+    const first = Math.max(0, Math.floor(focus / step) * step);
+    const page = Object.hasOwn(pages,key) ? pages[key] : null;
+    const start = page && page.start < scopedDocs.length ? page.start : first;
+    const limit = Math.max(page?.limit ?? 0, start + step);
+    return <>
+    {start > 0 && <button type="button" className="library-more"
+      onClick={()=>setPages(prev=>({...prev,[key]:{start:Math.max(0,start-step),limit}}))}>
+      {t("加载前面的文档", "Load previous notes")} · {start}
+    </button>}
+    {scopedDocs.slice(start,limit).map((d, i) => (
+
       <Fragment key={d.id}>
         {tab === "all" && pins.includes(d.id) && i === 0 && (
           <button
@@ -491,7 +514,7 @@ export default function LibraryBrowser({
         {tab === "all" &&
           !pins.includes(d.id) &&
           i > 0 &&
-          pins.includes(scopedDocs[i - 1].id) && (
+          pins.includes(scopedDocs[start + i - 1].id) && (
             <div className="library-pin-heading">{msg("空间文档")}</div>
           )}
         {!(
@@ -755,7 +778,13 @@ export default function LibraryBrowser({
           </div>
         )}
       </Fragment>
-    ));
+    ))}
+    {scopedDocs.length>limit && <button type="button" className="library-more"
+      onClick={()=>setPages(prev=>({...prev,[key]:{start,limit:limit+step}}))}>
+      {t("加载更多", "Load more")} · {limit} / {scopedDocs.length}
+    </button>}
+    </>;
+  };
   return (
     <section
       ref={pageRef}
@@ -1064,6 +1093,11 @@ export default function LibraryBrowser({
         </div>
       )}
       {!compact && !folder && firstUseGuide}
+      {!compact && !folder && readyDocuments.length>0 && tab==="all" && !filtered && <div className="space-resume">
+        {onManage&&<button disabled={busy} onClick={onManage}><Settings2 size={15}/>{t("检查可问范围","Check searchable notes")}</button>}
+        {readyDocuments.some(d=>d.opened>0) && <><strong>{t("继续阅读","Resume")}</strong>
+          {readyDocuments.filter(d=>d.opened>0).sort((a,b)=>b.opened-a.opened).slice(0,2).map(d=><button disabled={busy} key={d.id} aria-label={t("继续阅读 ","Resume ")+d.title} onClick={()=>onOpen(d)}><FileText size={14}/><span>{d.title}</span></button>)}</>}
+      </div>}
       <div className="library-controls">
         {compact && (
           <div className="library-project">
@@ -1248,6 +1282,7 @@ export default function LibraryBrowser({
           )}
         </div>
       </div>
+      {bundle && bundle.projectId===projectId && <BundleDialog {...bundle} onClose={()=>setBundle(null)}/>}
       {viewWarning && (
         <p role="status" className="library-view-warning">
           {viewWarning}
@@ -1315,7 +1350,7 @@ export default function LibraryBrowser({
             onSelect={navigate}
             renderFiles={(path) =>
               renderRows(
-                docs.filter((d) => (organ.locations[d.id] ?? "") === path),
+                docs.filter((d) => (organ.locations[d.id] ?? "") === path),path,
               )
             }
           />

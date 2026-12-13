@@ -66,3 +66,21 @@ export function aiFirstPreference() {
 export function rememberAiFirst(enabled: boolean) {
   writeLayoutSetting("inkstone:rail:ai-first", String(enabled));
 }
+
+// Only initialise a blank library. Existing installations keep even implicit 1.x choices.
+export function initializeFreshRail() {
+  if (
+    readLayoutSetting(lastKey) ||
+    readLayoutSetting(startKey) ||
+    readLayoutSetting("inkstone:rail:v2")
+  )
+    return;
+  if (readLayoutSetting(pinKey) === null) rememberSearchPin(false);
+  if (readLayoutSetting("inkstone:rail:ai-first") === null)
+    rememberAiFirst(true);
+  if (companionPinned() === null) rememberCompanionPin(false);
+  writeLayoutSetting("inkstone:rail:v2", "true");
+}
+export function compactRail() {
+  return readLayoutSetting("inkstone:rail:v2") === "true";
+}

@@ -948,3 +948,18 @@ async fn run_fixture_with_history(
     save_report(&path, &report, &keys)?;
     result
 }
+
+#[test]
+#[ignore = "Opt-in synthetic 100-document spaces, local settings"]
+fn live_v200_spaces() -> Result<(), &'static str> {
+    let suite = Suite {
+        id: "v200",
+        env_prefix: "INKSTONE_200",
+        fixture: include_str!("../../evals/v2.0.0/spaces.json"),
+        rubric: include_str!("../../evals/v2.0.0/RUBRIC.md"),
+        hashes: include_str!("../../evals/v2.0.0/SHA256SUMS"),
+        ..SPACE_WORKFLOWS
+    };
+    check_requirements(&fixture(&suite));
+    run_live(&suite)
+}

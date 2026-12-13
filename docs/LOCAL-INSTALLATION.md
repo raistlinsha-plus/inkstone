@@ -1,5 +1,9 @@
 # 本机应用、版本与资料管理
 
+## v2.0.0 · 构建 10270
+
+在 Apple Silicon Mac 上使用 macOS 13 或更高版本。先保存工作并验证备份，保留原应用和配套资料副本。下载[未公证的 Mac 测试版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0-macos-preview.1)与同页校验文件，按[快速开始](QUICKSTART.md)操作。升级后核对版本和原空间。使用旧版前先另存新增资料，恢复配套的旧应用与升级前快照。[已知限制和回退说明](DELIVERY-v2.0.0.md)
+
 ## v1.18.1 · 构建 10269
 
 Apple Silicon Mac 可下载独立的、未经 Apple 公证的测试版 DMG。更新前保存文档，备份并验证资料库。安装后核对标题栏的 v1.18.1，再打开原空间和最近笔记。Windows 11 x64 仍处于工程候选阶段。[Mac 测试版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1) · [版本说明](DELIVERY-v1.18.1.md)

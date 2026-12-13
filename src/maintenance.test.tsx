@@ -320,3 +320,23 @@ test("index status counts excluded documents separately and binds updates to an 
   expect(screen.queryByText("独立JSON")).toBeNull();
   expect(screen.getByText("向量 · 模型已变")).toBeTruthy();
 });
+
+test("a checked backup can preview and save just one note as a new copy", async () => {
+  const refresh=vi.fn();
+  api.open.mockResolvedValue("/backup/notes");
+  api.invoke.mockImplementation(async (cmd,args)=>{
+    if(cmd==="library_validate_backup")return {valid:true,path:"/backup/notes",files:2,totalBytes:100,createdAt:0,schemaVersion:4,manifestHash:"verified",issues:[],warnings:[],notes:[{id:"note",title:"原文.md",space:"原空间",trashed:false}]};
+    if(cmd==="library_backup_note")return {content:"原文内容",title:"原文.md",assets:1,saved:args.operation?{title:"另存.md"}:null};
+  });
+  render(<BackupDialog target={{projectId:"active",name:"工作空间",refresh}} onClose={()=>{}} onBusy={()=>{}} onPrepare={async()=>true}/>);
+  fireEvent.click(screen.getByRole("button",{name:"选择备份包"}));
+  await screen.findByDisplayValue("/backup/notes");
+  fireEvent.click(screen.getByRole("button",{name:"校验清单与文件"}));
+  fireEvent.change(await screen.findByLabelText("选择备份文档"),{target:{value:"note"}});
+  await screen.findByText("原文内容");
+  expect(refresh).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"另存为新文档"}));
+  await screen.findByText(/已另存为 另存.md/);
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(api.invoke).toHaveBeenLastCalledWith("library_backup_note",{path:"/backup/notes",documentId:"note",manifestHash:"verified",projectId:"active",operation:expect.any(String)});
+});

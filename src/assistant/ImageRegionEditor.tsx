@@ -34,6 +34,11 @@ export default function ImageRegionEditor({url, value, disabled, change}: {
         <img alt={t("框选参考图", "Select an area in the reference")} src={url} draggable={false}/>
         <span style={{left:value.left+"%",top:value.top+"%",width:value.right-value.left+"%",height:value.bottom-value.top+"%"}}/>
       </div>
+      <label><input type="checkbox" checked={!!value.sendMask} onChange={e=>change({...value,sendMask:e.target.checked})}/>
+        {t("同时发送区域遮罩（服务需支持 mask）","Send a mask too (requires service support)")}</label>
+      <small>{value.sendMask
+        ? t("服务将收到整张参考图与透明遮罩。返回后仍在本机保留框外原图，不支持时不会自动重发。","The service receives the whole reference and a transparent mask. Inkstone keeps the surrounding pixels locally. Unsupported requests are not retried.")
+        : t("仅在本机合成选区。请在修改要求中说明要改的位置。","Local compositing only. Describe where the change belongs in your instructions.")}</small>
       <label><input type="checkbox" checked={value.soften !== false} onChange={e=>change({...value,soften:e.target.checked})}/>
         {t("柔化框内边缘","Blend the inside edge")}</label>
       <div className="image-region-fields">{fields.map(([field,label])=><label key={field}>{label} %

@@ -343,3 +343,22 @@ fn same_batch_identical_word_originals_share_one_ready_document() {
     let doc=get(data.path(),result.items[0].document_id.as_ref().unwrap()).unwrap();
     assert_eq!(export_office_original(data.path(), &doc,None).unwrap().1,bytes);
 }
+
+#[test]
+fn retained_office_original_requires_explicit_zip_consent_even_after_link_removal() {
+    let app = tempfile::tempdir().unwrap();
+    let source = tempfile::tempdir().unwrap();
+    let path = source.path().join("私有来源.docx");
+    fs::write(&path, word(&word_xml("<w:p><w:r><w:t>private</w:t></w:r></w:p>"))).unwrap();
+    let id = single(app.path(), &path).document_id.unwrap();
+    let note = get(app.path(), &id).unwrap();
+    for stripped in [false, true] {
+        if stripped {
+            let target = project_root(app.path(),"inbox").unwrap().join(&note.path);
+            fs::write(target, "# 公开版本").unwrap();
+        }
+        let preview = |originals| bundle::plan(app.path(),"inbox",Some(&id), bundle::Options{linked:false,originals}, None).unwrap();
+        assert_eq!(preview(false).files, [note.title.clone()]);
+        assert!(preview(true).files.iter().any(|n|n.ends_with(".docx")));
+    }
+}

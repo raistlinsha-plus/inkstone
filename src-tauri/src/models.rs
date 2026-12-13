@@ -141,6 +141,7 @@ pub struct IndexDocument {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexPlan {
+    pub remaining: usize,
     pub job_id: String,
     pub documents: Vec<IndexDocument>,
     pub skipped: usize,
@@ -150,6 +151,7 @@ pub struct IndexPlan {
 }
 #[derive(Clone)]
 pub struct Job {
+    pub pending: crate::index_batch::Queue,
     pub id: String,
     pub root: PathBuf,
     pub profile: String,

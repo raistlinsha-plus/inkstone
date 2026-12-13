@@ -38,6 +38,7 @@ import type {
 import EventEditor from "./EventEditor";
 import { exportCalendar } from "./export";
 import { useCalendarFocus } from "./useCalendarFocus";
+import UnscheduledTasks, { unscheduledKey } from "./UnscheduledTasks";
 import TaskForm from "../tasks/TaskForm";
 import { projectTasks, taskCalendarRows } from "../tasks/project";
 import { useLocale, translate as t } from "../i18n";
@@ -90,6 +91,11 @@ export default function ProjectCalendar({
     saved?.taskEditor?.form.changed ? saved.taskEditor : null,
   );
   const tasks = useMemo(() => projectTasks(documents), [documents]);
+  const unscheduled = useMemo(
+    () => tasks.filter(({ task }) => !task.done && !task.slot),
+    [tasks],
+  );
+  const [scheduleAt, setScheduleAt] = useState<Date | true>();
   const projection = useMemo(() => projectEvents(documents), [documents]);
   const zone = currentTimeZone();
   const datedTasks = useMemo(
@@ -163,6 +169,7 @@ export default function ProjectCalendar({
   const closeTaskEditor = () => {
     if (session?.calendar) session.calendar.taskEditor = null;
     setTaskEditor(null);
+    setError("");
   };
   const finishEditing = () => {
     if (session?.calendar) session.calendar.editing = null;
@@ -304,8 +311,40 @@ export default function ProjectCalendar({
       setSaving(false);
     }
   }
+  function canSwitchEditor() {
+    if (busy || saving) return false;
+    if (editing?.form.changed || taskEditor?.form.changed) {
+      setError(
+        t(
+          "修改尚未保存。请先保存或取消编辑，再切换事项。",
+          "Save or cancel your changes before switching items.",
+        ),
+      );
+      return false;
+    }
+    setError("");
+    return true;
+  }
+  function schedule(key: string, date?: Date) {
+    if (!canSwitchEditor()) return;
+    const matches = unscheduled.filter((row) => unscheduledKey(row) === key);
+    if (matches.length !== 1 || matches[0].task.duplicate) {
+      fail(
+        t(
+          "任务已变化，请刷新后重新安排。",
+          "The task changed. Refresh before scheduling.",
+        ),
+      );
+      return;
+    }
+    focus.remember();
+    setEditing(null);
+    setScheduleAt(date ?? true);
+    setTaskEditor({ origin: matches[0], form: {} });
+  }
   const edit = (key: string) => {
-    if (busy || saving) return;
+    if (!canSwitchEditor()) return;
+    setScheduleAt(undefined);
     focus.remember();
     const dated = datedTasks.find((r) => r.key === key);
     if (dated) {
@@ -323,7 +362,7 @@ export default function ProjectCalendar({
       });
   };
   const add = (date = anchor, time?: string, allDay = false) => {
-    if (busy || saving) return;
+    if (!canSwitchEditor()) return;
     focus.remember();
     setTaskEditor(null);
     if (!selectedTarget && !onCreateCalendar) {
@@ -537,6 +576,14 @@ export default function ProjectCalendar({
           </span>
         </div>
       )}
+      {showTasks && unscheduled.length > 0 && (
+        <UnscheduledTasks
+          items={unscheduled}
+          week={view === "week"}
+          locked={busy || saving}
+          onSelect={schedule}
+        />
+      )}
       <div className="calendar-main-split">
         {taskEditor && (
           <aside className="calendar-inspector">
@@ -547,6 +594,7 @@ export default function ProjectCalendar({
                 (taskEditor.origin?.task.line ?? "new")
               }
               form={taskEditor.form}
+              scheduleAt={scheduleAt}
               document={taskEditor.origin.document}
               current={documents.find(
                 (d) => d.documentId === taskEditor.origin.document.documentId,
@@ -589,6 +637,14 @@ export default function ProjectCalendar({
                     onOpen({
                       path: editingSource.document.path,
                       line: editingSource.block.line,
+                      documentId: editingSource.document.documentId,
+                      event:
+                        editing.event && editingSource.block.data
+                          ? {
+                              blockId: editingSource.block.data.id,
+                              eventId: editing.event.id,
+                            }
+                          : undefined,
                     })
                   }
                 >
@@ -676,6 +732,7 @@ export default function ProjectCalendar({
           {view !== "agenda" ? (
             <CalendarBoard
               mode={view}
+              onSchedule={view === "week" && showTasks ? schedule : undefined}
               onMoveSlot={
                 view === "week" && !busy && !saving && !editing && !taskEditor
                   ? moveTaskSlot
@@ -704,7 +761,15 @@ export default function ProjectCalendar({
                 }
                 const row = projection.events.find((r) => r.key === key);
                 if (row)
-                  onOpen({ path: row.document.path, line: row.block.line });
+                  onOpen({
+                    path: row.document.path,
+                    line: row.block.line,
+                    documentId: row.document.documentId,
+                    event: {
+                      blockId: row.block.data!.id,
+                      eventId: row.event.id,
+                    },
+                  });
               }}
             />
           )}

@@ -864,3 +864,439 @@ async fn rewriting_a_local_version_declaration_only_reads_its_source_line() {
         assert_eq!(intervals(&response), intervals(&first));
     }
 }
+
+#[tokio::test]
+async fn preview_and_wire_agree_for_everyday_topics_and_followup_edits() {
+    let body = "# 内部仓管清单\n内测占位青桔。先涂匀棕漆，阴干后再刻字。";
+    let mut f = Fixture::new(false, body, false, 16000);
+    set_rules(f.data.path(), "inbox", "scoped-only", "PRIVATE-SCOPE-RULE");
+    for (question, reads) in [
+        ("什么是引力波？", false),
+        ("用一句话说说什么是引力波", false),
+        ("请总结一下法国大革命的起因", false),
+        ("总结一下牛顿三大定律", false),
+        ("请概括《红楼梦》的故事情节", false),
+        ("Summarize the history of astronomy", false),
+        ("总结本文", true),
+        ("请用一句话总结光合作用", false),
+        ("再短一点", false),
+        ("把这篇文档翻译成英文", true),
+        ("用两条步骤说明这篇材料的操作顺序", true),
+    ] {
+        let plan = preview(
+            &f.state,
+            question,
+            &f.doc.path,
+            Some(&f.conversation.id),
+            f.conversation.active_leaf_id.as_deref(),
+        )
+        .unwrap();
+        assert_eq!(plan, if reads { "document" } else { "chat" }, "{question}");
+        let reply = if reads {
+            "PRIVATE-CITED-RESULT [1]"
+        } else {
+            "普通答复"
+        };
+        let server = respond_with(&f.listener, 200, reply.into());
+        let answer = f
+            .ask(question, Default::default(), "keyword")
+            .await
+            .unwrap();
+        let packet = server.join().unwrap();
+        let sent = packet["messages"].to_string();
+        assert_eq!(sent.contains("内测占位青桔"), reads, "{question}");
+        assert_eq!(
+            packet["model"],
+            if reads { "scoped-only" } else { "loopback" }
+        );
+        if !reads {
+            assert!(!sent.contains("PRIVATE-SCOPE-RULE") && !sent.contains("PRIVATE-CITED-RESULT"));
+        }
+        assert_eq!(
+            answer.trace.unwrap().route,
+            if reads { "direct-document" } else { "direct" }
+        );
+    }
+    assert!(preview(
+        &f.state,
+        "总结本文",
+        "另一篇.md",
+        Some(&f.conversation.id),
+        f.conversation.active_leaf_id.as_deref()
+    )
+    .is_err());
+    let options = Options {
+        reading_mode: Some(ReadingMode::General),
+        ..Default::default()
+    };
+    let server = loopback(&f.listener);
+    f.ask("总结一下牛顿三大定律", options, "keyword")
+        .await
+        .unwrap();
+    assert!(!server.join().unwrap()["messages"]
+        .to_string()
+        .contains("内测占位青桔"));
+}
+
+#[tokio::test]
+async fn missing_document_is_requested_before_any_remote_read_or_translation() {
+    let mut f = Fixture::new(
+        true,
+        "# 测试\n内测占位青桔。先涂匀棕漆，阴干后再刻字。",
+        false,
+        16000,
+    );
+    for q in [
+        "这篇文档的作者是谁？",
+        "把这篇文档翻译成英文",
+        "总结这篇文档",
+        "Who wrote this document?",
+        "Translate this note into Japanese.",
+    ] {
+        assert!(question_needs_document(q, true), "{q}");
+        let response = f
+            .ask_scoped(q, Default::default(), "keyword", false)
+            .await
+            .unwrap();
+        assert_eq!(response.finish_reason, "no_evidence");
+        assert!(response.text.contains("添加"));
+        assert!(f.listener.accept().is_err());
+    }
+    let server = loopback(&f.listener);
+    f.ask_scoped("总结一下牛顿三大定律", Default::default(), "keyword", false)
+        .await
+        .unwrap();
+    assert!(!server.join().unwrap()["messages"]
+        .to_string()
+        .contains("内测占位青桔"));
+    let server = loopback(&f.listener);
+    let response = f
+        .ask(
+            "用两条步骤说明这篇材料的操作顺序。",
+            Default::default(),
+            "keyword",
+        )
+        .await
+        .unwrap();
+    let wire = server.join().unwrap()["messages"].to_string();
+    assert!(wire.contains("阴干后再刻字") && wire.contains("逐项落实指定受众和条数"));
+    assert_eq!(response.trace.unwrap().route, "direct-document");
+}
+
+#[tokio::test]
+async fn general_never_attaches_the_previous_grounded_question_or_its_answer() {
+    for general in [false, true] {
+        let mut f = Fixture::new(general, "# 阅读\n内部代号是玉虹。", false, 16000);
+        set_rules(f.data.path(), "inbox", "scoped-only", "PRIVATE-SCOPE-RULE");
+        let server = respond_with(&f.listener, 200, "OLD-DRAFT".into());
+        f.ask("写一首含 OLD-QUESTION 的诗", Default::default(), "keyword")
+            .await
+            .unwrap();
+        server.join().unwrap();
+        let server = respond_with(&f.listener, 200, "PRIVATE-RESULT [1]".into());
+        f.ask(
+            "总结这篇文档，标题用 PRIVATE-QUESTION",
+            Default::default(),
+            "keyword",
+        )
+        .await
+        .unwrap();
+        let wire = server.join().unwrap();
+        assert!(wire["messages"].to_string().contains("内部代号是玉虹"));
+        let options = Options {
+            reading_mode: Some(ReadingMode::General),
+            ..Default::default()
+        };
+        let server = loopback(&f.listener);
+        let answer = f.ask("请解释黑洞的形成", options, "keyword").await.unwrap();
+        let packet = server.join().unwrap();
+        assert_eq!(packet["model"], "loopback");
+        let sent = packet["messages"].to_string();
+        for marker in [
+            "OLD-QUESTION",
+            "OLD-DRAFT",
+            "PRIVATE-QUESTION",
+            "内部代号是玉虹",
+            "PRIVATE-RESULT",
+            "PRIVATE-SCOPE-RULE",
+        ] {
+            assert!(!sent.contains(marker), "{marker}: {sent}");
+        }
+        assert_eq!(answer.trace.unwrap().route, "direct");
+    }
+}
+
+#[test]
+fn current_local_records_are_not_a_request_for_public_information() {
+    for q in [
+        "帮我查一下最新活动开门时间",
+        "记录里今天的售价是多少",
+        "笔记中的“上网查”是什么意思？",
+        "What are the latest terms in this file?",
+        "不联网，按公告核对官网地址",
+    ] {
+        assert!(!super::super::scoped_web_requested(q), "{q}");
+    }
+    for q in [
+        "对照官网核实",
+        "请搜索网页，比较当前方案",
+        "核对公开资料",
+        "Verify against the official website.",
+        "Please search online for related reports.",
+    ] {
+        assert!(super::super::scoped_web_requested(q), "{q}");
+    }
+}
+
+#[tokio::test]
+async fn subject_without_a_file_name_finds_current_lines_in_a_hundred_notes() {
+    use crate::{candidate_reading::subject, files};
+    let f = Fixture::new(
+        false,
+        "# 无关记录
+故宫",
+        false,
+        16000,
+    );
+    let state = &f.state;
+    let listener = &f.listener;
+    let data = &f.data;
+    let ws = crate::documents::library_workspace(data.path(), "inbox").unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let mut conn = crate::db::open(&ws.db).unwrap();
+    for n in 0..99 {
+        let text = match n {
+            0 => {
+                "# 云溪工坊公告\n\n开门时间为上午八点。\n\n领票地点为西侧门。\n\n内部暗号不要发送。"
+                    .into()
+            }
+            1 => "# 云溪工坊修订\n\n现行开门时间为上午九点。\n\n旧值已作废。".into(),
+            _ => format!("# 草场活动 {n}\n\n开门时间为下午两点。\n\n无关标记甲乙丙。"),
+        };
+        let note =
+            library::create_document(data.path(), "inbox", &format!("档案-{n:03}.md"), &text)
+                .unwrap();
+        crate::db::index_text(
+            &mut conn,
+            &note.path,
+            &files::hash(&text),
+            &crate::db::local_chunks(&text, &note.path, 1200),
+        )
+        .unwrap();
+    }
+    let q = "云溪工坊的现行开门时间和领票地点是什么？";
+    let server = respond_with(listener, 200, "上午九点 [1]。".into());
+    let result = crate::ask_pipeline(
+        None,
+        state,
+        q,
+        q,
+        None,
+        "space-lookup",
+        Some(false),
+        Some("keyword".into()),
+        None,
+        None,
+        None,
+        WebAccess::LocalOnly,
+        None,
+    )
+    .await
+    .unwrap();
+    let wire = server.join().unwrap()["messages"].to_string();
+    assert!(
+        wire.contains("现行开门时间为上午九点") && wire.contains("领票地点为西侧门"),
+        "{wire}"
+    );
+    assert!(
+        !wire.contains("内部暗号") && !wire.contains("无关标记"),
+        "{wire}"
+    );
+    assert!(result
+        .trace
+        .unwrap()
+        .steps
+        .iter()
+        .any(|s| s == subject::LABEL));
+    assert!(subject::still_indexed(&ws, &result.sources));
+    for q in ["这些资料里有灯具的订购价格吗？", "这些记录给了烤箱品牌吗？"]
+    {
+        let owner = assistant::workspace_id(data.path(), &ws);
+        let convo = assistant::create(data.path(), &owner, None, "当前空间".into(), None).unwrap();
+        let started = assistant::begin_with_mode(
+            data.path(),
+            &owner,
+            &convo.id,
+            convo.revision,
+            q,
+            None,
+            None,
+            &uuid::Uuid::new_v4().to_string(),
+            "keyword",
+        )
+        .unwrap();
+        let answer = crate::ask_pipeline(
+            None,
+            state,
+            q,
+            q,
+            None,
+            "space-gap",
+            Some(false),
+            Some("keyword".into()),
+            None,
+            Some(assistant::memory::Run {
+                workspace: owner,
+                options: assistant::memory::Options {
+                    branch: Some(Box::new(started)),
+                    ..Default::default()
+                },
+            }),
+            None,
+            WebAccess::LocalOnly,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(answer.finish_reason, "no_evidence");
+        assert!(
+            answer.text.contains("100 篇")
+                && answer.text.contains("未找到")
+                && !answer.text.contains("上一轮"),
+            "{}",
+            answer.text
+        );
+    }
+    assert!(listener.accept().is_err());
+    conn.execute("DELETE FROM chunks WHERE id=?", [result.sources[0].id])
+        .unwrap();
+    assert!(!subject::still_indexed(&ws, &result.sources));
+}
+
+#[tokio::test]
+async fn independent_space_facts_receive_separate_originals_and_references_in_both_entry_points() {
+    use crate::{candidate_reading::subject, files};
+    let f = Fixture::new(
+        false,
+        "# 无关记录
+故宫",
+        false,
+        16000,
+    );
+    let state = &f.state;
+    let listener = &f.listener;
+    let data = &f.data;
+    let ws = crate::documents::library_workspace(data.path(), "inbox").unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let mut conn = crate::db::open(&ws.db).unwrap();
+    for (name, text) in [
+        ("摄影课", "露营彩旗库存共计55面。"),
+        ("寄存处", "亚麻围裙已交给司徒青。"),
+        ("器材间", "放映机维修由田南负责。"),
+        ("报到规则", "少年选手请佩戴橙色袖章。"),
+        ("无关相似", "青年选手请佩戴白色袖章。"),
+    ] {
+        let raw = format!("# {name}\n\n{text}\n\n相邻备注不得进入答案。\n");
+        let d =
+            library::create_document(data.path(), "inbox", &format!("{name}.md"), &raw).unwrap();
+        crate::db::index_text(
+            &mut conn,
+            &d.path,
+            &files::hash(&raw),
+            &crate::db::local_chunks(&raw, &d.path, 1200),
+        )
+        .unwrap();
+    }
+    for general in [false, true] {
+        for (q, a, b) in [
+            (
+                "露营彩旗库存有多少面？亚麻围裙交给谁了？",
+                "露营彩旗库存共计55面。",
+                "亚麻围裙已交给司徒青。",
+            ),
+            (
+                "放映机维修由谁负责？少年选手需佩戴什么颜色的袖章？",
+                "放映机维修由田南负责。",
+                "少年选手请佩戴橙色袖章。",
+            ),
+        ] {
+            // Only the first citation is supplied by the dummy provider. The
+            // second must be restored from the app's final citation mapping.
+            let server = respond_with(listener, 200, format!("{a} [1]"));
+            let result = if general {
+                let owner = assistant::GENERAL_OWNER;
+                let convo =
+                    assistant::create(data.path(), owner, None, "空间问答".into(), None).unwrap();
+                let started = assistant::begin_with_sources(
+                    data.path(),
+                    owner,
+                    &convo.id,
+                    convo.revision,
+                    q,
+                    None,
+                    None,
+                    &uuid::Uuid::new_v4().to_string(),
+                    "keyword",
+                    Some(crate::assistant_sources::Selection {
+                        project_id: Some("inbox".into()),
+                        ..Default::default()
+                    }),
+                    Some(WebAccess::LocalOnly),
+                )
+                .unwrap();
+                crate::assistant_runtime::general(
+                    None,
+                    state,
+                    &started,
+                    "pair",
+                    "keyword",
+                    &Default::default(),
+                )
+                .await
+                .unwrap()
+            } else {
+                crate::ask_pipeline(
+                    None,
+                    state,
+                    q,
+                    q,
+                    None,
+                    "pair",
+                    Some(false),
+                    Some("keyword".into()),
+                    None,
+                    None,
+                    None,
+                    WebAccess::LocalOnly,
+                    None,
+                )
+                .await
+                .unwrap()
+            };
+            assert!(
+                result
+                    .trace
+                    .as_ref()
+                    .unwrap()
+                    .steps
+                    .iter()
+                    .any(|label| label == subject::MULTI_LABEL),
+                "{q}: {}",
+                result.text
+            );
+            let wire = server.join().unwrap()["messages"].to_string();
+            assert!(
+                wire.contains(a)
+                    && wire.contains(b)
+                    && !wire.contains("相邻备注")
+                    && !wire.contains("白色袖章"),
+                "{wire}"
+            );
+            assert!(
+                wire.contains("只依据 [1]") && wire.contains("只依据 [2]"),
+                "{wire}"
+            );
+            assert!(result.text.contains(&format!("{b} [2]")), "{}", result.text);
+        }
+    }
+}

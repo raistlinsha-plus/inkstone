@@ -24,7 +24,7 @@ import ModalDialog from "../ModalDialog";
 import InsertSavedImage from "./InsertSavedImage";
 import ImageEditReference, { type Reference } from "./ImageEditReference";
 import ImageRegionEditor from "./ImageRegionEditor";
-import { retainImageSurroundings, type ImageRegion } from "./imageRegion";
+import { retainImageSurroundings, selectionMask, type ImageRegion } from "./imageRegion";
 import "./image-generation.css";
 
 type Config = { modelReference?: string; baseUrl: string; model: string; useChatKey: boolean };
@@ -44,6 +44,7 @@ type Receipt = {
 export interface ImageQuitGuard {
   confirmExit: () => Promise<boolean>;
   cancelGeneration: () => Promise<void>;
+  resume?: () => void;
 }
 interface Origin {
   requestId: string;
@@ -63,6 +64,9 @@ interface Version {
   origin: Origin;
   receipt?: Receipt;
   reviewFullImage?: boolean;
+  region?: ImageRegion;
+  rawUrl?: string;
+  colorOnly?: boolean;
 }
 type ImageDraft = {
   prompt: string;
@@ -153,6 +157,10 @@ export default function ImageGeneration({
   const [loadingReference, setLoadingReference] = useState(false);
   const [region, setRegion] = useState<ImageRegion | null>(null);
   useEffect(() => setRegion(null), [reference?.url]);
+  const [minimized, minimize] = useState(false);
+  const [attempt, setAttempt] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [recoloring, setRecoloring] = useState(false);
   const [versions, setVersions] = useState<Version[]>([]);
   const [versionId, setVersionId] = useState("");
   const [actualSize, setActualSize] = useState(false);
@@ -182,6 +190,12 @@ export default function ImageGeneration({
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const active = useRef("");
+  useEffect(() => {
+    if (working !== "generate") return;
+    const started = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  },[working]);
   const stopTarget = useRef("");
   const restoredDocument = restored?.source
     ? documents.find(
@@ -204,6 +218,7 @@ export default function ImageGeneration({
     if (!quitGuard) return;
     let confirmedRequest = "";
     const guard: ImageQuitGuard = {
+      resume: () => minimize(false),
       async confirmExit() {
         await saveFinished.current;
         if (!active.current && !unsavedPreview.current) return true;
@@ -252,6 +267,10 @@ export default function ImageGeneration({
 
   useEffect(() => {
     let current = true;
+    // A manually entered key is valid only for the currently visible service.
+    setKey("");
+    setService(null);
+    setConfig({ baseUrl: "", model: "", useChatKey: false });
     invoke<Settings>("image_generation_settings")
       .then((value) => {
         if (!current) return;
@@ -305,6 +324,9 @@ export default function ImageGeneration({
       return;
     const requestId = crypto.randomUUID();
     active.current = requestId;
+    setAttempt(requestId);
+    const began = Date.now();
+    setElapsed(0);
     let stopListening: (() => void) | undefined;
     setWorking("generate");
     setError("");
@@ -342,7 +364,10 @@ export default function ImageGeneration({
         );
         if (active.current !== requestId) return;
       }
+      const mask = input && region?.sendMask ? await selectionMask(input.url, region) : undefined;
+      if (active.current !== requestId) return;
       let image = await invoke<string>("image_generation_preview", {
+        ...(mask ? {mask} : {}),
         requestId,
         config,
         apiKey: config.useChatKey ? null : key || null,
@@ -359,6 +384,7 @@ export default function ImageGeneration({
           : {}),
       });
       if (active.current !== requestId) return;
+      const rawUrl = image;
       let reviewFullImage = false;
       if (input && region) {
         try {
@@ -372,7 +398,8 @@ export default function ImageGeneration({
       unsavedPreview.current = true;
       setVersions((old) => [
         ...old,
-        { url: image, prompt: prompt.trim(), before: input, origin, reviewFullImage },
+        { url: image, prompt: prompt.trim(), before: input, origin, reviewFullImage,
+          ...(input && region ? {region, rawUrl} : {}) },
       ]);
       setCompareId("");
       setVersionId(requestId);
@@ -396,8 +423,16 @@ export default function ImageGeneration({
     } catch (err) {
       if (active.current === requestId) {
         const message = describeError(err);
-        const uncertain = /请求已发出|响应读取未完成|等待图片编辑结果时连接中断/.test(String(err));
-        setError(uncertain ? message + " " + t("未取得完整图片。服务可能已计费，重新生成会发送新请求。", "No complete image was received. The service may have charged you. Generating again sends a new request.") : message);
+        const disconnected = /请求已发出|等待图片编辑结果时连接中断/.test(String(err));
+        const uncertain = disconnected || /响应读取未完成|超时|模型响应超过限制|无效的 JSON|服务需返回 b64_json/.test(String(err));
+        const seconds = Math.floor((Date.now() - began) / 1000);
+        const duration = t("等待 " + seconds + " 秒。", "Waited " + seconds + " seconds. ");
+        const guidance = disconnected
+          ? t("未收到响应头。若反复在相近时间中断，请核对服务或代理的等待时限。","No response headers arrived. If it keeps failing after a similar delay, check service or proxy time limits. ")
+          : "";
+        setError(uncertain ? duration + message + " " + guidance +
+          t("未自动重发。请先核对服务端结果和费用，再决定是否重新生成。",
+            "No retry was sent. Check the provider’s results and charges before generating again.") : message);
       }
     } finally {
       stopListening?.();
@@ -408,9 +443,22 @@ export default function ImageGeneration({
       }
     }
   }
+  async function toggleColorOnly() {
+    if (recoloring || !version?.region || !version.before || !version.rawUrl || receipt || working) return;
+    setRecoloring(true);
+    setError("");
+    try {
+      const colorOnly = !version.colorOnly;
+      const url = await retainImageSurroundings(version.before.url, version.rawUrl, {...version.region, colorOnly});
+      setVersions(all => all.map(v => v === version ? {...v, colorOnly, url} : v));
+      setPreview(url);
+    } catch {
+      setError(t("选区过大或颜色变化不明显，已保留原预览。","The area is too large or the color change is unclear. The previous preview has been kept."));
+    } finally { setRecoloring(false); }
+  }
   async function save(replace = false) {
     if (
-      saving.current || version?.reviewFullImage ||
+      saving.current || recoloring || version?.reviewFullImage ||
       !preview ||
       !project ||
       !title.trim() ||
@@ -437,7 +485,7 @@ export default function ImageGeneration({
       );
       setVersions((old) =>
         old.map((v) =>
-          v.origin.requestId === versionId ? { ...v, receipt: result } : v,
+          v.origin.requestId === versionId ? { ...v, receipt: result, rawUrl:undefined } : v,
         ),
       );
       setReceipt(result);
@@ -455,15 +503,16 @@ export default function ImageGeneration({
     }
   }
   useEffect(() => {
+    if (minimized) return;
     if (working === "generate") cancelButton.current?.focus();
     else if (receipt) openButton.current?.focus();
     else if (showingPreview) nameField.current?.focus();
     else promptField.current?.focus();
-  }, [working, showingPreview, receipt]);
+  }, [working, showingPreview, receipt, minimized]);
 
   const close = () => {
     openAfterDiscard.current = null;
-    if (saving.current) return;
+    if (saving.current || recoloring) return;
     if (active.current) {
       stopTarget.current = active.current;
       setDecision("stop");
@@ -533,18 +582,40 @@ export default function ImageGeneration({
           : decision === "send-edit"
             ? t("发送这张参考图？", "Send this reference image?")
             : t("重新生成图片？", "Generate a replacement?");
+  if (minimized) {
+    // Keep the running request and unsaved versions in this component, not the
+    // new foreground conversation. A restored preview never invokes the model.
+    return createPortal(
+      <button className="image-background" type="button" onClick={() => minimize(false)}>
+        {working ? <LoaderCircle size={16}/> : <ImagePlus size={16}/>}
+        <span aria-live="polite">
+          {working ? t("配图生成中", "Creating image") :
+            error ? t("配图未完成", "Image incomplete") : t("配图已就绪", "Image ready")}
+        </span>
+        <small>{t("查看", "View")}</small>
+      </button>, document.body);
+  }
+  const scopeHint = !region || mode !== "edit"
+    ? t("整张参考图与修改要求", "Full reference and instructions")
+    : region.sendMask
+      ? t("整张参考图、区域遮罩与修改要求", "Full reference, mask and instructions")
+      : t("整张参考图与修改要求，选区仅在本机合成", "Full reference and instructions. The selection is composited locally.");
   return createPortal(
     <ModalDialog
       label={t("生成图片", "Create image")}
-      className="image-generation"
+      className={showingPreview ? "image-generation image-generation-result" : "image-generation"}
       onClose={close}
-      busy={working === "save"}
+      busy={working === "save" || recoloring}
     >
       <header className="image-gen-header">
         <h2>
           <ImagePlus size={21} />
           {t("生成图片", "Create image")}
         </h2>
+        {conversationId && !recoloring && (working === "generate" || (showingPreview && !working)) &&
+          <button type="button" className="image-gen-minimize" onClick={() => minimize(true)}>
+            {working ? t("后台生成", "Run in background") : t("暂时收起", "Minimize")}
+          </button>}
         <button
           type="button"
           className="image-gen-close"
@@ -555,13 +626,16 @@ export default function ImageGeneration({
           <X size={18} />
         </button>
       </header>
+      {working === "generate" && <small className="image-gen-scope">
+        {t("已等待 " + elapsed + " 秒 · 正在等待图片服务返回", "Waiting for the image service · " + elapsed + "s")}
+      </small>}
       {!showingPreview ? (
         <>
           <div className="image-gen-mode">
             <button
               type="button"
               aria-pressed={mode === "generate"}
-              disabled={!!working}
+              disabled={!!working || recoloring}
               hidden={!!inlineReference}
               onClick={() => {
                 setMode("generate");
@@ -573,7 +647,7 @@ export default function ImageGeneration({
             <button
               type="button"
               aria-pressed={mode === "edit"}
-              disabled={!!working}
+              disabled={!!working || recoloring}
               onClick={() => setMode("edit")}
             >
               {t("参考图改图", "Edit an image")}
@@ -592,7 +666,7 @@ export default function ImageGeneration({
               }
               initialHash={!initialReference || restored?.source?.documentId === initialReference.id ? restored?.source?.hash : undefined}
               reference={reference}
-              disabled={!!working}
+              disabled={!!working || recoloring}
               onChange={(value) => {
                 setReference(value);
                 if (value) setMissingReference("");
@@ -604,7 +678,7 @@ export default function ImageGeneration({
               onError={setError}
             />
           )}
-          {mode === "edit" && reference && <ImageRegionEditor url={reference.url} value={region} disabled={!!working} change={setRegion}/>}
+          {mode === "edit" && reference && <ImageRegionEditor url={reference.url} value={region} disabled={!!working || recoloring} change={setRegion}/>}
           {mode === "edit" && !reference && missingReference && (
             <p role="status">
               {t("请重新选择参考图", "Choose the reference again")} ·{" "}
@@ -621,7 +695,7 @@ export default function ImageGeneration({
               rows={4}
               maxLength={12000}
               value={prompt}
-              disabled={!!working}
+              disabled={!!working || recoloring}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder={t(
                 "描述画面内容、风格和用途…",
@@ -635,7 +709,7 @@ export default function ImageGeneration({
                 type="button"
                 className="image-gen-settings-toggle"
                 aria-expanded={editConfig}
-                disabled={!!working}
+                disabled={!!working || recoloring}
                 onClick={() => setEditConfig(!editConfig)}
               >
                 <Settings2 size={15} />
@@ -651,7 +725,7 @@ export default function ImageGeneration({
                     <select
                       aria-label={t("服务", "Service")}
                       value={config.useChatKey ? "chat" : "custom"}
-                      disabled={!!working}
+                      disabled={!!working || recoloring}
                       onChange={(e) => {
                         const useChatKey = e.target.value === "chat";
                         setKey("");
@@ -695,7 +769,7 @@ export default function ImageGeneration({
                     <input
                       value={config.model}
                       placeholder="gpt-image-1"
-                      disabled={!!working}
+                      disabled={!!working || recoloring}
                       onChange={(e) =>
                         setConfig({ ...config, modelReference:undefined, model: e.target.value })
                       }
@@ -708,7 +782,7 @@ export default function ImageGeneration({
                         type="password"
                         autoComplete="off"
                         value={key}
-                        disabled={!!working}
+                        disabled={!!working || recoloring}
                         onChange={(e) => setKey(e.target.value)}
                         placeholder={
                           service.config.baseUrl === config.baseUrl &&
@@ -727,19 +801,29 @@ export default function ImageGeneration({
             </section>
           )}
           {service && (
-            <small>
-              {t("生成时将图片描述发送至", "Generating sends your prompt to")}{" "}
-              {config.baseUrl || t("所选服务", "the selected service")}
+            <small className="image-gen-scope">
+              {mode === "edit" ? scopeHint : t("仅发送图片描述", "Only the prompt is sent")}
+              {" · "}{t("生成 1 张，可能计费", "One image, charges may apply")}
+              <br />{config.baseUrl || t("所选服务", "the selected service")}
             </small>
           )}
         </>
       ) : (
         <>
+          {versions.length > 1 && <div className="image-gen-versions" role="group" aria-label={t("选择候选图", "Choose an image")}>
+            {versions.map((v, i) => <button type="button" key={v.origin.requestId}
+              aria-pressed={v.origin.requestId === versionId} disabled={!!working || recoloring} title={v.prompt}
+              aria-label={t("候选图 ", "Image ")+(i+1)+" · "+v.prompt}
+              onClick={() => viewVersion(v)}>
+              <img src={v.url} alt="" />
+              <span>{i+1}{v.receipt && <Check size={13} aria-label={t("已保存", "Saved")}/>}</span>
+            </button>)}
+          </div>}
           {versions.length > 1 && (
             <label>
               {t("结果版本", "Result version")}
               <select
-                disabled={!!working}
+                disabled={!!working || recoloring}
                 value={versionId}
                 onChange={(e) => {
                   const v = versions.find(
@@ -757,7 +841,7 @@ export default function ImageGeneration({
             </label>
           )}
           {versions.length > 1 && <label>{t("对照图片", "Compare with")}
-            <select value={compareId} disabled={!!working} onChange={e => setCompareId(e.target.value)}>
+            <select value={compareId} disabled={!!working || recoloring} onChange={e => setCompareId(e.target.value)}>
               <option value="">{version?.before ? t("本次参考图", "Input reference") : t("仅看当前图片", "Current image only")}</option>
               {versions.map((v, i) => v.origin.requestId !== versionId && <option key={v.origin.requestId} value={v.origin.requestId}>{i + 1} · {v.prompt}</option>)}
             </select>
@@ -780,6 +864,21 @@ export default function ImageGeneration({
               )}
             </figure>
           </div>
+          {version?.region && !version.reviewFullImage && !receipt && version.rawUrl && (
+            <div className="image-gen-recolor">
+              <button type="button" disabled={!!working || recoloring} aria-pressed={!!version.colorOnly}
+                onClick={() => void toggleColorOnly()}>
+                {recoloring ? t("正在本机处理…", "Working locally…") :
+                  version.colorOnly ? t("恢复区域合成", "Restore region blend") : t("保留轮廓换色", "Recolor original shapes")}
+              </button>
+              <small>{t("适用于单色图案。只在选区内套用主要色彩变化，保留原图细节。无需再次请求。","For flat graphics. Apply the main color change inside the selection without moving details or contacting the provider.")}</small>
+            </div>
+          )}
+          {version?.region && !version.reviewFullImage && <small className="image-gen-scope">
+            {version.colorOnly ? t("已在本机保留轮廓换色", "Recolored locally") : version.region.sendMask ? t("遮罩改图 · 已在本机合成选区", "Masked edit · composited locally") :
+              t("本机合成选区", "Locally composited selection")}
+            {" · "}{t("保存前请放大检查边缘和颜色。","Zoom in to check edges and colors before saving.")}
+          </small>}
           {receipt ? (
             <p role="status" className="image-gen-location">
               <Check size={15} />
@@ -796,7 +895,7 @@ export default function ImageGeneration({
                   ref={nameField}
                   value={title}
                   maxLength={100}
-                  disabled={!!working}
+                  disabled={!!working || recoloring}
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </label>
@@ -805,7 +904,7 @@ export default function ImageGeneration({
                 <select
                   aria-label={t("空间", "Space")}
                   value={project}
-                  disabled={!!working}
+                  disabled={!!working || recoloring}
                   onChange={(e) => {
                     setFolder("");
                     setDestinations(null);
@@ -856,6 +955,9 @@ export default function ImageGeneration({
       {(error || receipt?.warning) && (
         <p role="alert" className="image-gen-error">
           {error || receipt?.warning}
+          {error && attempt && !showingPreview && <small className="image-gen-attempt">
+            {t("本机请求编号", "Local request ID")} {attempt}
+          </small>}
           {error && !showingPreview && !working && versions.length > 0 &&
             <button type="button" onClick={()=>viewVersion(version ?? versions[versions.length-1])}>
               {t("返回已有候选","Return to existing image")}
@@ -869,13 +971,13 @@ export default function ImageGeneration({
       </div>}
       <footer>
         {showingPreview && (
-          <button type="button" disabled={!!working || !!version?.reviewFullImage} onClick={editThisVersion}>
+          <button type="button" disabled={!!working || recoloring || !!version?.reviewFullImage} onClick={editThisVersion}>
             {t("基于这版继续改", "Edit this version")}
           </button>
         )}
         {receipt && showingPreview ? (
           <>
-            {onReplaceOccurrence ? <button type="button" disabled={!!working} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button> : <InsertSavedImage photo={receipt.document} documents={documents} />}
+            {onReplaceOccurrence ? <button type="button" disabled={!!working || recoloring} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button> : <InsertSavedImage photo={receipt.document} documents={documents} />}
             <button type="button" onClick={close}>
               {t("完成", "Done")}
             </button>
@@ -919,13 +1021,14 @@ export default function ImageGeneration({
             )}
             {showingPreview ? (
               <>
-                {onReplaceOccurrence && <button type="button" className="primary" disabled={!!working || !!version?.reviewFullImage || !project || !title.trim() || destinations === null} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button>}
+                {onReplaceOccurrence && <button type="button" className="primary" disabled={!!working || recoloring || !!version?.reviewFullImage || !project || !title.trim() || destinations === null} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button>}
                 <button
                   type="button"
-                  disabled={!!working}
+                  disabled={!!working || recoloring}
                   onClick={() => {
                     setMode(version?.before ? "edit" : "generate");
                     setReference(version?.before ?? null);
+                    setRegion(version?.region ?? null);
                     setPrompt(previewPrompt);
                     setRevising(true);
                     setError("");
@@ -937,7 +1040,7 @@ export default function ImageGeneration({
                   type="button"
                   className="primary"
                   disabled={
-                    !!working || !!version?.reviewFullImage ||
+                    !!working || recoloring || !!version?.reviewFullImage ||
                     !project ||
                     !title.trim() ||
                     destinations === null
@@ -1017,6 +1120,9 @@ export default function ImageGeneration({
                 )
               ) : decision === "send-edit" || decision === "send-text" ? (
                 <>
+                  {decision === "send-edit" && <>{scopeHint}<br /></>}
+                  {t("生成 1 张，可能计费","One image, charges may apply")}
+                  <br />
                   {prompt.trim()}
                   <br />
                   {config.model} · {config.baseUrl.replace(/\/+$/, "")}/images/
@@ -1029,8 +1135,8 @@ export default function ImageGeneration({
                 )
               ) : (
                 t(
-                  "将再次请求生图服务。新图片生成成功后会替换当前预览。",
-                  "The image service will be called again. The new image will replace this preview when ready.",
+                  "将再次请求生成 1 张图片，可能计费。已有候选图会保留在本次预览中。",
+                  "Creating another image may incur a charge. Existing candidates remain in this preview.",
                 )
               )}
             </p>

@@ -235,3 +235,10 @@
     width: 100%;
   }
 }
+.modal.model-services-modal:has(.mc-chat-hint) {
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+}
+.mc-chat-hint {font-size:13px;line-height:1.65;margin:0;padding:10px 22px;background:var(--ui-selected);color:var(--ui-text)}
+.modal.model-services-modal.mc-quick-chat {width:min(620px,94vw)}
+.mc-quick-chat .mc-body {grid-template-columns:1fr}
+.mc-quick-chat .mc-nav {display:none}

@@ -51,6 +51,8 @@ pub(crate) struct Overrides {
 pub(crate) struct Draft {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     evidence: Vec<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    origin: Option<Vec<usize>>,
     text: String,
     instruction: String,
     audience: String,
@@ -72,7 +74,11 @@ pub(crate) struct Stored {
 impl Draft {
     fn validate(&self) -> Result<(), String> {
         let bounded = |s: &str, n| s.chars().take(n + 1).count() <= n;
-        if self.evidence.len() > 128
+        if self
+            .origin
+            .as_ref()
+            .is_some_and(|p| p.is_empty() || p.len() > 12000 || p.windows(2).any(|w| w[0] >= w[1]))
+            || self.evidence.len() > 128
             || self.evidence.iter().any(|n| !(1..=128).contains(n))
             || self.evidence.windows(2).any(|p| p[0] >= p[1])
             || !bounded(&self.text, 24000)
@@ -194,6 +200,156 @@ fn load(data: &Path, workspace: &str, target: &Target) -> Result<Stored, String>
         }),
     }
 }
+const DETACHED: &str = "段落与来源未对应，或原文已变化。请重新选择段落或创建普通草稿。";
+
+// Validate the initial draft in the same transaction as the candidate selection.
+// Subsequent autosaves keep the original binding while the prose remains editable.
+fn bind_passages(text: &str, draft: &Draft) -> Result<(), String> {
+    let normalized = text.replace("\r\n", "\n");
+    let mut paragraphs = Vec::new();
+    let mut lines: Vec<&str> = Vec::new();
+    for line in normalized.split('\n') {
+        if line.trim_matches([' ', '\t']).is_empty() {
+            if !lines.is_empty() {
+                paragraphs.push(lines.join("\n"));
+                lines.clear();
+            }
+        } else {
+            lines.push(line);
+        }
+    }
+    if !lines.is_empty() {
+        paragraphs.push(lines.join("\n"));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut parts = Vec::new();
+    for index in draft.origin.as_ref().ok_or(DETACHED)? {
+        let mut rest = paragraphs.get(*index).ok_or(DETACHED)?.as_str();
+        let mut rewritten = String::new();
+        let mut cited = false;
+        while let Some((prefix, after)) = rest.split_once('[') {
+            rewritten.push_str(prefix);
+            if let Some((digits, tail)) = after.split_once(']') {
+                if !digits.is_empty()
+                    && digits.bytes().all(|b| b.is_ascii_digit())
+                    && !tail.starts_with('(')
+                {
+                    if !draft.evidence.is_empty() {
+                        let id = digits.parse::<u16>().map_err(|_| DETACHED)?;
+                        let offset = draft.evidence.binary_search(&id).map_err(|_| DETACHED)?;
+                        rewritten.push_str(&format!("[{}]", offset + 1));
+                        seen.insert(id);
+                        cited = true;
+                    }
+                    rest = tail;
+                    continue;
+                }
+            }
+            rewritten.push('[');
+            rest = after;
+        }
+        if !cited && !draft.evidence.is_empty() {
+            return Err(DETACHED.into());
+        }
+        rewritten.push_str(rest);
+        parts.push(rewritten);
+    }
+    if parts.join("\n\n").trim() != draft.text
+        || draft.text.trim().is_empty()
+        || draft.versions.len() != 1
+        || draft.versions[0].text != draft.text
+        || seen.len() != draft.evidence.len()
+        || draft.proposal.is_some()
+    {
+        return Err(DETACHED.into());
+    }
+    Ok(())
+}
+
+fn check_sources(data: &Path, response: &serde_json::Value, draft: &Draft) -> Result<(), String> {
+    let mut checked = std::collections::HashMap::new();
+    for &id in &draft.evidence {
+        let flagged = response["citationChecks"].as_array().is_some_and(|checks| {
+            checks.iter().any(|check| {
+                check["citations"]
+                    .as_array()
+                    .is_some_and(|ids| ids.iter().any(|value| value == id))
+            })
+        });
+        if flagged {
+            return Err(DETACHED.into());
+        }
+        let (source, hash) = if let Some(s) = response["sources"].get(id as usize - 1) {
+            (s, "hash")
+        } else {
+            let s = response["externalSources"]
+                .as_array()
+                .and_then(|items| {
+                    items
+                        .iter()
+                        .find(|s| s["citation"] == id && s["kind"] == "document")
+                })
+                .ok_or(DETACHED)?;
+            (s, "contentHash")
+        };
+        let document_id = source["documentId"].as_str().ok_or(DETACHED)?;
+        let expected_hash = source[hash].as_str().ok_or(DETACHED)?;
+        if !checked.contains_key(document_id) {
+            let doc = crate::library::get(data, document_id).map_err(|_| DETACHED)?;
+            if doc.status != "ready" || crate::organization::is_archived(data, &doc.project_id)? {
+                return Err(DETACHED.into());
+            }
+            let root = crate::library::project_root(data, &doc.project_id)?;
+            let path = crate::files::resolve(&root, &doc.path, false)?;
+            let current = crate::files::read_text(&path)?;
+            checked.insert(document_id, crate::files::hash(&current));
+        }
+        if checked[document_id] != expected_hash {
+            return Err(DETACHED.into());
+        }
+    }
+    Ok(())
+}
+
+fn check_binding(
+    data: &Path,
+    tx: &Connection,
+    target: &Target,
+    expected: i64,
+    draft: &Draft,
+) -> Result<(), String> {
+    if !target.grounded {
+        if !draft.evidence.is_empty() || draft.origin.is_some() {
+            return Err(INVALID.into());
+        }
+        return Ok(());
+    }
+    if expected != 0 {
+        let prev: String = tx
+            .query_row(
+                "SELECT draft FROM revision_drafts WHERE candidate=? AND branch=?",
+                params![target.candidate_id, target.branch_id],
+                |r| r.get(0),
+            )
+            .map_err(error)?;
+        let prev = decode(&prev)?;
+        if prev.origin != draft.origin || prev.evidence != draft.evidence {
+            return Err(DETACHED.into());
+        }
+        return Ok(());
+    }
+    let json: String = tx
+        .query_row(
+            "SELECT response FROM candidates WHERE id=?",
+            [&target.candidate_id],
+            |r| r.get(0),
+        )
+        .map_err(error)?;
+    let response: serde_json::Value = serde_json::from_str(&json).map_err(|_| DETACHED)?;
+    bind_passages(response["text"].as_str().ok_or(DETACHED)?, draft)?;
+    check_sources(data, &response, draft)
+}
+
 fn save(
     data: &Path,
     workspace: &str,
@@ -202,34 +358,13 @@ fn save(
     draft: &Draft,
 ) -> Result<i64, String> {
     draft.validate()?;
-    if target.grounded == draft.evidence.is_empty() {
-        return Err(INVALID.into());
-    }
     let _permit = maintenance::mutation(data)?;
     let mut db = assistant::open(data)?;
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(error)?;
     authorize(&tx, workspace, target)?;
-    if target.grounded {
-        let mut check = tx.prepare(
-            "SELECT EXISTS (SELECT 1 FROM candidates a, json_each(a.response, '$.sources') s
-             WHERE a.id=?1 AND s.key+1=?2 AND json_extract(s.value,'$.documentId') IS NOT NULL
-             UNION ALL SELECT 1 FROM candidates a, json_each(a.response, '$.externalSources') s
-             WHERE a.id=?1 AND json_extract(s.value,'$.kind')='document'
-             AND json_extract(s.value,'$.citation')=?2 AND json_extract(s.value,'$.documentId') IS NOT NULL)"
-        ).map_err(error)?;
-        for citation in &draft.evidence {
-            if !check
-                .query_row(params![target.candidate_id, citation], |row| {
-                    row.get::<_, bool>(0)
-                })
-                .map_err(error)?
-            {
-                return Err(INVALID.into());
-            }
-        }
-    }
+    check_binding(data, &tx, target, expected, draft)?;
     let raw = serde_json::to_string(draft).map_err(error)?;
     let n=if expected==0{
         tx.execute("INSERT OR IGNORE INTO revision_drafts(candidate,branch,revision,draft) VALUES(?,?,1,?)",params![target.candidate_id,target.branch_id,raw])
@@ -337,15 +472,48 @@ mod tests {
         c.execute("DELETE FROM turn_sources", []).unwrap();
         t.grounded = true;
         assert!(load(data, "general", &t).is_err());
-        c.execute(r#"UPDATE candidates SET response=json_set(response,'$.sources',json('[{"id":3,"documentId":"source-id","path":"guide.md","hash":"abc","text":"sample","startLine":1,"endLine":1}]')) WHERE id='b'"#, []).unwrap();
+        let source = crate::library::create_document(
+            data,
+            "inbox",
+            "活动说明.md",
+            "本次 09:40 入场。\n往期 09:20 入场。",
+        )
+        .unwrap();
+        let hash = crate::files::hash("本次 09:40 入场。\n往期 09:20 入场。");
+        let response = json!({
+            "text":"本次 09:40 入场 [1]。\n\n往期 09:20 入场 [2]。",
+            "finishReason":"stop",
+            "sources":[{"id":3,"documentId":source.id,"path":source.path,"hash":hash,"text":"本次 09:40 入场。","startLine":1,"endLine":1},
+                       {"id":4,"documentId":source.id,"path":source.path,"hash":hash,"text":"往期 09:20 入场。","startLine":2,"endLine":2}]
+        });
+        c.execute(
+            "UPDATE candidates SET response=? WHERE id='b'",
+            [response.to_string()],
+        )
+        .unwrap();
         assert!(load(data, "general", &t).unwrap().draft.is_none());
         assert!(save(data, "general", &t, 0, &d).is_err());
         let mut selected: Draft =
             serde_json::from_value(serde_json::to_value(&d).unwrap()).unwrap();
-        selected.evidence = vec![2];
-        assert!(save(data, "general", &t, 0, &selected).is_err());
         selected.evidence = vec![1];
+        assert!(save(data, "general", &t, 0, &selected).is_err());
+        selected.origin = Some(vec![0]);
+        selected.text = "本次 09:40 入场 [1]。".into();
+        selected.versions[0].text.clone_from(&selected.text);
+        for wrong in [vec![2], vec![1, 2], vec![3], vec![]] {
+            selected.evidence = wrong;
+            assert!(save(data, "general", &t, 0, &selected).is_err());
+        }
+        selected.evidence = vec![1];
+        selected.origin = Some(vec![1]);
+        assert!(save(data, "general", &t, 0, &selected).is_err());
+        selected.origin = Some(vec![0]);
         assert_eq!(save(data, "general", &t, 0, &selected).unwrap(), 1);
+        selected.evidence = vec![2];
+        assert!(save(data, "general", &t, 1, &selected).is_err());
+        selected.evidence = vec![1];
+        selected.text = "手改记录".into();
+        assert_eq!(save(data, "general", &t, 1, &selected).unwrap(), 2);
         assert_eq!(
             load(data, "general", &t).unwrap().draft.unwrap().evidence,
             vec![1]

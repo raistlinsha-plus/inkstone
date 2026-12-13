@@ -141,8 +141,8 @@ pub(super) fn mentions_record_content(q: &str, body: &str) -> bool {
 pub(crate) fn refers_to_document(question: &str) -> bool {
     let q = question.to_lowercase();
     has(&q, &["原文", "根据记录", "依照记录", "这里说", "这里两", "资料中", "根据资料", "根据材料", "本文", "文中", "这篇", "这份文档", "本篇",
-        "当前文档", "本文件", "这份材料", "这份记录", "这段说明", "这份排班", "所选文档", "选中的文档", "指定文档", "所选笔记", "这篇笔记", "这份通知", "这份清单",
-        "in this document", "according to", "in the selected file", "in the open note"])
+        "当前文档", "当前笔记", "这份文档", "这份文件", "这份资料", "这份笔记", "该文档", "打开的文档", "本文件", "这份材料", "这份记录", "这段说明", "这份排班", "所选文档", "选中的文档", "指定文档", "所选笔记", "这篇笔记", "这份通知", "这份清单",
+        "this document", "this file", "this note", "the current document", "the open document", "according to", "in the selected file", "in the open note"])
 }
 
 pub(super) async fn answer(

@@ -28,6 +28,7 @@ import OfficeWorkbench from "./assistant/OfficeWorkbench";
 import ChatImageShelf, { conversationImages } from "./assistant/ChatImageShelf";
 import { chatImageRequest } from "./assistant/chatImageRequest";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
+import { TurnScope, useTurnPreview, type ScopeInput } from "./assistant/TurnScope";
 import ComposerTools from "./assistant/ComposerTools";
 import { usePublishedTopic } from "./assistant/usePublishedTopic";
 import QuestionSources from "./assistant/QuestionSources";
@@ -140,7 +141,7 @@ import SettingsModal from "./SettingsModal";
 import Sources from "./shell/Sources";
 import SpaceNavigation from "./shell/SpaceNavigation";
 import QuickSearch, { type SearchDestination } from "./shell/QuickSearch";
-import { restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
+import { initializeFreshRail, restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import { officeImportLink } from "./library/officeOriginal";
 import WorkspaceRail from "./shell/WorkspaceRail";
 import Titlebar from "./shell/Titlebar";
@@ -729,6 +730,7 @@ export default function App() {
   const imageOpening = useRef(false);
   const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
   const imageQuitGuard = useRef<ImageQuitGuard | null>(null);
+  const chatImageGuard = useRef<ImageQuitGuard | null>(null);
   const importBusyRef = useRef(false);
   const workspaceRef = useRef<Workspace | null>(null);
   workspaceRef.current = workspace;
@@ -1178,7 +1180,10 @@ export default function App() {
           const saved = readEditorSession(ws.root);
           if (saved) await openPath(saved.path, undefined, true, saved);
           const existing = !!saved || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
-          if (!disposed) setPendingWork(restoreLocation(existing));
+          if (!disposed) {
+            if (!existing) initializeFreshRail();
+            setPendingWork(restoreLocation(existing));
+          }
         }
       })
       .catch((e) => {
@@ -1257,10 +1262,20 @@ export default function App() {
         notify(t("请先停止生成或等待简报操作完成，再退出。", "Stop generation or finish the brief update before quitting."));
         return;
       }
-      const imageGuard = imageQuitGuard.current;
-      if (imageGuard && !(await imageGuard.confirmExit())) {
+      const dirtyPlans = [...planningSessions.current.values()].some(s =>
+        s.calendar?.editing?.form.changed || s.calendar?.taskEditor?.form.changed ||
+        s.taskDetail?.form.changed || s.task?.title.trim());
+      if (dirtyPlans && !(await confirm(t("任务或日历还有未保存的输入。退出会放弃这些修改，仍要退出吗？","Tasks or calendar contain unsaved changes. Quit and discard them?"),
+        {title:t("保留未保存的修改","Unsaved changes"),kind:"warning",okLabel:t("放弃并退出","Discard and quit"),cancelLabel:t("返回编辑","Keep editing")}))) {
         closingRef.current = false;
         return;
+      }
+      const imageGuards = [imageQuitGuard.current, chatImageGuard.current];
+      for (const guard of imageGuards) {
+        if (guard && !(await guard.confirmExit())) {
+          closingRef.current = false;
+          return;
+        }
       }
       const pendingCalendar = calendarWrite.current,
         pendingName = nameMutation.current;
@@ -1323,7 +1338,7 @@ export default function App() {
           // The view can already be tearing down. Document and drafts were saved above.
         }
       }
-      await imageGuard?.cancelGeneration();
+      for (const guard of imageGuards) await guard?.cancelGeneration();
       await invoke("quit_app");
     } catch (e) {
       closingRef.current = false;
@@ -2243,52 +2258,65 @@ export default function App() {
       setIndexBusy(true);
       indexCancelled.current = false;
       setIndexMessages([]);
-      const plan = await invoke("begin_index", {
+      let plan = await invoke("begin_index", {
         scope: scopeOverride ?? (indexScope || null),
       });
       jobId = plan.jobId;
-      setIndexMessages([...plan.warnings, `跳过 ${plan.skipped} 个未变化文件`]);
-      setIndexProgress({ done: 0, total: plan.documents.length, path: "" });
-      for (let i = 0; i < plan.documents.length; i++) {
-        if (indexCancelled.current || !current()) break;
-        const file = plan.documents[i];
-        setIndexProgress({
-          done: i,
-          total: plan.documents.length,
-          path: file.path,
-        });
-        try {
-          const chunks = await parse(
-            file.content,
-            file.path,
-            plan.maxChunkChars,
-          );
+      const total = plan.documents.length + plan.skipped + plan.warnings.length + (plan.remaining ?? 0);
+      let done = 0, skipped = 0;
+      while (current() && !indexCancelled.current) {
+        const warnings = plan.warnings;
+        done += plan.skipped + warnings.length;
+        skipped += plan.skipped;
+        failed += warnings.length;
+        if (warnings.length) setIndexMessages(old => [...old, ...warnings]);
+        setIndexProgress({done, total, path: ""});
+        for (let i = 0; i < plan.documents.length; i++) {
           if (indexCancelled.current || !current()) break;
-          await invoke("index_document", {
-            jobId,
+          const file = plan.documents[i];
+          setIndexProgress({
+            done: done + i,
+            total,
             path: file.path,
-            hash: file.hash,
-            chunks,
-            manifest: {
-              strategy: "structured",
-              version: 1,
-              sourceHash: file.hash,
-            },
           });
-        } catch (e) {
-          if (indexCancelled.current || !current()) break;
-          failed++;
-          setIndexMessages((old) => [
-            ...old,
-            `${file.path}：${displayError(e)}`,
-          ]);
+          try {
+            const chunks = await parse(
+              file.content,
+              file.path,
+              plan.maxChunkChars,
+            );
+            if (indexCancelled.current || !current()) break;
+            await invoke("index_document", {
+              jobId,
+              path: file.path,
+              hash: file.hash,
+              chunks,
+              manifest: {
+                strategy: "structured",
+                version: 1,
+                sourceHash: file.hash,
+              },
+            });
+          } catch (e) {
+            if (indexCancelled.current || !current()) break;
+            failed++;
+            setIndexMessages((old) => [
+              ...old,
+              `${file.path}：${displayError(e)}`,
+            ]);
+          }
+          setIndexProgress({
+            done: done + i + 1,
+            total,
+            path: file.path,
+          });
         }
-        setIndexProgress({
-          done: i + 1,
-          total: plan.documents.length,
-          path: file.path,
-        });
+        done += plan.documents.length;
+        if (!current() || indexCancelled.current || !plan.remaining) break;
+        plan = await invoke("next_index_batch", {jobId});
       }
+      if (!current()) return;
+      setIndexMessages(old => [...old, t(`跳过 ${skipped} 个未变化文件`, `Skipped ${skipped} unchanged files`)]);
       if (indexCancelled.current)
         setIndexMessages((old) => [
           ...old,
@@ -2562,14 +2590,16 @@ export default function App() {
     await loadCalendar(undefined, undefined, view, day);
   }
   function openPlanningSource(source: PlanningSource) {
-    void openPath(source.path).then((opened) => {
+    const file = source.documentId ? libraryView.documents.find(d=>d.id===source.documentId) : undefined;
+    const target = file?.path ?? source.path;
+    void openPath(target).then((opened) => {
       const doc = docRef.current;
-      if (!opened || doc?.path !== source.path) return;
+      if (!opened || doc?.path !== target) return;
       const line = resolvePlanningLine(doc.content, source);
       setLine(line);
       setMode("visual");
       if (line === undefined) {
-        notify(t("已打开原文。任务标记已移除或重复，请在文中核对。", "Source opened. The task marker is missing or duplicated. Check the note."));
+        notify(source.event ? t("日程标记已移除或重复，请在原文核对。","Calendar reference changed. Check the source.") : t("已打开原文。任务标记已移除或重复，请在文中核对。", "Source opened. The task marker is missing or duplicated. Check the note."));
       }
     });
   }
@@ -2739,6 +2769,14 @@ export default function App() {
         : null;
   }
   const assistantScope = currentAssistantScope();
+  const previewInput:ScopeInput|undefined = native && panelOpen && panel==="ask" && !generalAsk && assistantScope && reading==="auto" && !excerpt && !historyBackground && question.trim()
+    ? {question,scope:assistantScope,conversationId:assistantScopeChanged ? undefined : assistant.conversation?.id,
+        parentTurnId: assistantScopeChanged ? undefined : (draftContext.branch ? draftContext.branch.parentTurnId : assistant.conversation?.activeLeafId) ?? undefined} : undefined;
+  const turnPreview=useTurnPreview(previewInput);
+  const scopeStamp=JSON.stringify([workspace?.root,assistantScope,generalAsk,reading,excerpt?.hash,historyBackground?.reference,
+    assistant.conversation?.id,assistant.conversation?.activeLeafId,draftContext,modelOverride,settings?.modelCatalog?.revision]);
+  const liveScopeStamp=useRef(scopeStamp);
+  liveScopeStamp.current=scopeStamp;
   useEffect(()=>{setExcerpt(prev=>prev?.path===assistantScope?prev:null)},[assistantScope]);
   useEffect(()=>{setExcerpt(null);setOverrides(prev=>({key:prev.key,mode:prev.mode}))},[assistant.conversation?.id]);
   useEffect(() => {
@@ -3011,6 +3049,11 @@ export default function App() {
   }
   async function openChatImage(edit: boolean, prompt: string, selected?: LibraryDocument, submitted?: string) {
     if (imageOpening.current || !generalAsk || assistant.conversation?.archived) return;
+    if (chatImageStudio) {
+      chatImageGuard.current?.resume?.();
+      notify(t("已打开上一次配图，请先完成或关闭。新输入已保留。", "Finish or close the previous image first. Your new input has been kept."));
+      return;
+    }
     imageOpening.current = true;
     const epoch = workspaceEpoch.current;
     const navigation = openSequence.current;
@@ -3097,6 +3140,22 @@ export default function App() {
       if (epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked()) return;
     }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
+    let chatOnly=false;
+    if(!options?.retry && previewInput){
+      try{
+        const choice=await invoke("preview_question_scope",previewInput);
+        if(epoch!==workspaceEpoch.current || navigation!==openSequence.current || navigationBlocked() || chatInFlight.current ||
+          liveScopeStamp.current!==scopeStamp || prompt!==questionRef.current) return;
+        if(turnPreview?.value==="chat" && choice!=="chat"){
+          notify(t("资料范围有变化，请重新确认本轮范围。","Sources changed. Review this turn before sending."));
+          return;
+        }
+        chatOnly=choice==="chat";
+      } catch(error) {
+        fail(error);
+        return;
+      }
+    }
     const original = options?.retry && selectedCandidate(options.retry);
     const pinned = original?.modelReference;
     const legacyRetry = !!options?.retry && !pinned && !!settings.modelCatalog;
@@ -3110,7 +3169,7 @@ export default function App() {
     }
     const hasSources = !!historyBackground || (generalAsk
       ? !!(plan?.projectId || plan?.attachments?.length || plan?.image || plan?.documentIds?.length || original?.response?.externalSources?.length)
-      : !!options?.retry || reading !== "general");
+      : !!options?.retry || (!chatOnly && reading !== "general"));
     const scope = options?.retry ? assistant.conversation?.scope : currentAssistantScope();
     const destinationKey = JSON.stringify([libraryId, target.address, target.reference?.split(".")[0], generalAsk ? plan : [workspace?.root,scope,options?.retry ? null : excerpt?.hash], historyBackground?.reference]);
     const firstContact = hasSources && (!!settings.modelCatalog?.revision || target.address !== settings.chat.baseUrl) && !approvedModelDestinations.current.has(destinationKey);
@@ -3179,6 +3238,7 @@ export default function App() {
       });
       return;
     }
+    if (!options?.retry && (scopeStamp!==liveScopeStamp.current || prompt!==questionRef.current || chatInFlight.current)) return;
     const id = crypto.randomUUID(),
       frozenScope = options?.retry
         ? (assistant.conversation?.scope ?? null)
@@ -3257,7 +3317,7 @@ export default function App() {
             : {}),
           memoryOptions: {
             ...(!options?.retry ? {
-              ...(turnRules.reading ? {readingMode:turnRules.reading} : {}),
+              ...(chatOnly ? {readingMode:"general" as const} : turnRules.reading ? {readingMode:turnRules.reading} : {}),
               ...(turnRules.mode ? {retrievalOverride:turnRules.mode} : {}),
               ...((target.reference || chosenModel) ? {model: target.reference || chosenModel} : {}),
               ...(excerpt && !generalAsk ? {selection:{hash:excerpt.hash,startLine:excerpt.startLine,endLine:excerpt.endLine,startColumn:excerpt.startColumn,endColumn:excerpt.endColumn}} : {}),
@@ -3776,7 +3836,7 @@ export default function App() {
   const localOnlyTurn = webBlocked || draftContext.webAccess === "local-only";
   const turnControls = (
     <>
-      {generalAsk && <ComposerTools><OfficeWorkbench conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+      {generalAsk && <ComposerTools><OfficeWorkbench onCompose={text=>{fillSuggestion(text);requestAnimationFrame(()=>questionInput.current?.focus());}} conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
         taskOpen={!!chatTask} onTasks={setChatTask}
@@ -4112,7 +4172,7 @@ export default function App() {
       {noteImageEdit && <NoteImageEditor key={noteImageEdit.note.id} {...noteImageEdit} quitGuard={imageQuitGuard} refresh={refreshLibrary}
         onOpen={doc=>void openLibraryDocument(doc)} onClose={()=>setNoteImageEdit(null)}/>}
       {chatImageStudio && <ImageGeneration projects={libraryView.projects} documents={libraryView.documents}
-        conversationId={chatImageStudio.conversation} quitGuard={imageQuitGuard}
+        conversationId={chatImageStudio.conversation} quitGuard={chatImageGuard}
         projectId={chatImageStudio.project} topicScope={chatImageStudio.topic}
         initialReference={chatImageStudio.reference} startInEditMode={chatImageStudio.edit}
         initialPrompt={chatImageStudio.prompt} onSaved={() => {
@@ -4175,7 +4235,7 @@ export default function App() {
         className={`main-layout ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
       >
         <WorkspaceRail location={[planningView, companionOpen, wikiOpen, workbenchOpen, panelOpen, panel, settingsOpen, indexOpen, workspace?.managedProjectId].join("/")}>
-          <SpaceNavigation
+          <SpaceNavigation key={booting ? "boot" : "ready"}
             disabled={busy || booting || citationOpening}
             generalDisabled={generalBusy || citationOpening || !settings}
             tasksOpen={planningVisible && planningView === "tasks" && !wikiOpen && !(panelOpen && panel === "search")}
@@ -5466,6 +5526,12 @@ export default function App() {
                       <small>{msg("发送时会将以上背景一并发给聊天模型。")}</small>
                     </section>
                   )}
+                  {!generalAsk && assistantScope && !excerpt && !historyBackground && (
+                    <TurnScope reading={reading} title={(reading==="auto"&&!question.trim()?t("可用文档 · ","Available · "):t("本文 · ","Note · "))+basename(assistantScope)}
+                      pending={!!previewInput&&!turnPreview} failed={turnPreview?.failed}
+                      chat={reading==="general"||turnPreview?.value==="chat"} disabled={chatBusy||composerLocked}
+                      onReading={mode=>setOverrides({...turnRules,reading:mode})}/>
+                  )}
                   <div className="agent-composer-field">
                     <span className="composer-text-measure" aria-hidden="true" data-value={question} />
                     <textarea
@@ -5753,6 +5819,10 @@ export default function App() {
       )}
       {backupOpen && (
         <BackupDialog
+          target={workspace?.managedProjectId ? {
+            projectId:workspace.managedProjectId, name:workspace.name,
+            refresh:async()=>{setIndexDirty(true);await refreshFiles();}
+          }:undefined}
           onClose={() => setBackupOpen(false)}
           onBusy={libraryProps.onMutationBusy}
           onPrepare={async () => {
@@ -5902,8 +5972,30 @@ export default function App() {
           )}
           <div className="modal-actions">
             <button
+              className="button"
+              disabled={indexBusy || busy || !stats.documents}
+              onClick={async () => {
+                const root = workspaceRef.current?.root;
+                if (!root || !(await confirm(t(
+                  "只移除当前空间的向量数据和旧向量副本。原文、关键词索引、手动切片、排除规则和切片回退记录均保留。更新索引时，重新生成向量可能产生费用。",
+                  "Remove only current and saved vectors. Notes, keywords, manual boundaries, exclusions and undo history stay intact. Rebuilding embeddings may incur charges.",
+                ), { title: t("只清除向量", "Clear vectors only"), kind:"warning" }))) return;
+                try {
+                  await invoke("clear_space_vectors", {root});
+                  setIndexDirty(true);
+                  setResults([]);
+                  setSearched(false);
+                  await refreshStats();
+                  await refreshIndexSnapshot();
+                  notify(t("向量已清除，手动规则保留。更新索引可重新生成向量。", "Vectors cleared. Rules retained. Update the index to rebuild vectors."));
+                } catch(e) {fail(e)}
+              }}
+            >
+              {t("只清除向量", "Clear vectors only")}
+            </button>
+            <button
               className="button danger-ghost"
-              disabled={busy || !stats.documents}
+              disabled={indexBusy || busy || !stats.documents}
               onClick={async () => {
                 if (
                   await confirm(t("清空当前空间的索引？原文会保留。手动切片边界、排除规则和可回退的索引版本都会删除。受管文档可先做整库备份。","Clear this space’s index? Originals are preserved. Manual boundaries, exclusions and undo history will be deleted. Back up your library first to keep managed rules."), {

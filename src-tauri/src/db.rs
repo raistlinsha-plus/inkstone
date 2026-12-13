@@ -616,7 +616,7 @@ pub fn ensure_vectors(conn: &Connection, profile: &str, dim: usize) -> Result<()
                 })
                 .map_err(|e| e.to_string())?
         {
-            return Err("向量模型或维度已改变，已保留原向量。请恢复原模型，或确认备份后清空空间索引再全量建库。".into());
+            return Err("向量模型或维度已改变，已保留原向量。请恢复原模型，或在资料索引中选择「只清除向量」后重新建库。".into());
         }
         conn.execute_batch(&format!("DROP TABLE IF EXISTS vectors; CREATE VIRTUAL TABLE vectors USING vec0(embedding float[{dim}], doc_path text); UPDATE documents SET embedding_profile='';")).map_err(|e|e.to_string())?;
         set_meta(conn, "vector_profile", profile)?;

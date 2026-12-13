@@ -187,11 +187,38 @@ async fn generate(
     cancel: &AtomicBool,
     started: impl FnOnce(),
 ) -> Result<String, String> {
-    let res = if let Some(url) = reference {
+    generate_image(client, provider, key, prompt, reference.map(|url| (url, None)), cancel, started).await
+}
+
+// An opt-in mask is sent alongside the full, confirmed reference. Never
+// automatically retry an unsupported masked request as an unmasked one.
+fn mask_pixels(url: &str) -> Result<Vec<u8>, String> {
+    if url.len() > 6 * 1024 * 1024 {
+        return Err("改图遮罩过大，请缩小参考图或改用本地合成".into());
+    }
+    let (bytes, ext, _) = decode_pixels(url)?;
+    if ext != "png" || bytes.len() < 33 || bytes.len() > 4 * 1024 * 1024
+        || &bytes[12..16] != b"IHDR" || !matches!(bytes[25], 4 | 6) {
+        return Err("请选择带透明区域的 PNG 遮罩".into());
+    }
+    Ok(bytes)
+}
+
+async fn generate_image(
+    client: &reqwest::Client,
+    provider: &Provider,
+    key: Option<&str>,
+    prompt: &str,
+    edit: Option<(&str, Option<&str>)>,
+    cancel: &AtomicBool,
+    started: impl FnOnce(),
+) -> Result<String, String> {
+    let res = if let Some((url, mask)) = edit {
         providers::validate(provider)?;
         #[cfg(feature = "desktop-e2e")]
         crate::desktop_test::endpoint(&provider.base_url)?;
         let (bytes, ext, mime) = decode_pixels(url)?;
+        let mask = mask.map(mask_pixels).transpose()?;
         if cancel.load(Ordering::SeqCst) { return Err("操作已取消".into()); }
         started();
         let began = std::time::Instant::now();
@@ -207,6 +234,13 @@ async fn generate(
                 .text("prompt", prompt.to_owned())
                 .text("n", "1")
                 .part("image", part);
+            if let Some(bytes) = mask.as_ref() {
+                let part = reqwest::multipart::Part::bytes(bytes.clone())
+                    .file_name("mask.png")
+                    .mime_str("image/png")
+                    .map_err(|_| "遮罩格式无效")?;
+                form = form.part("mask", part);
+            }
             if !provider.model.starts_with("gpt-image") {
                 form = form.text("response_format", "b64_json");
             }
@@ -243,6 +277,9 @@ async fn generate(
         };
         if !response.status().is_success() {
             return Err(match response.status().as_u16() {
+                400 | 404 | 405 | 415 | 422 | 501 if mask.is_some() => {
+                    "服务未接受遮罩改图，请核对模型能力。可取消遮罩后另行生成，本次没有自动重试".into()
+                }
                 400 | 404 | 405 | 415 | 422 | 501 => {
                     "服务未接受图片编辑请求，请核对模型及 images/edits 支持情况".into()
                 }
@@ -324,9 +361,13 @@ pub async fn image_generation_preview(
     api_key: Option<String>,
     prompt: String,
     reference: Option<EditReference>,
+    mask: Option<String>,
     topic_scope: Option<ImageTopic>,
 ) -> Result<String, String> {
     let id = uuid::Uuid::parse_str(&request_id).map_err(|_| "请求标识无效")?;
+    if mask.is_some() && reference.is_none() {
+        return Err("遮罩改图需要参考图".into());
+    }
     let prompt = prompt.trim();
     if prompt.is_empty() || prompt.chars().count() > 12000 {
         return Err("请输入 1–12000 个字符的提示词".into());
@@ -415,12 +456,12 @@ pub async fn image_generation_preview(
         if let Some(topic) = &topic_scope {
             topic.validate(&state.data_dir)?;
         }
-        let preview = generate(
+        let preview = generate_image(
             &state.client,
             &p,
             key.as_deref(),
             prompt,
-            pixels.as_deref(),
+            pixels.as_deref().map(|url| (url, mask.as_deref())),
             &cancel,
             || {
                 let _ = window.emit("image-request-started", &request_id);
@@ -725,6 +766,9 @@ mod tests {
         assert!(reference_pixels(dir.path(), selected("outdated".into())).is_err());
         let confirmed = reference_pixels(dir.path(), selected(checked.hash.clone())).unwrap();
         let sent_bytes = decode_pixels(&confirmed).unwrap().0;
+        let mask = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jY9sAAAAASUVORK5CYII=";
+        assert!(mask_pixels("data:image/png;base64,AA==").is_err());
+        assert!(mask_pixels(&confirmed).is_err());
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
         let reply = include_bytes!("../native/fixtures/media-board.png");
@@ -772,6 +816,9 @@ mod tests {
             );
             assert!(body[start + sent_bytes.len()..]
                 .starts_with(format!("\r\n--{boundary}").as_bytes()));
+            let alpha = mask_pixels(mask).unwrap();
+            assert!(body.windows(alpha.len()).any(|w| w == alpha.as_slice()));
+            assert!(String::from_utf8_lossy(&body).contains("name=\"mask\"; filename=\"mask.png\""));
             for (key, val) in [
                 ("model", "gpt-image-test"),
                 ("prompt", "Change teal to violet."),
@@ -796,12 +843,12 @@ mod tests {
             base_url,
             ..Default::default()
         };
-        let output = generate(
+        let output = generate_image(
             &reqwest::Client::new(),
             &provider,
             None,
             "Change teal to violet.",
-            Some(&confirmed),
+            Some((&confirmed, Some(mask))),
             &AtomicBool::new(false),
             || {},
         )
@@ -876,6 +923,18 @@ mod tests {
 
     #[tokio::test]
     async fn preview_from_provider_only_commits_to_catalog_on_save() {
+        preview_delayed(0).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "local 33-second slow-response check"]
+    async fn local_generation_accepts_headers_after_thirty_seconds() {
+        let began = std::time::Instant::now();
+        preview_delayed(33).await;
+        assert!(began.elapsed().as_secs() >= 33);
+    }
+
+    async fn preview_delayed(header_delay: u64) {
         let dir = tempfile::tempdir().unwrap();
         let png = include_bytes!("../native/fixtures/media-board.png");
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -912,6 +971,7 @@ mod tests {
                 body,
                 serde_json::json!({"model":"gpt-image-test","prompt":"A paper lantern","n":1})
             );
+            std::thread::sleep(std::time::Duration::from_secs(header_delay));
             let response =
                 serde_json::json!({"data":[{"b64_json":STANDARD.encode(png)}]}).to_string();
             write!(
@@ -929,7 +989,13 @@ mod tests {
             ..Provider::default()
         };
         let preview = generate(
-            &reqwest::Client::new(),
+            &reqwest::Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
+                .connect_timeout(std::time::Duration::from_secs(15))
+                .timeout(std::time::Duration::from_secs(120))
+                .build()
+                .unwrap(),
             &provider,
             Some("fixture-key"),
             "A paper lantern",

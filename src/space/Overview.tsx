@@ -8,6 +8,7 @@ export default function Overview({
   onDoc,
   onIndex,
   onRules,
+  onTest,
   readOnly,
 }: {
   snapshot: SpaceSnapshot;
@@ -15,12 +16,19 @@ export default function Overview({
   onDoc: (path: string) => void;
   onIndex: () => void;
   onRules: () => void;
+  onTest: () => void;
   readOnly: boolean;
 }) {
   const docs = snapshot.documents,
     included = docs.filter((d) => d.included);
   const skipped = docs.length - included.length,
     searchable = included.filter((d) => d.chunkCount > 0);
+  const ready = searchable.filter(
+    (d) => d.keywordState === "ready" && d.strategy !== "conflict",
+  );
+  const semantic = ready.filter(
+    (d) => d.vectorState === "ready" && d.vectorCount > 0,
+  ).length;
   const fragments = searchable.reduce((n, d) => n + d.chunkCount, 0);
   const vectors = searchable.reduce((n, d) => n + d.vectorCount, 0);
   const excluded = included.reduce((n, d) => n + d.excludedCount, 0);
@@ -46,6 +54,38 @@ export default function Overview({
           </button>
         )}
       </div>
+      {docs.length > 0 && (
+        <div className="sm-box sm-between">
+          <div>
+            <strong>
+              {t(
+                `${ready.length} / ${docs.length} 篇可用关键词查找`,
+                `${ready.length} of ${docs.length} notes ready for keyword search`,
+              )}
+            </strong>
+            <small>
+              {semantic
+                ? t(
+                    `其中 ${semantic} 篇已有当前模型的向量。`,
+                    `${semantic} have current embeddings.`,
+                  )
+                : t(
+                    "不配置向量服务也能使用关键词检索。",
+                    "Keyword search works without an embedding service.",
+                  )}
+              {docs.length > ready.length &&
+                t(
+                  ` 另有 ${docs.length - ready.length} 篇暂未覆盖，见下方逐篇状态。`,
+                  ` ${docs.length - ready.length} not covered. Check their status below.`,
+                )}
+            </small>
+          </div>
+          <button className="sm-btn" onClick={onTest}>
+            {t("试问这个空间", "Test a question")}
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
       <div className="sm-metrics">
         <button
           aria-label={t(

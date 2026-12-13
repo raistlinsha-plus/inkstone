@@ -156,3 +156,16 @@ test("an in-flight provider check locks its destination until its own response a
   fireEvent.click(b);
   expect(ui.getByRole("status").textContent).toBe("");
 });
+
+test("first chat saves a typed chat ID without a separate Add click",async()=>{
+ const onSave=vi.fn();
+ invoke.mockResolvedValue(base);
+ const ui=render(<SettingsModal chatSetupOnly value={base} onSave={onSave} onClose={vi.fn()}/>);
+ fireEvent.change(ui.getByLabelText("API Base URL"),{target:{value:"http://127.0.0.1:11434/v1"}});
+ fireEvent.change(ui.getByLabelText("模型 ID"),{target:{value:"local-chat"}});
+ fireEvent.click(ui.getByRole("button",{name:"保存并返回对话"}));
+ await waitFor(()=>expect(onSave).toHaveBeenCalled());
+ const catalog=invoke.mock.calls.find(c=>c[0]==="model_catalog_save")![1].catalog;
+ expect(catalog.services[0].models[0].id).toBe("local-chat");
+ expect(catalog.defaults.chat).toBe(await modelReference(catalog.services[0],"local-chat"));
+});

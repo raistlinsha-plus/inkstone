@@ -364,6 +364,7 @@ it("can edit the previous result and reopen both versions, without regenerating 
   setup();
   await makePreview();
   fireEvent.click(screen.getByRole("button", { name: "基于这版继续改" }));
+  await screen.findByText("gpt-image-test");
   fireEvent.change(screen.getByLabelText("修改要求"), {
     target: { value: "violet" },
   });
@@ -501,4 +502,56 @@ it("edits the approved note occurrence and keeps the saved candidate available i
   await screen.findByText(/笔记已经改变/);
   expect(replace).toHaveBeenCalledWith(expect.objectContaining({id:"asset"}));
   expect(screen.getByRole("button",{name:"打开图片"})).toBeTruthy();
+});
+
+it("keeps a background chat preview independent and restores it without a second request", async () => {
+  let finish!: (value:string)=>void;
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation((cmd, ...args) => cmd === "image_generation_preview"
+    ? new Promise(resolve => { finish=resolve; }) : original(cmd,...args));
+  render(<ImageGeneration conversationId="chat-a" projects={[{id:"inbox",title:"默认"}]}
+    projectId="inbox" onOpen={vi.fn()} onClose={vi.fn()} onRefresh={async()=>{}} />);
+  await screen.findByText(config.model);
+  fireEvent.change(screen.getByLabelText("图片描述"),{target:{value:"Paper bird"}});
+  fireEvent.click(screen.getByRole("button",{name:"生成预览"}));
+  fireEvent.click(await screen.findByRole("button",{name:"后台生成"}));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("配图生成中")).toBeTruthy();
+  finish("data:image/png;base64,AA");
+  fireEvent.click(await screen.findByRole("button",{name:/配图已就绪/}));
+  await screen.findByRole("img",{name:"Paper bird"});
+  fireEvent.click(screen.getByRole("button",{name:"暂时收起"}));
+  fireEvent.click(screen.getByRole("button",{name:/配图已就绪/}));
+  await screen.findByRole("img",{name:"Paper bird"});
+  expect(vi.mocked(invoke).mock.calls.filter(([op])=>op==="image_generation_preview")).toHaveLength(1);
+  expect(vi.mocked(invoke).mock.calls.filter(([op])=>op==="image_generation_cancel")).toHaveLength(0);
+});
+
+it("shows full reference and explicit mask consent before any charge",async()=>{
+  const source = {url:"data:image/png;base64,AQ==",name:"示意图"};
+  render(<ImageGeneration inlineReference={source} projects={[{id:"inbox",title:"默认"}]}
+    projectId="inbox" onOpen={vi.fn()} onClose={vi.fn()} onRefresh={async()=>{}} />);
+  await screen.findByText(config.model);
+  fireEvent.change(screen.getByLabelText("修改要求"),{target:{value:"换颜色"}});
+  fireEvent.click(screen.getByLabelText("只替换框选区域"));
+  fireEvent.click(screen.getByRole("button",{name:"核对参考图与服务"}));
+  expect(screen.getByRole("dialog",{name:"发送这张参考图？"}).textContent).toContain("选区仅在本机合成");
+  fireEvent.click(screen.getByRole("button",{name:"继续编辑"}));
+  fireEvent.click(screen.getByLabelText(/同时发送区域遮罩/));
+  fireEvent.click(screen.getByRole("button",{name:"核对参考图与服务"}));
+  expect(screen.getByRole("dialog",{name:"发送这张参考图？"}).textContent).toContain("整张参考图、区域遮罩与修改要求");
+  expect(vi.mocked(invoke).mock.calls.some(([op])=>op==="image_generation_preview")).toBe(false);
+});
+
+it("clears an unsaved key on switching from generation to another editing service", async () => {
+  const original = vi.mocked(invoke).getMockImplementation()!;
+  vi.mocked(invoke).mockImplementation(async (cmd,...args)=>cmd==="image_generation_settings"
+    ? {config,editConfig:{...config,model:"other-edit",baseUrl:"https://other.invalid/v1"},chatEnabled:false,hasKey:false}
+    : original(cmd,...args));
+  setup();
+  fireEvent.click(await screen.findByText(config.model));
+  fireEvent.change(screen.getByLabelText("API Key"),{target:{value:"private-fixture"}});
+  fireEvent.click(screen.getByRole("button",{name:"参考图改图"}));
+  fireEvent.click(await screen.findByText("other-edit"));
+  expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe("");
 });

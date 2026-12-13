@@ -259,7 +259,7 @@ fn fragments(text: &str) -> impl Iterator<Item = &str> {
         let mut end = end;
         // A model can put the reference immediately after the sentence terminator.
         loop {
-            let tail = text[end..].trim_start_matches([' ', '\t']);
+            let tail = text[end..].trim_start_matches([' ', '\t', '”', '」', '’', '"', '*', '_']);
             let Some((_, size)) = super::take_citation(tail) else {
                 break;
             };
@@ -383,6 +383,49 @@ fn cited_count_original<'a>(
     sentences.next().is_none().then_some((id, sentence))
 }
 
+// A model may add possessive particles, reorder "需要/至少", or omit
+// a per-item qualifier. Do not validate those paraphrases. Where the question,
+// claim, and a single cited sentence all identify the same subject and amount,
+// substitute the complete original, including qualifiers, instead.
+fn cited_measurement_original<'a>(
+    question: &str,
+    claims: &[Measurement<'_>],
+    cites: &std::collections::HashSet<usize>,
+    sources: &'a [(usize, &str)],
+) -> Option<(usize, &'a str)> {
+    let [claim] = claims else { return None };
+    if cites.len() != 1 || claim.unit.is_none() {
+        return None;
+    }
+    fn subject(label: &str) -> String {
+        let mut key = normalize(label).replace('的', "");
+        while let Some(suffix) = ["至少", "至多", "需要", "每人", "每张", "每件", "每份", "每次", "每位", "售价", "票价", "价格", "为", "是", "需"]
+            .into_iter().find(|s| key.ends_with(s)) {
+            key.truncate(key.len() - suffix.len());
+        }
+        key
+    }
+    let requested = normalize(question).replace('的', "");
+    let generated = subject(claim.before);
+    let &(id, original) = sources.iter().find(|(id, _)| cites.contains(id))?;
+    let mut sentences = original.split_inclusive(['。', '！', '？', '；', ';', '\n'])
+        .map(str::trim).filter(|line| {
+            if line.chars().count() > 130 || line.contains(['？', '?', '|', '，', ',']) {
+                return false;
+            }
+            let normalized = normalized_numbers(line);
+            let facts = values(&normalized);
+            let [fact] = facts.as_slice() else { return false };
+            let key = subject(fact.before);
+            claim.value == fact.value && claim.unit == fact.unit
+                && key.chars().count() >= 3 && requested.contains(&key)
+                && (generated.is_empty() || generated == key || generated.strip_suffix(&key)
+                    .is_some_and(|s| ["原文", "原文为", "原文是", "原文记载", "原文写明", "根据资料"].contains(&s)))
+        });
+    let sentence = sentences.next()?;
+    sentences.next().is_none().then_some((id, sentence))
+}
+
 /// On an unverified clause, keep independently supported clauses, quote only numbered
 /// originals bound by the reader, and use the application's checked arithmetic if present.
 pub(crate) fn guard_measurements(
@@ -401,7 +444,8 @@ pub(crate) fn guard_measurements(
         .map(|(id, s)| (*id, normalized_numbers(s)))
         .collect();
     for chunk in fragments(text) {
-        let plain = normalized_numbers(chunk);
+        // Formatting may separate digits from the unit (e.g. "**18** 元").
+        let plain = normalized_numbers(&chunk.replace("**", "").replace("__", ""));
         let claims = values(&plain);
         if claims.is_empty() || epistemic_only(&plain) {
             retained.push_str(chunk);
@@ -444,7 +488,9 @@ pub(crate) fn guard_measurements(
             });
         if matched {
             retained.push_str(chunk);
-        } else if let Some((id, original)) = cited_count_original(&claims, &cites, sources) {
+        } else if let Some((id, original)) = cited_count_original(&claims, &cites, sources)
+            .or_else(|| cited_measurement_original(question, &claims, &cites, sources))
+        {
             restored = true;
             retained.push_str(&format!("{} [{}]。", crate::candidate_reading::display_literal(
                 original.trim_end_matches(['。', '；', ';'])), id));
@@ -508,6 +554,11 @@ pub(crate) fn guard_measurements(
         }
         return restored;
     }
+    // Dropping a claim must not leave stray quotes, emphasis marks, or a
+    // citation attached to a different sentence.
+    let retained = retained.lines().filter(|line| {
+        line.trim().is_empty() || !normalize(&normalized_numbers(line)).is_empty()
+    }).collect::<Vec<_>>().join("\n");
     let mut result = retained
         .trim()
         .trim_end_matches(['，', ',', '；', ';'])
@@ -548,6 +599,26 @@ pub(crate) fn guard_measurements(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_the_exact_cited_original_can_replace_a_reworded_measurement() {
+        for (q, original, generated) in [
+            ("青山栈桥宽度是多少？", "青山栈桥宽度是17米。", "青山栈桥的宽度为 **17 米** [1]。"),
+            ("储物柜设定温度是多少？", "储物柜设定温度为7摄氏度。", "储物柜的设定温度是**7**°C [1]。"),
+            ("包场演出至少需要几人？", "包场演出需至少六人。", "**包场演出至少需要六人。**[1]"),
+            ("按《演出介绍》，早鸟通票多少钱？", "早鸟通票每张37元。", "早鸟通票价格为**37元** [1]。"),
+        ] {
+            let checked = guard(q, generated, &[(1, original)]);
+            assert!(checked.contains(original.trim_end_matches('。')) && checked.contains("[1]"), "{checked}");
+        }
+        let q = "青山栈桥宽度是多少？";
+        let evidence = [(1, "青山栈桥宽度是17米。"), (2, "青山栈桥宽度是十六米。")];
+        for answer in ["青山栈桥的宽度为17米 [2]。", "青山栈桥的宽度为**17**厘米 [1]。",
+            "青山栈桥的宽度为19米 [1]。", "石门栈桥的宽度为17米 [1]。",
+            "**青山栈桥宽度为19米。**\n\n“青山栈桥的宽度是19米。”[1]"] {
+            let checked = guard(q, answer, &evidence);
+            assert_eq!(checked, "回答中有数值无法从对应引文核实，已省略该项。", "{checked}");
+        }
+    }
     #[test]
     fn identifies_an_omitted_price_only_when_no_original_addresses_it() {
         let question = "什么时候交回？还要交多少押金？";

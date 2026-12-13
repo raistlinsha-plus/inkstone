@@ -91,6 +91,11 @@ char *inkstone_decode(const char *source, const char *preview, int recognize) {
       return strdup("");
     }
     NSError *error = nil;
+    if (recognize == 2) {
+      NSString *quick = recognizeText(img, YES, VNRequestTextRecognitionLevelFast, &error);
+      CGImageRelease(img);
+      return strdup(quick.UTF8String ?: "");
+    }
     NSString *text = recognizeText(img, NO, VNRequestTextRecognitionLevelAccurate, &error);
     if (!text) {
       // An accelerator can fail to prepare the text model, especially at cold

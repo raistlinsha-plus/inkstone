@@ -713,6 +713,29 @@ fn prior_questions(
     out.reverse();
     Ok(out)
 }
+/// Read the same authorized branch as begin_with_reading, without creating a
+/// turn or exposing a note, chat text or history to the preview command.
+pub(crate) fn sidebar_parent(
+    data: &Path, owner: &str, scope: &str, id: &str, parent: &str, question: &str,
+) -> Result<(Option<String>, bool, bool), String> {
+    let conn = open(data)?;
+    let tx = conn.unchecked_transaction().map_err(err)?;
+    authorize(&tx, owner, id)?;
+    let matches: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM conversations WHERE id=? AND scope=?)",
+        params![id, scope], |r| r.get(0)
+    ).map_err(err)?;
+    if !matches { return Err("会话与当前文档不一致，请重新选择。".into()); }
+    owned_turn(&tx, id, parent)?;
+    let previous = prior_questions(&tx, id, Some(parent), None)?.pop();
+    let free = brief::load(&tx, id, Some(parent), &[])?.previous_answer.is_some();
+    let grounded = (grounding::is_followup(question, true)
+        || grounding::followup_clock(question, previous.as_deref()).is_some()
+        || grounding::attribute_continuation(question))
+        && !grounding::prior_sources(&tx, id, Some(parent))?.is_empty();
+    Ok((previous, free, grounded))
+}
+
 fn queries(question: &str, history: &[String]) -> (String, String) {
     let grounded = question.to_string();
     let prompt = if history.is_empty() {

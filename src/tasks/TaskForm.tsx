@@ -57,6 +57,7 @@ function TaskDateInput({
 
 export default function TaskForm({
   form,
+  scheduleAt,
   document: doc,
   current,
   origin,
@@ -69,6 +70,7 @@ export default function TaskForm({
   openSourceLabel,
 }: {
   form?: TaskEditing["form"];
+  scheduleAt?: Date | true;
   document: CalendarDocument;
   current?: CalendarDocument;
   origin?: ProjectTask;
@@ -104,8 +106,19 @@ export default function TaskForm({
       (task?.slot ? dateTimeInput(task.slot.end, task.slot.zone) : ""),
   );
   const [showSlotOnOpen] = useState(() =>
-    Boolean(task?.slot || saved?.start || saved?.end),
+    Boolean(scheduleAt || task?.slot || saved?.start || saved?.end),
   );
+  useEffect(() => {
+    if (scheduleAt instanceof Date && !saved && !task?.slot) {
+      setStart(dateTimeInput(scheduleAt.toISOString(), zone));
+      setEnd(
+        dateTimeInput(
+          new Date(scheduleAt.getTime() + 3600000).toISOString(),
+          zone,
+        ),
+      );
+    }
+  }, [scheduleAt]);
   const [done, setDone] = useState(saved?.done ?? task?.done ?? false);
   useEffect(() => {
     rememberPlanningForm(form, {

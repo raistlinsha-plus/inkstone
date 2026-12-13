@@ -136,15 +136,33 @@ export default function TaskList({
   useEffect(() => {
     if (!focusTask || busy || handledTask.current === focusTask) return;
     handledTask.current = focusTask;
-    const matches = rows.filter(({ row }) =>
-      row.document.path === focusTask.path && row.task.id === focusTask.id);
+    const matches = rows.filter(
+      ({ row }) =>
+        row.document.path === focusTask.path && row.task.id === focusTask.id,
+    );
     const origin = matches[0]?.row;
     if (matches.length !== 1 || !origin || origin.task.duplicate) {
-      setError(t("当前笔记中的任务已变动，请回到原文核对。", "The task in this note changed. Check its source."));
+      setError(
+        t(
+          "当前笔记中的任务已变动，请回到原文核对。",
+          "The task in this note changed. Check its source.",
+        ),
+      );
     } else if (detail?.form.changed) {
-      if (detail.origin.task.id !== origin.task.id || detail.origin.document.path !== origin.document.path)
-        setError(t("请先处理当前任务的未保存修改。", "Finish your open task edit first."));
+      if (
+        detail.origin.task.id !== origin.task.id ||
+        detail.origin.document.path !== origin.document.path
+      )
+        setError(
+          t(
+            "请先处理当前任务的未保存修改。",
+            "Finish your open task edit first.",
+          ),
+        );
     } else {
+      setView(
+        origin.task.done ? "done" : origin.task.slot ? "all" : "unscheduled",
+      );
       setDetail({ origin, form: {} });
     }
     onFocusHandled?.();
@@ -158,6 +176,7 @@ export default function TaskList({
     unscheduled: [CalendarDays, t("未安排时段", "Unscheduled")],
     chat: [MessageCircle, t("来自问答", "From conversations")],
   } as const;
+  const unplanned = rows.filter((r) => r.state.unscheduled).length;
   const filtered = rows
     .filter((item) => item.state[view])
     .sort((a, b) => {
@@ -434,9 +453,23 @@ export default function TaskList({
           )}
           {!sections.length && (
             <p className="task-quiet" role="status">
-              {busy
-                ? t("正在读取任务…", "Loading tasks…")
-                : t("这里还没有任务。", "No tasks in this view.")}
+              {busy ? (
+                t("正在读取任务…", "Loading tasks…")
+              ) : view === "today" && unplanned ? (
+                <>
+                  {t("今天没有安排。", "Nothing scheduled today.")}
+                  <button
+                    type="button"
+                    className="task-inline-action"
+                    onClick={() => changeView("unscheduled")}
+                  >
+                    {t("查看未安排时段的任务", "Show unscheduled tasks")} ·{" "}
+                    {unplanned}
+                  </button>
+                </>
+              ) : (
+                t("这里还没有任务。", "No tasks in this view.")
+              )}
             </p>
           )}
           {sections.map(([heading, items]) => (
@@ -475,7 +508,19 @@ export default function TaskList({
                           className="task-row-title"
                           type="button"
                           disabled={locked}
-                          onClick={() => setDetail({ origin: row, form: {} })}
+                          onClick={() => {
+                            if (detail?.form.changed) {
+                              setError(
+                                t(
+                                  "请先保存或取消当前任务的修改。",
+                                  "Save or cancel the current edit before switching.",
+                                ),
+                              );
+                              return;
+                            }
+                            setError("");
+                            setDetail({ origin: row, form: {} });
+                          }}
                         >
                           {task.title}
                           {task.duplicate && (
@@ -487,7 +532,11 @@ export default function TaskList({
                           className="task-row-source"
                           title={t("打开原文", "Open source document")}
                           onClick={() =>
-                            onOpen({ path: doc.path, line: task.line, taskId: task.id })
+                            onOpen({
+                              path: doc.path,
+                              line: task.line,
+                              taskId: task.id,
+                            })
                           }
                         >
                           {state.chat ? (

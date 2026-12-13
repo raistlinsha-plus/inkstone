@@ -31,7 +31,7 @@ import {
   type RevisionTarget,
   type StoredDraft,
 } from "./revisionDraft";
-import { checkDraftSources, EvidencePicker, type DraftSource } from "./DraftEvidence";
+import { checkDraftSources, citationIds, plainBody, EvidencePicker, type DraftSource } from "./DraftEvidence";
 import "./revision-desk.css";
 
 interface Props {
@@ -71,13 +71,13 @@ export default function RevisionDesk(props: Props) {
       setLoading(false);
     }
   }
-  async function begin(text: string, selection: number[]) {
+  async function begin(text: string, selection: number[], origin: number[]) {
     if (loadingLock.current || !stored) return;
     loadingLock.current = true;
     setLoading(true);
     setError("");
     try {
-      const draft = {...newDraft(text, props.question), evidence: selection};
+      const draft = {...newDraft(text, props.question), evidence: selection, origin};
       await checkDraftSources(props.evidence!.filter(item=>selection.includes(item.number)));
       const revision = await invoke<number>("assistant_save_revision", {target: props.target, expectedRevision: stored.revision, draft});
       setStored({revision, draft});
@@ -107,7 +107,7 @@ export default function RevisionDesk(props: Props) {
       {stored &&
         createPortal(
           props.evidence && !stored.draft ? <EvidencePicker text={props.text} sources={props.evidence}
-            saving={loading} error={error} close={()=>{if (!loadingLock.current) setStored(undefined);}} begin={(text,selection)=>void begin(text,selection)}/> :
+            saving={loading} error={error} close={()=>{if (!loadingLock.current) setStored(undefined);}} begin={(text,selection,origin)=>void begin(text,selection,origin)}/> :
           <Editor
             {...props}
             stored={stored}
@@ -206,15 +206,30 @@ function Editor({
   const stale = !!proposal && proposal.base !== d.text;
   const warning = constraintWarning(prepared, proposal?.text);
   const locked = lockedLines(d.locked);
-  const selected = (evidence ?? []).filter(item=>d.evidence?.includes(item.number));
-  const context = selected.map(({source, excerpt}, i)=>`[${i+1}] ${source.title || source.path}\n${excerpt}`).join("\n\n");
-  const passage = context ? JSON.stringify({draft: d.text, verifiedExcerpts: context}) : d.text;
+  // Older drafts did not preserve which passages the author selected.
+  // Preserve their local edits, but never present detached sources as verified.
+  const legacy = !!evidence && !d.origin?.length;
+  const grounded = !legacy && !!d.evidence?.length;
+  const selected = grounded ? (evidence ?? []).filter(item=>d.evidence?.includes(item.number)) : [];
+  const invalidRefs = (value: string) => {
+    if (!grounded) return false;
+    const ids = citationIds(value);
+    return ids.length !== selected.length || ids.some((id, i) => id !== i + 1);
+  };
+  const brokenMapping = grounded && (selected.length !== d.evidence?.length || selected.some(item=>item.flagged));
+  const context = selected.map(({number, source, excerpt}, i)=>`[${i+1}] ${source.title || source.path} · ${t("原回答","Original")} [${number}]\n${excerpt}`).join("\n\n");
+  // Only the document-local numbering is relevant to the model. The original
+  // answer numbers stay in the review panel so users can trace the source.
+  const excerpts = selected.map(({source, excerpt}, i) =>
+    `[${i + 1}] ${source.title || source.path}\n${excerpt}`
+  ).join("\n\n");
+  const passage = excerpts ? JSON.stringify({draft: d.text, verifiedExcerpts: excerpts}) : legacy ? plainBody(d.text) : d.text;
   const tooLong = Array.from(passage).length > 12000;
   const invalid =
     !d.instruction.trim() ||
     !d.text.trim() ||
     tooLong ||
-    (!!evidence && selected.length !== d.evidence?.length) ||
+    brokenMapping || invalidRefs(d.text) ||
     !provider ||
     !!warning;
   const heading = evidence ? t("基于回答起草","Draft from answer") : t("继续改这版", "Continue editing");
@@ -309,6 +324,25 @@ function Editor({
       setDiscard(true);
     }
   }
+  const [detached, detach] = useState(false);
+  async function transfer(after: Props["onSave"]) {
+    if (!evidence) return leave(after);
+    if (!grounded || detached) {
+      return leave(text => after(plainBody(text)));
+    }
+    if (exiting.current || run.current || closing) return;
+    setClosing(true);
+    try {
+      if (brokenMapping || invalidRefs(d.text)) throw Error(t("引用编号已不匹配。", "Citation numbers no longer match."));
+      await checkDraftSources(selected);
+    } catch (e) {
+      setClosing(false);
+      fail(systemMessage(String(e)) + " " + t("再次操作将只转存正文，不附引文。", "Try again to transfer plain text without citations."));
+      detach(true);
+      return;
+    }
+    await leave(text => after(text, d.evidence));
+  }
   function escape() {
     if (stopPrompt) {
       setStopPrompt(false);
@@ -350,11 +384,11 @@ function Editor({
     try {
       await flush();
       if (run.current !== requestId) return;
-      if (evidence) await checkDraftSources(selected);
+      if (grounded) await checkDraftSources(selected);
       if (run.current !== requestId) return;
       const result = await invoke<string>("assistant_revise_passage", {
         passage,
-        instruction: (evidence ? t("只改写 draft，依据 verifiedExcerpts 核实事实；未给出的事项保持未说明。","Rewrite draft only. Ground facts in verifiedExcerpts and preserve uncertainty.") + "\n" : "") + revisionInstructions(prepared),
+        instruction: (grounded ? t("只改写 draft，依据 verifiedExcerpts 核实事实。未给出的事项保持未说明。保留原有引文与事实的对应关系，使用段首的稿件编号。","Rewrite draft only. Ground facts in verifiedExcerpts and preserve uncertainty. Retain each claim’s draft citation number at the start of its excerpt.") + "\n" : "") + revisionInstructions(prepared),
         maxChars: fields.limit ? Number(fields.limit) : null,
         ...provider,
         requestId,
@@ -364,6 +398,8 @@ function Editor({
         throw Error(
           t("没有收到可核对的稿件。", "No reviewable draft was returned."),
         );
+      if (grounded) await checkDraftSources(selected);
+      if (run.current !== requestId) return;
       update({
         ...fields,
         overrides: { audience: false, limit: false },
@@ -518,6 +554,9 @@ function Editor({
             ) : (
               <>
                 <p className="revision-question">{question}</p>
+                {evidence && !grounded && <p className="revision-note">{legacy
+                  ? t("旧稿缺少段落与引文的对应记录。保留手改，改稿和转存仅使用正文。","This older draft lacks citation links. Edits are preserved. Only plain text will be revised or transferred.")
+                  : t("普通草稿，未附来源。","Plain draft without citations.")}</p>}
                 {context && <details open><summary>{t("本稿采用的原句","Source excerpts for this draft")}</summary><pre>{context}</pre></details>}
                 <pre>{text}</pre>
                 {d.versions.length > 1 && (
@@ -768,6 +807,7 @@ function Editor({
                 {!d.instruction && <div className="revision-presets" aria-label={t("将这份回答整理成", "Turn this answer into")}>
                   {[
                     [t("通知", "Notice"), t("写成可直接发送的通知，交代受众、变动和行动要求。", "Write a ready-to-send notice with the audience, changes and required actions.")],
+                    [t("邮件", "Email"), t("写成一封简洁邮件，给出主题、正文和必要的下一步，不编造称呼与署名。", "Write a concise email with a subject, body and next steps. Do not invent names or signatures.")],
                     [t("清单", "Checklist"), t("整理成按执行顺序排列的 Markdown 清单，保留原有条件、责任人和期限。", "Write a Markdown checklist in execution order, retaining conditions, owners and deadlines.")],
                     [t("简报", "Brief"), t("整理成简报，先写结论，再列关键事实和待确认事项。", "Write a brief with the conclusion first, then facts and open questions.")],
                   ].map(([label, value]) => <button key={label} type="button" disabled={busy} onClick={() => {
@@ -810,7 +850,7 @@ function Editor({
                 {provider ? (
                   <details className="revision-send">
                     <summary>
-                      {evidence ? t("发送当前稿、勾选的原句与要求","Send the draft, selected excerpts and instructions") : t(
+                      {grounded ? t("发送当前稿、勾选的原句与要求","Send the draft, selected excerpts and instructions") : t(
                         "仅发送当前稿与要求",
                         "Send draft and instructions only",
                       )}{" "}
@@ -843,6 +883,9 @@ function Editor({
             )}
           </main>
         </div>
+        {(brokenMapping || invalidRefs(proposal?.text ?? d.text)) && (
+           <p className="revision-error" role="alert">{t("引文编号与已选原句不符，请补齐缺少的编号并移除多余编号。", "Check citation numbers against the selected excerpts. Restore missing references and remove extra ones.")}</p>
+        )}
         {(error ||
           saveError ||
           (!prior && warning) ||
@@ -851,7 +894,7 @@ function Editor({
             {saveError ||
               error ||
               warning ||
-              (evidence ? t("当前稿和原句合计超过 12,000 字，请缩短稿件。", "The draft and excerpts exceed 12,000 characters. Shorten the draft to send.") : t(
+              (grounded ? t("当前稿和原句合计超过 12,000 字，请缩短稿件。", "The draft and excerpts exceed 12,000 characters. Shorten the draft to send.") : t(
                 "每次最多发送 12,000 字。请缩短原稿。",
                 "Shorten the draft to 12,000 characters to send.",
               ))}
@@ -941,7 +984,7 @@ function Editor({
               <button
                 className="primary"
                 disabled={
-                  stale || !!warning || !proposal.text.trim() || closing
+                  stale || !!warning || !proposal.text.trim() || closing || invalidRefs(proposal.text)
                 }
                 onClick={() => accept(proposal.text, proposal.request)}
               >
@@ -960,13 +1003,13 @@ function Editor({
               </button>
               <button
                 disabled={!d.text.trim() || busy || closing}
-                onClick={() => void leave(text=>d.evidence ? onSave(text,d.evidence) : onSave(text))}
+                onClick={() => void transfer(onSave)}
               >
                 <FilePlus2 size={15} />
-                {t("另存为文档", "Save as document")}
+                {detached ? t("仅另存正文","Save plain text") : t("另存为文档", "Save as document")}
               </button>
               {onInsert && <button disabled={!d.text.trim() || busy || closing}
-                onClick={()=>void leave(text=>onInsert(text,d.evidence))}>{t("写入当前文档…","Insert into current document…")}</button>}
+                onClick={()=>void transfer(onInsert)}>{detached ? t("仅写入正文…","Insert plain text…") : t("写入当前文档…","Insert into current document…")}</button>}
               {onIllustrate && <button disabled={busy || closing || !d.text.trim()}
                 onClick={() => void leave(onIllustrate)}>{t("为这稿配图…", "Illustrate draft…")}</button>}
               <span className="revision-space" />

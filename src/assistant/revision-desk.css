@@ -368,3 +368,12 @@
 .draft-evidence label span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .draft-evidence small { display: block; opacity: .75; }
 .draft-evidence footer { display: flex; gap: .5rem; justify-content: end; }
+.draft-evidence fieldset { min-width: 0; margin: 0; }
+.draft-evidence label { align-items: flex-start; padding: .6rem; border-radius: .55rem; }
+.draft-evidence label:has(input:checked) { background: var(--ui-selected); }
+.draft-evidence label input { flex: none; margin-top: .24em; }
+.draft-evidence fieldset > p { font-size: .88em; line-height: 1.6; margin: .25rem 0; }
+.draft-evidence label span { line-height: 1.65; min-width: 0; }
+.draft-evidence label small { padding: .16rem 0 .3rem; }
+.draft-evidence footer { flex-wrap: wrap; padding-top: .8rem; }
+.draft-evidence footer button:first-child { margin-inline-end: auto; }

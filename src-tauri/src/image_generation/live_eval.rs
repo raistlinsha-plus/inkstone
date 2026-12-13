@@ -38,7 +38,9 @@ fn authorized_service() -> Result<(Provider, String, reqwest::Client), String> {
 #[tokio::test]
 #[ignore = "requires an authorized image provider and a new local output directory"]
 async fn synthetic_create_and_edit() -> Result<(), String> {
-    if std::env::var("INKSTONE_LIVE_IMAGE_OPT_IN").as_deref() != Ok("create-and-edit-once") {
+    let consent = env("INKSTONE_LIVE_IMAGE_OPT_IN")?;
+    let create_only = consent == "office-create-once";
+    if consent != "create-and-edit-once" && !create_only {
         return Err("Explicit image evaluation opt-in required".into());
     }
     let output = std::path::PathBuf::from(env("INKSTONE_LIVE_IMAGE_OUTPUT")?);
@@ -72,8 +74,9 @@ async fn synthetic_create_and_edit() -> Result<(), String> {
         edit_prompt = sample["edit"].as_str().ok_or("Missing editing request")?.to_owned();
     }
     for (file, prompt) in [("create", create.as_str()), ("edit", edit_prompt.as_str())] {
-        let began = Instant::now();
         let edit = file == "edit";
+        if edit && create_only { break; }
+        let began = Instant::now();
         let input_hash = if edit {
             Some(files::hash(decode_pixels(&reference)?.0))
         } else {

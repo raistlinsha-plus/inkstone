@@ -84,3 +84,14 @@
   cursor: pointer;
 }
 .task-inline-action:hover, .task-inline-action:focus-visible { background: var(--ui-selected); }
+
+.workspace-shell .task-inline-action {
+  margin-inline-start: 9px;
+  padding: 3px 9px;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  color: var(--ui-accent);
+  font: 500 12px/1.5 var(--font-sans);
+  vertical-align: middle;
+}
+.workspace-shell .task-inline-action:is(:hover,:focus-visible) { background: var(--ui-selected); }

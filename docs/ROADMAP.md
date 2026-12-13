@@ -1,5 +1,9 @@
 # Inkstone roadmap
 
+## v2.0.0 public candidate
+
+Try the source preview beside the composer, review draft citations, check the export list and schedule tasks from the week view. The remaining checks include chat quality on new questions, image service reliability and upgrade recovery. [Results and open checks](DELIVERY-v2.0.0.en.md)
+
 ## After v1.18.1
 
 The six development milestones ship together. The next 2.0 candidate focuses on first use, scoped answers, drafts and recovery when upgrading from a public release. [Release coverage](DELIVERY-v1.18.1.en.md) · [Detailed roadmap](ROADMAP-v2.0.zh-CN.md)

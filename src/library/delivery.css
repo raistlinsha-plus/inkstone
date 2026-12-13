@@ -1,0 +1,109 @@
+.modal.library-bundle {
+  width: min(580px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+.library-bundle h2,
+.library-bundle p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.library-bundle .bundle-options {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.library-bundle .bundle-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.library-bundle .bundle-files {
+  max-height: 35vh;
+  overflow: auto;
+  min-height: 80px;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.library-bundle .bundle-files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.library-bundle .bundle-files li,
+.library-bundle .bundle-warning {
+  padding: 8px 12px;
+  line-height: 1.6;
+}
+.library-bundle .bundle-files li + li {
+  border-top: 1px solid var(--border);
+}
+.library-bundle .bundle-warning {
+  background: color-mix(in srgb, #d79c30 13%, transparent);
+}
+.library-browser .library-more {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 10px;
+  background: transparent;
+  color: var(--green);
+  font-weight: 600;
+  border-radius: 6px;
+}
+.library-browser .library-more:hover {
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+}
+.space-resume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 14px;
+  color: var(--green);
+}
+.space-resume button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.space-resume button:hover {
+  border-color: var(--green);
+}
+.space-resume span {
+  max-width: 200px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.recover-note select {
+  min-width: 0;
+  max-width: 55%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--paper);
+}
+.recover-note pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  line-height: 1.6;
+  font-size: 13px;
+}

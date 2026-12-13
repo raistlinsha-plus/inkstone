@@ -19,6 +19,7 @@ import { dismissOnOutside, focusMenuButton } from "../platform/menu";
 import { isImeEvent } from "../platform/ime";
 import "./space-navigation.css";
 import {
+  compactRail,
   rememberStartup,
   companionPinned,
   rememberCompanionPin,
@@ -78,6 +79,7 @@ export default function SpaceNavigation({
     menu = useRef<HTMLDivElement>(null);
   const menuId = useId(),
     indexId = useId();
+  const compact = compactRail();
   const available = !!onCompanion;
   useEffect(() => {
     if (!available || pinned !== null) return;
@@ -230,18 +232,20 @@ export default function SpaceNavigation({
           t("同伴", "Buddy"),
           onCompanion,
         )}
-      <button
-        type="button"
-        aria-label={msg("资料索引")}
-        aria-describedby={indexId}
-        disabled={!canIndex}
-        onClick={onIndex}
-        className="space-index-shortcut"
-      >
-        <Database size={17} />
-        <span className="rail-caption">{t("索引", "Index")}</span>
-        {indexDirty && <i className="pending-dot" aria-hidden="true" />}
-      </button>
+      {!compact && (
+        <button
+          type="button"
+          aria-label={msg("资料索引")}
+          aria-describedby={indexId}
+          disabled={!canIndex}
+          onClick={onIndex}
+          className="space-index-shortcut"
+        >
+          <Database size={17} />
+          <span className="rail-caption">{t("索引", "Index")}</span>
+          {indexDirty && <i className="pending-dot" aria-hidden="true" />}
+        </button>
+      )}
       <span id={indexId} hidden>
         {indexDirty
           ? t(
@@ -300,6 +304,22 @@ export default function SpaceNavigation({
                   }
                 }}
               >
+                {compact && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-describedby={indexId}
+                    disabled={!canIndex}
+                    onClick={() => {
+                      close();
+                      onIndex();
+                    }}
+                  >
+                    <Database size={16} />
+                    {msg("资料索引")}
+                    {indexDirty ? " ·" : ""}
+                  </button>
+                )}
                 {onCompanion && !pinned && (
                   <button
                     type="button"

@@ -503,8 +503,41 @@ pub(crate) fn plain(
     let free_parent =
         branch.map_or_else(|| previous.is_some_and(generic), |s| s.previous_answer.is_some());
     policy == ReadingMode::General
-        || (policy == ReadingMode::Auto
-            && (generic(question) || earlier_turn(question) || free_parent && plain_followup(question)))
+        || (policy == ReadingMode::Auto && free_question(question, free_parent))
+}
+
+fn free_question(question: &str, free_parent: bool) -> bool {
+    generic(question) || earlier_turn(question) || free_parent && plain_followup(question)
+}
+
+/// Preview is advisory only. The request path independently applies the same
+/// decision to the accepted branch. No provider, index or draft is touched.
+#[tauri::command]
+pub async fn preview_question_scope(
+    state: tauri::State<'_, AppState>,
+    question: String,
+    scope: String,
+    conversation_id: Option<String>,
+    parent_turn_id: Option<String>,
+) -> Result<&'static str, String> {
+    preview(&state, question.trim(), &scope, conversation_id.as_deref(), parent_turn_id.as_deref())
+}
+
+fn preview(
+    state: &AppState, question: &str, scope: &str,
+    conversation: Option<&str>, parent: Option<&str>,
+) -> Result<&'static str, String> {
+    if question.is_empty() || question.chars().count() > 16000 {
+        return Err("请先输入不超过 16000 字的问题。".into());
+    }
+    let (previous, free, grounded) = if let (Some(id), Some(parent)) = (conversation, parent) {
+        let owner = assistant::workspace_id(&state.data_dir, &crate::workspace(state)?);
+        assistant::sidebar_parent(&state.data_dir, &owner, scope, id, parent, question)?
+    } else { (None, false, false) };
+    let chat = crate::app_facts::local_version_question(question)
+        || free_question(question, free)
+        || ambient_topic(state, scope, question, previous.as_deref(), free, grounded)?;
+    Ok(if chat { "chat" } else { "document" })
 }
 
 /// The editor supplies a possible source, not a standing instruction to use
@@ -521,21 +554,41 @@ pub(crate) fn ambient_conversation(
     if policy != ReadingMode::Auto || options.history.is_some() || options.selection.is_some() {
         return Ok(false);
     }
-    let (request, _) = super::request_text(question);
     let chat_parent = options.branch.as_ref().is_some_and(|b| b.previous_answer.is_some());
+    let grounded = options.branch.as_ref().is_some_and(|b|
+        b.followup_sources.as_ref().is_some_and(|sources| !sources.is_empty()));
+    ambient_topic(state, path, question, previous, chat_parent, grounded)
+}
+
+fn ambient_topic(
+    state: &AppState, path: &str, question: &str, previous: Option<&str>,
+    chat_parent: bool, grounded: bool,
+) -> Result<bool, String> {
+    let (request, _) = super::request_text(question);
     if facts::refers_to_document(&request) || range_request(question)
         || has(&request, &["按文档", "从文档", "查文档", "根据附件", "从附件", "查资料",
             "笔记里", "笔记中", "文档里", "文档中", "报告里", "according to the file",
             "in the file", "in the note", "from the note", "in the document"])
-        || (!chat_parent && classify(question, previous).is_some())
+        || question_needs_document(question, chat_parent)
     {
         return Ok(false);
     }
-    if options.branch.as_ref().is_some_and(|b|
-        b.followup_sources.as_ref().is_some_and(|sources| !sources.is_empty()))
-    {
-        return Ok(false);
+    match classify(question, previous) {
+        // The operation ("summarize", "say in one sentence") alone is NOT
+        // a source reference. A self-contained topic stays in ordinary chat
+        // even if some words happen to occur in the open document.
+        Some(Task::Summary) => {
+            return Ok(!grounded && !has(&request, &[
+                "本文", "全文", "原文", "这份", "这段", "这封", "这里", "此文",
+                "文档", "本次", "该文", "当前笔记", "资料里", "资料中", "这则",
+                "这页", "所选", "本章", "本节", "this note", "the document",
+                "the file", "this article", "this report", "the selected",
+            ]));
+        }
+        Some(_) if !chat_parent => return Ok(false),
+        _ => {}
     }
+    if grounded { return Ok(false); }
     let doc = Snapshot::load(state, Target::Sidebar(path))?;
     let question = question.to_lowercase();
     // A short name can be split into one-character tokens by the segmenter.
@@ -646,12 +699,15 @@ pub fn question_needs_document(question: &str, has_history: bool) -> bool {
         return false;
     }
     let q = request.trim_end_matches(['。', '？', '！', '.', '?', '!']).trim();
-    let refers_to_file = has(q, &["这篇", "本篇", "文中", "所选文档", "这篇文档", "这份文档", "当前文档", "打开的文档", "该文档", "这篇文章",
-        "这份材料", "这份资料", "本文", "全文", "this document", "the open document", "the current document"]);
-    let wants_reading = classify(q, None).is_some() || has(q, &["文中", "原文", "写了什么", "列出", "extract", "outline"]);
-    refers_to_file && wants_reading || !quoted && !has_history && matches!(
+    // A pointer to a missing document matters for *any* operation, including
+    // authorship, proofreading and translation. Quoted/pasted inputs above
+    // already supply the object, and a receipt acknowledgement needs no file.
+    if acknowledgement(q) { return false; }
+    let refers_to_file = has(q, &["这篇", "本篇", "文中", "所选文档", "这份文档", "当前文档", "打开的文档", "该文档", "这份文件", "这份笔记", "当前笔记",
+        "这份材料", "这份资料", "本文", "全文", "this document", "the open document", "the current document", "this file", "this note", "the selected document"]);
+    refers_to_file || !quoted && !has_history && matches!(
         q.trim_start_matches("请").trim(),
-        "总结" | "总结下" | "总结一下" | "帮我总结一下" | "概括一下" | "概括" | "summarize" | "summarise"
+        "总结" | "总结下" | "总结一下" | "帮我总结一下" | "概括一下" | "概括" | "概括下" | "摘要" | "summarize" | "summarise" | "summary"
     )
 }
 
@@ -1704,6 +1760,7 @@ pub(crate) async fn answer(
     let q = req.question.to_lowercase();
     let transform = super::transforms_text(&q) || has(&q, &[
         "改成", "写成", "写一", "写两", "写三", "拟一份", "整理成", "分成", "列成", "分点", "分条列", "用两条列", "变成", "转成", "改为", "做成",
+        "步骤说明", "分步骤", "按步骤", "按顺序列", "步骤列出", "step by step", "ordered steps",
         "turn into", "turn this into", "adapt", "draft a", "write a", "as bullet points",
     ]);
     // Only bind an implicit writing brief if its subject occurs in this exact
@@ -2054,6 +2111,7 @@ fn range_request(q: &str) -> bool {
             q,
             &[
                 "这一节",
+                "这一小节",
                 "该章节",
                 "只读",
                 "仅阅读",

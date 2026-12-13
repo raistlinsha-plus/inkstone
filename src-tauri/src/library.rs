@@ -10,6 +10,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+pub mod bundle;
 pub mod lifecycle;
 mod links;
 mod media_assets;
@@ -481,10 +482,12 @@ pub(crate) enum RememberedNote<'a> {
     OfflineExample,
     TaskList,
     OfficeAnswer(&'a str),
+    Recovered(&'a str),
 }
 impl RememberedNote<'_> {
     fn key(self, project: &str) -> String {
         match self {
+            Self::Recovered(operation) => format!("backup.recovered-note.v1:{project}:{operation}"),
             Self::OfficeAnswer(candidate) => format!("office.answer-note.v1:{project}:{candidate}"),
             Self::OfflineExample => format!("library.local-example.v1:{project}"),
             Self::TaskList => format!("tasks.default-note.v1:{project}"),
@@ -569,6 +572,11 @@ pub(crate) fn create_with_assets(
         .map_err(err)
         .and_then(|_| {
             if let Some((dir, _, _)) = assets {
+                if matches!(remembered, Some(RememberedNote::Recovered(_))) {
+                    if let Some(relative) = office::saved_original(dir.parent().ok_or("原件目录无效")?)? {
+                        office::remember(dest.parent().unwrap(), &relative)?;
+                    }
+                }
                 fs::rename(dir, dest.parent().unwrap().join("assets")).map_err(err)?;
             }
             files::write_atomic(&dest, content.as_bytes())
@@ -1795,190 +1803,13 @@ pub fn export_file(data: &Path, id: &str, target: &Path) -> Result<(), String> {
     }
     files::write_atomic(target, content.as_bytes())
 }
-pub fn export_bundle(
-    data: &Path,
-    project: &str,
-    document: Option<&str>,
-    target: &Path,
-) -> Result<(), String> {
-    if target.extension().is_none_or(|x| x != "zip") {
-        return Err("请保存为 ZIP 包".into());
-    }
-    let root = project_root(data, project)?;
-    let all = list(data)?
-        .documents
-        .into_iter()
-        .filter(|d| d.project_id == project && d.status == "ready")
-        .collect::<Vec<_>>();
-    let mut included = all
-        .iter()
-        .filter(|d| document.is_none_or(|id| d.id == id))
-        .map(|d| d.id.clone())
-        .collect::<HashSet<_>>();
-    if document.is_some() {
-        let mut scanned = HashSet::new();
-        loop {
-            let mut expanded = false;
-            for d in &all {
-                if !included.contains(&d.id) || !scanned.insert(d.id.clone()) {
-                    continue;
-                }
-                let path = files::resolve(&root, &d.path, false)?;
-                if let Ok(content) = files::read_text(&path) {
-                    for event in Parser::new(&content) {
-                        if let Event::Start(Tag::Link { dest_url, .. }) = event {
-                            if let Some((url, _)) = local_url(&dest_url) {
-                                if let Ok(decoded) = decoded(url) {
-                                    if let Ok(target) =
-                                        path.parent().unwrap().join(decoded).canonicalize()
-                                    {
-                                        if let Some(other) =
-                                            all.iter().find(|o| root.join(&o.path) == target)
-                                        {
-                                            expanded |= included.insert(other.id.clone());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if !expanded {
-                break;
-            }
-        }
-    }
-    let docs = all
-        .iter()
-        .filter(|d| included.contains(&d.id))
-        .collect::<Vec<_>>();
-    if docs.is_empty() {
-        return Err("没有可导出的文档".into());
-    }
-    let temp = base(data).join(format!(".export-{}", uuid::Uuid::new_v4()));
-    let folder = temp.join("Inkstone文档");
-    fs::create_dir_all(&folder).map_err(err)?;
-    let result = (|| {
-        let mut mapped = HashMap::new();
-        let mut names = HashSet::new();
-        for d in &docs {
-            let mut name = d.title.clone();
-            let mut n = 2;
-            while !names.insert(name.to_lowercase()) {
-                name = format!(
-                    "{}-{n}.{}",
-                    Path::new(&d.title)
-                        .file_stem()
-                        .unwrap_or_default()
-                        .to_string_lossy(),
-                    Path::new(&d.path)
-                        .extension()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                );
-                n += 1;
-            }
-            mapped.insert(root.join(&d.path).canonicalize().map_err(err)?, name);
-        }
-        for d in &docs {
-            let path = files::resolve(&root, &d.path, false)?;
-            let mut content = files::read_text(&path)?;
-            let media_assets =
-                media_assets::read(&path, path.parent().ok_or("图片目录不可用")?, &content)?;
-            let mut photo_files = HashMap::new();
-            if updates::markdown(&d.path) {
-                let input = Input {path:path.clone(), allowed:path.parent().ok_or("原件目录不可用")?.to_owned()};
-                let mut originals = office::portable_originals(&input, &content)?;
-                if originals.is_empty() {
-                    if let Some(relative) = office::saved_original(&input.allowed)? {
-                        let path = files::resolve(&input.allowed, &relative, false)?;
-                        originals.push(office::Original {relative, bytes:office::checked_original(&path)?});
-                    }
-                }
-                for original in originals {
-                    let name=Path::new(&original.relative).file_name().ok_or("原件文件名无效")?.to_string_lossy();
-                    let dest=format!("assets/{name}");
-                    let out=folder.join(&dest);
-                    fs::create_dir_all(out.parent().unwrap()).map_err(err)?;
-                    files::write_atomic(&out,&original.bytes)?;
-                    photo_files.insert(input.allowed.join(original.relative).canonicalize().map_err(err)?, dest);
-                }
-            }
-            for asset in media_assets {
-                let dest = format!("assets/{}/{}", d.id, asset.name);
-                let target = folder.join(&dest);
-                fs::create_dir_all(target.parent().unwrap()).map_err(err)?;
-                fs::copy(&asset.path, target).map_err(err)?;
-                photo_files.insert(asset.path, dest);
-            }
-            if updates::markdown(&d.path) {
-                content = rewrite_links(
-                    content,
-                    |url, _| {
-                        let (url, suffix) = local_url(url)?;
-                        let source = path
-                            .parent()?
-                            .join(decoded(url).ok()?)
-                            .canonicalize()
-                            .ok()?;
-                        if let Some(name) = photo_files.get(&source).or_else(|| mapped.get(&source))
-                        {
-                            return Some(format!("{}{}", encoded(name), suffix));
-                        }
-                        if !source.starts_with(&root) {
-                            return None;
-                        }
-                        let ext = source.extension()?.to_str()?.to_lowercase();
-                        if !matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif") {
-                            return None;
-                        }
-                        let name = format!(
-                            "assets/{}-{}",
-                            &files::hash(source.to_string_lossy().as_bytes())[..12],
-                            source.file_name()?.to_string_lossy()
-                        );
-                        let dest = folder.join(&name);
-                        fs::create_dir_all(dest.parent()?).ok()?;
-                        fs::copy(source, dest).ok()?;
-                        Some(format!("{}{}", encoded(&name), suffix))
-                    },
-                    &mut vec![],
-                );
-            }
-            files::write_atomic(
-                &folder.join(mapped.get(&path).ok_or("导出映射丢失")?),
-                content.as_bytes(),
-            )?;
-        }
-        // The ZIP writer explicitly marks non-ASCII names as UTF-8 and omits macOS metadata.
-        let archive = temp.join("export.zip");
-        let mut zip = zip::ZipWriter::new(fs::File::create(&archive).map_err(err)?);
-        let options = zip::write::SimpleFileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored)
-            .unix_permissions(0o644);
-        for entry in walkdir::WalkDir::new(&folder).follow_links(false) {
-            let entry = entry.map_err(err)?;
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let name = format!(
-                "Inkstone文档/{}",
-                entry
-                    .path()
-                    .strip_prefix(&folder)
-                    .map_err(err)?
-                    .to_string_lossy()
-            );
-            zip.start_file(name, options).map_err(err)?;
-            std::io::copy(&mut fs::File::open(entry.path()).map_err(err)?, &mut zip)
-                .map_err(err)?;
-        }
-        zip.finish().map_err(err)?;
-        files::write_atomic_from(target, fs::File::open(archive).map_err(err)?)
-    })();
-    let _ = fs::remove_dir_all(temp);
-    result
+#[cfg(test)]
+pub fn export_bundle(data: &Path, project: &str, document: Option<&str>, target: &Path) -> Result<(), String> {
+    // The historical portability tests request a complete archive explicitly.
+    let options = bundle::Options { linked:true, originals:true };
+    let preview = bundle::plan(data,project,document,options,None)?;
+    bundle::plan(data,project,document,options,Some((target,&preview.digest)))?;
+    Ok(())
 }
 #[cfg(test)]
 mod tests {

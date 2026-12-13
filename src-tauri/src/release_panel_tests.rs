@@ -97,6 +97,7 @@ async fn qa1113_release_panel() {
     let corpus = match std::env::var("INKSTONE_QA_SET").unwrap().as_str() {
         "v114-confirmation" => include_str!("../../evals/v1.11.4/confirmation.json"),
         "v122-confirmation" => include_str!("../../evals/v1.12.2/confirmation.json"),
+        "v200" => include_str!("../../evals/v2.0.0/questions.json"),
         "v161-confirm" => include_str!("../../evals/v1.16.1/confirmation.json"),
         "v161-holdout" => include_str!("../../evals/v1.16.1/holdout.json"),
         "v161" => include_str!("../../evals/v1.16.1/questions.json"),

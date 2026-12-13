@@ -52,6 +52,7 @@ mod media;
 mod image_generation;
 mod organization;
 mod library_commands;
+mod index_batch;
 #[cfg(all(test, feature = "desktop-e2e"))]
 mod local_acceptance;
 mod local_credentials;
@@ -250,6 +251,7 @@ fn sources_current(state: &AppState, ws: &Workspace, sources: &[SearchResult]) -
     };
     authorized && retrieval::source_versions_current(ws, sources)
         && candidate_reading::named_sources::still_indexed(ws, sources)
+        && candidate_reading::subject::still_indexed(ws, sources)
 }
 #[cfg(test)]
 mod config_credential_tests {
@@ -1344,70 +1346,29 @@ async fn begin_index(
 ) -> Result<IndexPlan, String> {
     check_idle(&state)?;
     let ws = workspace(&state)?;
-    let managed = managed_sources(&state.data_dir, &ws)?.is_some();
+    let sources = managed_sources(&state.data_dir, &ws)?;
     chunk_manager::writable(&state.data_dir, &ws)?;
-    let _permit = maintenance::mutation_scope(&state.data_dir, managed)?;
+    let _permit = maintenance::mutation_scope(&state.data_dir, sources.is_some())?;
     let config = settings(&state)?.embedding;
     providers::validate(&config)?;
-    let profile = providers::fingerprint(&config);
-    let (mut documents, warnings) = if managed {
-        let id = ws
-            .root
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or("空间身份无效")?;
-        library::scan_documents(&state.data_dir, id, scope.as_deref())?
-    } else {
-        files::scan(&ws, scope.as_deref())?
-    };
-    if managed {
-        documents.retain(|d| library::title_for(&state.data_dir, &ws.root, &d.path).is_some());
-    }
     let conn = db::open(&ws.db)?;
     for path in db::paths(&conn)? {
-        if files::resolve(&ws.root, &path, false).is_err()
-            || (managed && library::title_for(&state.data_dir, &ws.root, &path).is_none())
-        {
+        if sources.as_ref().map_or_else(|| files::resolve(&ws.root, &path, false).is_err(), |map| !map.contains_key(&path)) {
             db::delete_document(&conn, &path)?;
         }
     }
-    let count = documents.len();
-    let documents = documents
-        .into_iter()
-        .filter(|d| {
-            !db::keyword_complete(&conn, &d.path, &d.hash)
-                || !(if config.enabled {
-                    db::vectors_complete(&conn, &d.path, &d.hash, &profile)
-                } else {
-                    db::indexed(&conn, &d.path, &d.hash, &profile)
-                })
-                || !db::chunk_manifest(&conn, &d.path)
-                    .ok()
-                    .flatten()
-                    .is_some_and(|m| {
-                        (m.strategy == "structured" || chunk_manager::is_configured(&conn, &d.path))
-                            && m.version == 1 && m.source_hash == d.hash
-                    })
-        })
-        .collect::<Vec<_>>();
-    let skipped = count - documents.len();
-    let id = uuid::Uuid::new_v4().to_string();
+    let mut job = Job {
+        id: uuid::Uuid::new_v4().to_string(),
+        root: ws.root.clone(),
+        profile: providers::fingerprint(&config),
+        pending: sources.as_ref().map(|map| index_batch::pending(map, scope.as_deref())).unwrap_or_default(),
+    };
+    let plan = index_batch::build(&ws,&config,&mut job,sources.as_ref(),scope.as_deref())?;
+    let mut guard = state.job.lock().map_err(|_| "内部状态不可用")?;
+    if guard.is_some() { return Err("已有索引更新在运行".into()); }
     state.cancel_index.store(false, Ordering::SeqCst);
-    *state.job.lock().map_err(|_| "内部状态不可用")? = Some(Job {
-        id: id.clone(),
-        root: ws.root,
-        profile,
-    });
-    Ok(IndexPlan {
-        job_id: id,
-        documents,
-        skipped,
-        warnings,
-        max_chunk_chars: config.max_input_chars,
-        remote: config.enabled
-            && !config.base_url.contains("localhost")
-            && !config.base_url.contains("127.0.0.1"),
-    })
+    *guard = Some(job);
+    Ok(plan)
 }
 #[tauri::command]
 async fn index_document(
@@ -2123,8 +2084,12 @@ async fn ask_pipeline(
     let followup_gate = followup_gate.or_else(|| prepared.as_ref().and_then(|p| p.gate.as_ref()));
     let weekday_continuation = followup_gate.is_some_and(|gate| gate.recheck_weekday)
         || web_question.is_some_and(|q| assistant::grounding::day_pointer(q).is_some());
+    // Only an actual follow-up can authorize bringing earlier questions
+    // into a grounded request. Never replay unrelated earlier chat as data.
     let prompt_question = if weekday_continuation {
         retrieval_question
+    } else if followup_gate.is_none() && options.branch.is_some() {
+        original
     } else {
         prompt_question
     };
@@ -2165,7 +2130,7 @@ async fn ask_pipeline(
             app.map(|app| (app, request_id))
         ),
         async {
-            match web_question.filter(|_| !weekday_continuation) {
+            match web_question.filter(|q| !weekday_continuation && assistant_runtime::scoped_web_requested(q)) {
                 Some(question) => {
                     assistant_runtime::web(app, state, &config, question, request_id, web_access)
                         .await
@@ -2266,31 +2231,21 @@ async fn ask_pipeline(
                     .into(),
             );
         }
-        let index = db::open(&context_workspace.db)?;
-        let pending = if let Some(path) = scope.as_deref() {
-            let body = files::read_text(&files::resolve(&context_workspace.root, path, false)?)?;
-            !db::keyword_complete(&index, path, &files::hash(body))
-        } else {
-            let indexed = db::paths(&index)?
-                .into_iter()
-                .collect::<std::collections::HashSet<_>>();
-            indexed.is_empty()
-                || managed_sources(&state.data_dir, &context_workspace)?.is_some_and(|docs| {
-                    docs.keys().any(|path| {
-                        !path.to_lowercase().ends_with(".json") && !indexed.contains(path)
-                    })
-                })
-        };
         let text = if reviewed.warning.is_some() {
-            "候选选句服务未能完成核对，本机也未取得可回答的原句。请检查问答服务后重试。"
+            "候选选句服务未能完成核对，本机也未取得可回答的原句。请检查问答服务后重试。".to_owned()
         } else if rerank_status == "strict-unavailable" {
-            "严格重排服务未能完成筛选，请检查重排服务后重试。"
-        } else if pending {
-            "当前范围的关键词索引尚未全部就绪，已读取的原文也不足以核实。请更新索引后重试。"
+            "严格重排服务未能完成筛选，请检查重排服务后重试。".to_owned()
+        } else if let Some(path) = scope.as_deref() {
+            let index = db::inspect(&context_workspace.db)?;
+            let body = files::read_text(&files::resolve(&context_workspace.root, path, false)?)?;
+            if !db::keyword_complete(&index, path, &files::hash(body)) {
+                "当前文档的关键词索引尚未全部就绪，已读取的原文也不足以核实。请更新索引后重试。".to_owned()
+            } else {
+                "在当前文档的可检索片段中未找到足以核实所问信息的原句。".to_owned()
+            }
         } else {
-            "本轮指定的本地片段不足以核实这个问题。可以补充相关资料或指定文档重新提问。"
+            candidate_reading::subject::space_gap(state, &context_workspace, found.candidate_count, original)?
         };
-        let text = text.to_owned();
         return Ok(ChatResponse {
             external_sources: vec![],
             trace: Some(trace),
@@ -2683,6 +2638,54 @@ mod v05_io_tests {
             .iter()
             .all(|hit| hit.document_id.as_deref() == Some(out_of_scope.id.as_str())));
         assert_eq!(workspace(&state).unwrap().root, active.root);
+    }
+    #[tokio::test]
+    #[ignore = "large managed-space acceptance, uses a disposable catalogue and physical files"]
+    async fn two_thousand_one_managed_notes_are_searchable_after_paged_index() {
+        let data = tempfile::tempdir().unwrap();
+        let ws = documents::library_workspace(data.path(), "inbox").unwrap();
+        let mut catalogue = library::conn(data.path()).unwrap();
+        let tx = catalogue.transaction().unwrap();
+        for i in 1..=2001 {
+            let id = uuid::Uuid::from_u128(i).to_string();
+            let path = format!("documents/{id}/sample-{i}.md");
+            let content = if i == 2001 { "小榄溪航站门牌第九号" } else { "一般事项" };
+            let physical = ws.root.join(&path);
+            fs::create_dir_all(physical.parent().unwrap()).unwrap();
+            fs::write(&physical, content).unwrap();
+            tx.execute(
+                "INSERT INTO documents(id,project,path,title,original_hash,source,updated,opened,status)
+                 VALUES(?,'inbox',?,?,?,'',0,0,'ready')",
+                rusqlite::params![id,path,format!("sample-{i}.md"),files::hash(content)]
+            ).unwrap();
+        }
+        tx.commit().unwrap();
+        let app = index_test_app(data.path().to_path_buf(), ws.clone(), Settings::default());
+        let state = app.state::<AppState>();
+        for round in 1..=2 {
+            let mut plan = begin_index(state.clone(), None).await.unwrap();
+            let id = plan.job_id.clone();
+            let (mut indexed, mut skipped, mut batches) = (0, 0, 0);
+            loop {
+                assert!(plan.warnings.is_empty());
+                skipped += plan.skipped;
+                batches += 1;
+                for d in plan.documents {
+                    let chunks = db::local_chunks(&d.content, &d.path, plan.max_chunk_chars);
+                    index_document(state.clone(), id.clone(), d.path, d.hash, chunks, None).await.unwrap();
+                    indexed += 1;
+                }
+                if plan.remaining == 0 { break; }
+                plan = index_batch::next_index_batch(state.clone(), id.clone()).await.unwrap();
+            }
+            end_index(state.clone(), id).await.unwrap();
+            eprintln!("round {round}: {batches} batches, {indexed} indexed, {skipped} skipped");
+            assert_eq!((indexed,skipped,batches),if round==1 {(2001,0,8)} else {(0,2001,8)});
+        }
+        let result = search_workspace(
+            &state, "小榄溪航站", None, false, Some("keyword"), &AtomicBool::new(false), None, None
+        ).await.unwrap();
+        assert!(result.results.iter().any(|hit|hit.path.ends_with("/sample-2001.md") && hit.text.contains("门牌第九号")));
     }
     #[tokio::test]
     async fn index_plan_fails_closed_on_catalogue_errors_and_global_recovery_block() {
@@ -3190,6 +3193,7 @@ pub fn run() {
             library_commands::library_import,
             library::library_preview_import,
             library_commands::cancel_import,
+            library_commands::library_bundle_preview,
             library_commands::library_export,
             library_commands::library_reveal,
             library_commands::library_check_source_update,
@@ -3230,8 +3234,11 @@ pub fn run() {
             workspace_set_pin,
             library_create_backup,
             library_validate_backup,
+            maintenance::note::library_backup_note,
             library_restore_backup,
             begin_index,
+            index_batch::next_index_batch,
+            index_batch::clear_space_vectors,
             index_document,
             end_index,
             cancel_index,
@@ -3249,6 +3256,7 @@ pub fn run() {
             assistant_commands::assistant_select_candidate,
             app_facts::local_version_question,
             assistant_runtime::reading::question_needs_document,
+            assistant_runtime::reading::preview_question_scope,
             assistant_commands::assistant_ask,
             workspace_search::quick_search_passages,
             workspace_search::quick_search_history,

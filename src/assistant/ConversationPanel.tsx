@@ -1,3 +1,4 @@
+import { writingActions } from "./WritingStart";
 import { draftSources } from "./DraftEvidence";
 import RevisionDesk from "./RevisionDesk";
 import { revisionTarget } from "./revisionDraft";
@@ -252,7 +253,8 @@ export function ConversationTimeline({
     const choices = citations.filter((source): source is SearchResult =>
       Boolean(source),
     );
-    const draftEvidence = draftSources(citations);
+    const steps = writingActions(turn?.question ?? "");
+    const draftEvidence = draftSources(citations, record.citationChecks);
     const transferGroundedDraft = (kind: "save" | "insert", text: string, selected?: number[]) => {
       const sources = draftEvidence.filter(item => selected?.includes(item.number)).map(item => ({...item.source, text: item.excerpt}));
       onTransfer(kind, {...record, text, sources, externalSources: [], citationChecks: [], rejectedCharts: []});
@@ -541,6 +543,13 @@ export function ConversationTimeline({
             reuse={reuse}
           />
         )}
+        {!active && turn && candidate?.status==="complete" && record.complete && record.snapshot?.finishReason==="stop" && !conversation?.archived &&
+          ((steps.image && onIllustrate)||(steps.task && onCreateTasks)) && <div className="writing-actions">
+          {steps.image && onIllustrate && <button type="button" disabled={busy||switching} onClick={()=>onIllustrate(record.text)}>
+            {translate("根据此稿配图","Illustrate this draft")}</button>}
+          {steps.task && onCreateTasks && <button type="button" disabled={busy||switching} onClick={()=>onCreateTasks(turn,candidate,"")}>
+            {translate("核对并创建待办","Review tasks")}</button>}
+        </div>}
         {!active && (
           <ReplyActions
             key={key}
