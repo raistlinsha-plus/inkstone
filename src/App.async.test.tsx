@@ -223,6 +223,7 @@ vi.mock("./LibraryBrowser", async () => {
 });
 vi.mock("./calendar/ProjectCalendar", () => ({
   default: ({
+    spacePicker,
     documents,
     onPatch,
     onOpen,
@@ -230,6 +231,7 @@ vi.mock("./calendar/ProjectCalendar", () => ({
     canUndo,
     onNewDocument,
   }: {
+    spacePicker?: React.ReactNode;
     documents: CalendarDocument[];
     onPatch: (p: {
       documentId: string;
@@ -242,6 +244,7 @@ vi.mock("./calendar/ProjectCalendar", () => ({
     onNewDocument: () => void;
   }) => (
     <div aria-label="测试项目日历">
+      {spacePicker}
       <output data-testid="calendar-documents">
         {documents.map((d) => d.path).join(",")}
       </output>
@@ -906,7 +909,9 @@ beforeEach(() => {
               mockConversation = {
                 ...c,
                 title: args.question,
-                draft: "",
+                draft: args.regenerateTurnId ? c.draft : "",
+                draftContext: args.regenerateTurnId ? c.draftContext : args.sources?.topic
+                  ? { sources: args.sources, webAccess: "local-only" } : {},
                 revision: c.revision + 2,
                 activeLeafId: turn.id,
                 turns: [...c.turns, turn],
@@ -1603,6 +1608,113 @@ function enableTestChat(baseUrl = settings.chat.baseUrl) {
     lastWorkspace: null,
   }));
 }
+
+const readingVersion = { document: libraryDoc("c.md", "p2"), hash: "read-v1", archived: false, lines: 20 };
+
+async function requestReadingContinuation(version: () => unknown) {
+  enableTestChat();
+  overrides.set("library_answer_source", version);
+  overrides.set("ask_question", () => ({
+    ...syntheticAnswer, scope: null, retrievalMode: "selected",
+    externalSources: [{
+      id: "one", kind: "document", projectId: "p2", documentId: "c.md",
+      label: "c.md", contentHash: readingVersion.hash, citation: 1,
+    }],
+    trace: {
+      route: "direct-document", steps: [], unread: [],
+      reading: { hash: readingVersion.hash, sentChars: 25, totalChars: 70, start: 0, next: 25, full: false },
+    },
+  }));
+  await boot();
+  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  const composer = await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p2" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "c.md" }));
+  fireEvent.click(screen.getByRole("button", { name: "完成选择" }));
+  fireEvent.change(composer, { target: { value: "读完这份长文" } });
+  fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+  const button = await screen.findByRole("button", { name: "继续阅读" });
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+  expect(composer.value).toBe("");
+  expect(screen.queryByRole("button", { name: "p2 · 1 篇" })).toBeNull();
+  expect(calls("library_answer_source")).toHaveLength(0);
+  fireEvent.click(button);
+  expect(calls("library_answer_source")[0][1]).toEqual({ documentId: "c.md" });
+  return composer;
+}
+
+test("continue reading restores a verified local source only on click, then waits for explicit send", async () => {
+  const composer = await requestReadingContinuation(() => readingVersion);
+  await screen.findByRole("button", { name: "p2 · 1 篇" });
+  expect(composer.value).toEqual("继续阅读");
+  expect(document.activeElement).toBe(composer);
+  const parentTurnId = mockConversation.activeLeafId;
+  expect(calls("assistant_ask")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+  await waitFor(() => expect(calls("assistant_ask")).toHaveLength(2));
+  expect(calls("assistant_ask")[1][1]).toMatchObject({
+    question: "继续阅读", webAccess: "local-only", parentTurnId,
+    sources: { projectId: "p2", documentIds: ["c.md"] },
+  });
+});
+
+test.each([{ hash: "read-v2" }, { archived: true }, { document: libraryDoc("c.md", "p1") }])(
+  "continue reading leaves the draft empty if the saved version is no longer available (%j)", async changed => {
+    const composer = await requestReadingContinuation(() => ({ ...readingVersion, ...changed }));
+    await screen.findByText("原文已变化或暂时无法核对，请重新选择文档。");
+    expect(composer.value).toBe("");
+    expect(screen.queryByRole("button", { name: "p2 · 1 篇" })).toBeNull();
+    expect(calls("assistant_ask")).toHaveLength(1);
+  }
+);
+
+test("continue reading stops as soon as a different leaf is requested, before the branch write finishes", async () => {
+  const version = deferred<typeof readingVersion>();
+  const branch = deferred<void>();
+  overrides.set("assistant_create", () => {
+    mockConversation = {
+      id: "chat", title: "会话", scope: null, scopeLabel: "通用问答", archived: false,
+      draft: "", revision: 1, createdAt: "", updatedAt: "", activeLeafId: null,
+      turns: [{ id: "other", parentTurnId: null, question: "另一条分支", createdAt: "", candidates: [], selectedCandidateId: null }],
+    };
+    return mockConversation;
+  });
+  const composer = await requestReadingContinuation(() => version.promise);
+  overrides.set("assistant_update", async args => {
+    await branch.promise;
+    return { ...mockConversation, ...args, revision: mockConversation.revision + 1 };
+  });
+  fireEvent.click(screen.getByText("其他问题分支"));
+  fireEvent.click(screen.getByRole("button", { name: "另一条分支" }));
+  await act(async () => { version.resolve(readingVersion); });
+  expect(composer.value).toBe("");
+  expect(screen.queryByRole("button", { name: "继续阅读" })).toBeNull();
+  await act(async () => { branch.resolve(); });
+  expect(composer.value).toBe("");
+  expect(screen.queryByRole("button", { name: "p2 · 1 篇" })).toBeNull();
+  expect(calls("assistant_ask")).toHaveLength(1);
+});
+
+test.each(["draft", "scope", "conversation"])("continue reading discards a late verification after a change of %s", async change => {
+  const version = deferred<typeof readingVersion>();
+  const composer = await requestReadingContinuation(() => version.promise);
+  if (change === "draft") {
+    fireEvent.change(composer, { target: { value: "新的草稿" } });
+  } else if (change === "scope") {
+    fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p1" } });
+    fireEvent.click(screen.getByRole("button", { name: "使用整个空间" }));
+  } else {
+    fireEvent.click(screen.getByTitle("新建会话"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "继续阅读" })).toBeNull());
+  }
+  await act(async () => { version.resolve(readingVersion); });
+  expect((await readyComposer("向 AI 提问")).value).toBe(change === "draft" ? "新的草稿" : "");
+  if (change === "scope") expect(screen.getByRole("button", { name: "p1 · 整个空间" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "p2 · 1 篇" })).toBeNull();
+  expect(calls("assistant_ask")).toHaveLength(1);
+});
 
 test("browsing a space does not attach it to an independent question", async () => {
   enableTestChat();

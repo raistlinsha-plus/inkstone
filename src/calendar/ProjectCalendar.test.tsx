@@ -1,23 +1,27 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react";
+import CalendarBoard from "./CalendarBoard";
 import ProjectCalendar from "./ProjectCalendar";
 import { imeBoundary } from "../platform/ime";
 import { scanTrackedTasks, taskLine } from "../content/tasks";
 import {
   calendarTemplate,
   calendarBlocks,
+  currentTimeZone,
+  zonedInput,
   type CalendarDocument,
   type CalendarEvent,
 } from "../content/calendar";
 vi.mock("./CalendarBoard", () => ({
-  default: ({
+  default: vi.fn(({
     mode,
     anchor,
     rows,
@@ -67,7 +71,7 @@ vi.mock("./CalendarBoard", () => ({
         </button>
       ))}
     </div>
-  ),
+  )),
   CalendarAgenda: ({
     rows,
     onEdit,
@@ -90,6 +94,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.mocked(CalendarBoard).mockClear();
   vi.useRealTimers();
 });
 function document(id: string, count = 1): CalendarDocument {
@@ -732,4 +737,191 @@ it("can schedule an undated item from the calendar without mutating the task fir
   fireEvent.click(screen.getByText("周五核对来宾通知"));
   expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
   expect(patch).not.toHaveBeenCalled();
+});
+
+// Drive the same callbacks as FullCalendar. Read fresh props after every view change.
+const board = () => vi.mocked(CalendarBoard).mock.lastCall![0];
+const slotInput = (name: "开始" | "结束") =>
+  screen.getByLabelText<HTMLInputElement>(name);
+
+function monthWithQueue() {
+  const task = { id: crypto.randomUUID(), title: "确认名单", due: "2026-10-28" };
+  const source = document("T");
+  const doc = { ...source, content: source.content + "\n" + taskLine(task) };
+  const patch = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ProjectCalendar
+      initialDay="2026-10-28"
+      documents={[doc]}
+      onOpen={vi.fn()}
+      onError={vi.fn()}
+      onPatch={patch}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "月历" }));
+  fireEvent.click(screen.getByText(/待安排/, { selector: "summary" }));
+  const item = screen.getByRole("button", { name: /^确认名单/ });
+  const drop = (date: string | Date) =>
+    act(() => board().onSchedule!(item.dataset.taskKey!, date));
+  return { task, patch, item, drop };
+}
+
+it("opens a blank slot from the month queue and returns focus on Escape without writing", async () => {
+  const { item, patch } = monthWithQueue();
+  expect(screen.getByText("拖到日期或点击安排")).toBeTruthy();
+  item.focus();
+  fireEvent.click(item);
+  expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
+  expect(globalThis.document.activeElement).toBe(slotInput("开始"));
+  expect(slotInput("开始").value).toBe("");
+  expect(slotInput("结束").value).toBe("");
+  fireEvent.keyDown(slotInput("开始"), { key: "Escape" });
+  await waitFor(() => expect(globalThis.document.activeElement).toBe(item));
+  expect(screen.queryByLabelText("任务详情")).toBeNull();
+  expect(patch).not.toHaveBeenCalled();
+});
+
+it("opens the selected day's week and preserves a timed drop at the exact minute", () => {
+  const { patch, drop } = monthWithQueue();
+  expect(board().onMoveSlot).toBeUndefined();
+  act(() => board().onWeek!("2026-10-01"));
+  expect(board().mode).toBe("week");
+  expect(board().anchor).toBe("2026-10-01");
+  expect(screen.queryByText("到期 · 确认名单")).toBeNull();
+  expect(screen.getByText("拖入周历或点击安排")).toBeTruthy();
+  drop(new Date(2026, 9, 1, 14, 15));
+  expect(slotInput("开始").value).toBe("2026-10-01T14:15");
+  expect(slotInput("结束").value).toBe("2026-10-01T15:15");
+  expect(patch).not.toHaveBeenCalled();
+});
+
+it("reopens a due marker as a local 09:00–10:00 month slot draft and cancels without writing", () => {
+  const { patch, drop } = monthWithQueue();
+  fireEvent.click(screen.getByRole("button", { name: "到期 · 确认名单" }));
+  expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(false);
+  drop("2026-10-30");
+  expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
+  expect(globalThis.document.activeElement).toBe(slotInput("开始"));
+  expect(slotInput("开始").value).toBe("2026-10-30T09:00");
+  expect(slotInput("结束").value).toBe("2026-10-30T10:00");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(screen.queryByLabelText("任务详情")).toBeNull();
+  expect(board().anchor).toBe("2026-10-28");
+  expect(patch).not.toHaveBeenCalled();
+});
+
+it("protects an edited month slot from a second drop and saves its source and original deadline once", async () => {
+  const { task, patch, drop } = monthWithQueue();
+  drop("2026-10-30");
+  fireEvent.change(slotInput("开始"), { target: { value: "2026-10-30T13:15" } });
+  fireEvent.change(slotInput("结束"), { target: { value: "2026-10-30T14:45" } });
+  drop("2026-11-01");
+  expect(screen.getByRole("alert").textContent).toContain("修改尚未保存");
+  expect(slotInput("开始").value).toBe("2026-10-30T13:15");
+  expect(patch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "保存任务" }));
+  await waitFor(() => expect(screen.queryByLabelText("任务详情")).toBeNull());
+  expect(patch).toHaveBeenCalledTimes(1);
+  const [update] = patch.mock.calls[0];
+  expect(update).toMatchObject({ documentId: "T", expectedHash: "hash-T" });
+  const zone = currentTimeZone();
+  expect(scanTrackedTasks(update.content)).toMatchObject([
+    {
+      ...task,
+      slot: {
+        zone,
+        start: zonedInput("2026-10-30T13:15", zone),
+        end: zonedInput("2026-10-30T14:45", zone),
+      },
+    },
+  ]);
+  expect(board().anchor).toBe("2026-10-28");
+});
+
+it("follows an adjacent month cell only after the slot write succeeds", async () => {
+  const { patch, drop } = monthWithQueue();
+  let finish!: () => void;
+  patch.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  drop("2026-11-01");
+  expect(slotInput("开始").value).toBe("2026-11-01T09:00");
+  expect(board().anchor).toBe("2026-10-28");
+  expect(patch).not.toHaveBeenCalled();
+  const save = screen.getByRole("button", { name: "保存任务" });
+  fireEvent.click(save);
+  expect(save.matches(":disabled")).toBe(true);
+  expect(board().anchor).toBe("2026-10-28");
+  finish();
+  await waitFor(() => expect(board().anchor).toBe("2026-11-01"));
+  expect(board().mode).toBe("month");
+  expect(patch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the current month and the edited draft if an adjacent month write fails", async () => {
+  const { patch, drop } = monthWithQueue();
+  patch.mockRejectedValueOnce(new Error("原文写入失败"));
+  drop("2026-11-01");
+  fireEvent.change(slotInput("结束"), { target: { value: "2026-11-01T11:15" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存任务" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("原文写入失败");
+  expect(board().anchor).toBe("2026-10-28");
+  expect(slotInput("结束").value).toBe("2026-11-01T11:15");
+  expect(screen.getByRole("button", { name: "保存任务" }).matches(":disabled")).toBe(false);
+  expect(patch).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a month drop while a calendar event has unsaved changes", () => {
+  const { patch, drop } = monthWithQueue();
+  fireEvent.click(screen.getByRole("button", { name: "T事项1" }));
+  fireEvent.change(screen.getByLabelText("事项标题"), {
+    target: { value: "未保存的日程" },
+  });
+  drop("2026-10-30");
+  expect(screen.getByRole("alert").textContent).toContain("修改尚未保存");
+  expect(screen.getByDisplayValue("未保存的日程")).toBeTruthy();
+  expect(screen.queryByLabelText("任务详情")).toBeNull();
+  expect(patch).not.toHaveBeenCalled();
+});
+
+it("clears the queue search before collapsing and restores keyboard focus", () => {
+  const doc = {
+    ...document("T"),
+    content: Array.from({ length: 21 }, (_, i) =>
+      taskLine({ id: crypto.randomUUID(), title: "任务" + (i + 1) }),
+    ).join("\n"),
+  };
+  render(
+    <div {...imeBoundary}>
+      <ProjectCalendar
+        documents={[doc]}
+        onOpen={vi.fn()}
+        onError={vi.fn()}
+        onPatch={vi.fn()}
+      />
+    </div>,
+  );
+  const summary = screen.getByText(/待安排/, { selector: "summary" });
+  const queue = summary.closest("details")!;
+  expect(queue.open).toBe(false);
+  fireEvent.click(summary);
+  const search = screen.getByRole("searchbox", { name: "查找待安排任务" });
+  search.focus();
+  fireEvent.change(search, { target: { value: "没有结果" } });
+  expect(screen.getByText("没有匹配的任务").getAttribute("role")).toBe("status");
+  fireEvent.keyDown(search, { key: "Escape", keyCode: 229 });
+  fireEvent.keyUp(search, { key: "Escape" });
+  expect(screen.getByDisplayValue("没有结果")).toBe(search);
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(screen.queryByText("没有匹配的任务")).toBeNull();
+  expect(queue.open).toBe(true);
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(queue.open).toBe(false);
+  expect(window.document.activeElement).toBe(summary);
+  fireEvent.click(summary);
+  expect(screen.queryByText("任务21")).toBeNull();
+  fireEvent.click(screen.getByText("显示更多"));
+  expect(screen.getByText("任务21")).toBeTruthy();
 });

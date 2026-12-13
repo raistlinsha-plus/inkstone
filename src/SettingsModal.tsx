@@ -1,5 +1,4 @@
-import { msg, systemMessage } from "./i18n";
-import { useLocale } from "./i18n";
+import { msg, systemMessage, useLocale } from "./i18n";
 import { isImeEvent } from "./platform/ime";
 import { getAppearance, setAppearance } from "./platform/appearance";
 import { useState, useRef, useEffect } from "react";
@@ -12,6 +11,7 @@ import {
   type Settings,
 } from "./types";
 import ModalDialog from "./ModalDialog";
+import ModelServices from "./ModelServices";
 import type { LibraryProject } from "./library";
 import ExternalToolsDialog from "./ExternalToolsDialog";
 type Tab = "embedding" | "chat" | "rerank";
@@ -34,15 +34,8 @@ function serviceOrigin(address: string): string | null {
   }
 }
 
-import ModelServices from "./ModelServices";
-export default function SettingsModal(props: Parameters<typeof AdvancedSettings>[0]) {
-  const [advanced,setAdvanced] = useState(false);
-  if (props.value.modelCatalog && !advanced) {
-    return <ModelServices focusService={props.focusService} value={props.value} firstUse={!!props.chatSetupOnly} onSave={props.onSave} onClose={props.onClose} onAdvanced={()=>setAdvanced(true)} />;
-  }
-  return <AdvancedSettings {...props} onBack={props.value.modelCatalog ? ()=>setAdvanced(false) : undefined} />;
-}
-function AdvancedSettings({
+export default function SettingsModal({
+  focusService,
   value,
   initialTab = "embedding",
   chatSetupOnly = false,
@@ -51,7 +44,6 @@ function AdvancedSettings({
   onWebSearch,
   onKeyImported,
   projects,
-  onBack,
 }: {
   value: Settings;
   initialTab?: Tab;
@@ -62,7 +54,6 @@ function AdvancedSettings({
   onWebSearch?: () => void;
   onKeyImported?: (value: Settings) => void;
   projects?: LibraryProject[];
-  onBack?: () => void;
 }) {
   const { preference, setPreference, t } = useLocale();
   const [form, setForm] = useState<Settings>(() => ({
@@ -80,6 +71,11 @@ function AdvancedSettings({
     rerank: false,
   });
   const [tab, setTab] = useState<Tab>(chatSetupOnly ? "chat" : initialTab);
+  const parametersEdited = Object.values(keys).some(Boolean) || Object.values(clear).some(Boolean)
+    || !!reuseKeySource || !!form.candidateReading !== !!value.candidateReading
+    || JSON.stringify(form.embedding) !== JSON.stringify(value.embedding)
+    || JSON.stringify(form.chat) !== JSON.stringify(value.chat)
+    || JSON.stringify(form.rerank) !== JSON.stringify({ ...defaultRerankProvider, ...value.rerank });
   const [busy, setBusy] = useState("");
   const [externalOpen, setExternalOpen] = useState(false);
   const [appearance, setAppearanceChoice] = useState(getAppearance);
@@ -233,49 +229,9 @@ function AdvancedSettings({
       setBusy("");
     }
   }
-  return (
+  const utilities = (
     <>
-    <ModalDialog
-      label={msg("模型设置")}
-      className="settings-modal"
-      onClose={onClose}
-      busy={!!busy}
-    >
-      <div className="modal-heading">
-        <div>
-          <h2>{chatSetupOnly ? msg("连接问答模型") : msg("连接你的模型")}</h2>
-        </div>
-        <button
-          className="icon-button"
-          aria-label={msg("关闭设置")}
-          disabled={!!busy}
-          onClick={onClose}
-        >
-          <X size={19} />
-        </button>
-      </div>
-      <p className="muted">
-        {chatSetupOnly
-          ? msg("配置自己的问答接口。保存后返回当前问题，准备好后再发送。")
-          : msg("文件与索引保存在本机。按需要连接自己的 API，也可以使用本地服务。")}
-      </p>
       {!chatSetupOnly && <div className="settings-utilities">
-        {onBack && <button type="button" className="button small" onClick={onBack}>{t("返回模型服务","Back to model services")}</button>}
-        {projects && (
-          <button type="button" className="button small" disabled={!!busy} onClick={() => setExternalOpen(true)}>
-            {msg("外部工具")}
-          </button>
-        )}
-        {onWebSearch && (
-          <button
-            type="button"
-            className="button small"
-            disabled={!!busy}
-            onClick={onWebSearch}
-          >
-            {msg("自动联网设置")}
-          </button>
-        )}
         <label>
           {msg("工作台外观")}
           <select
@@ -305,7 +261,26 @@ function AdvancedSettings({
           </select>
         </label>
         <small>{msg("即时生效")}</small>
+        {projects && (
+          <button type="button" className="button small" disabled={!!busy} onClick={() => setExternalOpen(true)}>
+            {msg("外部工具")}
+          </button>
+        )}
+        {onWebSearch && (
+          <button
+            type="button"
+            className="button small"
+            disabled={!!busy}
+            onClick={onWebSearch}
+          >
+            {msg("自动联网设置")}
+          </button>
+        )}
       </div>}
+    </>
+  );
+  const parameters = (
+    <>
       {!chatSetupOnly && <div
         className="settings-tabs"
         role="tablist"
@@ -373,7 +348,7 @@ function AdvancedSettings({
         <label className="enable-row">
           <span>
             <Server size={17} />
-            {msg("启用")}
+            {msg("启用")}{t("", " ")}
             {tab === "embedding"
               ? msg("语义检索")
               : tab === "chat"
@@ -723,29 +698,73 @@ function AdvancedSettings({
           )}
         </div>
       )}
-      <div className="modal-actions">
-        <button className="button" disabled={!!busy} onClick={test}>
-          {busy === "test" && <LoaderCircle size={15} className="spin" />}
-          {msg("测试连接")}
+    </>
+  );
+  const actions = (
+    <div className={value.modelCatalog ? "mc-footer" : "modal-actions"}>
+      <button className="button" disabled={!!busy} onClick={test}>
+        {busy === "test" && <LoaderCircle size={15} className="spin" />}
+        {msg("测试连接")}
+      </button>
+      {busy === "test" && (
+        <button className="button" onClick={() => void stopTest()}>
+          {msg("停止测试")}
         </button>
-        {busy === "test" && (
-          <button className="button" onClick={() => void stopTest()}>
-            {msg("停止测试")}
-          </button>
-        )}
-        <div />
-        <button className="button ghost" disabled={!!busy} onClick={onClose}>
-          {msg("取消")}
-        </button>
-        <button className="button primary" disabled={!!busy} onClick={save}>
-          {busy === "save" && <LoaderCircle size={15} className="spin" />}
-          {msg("保存设置")}
-        </button>
-      </div>
-    </ModalDialog>
-    {externalOpen && projects && (
-      <ExternalToolsDialog projects={projects} onClose={() => setExternalOpen(false)} />
-    )}
+      )}
+      <div />
+      <button className="button ghost" disabled={!!busy} onClick={onClose}>
+        {msg("取消")}
+      </button>
+      <button className="button primary" disabled={!!busy} onClick={save}>
+        {busy === "save" ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />}
+        {msg("保存设置")}
+      </button>
+    </div>
+  );
+  return (
+    <>
+      {value.modelCatalog ? (
+        <ModelServices
+          value={value}
+          focusService={focusService}
+          firstUse={chatSetupOnly}
+          onClose={onClose}
+          onSave={onSave}
+          advanced={{ utilities, parameters, actions, busy: !!busy, dirty: !chatSetupOnly && parametersEdited }}
+        />
+      ) : (
+          <ModalDialog
+            label={msg("模型设置")}
+            className="settings-modal"
+            onClose={onClose}
+            busy={!!busy}
+          >
+            <div className="modal-heading">
+              <div>
+                <h2>{chatSetupOnly ? msg("连接问答模型") : msg("连接你的模型")}</h2>
+              </div>
+              <button
+                className="icon-button"
+                aria-label={msg("关闭设置")}
+                disabled={!!busy}
+                onClick={onClose}
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <p className="muted">
+              {chatSetupOnly
+                ? msg("配置自己的问答接口。保存后返回当前问题，准备好后再发送。")
+                : msg("文件与索引保存在本机。按需要连接自己的 API，也可以使用本地服务。")}
+            </p>
+            {utilities}
+            {parameters}
+            {actions}
+          </ModalDialog>
+      )}
+      {externalOpen && projects && (
+        <ExternalToolsDialog projects={projects} onClose={() => setExternalOpen(false)} />
+      )}
     </>
   );
 }

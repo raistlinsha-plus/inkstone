@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Draggable } from "@fullcalendar/react/interaction";
-import { CalendarClock, GripVertical } from "lucide-react";
+import { CalendarClock, ChevronDown, GripVertical } from "lucide-react";
 import { translate as t } from "../i18n";
+import { isImeEvent } from "../platform/ime";
+import type { WorkspaceCalendarView } from "./projectCalendarView";
 import type { ProjectTask } from "../tasks/project";
 
 export function unscheduledKey({ document, task }: ProjectTask) {
@@ -10,41 +12,73 @@ export function unscheduledKey({ document, task }: ProjectTask) {
 
 export default function UnscheduledTasks({
   items,
-  week,
+  view,
   locked,
   onSelect,
 }: {
   items: ProjectTask[];
-  week: boolean;
+  view: WorkspaceCalendarView;
   locked: boolean;
   onSelect: (key: string) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState("");
   const [limit, setLimit] = useState(20);
+  function search(value: string) {
+    setQ(value);
+    setLimit(20);
+  }
   useEffect(() => {
-    if (!holder.current || !week || locked) return;
+    if (!holder.current || view === "agenda" || locked) return;
     const drag = new Draggable(holder.current, {
       itemSelector: "button[data-task-key]:not(:disabled)",
       minDistance: 6,
-      eventData: { duration: "01:00", create: false },
+      eventData: {
+        duration: view === "month" ? { days: 1 } : "01:00",
+        create: false,
+      },
     });
     return () => drag.destroy();
-  }, [week, locked]);
+  }, [view, locked]);
   const visible = items.filter(({ document, task }) =>
     [task.title, document.title].some((x) =>
       x.toLowerCase().includes(q.trim().toLowerCase()),
     ),
   );
   return (
-    <details className="schedule-queue">
+    <details
+      className="schedule-queue"
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          !event.currentTarget.open ||
+          isImeEvent(event.nativeEvent)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.target instanceof HTMLInputElement && q) {
+          search("");
+          return;
+        }
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
       <summary>
-        <CalendarClock size={15} /> {t("待安排", "Unscheduled")} ·{" "}
-        {items.length}
-        <span>
-          {week
+        <CalendarClock size={16} aria-hidden /> {t("待安排", "Unscheduled")}
+        <span className="schedule-count">{items.length}</span>
+        <span className="schedule-hint">
+          {view === "week"
             ? t("拖入周历或点击安排", "Drag to the week or click to schedule")
-            : t("点击安排执行时间", "Click to schedule")}
+            : view === "month"
+              ? t("拖到日期或点击安排", "Drag to a date or click to schedule")
+              : t("点击安排执行时间", "Click to schedule")}
+        </span>
+        <span className="schedule-toggle" aria-hidden>
+          <span className="schedule-expand">{t("展开", "Expand")}</span>
+          <span className="schedule-collapse">{t("收起", "Collapse")}</span>
+          <ChevronDown size={16} />
         </span>
       </summary>
       {items.length > 8 && (
@@ -53,22 +87,23 @@ export default function UnscheduledTasks({
           aria-label={t("查找待安排任务", "Find unscheduled tasks")}
           placeholder={t("查找任务或文档", "Find task or note")}
           value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setLimit(20);
-          }}
+          onChange={(e) => search(e.target.value)}
         />
       )}
-      <div ref={holder}>
+      <div className="schedule-items" ref={holder}>
         {visible.slice(0, limit).map((row) => (
           <button
             type="button"
-            key={unscheduledKey(row)}
+            key={
+              row.task.duplicate
+                ? unscheduledKey(row) + ":" + row.task.line
+                : unscheduledKey(row)
+            }
             disabled={locked || !!row.task.duplicate}
             data-task-key={unscheduledKey(row)}
             onClick={() => onSelect(unscheduledKey(row))}
           >
-            {week && <GripVertical size={14} />}
+            {view !== "agenda" && <GripVertical size={14} aria-hidden />}
             <strong>{row.task.title}</strong>
             <small>
               {row.document.title}
@@ -78,7 +113,7 @@ export default function UnscheduledTasks({
           </button>
         ))}
         {!visible.length && (
-          <span>{t("没有匹配的任务", "No matching tasks")}</span>
+          <span role="status">{t("没有匹配的任务", "No matching tasks")}</span>
         )}
         {visible.length > limit && (
           <button type="button" onClick={() => setLimit(limit + 20)}>

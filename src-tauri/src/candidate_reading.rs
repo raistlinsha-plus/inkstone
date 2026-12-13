@@ -1,5 +1,6 @@
 //! Review unresolved questions against current, authorized originals. The reader returns
 //! identifiers; source paths, versions, lines, and citation text stay application-owned.
+pub(crate) mod knowledge;
 pub(crate) mod named_sources;
 pub(crate) mod subject;
 
@@ -680,6 +681,8 @@ impl FacetCoverage {
 }
 
 pub(crate) struct ScopedContext {
+    pub gap: Option<String>,
+    pub grouped: bool,
     pub coverage: FacetCoverage,
     pub stats: Option<ReviewStats>,
     pub sources: Vec<SearchResult>,
@@ -772,6 +775,8 @@ pub(crate) async fn scoped_context(
         unresolved(&current_question, &fast)
     };
     let mut context = ScopedContext {
+        gap: None,
+        grouped: false,
         coverage: FacetCoverage::default(),
         sources: if facets.is_empty() { fast } else { vec![] },
         guidance: String::new(),
@@ -781,6 +786,11 @@ pub(crate) async fn scoped_context(
     };
     if scope.is_none() && gate.is_none() && allow_related && !has_web && found.strict_reader_floor.is_none() {
         if found.expand_parents {
+            if let Some(plan) = knowledge::prepare(state, ws, &current_question, Some(found), budget)? {
+                check(state, &|| crate::chat_runs::generation(state) == generation &&
+                    crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &plan.sources))?;
+                return Ok(plan.scoped());
+            }
             if let Some((sources, questions)) = subject::locate(state, ws, &current_question, found, budget).await? {
                 check(state, &|| crate::chat_runs::generation(state) == generation &&
                     crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &sources))?;

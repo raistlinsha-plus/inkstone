@@ -54,9 +54,18 @@ const current = () => snapshot;
 export type Message = keyof typeof english;
 export const msg = (key: Message) =>
   snapshot.language === "en" ? english[key] : key;
-// Only localize recognized application messages. Other service diagnostics keep their original text.
-export const systemMessage = (text: string) =>
-  Object.hasOwn(english, text) ? msg(text as Message) : text;
+// The backend can join several application notices with line breaks. Never
+// translate substrings inside arbitrary diagnostics or model output.
+function systemLine(line: string) {
+  if (Object.hasOwn(english, line)) return msg(line as Message);
+  const status = /^模型服务返回 HTTP ([1-5]\d\d)$/.exec(line);
+  return status ? `The model provider returned HTTP ${status[1]}.` : line;
+}
+export function systemMessage(text: string) {
+  if (snapshot.language !== "en") return text;
+  if (Object.hasOwn(english, text)) return msg(text as Message);
+  return text.split("\n").map(systemLine).join("\n");
+}
 export const translate = (zh: string, en: string) =>
   snapshot.language === "en" ? en : zh;
 export function documentCount(count: number, removed = false) {

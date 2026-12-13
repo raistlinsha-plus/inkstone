@@ -12,11 +12,15 @@ use tauri::Emitter;
 #[path = "document_reading.rs"]
 pub(crate) mod reading;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。若用户问的是其私有项目或个人数据中的具体事实，而本轮和相关对话都未提供作答所需的信息，简短说明需要哪份资料或哪项数值。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。日常短消息和便条中，不擅自补收件人姓名、礼物、物品数量、天气或个人承诺。用户规定几句话就只写几句话。简述或概括默认控制在一小段内，不擅自扩写长文。只返回自检后的最终稿，中文正文避免混入无关英文，不附修改过程。拟通知时检查每个动作的执行人和限制条件，只写用户提供或可以从中推出的事实，缺少原因、承诺或好处时省略，避免替发件人编造。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+#[path = "general_prompt.rs"]
+mod general_prompt;
+#[path = "nearest.rs"]
+mod nearest;
 
 #[derive(Default)]
 pub struct WebTurn {
     pub evidence: Vec<Evidence>,
+    // Set by the request, never by the planner's decision to attempt a search.
     pub expected: bool,
     pub warning: Option<String>,
     examined: Option<usize>,
@@ -131,13 +135,21 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
     let (request, quoted) = request_text(question);
     let has = |terms: &[&str]| terms.iter().any(|term| request.contains(term));
     let textual_limit = web_retrieval::explicitly_offline(question);
-    let explicit_lookup = has(&[
+    let explicit_lookup = !textual_limit && has(&[
         "联网搜",
         "联网查",
+        "联网核",
+        "联网获取",
+        "联网比较",
+        "联网对比",
+        "请联网",
+        "上网搜",
         "上网查",
+        "网上搜",
         "网上查",
         "搜索网页",
         "搜索互联网",
+        "网络搜索",
         "浏览网页",
         "帮我查",
         "search the web",
@@ -149,18 +161,22 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
         "官网",
         "官方网站",
         "公开报道",
+        "公开来源",
+        "公开数据",
         "官方公告",
         "官方文档",
         "official website",
         "official site",
         "official announcement",
+        "public sources",
     ]) || (!textual_limit && has(&["网页", "网站", "webpage", "website"]));
     // A date can be a constraint on a draft or a plan. Require a public
     // fact to verify before turning an offline chat into an evidence request.
     let recalled_speech = has(&["我刚刚提", "我刚刚说", "你刚刚说", "你刚刚提", "刚刚聊", "刚刚讨论"]);
     let fresh = has(&["最新", "实时", "latest", "current price", "live price"]) || has(&["刚刚"]) && !recalled_speech;
     let current = fresh || has(&[
-        "今天", "今日", "明天", "当前", "目前", "today", "tomorrow", "current",
+        "今天", "今日", "明天", "当前", "目前", "现在", "今年", "本周", "本月",
+        "today", "tomorrow", "current", "right now", "this year",
     ]);
     let verification = has(&[
         "核对",
@@ -182,7 +198,13 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
     if manipulates_inputs && internal_data && !explicit_lookup && !public_source && !verification {
         return WebRoute::Skip;
     }
-    let needs_source = revision && public_source && !quoted;
+    let ranking = has(&["排名", "排行", "榜单", "rank ", "ranking"]);
+    let changing_fact = has(&[
+        "天气", "气温", "新闻", "价格", "汇率", "股价", "票价", "开门", "营业", "几点开", "比分",
+        "weather", "temperature", "news", "price", "opening hours", "exchange rate",
+    ]);
+    let public_fact = ranking || changing_fact;
+    let needs_source = !quoted && ((revision && public_source) || (fresh && public_fact && !internal_data));
     if (revision || writing)
         && !explicit_lookup
         && !(verification && (current || public_source))
@@ -190,11 +212,20 @@ fn web_route(question: &str, access: WebAccess) -> WebRoute {
     {
         return WebRoute::Skip;
     }
-    let public_fact = has(&[
-        "天气", "气温", "新闻", "价格", "汇率", "开门", "营业", "几点开",
-        "weather", "temperature", "news", "price", "opening hours", "exchange rate",
-    ]);
     let evidence_expected = explicit_lookup || public_source || fresh || (current && (verification || public_fact));
+    // A comparison, an ordering or a plan can be the requested output format.
+    // Do not send these to a search planner just because they involve facts.
+    // Preserve lookups of changing facts and explicit requests for sources.
+    if !evidence_expected && !verification && !changing_fact {
+        let stable_task = ranking || manipulates_inputs || has(&[
+            "排序", "对比", "比较", "最接近", "规划", "制定计划", "学习计划", "行程安排", "旅游攻略", "旅行攻略", "行程规划",
+            "赏析", "文学", "诗词", "小说", "创作", "compare ", "comparison of ",
+            "plan a ", "make a plan", "analyze the poem", "analyse the poem",
+        ]);
+        if stable_task {
+            return WebRoute::Skip;
+        }
+    }
     if access == WebAccess::LocalOnly || textual_limit {
         if evidence_expected {
             WebRoute::Blocked
@@ -240,7 +271,7 @@ pub async fn web(
     let plan = async {
         let key = crate::model_catalog::chat_key(state, &config, cancel).await?;
         providers::complete_json(&state.client, config, key.as_deref(),
-            r#"只根据当前问题判断是否需要查询公开网页。最新公开事实、官网核对、外部对照需要查。写作、翻译、概念解释和内部材料问题通常不需要。用户限定仅用指定材料或不联网时返回 false。仅输出 JSON {"search":true,"query":"可公开查询的短语"} 或 {"search":false,"query":""}。查询词应取自用户当前问题，去除私人信息、路径和标识；无法提取安全的公开目标时返回 false。"#,
+            r#"只根据当前问题判断是否需要查询公开网页。时效性公开事实、官网核对和明确要求的公开来源需要查。仅因要求排名或比较不需要查。稳定常识、规划、文学、写作、翻译、概念解释和内部材料问题通常不需要。用户限定仅用指定材料或不联网时返回 false。仅输出 JSON {"search":true,"query":"可公开查询的短语"} 或 {"search":false,"query":""}。查询词应取自用户当前问题，去除私人信息、路径和标识；无法提取安全的公开目标时返回 false。"#,
             &question.chars().take(1500).collect::<String>(), cancel).await
     };
     let plan = crate::request_receipt::structured(crate::request_receipt::Service::WebPlan, plan);
@@ -255,7 +286,7 @@ pub async fn web(
         Ok(query) => query,
         Err(_) => {
             return WebTurn {
-                expected: true,
+                expected,
                 warning: Some("公开查询未通过范围校验，没有发送搜索词。".into()),
                 ..Default::default()
             }
@@ -264,14 +295,14 @@ pub async fn web(
     if let Some(app) = app {
         progress(app, request_id, "web_search", "正在搜索网页并核对公开来源");
     }
-    finish_web_search(web_retrieval::search(state, query, cancel).await)
+    finish_web_search(web_retrieval::search(state, query, cancel).await, expected)
 }
 
-fn finish_web_search(result: Result<web_retrieval::WebResults, String>) -> WebTurn {
+fn finish_web_search(result: Result<web_retrieval::WebResults, String>, expected: bool) -> WebTurn {
     match result {
         Ok(result) => {
             let mut out = WebTurn {
-                expected: true,
+                expected,
                 examined: Some(result.searched),
                 ..Default::default()
             };
@@ -314,7 +345,7 @@ fn finish_web_search(result: Result<web_retrieval::WebResults, String>) -> WebTu
         }
         // search() returns a bounded, user-facing reason without request data.
         Err(reason) => WebTurn {
-            expected: true,
+            expected,
             warning: Some(format!(
                 "{}。公开资料未核验，可在「模型与设置 → 自动联网设置」测试连接。",
                 reason.trim_end_matches('。'),
@@ -333,13 +364,13 @@ pub fn select_external(
     let mut remaining = remaining;
     let mut selected = Vec::new();
     for item in items {
-        if selected.len() >= 32 {
+        if base + selected.len() >= 32 {
             break;
         }
         let citation = base + selected.len() + 1;
         let cost = item.as_prompt_with_citation(citation).chars().count();
         if cost > remaining {
-            if !omitted.contains(&item.metadata.label) {
+            if omitted.len()<32 && !omitted.contains(&item.metadata.label) {
                 omitted.push(item.metadata.label.clone());
             }
             continue;
@@ -886,6 +917,37 @@ async fn general_inner(
             .ok_or("请重新确认本轮图片和目标模型")?;
         config.model = consent.model.trim().to_owned();
     }
+    use crate::candidate_reading::knowledge;
+    let input_count=selection.document_ids.len()+selection.attachments.len();
+    let mut narrowed=selection.clone();
+    if input_count>0 && image.is_none() && topic.is_none() {
+        let mut docs=Vec::new();
+        for id in &selection.document_ids {
+            let doc=library::get(&state.data_dir,id)?;
+            if Some(doc.project_id.as_str())!=selection.project_id.as_deref() || doc.status!="ready" {
+                return Err("所选文档不在当前授权空间或已移除".into());
+            }
+            docs.push((id.clone(),doc.title));
+        }
+        if input_count>1 || started.grounded_question.contains('《') {
+            for id in &selection.attachments {
+                let a=assistant::attachments::read(&state.data_dir,&started.conversation_id,id)?;
+                docs.push((id.clone(),a.title));
+            }
+            let ids=match knowledge::selected_ids(&started.grounded_question,&docs) {
+                Ok(ids)=>ids,
+                Err(reason)=>return Ok(reading::blocked(&reason,None)),
+            };
+            narrowed.document_ids.retain(|id|ids.contains(id));
+            narrowed.attachments.retain(|id|ids.contains(id));
+            // Removing the last explicit document must never turn it into
+            // permission to search its entire parent space.
+            if !selection.document_ids.is_empty() && narrowed.document_ids.is_empty() {
+                narrowed.project_id=None;
+            }
+        }
+    }
+    let selection=&narrowed;
     if let (Some(project), [id]) = (
         selection.project_id.as_deref(),
         selection.document_ids.as_slice(),
@@ -957,6 +1019,16 @@ async fn general_inner(
     // A literal date from the previous question narrows possible referents.
     // The date must also exist in the selected, still-current original.
     let prior_day = clock.and_then(|_| assistant::grounding::prior_clock_day(started));
+    let joint = input_count > 1 && !strict && topic.is_none() && image.is_none()
+        && clock.is_none() && resolved_day.is_none() && started.followup_sources.is_none()
+        && memory.selection.is_none() && memory.history.is_none()
+        && !(project.is_some() && selection.document_ids.is_empty())
+        && knowledge::joint_read(question);
+    let selected_ids = &selection.document_ids;
+    let selected_count = selected_ids.len() + selection.attachments.len();
+    let share = config.context_chars.saturating_sub(
+        providers::ANSWER_SYSTEM.chars().count() + question.chars().count() + 1100
+    ).checked_div(selected_count).unwrap_or_default().saturating_sub(160);
     let selected_parts = |id: &str, project: Option<&str>, title: &str, content: &str| {
         if let Some(clock) = clock {
             if !prior_local_source_matches(&started.previous_local_sources, id, project, content)
@@ -973,7 +1045,11 @@ async fn general_inner(
         {
             Vec::new()
         } else {
-            snippets(question, title, content)
+            if joint {
+                knowledge::selected_parts(question, title, content, share)
+            } else {
+                snippets(question, title, content)
+            }
         }
     };
     let explicit = !selection.document_ids.is_empty() || !selection.attachments.is_empty();
@@ -987,9 +1063,11 @@ async fn general_inner(
     let mut space_candidates = None;
     let mut indexed_context = None;
     let mut indexed_facets = Vec::new();
+    let mut adaptive = joint;
+    let mut knowledge_gap = None;
     let local_search = async {
         let mut items = Vec::new();
-        let mut read_selected = explicit && factual && image.is_none();
+        let mut read_selected = explicit && factual && image.is_none() && !joint;
         let mut ranked = Vec::new();
         let mut related = Vec::new();
         let mut steps = Vec::new();
@@ -1012,7 +1090,7 @@ async fn general_inner(
         for id in &selection.attachments {
             let a = assistant::attachments::read(data, &started.conversation_id, id)?;
             let parts = selected_parts(id, None, &a.title, &a.text);
-            if a.text.chars().count() > 2800 {
+            if !joint && a.text.chars().count() > 2800 {
                 unread.push(format!("{} · 仅读取相关片段", a.title));
             }
             source_pool.push(
@@ -1028,7 +1106,11 @@ async fn general_inner(
         if let Some(project) = project {
             let ws = documents::library_workspace(data, project)?;
             if selection.document_ids.is_empty() && clock.is_none() {
-                let found = crate::search_workspace(
+                let plan_budget=config.context_chars.saturating_sub(2400+question.chars().count());
+                let direct=if !explicit && image.is_none() && resolved_day.is_none() && started.followup_sources.is_none() {
+                    knowledge::direct(state,&ws,question,plan_budget,strict)?
+                } else {None};
+                let found = if let Some(plan)=&direct { plan.receipt() } else { crate::search_workspace(
                     state,
                     question,
                     None,
@@ -1038,7 +1120,7 @@ async fn general_inner(
                     app.map(|app| (app, request)),
                     Some(ws.clone()),
                 )
-                .await?;
+                .await? };
                 steps.push(format!("检索 · {} 候选 · {} 条可用依据",found.candidate_count,found.evidence_count));
                 mode_used = found.retrieval_mode.clone();
                 rank_used = found.rerank_status.clone();
@@ -1056,7 +1138,17 @@ async fn general_inner(
                 if !explicit && image.is_none() && found.expand_parents && resolved_day.is_none()
                     && started.followup_sources.is_none() && found.strict_reader_floor.is_none() {
                     use crate::candidate_reading::subject;
-                    if let Some((rows, questions)) = subject::locate(state, &ws, question, &found, config.context_chars / 2).await? {
+                    let plan = match direct {
+                        Some(plan) => Some(plan),
+                        None => knowledge::prepare(state,&ws,question,Some(&found),plan_budget)?,
+                    };
+                    if let Some(plan) = plan {
+                        steps.push(plan.step);
+                        knowledge_gap = plan.gap;
+                        adaptive = true;
+                        results = plan.sources;
+                        indexed_context = Some((ws.clone(), results.clone()));
+                    } else if let Some((rows, questions)) = subject::locate(state, &ws, question, &found, config.context_chars / 2).await? {
                         steps.push(if questions.is_empty() { subject::LABEL } else { subject::MULTI_LABEL }.into());
                         indexed_facets = questions;
                         results = rows.clone();
@@ -1144,8 +1236,7 @@ async fn general_inner(
                 }
             } else {
                 let mut prior_ids = HashSet::new();
-                let mut ids = selection
-                    .document_ids
+                let mut ids = selected_ids
                     .iter()
                     .map(String::as_str)
                     .collect::<Vec<_>>();
@@ -1169,7 +1260,7 @@ async fn general_inner(
                     } else {
                         selected_parts(id, Some(project), &doc.title, &content)
                     };
-                    if content.chars().count() > 2800 {
+                    if !joint && content.chars().count() > 2800 {
                         unread.push(format!("{} · 仅读取相关片段", doc.title));
                     }
                     source_pool.push(
@@ -1193,18 +1284,15 @@ async fn general_inner(
         }
         // Make the first excerpt of every selected input compete before second excerpts.
         let ranked_items = std::mem::take(&mut items);
-        let mut second = Vec::new();
-        for group in source_pool {
-            for (index, item) in group.into_iter().enumerate() {
-                if index == 0 {
-                    items.push(item);
-                } else {
-                    second.push(item);
-                }
-            }
+        if joint {
+            steps.push(format!("知识问答 · 选篇对照 · 取用 {selected_count}/{input_count} 份资料"));
         }
+        let mut groups = source_pool.into_iter().map(Vec::into_iter).collect::<Vec<_>>();
+        items.extend(groups.iter_mut().filter_map(Iterator::next));
         items.extend(ranked_items);
-        items.extend(second);
+        while groups.iter().any(|g| !g.as_slice().is_empty()) {
+            items.extend(groups.iter_mut().filter_map(Iterator::next));
+        }
         Ok::<_, String>((
             items,
             steps,
@@ -1256,16 +1344,16 @@ async fn general_inner(
     let grounded = selected_scope || expect_web;
     let revision = !grounded && started.previous_answer.is_some()
         && (reading::editing_followup(&request_body) || transforms_text(&request_body));
+    let matching = !grounded && !revision && nearest::requested(&request_body);
+    let plain_system;
     let system = if grounded {
         providers::ANSWER_SYSTEM
-    } else if revision {
-        "你是写作编辑，依据用户提供的材料完成当前委托。核对过程在内部完成。只输出用户要求的成品，不附核对说明、修改理由或字数统计。原委托中的人名、动作、时间和地点按原意保留。注意“在某时开始”“某时前截止”和“某时后进行”的区别，除非用户改期，不要互换。"
     } else {
-        GENERAL_SYSTEM
-    };
-    let plain_system;
-    let system = if grounded {system} else {
-        plain_system=format!("{system} 历史中一条用户提问和紧随其后的助手回复合为一轮。用户指定某一轮或其中第几项时，按系统给出的轮次顺序定位并使用该条原文，保留项目的顺序和名称。只在该轮未提供时说明当前历史范围。最终答案严格遵守本轮指定的长度、句数和格式。只要一句时写一个完整句子，指定字数上限时在限额以内完成，要求只输出结果时直接给结果。");
+        plain_system = if matching {
+            nearest::instruction(&request_body)
+        } else {
+            general_prompt::compose(&request_body, !started.exchanges.is_empty(), revision)
+        };
         plain_system.as_str()
     };
     let mut prompt = if grounded {
@@ -1290,7 +1378,18 @@ async fn general_inner(
     } else {
         question.to_owned()
     };
-    if indexed_context.is_some() {
+    if matching {
+        prompt.push_str("\n\n只提供两组完整的原始数据，以要求的 JSON 返回，由本机计算。");
+    } else if !grounded && !revision && started.exchanges.is_empty() {
+        prompt.push_str(general_prompt::delivery_hint(&request_body));
+        if let Some(window) = general_prompt::return_window(&request_body) {
+            prompt.push_str(&format!("\n请先倒推返程，严格满足我的抵达窗口「{window}」。若跨夜，必须提前一天离开。不能把返程起飞时刻当作抵达时刻，也不能把早上延至下午或晚上。"));
+        }
+    }
+    if adaptive {
+        prompt.push('\n');
+        prompt.push_str(knowledge::GUIDANCE);
+    } else if indexed_context.is_some() {
         prompt.push('\n');
         prompt.push_str(crate::candidate_reading::subject::GUIDANCE);
     }
@@ -1532,7 +1631,22 @@ async fn general_inner(
     }
     let has_local = external.iter().any(|e| e.metadata.kind != "web");
     let has_web = external.iter().any(|e| e.metadata.kind == "web");
-    if read_selected && has_local {
+    if adaptive && has_local {
+        if let Some(reason)=knowledge::literal_gap(question,external.iter().filter(|s|s.metadata.kind!="web").map(|s|s.text.as_str())){
+            return Ok(reading::blocked(&reason,None));
+        }
+        if indexed_context.as_ref().is_some_and(|(_,rows)| rows.iter().any(|r|
+            !external.iter().any(|e|e.metadata.document_id==r.document_id))) {
+            return Ok(reading::blocked("上下文不足以覆盖本轮来源，请减少文档或分步提问。",None));
+        }
+    }
+    if joint && has_local {
+        let covered = external.iter().filter_map(|e| e.metadata.document_id.as_ref().or(e.metadata.attachment_id.as_ref())).collect::<HashSet<_>>();
+        if covered.len() < selected_count {
+            return Ok(reading::blocked("本轮可用上下文不足或有空文档，未能同时读取指定资料。请缩短问题或减少所选文档。", None));
+        }
+    }
+    if (read_selected || adaptive) && has_local {
         notices = notices
             .iter()
             .flat_map(|n| n.lines())
@@ -1558,7 +1672,9 @@ async fn general_inner(
         } else {
             "本轮未取得足够的网页证据，暂时无法核实请求。"
         };
-        let text = if let Some((ws, count)) = space_candidates.as_ref().filter(|_| {
+        let text = if let Some(reason) = knowledge_gap {
+            reason
+        } else if let Some((ws, count)) = space_candidates.as_ref().filter(|_| {
             !review_failed && rank_used != "strict-unavailable" && !explicit
                 && route == AnswerRoute::NoLocalEvidence
         }) {
@@ -1608,10 +1724,13 @@ async fn general_inner(
         None
     };
     check_topic()?;
+    if adaptive && !approval.current(state,&config)? {
+        return Err("本轮问答服务已变化，请确认后重新提问".into());
+    }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if ((read_selected || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+    if ((read_selected || adaptive || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
         || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {
@@ -1635,7 +1754,11 @@ async fn general_inner(
         ));
     }
     if let Some(app) = app {
-        progress(app, request, "generating", "正在生成回答");
+        if matching {
+            progress(app, request, "matching", "正在整理数据，随后由本机计算最接近的数值…");
+        } else {
+            progress(app, request, "generating", "正在生成回答");
+        }
     }
     let pixels = if let Some(image) = vision {
         let citation = external.iter().find(|e| e.metadata.document_id.as_deref() == Some(image.document_id.as_str()))
@@ -1666,17 +1789,21 @@ async fn general_inner(
             &history.messages,
             &user,
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
+            if grounded { providers::ReplyKind::Grounded } else { providers::ReplyKind::General },
             &crate::chat_runs::cancel(state),
-            app.filter(|_| !check_numbers && topic.is_none()),
+            app.filter(|_| !matching && !check_numbers && topic.is_none()),
             request,
         ),
     )
     .await?;
     check_topic()?;
+    if adaptive && !approval.current(state,&config)? {
+        return Err("本轮问答服务已变化，请确认后重新提问".into());
+    }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if ((read_selected || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+    if ((read_selected || adaptive || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
         || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {
@@ -1700,9 +1827,27 @@ async fn general_inner(
     } else {
         &output.finish_reason
     };
+    if matching {
+        // Never stream or persist the intermediate data as a finished reply.
+        if finish == "cancelled" {
+            return Err("操作已取消".into());
+        }
+        if finish != "stop" {
+            return Err("数值清单没有生成完整，无法核算排名和最近值。".into());
+        }
+        output.text = nearest::render(question, &output.text)
+            .ok_or("未能核对两组数值，请提供对象、候选项和统一单位后重试。")?;
+        trace.steps.push("已用本机核对排序和最小绝对差".into());
+    }
     if check_numbers {
         let originals = external.iter().map(|s| (s.metadata.citation, s.text.as_str())).collect::<Vec<_>>();
         if answer_validation::guard_measurements(question, &mut output.text, &originals, &coverage) {
+            if adaptive {
+                let labels = external.iter().map(|s| s.metadata.label.as_str()).collect::<Vec<_>>();
+                if let Some(checked) = knowledge::grouped_result(question, &originals, &labels) {
+                    output.text = checked;
+                }
+            }
             trace.steps.push("按本轮原文核对答复中的数值，保留可核实部分".into());
         }
     }
@@ -1937,6 +2082,44 @@ mod tests {
     }
 
     #[test]
+    fn stable_rankings_comparisons_and_creative_tasks_do_not_start_web_planning() {
+        for question in [
+            "欧洲国家，按照陆地面积排名，然后选取一个最接近这个面积的中国的省份",
+            "比较长江与黄河的长度，列出大致差值。",
+            "帮我规划一个四周的法语学习计划。",
+            "赏析《春夜喜雨》的前两句。",
+            "Rank the planets by diameter.",
+            "Compare the themes of two novels.",
+            "请不要联网，按照面积对比三个省份。",
+            "不要联网查，按陆地面积排名。",
+            "写一份2028年5月6日出发的旅行攻略。",
+            "暑假从北京出发，设计一份旅游攻略。",
+            "仅依据所选资料，比较各部门费用。",
+        ] {
+            assert_eq!(web_route(question, WebAccess::Auto), WebRoute::Skip, "{question}");
+            assert_eq!(web_route(question, WebAccess::LocalOnly), WebRoute::Skip, "{question}");
+            assert!(!scoped_web_requested(question), "{question}");
+        }
+    }
+
+    #[test]
+    fn optional_search_failure_preserves_the_original_answer_scope() {
+        use web_retrieval::WebResults;
+        for result in [
+            Err("Brave Search 请求超时。".into()),
+            Ok(WebResults { searched: 0, discarded: 0, evidence: vec![] }),
+            Ok(WebResults { searched: 2, discarded: 2, evidence: vec![] }),
+        ] {
+            let web = finish_web_search(result, false);
+            assert!(web.warning.is_some());
+            assert!(web.evidence.is_empty());
+            assert_eq!(AnswerRoute::from_context(false, web.expected, false, false), AnswerRoute::Direct);
+            assert_eq!(AnswerRoute::from_context(true, web.expected, false, false), AnswerRoute::NoLocalEvidence);
+            assert_eq!(AnswerRoute::from_context(true, web.expected, true, false), AnswerRoute::Local);
+        }
+    }
+
+    #[test]
     fn planning_with_a_date_can_start_offline() {
         for question in [
             "如果配送时间还没有确定，我今天能先准备哪两件事？",
@@ -1953,6 +2136,11 @@ mod tests {
         for question in [
             "请核实 Python 最新稳定版本",
             "请只参考 Python 官网，核对 Python 3.14.0 的发布日期。",
+            "请联网比较欧洲国家的面积，并提供依据。",
+            "对比两支球队目前的联赛排名。",
+            "按今天的汇率对比三种货币。",
+            "概括最新新闻。",
+            "Compare the latest rankings.",
             "联网搜索最新公告并翻译为英文。",
             "请翻译‘示例文字’，并核对官网的最新数据。",
             "今天北京天气怎么样？",
@@ -2005,7 +2193,7 @@ mod tests {
             "Brave Search 请求超时。",
             "Brave Search 额度或速率受限，请稍后再试。",
         ] {
-            let web = finish_web_search(Err(reason.into()));
+            let web = finish_web_search(Err(reason.into()), true);
             let mut trace = Trace::default();
             record_web_search(&mut trace, &web);
             assert_eq!(
@@ -2023,7 +2211,7 @@ mod tests {
             searched: 0,
             discarded: 0,
             evidence: vec![],
-        }));
+        }), true);
         let mut trace = Trace::default();
         record_web_search(&mut trace, &web);
         assert_eq!(trace.steps, ["公开网页 · 检查 0 条候选"]);
@@ -2033,7 +2221,7 @@ mod tests {
             searched: 2,
             discarded: 2,
             evidence: vec![],
-        }));
+        }), true);
         let mut trace = Trace::default();
         record_web_search(&mut trace, &web);
         assert_eq!(

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocale } from "../i18n";
+import { msg, useLocale } from "../i18n";
 import type { Candidate } from "./types";
 
 export default function FailureRecovery({
@@ -15,16 +15,49 @@ export default function FailureRecovery({
   const [copied, setCopied] = useState(false);
   const diagnostic = candidate.transport;
   const failed = candidate.status === "failed";
-  const modelNeedsAttention = failed && (
-    [401, 403, 404].some(status => diagnostic?.httpStatus === status)
-    || /凭据|API 密钥|模型服务尚未启用|无法连接模型服务/.test(candidate.error ?? "")
-  );
+  const reason = candidate.response?.finishReason;
+  const warning = candidate.error || candidate.response?.warning || "";
+  // A valid prefix is retained even when a provider reports truncation. Some
+  // answer paths already supply the corresponding warning.
+  if (candidate.status === "complete") {
+    const notice =
+      reason === "length"
+        ? "回答达到输出长度限制，内容已截断。请缩小问题范围后重试。"
+        : reason === "content_filter"
+          ? "服务结束原因：content_filter，请核对回答是否完整。"
+          : null;
+    return notice && !warning.includes(notice) ? (
+      <p className="chat-reply-notice" role="status">
+        {msg(notice)}
+      </p>
+    ) : null;
+  }
+  const modelNeedsAttention =
+    failed &&
+    ([401, 403, 404].some((status) => diagnostic?.httpStatus === status) ||
+      /凭据|API 密钥|模型服务尚未启用|无法连接模型服务|检查模型的思考设置|检查模型是否支持对话/.test(
+        warning,
+      ));
   const settingsAction = modelNeedsAttention && onSettings && (
     <button type="button" onClick={() => onSettings(candidate.modelReference)}>
       {t("检查本轮模型服务", "Check this turn’s model service")}
     </button>
   );
-  if (!diagnostic) return settingsAction || null;
+  const partial = reason === "interrupted" && (
+    <p role="status">
+      {t(
+        "回复中断，已保留收到的文字。可按原问题和资料重新生成。",
+        "Reply interrupted. The received text is saved. Regenerate using the original question and sources.",
+      )}
+    </p>
+  );
+  if (!diagnostic)
+    return (
+      <>
+        {partial}
+        {settingsAction}
+      </>
+    );
   const { phase, elapsedMs, httpStatus, retryAt } = diagnostic;
   const phaseLabel = {
     queued: t("排队", "Queued"),
@@ -32,7 +65,6 @@ export default function FailureRecovery({
     waiting: t("等待模型首字", "Waiting for first text"),
     receiving: t("接收回复", "Receiving reply"),
   }[phase];
-  const hasPartial = candidate.response?.finishReason === "interrupted";
   const showRecovery =
     candidate.status === "failed" || candidate.status === "stopped";
   if (!showRecovery) return null;
@@ -49,22 +81,16 @@ export default function FailureRecovery({
   const retryTime = retryAt == null ? undefined : new Date(retryAt * 1000);
   return (
     <div className="assistant-recovery">
-      {hasPartial && (
-        <p role="status">
-          {t(
-            "回复中断，已保留收到的文字。可按原问题和资料重新生成。",
-            "Reply interrupted. The received text is saved. Regenerate using the original question and sources.",
-          )}
-        </p>
-      )}
+      {partial}
       {candidate.status === "failed" &&
         phase === "waiting" &&
         (httpStatus == null || (httpStatus >= 200 && httpStatus < 300)) && (
           <p>
-            {t(
-              "服务可能已收到上一次请求。点「重新生成」会再次发送。",
-              "The provider may have received the previous request. Regenerate sends it again.",
-            )}
+            {httpStatus == null
+              ? t("服务可能已收到上一次请求。点「重新生成」会再次发送。",
+                  "The provider may have received the previous request. Regenerate sends it again.")
+              : t("服务已响应。点「重新生成」会再次发送问题。",
+                  "The provider responded. Regenerate sends your question again.")}
           </p>
         )}
       {retryTime && Number.isFinite(retryTime.getTime()) && (

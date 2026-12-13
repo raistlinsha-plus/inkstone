@@ -29,6 +29,12 @@
 }
 .chat-question-actions {
   margin: 3px 2px 0;
+  align-self: stretch;
+  justify-content: flex-end;
+}
+.chat-question-actions,
+.chat-action-row {
+  position: relative;
 }
 .assistant-timeline :is(.chat-question-actions, .chat-action-row) > button {
   display: inline-grid;
@@ -47,10 +53,33 @@
   color: var(--ui-text);
   background: var(--ui-hover);
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .chat-question-group:not(:hover):not(:focus-within) .chat-question-actions {
     opacity: 0;
   }
+}
+@media (any-pointer: coarse) {
+  .assistant-timeline :is(.chat-question-actions, .chat-action-row) > button,
+  .block-label button.copy-text-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}
+/* Keep the feedback inside its action group without moving the other buttons. */
+:is(.chat-question-actions, .chat-action-row) > .copy-text-button[data-result="failed"] + .copy-text-feedback {
+  position: absolute;
+  inset-block-end: calc(100% + 2px);
+  inset-inline-start: 0;
+  z-index: 1;
+  max-inline-size: 100%;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ui-danger-surface);
+  pointer-events: none;
+}
+.chat-question-actions > .copy-text-button[data-result="failed"] + .copy-text-feedback {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 .assistant-timeline .chat-reply {
   position: relative;

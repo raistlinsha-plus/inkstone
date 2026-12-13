@@ -71,7 +71,7 @@ fn result_row(answer: Result<assistant::Conversation, String>) -> Value {
         json!({"candidateStatus":candidate.status, "transportReceipt":candidate.transport});
     row["contextReceipt"] = json!(candidate.context_receipt);
     let Some(a) = candidate.response.as_ref() else {
-        row["error"] = json!("candidate failed");
+        row["error"] = json!(candidate.error.as_deref().unwrap_or("candidate failed"));
         return row;
     };
     let mut ranges = Vec::new();
@@ -94,7 +94,9 @@ fn result_row(answer: Result<assistant::Conversation, String>) -> Value {
 #[tokio::test]
 #[ignore = "Needs explicit use of the locally configured model with synthetic data"]
 async fn qa1113_release_panel() {
-    let corpus = match std::env::var("INKSTONE_QA_SET").unwrap().as_str() {
+    let set = std::env::var("INKSTONE_QA_SET").unwrap();
+    let corpus = match set.as_str() {
+        "v201" => include_str!("../../evals/v2.0.1/questions.json"),
         "v114-confirmation" => include_str!("../../evals/v1.11.4/confirmation.json"),
         "v122-confirmation" => include_str!("../../evals/v1.12.2/confirmation.json"),
         "v200" => include_str!("../../evals/v2.0.0/questions.json"),
@@ -153,6 +155,10 @@ async fn qa1113_release_panel() {
                         evaluation_v086::isolated_state(data.path(), config, Default::default())
                             .unwrap();
                     state.client = client.clone();
+                    let auto = set == "v201";
+                    if auto {
+                        std::fs::write(state.config_file.with_file_name("web-search.json"), r#"{"enabled":true}"#).unwrap();
+                    }
                     let text = if case.body.is_empty() {
                         "# 隔离面板\n档架标签为玄禾；本页与日常提问无关。"
                     } else {
@@ -201,9 +207,13 @@ async fn qa1113_release_panel() {
                             ..Default::default()
                         }),
                         vision_consent: None,
-                        web_access: Some(crate::assistant_sources::WebAccess::LocalOnly),
+                        web_access: Some(if auto {
+                            crate::assistant_sources::WebAccess::Auto
+                        } else {
+                            crate::assistant_sources::WebAccess::LocalOnly
+                        }),
                     };
-                    let trace = eval_trace::Trace::new(6, 125);
+                    let trace = eval_trace::Trace::new(6, if auto { 255 } else { 125 });
                     let start = Instant::now();
                     let answer = eval_trace::TRACE
                         .scope(trace.clone(), Box::pin(run_ask(None, &state, input)))

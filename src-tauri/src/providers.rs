@@ -2,7 +2,8 @@ use crate::{files, models::*};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::Emitter;
+mod chat_response;
+pub(crate) use chat_response::completion_text;
 
 pub fn validate(provider: &Provider) -> Result<(), String> {
     if !(128..=12000).contains(&provider.max_input_chars) {
@@ -406,8 +407,14 @@ pub(crate) async fn request(
         // Short, bounded backoff for interrupted setup only. Never retry a
         // delivered POST here. Stop promptly when the user cancels.
         let mut reconnects = 0;
+        let setup_window = if answer { 22 } else { 9 };
         let mut response = loop {
             let mut req = client.post(&url).json(&body);
+            // The client limit includes the entire stream, even when reasoning
+            // chunks arrive continuously. Keep connect and cancellation bounds.
+            if answer && body["max_tokens"].as_u64().is_some_and(|n| n > 4096) {
+                req = req.timeout(std::time::Duration::from_secs(240));
+            }
             if let Some(key) = key.filter(|s| !s.is_empty()) {
                 req = req.bearer_auth(key);
             }
@@ -419,11 +426,17 @@ pub(crate) async fn request(
                 Ok(response) => break response,
                 Err(e)
                     if reconnects < HANDSHAKE_BACKOFF_MS.len()
-                        && started.elapsed().as_secs() < 9
-                        && transient_handshake(&e) =>
+                        && started.elapsed().as_secs() < setup_window
+                        // One more connection is safe only for an HTTPS
+                        // connector timeout, never a POST or response timeout.
+                        && (transient_handshake(&e) || (answer && reconnects == 0
+                            && e.is_connect() && e.is_timeout() && url.starts_with("https://"))) =>
                 {
                     let pause = std::time::Duration::from_millis(HANDSHAKE_BACKOFF_MS[reconnects]);
                     reconnects += 1;
+                    if answer && reconnects == 1 {
+                        crate::chat_transport::reconnecting();
+                    }
                     #[cfg(test)]
                     if let Some(trace) = &trace {
                         trace.reconnected(reconnects as u32);
@@ -438,7 +451,9 @@ pub(crate) async fn request(
                 }
                 Err(e) => {
                     if answer && e.is_connect() { crate::chat_transport::connection_failed(); }
-                    return Err(if e.is_timeout() { "连接模型服务超时" } else if e.is_connect() {
+                    return Err(if answer && e.is_timeout() && !e.is_connect() {
+                        "等待模型服务响应超时，服务可能已收到请求。"
+                    } else if e.is_timeout() { "连接模型服务超时" } else if e.is_connect() {
                         "无法连接模型服务，请检查地址和网络"
                     } else { "请求已发出，等待模型回复时连接中断。" }.into());
                 }
@@ -621,10 +636,17 @@ pub(crate) async fn json_completion(
     if system.chars().count() + user.chars().count() > provider.context_chars {
         return Err("结构化请求超过模型上下文上限".into());
     }
-    let body = json!({
+    let mut body = json!({
         "model": provider.model, "stream": false, "max_tokens": 3000,
         "messages": [{"role":"system","content":system},{"role":"user","content":user}]
     });
+    // Search planning has a five-second wall clock budget. It only needs
+    // a yes/no decision and a short public query.
+    if matches!(crate::request_receipt::structured_purpose(), crate::request_receipt::Service::WebPlan)
+        && supports_direct_qwen(provider)
+    {
+        body["enable_thinking"] = json!(false);
+    }
     let response = request(
         client,
         provider,
@@ -636,11 +658,8 @@ pub(crate) async fn json_completion(
     )
     .await?;
     let envelope = bounded_json(response, 512 * 1024, cancel).await?;
-    let raw = envelope
-        .pointer("/choices/0/message/content")
-        .and_then(Value::as_str)
-        .ok_or("模型未返回结构化结果")?
-        .trim();
+    let content = completion_text(&envelope)?;
+    let raw = content.trim();
     if matches!(crate::request_receipt::structured_purpose(), crate::request_receipt::Service::Answer) && !raw.is_empty() { crate::chat_transport::received_text(); }
     let raw = raw
         .strip_prefix("```json")
@@ -716,10 +735,38 @@ pub async fn stream_chat(
     app: Option<&tauri::AppHandle>,
     request_id: &str,
 ) -> Result<ChatOutput, String> {
-    stream_conversation(client, provider, key, system, &[], user, None, cancel, app, request_id).await
+    stream_conversation(client, provider, key, system, &[], user, None, ReplyKind::Grounded, cancel, app, request_id).await
 }
 
-pub async fn stream_conversation(
+#[derive(Clone, Copy)]
+pub(crate) enum ReplyKind {
+    General,
+    Grounded,
+}
+
+// The tested gateway accepts enable_thinking, but a low reasoning_effort
+// alone still exhausts 16k tokens before any visible text. Gate
+// extended parameters by endpoint AND model. A local server may advertise
+// the same model name with a much smaller context or a different protocol.
+fn supports_direct_qwen(provider: &Provider) -> bool {
+    let model = provider.model.trim().to_ascii_lowercase();
+    matches!(model.as_str(), "qwen4-35b-a3b" | "qwen4-max")
+        && reqwest::Url::parse(&provider.base_url).is_ok_and(|url| {
+            matches!(url.host_str(), Some("aihubmix.com" | "dashscope.aliyuncs.com"
+                | "dashscope-intl.aliyuncs.com" | "dashscope-us.aliyuncs.com"))
+        })
+}
+
+fn answer_body(provider: &Provider, messages: Vec<Value>, kind: ReplyKind) -> Value {
+    let mut body = json!({"model":provider.model, "stream":true, "messages":messages, "max_tokens":4096});
+    if matches!(kind, ReplyKind::General) && supports_direct_qwen(provider) {
+        body["max_tokens"] = json!(16_384);
+        body["enable_thinking"] = json!(false);
+    }
+    body
+}
+
+pub(crate) async fn stream_conversation(
     client: &reqwest::Client,
     provider: &Provider,
     key: Option<&str>,
@@ -727,6 +774,7 @@ pub async fn stream_conversation(
     previous: &[(String, String)],
     user: &str,
     image: Option<&str>,
+    kind: ReplyKind,
     cancel: &AtomicBool,
     app: Option<&tauri::AppHandle>,
     request_id: &str,
@@ -741,154 +789,65 @@ pub async fn stream_conversation(
         messages.push(json!({"role": "assistant", "content": answer}));
     }
     messages.push(json!({"role": "user", "content": content}));
-    let body = json!({"model":provider.model, "stream":true, "messages":messages, "max_tokens":4096});
+    let body = answer_body(provider, messages, kind);
     let response = request(client, provider, key, "chat/completions", body, cancel, 1).await?;
-    let receipt = response
-        .extensions()
-        .get::<crate::request_receipt::Handle>()
-        .copied();
-    let content_type = response
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-    if content_type.contains("application/json") {
-        let v = bounded_json(response, 1024 * 1024, cancel).await?;
-        let text = v
-            .pointer("/choices/0/message/content")
-            .and_then(Value::as_str)
-            .ok_or("问答 API 没有返回文本")?
-            .to_string();
-        if text.trim().is_empty() || text.len() > 100000 {
-            return Err("问答文本为空或超过长度限制".into());
-        }
-        crate::chat_transport::received_text();
-        if let Some(app) = app {
-            let _ = app.emit(
-                "chat-delta",
-                ChatEvent {
-                    request_id: request_id.into(),
-                    delta: text.clone(),
-                },
-            );
-        }
-        return Ok(ChatOutput {
-            text,
-            finish_reason: v
-                .pointer("/choices/0/finish_reason")
-                .and_then(Value::as_str)
-                .unwrap_or("unknown")
-                .into(),
-        });
-    }
-    let mut stream = response.bytes_stream();
-    let mut pending = Vec::<u8>::new();
-    let mut text = String::new();
-    let mut finished = false;
-    let mut finish_reason = String::from("stop");
-    loop {
-        let next = tokio::select! {
-            r=stream.next()=>r,
-            _=wait_cancel(cancel)=> {
-                if text.trim().is_empty() { return Err("已停止生成".into()); }
-                finish_reason = "cancelled".into();
-                finished = true;
-                break;
-            }
-        };
-        let Some(bytes) = next else {
-            break;
-        };
-        let bytes = match bytes {
-            Ok(bytes) => bytes,
-            Err(_) => return interrupted(text, "等待模型首字时连接中断。"),
-        };
-        pending.extend_from_slice(&bytes);
-        if pending.len() > 1024 * 1024 {
-            return interrupted(text, "服务返回的数据超过限制");
-        }
-        while let Some(end) = pending.iter().position(|b| *b == b'\n') {
-            let line = match String::from_utf8(pending.drain(..=end).collect()) {
-                Ok(line) => line, Err(_) => return interrupted(text, "服务返回了无效的 UTF-8 数据"),
-            };
-            let line = line.trim();
-            let Some(data) = line.strip_prefix("data:").map(str::trim) else {
-                continue;
-            };
-            if data == "[DONE]" {
-                finished = true;
-                break;
-            }
-            if data.is_empty() {
-                continue;
-            }
-            let v: Value = match serde_json::from_str(data) {
-                Ok(value) => value, Err(_) => return interrupted(text, "服务的流式响应不是兼容的 JSON"),
-            };
-            if let Some(handle) = receipt {
-                handle.usage(&v);
-            }
-            if v.get("error").is_some() {
-                return interrupted(text, "模型服务在生成过程中返回错误");
-            }
-            if let Some(delta) = v
-                .pointer("/choices/0/delta/content")
-                .and_then(Value::as_str)
-            {
-                if text.len() + delta.len() > 100000 {
-                    return interrupted(text, "回答超过长度限制");
-                }
-                if text.is_empty() && !delta.is_empty() { crate::chat_transport::received_text(); }
-                text.push_str(delta);
-                if let Some(app) = app {
-                    let _ = app.emit(
-                        "chat-delta",
-                        ChatEvent {
-                            request_id: request_id.into(),
-                            delta: delta.into(),
-                        },
-                    );
-                }
-            }
-            if let Some(reason) = v
-                .pointer("/choices/0/finish_reason")
-                .and_then(Value::as_str)
-            {
-                finish_reason = reason.into();
-                finished = true;
-            }
-        }
-        if finished {
-            break;
-        }
-    }
-    if cancel.load(Ordering::SeqCst) {
-        if text.trim().is_empty() {
-            return Err("已停止生成".into());
-        }
-        finish_reason = "cancelled".into();
-        finished = true;
-    }
-    if !finished { return interrupted(text, "等待模型首字时连接提前结束。"); }
-    if text.trim().is_empty() {
-        return Err("模型没有返回回答文本，请确认该模型支持对话".into());
-    }
-    Ok(ChatOutput {
-        text,
-        finish_reason,
-    })
+    chat_response::receive(response, cancel, app, request_id).await
 }
 
-fn interrupted(text: String, error: &str) -> Result<ChatOutput, String> {
-    if text.trim().is_empty() { Err(error.into()) }
-    else { Ok(ChatOutput {text, finish_reason:"interrupted".into()}) }
-}
 #[cfg(test)]
 pub(crate) use tests::mock_server;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reserve_room_for_reasoning_without_assuming_all_compatible_servers_support_it() {
+        let mut provider = Provider {
+            model: "qwen4-35b-a3b".into(),
+            base_url: "https://aihubmix.com/v1".into(),
+            ..Default::default()
+        };
+        let body = answer_body(&provider, vec![], ReplyKind::General);
+        assert_eq!(body["max_tokens"], 16_384);
+        assert_eq!(body["enable_thinking"], false);
+        assert!(body.get("thinking_budget").is_none());
+        let grounded = answer_body(&provider, vec![], ReplyKind::Grounded);
+        assert_eq!(grounded["max_tokens"], 4096);
+        assert!(grounded.get("enable_thinking").is_none());
+        for url in ["http://localhost:8080/v1", "https://aihubmix.com.invalid/v1"] {
+            provider.base_url = url.into();
+            let body = answer_body(&provider, vec![], ReplyKind::General);
+            assert_eq!(body["max_tokens"], 4096);
+            assert!(body.get("enable_thinking").is_none());
+        }
+        provider.base_url = "https://aihubmix.com/v1".into();
+        provider.model = "other".into();
+        assert!(!supports_direct_qwen(&provider));
+    }
+    #[cfg(not(feature = "desktop-e2e"))]
+    #[tokio::test]
+    async fn only_connection_timeouts_can_try_once_more() {
+        use std::{net::TcpListener, time::Duration};
+        for (scheme, expected) in [("https", 2), ("http", 1)] {
+            // Leave sockets queued so TLS never completes, or the HTTP POST
+            // has been sent but has not received a response.
+            let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+            let provider = Provider {
+                enabled: true,
+                base_url: format!("{scheme}://{}", socket.local_addr().unwrap()),
+                model: "test".into(),
+                ..Default::default()
+            };
+            let client = reqwest::Client::builder().no_proxy()
+                .connect_timeout(Duration::from_millis(150))
+                .timeout(Duration::from_millis(700)).build().unwrap();
+            let result = request(&client, &provider, None, "chat/completions",
+                json!({"stream":true}), &AtomicBool::new(false), 1).await;
+            assert!(result.unwrap_err().contains("超时"));
+            socket.set_nonblocking(true).unwrap();
+            assert_eq!(socket.incoming().take_while(Result::is_ok).count(), expected);
+        }
+    }
+
     #[tokio::test]
     async fn only_failed_handshakes_reconnect_and_never_repeat_a_post() {
         use std::{io::Read, net::TcpListener, time::Duration};

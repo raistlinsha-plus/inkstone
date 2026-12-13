@@ -1,6 +1,9 @@
-//! Two-input arithmetic from explicitly attributed, unqualified measurements.
-//! Both operands are parsed from the cited originals. Unsupported grammar leaves
+//! Arithmetic from explicitly attributed, unqualified measurements.
+//! All operands are parsed from the cited originals. Unsupported grammar leaves
 //! generation with the original excerpts and no calculated result.
+mod comparison;
+mod returns;
+
 const UNITS: &[&str] = &[
     "件", "台", "本", "份", "张", "支", "人", "名", "个", "元", "分钟", "小时", "天", "千克", "克",
     "毫升", "升", "米", "千米",
@@ -104,6 +107,33 @@ struct Operand<'a> {
     citation: usize,
 }
 
+// Quantities are non-negative thousandths. Reject extra precision instead of
+// silently rounding a source value, and never pass unparsed text as a number.
+fn fixed(value: &str) -> Option<i64> {
+    let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
+    if whole.is_empty()
+        || !whole.bytes().all(|b| b.is_ascii_digit())
+        || fraction.len() > 3
+        || !fraction.bytes().all(|b| b.is_ascii_digit())
+        || value.ends_with('.')
+    {
+        return None;
+    }
+    whole
+        .parse::<i64>()
+        .ok()?
+        .checked_mul(1000)?
+        .checked_add(format!("{fraction:0<3}").parse().ok()?)
+}
+
+fn decimal(value: i64) -> String {
+    let result = format!("{}.{:03}", value / 1000, value % 1000);
+    result
+        .trim_end_matches('0')
+        .trim_end_matches('.')
+        .to_owned()
+}
+
 fn operand<'a>(sources: &[(usize, &'a str)], name: &str, metric: &str) -> Option<Operand<'a>> {
     let mut input = None;
     for &(citation, source) in sources {
@@ -129,22 +159,10 @@ fn operand<'a>(sources: &[(usize, &'a str)], name: &str, metric: &str) -> Option
             .max_by_key(|u| u.len())
             .copied()?;
         let value = number_and_unit.strip_suffix(unit)?.trim();
-        let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
-        if citation == 0
-            || input.is_some()
-            || whole.is_empty()
-            || !whole.bytes().all(|b| b.is_ascii_digit())
-            || fraction.len() > 3
-            || !fraction.bytes().all(|b| b.is_ascii_digit())
-            || value.ends_with('.')
-        {
+        if citation == 0 || input.is_some() {
             return None;
         }
-        let milli = whole
-            .parse::<i64>()
-            .ok()?
-            .checked_mul(1000)?
-            .checked_add(format!("{fraction:0<3}").parse().ok()?)?;
+        let milli = fixed(value)?;
         input = Some(Operand {
             milli,
             value,
@@ -168,7 +186,17 @@ pub(super) fn input_facets(question: &str) -> Option<Vec<String>> {
 }
 
 pub(crate) fn calculation_note(question: &str, sources: &[(usize, &str)]) -> Option<String> {
-    let r = parse(question)?;
+    let Some(r) = parse(question) else {
+        if sources.len() < 2
+            || sources
+                .iter()
+                .enumerate()
+                .any(|(i, (id, _))| *id == 0 || sources[..i].iter().any(|(other, _)| other == id))
+        {
+            return None;
+        }
+        return comparison::note(question, sources).or_else(|| returns::note(question, sources));
+    };
     let [left, right] = r.labels;
     let a = operand(sources, left, r.metric)?;
     let b = operand(sources, right, r.metric)?;
@@ -191,8 +219,7 @@ pub(crate) fn calculation_note(question: &str, sources: &[(usize, &str)]) -> Opt
             format!("|{} − {}|", a.value, b.value),
         ),
     };
-    let result = format!("{}.{:03}", value / 1000, value % 1000);
-    let result = result.trim_end_matches('0').trim_end_matches('.');
+    let result = decimal(value);
     Some(format!("原文可复算的{}：{left} {} {unit} [{}]，{right} {} {unit} [{}]。{label}（{unit}）为 {expr} = {result}。",r.metric,a.value,a.citation,b.value,b.citation))
 }
 

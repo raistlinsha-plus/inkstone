@@ -4,9 +4,9 @@
 
 Inkstone is a local-first Markdown and AI workbench for Apple Silicon Macs. Bring your own model for everyday chat, read a document with citations or ask across one space. Turn a checked answer into a guest notice, illustrate it and schedule a checklist item in the same note.
 
-[**v2.0.0 source candidate and checksum**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0) · [**Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0-macos-preview.1) · [Desktop quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v2.0.0.en.md) · [Latest stable source (v1.11.3)](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
+[**v2.0.4 stable source and checksum**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [Desktop quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v2.0.4.en.md)
 
-**v2.0.0 is a prerelease.** In the first evaluation, chat scored 42/48 in standalone mode and 43/48 in the sidebar. Image generation disconnected twice in a row. Check the [test results and limitations](docs/DELIVERY-v2.0.0.en.md) before relying on either service.
+**New in 2.0.4** · Find a record by its full ID, compare several notes and follow citations across a space. [Results and limitations](docs/DELIVERY-v2.0.4.en.md)
 
 The separate test DMG is for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445) Windows 11 x64 is a source-only engineering candidate.
 
@@ -14,7 +14,7 @@ The separate test DMG is for Apple Silicon Macs running macOS 13 or later. The a
 
 Import the workshop announcement and correction into one space. Open the announcement and ask when guests may enter. It says **09:40**. Now ask the whole space for the latest room and time. Follow the citation to check **Bamboo Hall at 09:50**. Draft a guest notice and drag the checklist item into the calendar. Before sharing, review which files the ZIP will include.
 
-[Workshop exercise and Markdown files](examples/v1.18-workbench/README.md) · [Desktop guide](docs/USER-MANUAL.en.md) · [What changed in 2.0](docs/DELIVERY-v2.0.0.en.md)
+[Workshop exercise and Markdown files](examples/v1.18-workbench/README.md) · [Desktop guide](docs/USER-MANUAL.en.md) · [What changed in 2.0](docs/DELIVERY-v2.0.4.en.md)
 
 ## One changed deadline, one paragraph to update
 
@@ -41,6 +41,7 @@ The browser demo uses fictional notes and preset answers. No API key is needed. 
 | Work with photos | Import HEIC/HEIF, JPEG or PNG images. Search the text macOS recognizes locally, or ask a vision model about the image and save its description for later Q&A. |
 | Draft or revise | In **AI chat**, choose **Write** to draft, revise or prepare a checklist. Ask for a translation, a shorter version or a change of audience. |
 | Check a claim | Choose **Ask about this document**. Check the scope beside the composer before sending. Follow each citation back to the passage and inspect which sources the answer used. Standalone **AI chat** can also work with files selected for a single turn. |
+| Compare notes or find a record | Attach the notes, or choose a space and name files in 《brackets》. Include the full record ID for exact lookup. For a topic, use a question in your own words and inspect the cited passages. Space overviews may sample documents. |
 | Follow up on an answer | Turn a passage into a task, review its wording and select the destination note. In **Tasks**, add a due date or schedule time to work. In **Calendar**, drag the work session to reschedule it or open the source line. |
 | Maintain a project Wiki | Select the notes a Wiki may use, review proposed changes against the excerpts, and publish a topic or just its verified excerpts. Revisit the sources when they change. |
 | Read with a companion | Choose an optional pixel-art character for the page margin. Confirm completed work to unlock story chapters and illustrations, or enable focus mode for quiet writing. |
@@ -49,10 +50,10 @@ The browser demo uses fictional notes and preset answers. No API key is needed. 
 
 ## Try it from source
 
-The commands below use the public candidate. For the stable release, substitute `v1.11.3` for `v2.0.0`. On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
+On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v2.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.0.4 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -75,7 +76,7 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v2.0.0.en.md) | [交付与验证](docs/DELIVERY-v2.0.0.md) |
+| Release notes and verification | [Release notes](docs/DELIVERY-v2.0.4.en.md) | [交付与验证](docs/DELIVERY-v2.0.4.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
 [Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)

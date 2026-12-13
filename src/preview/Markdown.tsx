@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Copy, FilePenLine } from "lucide-react";
+import { FilePenLine } from "lucide-react";
+import CopyTextButton from "../CopyTextButton";
 import {
   codeBlocks,
   parseMarkdown,
@@ -537,17 +538,11 @@ export default function Markdown({
                 {chartControls ? <FilePenLine size={15} /> : msg("编辑源码")}
               </button>
             )}
-            <button
-              title={msg("复制")}
-              aria-label={msg("复制")}
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(node.value ?? "")
-                  .catch((e) => onError?.(String(e)))
-              }
-            >
-              {chartControls ? <Copy size={15} /> : msg("复制")}
-            </button>
+            <CopyTextButton
+              text={node.value ?? ""}
+              label={t("复制代码", "Copy code")}
+              showText={!chartControls}
+            />
           </div>
         );
         return (

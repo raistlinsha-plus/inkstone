@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  ArrowLeft,
   Check,
   ChevronRight,
   LoaderCircle,
@@ -45,14 +46,20 @@ export default function ModelServices({
   focusService,
   onClose,
   onSave,
-  onAdvanced,
+  advanced,
 }: {
   value: Settings;
   firstUse: boolean;
   focusService?: string;
   onClose: () => void;
   onSave: (s: Settings) => void;
-  onAdvanced: () => void;
+  advanced: {
+    utilities: ReactNode;
+    parameters: ReactNode;
+    actions: ReactNode;
+    busy: boolean;
+    dirty: boolean;
+  };
 }) {
   const { t } = useLocale();
   const initial = value.modelCatalog!;
@@ -72,8 +79,13 @@ export default function ModelServices({
   );
   const [defaults, setDefaults] = useState(false);
   const [search, setSearch] = useState("");
-  const [modelId, setModelId] = useState("");
-  const [usage, setUsage] = useState<ModelUse>("chat");
+  type ModelDraft = { id: string; usage: ModelUse };
+  const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>({});
+  const { id: modelId, usage } = modelDrafts[selected] ?? { id: "", usage: "chat" };
+  const editModel = (patch: Partial<ModelDraft>) =>
+    setModelDrafts((current) => ({ ...current, [selected]: { id: modelId, usage, ...patch } }));
+  const pendingModel = catalog.services.find((s) => modelDrafts[s.id]?.id.trim());
+  const modelInput = useRef<HTMLInputElement>(null);
   const [discovered, setDiscovered] = useState<string[]>([]);
   const [discoveryFilter, setDiscoveryFilter] = useState("");
   const [keys, setKeys] = useState<Record<string, string>>({});
@@ -84,18 +96,46 @@ export default function ModelServices({
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
+  const [originalCatalog] = useState(catalog);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const advancedLink = useRef<HTMLButtonElement>(null);
+  const backLink = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const locked = !!busy || advanced.busy;
+  // Service definitions and advanced parameters have separate save commands.
+  // Keep navigation available, but never silently drop or submit the other draft.
+  const serviceEdited = !!pendingModel || Object.keys(keys).length > 0 ||
+    (catalog !== originalCatalog && JSON.stringify(catalog) !== JSON.stringify(originalCatalog));
+  const otherDraft = showAdvanced ? serviceEdited : advanced.dirty;
+  const back = () => {
+    restoreFocus.current = true;
+    setShowAdvanced(false);
+  };
+  useLayoutEffect(() => {
+    if (showAdvanced) backLink.current?.focus();
+    else if (restoreFocus.current) {
+      advancedLink.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [showAdvanced]);
   const service = catalog.services.find((s) => s.id === selected);
   const [mainChat, setMainChat] = useState("");
   const [embedAccepted, setEmbedAccepted] = useState(false);
   function change(next: ModelCatalog) {
     setCatalog(next);
-    setDirty(true);
     setStatus("");
     setError("");
   }
   function update(patch: Partial<ModelService>) {
     if (!service) return;
+    if (patch.address !== undefined && patch.address !== service.address) {
+      const next = { ...keys };
+      delete next[service.id];
+      setKeys(next);
+      setDiscovered([]);
+      setDiscoveryFilter("");
+      setImageTest(null);
+    }
     change({
       ...catalog,
       services: catalog.services.map((s) =>
@@ -104,11 +144,11 @@ export default function ModelServices({
     });
   }
   function focus(id: string) {
+    setShowAdvanced(false);
     setDefaults(false);
     setImageTest(null);
+    if (selected === id) return;
     setSelected(id);
-    setModelId("");
-    setUsage("chat");
     setDiscovered([]);
     setDiscoveryFilter("");
     setStatus("");
@@ -194,11 +234,17 @@ export default function ModelServices({
             },
           ],
     });
-    setModelId("");
+    if (name === modelId.trim()) editModel({ id: "" });
     if (firstUse && usage === "chat") setMainChat(name);
   }
   async function save() {
-    if (busy) return;
+    if (locked || showAdvanced || advanced.dirty) return;
+    if (pendingModel && (!firstUse || pendingModel.id !== selected)) {
+      focus(pendingModel.id);
+      setError(t("请先添加已输入的模型 ID，或清空输入框。", "Add the pending model ID or clear the field before saving."));
+      requestAnimationFrame(() => modelInput.current?.focus());
+      return;
+    }
     setBusy("save");
     setError("");
     try {
@@ -266,9 +312,10 @@ export default function ModelServices({
   return (
     <ModalDialog
       label={t("模型服务", "Model services")}
-      className={"model-services-modal"+(firstUse&&catalog.services.length===1?" mc-quick-chat":"")}
+      className={`model-services-modal settings-modal${firstUse && catalog.services.length === 1 ? " mc-quick-chat" : ""}`}
       onClose={onClose}
-      busy={!!busy}
+      onEscape={showAdvanced ? back : onClose}
+      busy={locked}
     >
       <header className="modal-heading">
         <h2>
@@ -276,18 +323,24 @@ export default function ModelServices({
             ? t("连接问答模型", "Connect a chat model")
             : t("模型与设置", "Models and settings")}
         </h2>
+        {showAdvanced && (
+          <button type="button" className="mc-back" ref={backLink} disabled={locked} onClick={back}>
+            <ArrowLeft size={15} />
+            {t("返回模型服务", "Back to model services")}
+          </button>
+        )}
         <button
           type="button"
           className="icon-button"
           aria-label={t("关闭设置", "Close settings")}
-          disabled={!!busy}
+          disabled={locked}
           onClick={onClose}
         >
           <X size={18} />
         </button>
       </header>
       {firstUse && <p className="mc-chat-hint">{t("填写服务地址与密钥，获取模型或直接输入模型 ID 后保存。向量、重排与生图服务可稍后设置。","Enter the URL and key, then fetch models or type a model ID and save. Other services can be set up later.")}</p>}
-      <fieldset disabled={!!busy} className="mc-fields">
+      <fieldset disabled={locked} className="mc-fields">
         <div className="mc-body">
           <nav aria-label={t("模型服务", "Model services")} className="mc-nav">
             <div className="mc-nav-header">
@@ -297,6 +350,7 @@ export default function ModelServices({
                 className="icon-button"
                 title={t("添加服务", "Add provider")}
                 aria-label={t("添加服务", "Add provider")}
+                disabled={advanced.dirty}
                 onClick={addService}
               >
                 <Plus size={16} />
@@ -324,7 +378,7 @@ export default function ModelServices({
                     key={s.id}
                     className="mc-row"
                     aria-current={
-                      s.id === selected && !defaults ? "page" : undefined
+                      s.id === selected && !defaults && !showAdvanced ? "page" : undefined
                     }
                     onClick={() => focus(s.id)}
                   >
@@ -336,8 +390,9 @@ export default function ModelServices({
             </div>
             <button
               className="mc-row mc-default"
-              aria-current={defaults ? "page" : undefined}
+              aria-current={defaults && !showAdvanced ? "page" : undefined}
               onClick={() => {
+                setShowAdvanced(false);
                 setDefaults(true);
                 setError("");
                 setStatus("");
@@ -349,20 +404,16 @@ export default function ModelServices({
             {!firstUse && (
               <button
                 className="mc-row"
-                disabled={dirty}
-                title={
-                  dirty
-                    ? t("保存后再进入其他设置", "Save to access more settings")
-                    : undefined
-                }
-                onClick={onAdvanced}
+                ref={advancedLink}
+                aria-current={showAdvanced ? "page" : undefined}
+                onClick={() => setShowAdvanced(true)}
               >
                 {t("工作台与高级设置", "Workbench and advanced settings")}
                 <ChevronRight size={15} />
               </button>
             )}
           </nav>
-          <section className="mc-content">
+          <fieldset className="mc-content" hidden={showAdvanced} disabled={advanced.dirty}>
             {defaults ? (
               <>
                 <h3>{t("默认模型", "Default models")}</h3>
@@ -492,7 +543,6 @@ export default function ModelServices({
                         if (e.target.value) next[service.id] = e.target.value;
                         else delete next[service.id];
                         setKeys(next);
-                        setDirty(true);
                       }}
                     />
                   </label>
@@ -506,7 +556,6 @@ export default function ModelServices({
                           if (e.target.checked) next[service.id] = "";
                           else delete next[service.id];
                           setKeys(next);
-                          setDirty(true);
                         }}
                       />
                       {t(
@@ -530,7 +579,7 @@ export default function ModelServices({
                     <select
                       aria-label={t("模型用途", "Model use")}
                       value={usage}
-                      onChange={(e) => setUsage(e.target.value as ModelUse)}
+                      onChange={(e) => editModel({ usage: e.target.value as ModelUse })}
                     >
                       {(firstUse ? (["chat"] as ModelUse[]) : roles).map((u) => (
                         <option key={u} value={u}>
@@ -540,9 +589,10 @@ export default function ModelServices({
                     </select>
                     <input
                       aria-label={t("模型 ID", "Model ID")}
+                      ref={modelInput}
                       value={modelId}
                       placeholder={t("手动填写模型 ID", "Enter exact model ID")}
-                      onChange={(e) => setModelId(e.target.value)}
+                      onChange={(e) => editModel({ id: e.target.value })}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                           e.preventDefault();
@@ -674,51 +724,73 @@ export default function ModelServices({
                 </>
               )
             )}
-          </section>
-        </div>
-      </fieldset>
-      <footer className="mc-footer">
-        <div aria-live="polite" role={error ? "alert" : "status"}>
-          {busy ? (
-            <>
-              <LoaderCircle size={15} className="spin" />
-              {t("处理中…", "Working…")}
-            </>
-          ) : (
-            error || status
+          </fieldset>
+          {!firstUse && (
+            <section className="mc-content mc-advanced" hidden={!showAdvanced}>
+              <h3>{t("工作台与高级设置", "Workbench and advanced settings")}</h3>
+              {advanced.utilities}
+              <fieldset disabled={serviceEdited} className="mc-parameters">
+                {advanced.parameters}
+              </fieldset>
+            </section>
           )}
         </div>
-        {!!busy && busy !== "save" && (
-          <button
-            className="button small"
-            onClick={() =>
-              void invoke("cancel_provider_test").catch((e) =>
-                setError(systemMessage(String(e))),
-              )
-            }
-          >
-            {t("停止测试", "Stop test")}
+      </fieldset>
+      {otherDraft ? (
+        <footer className="mc-footer">
+          <div role="status">{showAdvanced
+            ? t("请先保存模型服务的更改，再编辑高级参数。", "Save the model service changes before editing parameters.")
+            : t("请先保存高级参数，再编辑模型服务。", "Save the advanced parameters before editing model services.")}</div>
+          <button className="button" onClick={showAdvanced ? back : () => setShowAdvanced(true)}>
+            {showAdvanced ? t("查看更改", "Review changes") : t("返回高级设置", "Back to advanced settings")}
           </button>
-        )}
-        <button
-          type="button"
-          className="button"
-          disabled={!!busy}
-          onClick={onClose}
-        >
-          {t("取消", "Cancel")}
-        </button>
-        <button
-          className="button primary"
-          disabled={!!busy}
-          onClick={() => void save()}
-        >
-          <Check size={15} />
-          {firstUse
-            ? t("保存并返回对话", "Save and return to chat")
-            : t("保存设置", "Save settings")}
-        </button>
-      </footer>
+        </footer>
+      ) : showAdvanced ? (
+        advanced.actions
+      ) : (
+        <footer className="mc-footer">
+          <div aria-live="polite" role={error ? "alert" : "status"}>
+            {busy ? (
+              <>
+                <LoaderCircle size={15} className="spin" />
+                {t("处理中…", "Working…")}
+              </>
+            ) : (
+              error || status
+            )}
+          </div>
+          {!!busy && busy !== "save" && (
+            <button
+              className="button small"
+              onClick={() =>
+                void invoke("cancel_provider_test").catch((e) =>
+                  setError(systemMessage(String(e))),
+                )
+              }
+            >
+              {t("停止测试", "Stop test")}
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            disabled={!!busy}
+            onClick={onClose}
+          >
+            {t("取消", "Cancel")}
+          </button>
+          <button
+            className="button primary"
+            disabled={!!busy}
+            onClick={() => void save()}
+          >
+            <Check size={15} />
+            {firstUse
+              ? t("保存并返回对话", "Save and return to chat")
+              : t("保存设置", "Save settings")}
+          </button>
+        </footer>
+      )}
     </ModalDialog>
   );
 }

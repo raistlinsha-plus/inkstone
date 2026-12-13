@@ -4,9 +4,9 @@
 
 砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。接入自己的模型，日常可以直接聊天，也可以请它阅读一篇文档或在一个空间里查证。核对原句后，把回答写成通知、配上图片，再将文中的清单排进日历。
 
-[**获取 v2.0.0 公开候选源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v2.0.0.md) · [稳定版源码 v1.11.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
+[**获取 v2.0.4 正式版源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v2.0.4.md)
 
-**v2.0.0 为预发布版本。** 独立问答和侧栏问答首测分别通过 42/48 和 43/48，文生图连续两次断线。使用前请查看[实测结果与已知限制](DELIVERY-v2.0.0.md)。
+**2.0.4 正式版** · 按完整编号查记录、跨篇对照版本、追溯空间问答的原文出处。[实测结果与限制](DELIVERY-v2.0.4.md)
 
 单独提供的测试版 DMG 适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
 
@@ -49,10 +49,10 @@
 
 ## 从源码开始
 
-下方命令使用 v2.0.0 公开候选源码。如需稳定版，将命令中的 `v2.0.0` 换为 `v1.11.3`。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
+在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v2.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.0.4 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -75,7 +75,7 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v2.0.0.md) | [Release notes](DELIVERY-v2.0.0.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v2.0.4.md) | [Release notes](DELIVERY-v2.0.4.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
 [架构说明](ARCHITECTURE-4A.zh-CN.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)

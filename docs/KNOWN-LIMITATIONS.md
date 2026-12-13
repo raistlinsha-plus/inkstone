@@ -1,5 +1,9 @@
 # Known limitations
 
+## v2.0.4 stable source
+
+Space overviews can sample notes. Exact record lookup requires current indexed passages. Keyword-only search may miss paraphrases. Inspect the original citations before relying on a comparison. The Apple Silicon test DMG is separate, ad hoc signed and unnotarized. Windows remains experimental. [Verification details](DELIVERY-v2.0.4.en.md)
+
 ## v2.0.0 candidate
 
 The first 48-question run scored 42/48 in standalone chat and 43/48 in the sidebar. Check details and source dates before sharing a draft. Two text-to-image requests disconnected and the remaining eight were skipped. Eight of ten separate reference edits returned images. Check your provider's request history before retrying to avoid paying twice. The ad hoc Mac preview is unnotarized. Windows remains an engineering candidate. [2.0 release notes](DELIVERY-v2.0.0.en.md)

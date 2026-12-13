@@ -1,12 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { setLanguagePreference } from "../i18n";
 import { ConversationTimeline } from "./ConversationPanel";
 import type { Conversation, Turn } from "./types";
 import type { ChatResponse } from "../types";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function mockClipboard() {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", {
+    languages: navigator.languages,
+    language: navigator.language,
+    clipboard: { writeText },
+  });
+  return writeText;
+}
 
 function timeline(
   response: ChatResponse,
@@ -100,6 +113,50 @@ function timeline(
   return onOpen;
 }
 
+test("copies only the chosen question, reply or code, keeping the cited export separate", async () => {
+  const writeText = mockClipboard();
+  const text = "**结果** [1]\n\n```ts\nconst x = 1;\n  return x;\n```";
+  const external = { id: "web", kind: "web" as const, label: "网页", citation: 1 };
+  const onCopy = vi.fn();
+  timeline({ text, externalSources: [external], finishReason: "stop", sources: [], warning: null }, undefined, onCopy);
+  for (const [label, content] of [
+    ["复制问题", "整理两份资料。"],
+    ["复制回答", text],
+    ["复制代码", "const x = 1;\n  return x;"],
+  ]) {
+    const button = screen.getByRole("button", { name: label });
+    fireEvent.click(button);
+    await waitFor(() => expect(button.title).toBe("已复制"));
+    expect(writeText).toHaveBeenLastCalledWith(content);
+  }
+  expect(writeText).toHaveBeenCalledTimes(3);
+  expect(onCopy).not.toHaveBeenCalled();
+  const more = screen.getByRole("button", { name: "更多回答操作" });
+  fireEvent.click(more);
+  fireEvent.click(screen.getByRole("button", { name: "复制 Markdown 与来源" }));
+  expect(onCopy).toHaveBeenCalledWith(expect.objectContaining({ text, externalSources: [external] }));
+  expect(document.activeElement).toBe(more);
+});
+
+test("reports clipboard denial in place and can retry a partial reply", async () => {
+  const writeText = mockClipboard().mockRejectedValueOnce(new Error("Denied"));
+  setLanguagePreference("en");
+  try {
+    timeline({ text: "Partial", sources: [], warning: null, finishReason: "interrupted" },
+      undefined, undefined, false, undefined, undefined, { retry: vi.fn(), archived: true });
+    const answer = screen.getByRole("button", { name: "Copy answer" });
+    fireEvent.click(answer);
+    expect(await screen.findByText(/Copy failed/)).toBeTruthy();
+    fireEvent.click(answer);
+    await waitFor(() => expect(answer.title).toBe("Copied"));
+    expect(screen.queryByText(/Copy failed/)).toBeNull();
+    expect(writeText.mock.calls).toEqual([["Partial"], ["Partial"]]);
+    expect(screen.getByRole("button", { name: "Copy question" })).toBeTruthy();
+  } finally {
+    setLanguagePreference("zh-CN");
+  }
+});
+
 test("carries the original question and answer only into its matching space", () => {
   const response = { finishReason: "no_evidence", text: "资料未记录交接地点。", sources: [], warning: null };
   const onTest = vi.fn();
@@ -169,6 +226,21 @@ test.each([
   });
   expect(screen.getByText(message)).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^本轮依据/ })).toBeNull();
+});
+
+test.each([true, false])("mixed routes distinguish a document reading receipt from web search (%s)", reading => {
+  timeline({
+    text: "分析结果", sources: [], finishReason: "stop", warning: null,
+    trace: {
+      route: "mixed", steps: [], unread: [],
+      reading: reading ? { hash: "v1", sentChars: 50, totalChars: 90, start: 0, next: 50, full: false } : null,
+    },
+  });
+  if (reading) expect(screen.getByText("原文与常识 · 分段阅读")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "更多回答操作" }));
+  fireEvent.click(screen.getByText("技术详情"));
+  expect(screen.getByText(reading ? "原文与常识" : "本地资料和公开网页")).toBeTruthy();
+  expect(screen.queryByText(reading ? "本地资料和公开网页" : "原文与常识")).toBeNull();
 });
 
 test("legacy search failure shows its reason once and keeps the historical trace in details", () => {
@@ -265,7 +337,8 @@ test("legacy generic web notices use a concise explanation and retain the full d
     vi.fn(),
     onCopy,
   );
-  fireEvent.click(screen.getByRole("button", { name: "复制 Markdown" }));
+  fireEvent.click(screen.getByRole("button", { name: "更多回答操作" }));
+  fireEvent.click(screen.getByRole("button", { name: "复制 Markdown 与来源" }));
   expect(onCopy.mock.lastCall?.[0].text).toBe(
     "暂时无法联网核实。请稍后重试，或添加可供核对的资料。",
   );

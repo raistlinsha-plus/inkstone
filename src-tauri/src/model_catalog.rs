@@ -479,12 +479,7 @@ async fn probe(
         "chat" => {
             let r=providers::request(&state.client,&p,key,"chat/completions",serde_json::json!({"model":model,"messages":[{"role":"user","content":"Reply OK."}],"stream":false}),&cancel,1).await?;
             let v = providers::bounded_json(r, 2 * 1024 * 1024, &cancel).await?;
-            if v["choices"][0]["message"]["content"]
-                .as_str()
-                .is_none_or(|s| s.trim().is_empty())
-            {
-                return Err("模型未返回回答文本".into());
-            }
+            providers::completion_text(&v)?;
         }
         "embedding" => {
             providers::embed(&state.client, &p, key, &["连接测试".into()], &cancel).await?;

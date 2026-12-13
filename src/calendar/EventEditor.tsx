@@ -374,6 +374,7 @@ export default function EventEditor({
           <span>{msg("删除此事项？可通过文档撤销恢复。")}</span>
           <button
             type="button"
+            autoFocus
             onClick={() => setConfirmDelete(false)}
             disabled={waiting}
           >

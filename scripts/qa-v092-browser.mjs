@@ -227,7 +227,7 @@ try {
     await panel.getByRole("button", { name: "发送问题" }).click();
     await panel.getByRole("heading", { name: "甲方案参与人数较多" }).waitFor();
     await panel.getByRole("table").waitFor();
-    await panel.getByRole("button", { name: "复制 Markdown" }).waitFor();
+    await panel.getByRole("button", { name: "复制回答", exact: true }).waitFor();
     assert.equal(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
     checks.push("Library follows both system themes, selection follows the open document, and its cited tabular answer fits the side panel");
     await finish();
