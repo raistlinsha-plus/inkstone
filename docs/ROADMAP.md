@@ -1,5 +1,22 @@
 # Inkstone roadmap
 
+## Current release · 2.0.4 (10274)
+
+The [stable source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) is available. Try [the two-note demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) to see how checking one note differs from searching a space. [Release scope and limits](DELIVERY-v2.0.4.en.md)
+
+Items for further verification
+
+- Test paraphrases, conflicting revisions and missing evidence on unseen documents. Check citations alongside the answers.
+- Check first launch, upgrades and recovery on a clean Apple Silicon Mac. The separate test DMG remains unnotarized.
+- Investigate the WebView2 timeout in the [Windows Server run](https://github.com/raistlinsha-plus/inkstone/actions/runs/49108742597). There is no Windows installer release.
+
+## Earlier plans
+
+The sections below preserve the plans and acceptance criteria at the time.
+
+<details>
+<summary>Show the 2.0 candidate and earlier milestones</summary>
+
 ## v2.0.0 public candidate
 
 Try the source preview beside the composer, review draft citations, check the export list and schedule tasks from the week view. The remaining checks include chat quality on new questions, image service reliability and upgrade recovery. [Results and open checks](DELIVERY-v2.0.0.en.md)
@@ -57,7 +74,7 @@ Plan dated 2026-11-28. **v1.2.0-rc.1** was the next planned milestone. It follow
 
 The frozen offline keyword replay placed 21 of 53 annotated answer points in the model context, including just 2 of 13 follow-up points. Trace where supporting passages disappear on follow-ups. Report evidence coverage, live-answer correctness and citation support separately. Investigate and retest any regression on the paired questions before release. [Evaluation record](../evals/v1.0/rc5/README.md) · [Known limitations](KNOWN-LIMITATIONS.md) · [Native UI regression checklist (Chinese)](design/v1.2-frontend-roadmap.zh-CN.md)
 
-**Mac distribution.** The stable release provides source and its checksum. A separate [test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) contains an ad hoc signed app without Developer ID signing or Apple notarization. For a future notarized installer, the release checks are as follows. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
+**Mac distribution.** The stable release provides source and its checksum. A separate [test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) contains an ad hoc signed app without Developer ID signing or Apple notarization. For a future notarized installer, the release checks are as follows. Review third-party licenses and artwork, sign with Developer ID, notarize with Apple and test first launch, upgrade and rollback using the exact download on a clean Apple Silicon Mac with Gatekeeper enabled. List the availability of stable source and the installer separately. [macOS release procedure](MACOS_RELEASE.md)
 
 ## Proposed releases after 1.2
 
@@ -87,3 +104,5 @@ Traditional Chinese is the proposed first additional interface language. Review 
 - [The plans for RC.5, 1.1 and 1.2 (中文)](design/v1.2-integration.zh-CN.md) document the task, localization and context changes integrated in this beta.
 
 To reproduce a problem or contribute an independent evaluation, use a fictional document you can share. [Contributing](../CONTRIBUTING.md)
+
+</details>

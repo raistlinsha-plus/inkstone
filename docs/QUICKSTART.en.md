@@ -2,7 +2,9 @@
 
 Use an Apple Silicon Mac running macOS 13 or later. The v2.0.4 stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
 
-**Try a brief first.** In the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo), choose **Review changes → Last section**, select the new checklist deadline, apply it, then undo. In the [invitation exercise](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo), try removing the required phrase. Both exercises use fictional notes and need no installation or model key.
+**Try two notes first.** Switch sources in the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) and open the citation to see why 09:40 changed to 09:50. It uses fictional notes and fixed answers without a model key. You can also [update a brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) or [revise an invitation](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo).
+
+**Use your own model.** Unzip the [exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) and import just the two notes in `en` into a new space. Keep the answer key in `START-HERE.md` outside the space. After connecting a model, open Announcement and choose **Ask about this document**. Next, attach the space in **AI chat**. Ask both times, “Where and when should guests arrive on 18 December?” Open each citation to see when the correction becomes available.
 
 [简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v2.0.4.en.md)
 
@@ -61,7 +63,7 @@ Keyword search runs locally. A real answer sends the question, relevant context 
 
 1. Open a saved note and choose **Ask about this document**. Ask for a summary with sources. Start a second conversation in **AI chat** and ask for a guest invitation. You can move between the two conversations while they run.
 2. Return to the first conversation and open a citation to check the summary. If a stream breaks, read the text that arrived and retry manually if needed. A rate-limit message may include a suggested time to retry.
-3. In **Office tasks**, choose meeting materials and select two weekly reports. Ask for a 30-minute agenda and an invitation. Return to chat during generation, reopen the job, check the quotes and save each document separately. An informational meeting can have an empty action list.
+3. In **AI chat → Write → Meeting templates**, choose meeting materials and select two weekly reports. Ask for a 30-minute agenda and an invitation. Return to chat during generation, reopen the job, check the quotes and save each document separately. An informational meeting can have an empty action list.
 
 ## Next steps
 

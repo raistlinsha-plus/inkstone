@@ -11,10 +11,10 @@
 | Ask an everyday question or revise an earlier draft | Open **AI chat**. For a revision, refer to the turn and option you want to change. | Open another conversation while you wait, then return to read the result. |
 | Summarize an open note and distinguish current material from history | Save the note and choose **Ask about this document**. | Open the cited text and check dates, versions and which person or project each fact describes. |
 | Turn verified facts into a guest notice | Check the correction in a space answer, draft the notice and save its artwork | Schedule the checklist item and return to its original line |
-| Prepare a meeting from weekly reports | In **Office tasks**, choose meeting materials, add the reports and specify the duration. | Reopen the job, review the quotes, then save the agenda and invitation separately. |
+| Prepare a meeting from weekly reports | In **AI chat → Write → Meeting templates**, choose meeting materials, add the reports and specify the duration. | Reopen the job, review the quotes, then save the agenda and invitation separately. |
 | Inspect how a space retrieves sources | Open space management to inspect retrieval settings and document chunks. | Preview splits, merges and exclusions before applying them. [Guide to editing chunks](DELIVERY-v1.10.0.en.md) |
 
-In the v1.11.3 evaluation, standalone chat passed 36/48 on the first attempt and the document sidebar passed 29/48. If a stream breaks, Inkstone keeps the text that arrived. You can retry manually. [v1.11.3 guide and results](DELIVERY-v1.11.3.en.md)
+Try [the two-note workshop](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) to see how the source selection changes an answer. In keyword mode, v2.0.4 gave complete answers to 17 of 18 synthetic development questions. One answer added writing instructions the user never gave. Results depend on your notes and model. [Evaluation and limitations](../evals/v2.0.4/README.md)
 
 ## Bring a source change into an existing brief
 
@@ -43,7 +43,7 @@ Import a project plan and a retrospective into one space. Search for a phrase to
 | Calendar | See work sessions, deadlines and follow-ups in the week view. Drag a session to change when you will work. | Schedule edits go back to the source. Open an item's document link to jump to the line. Document calendar entries also support ICS export. |
 | Search and document Q&A | Use keyword search offline or ask about a specific document or space. | Results point to the relevant passage. A saved answer retains the cited excerpt for comparison with the current text. |
 | AI chat | Ask questions, translate or revise a draft. Add sources for a turn. Use text recognized in a picture, its description or a preview you confirm. | Keep chat history and source references. Save an answer as a note, or preview and save a generated or edited image to a space. |
-| Office tasks | Prepare meeting materials or update a brief from notes or a published topic. | Review the agenda, invitation and actions, or apply edits paragraph by paragraph. Confirm changes to task deadlines and follow-up dates separately. |
+| Meeting templates and briefs in Write | Prepare meeting materials or update a brief from notes or a published topic. | Review the agenda, invitation and actions, or apply edits paragraph by paragraph. Confirm changes to task deadlines and follow-up dates separately. |
 | Knowledge topics | Select sources in a space, inspect proposed topics and check conflicting accounts. | Published topics link to their evidence. Reject a proposal or publish only verified excerpts when appropriate. |
 | Study companion | Choose an optional page-edge character and decide which completed work to record. | Confirmed experiences, story progress and unlocked artwork stay on your Mac. |
 

@@ -2,7 +2,7 @@
 
 ## v2.0.4 stable source
 
-Space overviews can sample notes. Exact record lookup requires current indexed passages. Keyword-only search may miss paraphrases. Inspect the original citations before relying on a comparison. The Apple Silicon test DMG is separate, ad hoc signed and unnotarized. Windows remains experimental. [Verification details](DELIVERY-v2.0.4.en.md)
+Space overviews can sample notes. Exact record lookup requires current indexed passages. Keyword-only search may miss paraphrases. Inspect the original citations before relying on a comparison. The Apple Silicon test DMG is separate, ad hoc signed and unnotarized. Windows remains experimental. The [Windows Server smoke test](https://github.com/raistlinsha-plus/inkstone/actions/runs/49108742597) installed the app but timed out waiting for WebView2 to display it. No Windows installer is published. [Verification details](DELIVERY-v2.0.4.en.md)
 
 ## v2.0.0 candidate
 
