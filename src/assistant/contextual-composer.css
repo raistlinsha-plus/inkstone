@@ -213,3 +213,11 @@
 @container (max-width: 400px) {
   .agent-composer .composer-web-toggle > span { display: none; }
 }
+
+.agent-composer .turn-scope {
+  grid-column:1/-1;display:flex;align-items:center;gap:8px;min-width:0;
+  color:var(--ui-accent);font-size:12px;padding:0 2px 4px;
+}
+.turn-scope span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turn-scope svg {vertical-align:-2px;margin-inline-end:5px}
+.agent-composer .turn-scope select {border:none; background:var(--ui-selected);border-radius:7px;max-width:42%;padding:3px 6px;font:inherit;color:inherit;cursor:pointer}

@@ -225,6 +225,9 @@ it("resets form state when imported copies share event IDs in different document
     target: { value: "A的未保存草稿" },
   });
   fireEvent.click(screen.getByRole("button", { name: "B事项1" }));
+  expect((screen.getByLabelText("事项标题") as HTMLInputElement).value).toBe("A的未保存草稿");
+  fireEvent.click(screen.getByRole("button", {name:"取消"}));
+  fireEvent.click(screen.getByRole("button", {name:"B事项1"}));
   expect((screen.getByLabelText("事项标题") as HTMLInputElement).value).toBe(
     "B事项1",
   );
@@ -659,4 +662,74 @@ it("reopens the calendar board after viewing an unchanged task or event source",
   }
   expect(props.onOpen).toHaveBeenCalledTimes(2);
   expect(props.onPatch).not.toHaveBeenCalled();
+});
+
+it("keeps a dirty event intact when selecting another event or a free slot", () => {
+  render(
+    <ProjectCalendar
+      documents={[document("A", 2)]}
+      onOpen={vi.fn()}
+      onError={vi.fn()}
+      onPatch={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "A事项1" }));
+  fireEvent.change(screen.getByLabelText("事项标题"), {
+    target: { value: "保留的草稿" },
+  });
+  for (const name of ["A事项2", "empty time slot", "A事项1"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect((screen.getByLabelText("事项标题") as HTMLInputElement).value).toBe(
+      "保留的草稿",
+    );
+    expect(screen.getByRole("alert").textContent).toContain("先保存");
+  }
+});
+it("resolves event identity after line changes and refuses ambiguous copies", async () => {
+  const { resolvePlanningLine } = await import("../tasks/project");
+  const doc = document("A");
+  const open = vi.fn();
+  render(
+    <ProjectCalendar
+      documents={[doc]}
+      onOpen={open}
+      onError={vi.fn()}
+      onPatch={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "A事项1" }));
+  fireEvent.click(screen.getByRole("button", { name: "回到原文 ↗" }));
+  const source = open.mock.calls[0][0];
+  expect(source.documentId).toBe("A");
+  expect(resolvePlanningLine("1\n2\n3\n" + doc.content, source)).toBe(
+    source.line + 3,
+  );
+  expect(
+    resolvePlanningLine(doc.content + "\n\n" + doc.content, source),
+  ).toBeUndefined();
+  expect(
+    resolvePlanningLine(
+      doc.content.replace(source.event.eventId, crypto.randomUUID()),
+      source,
+    ),
+  ).toBeUndefined();
+});
+it("can schedule an undated item from the calendar without mutating the task first", () => {
+  const patch = vi.fn();
+  const doc = {
+    ...document("T"),
+    content: taskLine({ id: crypto.randomUUID(), title: "周五核对来宾通知" }),
+  };
+  render(
+    <ProjectCalendar
+      documents={[doc]}
+      onOpen={vi.fn()}
+      onError={vi.fn()}
+      onPatch={patch}
+    />,
+  );
+  fireEvent.click(screen.getByText(/待安排/, { selector: "summary" }));
+  fireEvent.click(screen.getByText("周五核对来宾通知"));
+  expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
+  expect(patch).not.toHaveBeenCalled();
 });

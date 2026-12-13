@@ -17,11 +17,12 @@ fn decode(src: &Path, preview: &Path, recognize: bool) -> Result<String, String>
     let path = |p: &Path| CString::new(p.as_os_str().as_bytes()).map_err(|e| e.to_string());
     let src = path(src)?;
     let preview = path(preview)?;
-    #[cfg(test)]
-    if recognize {
-        OCR_CALLS.set(OCR_CALLS.get() + 1);
-    }
-    let result = unsafe { inkstone_decode(src.as_ptr(), preview.as_ptr(), i32::from(recognize)) };
+    let mode = if recognize && std::env::var("INKSTONE_OCR_WORKER").as_deref() == Ok("quick") {
+        2
+    } else {
+        i32::from(recognize)
+    };
+    let result = unsafe { inkstone_decode(src.as_ptr(), preview.as_ptr(), mode) };
     if result.is_null() {
         return Err("系统无法解码这张图片".into());
     }
@@ -125,6 +126,19 @@ fn import_image_with_ocr(
                 return Ok(existing);
             }
         }
+        #[cfg(target_os = "macos")]
+        let (text, preview, recognition_warning) = {
+            decode(&original, &tmp.join("preview.jpg"), false)?;
+            let (text, warning) = if recognize {
+                ocr::import_text(&original)
+            } else {
+                (ocr::PENDING.to_owned(), None)
+            };
+            (text, true, warning)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let recognition_warning: Option<String> = None;
+        #[cfg(not(target_os = "macos"))]
         let (text, preview) = match decode(&original, &tmp.join("preview.jpg"), recognize) {
             Ok(_) if !recognize => (ocr::PENDING.to_owned(), true),
             Ok(text) => (text, true),
@@ -167,9 +181,9 @@ fn import_image_with_ocr(
             existing: false,
             actual_folder: Some(folder.to_owned()),
             warning: match (preview, index.err()) {
-                (true, None) => None,
+                (true, None) => recognition_warning,
                 (false, None) => Some(CODEC_MESSAGE.into()),
-                (true, Some(e)) => Some(format!("图片已保存，本地索引待更新。{e}")),
+                (true, Some(e)) => Some(format!("{}本地索引待更新。{e}", recognition_warning.as_deref().unwrap_or("图片已保存。"))),
                 (false, Some(e)) => Some(format!("{CODEC_MESSAGE} 本地索引待更新。{e}")),
             },
         })

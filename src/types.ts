@@ -75,6 +75,7 @@ export interface Chunk {
   endLine: number;
 }
 export interface IndexPlan {
+  remaining?: number;
   jobId: string;
   documents: { path: string; content: string; hash: string }[];
   skipped: number;

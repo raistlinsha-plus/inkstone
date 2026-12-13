@@ -627,6 +627,7 @@ impl<'a> Working<'a> {
         let id = format!("slice-{}", uuid::Uuid::new_v4());
         state.cancel_index.store(false, Ordering::SeqCst);
         *job = Some(Job {
+            pending: Default::default(),
             id: id.clone(),
             root: ws.root.clone(),
             profile: "local-slices".into(),
@@ -808,6 +809,20 @@ pub(crate) struct Pending {
     revision: String,
     pub(crate) inputs: Vec<String>,
 }
+pub(crate) fn clear_vectors(c: &mut Connection) -> Result<(), String> {
+    let tx = c.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(err)?;
+    // History keeps the old layout and exclusions, with its old model bytes removed.
+    tx.execute_batch("DROP TABLE IF EXISTS vectors;
+        DELETE FROM meta WHERE key IN ('vector_dim','vector_profile');
+        UPDATE documents SET embedding_profile='' WHERE embedding_profile<>'keyword-v3';
+        UPDATE chunk_manifests SET manifest=json_remove(manifest,'$.embeddingProfile');
+        DELETE FROM slice_history_vectors;
+        UPDATE slice_history SET snapshot=json_set(snapshot,
+            '$.vector_indices',json('[]'),'$.vector_profile',NULL,'$.profile','keyword-v3');
+        UPDATE slice_history SET snapshot=json_remove(snapshot,'$.manifest.embeddingProfile');").map_err(err)?;
+    tx.commit().map_err(err)
+}
+
 pub(crate) fn pending(
     c: &Connection,
     path: &str,
@@ -841,7 +856,7 @@ pub(crate) fn pending(
         .map_err(err)?
     {
         return Err(
-            "空间仍有其他模型的向量，请先恢复原模型或备份后清空索引再全量建库。未发起向量请求。"
+            "空间仍有其他模型的向量，请先恢复原模型，或在资料索引中选择「只清除向量」后重新建库。未发起向量请求。"
                 .into(),
         );
     }

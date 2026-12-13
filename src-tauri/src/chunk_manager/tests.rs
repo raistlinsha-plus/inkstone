@@ -582,3 +582,23 @@ fn half_line_exclusions_survive_retrieval_and_short_passage_fallback_in_external
         crate::candidate_reading::fast_context(&f.ws, &found, 3200, Some(FILE), None).is_empty()
     );
 }
+
+#[test]
+fn reset_only_vectors_keeps_manual_exclusions_and_undo() {
+    let f=Fixture::new();
+    f.create(FILE,DOC,true);
+    f.run(&f.edit("exclude",1,None)).unwrap();
+    let mut conn=db::open(&f.ws.db).unwrap();
+    clear_vectors(&mut conn).unwrap();
+    assert!(!db::has_vectors(&conn));
+    let hash=files::hash(DOC);
+    assert_eq!(counts(&conn,FILE,Some(&hash)).unwrap(),(2,0,1,true));
+    assert!(db::lexical(&conn,"10246",Some(FILE)).is_empty());
+    let p=f.load();
+    assert!(p.items[1].excluded&&p.can_undo);
+    let tx=conn.transaction().unwrap();
+    restore(&tx,FILE,FILE,&hash,&p.revision).unwrap();
+    tx.commit().unwrap();
+    assert_eq!(counts(&conn,FILE,Some(&hash)).unwrap(),(3,0,0,false));
+    assert_eq!(db::lexical(&conn,"10246",Some(FILE)).len(),1);
+}

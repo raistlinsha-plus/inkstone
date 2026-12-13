@@ -168,10 +168,10 @@ mod tests {
         let cfg = evaluation_v086::saved_settings().unwrap();
         let temp = tempfile::tempdir().unwrap();
         let state = evaluation_v086::isolated_state(temp.path(), cfg.clone(), credentials::CredentialReader::default()).unwrap();
-        let cases: Vec<serde_json::Value> = serde_json::from_str(match std::env::var("INKSTONE_OFFICE_SET").as_deref() { Ok("v118" | "v118-checked") => include_str!("../../evals/v1.18.0/writing.json"), Ok("v118-new") => include_str!("../../evals/v1.18.0/checked-holdout.json"), _ => include_str!("../../evals/v1.15/writing.json") }).unwrap();
+        let cases: Vec<serde_json::Value> = serde_json::from_str(match std::env::var("INKSTONE_OFFICE_SET").as_deref() { Ok("v200") => include_str!("../../evals/v2.0.0/writing.json"), Ok("v118" | "v118-checked") => include_str!("../../evals/v1.18.0/writing.json"), Ok("v118-new") => include_str!("../../evals/v1.18.0/checked-holdout.json"), _ => include_str!("../../evals/v1.15/writing.json") }).unwrap();
         for (i, case) in cases.iter().enumerate() {
             let source = case["source"].as_str().unwrap();
-            let checked = matches!(std::env::var("INKSTONE_OFFICE_SET").as_deref(), Ok("v118-checked" | "v118-new"));
+            let checked = matches!(std::env::var("INKSTONE_OFFICE_SET").as_deref(), Ok("v118-checked" | "v118-new" | "v200"));
             let excerpt = if checked { json!({"draft":source,"verifiedExcerpts":format!("[1] 已核对材料\n{source}")}).to_string() } else { source.to_owned() };
             let trace = eval_trace::Trace::new(1, 90);
             let result = evaluation_v086::CREDENTIAL_DIRECTORY.scope(evaluation_v086::saved_credential_directory().unwrap(),

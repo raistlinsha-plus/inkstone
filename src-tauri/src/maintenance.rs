@@ -204,6 +204,7 @@ impl Drop for SnapshotGuard {
         }
     }
 }
+pub mod note;
 const FORMAT: u32 = 4;
 const STORES: [&str; 3] = ["assistant.sqlite3", "companion.sqlite3", "wiki.sqlite3"];
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
@@ -266,6 +267,7 @@ pub struct BackupReport {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupValidation {
+    notes: Vec<note::Note>,
     valid: bool,
     path: String,
     files: usize,
@@ -331,7 +333,7 @@ fn validate_name(name: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn hash_file(path: &Path) -> Result<(u64, String), String> {
+pub(crate) fn hash_file(path: &Path) -> Result<(u64, String), String> {
     let mut input = File::open(path).map_err(err)?;
     hash_reader(&mut input)
 }
@@ -1010,6 +1012,7 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
             restored_catalog_check(&stage, m)?;
             crate::chunk_manager::portable::import(&stage, None)?;
             Ok(BackupValidation {
+                notes: note::catalogue(&stage.join("library/catalog.sqlite3"))?,
                 valid: true,
                 path: path.display().to_string(),
                 files: m.files.len(),
@@ -1027,6 +1030,7 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
     match outcome {
         Ok(report) => Ok(report),
         Err(error) => Ok(BackupValidation {
+            notes: vec![],
             valid: false,
             path: path.display().to_string(),
             files: 0,

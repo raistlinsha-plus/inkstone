@@ -331,3 +331,39 @@ test("an entered folder lists only direct children and all create paths use the 
     vi.unstubAllGlobals();
   }
 });
+
+test("all ready notes remain searchable beyond the first page and old list limit", async () => {
+  const notes = Array.from({ length: 2001 }, (_, index) => ({
+    id: String(index),
+    path: String(index),
+    title: `资料${index + 1}.md`,
+    status: "ready" as const, projectId: "s1", updated: 1, opened: 1, source: "",
+  }));
+  renderLibrary(async () => {}, notes);
+  const more = document.querySelector<HTMLButtonElement>(".library-more")!;
+  expect(more.textContent).toContain("60 / 2001");
+  fireEvent.click(more);
+  expect(more.textContent).toContain("120 / 2001");
+  fireEvent.change(screen.getByLabelText("查找文档"), { target: { value: "资料2001" } });
+  expect(screen.getByText("资料2001.md")).toBeTruthy();
+  expect(screen.queryByText(/加载更多/)).toBeNull();
+}, 12000);
+
+test("single-note ZIPs start private and export only the last reviewed file manifest", async () => {
+  const d = { id: "1", title: "导出.md", path: "1.md", status: "ready" as const, projectId: "s1", updated: 1, opened: 1, source: "" };
+  api.invoke.mockImplementation(async (cmd, args) => {
+    if (cmd === "library_bundle_preview") return { files: args.options.linked ? ["导出.md","相关.md"] : ["导出.md"], digest: args.options.linked ? "all" : "self", warnings: ["缺失的图片"], documents:1, bytes:100 };
+    if(cmd === "library_export")return;
+    return {version:1,sort:"nameAsc",pinnedCollapsed:false};
+  });
+  renderLibrary(async () => {}, [d]);
+  fireEvent.click(screen.getByLabelText("文档操作 导出.md"));
+  fireEvent.click(await screen.findByText("导出含附件包"));
+  await screen.findByText("缺失的图片");
+  expect(api.invoke).toHaveBeenCalledWith("library_bundle_preview",{projectId:"s1",documentId:"1",options:{linked:false,originals:false}});
+  expect(api.invoke.mock.calls.some(([cmd])=>cmd==="library_export")).toBe(false);
+  fireEvent.click(screen.getByLabelText("包含本空间的关联文档及其后续链接"));
+  await screen.findByText("相关.md");
+  fireEvent.click(screen.getByRole("button",{name:"导出 ZIP…"}));
+  expect(api.invoke).toHaveBeenCalledWith("library_export",{projectId:"s1",documentId:"1",options:{linked:true,originals:false},bundle:true,digest:"all"});
+});

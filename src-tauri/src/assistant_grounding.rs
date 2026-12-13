@@ -125,6 +125,14 @@ pub(crate) fn weekday_question(
 
 pub fn is_followup(question: &str, has_parent: bool) -> bool {
     let q = question.trim_start();
+    // A reference to this space's records can stand on its own in a first
+    // turn. In particular, "这些资料里..." has no preceding answer to resolve.
+    if !has_parent && ["这些资料", "这些文档", "这些记录", "这些文件", "这些笔记",
+        "这个空间", "这个库", "这个知识库", "这个项目", "这个资料库"]
+        .iter().any(|marker| q.starts_with(marker))
+    {
+        return false;
+    }
     // Temporal demonstratives can introduce a fully specified first question
     // ("这次由哪个部门承办？"). Retrieval still verifies the asserted fact.
     let temporal = [

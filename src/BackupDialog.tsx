@@ -1,3 +1,7 @@
+import RecoverBackupNote, {
+  type RecoverTarget,
+  type BackupNote,
+} from "./library/RecoverBackupNote";
 import { msg } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -14,6 +18,7 @@ interface BackupReport {
   warnings: string[];
 }
 interface BackupValidation {
+  notes?: BackupNote[];
   valid: boolean;
   path: string;
   files: number;
@@ -25,10 +30,12 @@ interface BackupValidation {
   warnings: string[];
 }
 export default function BackupDialog({
+  target,
   onClose,
   onPrepare,
   onBusy,
 }: {
+  target?: RecoverTarget;
   onClose: () => void;
   onPrepare: () => Promise<boolean>;
   onBusy: (busy: boolean) => void;
@@ -145,14 +152,20 @@ export default function BackupDialog({
         </button>
       </div>
       <p className="muted">
-        {msg("备份全部文档空间的正文、附件、目录、历史和恢复草稿。外部原件、系统设置、API密钥与系统口令不打包；索引可重新建立。未应用的内容块表单请先应用或取消。")}
+        {msg(
+          "备份全部文档空间的正文、附件、目录、历史和恢复草稿。外部原件、系统设置、API密钥与系统口令不打包；索引可重新建立。未应用的内容块表单请先应用或取消。",
+        )}
       </p>
       <section className="backup-section">
         <h3>{msg("1. 生成完整备份")}</h3>
         <label>
           {msg("保存位置")}
           <div className="path-picker">
-            <input readOnly value={parent} placeholder={msg("选择一个父目录")} />
+            <input
+              readOnly
+              value={parent}
+              placeholder={msg("选择一个父目录")}
+            />
             <button
               className="button"
               disabled={busy}
@@ -225,10 +238,35 @@ export default function BackupDialog({
           </div>
         )}
       </section>
+      {target &&
+        validation?.valid &&
+        validation.path === path &&
+        !!validation.notes?.length && (
+          <RecoverBackupNote
+            key={JSON.stringify([
+              path,
+              validation.manifestHash,
+              target.projectId,
+            ])}
+            target={target}
+            path={path}
+            manifestHash={validation.manifestHash}
+            notes={validation.notes}
+            prepare={onPrepare}
+            busy={busy}
+            onBusy={(v) => {
+              flight.current = v;
+              setBusy(v);
+              onBusy(v);
+            }}
+          />
+        )}
       <section className="backup-section">
         <h3>{msg("3. 恢复到全新目录预演")}</h3>
         <p className="muted">
-          {msg("校验备份后，使用上方父目录创建隔离的恢复副本。当前工作库不被覆盖，也不会自动切换。")}
+          {msg(
+            "校验备份后，使用上方父目录创建隔离的恢复副本。当前工作库不被覆盖，也不会自动切换。",
+          )}
         </p>
         <div className="path-picker">
           <input

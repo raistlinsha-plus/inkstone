@@ -1,0 +1,386 @@
+[
+  {
+    "id": "general-01",
+    "group": "general",
+    "question": "用一句话说说什么是引力波",
+    "expect": "时空涟漪"
+  },
+  {
+    "id": "general-02",
+    "group": "general",
+    "question": "请简要概括《西游记》的故事情节。",
+    "expect": "取经"
+  },
+  {
+    "id": "general-03",
+    "group": "general",
+    "question": "总结一下牛顿第一定律",
+    "expect": "惯性"
+  },
+  {
+    "id": "general-04",
+    "group": "general",
+    "question": "请总结一下法国大革命的起因",
+    "expect": "财政或等级等"
+  },
+  {
+    "id": "general-05",
+    "group": "general",
+    "question": "把“本周暂停配送”翻译成英语。",
+    "expect": "delivery suspended this week"
+  },
+  {
+    "id": "general-06",
+    "group": "general",
+    "question": "2.4 公里是多少米？",
+    "expect": "2400"
+  },
+  {
+    "id": "general-07",
+    "group": "general",
+    "question": "五件商品每件18元，立减15元，实付多少？",
+    "expect": "75"
+  },
+  {
+    "id": "general-08",
+    "group": "general",
+    "question": "用两句话比较晴天和阴天。",
+    "expect": "两句"
+  },
+  {
+    "id": "general-09",
+    "group": "general",
+    "question": "为什么水结冰后会浮在水面？",
+    "expect": "密度"
+  },
+  {
+    "id": "general-10",
+    "group": "general",
+    "question": "按从小到大排列：0.4、0.07、0.37。",
+    "expect": "0.07 0.37 0.4"
+  },
+  {
+    "id": "general-11",
+    "group": "general",
+    "question": "把“请尽快回复”改写得更委婉。",
+    "expect": "礼貌说法"
+  },
+  {
+    "id": "general-12",
+    "group": "general",
+    "question": "简述指南针定向的原理。",
+    "expect": "磁场"
+  },
+  {
+    "id": "history-01",
+    "group": "history",
+    "question": "刚才提到的书签颜色是什么？",
+    "expect": "橙红",
+    "history": [
+      [
+        "我的书签是橙红色。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-02",
+    "group": "history",
+    "question": "再告诉我一次，花盆在哪？",
+    "expect": "西窗",
+    "history": [
+      [
+        "我把花盆放在西窗了。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-03",
+    "group": "history",
+    "question": "只回复我刚才起的笔名。",
+    "expect": "北渔",
+    "history": [
+      [
+        "给自己起了笔名北渔。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-04",
+    "group": "history",
+    "question": "把上条的两个物品倒过来列。",
+    "expect": "风筝 橡皮",
+    "history": [
+      [
+        "顺序是橡皮、风筝。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-05",
+    "group": "history",
+    "question": "比刚才的数字再大十是多少？",
+    "expect": "79",
+    "history": [
+      [
+        "刚才选的数字是69。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-06",
+    "group": "history",
+    "question": "我提到的是哪两个城市？",
+    "expect": "成都 杭州",
+    "history": [
+      [
+        "我喜欢成都、杭州。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-07",
+    "group": "history",
+    "question": "把我说的时间推迟半小时。",
+    "expect": "16:45",
+    "history": [
+      [
+        "我们约在16:15出发。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-08",
+    "group": "history",
+    "question": "我刚说要给谁回信？",
+    "expect": "石娟",
+    "history": [
+      [
+        "我今天要给石娟回信。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-09",
+    "group": "history",
+    "question": "还记得刚才说的箱号吗？",
+    "expect": "A-027",
+    "history": [
+      [
+        "快递箱号是A-027。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-10",
+    "group": "history",
+    "question": "第二个名字是？",
+    "expect": "青织",
+    "history": [
+      [
+        "三个名字按顺序为白鸢、青织、纸鹿。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-11",
+    "group": "history",
+    "question": "请把刚才的提醒翻译成英语。",
+    "expect": "bring umbrella",
+    "history": [
+      [
+        "提醒是“记得带伞”。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "history-12",
+    "group": "history",
+    "question": "所以一共几支？",
+    "expect": "13",
+    "history": [
+      [
+        "蓝笔8支，白笔5支。",
+        "好的，已记下。"
+      ]
+    ]
+  },
+  {
+    "id": "document-01",
+    "group": "document",
+    "question": "总结下这篇文档",
+    "expect": "客人09:50 竹厅",
+    "body": "# 安排说明\n来宾改到竹厅，09:50入场。原松厅安排取消。"
+  },
+  {
+    "id": "document-02",
+    "group": "document",
+    "question": "总结本文，分两步写。",
+    "expect": "清洗 晾干",
+    "body": "# 安排说明\n先清洗画笔，再把画笔晾干。"
+  },
+  {
+    "id": "document-03",
+    "group": "document",
+    "question": "文中本机版是哪一版？",
+    "expect": "v3.8.6",
+    "body": "# 安排说明\n本机 v3.8.6 · 构建 1154\n## 历史版本\nv2.1.1 只有基本功能。"
+  },
+  {
+    "id": "document-04",
+    "group": "document",
+    "question": "把这篇文档翻译成英文。",
+    "expect": "Monday closed",
+    "body": "# 安排说明\n周一闭馆。"
+  },
+  {
+    "id": "document-05",
+    "group": "document",
+    "question": "根据本文写一条给学生的提醒。",
+    "expect": "南楼 自带笔",
+    "body": "# 安排说明\n周二请学生到南楼，自带笔。教师在北楼开会。"
+  },
+  {
+    "id": "document-06",
+    "group": "document",
+    "question": "用一句话概括本文的变化。",
+    "expect": "改成周五",
+    "body": "# 安排说明\n原定周一送货，更新为周五。"
+  },
+  {
+    "id": "document-07",
+    "group": "document",
+    "question": "本文的作者叫什么？",
+    "expect": "夏初",
+    "body": "# 安排说明\n作者：夏初。审稿：许林。"
+  },
+  {
+    "id": "document-08",
+    "group": "document",
+    "question": "阅读本文，列出两件必带物品。",
+    "expect": "门票 水杯",
+    "body": "# 安排说明\n必带门票和水杯，帽子可选。"
+  },
+  {
+    "id": "document-09",
+    "group": "document",
+    "question": "请将本文改写成简短的通知。",
+    "expect": "东桥 周六",
+    "body": "# 安排说明\n东桥周六全天封闭检修。"
+  },
+  {
+    "id": "document-10",
+    "group": "document",
+    "question": "这篇文档的主要内容是什么？",
+    "expect": "车棚 入口",
+    "body": "# 安排说明\n新车棚启用，入口改到南侧。"
+  },
+  {
+    "id": "document-11",
+    "group": "document",
+    "question": "把文中的操作整理成有序清单。",
+    "expect": "断电 开盖",
+    "body": "# 安排说明\n第一步，先断电。第二步，确认指示灯熄灭后开盖。"
+  },
+  {
+    "id": "document-12",
+    "group": "document",
+    "question": "请将这篇文档压缩成一句话。",
+    "expect": "取件 15:20",
+    "body": "# 安排说明\n取件从15:00改至15:20，位置不变。"
+  },
+  {
+    "id": "evidence-01",
+    "group": "evidence",
+    "question": "根据原文，主管是谁？",
+    "expect": "章明",
+    "body": "# 安排说明\n主管是章明，联络人是周黎。"
+  },
+  {
+    "id": "evidence-02",
+    "group": "evidence",
+    "question": "按这篇记录，成品有多少箱？",
+    "expect": "31",
+    "body": "# 安排说明\n原料有9箱，成品有31箱。"
+  },
+  {
+    "id": "evidence-03",
+    "group": "evidence",
+    "question": "依据本文，散场时间是否已经确定？",
+    "expect": "尚未确定",
+    "body": "# 安排说明\n活动10:30开始，散场时间尚未确定。"
+  },
+  {
+    "id": "evidence-04",
+    "group": "evidence",
+    "question": "本文说的单价是多少？",
+    "expect": "38元",
+    "body": "# 安排说明\n小套装单价38元，共计10套。"
+  },
+  {
+    "id": "evidence-05",
+    "group": "evidence",
+    "question": "按照文中要求，在哪一层取号？",
+    "expect": "三层",
+    "body": "# 安排说明\n大厅位于一层，取号请去三层。"
+  },
+  {
+    "id": "evidence-06",
+    "group": "evidence",
+    "question": "请引用这篇中的日期，什么时候恢复寄送？",
+    "expect": "3月9日",
+    "body": "# 安排说明\n3月2日起停止寄送，3月9日恢复寄送。"
+  },
+  {
+    "id": "evidence-07",
+    "group": "evidence",
+    "question": "本文写的钥匙交到哪里？",
+    "expect": "服务台",
+    "body": "# 安排说明\n钥匙交到服务台，徽章交到北门。"
+  },
+  {
+    "id": "evidence-08",
+    "group": "evidence",
+    "question": "按原文，展柜宽度是多少？",
+    "expect": "62厘米",
+    "body": "# 安排说明\n展柜高90厘米，宽62厘米。"
+  },
+  {
+    "id": "evidence-09",
+    "group": "evidence",
+    "question": "据本文，志愿者几点到岗？",
+    "expect": "08:05",
+    "body": "# 安排说明\n来宾09:00入场，志愿者08:05到岗。"
+  },
+  {
+    "id": "evidence-10",
+    "group": "evidence",
+    "question": "据本文，会员能否免费携带朋友？",
+    "expect": "不能",
+    "body": "# 安排说明\n仅会员本人免费，同行朋友须购票。"
+  },
+  {
+    "id": "evidence-11",
+    "group": "evidence",
+    "question": "依据这篇，雨天改去哪里？",
+    "expect": "石榴馆",
+    "body": "# 安排说明\n晴天在果园，雨天改到石榴馆。"
+  },
+  {
+    "id": "evidence-12",
+    "group": "evidence",
+    "question": "本文有写茶包的生产日期吗？",
+    "expect": "未写",
+    "body": "# 安排说明\n茶包每份两袋，放于通风处。"
+  }
+]

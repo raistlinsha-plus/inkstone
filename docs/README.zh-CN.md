@@ -4,17 +4,17 @@
 
 砚台是一款面向 Apple Silicon Mac 的本地 Markdown 与 AI 工作台。接入自己的模型，日常可以直接聊天，也可以请它阅读一篇文档或在一个空间里查证。核对原句后，把回答写成通知、配上图片，再将文中的清单排进日历。
 
-[**获取 v1.18.1 公开候选源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.18.1-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v1.18.1.md) · [仍在使用稳定版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
+[**获取 v2.0.0 公开候选源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.0-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v2.0.0.md) · [稳定版源码 v1.11.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3)
 
-测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.11.3-macos-preview.1) · [**体验预设的简报练习**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [桌面版快速开始](QUICKSTART.md)
+**v2.0.0 为预发布版本。** 独立问答和侧栏问答首测分别通过 42/48 和 43/48，文生图连续两次断线。使用前请查看[实测结果与已知限制](DELIVERY-v2.0.0.md)。
 
-测试版 DMG 单独以预发布形式提供，适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
+单独提供的测试版 DMG 适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
 
 ## 用两份笔记做出来宾通知
 
-把活动说明和修订通知导入同一空间。先问原说明“来宾几点入场”，再问整个空间“改到了哪个厅、几点入场”。点引文核对修订，写成一份给来宾的通知。保存配图后，从清单行将发通知这件事排进日历。
+把活动说明和修订通知导入同一空间。先问原说明“来宾几点入场”，原文写的是 **09:40**。再问整个空间“最新安排在哪个厅、几点入场”，点开引文核对新安排 **竹厅、09:50**。把核对过的结论写成来宾通知，把清单里的待办拖进周历。分享前先核对导出包里的文件。
 
-[两份可下载的 Markdown 与操作练习](../examples/v1.18-workbench/README.md) · [中文手册](USER-MANUAL.zh-CN.md) · [本版实测与边界](DELIVERY-v1.18.1.md)
+[两份可下载的 Markdown 与操作练习](../examples/v1.18-workbench/README.md) · [中文手册](USER-MANUAL.zh-CN.md) · [2.0 分步操作手册](WORKBENCH-v2.0.zh-CN.md) · [文档与空间指南](2.0-LIBRARY.zh-CN.md)
 
 ## 一份周报，只改一句
 
@@ -37,9 +37,10 @@
 | 你想做什么 | 在砚台里怎么做 |
 | --- | --- |
 | 收集资料，写一篇笔记 | 将不同目录的 Markdown、TXT、JSON 或 Mermaid 文件复制导入一个空间。可以用正文编辑，也可以分栏对照源码。表格、脑图、流程图和数据图表都能放在正文里。 |
+| 分享或找回一篇笔记 | 分享前核对 ZIP 里的文件，按需选择链接文档和原件。误删后可从已校验的备份另存单篇副本。[文档与空间指南](2.0-LIBRARY.zh-CN.md) |
 | 收集照片，用文字找图 | 导入 HEIC/HEIF、JPEG 或 PNG，在空间中按名称翻看。macOS 在本机识别图中文字。需要理解画面时，可主动发送预览给视觉模型，把描述保存下来供检索和问答使用。 |
-| 日常问答与改稿 | 打开「AI 问答」直接提问，也可以给出一段草稿，让模型翻译、压缩或换个收件人重写。 |
-| 核对一个说法 | 在编辑器点「问这篇文档」，从回答引用跳到原段落，查看本轮实际使用的资料。需要换个话题时，进入「AI 问答」并为本轮单独添加文件。 |
+| 日常问答与改稿 | 打开「AI 问答」直接提问。点「写作」起草邮件、转为清单，或换个收件人重写。 |
+| 核对一个说法 | 在编辑器点「问这篇文档」，发送前检查本轮资料范围。从回答引用跳到原段落，查看本轮实际使用的资料。需要换个话题时，进入「AI 问答」并为本轮单独添加文件。 |
 | 跟进对话里的行动项 | 从对话选取原话，核对任务标题并选定目标笔记。在「任务」设截止日、安排执行时段，在「日历」拖动时段即可改期，点击来源可回到 Markdown 原行。 |
 | 长期整理一个主题 | 选择允许 Wiki 使用的笔记，逐条核对拟修改的内容和引文。可以发布主题，也可以只发布已核验的摘录。笔记变化后可重新整理。 |
 | 在页边留个同伴 | 选择像素角色陪读，确认一次完成的工作后可逐步解锁故事和插画。需要安静时可切到专注模式。 |
@@ -48,22 +49,22 @@
 
 ## 从源码开始
 
-v1.11.3 稳定版提供源码。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
+下方命令使用 v2.0.0 公开候选源码。如需稳定版，将命令中的 `v2.0.0` 换为 `v1.11.3`。在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v1.11.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.0.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-1. 打开「我的文档」，在空间首页选择「从资料到第一条回答 → 用示例体验」。即使还没配置模型，也可以用关键词搜索笔记并打开原段落。
+1. 新安装默认进入「AI 问答」。打开「文档 → 我的文档」，在空间首页选择「从资料到第一条回答 → 用示例体验」。即使还没配置模型，也可以用关键词搜索笔记并打开原段落。
 2. 使用 AI 时，在「模型与设置」添加兼容的问答服务。导入一份活动计划和一份复盘，提问“实际与计划差在哪里？”，点开引用核对。界面可切换简体中文或英文，回答语言可另行设置。
 3. 运行 `npm run bundle` 可在本机构建独立应用，构建采用临时签名。已有日常安装时，先备份并校验资料，再进行替换。[安装、备份与回退](LOCAL-INSTALLATION.md)
 
 ## 哪些资料留在本机
 
-编辑、任务、关键词检索和同伴故事均可离线使用。文档、索引、Wiki 和会话保存在这台 Mac。调用问答、Wiki 整理、向量和重排时，配置的服务会收到相应任务所需的问题或资料。启用 Brave Search 后可向 Brave 发送公开查询。费用取决于所用的服务账号。
+编辑、任务、关键词检索和同伴故事均可离线使用。文档、索引、Wiki 和会话保存在这台 Mac。调用问答、Wiki 整理、向量和重排时，配置的服务会收到相应任务所需的问题或资料。启用 Brave Search 后可向 Brave 发送公开查询。使用参考图编辑时，服务可能收到整张图片。发送前请确认本轮资料范围与接收服务。费用取决于所用的服务账号。
 
 服务密钥存放在仅本机账号可读写的配置文件中，便携备份会排除密钥。旧安装可在设置中按服务从钥匙串导入。若需在终端或其他 AI 工具中检索，可单独授权其只读访问指定空间。[安全策略](../SECURITY.md) · [外部工具接入](EXTERNAL-TOOLS.zh-CN.md)
 
@@ -74,10 +75,10 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v1.11.3.md) | [Release notes](DELIVERY-v1.11.3.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v2.0.0.md) | [Release notes](DELIVERY-v2.0.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
-[架构说明](ARCHITECTURE-4A.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)
+[架构说明](ARCHITECTURE-4A.zh-CN.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)
 
 ## 许可
 

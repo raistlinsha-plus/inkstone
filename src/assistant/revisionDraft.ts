@@ -14,6 +14,7 @@ export interface RevisionTarget {
 type Version = { number: number; text: string; label: string };
 export type RevisionDraft = {
   evidence?: number[];
+  origin?: number[];
   text: string;
   versions: Version[];
   audience: string;
@@ -170,6 +171,7 @@ export function revisionInstructions(d: RevisionDraft) {
       t("下列原句须逐字保留", "Retain these phrases verbatim") +
         "\n" +
         lockedLines(d.locked).join("\n"),
+    t("保留交付、展示、确认等动作之间的区别，以及执行人、对象和时间。不要合并不同角色的责任或重复同一条要求。", "Keep each actor, action, object and time distinct. Distinguish showing from handing over. Avoid duplicate instructions."),
     t(
       "换读者时保留原来每个人各自的行动和条件，切勿把部分人的要求扩大到全员。",
       "When changing audience, retain each person's responsibilities and conditions. Do not assign them to everyone.",

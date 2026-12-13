@@ -1,4 +1,12 @@
-# Inkstone desktop user guide · v1.16.0
+# Inkstone desktop user guide · v2.0.0
+
+## Using v2.0.0
+
+Start in AI chat or ask from a note. Review the scope next to the composer before sending. Choose Write to draft, revise, prepare a notice or extract a checklist. Review each cited excerpt before creating a sourced draft. You can also start a plain draft without citations. Check the destination before sending an image, writing a note or creating tasks.
+
+Check which files will be shared before exporting a ZIP. You can recover a note from a verified backup as a separate copy. Open Unscheduled in Calendar and drag a task onto a time in Week view. Confirm the slot and save. A deadline remains separate. Save edits before switching items.
+
+This [public candidate](DELIVERY-v2.0.0.en.md) remains under evaluation. Image requests can fail after submission and a retry may incur a separate charge. The instructions below describe previous releases.
 
 ## Using v1.18.1
 

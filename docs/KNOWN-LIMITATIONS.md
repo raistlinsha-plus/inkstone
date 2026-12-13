@@ -1,5 +1,9 @@
 # Known limitations
 
+## v2.0.0 candidate
+
+The first 48-question run scored 42/48 in standalone chat and 43/48 in the sidebar. Check details and source dates before sharing a draft. Two text-to-image requests disconnected and the remaining eight were skipped. Eight of ten separate reference edits returned images. Check your provider's request history before retrying to avoid paying twice. The ad hoc Mac preview is unnotarized. Windows remains an engineering candidate. [2.0 release notes](DELIVERY-v2.0.0.en.md)
+
 ## v1.18.1 cumulative build
 
 The Apple Silicon preview is ad hoc signed and has no Apple notarization. Windows 11 x64 remains an engineering candidate. A Mac PDF needs a text layer for text extraction. Model and image responses depend on the configured provider. Check source dates, quoted passages and the edited region of a picture before using the result. [Test coverage](DELIVERY-v1.18.1.en.md)

@@ -1,6 +1,7 @@
 //! Review unresolved questions against current, authorized originals. The reader returns
 //! identifiers; source paths, versions, lines, and citation text stay application-owned.
 pub(crate) mod named_sources;
+pub(crate) mod subject;
 
 use crate::{
     assistant::grounding::FollowupGate,
@@ -780,6 +781,18 @@ pub(crate) async fn scoped_context(
     };
     if scope.is_none() && gate.is_none() && allow_related && !has_web && found.strict_reader_floor.is_none() {
         if found.expand_parents {
+            if let Some((sources, questions)) = subject::locate(state, ws, &current_question, found, budget).await? {
+                check(state, &|| crate::chat_runs::generation(state) == generation &&
+                    crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &sources))?;
+                context.sources = sources;
+                context.guidance = format!("\n{}", subject::GUIDANCE);
+                context.step = Some(if questions.is_empty() { subject::LABEL } else { subject::MULTI_LABEL }.into());
+                for (i, q) in questions.into_iter().enumerate() {
+                    context.guidance.push_str(&facet_note(&q, &[i + 1]));
+                    context.coverage.0.push((q, vec![i + 1]));
+                }
+                return Ok(context);
+            }
             if let Some(sources) = named_sources::originals(state, ws, &current_question, budget, &found.results)? {
                 check(state, &|| crate::chat_runs::generation(state) == generation &&
                     crate::workspace(state).is_ok_and(|w| w.root == ws.root) && crate::sources_current(state, ws, &sources))?;

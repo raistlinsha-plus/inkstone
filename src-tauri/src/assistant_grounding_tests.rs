@@ -152,6 +152,9 @@ fn explicit_subject_prefixes_are_not_mistaken_for_a_missing_pronoun() {
     assert!(!is_followup("那青禾方案的报名人数是多少", true));
     assert!(!is_followup("分别列出青禾方案和白帆方案的人数", false));
     assert!(is_followup("它的预算是多少", false));
+    assert!(!is_followup("这些资料里有灯具的订购价格吗？", false));
+    assert!(!is_followup("这些记录给了烤箱品牌吗？", false));
+    assert!(is_followup("这些记录里还有其他安排吗？", true));
     assert!(is_followup("那它的预算呢", true));
     assert!(is_followup("分别列出报名人数", true));
 }

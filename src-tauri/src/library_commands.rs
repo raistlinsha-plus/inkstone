@@ -426,12 +426,23 @@ pub fn cancel_import(state: State<'_, AppState>) {
     state.import_cancel.store(true, Ordering::SeqCst)
 }
 #[tauri::command]
+pub async fn library_bundle_preview(
+    state: State<'_, AppState>, project_id: String, document_id: Option<String>, options: library::bundle::Options
+) -> Result<library::bundle::Preview,String> {
+    let data=state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        library::bundle::plan(&data,&project_id,document_id.as_deref(),options,None)
+    }).await.map_err(|_| "无法读取文件清单".to_string())?
+}
+#[tauri::command]
 pub async fn library_export(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     project_id: String,
     document_id: Option<String>,
     bundle: bool,
+    options: Option<library::bundle::Options>,
+    digest: Option<String>,
     original: Option<bool>,
     relative: Option<String>,
 ) -> Result<(), String> {
@@ -488,7 +499,8 @@ pub async fn library_export(
     };
     tauri::async_runtime::spawn_blocking(move || {
         if bundle {
-            library::export_bundle(&data, &project_id, document_id.as_deref(), &target)
+            let digest = digest.ok_or("请先核对导出清单")?;
+            library::bundle::plan(&data,&project_id,document_id.as_deref(),options.unwrap_or_default(),Some((&target,&digest))).map(|_| ())
         } else {
             library::export_file(&data, &document_id.ok_or("请选择文档")?, &target)
         }

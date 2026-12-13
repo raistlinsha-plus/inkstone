@@ -165,3 +165,27 @@ test("AI-first order and an unpinned search survive closing the application", ()
       .map((b) => b.textContent),
   ).toEqual(["AI 问答", "文档", "任务", "日历"]);
 });
+
+test("2.0 empty-library layout keeps search and indexing off the main rail and respects later preferences", async () => {
+  const {
+    initializeFreshRail,
+    rememberAiFirst,
+    rememberSearchPin,
+    aiFirstPreference,
+    searchPinned,
+  } = await import("./shell/workLocation");
+  initializeFreshRail();
+  render(<SpaceNavigation {...props()} />);
+  expect(
+    within(screen.getByRole("navigation"))
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["AI 问答", "文档", "任务", "日历", "更多"]);
+  fireEvent.click(trigger());
+  expect(screen.getByRole("menuitem", { name: /资料索引/ })).toBeTruthy();
+  rememberAiFirst(false);
+  rememberSearchPin(true);
+  initializeFreshRail();
+  expect(aiFirstPreference()).toBe(false);
+  expect(searchPinned()).toBe(true);
+});

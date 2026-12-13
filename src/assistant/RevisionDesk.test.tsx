@@ -374,5 +374,64 @@ it("starts a grounded draft from checked passages and blocks sending an outdated
   await screen.findByText(/来源已变化或不可用/);
   expect(requests()).toHaveLength(0);
   fireEvent.click(button("另存为文档"));
-  await waitFor(()=>expect(props.onSave).toHaveBeenCalledWith("通知周五入场[1]。",[4]));
+  await screen.findByText("仅另存正文");
+  expect(props.onSave).not.toHaveBeenCalled();
+  fireEvent.click(button("仅另存正文"));
+  await waitFor(()=>expect(props.onSave).toHaveBeenCalledWith("通知周五入场。"));
+});
+
+it("binds every selected passage to its own original citations and invalidates checks on changes", async () => {
+  const {calls} = mock(async()=>"unused");
+  const normal = vi.mocked(invoke).getMockImplementation()!;
+  const hash = "f".repeat(64);
+  vi.mocked(invoke).mockImplementation((name,args)=>name === "library_answer_source"
+    ? Promise.resolve({hash,lines:12}) as ReturnType<typeof invoke> : normal(name,args));
+  const source = {documentId:"note",id:3,title:"活动说明",path:"notice.md",hash,startLine:3,endLine:4,heading:"",text:"本次 09:40。",score:1};
+  render(<RevisionDesk {...props} text={"本次 09:40 入场 [1]。\r\n\r\n往期 09:20 入场 [2]。\n\n不确定"} target={{...target,grounded:true}}
+    evidence={[{number:1,source,excerpt:source.text},{number:2,source:{...source,text:"往期 09:20。"},excerpt:"往期 09:20。"}]} />);
+  fireEvent.click(button("基于回答起草"));
+  const first = await screen.findByLabelText("本次 09:40 入场 [1]。");
+  const second = screen.getByLabelText("往期 09:20 入场 [2]。");
+  fireEvent.click(first);
+  expect(screen.queryByRole("checkbox",{name:/^\[2\]/})).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox",{name:/^\[1\]/}));
+  expect(button("创建本机草稿").disabled).toBe(false);
+  fireEvent.click(second);
+  expect(button("创建本机草稿").disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox",{name:/^\[2\]/}));
+  expect(button("创建本机草稿").disabled).toBe(true);
+  fireEvent.click(first);
+  fireEvent.click(screen.getByRole("checkbox",{name:/^\[2\]/}));
+  fireEvent.click(button("创建本机草稿"));
+  await screen.findByText("本稿采用的原句");
+  expect(calls.find(c=>c.type==="assistant_save_revision")!.args.draft).toMatchObject({
+    text:"往期 09:20 入场 [1]。",origin:[1],evidence:[2],
+  });
+  change("本次修改","把已确认的时间写成一句话");
+  fireEvent.click(button("生成修改稿"));
+  await screen.findByText("采用这版");
+  const sent = calls.find(c => c.type === "assistant_revise_passage")!.args.passage;
+  expect(JSON.parse(sent).verifiedExcerpts).toEqual("[1] 活动说明\n往期 09:20。");
+  expect(button("采用这版").disabled).toBe(true);
+  change("修改建议，可编辑", "往期 09:20 入场 [1]。");
+  expect(button("采用这版").disabled).toBe(false);
+  fireEvent.click(button("保留当前稿"));
+  fireEvent.click(button("另存为文档"));
+  await waitFor(()=>expect(props.onSave).toHaveBeenCalledWith("往期 09:20 入场 [1]。",[2]));
+});
+
+it("keeps a flagged or missing source out of a plain draft and leaves Markdown links intact",async()=>{
+  const {calls} = mock(async()=>"unused");
+  const source = {documentId:"note",id:3,title:"活动说明",path:"notice.md",hash:"f".repeat(64),startLine:3,endLine:4,heading:"",text:"本次 09:40。",score:1};
+  render(<RevisionDesk {...props} text="查 [1](note.md) 入场时间 [4]。" target={{...target,grounded:true}}
+    evidence={[{number:4,source,excerpt:source.text,flagged:true}]} />);
+  fireEvent.click(button("基于回答起草"));
+  fireEvent.click(await screen.findByLabelText("查 [1](note.md) 入场时间 [4]。"));
+  expect(button("创建本机草稿").disabled).toBe(true);
+  fireEvent.click(button("普通草稿 · 不带引文"));
+  await screen.findByText("普通草稿，未附来源。");
+  expect(calls.find(c=>c.type==="assistant_save_revision")!.args.draft).toMatchObject({
+    text:"查 [1](note.md) 入场时间 。",origin:[0],evidence:[],
+  });
+  expect(calls.some(c=>c.type==='library_answer_source')).toBe(false);
 });

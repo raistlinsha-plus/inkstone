@@ -27,6 +27,7 @@ interface Props {
   mode?: "month" | "week";
   onDate: (date: string, time?: string, allDay?: boolean) => void;
   onEdit: (key: string) => void;
+  onSchedule?: (key: string, date: Date) => void;
   onMoveSlot?: (
     key: string,
     expectedHash: string,
@@ -42,6 +43,7 @@ export default function CalendarBoard({
   onDate,
   onEdit,
   onMoveSlot,
+  onSchedule,
   mode = "month",
   readOnly = false,
 }: Props) {
@@ -87,6 +89,12 @@ export default function CalendarBoard({
           ]}
           initialView={mode === "week" ? "timeGridWeek" : "dayGridMonth"}
           initialDate={anchor}
+          droppable={!!onSchedule}
+          dropAccept="[data-task-key]"
+          drop={({ draggedEl, date, allDay }) => {
+            if (draggedEl.dataset.taskKey && !allDay)
+              onSchedule?.(draggedEl.dataset.taskKey, date);
+          }}
           timeZone={timeZone}
           locale={language === "zh-CN" ? zhCn : "en"}
           firstDay={1}

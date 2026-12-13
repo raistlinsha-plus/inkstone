@@ -481,3 +481,38 @@
 .editor-status .writing-return:hover {
   background: var(--ui-hover);
 }
+
+/* The note can be narrow even on a large screen with both sidebars open. */
+.main-content > .editor-toolbar {
+  container: note-header / inline-size;
+  row-gap: 4px;
+}
+@container note-header (max-width: 590px) {
+  .editor-toolbar .document-title {
+    flex-basis: 100%;
+    min-height: 26px;
+  }
+  .editor-toolbar .file-actions {
+    margin-inline-start: auto;
+    gap: 2px;
+  }
+  .editor-toolbar .mode-switch button {
+    padding-inline: 6px;
+  }
+}
+@container note-header (max-width: 490px) {
+  .editor-toolbar .file-actions .ask-document-label,
+  .editor-toolbar .mode-switch button > svg {
+    display: none;
+  }
+  .editor-toolbar .file-actions > .button {
+    padding-inline: 7px;
+  }
+}
+@container note-header (max-width: 360px) {
+  .editor-toolbar .document-project,
+  .editor-toolbar .document-title > .lucide-chevron-right {
+    display: none;
+  }
+  .editor-toolbar .mode-switch button { padding-inline: 4px; }
+}

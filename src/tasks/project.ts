@@ -1,4 +1,5 @@
 import {
+  calendarBlocks,
   addDays,
   dateInZone,
   type CalendarDocument,
@@ -13,12 +14,28 @@ export interface PlanningSource {
   path: string;
   line: number;
   taskId?: string;
+  documentId?: string;
+  event?: { blockId: string; eventId: string };
 }
 
 export function resolvePlanningLine(content: string, source: PlanningSource) {
+  if (source.event) {
+    const { blockId, eventId } = source.event;
+    const blocks = calendarBlocks(content).filter(
+      (b) => b.data?.id === blockId,
+    );
+    if (
+      blocks.length !== 1 ||
+      blocks[0].data?.events.filter((e) => e.id === eventId).length !== 1
+    )
+      return undefined;
+    return blocks[0].line;
+  }
   if (!source.taskId) return source.line;
   const id = source.taskId.toLowerCase();
-  const task = scanTrackedTasks(content).find((row) => row.id.toLowerCase() === id);
+  const task = scanTrackedTasks(content).find(
+    (row) => row.id.toLowerCase() === id,
+  );
   return task && !task.duplicate ? task.line : undefined;
 }
 

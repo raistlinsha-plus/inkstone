@@ -1,0 +1,17 @@
+.modal.writing-start { width:min(620px,94vw); max-height:90vh; display:flex;flex-direction:column;overflow:auto;gap:18px;padding:22px 24px }
+.writing-start :is(h2,p) {margin:0}
+.writing-start h2 {font-size:19px}
+.writing-fields {display:grid;gap:15px}
+.writing-start :is(header,footer,.writing-kinds,.writing-followups) {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.writing-start header,.writing-start footer {justify-content:space-between}
+.writing-start footer {border-top:1px solid var(--ui-line);padding-top:14px}
+.writing-start footer .primary{margin-inline-start:auto}
+.writing-kinds button {display:inline-flex;align-items:center;gap:6px;justify-content:center;padding:10px;font:inherit;font-size:13px;flex:auto;border-radius:8px;border:1px solid var(--ui-line);background:none;color:var(--ui-muted)}
+.writing-kinds button[aria-pressed=true],.writing-kinds button:hover {background:var(--ui-selected);color:var(--ui-accent);border-color:var(--ui-accent)}
+.writing-fields > label {display:grid;font-size:13px;font-weight:550;gap:7px}
+.writing-fields > label :is(input,textarea) {display:block;font:400 14px/1.65 var(--font-sans);width:100%;padding:9px 12px;background:var(--ui-surface);border-radius:8px;border:1px solid var(--ui-line);color:inherit;resize:vertical}
+.writing-followups label,.writing-actions button {display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.writing-followups label {margin-inline-end:12px}
+.writing-fields p {font-size:12px;color:var(--ui-muted);line-height:1.65}
+.writing-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px}
+.writing-actions button {padding:7px 10px;border:0;color:var(--ui-accent);background:var(--ui-selected);border-radius:8px}

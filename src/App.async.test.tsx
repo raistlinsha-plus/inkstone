@@ -2852,7 +2852,7 @@ test("office brief and answer routes preserve the question, sources and conversa
   fireEvent.click(screen.getByRole("checkbox",{name:"b.md"}));
   fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
   fireEvent.change(composer,{target:{value:"先核实进展，保留待确认项。"}});
-  fireEvent.click(screen.getByRole("button",{name:"办公任务"}));
+  fireEvent.click(screen.getByRole("button",{name:"写作"}));
   fireEvent.click(await screen.findByRole("button",{name:"更新已有简报"}));
   let panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
   expect((panel.getByRole("textbox",{name:"本次要求"}) as HTMLTextAreaElement).value).toBe(composer.value);

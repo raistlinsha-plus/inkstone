@@ -12,7 +12,7 @@ use tauri::Emitter;
 #[path = "document_reading.rs"]
 pub(crate) mod reading;
 
-const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。若用户问的是其私有项目或个人数据中的具体事实，而本轮和相关对话都未提供作答所需的信息，简短说明需要哪份资料或哪项数值。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。日常短消息和便条中，不擅自补收件人姓名、礼物、物品数量、天气或个人承诺。要求一句时只给这一句，不附其他写法。拟通知时检查每个动作的执行人和限制条件，只写用户提供或可以从中推出的事实，缺少原因、承诺或好处时省略，避免替发件人编造。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
+const GENERAL_SYSTEM: &str = "你是砚台 AI 助手。按当前用户请求进行解释、写作、翻译、代码示例或对话。优先遵守本轮指定的目标语言（含翻译要求）；其次遵守经应用确认的回答语言偏好，默认使用当前问题的语言，简短追问可沿用上轮语言。用户继续编辑时，保留此前明确且仍相关的受众、字数、时长、语气与事实；本轮明确修改的要求优先。换题时直接回答新问题。若用户问的是其私有项目或个人数据中的具体事实，而本轮和相关对话都未提供作答所需的信息，简短说明需要哪份资料或哪项数值。用户要求只给正文时，仅输出可直接交付的正文，不添加标题、核对说明或字数统计。按任务在输出前核对关键限制：公式和代码要覆盖题中区分的边界值、类型与空值；换算核对单位；日期、数值、负责人逐一核对当前版本。日常短消息和便条中，不擅自补收件人姓名、礼物、物品数量、天气或个人承诺。用户规定几句话就只写几句话。简述或概括默认控制在一小段内，不擅自扩写长文。只返回自检后的最终稿，中文正文避免混入无关英文，不附修改过程。拟通知时检查每个动作的执行人和限制条件，只写用户提供或可以从中推出的事实，缺少原因、承诺或好处时省略，避免替发件人编造。不要将特定角色的要求扩大到所有读者。使用清晰的 Markdown。上轮回答仅作编辑与追问语境，不代表已核验事实。不要伪造引用、声称已经联网或执行操作。输出不要包含 HTML 和远程图片。";
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -109,6 +109,22 @@ fn revises_draft(request: &str) -> bool {
     if changes_reader(request) { return true; }
     ["改给", "改成", "改为", "翻成", "换成", "压缩到", "压到", "再短", "缩至", "再精简", "语气放", "结合这", "加入周报", "make it shorter", "make it more formal", "adapt it for", "rewrite for", "change it to", "address it to"]
         .iter().any(|term| request.contains(term))
+}
+
+/// A current revision or deadline in selected material is a local fact.
+/// Only an explicit request for public information can add the web planner.
+/// Ignore quoted instructions from the material itself.
+pub(crate) fn scoped_web_requested(question: &str) -> bool {
+    let (request, _) = request_text(question);
+    !web_retrieval::explicitly_offline(question)
+        && [
+            "联网", "上网", "网上搜", "网上查", "互联网", "官网", "官方公告", "官方文档",
+            "网页", "网站", "公开报道", "公开信息", "公开资料", "公开来源", "公开数据",
+            "网络搜索", "外部资料", "天气预报", "实时汇率", "最新新闻",
+            "online", "the web", "on the internet", "official site", "official website",
+            "website", "webpage", "public sources", "public information", "official announcement",
+            "current exchange rate", "weather forecast", "latest news",
+        ].iter().any(|token| request.contains(token))
 }
 
 fn web_route(question: &str, access: WebAccess) -> WebRoute {
@@ -714,6 +730,11 @@ pub async fn general(
 ) -> Result<ChatResponse, String> {
     let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
     let standalone = selection.is_empty();
+    if memory.reading_mode == Some(assistant::memory::ReadingMode::General)
+        && memory.history.is_some()
+    {
+        return Err("不带资料时请先移除历史引用".into());
+    }
     if standalone {
         if let Some(fact) = crate::app_facts::answer(&started.grounded_question, memory, memory.reading_mode.unwrap_or(assistant::memory::ReadingMode::Auto)) {
             return Ok(fact);
@@ -963,6 +984,9 @@ async fn general_inner(
             .any(|s| request_body.contains(s));
     let factual = clock.is_none() && !transform;
     let facets = crate::evidence_reader::split_facets(&retrieval::knowledge_query(question));
+    let mut space_candidates = None;
+    let mut indexed_context = None;
+    let mut indexed_facets = Vec::new();
     let local_search = async {
         let mut items = Vec::new();
         let mut read_selected = explicit && factual && image.is_none();
@@ -1028,7 +1052,18 @@ async fn general_inner(
                     None,
                     None,
                 );
-                if factual
+                space_candidates = Some((ws.clone(), found.candidate_count));
+                if !explicit && image.is_none() && found.expand_parents && resolved_day.is_none()
+                    && started.followup_sources.is_none() && found.strict_reader_floor.is_none() {
+                    use crate::candidate_reading::subject;
+                    if let Some((rows, questions)) = subject::locate(state, &ws, question, &found, config.context_chars / 2).await? {
+                        steps.push(if questions.is_empty() { subject::LABEL } else { subject::MULTI_LABEL }.into());
+                        indexed_facets = questions;
+                        results = rows.clone();
+                        indexed_context = Some((ws.clone(), rows));
+                    }
+                }
+                if factual && indexed_context.is_none()
                     && (explicit
                         || facets.len() > 1
                         || assistant::grounding::weekday(question).is_some()
@@ -1185,7 +1220,9 @@ async fn general_inner(
     // Check explicit files and attachment ownership before starting the web
     // planner. Whole-space retrieval can still run concurrently afterwards.
     let (local, web) = tokio::try_join!(biased; local_search, async {
-        Ok::<_, String>(if topic.is_some() || clock.is_some() || resolved_day.is_some() {
+        Ok::<_, String>(if topic.is_some() || clock.is_some() || resolved_day.is_some()
+            || (!selection.is_empty() && !scoped_web_requested(question))
+        {
             // This continuation refers to a previously verified local schedule.
             // A public lookup cannot resolve a missing or stale local referent.
             WebTurn::default()
@@ -1253,6 +1290,10 @@ async fn general_inner(
     } else {
         question.to_owned()
     };
+    if indexed_context.is_some() {
+        prompt.push('\n');
+        prompt.push_str(crate::candidate_reading::subject::GUIDANCE);
+    }
     if selected_scope && !transform && !revises_draft(&request_body) {
         prompt.push_str("\n先确定当前问题的对象与适用范围。用户明确换对象时，以本轮新对象为准，旧对象仅供辨别。若问多项，按提问顺序逐一写出字段名和完整取值，每项就近引用。只将缺少该对象原文支持的字段标为资料未说明，不得因此略去其他有依据的字段。");
     }
@@ -1299,7 +1340,9 @@ async fn general_inner(
         });
     }
     if (grounded && topic.is_none() && selected_scope && (transform || revises_draft(&request_body)))
-        || (!grounded && history.messages.is_empty() && started.previous_answer.is_none()) {
+        || (!grounded && history.messages.is_empty() && started.previous_answer.is_none()
+            && (started.conversation_id.is_empty() || revises_draft(&request_body)
+                || reading::editing_followup(&request_body))) {
         let last = grounded.then_some(started.previous_answer.as_deref()).flatten();
         let prior = assistant::brief::prompt(&started.drafting_requests, last, available / 4);
         if !prior.is_empty() {
@@ -1314,7 +1357,9 @@ async fn general_inner(
     // only the selected original sentences become evidence, just as in a scoped ask.
     let mut review_failed = false;
     let mut provider_reviewed = false;
-    let mut facet_refs = Vec::new();
+    let mut facet_refs = indexed_facets.into_iter().zip(&evidence)
+        .map(|(q, row)| (q, vec![(row.metadata.id.clone(), row.text.clone())]))
+        .collect::<Vec<_>>();
     let mut used_related = false;
     let mut coverage = crate::candidate_reading::FacetCoverage::default();
     if read_selected {
@@ -1448,7 +1493,7 @@ async fn general_inner(
         budget.saturating_sub(note_reserve),
         &mut trace.unread,
     );
-    if read_selected && !used_related {
+    if (read_selected || !facet_refs.is_empty()) && !used_related {
         let complete: Vec<_> = facet_refs
             .iter()
             .filter(|(_, refs)| {
@@ -1513,7 +1558,12 @@ async fn general_inner(
         } else {
             "本轮未取得足够的网页证据，暂时无法核实请求。"
         };
-        let text = text.to_owned();
+        let text = if let Some((ws, count)) = space_candidates.as_ref().filter(|_| {
+            !review_failed && rank_used != "strict-unavailable" && !explicit
+                && route == AnswerRoute::NoLocalEvidence
+        }) {
+            crate::candidate_reading::subject::space_gap(state, ws, *count, question)?
+        } else { text.to_owned() };
         return Ok(response(
             "no_evidence",
             text,
@@ -1561,7 +1611,8 @@ async fn general_inner(
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if (read_selected && crate::chat_runs::generation(state) != generation)
+    if ((read_selected || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+        || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {
         return Err("所选文档或附件已变化，请重新提问".into());
@@ -1625,7 +1676,8 @@ async fn general_inner(
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
-    if (read_selected && crate::chat_runs::generation(state) != generation)
+    if ((read_selected || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+        || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {
         return Ok(response(

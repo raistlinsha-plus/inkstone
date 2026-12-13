@@ -203,6 +203,16 @@ export default function ModelServices({
     setError("");
     try {
       const next = structuredClone(catalog);
+      const typed = firstUse && usage==="chat" ? modelId.trim() : "";
+      const owner = next.services.find(s=>s.id===selected);
+      if (typed && owner) {
+        const known = owner.models.find(m=>m.id===typed);
+        if (!known) owner.models.push({id:typed,uses:["chat"],reference:"draft:"+owner.id+"/"+typed});
+        else if(!known.uses.includes("chat")) known.uses.push("chat");
+        if(!owner.name.trim()) {
+          try { owner.name=new URL(owner.address.trim()).hostname } catch { /* Address validation below. */ }
+        }
+      }
       for (const s of next.services) {
         s.name = s.name.trim();
         s.address = s.address.trim();
@@ -227,7 +237,7 @@ export default function ModelServices({
         const hit = next.services
           .find((s) => s.id === selected && s.enabled)
           ?.models.find(
-            (m) => m.uses.includes("chat") && (!mainChat || m.id === mainChat),
+            (m) => m.uses.includes("chat") && (!(typed||mainChat) || m.id === (typed||mainChat)),
           );
         if (hit) next.defaults.chat = hit.reference;
         else if (firstUse)
@@ -256,7 +266,7 @@ export default function ModelServices({
   return (
     <ModalDialog
       label={t("模型服务", "Model services")}
-      className="model-services-modal"
+      className={"model-services-modal"+(firstUse&&catalog.services.length===1?" mc-quick-chat":"")}
       onClose={onClose}
       busy={!!busy}
     >
@@ -276,6 +286,7 @@ export default function ModelServices({
           <X size={18} />
         </button>
       </header>
+      {firstUse && <p className="mc-chat-hint">{t("填写服务地址与密钥，获取模型或直接输入模型 ID 后保存。向量、重排与生图服务可稍后设置。","Enter the URL and key, then fetch models or type a model ID and save. Other services can be set up later.")}</p>}
       <fieldset disabled={!!busy} className="mc-fields">
         <div className="mc-body">
           <nav aria-label={t("模型服务", "Model services")} className="mc-nav">
@@ -521,7 +532,7 @@ export default function ModelServices({
                       value={usage}
                       onChange={(e) => setUsage(e.target.value as ModelUse)}
                     >
-                      {roles.map((u) => (
+                      {(firstUse ? (["chat"] as ModelUse[]) : roles).map((u) => (
                         <option key={u} value={u}>
                           {roleName(u)}
                         </option>
@@ -640,7 +651,7 @@ export default function ModelServices({
                       </button>
                     </div>
                   )}
-                  {firstUse && (
+                  {firstUse && service.models.filter(m=>m.uses.includes("chat")).length>1 && (
                     <label className="mc-label">
                       {t("用于首次问答", "First chat model")}
                       <select

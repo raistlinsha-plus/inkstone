@@ -36,6 +36,7 @@ export interface Commands {
   quick_search_passages: Command<QuickSearchQuery, SearchResult[]>;
   quick_search_history: Command<QuickSearchQuery, HistoryHit[]>;
   companion_state: Command<undefined, CompanionSnapshot>;
+  preview_question_scope: Command<import("../assistant/TurnScope").ScopeInput, "chat"|"document">;
   question_needs_document: Command<{question:string;hasHistory:boolean},boolean>;
   local_version_question: Command<{question:string},boolean>;
   wiki_active_run: Command<{ projectId: string }, string | null>;
@@ -115,6 +116,8 @@ export interface Commands {
     projectId: string;
     documentId?: string | null;
     bundle: boolean;
+    options?: { linked: boolean; originals: boolean };
+    digest?: string;
     original?: boolean;
     relative?: string;
   }, void>;
@@ -132,6 +135,8 @@ export interface Commands {
   library_prepare_local_example: Command<undefined, LibraryDocument>;
   library_reveal: Command<{ projectId: string }, void>;
   begin_index: Command<Scope, IndexPlan>;
+  next_index_batch: Command<{jobId: string},IndexPlan>;
+  clear_space_vectors: Command<{root: string},void>;
   index_document: Command<
     {
       jobId: string;

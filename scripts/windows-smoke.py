@@ -87,6 +87,11 @@ def exercise(playwright, executable, data, scratch, create):
                 print("Frontend error:", error.message, flush=True)
             raise
         assert json.loads(marker.read_text(encoding="utf-8"))["identifier"] == IDENTIFIER
+        # New workspaces open in AI chat. Select Documents explicitly on
+        # both launches before looking for a note or the create button.
+        page.locator("nav.space-nav").get_by_role(
+            "button", name=re.compile(r"^(我的文档|My documents)$", re.I)
+        ).click()
         if create:
             page.get_by_role("button", name=re.compile(r"^(新建|New)$")).first.click()
             dialog = page.get_by_role("dialog", name=re.compile(r"^(文件名称|File name)$"))

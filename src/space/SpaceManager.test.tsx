@@ -209,6 +209,8 @@ test("uses live counts, respects skipped files, and avoids eagerly loading the l
   expect(screen.getByRole("button", { name: /仅关键词文档 · 1/ })).toBeTruthy();
   click("资料索引");
   expect(p.onIndex).toHaveBeenCalledOnce();
+  click("试问这个空间");
+  expect(screen.getByText("单库检索")).toBeTruthy();
   click("切片与检索");
   expect(screen.getByText("单库检索")).toBeTruthy();
   click("问答规则");
@@ -255,11 +257,12 @@ test("loads one exact line and detail, opens the source, clears the line when se
     offset: 0,
     limit: 24,
   });
-  expect(ipc).toHaveBeenCalledWith("chunk_page", {
+  // The matching row can render before the detail fetch effect runs.
+  await waitFor(() => expect(ipc).toHaveBeenCalledWith("chunk_page", {
     root,
     path: docs[0].path,
     detail: 1,
-  });
+  }));
 });
 test("preview freezes a Unicode split, Escape discards it, apply sends only the frozen token and request", async () => {
   const p = props();

@@ -1,3 +1,4 @@
+import WritingStart from "./WritingStart";
 import { OfficeExcerpts } from "./ExcerptPicker";
 import { lineLabel, unread } from "./briefDraft";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -65,6 +66,7 @@ type Props = {
   library: LibraryView;
   projectId: string;
   initialBrief: string;
+  onCompose?: (prompt:string)=>void;
   initialSources?: AssistantSourcePlan;
   conversationId?: string;
   disabled: boolean;
@@ -82,6 +84,7 @@ export default function OfficeWorkbench({
   library,
   projectId,
   initialBrief,
+  onCompose,
   initialSources,
   conversationId,
   disabled,
@@ -509,7 +512,10 @@ export default function OfficeWorkbench({
   }
   return (
     <>
-      <button
+      {onCompose ? <WritingStart initial={initialBrief} disabled={disabled}
+        source={initialSources?.projectId ? (library.projects.find(p=>p.id===initialSources.projectId)?.title || t("已选资料","Selected sources")) : initialSources?.attachments?.length ? t("已选附件","Selected attachments") : ""}
+        onMeeting={start} onApply={onCompose} onBrief={onBrief && (initialSources?.projectId||projectId) ? ()=>onBrief(initialSources?.projectId||projectId,initialSources):undefined}/>
+        : <button
         type="button"
         className="image-gen-trigger"
         aria-label={t("办公任务", "Office tasks")}
@@ -521,7 +527,7 @@ export default function OfficeWorkbench({
         <span className="composer-tool-label">
           {t("办公任务", "Office tasks")}
         </span>
-      </button>
+      </button>}
       {open &&
         !cover &&
         !taskOpen &&

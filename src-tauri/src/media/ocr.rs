@@ -127,8 +127,15 @@ fn write_native_text(format: &str) -> i32 {
         return 1;
     };
     let dir = tmp.path().to_owned();
+    // Interactive imports must not wait on a stalled Vision request. Keep
+    // the longer allowance for background recognition and explicit retries.
+    let budget = match std::env::var("INKSTONE_OCR_WORKER").as_deref() {
+        Ok("import") => Duration::from_secs(6),
+        Ok("quick") => Duration::from_secs(4),
+        _ => NATIVE_TIMEOUT,
+    };
     std::thread::spawn(move || {
-        std::thread::sleep(NATIVE_TIMEOUT);
+        std::thread::sleep(budget);
         let _ = std::fs::remove_dir_all(dir);
         std::process::exit(124);
     });
@@ -181,6 +188,44 @@ fn wait_for_child(mut child: Child, limit: Duration) -> Result<(), String> {
 }
 
 fn native_text(source: &Path) -> Result<String, String> {
+    worker(source, "background", NATIVE_TIMEOUT)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn import_text(source: &Path) -> (String, Option<String>) {
+    #[cfg(test)]
+    super::OCR_CALLS.set(super::OCR_CALLS.get() + 1);
+    import_result(|quick| {
+        if quick {
+            worker(source, "quick", Duration::from_secs(4))
+        } else {
+            worker(source, "import", Duration::from_secs(6))
+        }
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn import_result(mut run: impl FnMut(bool) -> Result<String, String>) -> (String, Option<String>) {
+    if let Ok(text) = run(false) {
+        if text.trim() != PENDING {
+            return (text, None);
+        }
+    }
+    if let Ok(text) = run(true) {
+        if !text.trim().is_empty() && text.trim() != PENDING {
+            return (
+                text,
+                Some("已保存原图，使用快速识别结果，请对照原图核对文字。".into()),
+            );
+        }
+    }
+    (
+        PENDING.to_owned(),
+        Some("已保存原图和预览，文字识别未完成，可在图片中重试。".into()),
+    )
+}
+
+fn worker(source: &Path, mode: &str, budget: Duration) -> Result<String, String> {
     super::checked_source(source)?;
     let format = source
         .extension()
@@ -208,12 +253,13 @@ fn native_text(source: &Path) -> Result<String, String> {
         command.creation_flags(0x08000000);
     }
     let child = command
+        .env("INKSTONE_OCR_WORKER", mode)
         .stdin(input)
         .stdout(output)
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
-    wait_for_child(child, NATIVE_TIMEOUT + Duration::from_secs(4))?;
+    wait_for_child(child, budget + Duration::from_secs(2))?;
     let mut text = String::new();
     result.rewind().map_err(|e| e.to_string())?;
     result
@@ -297,6 +343,34 @@ mod tests {
         if let Ok(format) = std::env::var("INKSTONE_TEST_OCR_FORMAT") {
             std::process::exit(write_native_text(&format));
         }
+    }
+
+    #[test]
+    fn import_keeps_a_retryable_photo_when_both_workers_fail() {
+        let mut calls = vec![];
+        let (body, warning) = import_result(|quick| {
+            calls.push(quick);
+            Err("timeout".into())
+        });
+        assert_eq!(calls, [false, true]);
+        assert_eq!(body, PENDING);
+        assert!(warning.unwrap().contains("重试"));
+        let (body, warning) = import_result(|quick| {
+            if quick {
+                Ok("POSTER".into())
+            } else {
+                Err("timeout".into())
+            }
+        });
+        assert_eq!(body, "POSTER");
+        assert!(warning.unwrap().contains("快速"));
+        assert_eq!(
+            import_result(|quick| {
+                assert!(!quick);
+                Ok(String::new())
+            }),
+            (String::new(), None)
+        );
     }
 
     #[test]
