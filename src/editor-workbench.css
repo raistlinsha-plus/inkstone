@@ -487,6 +487,17 @@
   container: note-header / inline-size;
   row-gap: 4px;
 }
+@container note-header (min-width: 591px) and (max-width: 740px) {
+  .editor-toolbar .document-title {
+    flex-basis: 155px;
+  }
+  .editor-toolbar .file-actions .ask-document-label {
+    display: none;
+  }
+  .editor-toolbar .mode-switch button > svg {
+    display: none;
+  }
+}
 @container note-header (max-width: 590px) {
   .editor-toolbar .document-title {
     flex-basis: 100%;

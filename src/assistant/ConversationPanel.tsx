@@ -17,11 +17,11 @@ import {
   ListTodo,
   Pencil,
   RotateCcw,
-  Copy,
   FilePlus2,
   MoreHorizontal,
 } from "lucide-react";
 import Answer from "../Answer";
+import CopyTextButton from "../CopyTextButton";
 import { retrievalLabel, rerankLabel } from "../knowledge/retrievalLabels";
 import type { AnswerSnapshot } from "../answerContent";
 import type { SearchResult } from "../types";
@@ -120,7 +120,14 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
   if(record.trace?.reading && !record.trace.reading.sentChars)return {label:translate("本机原文核对","Local source check"),missing:false};
-  if(record.trace?.reading) return {label:record.trace.reading.selection?translate("仅选区","Selection only"):record.trace.reading.full?translate("已读全文","Full document"):translate("分段阅读","Partial reading"),missing:false};
+  if (record.trace?.reading) {
+    const reading = record.trace.reading;
+    const coverage = reading.selection ? translate("仅选区", "Selection only")
+      : reading.full ? translate("已读全文", "Full document") : translate("分段阅读", "Partial reading");
+    const label = record.trace.route === "mixed"
+      ? [retrievalLabel(record.trace.route, true), coverage].join(" · ") : coverage;
+    return { label, missing: false };
+  }
   if (choices.length) {
     const web = choices.some((source) => source.external?.kind === "web");
     const local = choices.some((source) => source.external?.kind !== "web");
@@ -341,7 +348,7 @@ export function ConversationTimeline({
             {record.snapshot.retrievalMode && (
               <p>
                 {msg("实际检索 ·")}{" "}
-                {retrievalLabel(record.snapshot.retrievalMode)}
+                {retrievalLabel(record.snapshot.retrievalMode, !!record.trace?.reading)}
                 {record.snapshot.rerankStatus &&
                   ` · ${rerankLabel(record.snapshot.rerankStatus)}`}
               </p>
@@ -351,7 +358,7 @@ export function ConversationTimeline({
         {record.trace && (
           <section aria-label={msg("本轮查阅")}>
             <p>{msg("本轮查阅")}</p>
-            <small>{retrievalLabel(record.trace.route)}</small>
+            <small>{retrievalLabel(record.trace.route, !!record.trace.reading)}</small>
             {record.trace.steps.map((step, index) => (
               <small key={index}>{step}</small>
             ))}
@@ -550,11 +557,16 @@ export function ConversationTimeline({
           {steps.task && onCreateTasks && <button type="button" disabled={busy||switching} onClick={()=>onCreateTasks(turn,candidate,"")}>
             {translate("核对并创建待办","Review tasks")}</button>}
         </div>}
+        {active && record.text && (
+          <div className="chat-action-row">
+            <CopyTextButton text={record.text} label={translate("复制当前回答", "Copy answer so far")} />
+          </div>
+        )}
         {!active && (
           <ReplyActions
             key={key}
-            source={record.text}
-            hasText={!!record.text}
+            source={transferable.text}
+            hasText={!!transferable.text}
             retryDisabled={busy || switching || conversation?.archived}
             onCopy={() => onCopy(transferable)}
             onSave={() => onTransfer("save", transferable)}
@@ -654,6 +666,7 @@ export function ConversationTimeline({
                 <p>{turn.question}</p>
               </div>
               <div className="chat-question-actions">
+                <CopyTextButton text={turn.question} label={translate("复制问题", "Copy question")} />
                 <button
                   type="button"
                   title={msg("修改问题并分支")}
@@ -754,12 +767,13 @@ export function ConversationTimeline({
       })}
       {live && (
         <section className="assistant-turn assistant-live">
-          <div
-            className="assistant-question"
-            role="group"
-            aria-label={msg("你")}
-          >
-            <p>{live.question}</p>
+          <div className="chat-question-group">
+            <div className="assistant-question" role="group" aria-label={msg("你")}>
+              <p>{live.question}</p>
+            </div>
+            <div className="chat-question-actions">
+              <CopyTextButton text={live.question} label={translate("复制问题", "Copy question")} />
+            </div>
           </div>
           {!live.text && <p
             className="assistant-run-progress"
@@ -883,14 +897,7 @@ function ReplyActions({
       >
         {hasText && (
           <>
-            <button
-              type="button"
-              aria-label={msg("复制 Markdown")}
-              title={msg("复制 Markdown")}
-              onClick={onCopy}
-            >
-              <Copy size={15} aria-hidden="true" />
-            </button>
+            <CopyTextButton text={source} label={translate("复制回答", "Copy answer")} />
             <button
               type="button"
               aria-label={msg("保存为文档")}
@@ -938,6 +945,11 @@ function ReplyActions({
       <div className="chat-reply-details" id={area} hidden={!expanded}>
         {(hasText || onCreateTask || (!workbench && onRetry)) && (
           <div className="chat-secondary-actions">
+            {hasText && (
+              <button type="button" onClick={() => choose(onCopy)}>
+                {translate("复制 Markdown 与来源", "Copy Markdown with sources")}
+              </button>
+            )}
             {hasText && followup(() => passage.current)}
             {hasText && onInsert && (
               <button type="button" onClick={() => choose(onInsert)}>

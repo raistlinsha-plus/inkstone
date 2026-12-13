@@ -179,14 +179,14 @@ export function ConversationHeader({
     <>
       <div
         className={
-          dock ? "panel-tabs contextual-ask-header" : "assistant-toolbar"
+          dock ? "panel-tabs contextual-ask-header" : "assistant-toolbar workbench-page-bar"
         }
       >
         {dock ? (
           dock.modes
         ) : (
           <div className="assistant-conversation-title">
-            <strong title={headerTitle}>{headerTitle}</strong>
+            <strong className="workbench-page-title" title={headerTitle}>{headerTitle}</strong>
             {c?.archived && <small>{msg("已归档")}</small>}
           </div>
         )}

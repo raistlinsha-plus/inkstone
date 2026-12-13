@@ -1,0 +1,35 @@
+{
+  "version": "2.0.4 (10274), 01f5c5f0",
+  "checkOnly": "D05",
+  "model": "qwen4-35b-a3b",
+  "inputs": {
+    "panel.json": "f44591a23f00a73cf7e0998cebdc341063a76f90d939fb3482999dbbd4d14496",
+    "RUBRIC.md": "6870b784709232fc5214797dcd427ac5373cd52cd9cf1fa74766e4ce3905accd"
+  },
+  "results": [
+    {
+      "id": "D05",
+      "grade": "完整",
+      "review": "完整交代货车通道、时段、行人和限重缺项，没有再引入用户未提过的写作要求。",
+      "ms": 9146,
+      "route": "direct-document",
+      "mode": "selected",
+      "modelAnswer": true,
+      "answer": "送货车辆改走柳堤支巷。仅每日 06:40 至 08:10 放行，周末照常。行人按原路线通行。 [1]\n\n原文未提供以下信息：货车限重。",
+      "sources": [
+        {
+          "n": 1,
+          "doc": "letter",
+          "span": [
+            44,
+            90
+          ],
+          "lines": [
+            5,
+            5
+          ]
+        }
+      ]
+    }
+  ]
+}

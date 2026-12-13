@@ -1,0 +1,253 @@
+/* The rail, pane headings and page toolbars share one vertical rhythm.
+   Keep the document body, conversation and seven-day grid free to size themselves. */
+.workspace-shell {
+  --page-bar-height: 48px;
+  --page-inset: 16px;
+  --page-control: 32px;
+  --page-radius: 8px;
+  --page-title: 600 14px/20px var(--font-sans);
+  --pane-inset: 12px;
+  --pane-row: 36px;
+}
+.workspace-shell .sidebar .space-sidebar-heading {
+  min-height: var(--page-bar-height);
+  padding: 0 var(--page-inset);
+  flex: none;
+}
+.workspace-shell .sidebar .space-sidebar-heading strong,
+.workspace-shell .workbench-page-bar .workbench-page-title,
+.workspace-shell .calendar-project-picker strong {
+  font: var(--page-title);
+  color: var(--ui-text);
+  letter-spacing: normal;
+  margin: 0;
+}
+.workspace-shell .main-layout .workbench-page-bar,
+.workspace-shell .main-layout.ask-workbench .knowledge-panel .assistant-toolbar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-height: var(--page-bar-height);
+  padding: 5px var(--page-inset);
+  margin: 0;
+  gap: 6px 12px;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  border-bottom: 1px solid var(--ui-line);
+}
+.workspace-shell .workbench-page-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-shell .workbench-page-caption > :is(p, span) {
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin: 0;
+}
+.workspace-shell .workbench-page-bar :is(.task-tools button, .calendar-period-buttons button,
+  .file-actions > .icon-button, .calendar-options > summary) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: var(--page-control);
+  min-height: var(--page-control);
+  border-radius: var(--page-radius);
+  color: var(--ui-muted);
+}
+.workspace-shell .workbench-page-bar :is(.task-tools button, .calendar-period-buttons button,
+  .file-actions > .icon-button, .calendar-options > summary):hover:not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.workspace-shell .workbench-page-bar :is(.mode-switch, .calendar-view-tabs) {
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--page-radius);
+  background: var(--ui-surface);
+}
+.workspace-shell .workbench-page-bar :is(.mode-switch, .calendar-view-tabs) > button {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border-color: transparent;
+  border-radius: 6px;
+  color: var(--ui-muted);
+  background: transparent;
+  box-shadow: none;
+}
+.workspace-shell .workbench-page-bar :is(.mode-switch, .calendar-view-tabs) > button:hover {
+  background: var(--ui-hover);
+}
+.workspace-shell .workbench-page-bar :is(.mode-switch, .calendar-view-tabs) > button.active {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  font-weight: 600;
+}
+.workspace-shell .workbench-page-bar :is(.task-tools select, .calendar-project-picker select,
+  .calendar-period-buttons button:last-child, .calendar-primary),
+.workspace-shell .task-context .calendar-project-picker select,
+.workspace-shell .library-browser.compact .library-list-meta select {
+  min-height: var(--page-control);
+  padding: 4px 9px;
+  border-radius: var(--page-radius);
+  font-size: 13px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+}
+.workspace-shell :is(.task-tools, .calendar-project-picker, .library-list-meta) select {
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text);
+  font-weight: 500;
+  background-color: var(--ui-field);
+}
+.workspace-shell :is(.task-tools, .calendar-project-picker, .library-list-meta) select:hover:enabled {
+  border-color: var(--ui-control-line);
+}
+.workspace-shell .workbench-history,
+.workspace-shell .task-context .calendar-project-picker,
+.workspace-shell .task-context .task-navigation,
+.workspace-shell .sidebar .library-documents {
+  padding-inline: var(--pane-inset);
+}
+.workspace-shell .main-content > .library-browser:not(.compact) {
+  --library-inset: clamp(16px, 2vw, 28px);
+  padding: 0 var(--library-inset) var(--library-inset);
+}
+.workspace-shell .library-browser:not(.compact) > .folder-crumbs {
+  min-height: var(--page-bar-height);
+  margin: 0 calc(-1 * var(--library-inset)) var(--library-inset);
+  padding: 5px var(--page-inset);
+  border-bottom: 1px solid var(--ui-line);
+}
+.workspace-shell .folder-crumbs [aria-current="page"] {
+  font: var(--page-title);
+  color: var(--ui-text);
+}
+.workspace-shell .workbench-history {
+  padding-top: 0;
+}
+.workspace-shell .workbench-history h2 {
+  margin: 16px 10px 6px;
+}
+.workspace-shell .sidebar :is(.workbench-history button, .task-navigation button),
+.workspace-shell .sidebar .compact .library-document {
+  border-radius: var(--page-radius);
+  min-height: var(--pane-row);
+  height: auto;
+  font-size: 13px;
+  padding: 6px 10px;
+  margin-bottom: 2px;
+}
+.workspace-shell .sidebar :is(.workbench-history li button[aria-current],
+  .task-navigation button[aria-pressed="true"], .compact .library-document.selected) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.workspace-shell .sidebar .library-document.selected .library-open strong {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.workspace-shell .sidebar .workbench-new-chat {
+  color: var(--ui-accent);
+}
+.workspace-shell .sidebar .workbench-new-chat svg {
+  color: currentColor;
+}
+.workspace-shell .task-context .calendar-project-picker select {
+  min-height: var(--pane-row);
+}
+.workspace-shell .task-workspace .task-desk {
+  padding: 0;
+}
+.workspace-shell .task-desk-inner {
+  padding: clamp(16px, 2vw, 28px);
+}
+.workspace-shell .project-calendar-container:not(.task-surface) {
+  padding: 0 0 var(--page-inset);
+}
+.workspace-shell .project-calendar-container .project-calendar {
+  padding: 0 var(--page-inset);
+}
+.workspace-shell .main-layout .calendar-workbench-heading {
+  margin: 0 calc(-1 * var(--page-inset)) var(--page-inset);
+}
+.workspace-shell .calendar-workbench-heading .calendar-project-picker {
+  margin: 0;
+  flex: 0 1 min(25%, calc(var(--sidebar-width) - 7px));
+  min-width: 160px;
+  gap: 4px;
+}
+.workspace-shell .calendar-workbench-heading .calendar-project-picker label {
+  width: 100%;
+  min-width: 0;
+  gap: 14px;
+}
+.workspace-shell .calendar-workbench-heading .calendar-project-picker select {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+.workspace-shell .calendar-workbench-heading :is(.calendar-period-buttons, .calendar-main-actions) {
+  gap: 4px;
+}
+.workspace-shell .calendar-workbench-heading .calendar-period-buttons button:last-child {
+  border-color: var(--ui-line);
+  color: var(--ui-text);
+}
+.workspace-shell .calendar-workbench-heading .calendar-options > summary {
+  padding-inline: 7px;
+}
+.workspace-shell .calendar-workbench-heading .calendar-primary {
+  margin-inline-start: 4px;
+}
+@container (max-width: 1060px) {
+  .workspace-shell .calendar-workbench-heading .calendar-project-picker {
+    flex-basis: 24%;
+  }
+  .workspace-shell .calendar-workbench-heading .workbench-page-caption {
+    flex-direction: column;
+    line-height: 16px;
+    gap: 0;
+  }
+}
+@container (max-width: 840px) {
+  .workspace-shell .calendar-workbench-heading .calendar-main-actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .workspace-shell .calendar-workbench-heading .calendar-project-picker {
+    flex: 1 1 160px;
+    max-width: 260px;
+    margin-inline-end: auto;
+  }
+}
+
+/* macOS otherwise paints small Aqua menus even in the full-height toolbars.
+   Keep the native picker and keyboard handling, only draw the closed field. */
+@media (forced-colors: none) {
+  :root {
+    --menu-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%2357605b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  :root[data-theme="dark"] {
+    --menu-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' fill='none' stroke='%23b9c3bc' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+  :root .workspace-shell :is(.workbench-page-bar .task-tools, .calendar-project-picker,
+    .calendar-inspector, .calendar-options-panel,
+    .sidebar .library-project, .library-browser.compact .library-list-meta) select,
+  :root .modal.model-services-modal :is(.settings-utilities, .mc-content, .mc-add) select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-inline-end: 30px;
+    background-image: var(--menu-arrow);
+    background-repeat: no-repeat;
+    background-position: right 9px center;
+    text-overflow: ellipsis;
+  }
+}

@@ -13,6 +13,9 @@ use std::{
 const SAMPLE:&str="# 云桥服务\n从这里进入实测手册和回退说明。\n## 历史与归档\n### 最新版\n本机 v6.2.0 · 构建 407\n2025-10-27 更新：v1.3 已启用预约。\n[最新版说明](v20.8.0.md)\n## 规划\n当前版本 v99.0.0 尚未发布。\n## 当前交付\n**本机 v6.3.0 · 构建 415**\n本轮实测覆盖了中文输入，尚未测多屏。\n";
 const QUESTIONS: [&str; 3] = ["总结一下这篇文档", "最新的版本是哪个", "那 10 月 27 日呢"];
 
+#[path = "document_reading/long_tests.rs"]
+mod long_document_reading;
+
 fn loopback(listener: &TcpListener) -> std::thread::JoinHandle<Value> {
     respond(listener, 200)
 }
@@ -1299,4 +1302,11 @@ async fn independent_space_facts_receive_separate_originals_and_references_in_bo
             assert!(result.text.contains(&format!("{b} [2]")), "{}", result.text);
         }
     }
+}
+
+#[test]
+fn a_notice_title_and_a_question_are_not_a_drafting_request() {
+    assert!(!source_brief("请告诉我这份告知书分别对行人和住户有什么规定？"));
+    assert!(!source_brief("告知我会员和访客分别何时签到。"));
+    assert!(source_brief("请写一句提醒，告诉访客分别何时签到。"));
 }

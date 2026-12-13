@@ -64,6 +64,17 @@ pub fn queued() {
 pub fn dispatched() {
     mark(Phase::Waiting);
 }
+pub fn reconnecting() {
+    let _ = RUN.try_with(|cell| {
+        let run = cell.borrow();
+        if let Some(app) = &run.app {
+            let _ = app.emit("chat-status", serde_json::json!({
+                "requestId": run.id, "stage": "reconnecting",
+                "detail": "正在重新连接模型服务，尚未发送问题…"
+            }));
+        }
+    });
+}
 pub fn connection_failed() {
     mark(Phase::Connecting);
 }
@@ -93,6 +104,29 @@ pub fn headers(status: u16, retry_after: Option<&str>) {
             }
         }
     });
+}
+/// A chat may withhold deltas until source checks finish. A progress event is
+/// still safe in that case. It must not start the visible first-token clock.
+pub fn reasoning(app: Option<&tauri::AppHandle>, request_id: &str) {
+    let emit = |app: &tauri::AppHandle| {
+        let _ = app.emit("chat-status", crate::models::ChatStatusEvent {
+            request_id: request_id.into(),
+            stage: "reasoning".into(),
+            detail: "模型正在思考，尚未返回正文…".into(),
+        });
+    };
+    if let Some(app) = app {
+        emit(app);
+    } else {
+        let _ = RUN.try_with(|cell| {
+            let run = cell.borrow();
+            if run.id == request_id {
+                if let Some(app) = &run.app {
+                    emit(app);
+                }
+            }
+        });
+    }
 }
 pub fn received_text() {
     let _ = RUN.try_with(|cell| {

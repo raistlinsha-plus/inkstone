@@ -8,7 +8,7 @@ import timeGridPlugin from "@fullcalendar/react/timegrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import zhCn from "@fullcalendar/react/locales/zh-cn";
-import { type CalendarEvent } from "../content/calendar";
+import { dateInZone, type CalendarEvent } from "../content/calendar";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
 import "@fullcalendar/react/themes/monarch/palettes/green.css";
@@ -24,10 +24,11 @@ interface Props {
   rows: CalendarRow[];
   anchor: string;
   timeZone: string;
-  mode?: "month" | "week";
+  mode?: "month" | "week" | "embedded";
+  onWeek?: (day: string) => void;
   onDate: (date: string, time?: string, allDay?: boolean) => void;
   onEdit: (key: string) => void;
-  onSchedule?: (key: string, date: Date) => void;
+  onSchedule?: (key: string, date: Date | string) => void;
   onMoveSlot?: (
     key: string,
     expectedHash: string,
@@ -44,7 +45,8 @@ export default function CalendarBoard({
   onEdit,
   onMoveSlot,
   onSchedule,
-  mode = "month",
+  onWeek,
+  mode = "embedded",
   readOnly = false,
 }: Props) {
   const { language, t } = useLocale();
@@ -89,23 +91,32 @@ export default function CalendarBoard({
           ]}
           initialView={mode === "week" ? "timeGridWeek" : "dayGridMonth"}
           initialDate={anchor}
-          droppable={!!onSchedule}
-          dropAccept="[data-task-key]"
-          drop={({ draggedEl, date, allDay }) => {
-            if (draggedEl.dataset.taskKey && !allDay)
-              onSchedule?.(draggedEl.dataset.taskKey, date);
+          droppable={!!onSchedule && !readOnly && mode !== "embedded"}
+          dropAccept="button[data-task-key]:not(:disabled)"
+          selectAllow={(span) =>
+            mode === "month" ? span.allDay : !span.allDay
+          }
+          drop={({ draggedEl, date, dateStr, allDay }) => {
+            const key = draggedEl.dataset.taskKey;
+            if (!key || readOnly) return;
+            if (mode === "month" && allDay)
+              onSchedule?.(key, dateStr.slice(0, 10));
+            if (mode === "week" && !allDay) onSchedule?.(key, date);
           }}
           timeZone={timeZone}
           locale={language === "zh-CN" ? zhCn : "en"}
           firstDay={1}
           headerToolbar={false}
-          height={mode === "week" ? "100%" : "auto"}
+          // Only the workbench owns a bounded viewport and a shared queue frame.
+          borderless={mode !== "embedded"}
+          height={mode === "embedded" ? "auto" : "100%"}
           nowIndicator={mode === "week"}
           scrollTime="07:45:00"
           slotDuration="01:00:00"
           snapDuration="00:15:00"
           slotMinHeight={44}
           allDayText={t("全天", "All day")}
+          closeHint={t("关闭", "Close")}
           timedText={t("分时日程", "Timed")}
           eventInteractive
           slotHeaderFormat={{
@@ -119,7 +130,20 @@ export default function CalendarBoard({
               : { weekday: "short" }
           }
           fixedWeekCount={false}
-          dayMaxEvents={3}
+          dayMaxEvents={mode === "month" ? true : 3}
+          {...(mode === "month" && {
+            navLinks: !!onWeek,
+            navLinkDayClick: (date: Date) =>
+              onWeek?.(dateInZone(date, timeZone)),
+            navLinkHint: t("查看 $0 所在周", "View week of $0"),
+            dayCellTopContent: ({ dayNumberText }) => (
+              <span title={t("查看所在周", "View week")}>{dayNumberText}</span>
+            ),
+            moreLinkHint: (count: number) =>
+              t(`还有 ${count} 项，查看全部`, `Show all, ${count} more`),
+            moreLinkText: (count: number) =>
+              t(`还有 ${count} 项`, `+${count} more`),
+          })}
           eventDisplay="block"
           editable={false}
           events={rows.map((row) => ({

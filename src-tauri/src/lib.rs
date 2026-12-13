@@ -2119,8 +2119,16 @@ async fn ask_pipeline(
             return Ok(answer);
         }
     }
+    let context_workspace = workspace(state)?;
+    let budget = config.context_chars.saturating_sub(
+        prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + 500,
+    );
+    let direct = if scope.is_none() && followup_gate.is_none() && !weekday_continuation
+        && !web_question.is_some_and(assistant_runtime::scoped_web_requested) {
+        candidate_reading::knowledge::direct(state, &context_workspace, retrieval_question, budget, strict)?
+    } else { None };
     let (local, web) = tokio::join!(
-        search_inner(
+        async { if let Some(plan)=&direct {return Ok(plan.receipt());} search_inner(
             state,
             retrieval_question,
             scope.as_deref(),
@@ -2128,7 +2136,7 @@ async fn ask_pipeline(
             retrieval_mode.as_deref(),
             &cancel,
             app.map(|app| (app, request_id))
-        ),
+        ).await },
         async {
             match web_question.filter(|q| !weekday_continuation && assistant_runtime::scoped_web_requested(q)) {
                 Some(question) => {
@@ -2152,11 +2160,7 @@ async fn ask_pipeline(
     }
     let mut actual_mode = found.retrieval_mode.clone();
     let rerank_status = found.rerank_status.clone();
-    let context_workspace = workspace(state)?;
-    let budget = config.context_chars.saturating_sub(
-        prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + 500,
-    );
-    let reviewed = candidate_reading::scoped_context(
+    let reviewed = if let Some(plan) = direct {plan.scoped()} else {candidate_reading::scoped_context(
         state,
         &context_workspace,
         scope.as_deref(),
@@ -2172,8 +2176,9 @@ async fn ask_pipeline(
         !weekday_continuation,
         (web_question.unwrap_or(retrieval_question), previous_user),
     )
-    .await?;
+    .await? };
     let sources = reviewed.sources;
+    let grouped = reviewed.grouped;
     let reader_used = reviewed.step.is_some();
     let provider_reviewed = reviewed.stats.is_some_and(|stats| stats.calls > 0);
     let mut trace = assistant_sources::Trace::default();
@@ -2231,7 +2236,9 @@ async fn ask_pipeline(
                     .into(),
             );
         }
-        let text = if reviewed.warning.is_some() {
+        let text = if let Some(reason) = reviewed.gap {
+            reason
+        } else if reviewed.warning.is_some() {
             "候选选句服务未能完成核对，本机也未取得可回答的原句。请检查问答服务后重试。".to_owned()
         } else if rerank_status == "strict-unavailable" {
             "严格重排服务未能完成筛选，请检查重排服务后重试。".to_owned()
@@ -2277,6 +2284,9 @@ async fn ask_pipeline(
     };
     if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
+    }
+    if grouped && !approval.current(state,&config)? {
+        return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
@@ -2396,6 +2406,9 @@ async fn ask_pipeline(
         request_id,
     ))
     .await;
+    if grouped && !approval.current(state,&config)? {
+        return Err("本轮问答服务已变化，请确认后重新提问".into());
+    }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
@@ -2420,6 +2433,12 @@ async fn ask_pipeline(
             .chain(external.iter().map(|s| (s.metadata.citation, s.text.as_str())))
             .collect::<Vec<_>>();
         if answer_validation::guard_measurements(retrieval_question, &mut output.text, &originals, &reviewed.coverage) {
+            if grouped {
+                let labels = sources.iter().map(|s| s.title.as_deref().unwrap_or(&s.path)).collect::<Vec<_>>();
+                if let Some(checked) = candidate_reading::knowledge::grouped_result(retrieval_question, &originals, &labels) {
+                    output.text = checked;
+                }
+            }
             trace.steps.push("按本轮原文核对答复中的数值，保留可核实部分".into());
         }
     }

@@ -542,6 +542,14 @@ fn gap_focus(question: &str) -> String {
             }
         }
     }
+    let focus = q.rsplit(['，', '。', '；', ',']).next().unwrap_or(q).trim();
+    if (3..=45).contains(&focus.chars().count())
+        && focus.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '、'))
+        && ["多少", "什么时候", "何时", "谁", "哪里", "哪一", "是否", "多久", "几时"]
+            .iter().any(|word| focus.contains(word))
+    {
+        return format!("「{focus}」");
+    }
     "所问信息".into()
 }
 

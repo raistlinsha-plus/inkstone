@@ -80,6 +80,7 @@ import CompanionDock from "./companion/CompanionDock";
 import { useCompactWindow } from "./platform/useCompactWindow";
 import AnswerPreferences from "./assistant/AnswerPreferences";
 import { useAssistant } from "./assistant/useAssistant";
+import { continuationSource, verifyReadingSource } from "./assistant/continueReading";
 import { createStreamBuffer } from "./assistant/streamBuffer";
 import {
   ConversationHeader,
@@ -1121,11 +1122,16 @@ export default function App() {
       stage: string;
       detail: string;
     }>("chat-status", (event) => {
-      const detail = event.payload.stage === "waiting"
-        ? t("正在等待模型回复…", "Waiting for the model’s reply…")
-        : event.payload.stage === "queued"
-          ? t(`${event.payload.detail}，已有两个会话在生成`, `Queued · ${event.payload.detail.match(/\d+/)?.[0] ?? "0"} ahead, two replies are generating`)
-          : event.payload.detail;
+      const { stage, detail: message } = event.payload;
+      const descriptions: Record<string, string> = {
+        waiting: t("正在等待模型回复…", "Waiting for the model’s reply…"),
+        reasoning: t("模型正在思考，尚未返回正文…", "The model is thinking before answering…"),
+        matching: t("正在整理数据，随后由本机计算最接近的数值…", "Collecting values for a local comparison…"),
+        reconnecting: t("正在重新连接模型服务，尚未发送问题…", "Reconnecting before sending your question…"),
+      };
+      const detail = stage === "queued"
+        ? t(`${message}，已有两个会话在生成`, `Queued · ${message.match(/\d+/)?.[0] ?? "0"} ahead, two replies are generating`)
+        : descriptions[stage] ?? message;
       const run = liveAnswers.current.get(event.payload.requestId);
       if (run && !run.stopped) {
         run.stage = detail;
@@ -3832,6 +3838,50 @@ export default function App() {
   }
   const composerLocked =
     assistant.loading || openingConversation || citationOpening;
+  const [branchChanges, setBranchChanges] = useState(0);
+  const continuation = generalAsk && !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
+    !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt
+    ? continuationSource(assistant.conversation) : undefined;
+  const continuationCheck = useRef(0);
+  // Invalidate pending verification even if the user changes a draft or
+  // switches branches and then returns to the original state.
+  useLayoutEffect(() => () => { ++continuationCheck.current; }, [
+    scopeStamp, assistant.conversation, draftContext, question, workbenchOpen,
+    assistantScopeChanged, libraryView, sourceBusy, composerLocked, chatBusy, retrievalMode,
+  ]);
+  function switchAnswer(change: Promise<unknown>) {
+    // The old leaf remains visible until the new selection has been saved.
+    ++continuationCheck.current;
+    setCitationPreview(undefined);
+    setBranchChanges(count => count + 1);
+    void change.catch(fail).finally(() => setBranchChanges(count => count - 1));
+  }
+  async function continueReading() {
+    const text = t("继续阅读", "Continue reading");
+    if (!generalAsk) {
+      fillSuggestion(text);
+      return;
+    }
+    if (!continuation || navigationBlocked() || chatInFlight.current) return;
+    const check = ++continuationCheck.current;
+    const epoch = workspaceEpoch.current;
+    const navigation = openSequence.current;
+    const matches = await verifyReadingSource(continuation, libraryView).catch(() => false);
+    if (check !== continuationCheck.current || epoch !== workspaceEpoch.current ||
+        navigation !== openSequence.current || navigationBlocked() || chatInFlight.current ||
+        questionRef.current || draftContextRef.current !== draftContext ||
+        assistantRef.current.conversation !== assistant.conversation) return;
+    if (!matches) {
+      notify(t("原文已变化或暂时无法核对，请重新选择文档。", "The document changed or could not be verified. Select it again."));
+      return;
+    }
+    restoreDraftContext({
+      ...draftContext,
+      sources: { projectId: continuation.projectId, documentIds: [continuation.documentId] },
+      webAccess: "local-only",
+    });
+    fillSuggestion(text);
+  }
   const webBlocked = reading==="grounded" || !rules.allowWeb && reading!=="general";
   const localOnlyTurn = webBlocked || draftContext.webAccess === "local-only";
   const turnControls = (
@@ -4094,7 +4144,7 @@ export default function App() {
   const planningPicker = planningVisible && (
     <div className="calendar-project-picker">
       <label>
-        {msg("空间")}{" "}
+        {planningView === "calendar" ? <strong>{msg("日历")}</strong> : msg("空间")}
         <select
           aria-label={planningView === "tasks" ? t("任务空间", "Task space") : msg("日历空间")}
           value={workspace?.managedProjectId ?? ""}
@@ -4537,7 +4587,6 @@ export default function App() {
             />
           ) : calendarOpen ? (
             <div className={`project-calendar-container ${planningView === "tasks" ? "task-surface" : ""}`}>
-              {planningView === "calendar" && planningPicker}
               {calendarWarnings.length > 0 && (
                 <details className="calendar-warnings">
                   <summary>{msg("有")} {calendarWarnings.length} {msg("条日历提示")}</summary>
@@ -4572,6 +4621,7 @@ export default function App() {
                 onRefresh={() => void loadCalendar(undefined, undefined, "tasks")}
                 onAskForHelp={askAboutTask}
               /> : <ProjectCalendar
+                spacePicker={planningPicker}
                 session={planningSession}
                 spaceId={workspace?.managedProjectId ?? undefined}
                 initialDay={calendarDay}
@@ -4623,7 +4673,7 @@ export default function App() {
             )
           ) : (
             <>
-              <div className="editor-toolbar">
+              <div className="editor-toolbar workbench-page-bar">
                 {topicSession && workspace?.managedProjectId===topicSession.projectId && <button onClick={()=>{setWikiOpen(true);setPanelOpen(false);}}>{t("返回知识专题","Back to topic")}</button>}
                 {citationReturn && (
                   <button
@@ -4638,6 +4688,12 @@ export default function App() {
                 )}
                 <div className="document-title">
                   {isPhoto ? <ImageIcon size={16} /> : <FileText size={16} />}
+                  {workspace?.managedProjectId ? <button className="document-project document-location" title={currentFolder ? workspace.name + " / " + currentFolder : workspace.name} onClick={() => void showLibraryHome(currentFolder)}>
+                    {currentFolder ? currentFolder.split("/").at(-1) : workspace.name}
+                  </button> : <span className="document-project" title={workspace?.name}>{workspace?.name}</span>}
+                  <ChevronRight size={11} />
+                  <span className="workbench-page-title" title={document.path}>{mediaLabel(titleOf(document.path))}</span>
+                  {dirty && <span className="unsaved-dot" />}
                   {workspace?.managedProjectId && !isPhoto && <TopicReviewLink projectId={workspace.managedProjectId}
                     documentId={libraryView.documents.find(d=>d.projectId===workspace.managedProjectId && d.path===document.path)?.id}
                     revision={document.hash} onOpen={(pageId,changeId)=>{
@@ -4650,12 +4706,6 @@ export default function App() {
                       }).catch(fail);
                     }} />}
                   {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}>{t("整理为专题","Create a topic")}</button>}
-                  {workspace?.managedProjectId ? <button className="document-project document-location" title={currentFolder ? workspace.name + " / " + currentFolder : workspace.name} onClick={() => void showLibraryHome(currentFolder)}>
-                    {currentFolder ? currentFolder.split("/").at(-1) : workspace.name}
-                  </button> : <span className="document-project" title={workspace?.name}>{workspace?.name}</span>}
-                  <ChevronRight size={11} />
-                  <span title={document.path}>{mediaLabel(titleOf(document.path))}</span>
-                  {dirty && <span className="unsaved-dot" />}
                 </div>
                 {!isPhoto && <div className="mode-switch" role="group" aria-label={msg("文档视图")}>
                   <button
@@ -5337,7 +5387,8 @@ export default function App() {
                     general={generalAsk}
                     onIllustrate={generalAsk ? text => void openChatImage(false, text) : undefined}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
-                    onContinue={!composerLocked && !question.trim() && !documentScopeMissing ? ()=>fillSuggestion(t("继续阅读","Continue reading")) : undefined}
+                    onContinue={!composerLocked && !question.trim() && !documentScopeMissing &&
+                      (!generalAsk || continuation) ? continueReading : undefined}
                     onTestSpaceQuestion={workspace?.managedProjectId ? (text, project, baseline) => {
                       if (project === workspace.managedProjectId) setSpacePanel({tab:"retrieval",question:text,baseline});
                     } : undefined}
@@ -5415,16 +5466,8 @@ export default function App() {
                         turn.question,
                       );
                     }}
-                    onSelect={(turn, candidate) => {
-                      setCitationPreview(undefined);
-                      void assistant.select(turn.id, candidate.id).catch(fail);
-                    }}
-                    onBranch={(turn) => {
-                      setCitationPreview(undefined);
-                      void assistant
-                        .update({ activeLeafId: turn.id })
-                        .catch(fail);
-                    }}
+                    onSelect={(turn, candidate) => switchAnswer(assistant.select(turn.id, candidate.id))}
+                    onBranch={(turn) => switchAnswer(assistant.update({ activeLeafId: turn.id }))}
                     onError={fail}
                   />
                 ) : (
@@ -5715,21 +5758,13 @@ export default function App() {
         setVisionReview(undefined);
         void ask(retry ? { retry, model: retryModel } : undefined, { documentId: photo.id, baseUrl, model, previewHash }, intent);
       }}/>}
-      {webSettingsOpen && (
-        <WebSearchSettings onClose={() => setWebSettingsOpen(false)} />
-      )}
       {settingsOpen && settings && (
         <SettingsModal
           projects={libraryView.projects}
           initialTab={settingsFromFirstUse ? "chat" : undefined}
           chatSetupOnly={settingsFromFirstUse}
           focusService={focusedModelService}
-          onWebSearch={() => {
-            setSettingsFromFirstUse(false);
-            setSettingsOpen(false);
-            setFocusedModelService(undefined);
-            setWebSettingsOpen(true);
-          }}
+          onWebSearch={() => setWebSettingsOpen(true)}
           value={settings}
           onKeyImported={setSettings}
           onClose={() => {
@@ -5752,6 +5787,9 @@ export default function App() {
             if (workspace) void refreshStats();
           }}
         />
+      )}
+      {webSettingsOpen && (
+        <WebSearchSettings onClose={() => setWebSettingsOpen(false)} />
       )}
       {chatTask && (
         <ChatTaskDialog

@@ -1,4 +1,4 @@
-//! Answer simple factual questions from an explicitly opened short document.
+//! Answer factual questions against a saved note or its budgeted original sentences.
 use super::*;
 use serde::Deserialize;
 
@@ -35,7 +35,13 @@ fn verify_lines<'a>(lines: &[(usize, &'a str)], evidence: &Evidence) -> Result<V
         }
         let mut matches = lines.iter().filter(|(_, text)| text.contains(quote));
         let first = matches.next().ok_or("问答服务提供的引文与本轮原文不一致，请重试。")?;
-        let &(line, source) = if let Some(exact) = lines.iter().find(|(line, text)| *line == item.line && text.contains(quote)) {
+        let mut same_row = lines.iter().filter(|(line, text)| *line == item.line && text.contains(quote));
+        let &(line, source) = if let Some(exact) = same_row.next() {
+            // A long exported line may have yielded separate original sentences
+            // about different owners. The shared line number is not a tie-breaker.
+            if same_row.next().is_some() {
+                return Err("同一行有多处相同引文，请补充所问对象后重新核对。".into());
+            }
             exact
         } else if matches.next().is_none() {
             first
@@ -141,7 +147,7 @@ pub(super) fn mentions_record_content(q: &str, body: &str) -> bool {
 pub(crate) fn refers_to_document(question: &str) -> bool {
     let q = question.to_lowercase();
     has(&q, &["原文", "根据记录", "依照记录", "这里说", "这里两", "资料中", "根据资料", "根据材料", "本文", "文中", "这篇", "这份文档", "本篇",
-        "当前文档", "当前笔记", "这份文档", "这份文件", "这份资料", "这份笔记", "该文档", "打开的文档", "本文件", "这份材料", "这份记录", "这段说明", "这份排班", "所选文档", "选中的文档", "指定文档", "所选笔记", "这篇笔记", "这份通知", "这份清单",
+        "当前文档", "当前笔记", "这份文档", "这份文件", "这份资料", "这份笔记", "该文档", "打开的文档", "本文件", "这份材料", "这份记录", "这段说明", "这份排班", "所选文档", "选中的文档", "选中的文件", "所选文件", "选中的资料", "选中这篇", "指定文档", "所选笔记", "这篇笔记", "这份通知", "这份清单",
         "this document", "this file", "this note", "the current document", "the open document", "according to", "in the selected file", "in the open note"])
 }
 
@@ -150,7 +156,10 @@ pub(super) async fn answer(
     target: Target<'_>,
 ) -> Result<Option<ChatResponse>, String> {
     let q = req.question.to_lowercase();
-    let factual = req.policy == ReadingMode::Grounded || refers_to_document(&q);
+    let factual = req.policy == ReadingMode::Grounded || refers_to_document(&q)
+        || has(&q, &["文档中", "文档里", "笔记里", "笔记中", "in the document", "in the note"]);
+    let selected = matches!(target, Target::Selected { .. });
+    let paraphrase = req.previous.is_none() && passages::paraphrase_request(&q);
     // A short registration note may be addressed by two fields without a
     // deictic ("this document"). Keep other fact queries on the existing
     // evidence path, which can prove or decline many answers entirely locally.
@@ -162,7 +171,8 @@ pub(super) async fn answer(
     let record_question = asks_about_records(&q)
         && !has(&q, &["期间", "只看", "仅看", "排除", "除外", "只用", "仅限", "如果", "条件"]);
     if req.strict
-        || (!factual && !record_question && !field_question)
+        || req.policy == ReadingMode::General
+        || (!selected && !factual && !record_question && !field_question && !paraphrase)
         || req.options.history.is_some()
         || req.options.selection.is_some()
         || has(
@@ -194,32 +204,99 @@ pub(super) async fn answer(
     if assistant::workspace_id(&state.data_dir, &doc.ws) != req.owner {
         return Err("文档所属空间已变化，请重新选择".into());
     }
-    let size = doc.body.chars().count();
-    if doc.body.trim().is_empty() || size > 8000 || doc.body.lines().count() > 240 {
+    let scope = doc.scope();
+    let range = if limited_source(&q) {
+        match explicit_section(&doc, req.question) {
+            Ok(range) => range,
+            Err(reason) => return Ok(Some(blocked(reason, scope))),
+        }
+    } else { None };
+    let (text, first) = super::selected(&doc, range.as_ref())?;
+    let factual = factual || range.is_some();
+    let route = if range.is_some() { "direct-selection" } else { "direct-document" };
+    let size = text.chars().count();
+    if text.trim().is_empty() {
         return Ok(None);
     }
-    let subjects = named_subjects(req.question, &doc.body);
-    let full = factual || (subjects.is_empty() && (record_question || field_question)
-        && size <= 1800 && doc.body.lines().count() <= 32
-        && mentions_record_content(&q, &doc.body)
-        && (record_question || register_fields.iter().any(|word| doc.body.contains(word) && q.contains(word))));
-    if !full && subjects.is_empty() {
+    if let Some((line, original, answer)) = passages::revision_difference(&q, text) {
+        let line = first + line - 1;
+        doc.verify(&req, generation)?;
+        let trace = Trace {
+            route: route.into(),
+            steps: vec!["在本机核对完整编号与同一行的前后金额，按原文复算，未请求模型".into()],
+            reading: Some(ReadingReceipt {
+                hash: doc.hash.clone(), selection: range, lines: Some((line, line)),
+                next_heading: None, sent_chars: 0, total_chars: size,
+                start: 0, next: None, full: false,
+            }),
+            ..Default::default()
+        };
+        let source = crate::candidate_reading::display_literal(original);
+        let reply = super::super::response(
+            "stop", format!("{source} [1]\n\n{answer}"), "", vec![], trace, vec![], None,
+            "selected", "not-requested",
+        );
+        return Ok(Some(doc.finish(reply, vec![doc.hit(line, line, String::new(), original.to_owned())])));
+    }
+    let factual = factual || (selected && req.previous.is_none() && size<=2800 &&
+        q.trim_end_matches(['？','?','。']).contains(['？','?','；',';']) &&
+        mentions_record_content(&q,text));
+    let long = size > 8000 || text.lines().count() > 240 || size > req.config.context_chars;
+    let mut subjects = named_subjects(req.question, text);
+    for (_, rows) in &mut subjects {
+        for line in rows { *line += first - 1; }
+    }
+    let related = if paraphrase && subjects.is_empty() && (long || !factual && !record_question && !field_question) {
+        passages::related_lines(&q, text)
+    } else { vec![] };
+    if !long && !factual && !record_question && !field_question && related.is_empty() { return Ok(None); }
+    let mut full = !long && related.is_empty() && (factual || (subjects.is_empty() && (record_question || field_question)
+        && size <= 1800 && text.lines().count() <= 32
+        && mentions_record_content(&q, text)
+        && (record_question || register_fields.iter().any(|word| text.contains(word) && q.contains(word)))));
+    if !full && subjects.is_empty() && related.is_empty() && !(long && (selected || factual)) {
         return Ok(None);
     }
+    let facets = crate::evidence_reader::split_facets(req.question);
+    let encode = |full: bool, lines: &[(usize, &str)]| {
+        serde_json::json!({"question":req.question,"requested_facts":facets,"subject_line_hints":subjects,"complete_document":full && range.is_none(),"numbered_document":lines}).to_string()
+    };
     let mut lines = Vec::new();
-    for (i, line) in doc.body.lines().enumerate().filter(|(_, text)| !text.trim().is_empty()) {
-        if full {
-            lines.push((i + 1, line));
-        } else {
-            lines.extend(sentences(line)
-                .filter(|sentence| subjects.iter().any(|(name, _)| sentence.contains(name)))
-                .map(|sentence| (i + 1, sentence)));
+    if !long && related.is_empty() {
+        for (i, line) in text.lines().enumerate().filter(|(_, text)| !text.trim().is_empty()) {
+            if full {
+                lines.push((i + first, line));
+            } else {
+                lines.extend(sentences(line)
+                    .filter(|sentence| subjects.iter().any(|(name, _)| sentence.contains(name)))
+                    .map(|sentence| (i + first, sentence)));
+            }
         }
     }
-    let scope = doc.scope();
-    let facets = crate::evidence_reader::split_facets(req.question);
-    let base = serde_json::json!({"question":req.question,"requested_facts":facets,"subject_line_hints":subjects,"complete_document":full,"numbered_document":lines}).to_string();
-    let cost = base.chars().count() + INSTRUCTIONS.chars().count() + 2;
+    let mut base = encode(full, &lines);
+    let overhead = INSTRUCTIONS.chars().count() + 2;
+    let targeted = long || !related.is_empty() || base.chars().count() + overhead > req.config.context_chars;
+    if targeted {
+        full = false;
+        let budget = req.config.context_chars.saturating_sub(overhead + encode(false, &[]).chars().count());
+        lines = if related.is_empty() {
+            passages::fact_lines(req.question, text, &subjects, budget)
+        } else {
+            related
+        };
+        for (line, _) in &mut lines { *line += first - 1; }
+        while !lines.is_empty() && encode(false, &lines).chars().count() + overhead > req.config.context_chars {
+            lines.pop();
+        }
+        if lines.is_empty() {
+            if range.is_some() {
+                return Ok(Some(blocked("指定章节内没有找到可供本轮核对的原句。", scope)));
+            }
+            return Ok(None);
+        }
+        base = encode(false, &lines);
+    }
+    let cost = base.chars().count() + overhead;
     if cost > req.config.context_chars {
         return Ok(None);
     }
@@ -235,7 +312,7 @@ pub(super) async fn answer(
         return Ok(None);
     }
     let (originals, sent_chars) = if full {
-        (vec![doc.hit(1, doc.body.lines().count(), String::new(), doc.body.clone())], size)
+        (vec![doc.hit(first, first + text.lines().count() - 1, String::new(), text.to_owned())], size)
     } else {
         let sent = lines.iter().map(|(_, text)| text.chars().count()).sum();
         (lines.iter().map(|&(line, text)| doc.hit(line, line, String::new(), text.to_owned())).collect(), sent)
@@ -247,7 +324,7 @@ pub(super) async fn answer(
         return Err("问答服务或文档授权已变化，请重试。".into());
     }
     if let Some(app) = req.app {
-        super::super::progress(app, req.request_id, "generating", "正在核对全文中的原句");
+        super::super::progress(app, req.request_id, "generating", if full && range.is_none() { "正在核对全文中的原句" } else { "正在核对相关原句" });
     }
     let output = crate::request_receipt::with_sources(
         &originals,
@@ -271,11 +348,11 @@ pub(super) async fn answer(
         return Err("问答服务或本轮模型已变化，请重试。".into());
     }
     let mut trace = Trace {
-        route: "direct-document".into(),
-        steps: vec![if full { format!("已读取完整文档，共 {size} 字，逐句核对依据") } else { format!("已读取所选文档中含指定对象的原句，共 {sent_chars} 字") }],
+        route: route.into(),
+        steps: vec![if full && range.is_none() { format!("已读取完整文档，共 {size} 字，逐句核对依据") } else { format!("从指定范围选读 {} 处相关原句，共 {sent_chars}/{size} 字", lines.len()) }],
         reading: Some(ReadingReceipt {
             hash: doc.hash.clone(),
-            selection: None,
+            selection: range.clone(),
             lines: None,
             next_heading: None,
             sent_chars,
@@ -314,9 +391,11 @@ pub(super) async fn answer(
                     .iter()
                     .map(|s| s.trim_matches(['。', '？', '?', ' ']))
                     .collect();
-                content.push(if req.question.is_ascii() {
+                content.push(if req.question.is_ascii() && (!full || range.is_some()) {
+                    format!("The selected passages do not specify {}.", missing.join(", "))
+                } else if req.question.is_ascii() {
                     format!("The document does not specify {}.", missing.join(", "))
-                } else if full {
+                } else if full && range.is_none() {
                     format!("原文未提供以下信息：{}。", missing.join("、"))
                 } else {
                     format!("本轮核对的原句未提供以下信息：{}。", missing.join("、"))

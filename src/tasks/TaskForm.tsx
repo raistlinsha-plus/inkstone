@@ -35,16 +35,19 @@ function TaskDateInput({
   value,
   onChange,
   hint,
+  autoFocus,
 }: {
   type?: "date" | "datetime-local";
   value: string;
   onChange: (value: string) => void;
   hint: string;
+  autoFocus?: boolean;
 }) {
   return (
     <span className="task-date-control">
       <input
         type={type}
+        autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -58,6 +61,7 @@ function TaskDateInput({
 export default function TaskForm({
   form,
   scheduleAt,
+  onScheduled,
   document: doc,
   current,
   origin,
@@ -71,6 +75,7 @@ export default function TaskForm({
 }: {
   form?: TaskEditing["form"];
   scheduleAt?: Date | true;
+  onScheduled?: (day: string) => void;
   document: CalendarDocument;
   current?: CalendarDocument;
   origin?: ProjectTask;
@@ -184,7 +189,10 @@ export default function TaskForm({
               : undefined,
         };
         if (action === "help") helpDraft = draft;
-        if (action === "calendar")
+        if (
+          action === "calendar" ||
+          (action === "save" && scheduleAt && draft.slot)
+        )
           calendarDay = draft.slot
             ? dateInZone(new Date(draft.slot.start))
             : (draft.due ?? draft.followOn);
@@ -203,7 +211,10 @@ export default function TaskForm({
         return;
       }
       onClose();
-      if (calendarDay) onCalendar?.(calendarDay);
+      if (calendarDay) {
+        if (action === "calendar") onCalendar?.(calendarDay);
+        else onScheduled?.(calendarDay);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -212,6 +223,57 @@ export default function TaskForm({
     }
   }
   const locked = busy || saving || stale;
+  const scheduleFields = (
+    <div className="task-detail-schedule">
+      <details open={showSlotOnOpen || undefined}>
+        <summary>
+          <CalendarClock size={16} aria-hidden="true" />
+          {t("安排执行时段", "Schedule a time slot")}
+          <ChevronRight
+            size={15}
+            aria-hidden="true"
+            className="task-detail-chevron"
+          />
+        </summary>
+        <div className="task-detail-times">
+          <label className="task-detail-field">
+            {t("开始", "Start")}
+            <TaskDateInput
+              type="datetime-local"
+              autoFocus={!!scheduleAt}
+              value={start}
+              onChange={setStart}
+              hint={t("选择开始时间", "Select start time")}
+            />
+          </label>
+          <label className="task-detail-field">
+            {t("结束", "End")}
+            <TaskDateInput
+              type="datetime-local"
+              value={end}
+              onChange={setEnd}
+              hint={t("选择结束时间", "Select end time")}
+            />
+          </label>
+          <label className="task-detail-field task-detail-zone">
+            {t("时区", "Time zone")}
+            <input value={zone} onChange={(e) => setZone(e.target.value)} />
+          </label>
+        </div>
+      </details>
+      {onCalendar && (start || due || (waiting && followOn)) && (
+        <button
+          type="button"
+          className="task-detail-calendar"
+          disabled={!title.trim()}
+          onClick={() => void write("calendar")}
+        >
+          {t("保存并在日历中查看", "Save and show in calendar")}
+          <ExternalLink size={12} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
   const sourceLabel = openSourceLabel ?? t("打开原文", "Open source document");
   const source = (
     <>
@@ -282,9 +344,10 @@ export default function TaskForm({
                 required
                 maxLength={1500}
                 onChange={(e) => setTitle(e.target.value)}
-                autoFocus
+                autoFocus={!scheduleAt}
               />
             </label>
+            {scheduleAt && scheduleFields}
             <div className="task-detail-status">
               <label>
                 <input
@@ -334,57 +397,7 @@ export default function TaskForm({
                 </label>
               )}
             </div>
-            <div className="task-detail-schedule">
-              <details open={showSlotOnOpen || undefined}>
-                <summary>
-                  <CalendarClock size={16} aria-hidden="true" />
-                  {t("安排执行时段", "Schedule a time slot")}
-                  <ChevronRight
-                    size={15}
-                    aria-hidden="true"
-                    className="task-detail-chevron"
-                  />
-                </summary>
-                <div className="task-detail-times">
-                  <label className="task-detail-field">
-                    {t("开始", "Start")}
-                    <TaskDateInput
-                      type="datetime-local"
-                      value={start}
-                      onChange={setStart}
-                      hint={t("选择开始时间", "Select start time")}
-                    />
-                  </label>
-                  <label className="task-detail-field">
-                    {t("结束", "End")}
-                    <TaskDateInput
-                      type="datetime-local"
-                      value={end}
-                      onChange={setEnd}
-                      hint={t("选择结束时间", "Select end time")}
-                    />
-                  </label>
-                  <label className="task-detail-field task-detail-zone">
-                    {t("时区", "Time zone")}
-                    <input
-                      value={zone}
-                      onChange={(e) => setZone(e.target.value)}
-                    />
-                  </label>
-                </div>
-              </details>
-              {onCalendar && (start || due || (waiting && followOn)) && (
-                <button
-                  type="button"
-                  className="task-detail-calendar"
-                  disabled={!title.trim()}
-                  onClick={() => void write("calendar")}
-                >
-                  {t("保存并在日历中查看", "Save and show in calendar")}
-                  <ExternalLink size={12} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+            {!scheduleAt && scheduleFields}
           </fieldset>
         )}
         {task && <TaskOrigin documentId={doc.documentId} taskId={task.id} />}

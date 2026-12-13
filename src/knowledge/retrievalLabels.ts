@@ -12,7 +12,8 @@ const labels = new Map<string, Message>([
   ["selected", "指定资料"],
 ]);
 
-export const retrievalLabel = (code: string) => {
+export const retrievalLabel = (code: string, readingDocument = false) => {
+  if (code === "mixed" && readingDocument) return t("原文与常识", "Document and general knowledge");
   if (code === "history-clarification") return t("等待选择原回答", "Awaiting an earlier answer");
   if (code === "app-info") return t("本机应用信息", "Application information");
   if (code === "direct-selection") return t("读取选区", "Read selection");

@@ -242,3 +242,122 @@
 .modal.model-services-modal.mc-quick-chat {width:min(620px,94vw)}
 .mc-quick-chat .mc-body {grid-template-columns:1fr}
 .mc-quick-chat .mc-nav {display:none}
+
+/* One settings window, with an independent scroll position for each page. */
+.modal.model-services-modal > .modal-heading {
+  position: static;
+  padding: 14px 18px;
+  min-height: 60px;
+  gap: 12px;
+}
+.model-services-modal > .modal-heading h2 {
+  margin: 0 auto 0 0;
+  font-size: 18px;
+}
+.modal.model-services-modal > .modal-heading .mc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 550;
+}
+.model-services-modal :is(.mc-back, .mc-row:not([aria-current])):enabled:hover {
+  background: var(--ui-hover);
+}
+.mc-content, .mc-parameters {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.mc-content[hidden] {
+  display: none;
+}
+.mc-parameters {
+  padding: 0;
+}
+.mc-advanced {
+  /* Reserve the WebKit scrollbar before the two-column form is measured. */
+  overflow-y: scroll;
+}
+.mc-advanced .settings-utilities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 16px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.mc-advanced .settings-utilities label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-weight: 550;
+}
+.mc-advanced .settings-utilities select {
+  min-width: 0;
+  width: 100%;
+  font-weight: 400;
+}
+.mc-advanced .settings-utilities small {
+  grid-column: 1 / -1;
+  margin-top: -6px;
+}
+.mc-advanced .settings-tabs {
+  margin: 0 0 14px;
+}
+.mc-advanced .settings-tabs button {
+  padding: 9px 10px;
+  border-radius: 8px;
+}
+.mc-advanced .settings-tabs button[aria-selected="true"] {
+  font-weight: 600;
+}
+.modal.model-services-modal .mc-advanced .settings-tabs button[aria-selected="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  border-color: var(--ui-accent);
+}
+.mc-advanced .settings-tabs button span {
+  font-weight: 400;
+}
+.mc-advanced .form-grid :is(input, label, select) {
+  min-width: 0;
+}
+.mc-advanced .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mc-nav .mc-row > svg {
+  flex-shrink: 0;
+}
+.mc-row > .lucide-chevron-right {
+  margin-inline-start: auto;
+}
+.mc-advanced .form-grid label,
+.mc-advanced .settings-tabs button,
+.mc-advanced .enable-row {
+  font-size: 13px;
+}
+.model-services-modal .mc-footer {
+  min-height: 60px;
+}
+.model-services-modal .mc-footer > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .model-services-modal .mc-body:has(.mc-advanced:not([hidden])) .mc-nav {
+    display: none;
+  }
+  .model-services-modal .mc-advanced :is(.settings-utilities, .form-grid, .advanced-fields) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mc-advanced .form-grid .wide {
+    grid-column: 1 / -1;
+  }
+}

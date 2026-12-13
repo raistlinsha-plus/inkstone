@@ -14,6 +14,7 @@ import { dismissDetailsOnOutside } from "../platform/menu";
 import type { WorkspaceCalendarView } from "./projectCalendarView";
 
 interface Props {
+  spacePicker?: ReactNode;
   view: WorkspaceCalendarView;
   anchor: string;
   timeZone: string;
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export default function ProjectCalendarHeader({
+  spacePicker,
   view,
   anchor,
   timeZone,
@@ -61,9 +63,10 @@ export default function ProjectCalendarHeader({
     );
   };
   return (
-    <header className="calendar-workbench-heading">
-      <div>
-        <h1>{heading.format(at(anchor))}</h1>
+    <header className="calendar-workbench-heading workbench-page-bar">
+      {spacePicker}
+      <div className="workbench-page-caption">
+        <h1 className="workbench-page-title">{heading.format(at(anchor))}</h1>
         <span className="calendar-workbench-period">
           {dayFormat.formatRange(at(range.start), at(addDays(range.end, -1)))}
         </span>

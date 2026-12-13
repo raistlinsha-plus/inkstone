@@ -319,47 +319,47 @@ export default function TaskList({
         ? navigation
         : navigationHost && createPortal(navigation, navigationHost)}
       <div className="task-desk">
+        <header className="task-desk-head workbench-page-bar">
+          <div className="workbench-page-caption">
+            <h1 className="workbench-page-title">{views[view][1]}</h1>
+            <p>
+              {new Intl.DateTimeFormat(language, {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+              }).format(new Date(today + "T12:00:00"))}
+            </p>
+          </div>
+          <div className="task-tools">
+            <button
+              type="button"
+              disabled={locked || !canUndo}
+              aria-label={t("撤销上次修改", "Undo last change")}
+              title={t("撤销上次修改", "Undo last change")}
+              onClick={onUndo}
+            >
+              <Undo2 size={16} />
+            </button>
+            <button
+              type="button"
+              aria-label={t("刷新任务", "Refresh tasks")}
+              title={t("刷新任务", "Refresh tasks")}
+              disabled={locked}
+              onClick={onRefresh}
+            >
+              <RefreshCw size={16} />
+            </button>
+            <select
+              aria-label={t("任务排序", "Sort tasks")}
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="date">{t("按日期", "By date")}</option>
+              <option value="title">{t("按名称", "By name")}</option>
+            </select>
+          </div>
+        </header>
         <div className="task-desk-inner">
-          <header className="task-desk-head">
-            <div>
-              <h1>{views[view][1]}</h1>
-              <p>
-                {new Intl.DateTimeFormat(language, {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                }).format(new Date(today + "T12:00:00"))}
-              </p>
-            </div>
-            <div className="task-tools">
-              <button
-                type="button"
-                disabled={locked || !canUndo}
-                aria-label={t("撤销上次修改", "Undo last change")}
-                title={t("撤销上次修改", "Undo last change")}
-                onClick={onUndo}
-              >
-                <Undo2 size={16} />
-              </button>
-              <button
-                type="button"
-                aria-label={t("刷新任务", "Refresh tasks")}
-                title={t("刷新任务", "Refresh tasks")}
-                disabled={locked}
-                onClick={onRefresh}
-              >
-                <RefreshCw size={16} />
-              </button>
-              <select
-                aria-label={t("任务排序", "Sort tasks")}
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="date">{t("按日期", "By date")}</option>
-                <option value="title">{t("按名称", "By name")}</option>
-              </select>
-            </div>
-          </header>
           {showCreate && (
             <form
               className="task-quick-entry"

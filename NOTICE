@@ -3,3 +3,12 @@ Copyright 2026 Inkstone contributors.
 
 This product includes software developed by third parties.
 See THIRD_PARTY_NOTICES.md and licenses/ for their original notices.
+
+Land area (sq. km), 2023, from FAOSTAT, Food and Agriculture Organization
+of the United Nations (FAO), via World Bank World Development Indicators.
+https://data.worldbank.org/indicator/AG.LND.TOTL.K2
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+Extracted 2026-12-13 from the Chinese WDI API. Converted to TSV with ISO3
+codes and Chinese names, omitting regional aggregates and missing values.
+No endorsement by the World Bank or FAO is implied.

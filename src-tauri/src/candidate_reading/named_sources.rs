@@ -6,7 +6,7 @@ use rusqlite::{params, Connection};
 
 pub(super) const NOTE: &str = "以下是本空间中提问点名的文档原文。按提问顺序逐项作答，每项紧跟支持它的引文编号，日期、时刻、数量和单位沿用原句写法。资料缺少的字段写明未记载。";
 
-const MATCH_KIND: &str = "named-index-original";
+pub(super) const MATCH_KIND: &str = "named-index-original";
 
 fn titles(question: &str) -> Option<Vec<&str>> {
     let mut names = Vec::new();

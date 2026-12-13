@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { webcrypto } from "node:crypto";
 import { defaultRerankProvider, type Settings } from "./types";
@@ -139,12 +139,17 @@ test("an in-flight provider check locks its destination until its own response a
         finish = resolve;
       }),
   );
+  const onClose = vi.fn();
   const ui = render(
-    <SettingsModal value={c} onClose={vi.fn()} onSave={vi.fn()} />,
+    <SettingsModal value={c} onClose={onClose} onSave={vi.fn()} />,
   );
   expect(invoke).not.toHaveBeenCalled();
   fireEvent.click(ui.getByRole("button", { name: "测试" }));
   const b = ui.getByRole("button", { name: "Provider B" });
+  const advanced = ui.getByRole("button", { name: "工作台与高级设置" });
+  expect(advanced.matches(":disabled")).toBe(true);
+  fireEvent.keyDown(ui.getByRole("dialog"), { key: "Escape" });
+  expect(onClose).not.toHaveBeenCalled();
   expect(b.matches(":disabled")).toBe(true);
   finish([]);
   await waitFor(() =>
@@ -153,6 +158,7 @@ test("an in-flight provider check locks its destination until its own response a
     ),
   );
   expect(b.matches(":disabled")).toBe(false);
+  expect(advanced.matches(":disabled")).toBe(false);
   fireEvent.click(b);
   expect(ui.getByRole("status").textContent).toBe("");
 });
@@ -168,4 +174,155 @@ test("first chat saves a typed chat ID without a separate Add click",async()=>{
  const catalog=invoke.mock.calls.find(c=>c[0]==="model_catalog_save")![1].catalog;
  expect(catalog.services[0].models[0].id).toBe("local-chat");
  expect(catalog.defaults.chat).toBe(await modelReference(catalog.services[0],"local-chat"));
+});
+
+function openSettings() {
+  const onClose = vi.fn();
+  const onSave = vi.fn();
+  const ui = render(
+    <SettingsModal value={base} onClose={onClose} onSave={onSave} />,
+  );
+  const button = (name: string) => ui.getByRole("button", { name });
+  const input = (label: string) => ui.getByLabelText(label) as HTMLInputElement;
+  const edit = (label: string, value: string) =>
+    fireEvent.change(input(label), { target: { value } });
+  return { ui, button, input, edit, onClose, onSave };
+}
+
+test("advanced settings reuse one dialog and return focus and drafts on Back or Escape", () => {
+  const { ui, button, input, edit, onClose } = openSettings();
+  const dialog = ui.getByRole("dialog");
+  const advanced = button("工作台与高级设置");
+  edit("服务名称", "Test provider");
+  edit("查找服务", "provider");
+  edit("模型 ID", "pending-chat");
+  for (const action of ["back", "escape"]) {
+    fireEvent.click(advanced);
+    expect(ui.getByRole("dialog", { hidden: true })).toBe(dialog);
+    const back = button("返回模型服务");
+    expect(document.activeElement).toBe(back);
+    if (action === "back") fireEvent.click(back);
+    else fireEvent.keyDown(back, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(ui.getByRole("dialog", { hidden: true })).toBe(dialog);
+    expect(document.activeElement).toBe(advanced);
+    expect(input("查找服务").value).toBe("provider");
+    expect(input("服务名称").value).toBe("Test provider");
+    expect(input("模型 ID").value).toBe("pending-chat");
+  }
+  fireEvent.keyDown(advanced, { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("a pending model ID blocks the advanced save and returns to the service draft", async () => {
+  invoke.mockResolvedValue(base);
+  const { ui, button, input, edit, onSave } = openSettings();
+  edit("模型 ID", "pending-chat");
+  fireEvent.click(button("工作台与高级设置"));
+  expect(input("每批切片数").matches(":disabled")).toBe(true);
+  expect(ui.queryByRole("button", { name: "保存设置" })).toBeNull();
+  fireEvent.click(button("查看更改"));
+  expect(input("模型 ID").value).toBe("pending-chat");
+  edit("服务名称", "Test provider");
+  edit("API Base URL", "https://example.test/v1");
+  fireEvent.click(button("添加"));
+  fireEvent.click(button("保存设置"));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(base));
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke.mock.calls[0][0]).toBe("model_catalog_save");
+  expect(invoke.mock.calls[0][1].catalog.services[0].models).toMatchObject([
+    { id: "pending-chat", uses: ["chat"] },
+  ]);
+});
+
+test("an advanced parameter draft blocks service changes and saves only via advanced settings", async () => {
+  invoke.mockResolvedValue(base);
+  const { ui, button, input, edit, onSave } = openSettings();
+  fireEvent.click(button("工作台与高级设置"));
+  fireEvent.click(ui.getByText("高级参数"));
+  edit("每批切片数", "12");
+  fireEvent.click(button("返回模型服务"));
+  expect(input("服务名称").matches(":disabled")).toBe(true);
+  expect(button("添加服务").matches(":disabled")).toBe(true);
+  expect(ui.queryByRole("button", { name: "保存设置" })).toBeNull();
+  fireEvent.click(button("返回高级设置"));
+  expect(input("每批切片数").value).toBe("12");
+  fireEvent.click(button("保存设置"));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(base));
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(invoke.mock.calls[0][0]).toBe("save_settings");
+  expect(invoke.mock.calls[0][1].value.embedding.batchSize).toBe(12);
+});
+
+test("a pending advanced check blocks Back, Escape and backdrop dismissal until it finishes", async () => {
+  let finish!: (message: string) => void;
+  invoke.mockReturnValueOnce(
+    new Promise<string>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const { ui, button, onClose } = openSettings();
+  const dialog = ui.getByRole("dialog");
+  fireEvent.click(button("工作台与高级设置"));
+  fireEvent.click(button("测试连接"));
+  expect(dialog.getAttribute("aria-busy")).toBe("true");
+  for (const name of ["返回模型服务", "默认模型", "关闭设置", "取消", "保存设置"]) {
+    expect(button(name).matches(":disabled")).toBe(true);
+  }
+  expect(button("停止测试").matches(":disabled")).toBe(false);
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  fireEvent.mouseDown(dialog.parentElement!);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(button("返回模型服务").matches(":disabled")).toBe(true);
+  finish("test complete");
+  await ui.findByText("test complete");
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(document.activeElement).toBe(button("工作台与高级设置"));
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("changing the service URL clears its temporary key before discovery", async () => {
+  invoke.mockResolvedValue([]);
+  const { ui, button, input, edit } = openSettings();
+  edit("API Base URL", "https://one.test/v1");
+  const service = within(input("API Base URL").closest("fieldset")!);
+  const key = service.getByLabelText<HTMLInputElement>("API Key");
+  fireEvent.change(key, { target: { value: "synthetic-key" } });
+  expect(key.value).toBe("synthetic-key");
+  edit("API Base URL", "https://two.test/v1");
+  expect(key.value).toBe("");
+  fireEvent.click(button("获取模型"));
+  await ui.findByText(/可选模型/);
+  expect(invoke).toHaveBeenCalledWith(
+    "model_catalog_probe",
+    expect.objectContaining({
+      service: expect.objectContaining({ address: "https://two.test/v1" }),
+      key: null,
+    }),
+  );
+});
+
+test("an unadded ID stays on its own provider until reviewed", () => {
+  const { ui, button, input, edit } = openSettings();
+  edit("服务名称", "Provider A");
+  edit("模型 ID", "pending");
+  fireEvent.click(button("添加服务"));
+  expect(input("模型 ID").value).toBe("");
+  edit("服务名称", "Provider B");
+  fireEvent.click(button("保存设置"));
+  expect(ui.getByRole("alert").textContent).toMatch(/先添加/);
+  expect(input("服务名称").value).toBe("Provider A");
+  expect(input("模型 ID").value).toBe("pending");
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("reverting a service edit releases the advanced fields without saving", () => {
+  const { button, input, edit } = openSettings();
+  const original = input("服务名称").value;
+  edit("服务名称", "Temporary");
+  edit("服务名称", original);
+  fireEvent.click(button("工作台与高级设置"));
+  expect(input("每批切片数").matches(":disabled")).toBe(false);
+  expect(invoke).not.toHaveBeenCalled();
 });

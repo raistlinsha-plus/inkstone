@@ -111,28 +111,60 @@
 .calendar-options-panel .project-calendar-filters .calendar-query {
   flex: auto;
 }
-.inkstone-week {
+.calendar-main-board > :is(.inkstone-week, .inkstone-month) {
+  padding: 0;
   flex: 1;
-  min-height: 400px;
+  min-height: var(--calendar-grid-min);
   position: relative;
   overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-paper);
 }
-.inkstone-week > div {
+.calendar-main-board > :is(.inkstone-week, .inkstone-month) > div {
   min-width: 580px;
 }
-.inkstone-calendar .calendar-status-done {
+/* Month rows adapt to the height left by the toolbar and task queue. */
+.calendar-main-board > .inkstone-month [role="cell"][data-date] {
+  cursor: pointer;
+}
+.calendar-main-board > .inkstone-month [role="cell"][data-date]:hover {
+  background-color: color-mix(in srgb, var(--ui-selected) 42%, transparent);
+}
+.calendar-main-board > .inkstone-month [aria-current="date"] [role="link"] {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  font-weight: 650;
+}
+.calendar-main-board > .inkstone-month [role="link"]:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+.calendar-main-board .inkstone-month [aria-haspopup="dialog"] {
+  color: var(--ui-accent);
+  font-weight: 550;
+  border-radius: 5px;
+}
+.calendar-main-board .inkstone-month [aria-haspopup="dialog"]:hover {
+  background-color: var(--ui-selected);
+}
+.inkstone-calendar .calendar-status-done,
+[role="dialog"][data-date] .calendar-status-done {
   text-decoration: line-through;
 }
-.inkstone-calendar .calendar-task-slot {
+.inkstone-calendar .calendar-task-slot,
+[role="dialog"][data-date] .calendar-task-slot {
   font-weight: 600;
   --fc-monarch-event: var(--ui-selected);
   --fc-monarch-event-contrast: var(--ui-accent);
 }
-.inkstone-calendar .calendar-task-date {
+.inkstone-calendar .calendar-task-date,
+[role="dialog"][data-date] .calendar-task-date {
   --fc-monarch-event: var(--ui-warning-surface);
   --fc-monarch-event-contrast: var(--ui-warning-text);
 }
-.inkstone-calendar .calendar-regular-event {
+.inkstone-calendar .calendar-regular-event,
+[role="dialog"][data-date] .calendar-regular-event {
   --fc-monarch-event: color-mix(in srgb, var(--ui-paper) 83%, #5082a7);
   --fc-monarch-event-contrast: var(--ui-text);
 }
@@ -145,7 +177,8 @@
   }
 }
 .project-calendar {
-  container-type: inline-size;
+  container: project-calendar / inline-size;
+  --calendar-grid-min: 328px;
 }
 .calendar-main-split {
   flex: 1;
@@ -179,6 +212,113 @@
   background: transparent;
   border: 0;
 }
+.calendar-inspector .task-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--ui-paper);
+}
+.calendar-inspector .task-detail-heading h2 {
+  flex-shrink: 0;
+  font: 600 15px/22px var(--font-sans);
+  margin: 0;
+}
+.calendar-inspector .task-detail-source {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+.calendar-inspector .task-detail-fields {
+  padding-block: 12px;
+  gap: 10px;
+}
+.calendar-inspector .task-detail-schedule {
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+}
+.calendar-inspector .task-detail-times {
+  gap: 8px;
+}
+.calendar-inspector .task-detail-actions {
+  padding: 9px 12px;
+}
+.calendar-inspector .task-detail-submit button {
+  padding: 5px 10px;
+}
+.calendar-inspector select,
+.calendar-options-panel select {
+  min-height: 32px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text);
+  background-color: var(--ui-field);
+  padding: 4px 9px;
+}
+.calendar-inspector .calendar-form-actions:not(:has(+ .calendar-delete-confirm)) {
+  position: sticky;
+  bottom: -12px;
+  justify-content: flex-end;
+  margin-inline: -16px;
+  padding: 10px 12px;
+  background: var(--ui-paper);
+  border-top: 1px solid var(--ui-line);
+}
+.calendar-inspector .calendar-form-actions button {
+  padding-inline: 8px;
+}
+.calendar-inspector .calendar-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-height: 710px) {
+  .calendar-inspector .task-detail-heading,
+  .calendar-inspector .task-detail-actions {
+    padding-block: 6px;
+  }
+  .calendar-inspector .task-detail-fields {
+    padding-block: 8px;
+    gap: 6px;
+  }
+  .calendar-inspector .task-detail-schedule {
+    padding-inline: 7px;
+  }
+  .calendar-inspector .task-detail-times .task-detail-field {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .calendar-inspector .task-detail-times input {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+}
+/* Keep the save and cancel controls in reach when the queue is expanded. */
+@container project-calendar (min-width: 851px) {
+  .calendar-main-split:has(.calendar-inspector + .calendar-main-board > :is(.inkstone-week, .inkstone-month)) {
+    min-height: var(--calendar-grid-min);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .calendar-inspector:has(+ .calendar-main-board > :is(.inkstone-week, .inkstone-month)) {
+    align-self: stretch;
+    max-height: none;
+    min-height: 0;
+    scroll-padding-block-end: 64px;
+  }
+  .calendar-inspector:has(.task-detail-form) {
+    display: flex;
+    flex-direction: column;
+  }
+  .calendar-inspector .task-detail-form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+  }
+  .calendar-inspector .task-detail-body {
+    min-height: 0;
+    flex: 1;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
 @container (max-width:850px) {
   .calendar-main-split:has(.calendar-inspector) {
     grid-template-columns: minmax(0, 1fr);
@@ -207,23 +347,147 @@
   min-height: 0;
 }
 
+/* The queue also appears over the agenda and a separate inspector.
+   Join the frames only when their edges really line up. */
 .schedule-queue {
   flex: none;
-  padding: 0 12px;
+  min-width: 0;
+  margin-bottom: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
   background: var(--ui-surface);
-  border-bottom: 1px solid var(--ui-line);
   font-size: 13px;
   color: var(--ui-muted);
 }
-.schedule-queue summary {
-  cursor: pointer; display:flex; align-items:center; gap:7px;
-  font-weight:550; min-height:34px; color:var(--ui-accent);
+.schedule-queue:has(+ .calendar-main-split > .calendar-main-board:only-child > :is(.inkstone-week, .inkstone-month)) {
+  --schedule-lower-radius: 0px;
+  margin-bottom: 0;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
 }
-.schedule-queue summary::after { content:"⌄";margin-inline-start:auto }
-.schedule-queue[open] summary::after {transform:rotate(180deg)}
-.schedule-queue summary span,.schedule-queue small{ font-weight:400; font-size:12px; color:var(--ui-muted) }
-.schedule-queue > div {display:flex;align-items:stretch;gap:8px;overflow-x:auto;padding:3px 0 10px}
-.schedule-queue button {display:grid;grid-template-columns:auto 1fr; align-items:center;text-align:left;column-gap:5px;min-width:135px;flex:none;max-width:265px;background:var(--ui-selected);border-radius:7px;padding:6px 10px;border:1px solid transparent}
-.schedule-queue button:hover { border-color:var(--ui-accent) }
-.schedule-queue button svg { grid-row:1/3;cursor:grab }
-.schedule-queue button strong,.schedule-queue button small {grid-column:2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.schedule-queue + .calendar-main-split > .calendar-main-board:only-child > :is(.inkstone-week, .inkstone-month) {
+  border-radius: 0 0 12px 12px;
+}
+.schedule-queue > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 12px;
+  color: var(--ui-accent);
+  font-weight: 600;
+  border-radius: 11px 11px var(--schedule-lower-radius, 11px) var(--schedule-lower-radius, 11px);
+}
+.schedule-queue > summary::-webkit-details-marker {
+  display: none;
+}
+.schedule-queue[open] > summary {
+  --schedule-lower-radius: 0px;
+}
+.schedule-queue > summary:hover {
+  background: var(--ui-hover);
+}
+.workspace-shell .project-calendar .schedule-queue > summary:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+.schedule-count {
+  min-width: 21px;
+  padding: 0 6px;
+  border-radius: 20px;
+  background: var(--ui-selected);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.schedule-hint,
+.schedule-items small {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.schedule-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 500;
+}
+.schedule-queue:not([open]) .schedule-collapse,
+.schedule-queue[open] .schedule-expand {
+  display: none;
+}
+.schedule-queue[open] .schedule-toggle svg {
+  transform: rotate(180deg);
+}
+.schedule-queue > input[type="search"] {
+  width: min(300px, 100% - 24px);
+  margin: 2px 12px 4px;
+}
+.schedule-items {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 5px 12px 12px;
+  scroll-padding-inline: 12px;
+}
+.schedule-items > button {
+  flex: none;
+}
+.schedule-items > button[data-task-key] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  text-align: start;
+  column-gap: 5px;
+  min-width: min(135px, 100%);
+  max-width: min(265px, 100%);
+  background: var(--ui-selected);
+  border-radius: 7px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.schedule-items > button[data-task-key]:has(svg) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.schedule-items > button[data-task-key]:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.schedule-items > button[data-task-key]:disabled {
+  cursor: not-allowed;
+}
+.schedule-items > button svg {
+  grid-row: 1 / 3;
+  color: var(--ui-muted);
+}
+.schedule-items > button:enabled svg {
+  cursor: grab;
+}
+.schedule-items strong,
+.schedule-items small {
+  grid-column: -2 / -1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container (max-width: 480px) {
+  .schedule-queue:not([open]) .schedule-hint {
+    display: none;
+  }
+  .schedule-queue[open] > summary {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .schedule-queue[open] .schedule-hint {
+    order: 1;
+    flex-basis: 100%;
+    padding-inline-start: 23px;
+  }
+}

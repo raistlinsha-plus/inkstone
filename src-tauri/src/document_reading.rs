@@ -3,6 +3,8 @@
 //! multi-source, image and topic permissions remain independent.
 #[path = "document_fact_reading.rs"]
 pub(crate) mod facts;
+#[path = "document_reading/passages.rs"]
+mod passages;
 use super::*;
 use crate::{
     assistant::memory::{Options, Range, ReadingMode},
@@ -293,7 +295,10 @@ pub(crate) fn explicitly_chat(question: &str) -> bool {
 /// to supply. A quoted brief, a hypothetical, and a request for ideas are
 /// complete inputs of their own.
 fn source_brief(q: &str) -> bool {
-    let compose = has(q, &["写一句", "写给", "改写给", "告诉", "告知", "提醒", "写成", "拟一份", "起草"]);
+    // A question addressed to the assistant or a notice title is not
+    // itself a request to draft a notice for a third party.
+    let intent = q.replace("告诉我", "").replace("告知我", "").replace("告知书", "");
+    let compose = has(&intent, &["写一句", "写给", "改写给", "告诉", "告知", "提醒", "写成", "拟一份", "起草"]);
     compose && (facts::asks_about_records(q) || has(q, &["何时", "从哪里", "在哪领取", "在哪里", "什么时间"]))
         && !supplied_text(q) && !has(q, &["假设", "虚构", "举例", "比喻", "故事", "笑话", "诗", "创意", "自己想", "不用文档"])
 }
@@ -625,6 +630,11 @@ fn ambient_topic(
     }
     // A paraphrased factual question can identify an operation through two
     // distinct verbs without mentioning the name of its subject.
+    if !chat_parent && previous.is_none() && passages::paraphrase_request(&question)
+        && !passages::related_lines(&question, &doc.body).is_empty()
+    {
+        return Ok(false);
+    }
     Ok(matching_verbs.len() < 2)
 }
 
@@ -790,6 +800,9 @@ fn classify(question: &str, previous: Option<&str>) -> Option<Task> {
             "梳理全文",
             "归纳",
             "概述",
+            "概览",
+            "总览",
+            "overview",
             "summarize",
             "summarise",
             "summary",
@@ -1631,17 +1644,7 @@ fn window(
     let mut line = first + text[..start].bytes().filter(|b| *b == b'\n').count();
     while pos < text.len() && hits.len() < 24 {
         let node = &tree[tree.partition_point(|s| s.offset <= pos).saturating_sub(1)];
-        let label = format!(
-            "{}{}",
-            if node.historical {
-                "【历史记录】"
-            } else if node.plan {
-                "【规划】"
-            } else {
-                ""
-            },
-            node.label
-        );
+        let label = node.display_label();
         let mut hit = doc.hit(line, line, label, String::new());
         let cost = providers::chat_source_text(std::slice::from_ref(&hit)).chars().count() + 20;
         if left <= cost + 40 {
@@ -1749,6 +1752,17 @@ pub(crate) async fn answer(
     target: Target<'_>,
 ) -> Result<Option<ChatResponse>, String> {
     let mut task = classify(req.question, req.previous);
+    let literal = if req.options.history.is_none()
+        && !matches!(req.policy, ReadingMode::General | ReadingMode::Mixed)
+    {
+        // A phrase such as “当前版本” inside the search string is data, not a
+        // request to resolve the latest software version.
+        passages::location_request(req.question)
+            .filter(|_| classify(&super::request_text(req.question).0, req.previous).is_none())
+    } else { None };
+    if literal.is_some() {
+        task = Some(Task::Selection);
+    }
     if (req.options.selection.is_some() || range_request(req.question)) && task.is_none() {
         task = Some(Task::Selection)
     }
@@ -1857,6 +1871,27 @@ pub(crate) async fn answer(
         ..Default::default()
     };
     let total = text.chars().count();
+    if let Some(needle) = literal {
+        let (answer, hits) = passages::locate(&doc, text, first, needle, req.question.is_ascii());
+        doc.verify(&req, generation)?;
+        if hits.is_empty() {
+            return Ok(Some(blocked(&answer, scope)));
+        }
+        trace.steps.push("在本机逐行核对指定字样，未请求模型".into());
+        trace.reading = Some(ReadingReceipt {
+            hash: doc.hash.clone(),
+            selection: source_range,
+            lines: (hits.len() == 1).then(|| (hits[0].start_line, hits[0].end_line)),
+            next_heading: None,
+            sent_chars: 0,
+            total_chars: total,
+            start: 0,
+            next: None,
+            full: false,
+        });
+        let result = super::response("stop", answer, "", vec![], trace, vec![], None, "selected", "not-requested");
+        return Ok(Some(doc.finish(result, hits)));
+    }
     if matches!(task, Task::Date | Task::Current) {
         let (mut answer, mut hits) = declaration(&doc, text, first, &tree, task, req.question, 0);
         let question = req.question.to_lowercase();
@@ -1933,14 +1968,16 @@ pub(crate) async fn answer(
         available.saturating_sub(512),
     );
     instructions.push_str(&preferences);
-    let (hits, end) = window(
-        &doc,
-        text,
-        first,
-        &tree,
-        start,
-        available.saturating_sub(preferences.chars().count()),
-    );
+    let budget = available.saturating_sub(preferences.chars().count());
+    let (mut hits, mut end) = window(&doc, text, first, &tree, start, budget);
+    let mut sampled = false;
+    if task == Task::Summary && end < text.len() {
+        if let Some((overview, cursor)) = passages::overview(&doc, text, first, &tree, budget, req.question) {
+            hits = overview;
+            end = cursor;
+            sampled = true;
+        }
+    }
     if hits.is_empty() {
         return Ok(Some(blocked(
             "本轮上下文不足以容纳可读原文。请缩短问题、选定较短段落或增加模型上下文。",
@@ -1949,7 +1986,7 @@ pub(crate) async fn answer(
     }
     let full = start == 0 && end == text.len();
     let partial = end < text.len();
-    let sent = text[start..end].chars().count();
+    let sent = hits.iter().map(|hit| hit.text.chars().count()).sum::<usize>();
     let line_start = hits.first().unwrap().start_line;
     let line_end = hits.last().unwrap().end_line;
     let range = if source_range.is_some() { "选区" } else { "文档" };
@@ -1962,13 +1999,15 @@ pub(crate) async fn answer(
     } else {
         "部分内容"
     };
-    trace.steps.push(format!(
-        "直接读{range} · {range_name} · 第 {line_start}–{line_end} 行 · 本轮 {sent}/{total} 字"
-    ));
+    trace.steps.push(if sampled {
+        format!("直接读{range} · 分段选读 {} 处 · 本轮 {sent}/{total} 字", hits.len())
+    } else {
+        format!("直接读{range} · {range_name} · 第 {line_start}–{line_end} 行 · 本轮 {sent}/{total} 字")
+    });
     trace.reading = Some(ReadingReceipt {
         hash: doc.hash.clone(),
         selection: source_range.clone(),
-        lines: Some((line_start, line_end)),
+        lines: (!sampled).then_some((line_start, line_end)),
         next_heading: partial.then(|| &tree[tree.partition_point(|s| s.offset <= end).saturating_sub(1)].label)
             .filter(|label| !label.is_empty()).cloned(),
         sent_chars: sent,
@@ -1980,7 +2019,10 @@ pub(crate) async fn answer(
     let mut notices = vec![];
     if !full {
         instructions.push_str("\n本轮只提供部分原文。明确标注“本段摘要”或回答范围，禁止声称已读全文，不可因本段未提及就断言全文没有。");
-        let note = if partial {
+        let note = if sampled {
+            instructions.push_str("\n按原文顺序提供了不连续的片段。综合开头、中段和结尾，保留结论及例外，勿把不同片段拼成连续原句。");
+            format!("本轮分段选读了 {sent}/{total} 字。发送“继续阅读”可从开头连续读过的位置接着读，后续可能再次读到摘录。")
+        } else if partial {
             format!(
                 "本轮只读到第 {line_end} 行，尚有 {} 字未读。发送“继续阅读”可接着读。",
                 text[end..].chars().count()
@@ -2142,6 +2184,10 @@ pub(crate) fn ordinal_number(s: &str) -> Option<usize> {
     None
 }
 
+fn limited_source(q: &str) -> bool {
+    has(q, &["只根据", "仅根据", "只看", "仅看", "仅依据", "只依据"])
+}
+
 /// Unknown or ambiguous explicit boundaries fail closed. Never turn a request for
 /// one chapter or a line interval into a whole-document model call.
 fn explicit_section(doc: &Snapshot, q: &str) -> Result<Option<Range>, &'static str> {
@@ -2154,7 +2200,7 @@ fn explicit_section(doc: &Snapshot, q: &str) -> Result<Option<Range>, &'static s
         end_column: None,
     };
     let mut ordinal = None;
-    if let Some((_, rest)) = query.split_once('第') {
+    if let Some((_, rest)) = query.split_once('第').filter(|(_, rest)| !rest.starts_with("几行")) {
         if let Some((at, kind)) = rest.char_indices().find(|(_, c)| matches!(c, '行' | '章' | '节'))
         {
             let target = &rest[..at];
@@ -2203,7 +2249,8 @@ fn explicit_section(doc: &Snapshot, q: &str) -> Result<Option<Range>, &'static s
                 &query,
                 &["只总结", "仅总结", "仅概括", "只概括", "只读", "仅阅读", "总结“", "总结「"],
             ));
-    if !directive && !named && ordinal.is_none() {
+    let required = directive || named || ordinal.is_some();
+    if !required && !limited_source(&query) {
         return Ok(None);
     }
     let tree = sections(&doc.body, 1);
@@ -2233,6 +2280,10 @@ fn explicit_section(doc: &Snapshot, q: &str) -> Result<Option<Range>, &'static s
         if same {
             matches.push(*s)
         }
+    }
+    if matches.is_empty() && !required {
+        // “Only use this document” need not name one of its headings.
+        return Ok(None);
     }
     if matches.is_empty() && !named {
         if let Some(n) = ordinal {

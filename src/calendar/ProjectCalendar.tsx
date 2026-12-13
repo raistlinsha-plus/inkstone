@@ -1,7 +1,7 @@
 import type { PlanningSource } from "../tasks/project";
 import { changeTrackedTask, type TaskDraft } from "../content/tasks";
 import { msg } from "../i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, Undo2 } from "lucide-react";
 import {
   calendarBlocks,
@@ -9,6 +9,7 @@ import {
   addDays,
   calendarIcs,
   instantInZone,
+  zonedInput,
   currentTimeZone,
   dateInZone,
   deleteCalendarEvent,
@@ -50,6 +51,7 @@ export interface CalendarPatch {
   content: string;
 }
 interface Props {
+  spacePicker?: ReactNode;
   session?: PlanningSession;
   documents: CalendarDocument[];
   onPatch: (patch: CalendarPatch) => Promise<void>;
@@ -68,6 +70,7 @@ interface Props {
   initialQuery?: string;
 }
 export default function ProjectCalendar({
+  spacePicker,
   session,
   documents,
   onPatch,
@@ -239,10 +242,11 @@ export default function ProjectCalendar({
     setAnchor(date);
     setRange(calendarViewRange(view, date));
   };
-  const chooseView = (next: WorkspaceCalendarView) => {
+  const chooseView = (next: WorkspaceCalendarView, day = anchor) => {
+    setAnchor(day);
     setView(next);
     saveCalendarView(spaceId, next);
-    setRange(calendarViewRange(next, anchor));
+    setRange(calendarViewRange(next, day));
   };
   const chooseRangeStart = (date: string) => {
     if (!validCalendarDate(date)) return;
@@ -325,7 +329,7 @@ export default function ProjectCalendar({
     setError("");
     return true;
   }
-  function schedule(key: string, date?: Date) {
+  function schedule(key: string, date?: Date | string) {
     if (!canSwitchEditor()) return;
     const matches = unscheduled.filter((row) => unscheduledKey(row) === key);
     if (matches.length !== 1 || matches[0].task.duplicate) {
@@ -336,6 +340,15 @@ export default function ProjectCalendar({
         ),
       );
       return;
+    }
+    // A month cell gives a local day, never a midnight instant or a due date.
+    if (typeof date === "string") {
+      try {
+        date = new Date(zonedInput(date + "T09:00", zone));
+      } catch (error) {
+        fail(error);
+        return;
+      }
     }
     focus.remember();
     setEditing(null);
@@ -451,6 +464,7 @@ export default function ProjectCalendar({
       aria-label={msg("项目日历")}
     >
       <ProjectCalendarHeader
+        spacePicker={spacePicker}
         view={view}
         anchor={anchor}
         timeZone={zone}
@@ -579,7 +593,7 @@ export default function ProjectCalendar({
       {showTasks && unscheduled.length > 0 && (
         <UnscheduledTasks
           items={unscheduled}
-          week={view === "week"}
+          view={view}
           locked={busy || saving}
           onSelect={schedule}
         />
@@ -591,10 +605,15 @@ export default function ProjectCalendar({
               key={
                 taskEditor.origin.document.documentId +
                 ":" +
-                (taskEditor.origin?.task.line ?? "new")
+                (taskEditor.origin?.task.line ?? "new") +
+                (scheduleAt ? ":schedule" : ":edit")
               }
               form={taskEditor.form}
               scheduleAt={scheduleAt}
+              onScheduled={(day) => {
+                if (view === "month" && (day < range.start || day >= range.end))
+                  chooseAnchor(day);
+              }}
               document={taskEditor.origin.document}
               current={documents.find(
                 (d) => d.documentId === taskEditor.origin.document.documentId,
@@ -732,7 +751,8 @@ export default function ProjectCalendar({
           {view !== "agenda" ? (
             <CalendarBoard
               mode={view}
-              onSchedule={view === "week" && showTasks ? schedule : undefined}
+              onWeek={(day) => chooseView("week", day)}
+              onSchedule={showTasks && !busy && !saving ? schedule : undefined}
               onMoveSlot={
                 view === "week" && !busy && !saving && !editing && !taskEditor
                   ? moveTaskSlot

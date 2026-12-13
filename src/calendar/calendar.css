@@ -1,4 +1,6 @@
-.inkstone-calendar {
+/* FullCalendar portals the overflow list outside the calendar's DOM tree. */
+.inkstone-calendar,
+[role="dialog"][data-date]:has(.calendar-task-marker, .calendar-regular-event) {
   color: var(--ui-text);
   font: 13px/1.6 var(--font-sans);
   min-width: 0;
