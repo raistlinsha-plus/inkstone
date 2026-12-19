@@ -6,7 +6,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { createPortal } from "react-dom";
 import { ChatImagePicker } from "./ChatImagePicker";
 import { imageName, label as mediaLabel } from "../library/mediaTypes";
-import { exclusionHint, localLookup, narrowSelection } from "./sourceIntent";
+import { exclusionHint, localLookup, narrowSelection, propertyLookup } from "./sourceIntent";
 import { Search, ImagePlus, Paperclip, Plus, X } from "lucide-react";
 import type { LibraryDocument, LibraryView } from "../library";
 import { isImeEvent } from "../platform/ime";
@@ -288,7 +288,8 @@ export default function QuestionSources({
     >
       {onFill && (project || attachedIds.length > 0) && <div className="turn-source-summary">
         <span title={local ? undefined : modelName}>
-          {local ? translate("本机查原文 · 不调用模型", "Local search · No model") :
+          {propertyLookup(question) ? translate("本机查属性 · 不调用模型", "Local properties · No model") :
+            local ? translate("本机查原文 · 不调用模型", "Local search · No model") :
             [translate("本轮", "This turn"), modelName || translate("未设置模型", "No model"),
              localOnly ? translate("网页关闭", "Web off") : translate("按需联网", "Web as needed")].join(" · ")}
         </span>

@@ -3317,6 +3317,40 @@ test("an image follow-up in the chat composer opens its own saved reference befo
   expect(calls("image_generation_preview")).toHaveLength(0);
 });
 
+test.each(["查属性 活动编号", "/property Event ID"])(
+  "a space property query skips model setup without credentials: %s", async (question) => {
+    overrides.set("ask_question", () => syntheticAnswer);
+    await boot();
+    await openDetailedSearch();
+    fireEvent.click(screen.getByRole("button", { name: "问答" }));
+    const composer = await readyComposer("向当前空间提问");
+    fireEvent.change(composer, { target: { value: question } });
+    fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+    await waitFor(() => expect(calls("assistant_ask")[0]?.[1]).toMatchObject({
+      question, webAccess: "local-only",
+    }));
+    expect(calls("local_version_question")).toHaveLength(0);
+    expect(screen.queryByRole("dialog", { name: "模型设置" })).toBeNull();
+  },
+);
+
+test("a standalone chat can check a selected space's properties offline", async () => {
+  overrides.set("ask_question", () => syntheticAnswer);
+  await boot();
+  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  const input = await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p1" } });
+  fireEvent.click(screen.getByRole("button", { name: "使用整个空间" }));
+  fireEvent.click(screen.getByRole("button", { name: "完成选择" }));
+  fireEvent.change(input, { target: { value: "/property Event ID" } });
+  expect(screen.getByText("本机查属性 · 不调用模型")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+  await waitFor(() => expect(calls("assistant_ask")[0]?.[1]).toMatchObject({
+    question: "/property Event ID", webAccess: "local-only", sources: { projectId: "p1" },
+  }));
+});
+
 test("a named exclusion leaves a reviewable one-file draft and local search sends only that scope", async () => {
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();

@@ -181,10 +181,18 @@ fn command(q: &str) -> Option<String> {
 
 fn property_query(q: &str) -> Option<&str> {
     let s = q.trim();
-    ["查属性 ", "查属性：", "查属性:", "/property "]
-        .iter()
-        .find_map(|prefix| s.strip_prefix(prefix))
-        .map(str::trim)
+    let s = s.strip_prefix('请').unwrap_or(s).trim_start();
+    let rest = s.strip_prefix("查属性").or_else(|| {
+        let n = "/property".len();
+        s.get(..n)
+            .filter(|head| head.eq_ignore_ascii_case("/property"))
+            .map(|_| &s[n..])
+    })?;
+    if !(rest.is_empty() || rest.starts_with([':', '：']) || rest.starts_with(char::is_whitespace))
+    {
+        return None;
+    }
+    Some(rest.trim_start().trim_start_matches([':', '：']).trim())
 }
 
 // A local-only lookup uses the exact same document scope as a concordance.
@@ -1256,6 +1264,26 @@ fn attach_local_sources(
 mod inventory_scan_tests {
     use super::*;
     use crate::{documents, evaluation_v086, space_rules::Rules};
+
+    #[test]
+    fn property_commands_stay_local_even_with_empty_fields() {
+        for q in [
+            "查属性 活动编号",
+            "请查属性：活动编号",
+            "/PROPERTY: 活动编号",
+            "/property\t活动编号",
+        ] {
+            assert_eq!(property_query(q), Some("活动编号"));
+            assert!(local_command(q));
+        }
+        for q in ["查属性", "/property", "/property:"] {
+            assert_eq!(property_query(q), Some(""));
+            assert!(local_command(q));
+        }
+        for q in ["介绍查属性功能", "查属性表是什么", "/propertyList"] {
+            assert!(!local_command(q));
+        }
+    }
 
     #[test]
     fn ordinary_questions_and_named_scopes_are_not_inventory() {
