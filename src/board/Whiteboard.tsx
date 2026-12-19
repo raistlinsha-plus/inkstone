@@ -100,7 +100,10 @@ import {
 import { snapshot } from "./snapshot";
 import "./whiteboard.css";
 
+import { visibleBoard,restoreBoard,rememberBoard } from "./boardView";
+
 type Props = {
+  viewKey?: string;
   content: string;
   line?: number;
   docs: LibraryDocument[];
@@ -137,7 +140,7 @@ type Gesture = {
   base: Board;
   x: number;
   y: number;
-  mode: "move" | "resize" | "box" | "pan" | "draw" | "connect" | "insert";
+  mode: "bend" | "move" | "resize" | "box" | "pan" | "draw" | "connect" | "insert";
   handle?: string;
   side?: Side;
   next?: Board;
@@ -195,6 +198,7 @@ function Photo({
   );
 }
 function Scene({
+  viewKey,
   board,
   tail,
   rows,
@@ -249,7 +253,15 @@ function Scene({
   const [picker, setPicker] = useState<{ doc?: LibraryDocument; at?: Point }>();
   const gesture = useRef<Gesture>(null);
   const images = useRef(new Map<string, HTMLImageElement>());
-  const scene = preview ?? board;
+  const scene = useMemo(()=>visibleBoard(preview ?? board),[preview,board]);
+  const lastSaved=useRef<{view:typeof view;selection:string[];board:Board}|undefined>(undefined);
+  useEffect(()=>{
+    if(!viewKey||preview||viewport.w<=1)return;
+    const data=lastSaved.current={view,selection,board:scene};
+    const timer=setTimeout(()=>rememberBoard(viewKey,data.view,data.selection,data.board),250);
+    return ()=>clearTimeout(timer);
+  },[viewKey,view,selection,scene,preview,viewport.w]);
+  useEffect(()=>()=>{const data=lastSaved.current;if(viewKey&&data)rememberBoard(viewKey,data.view,data.selection,data.board)},[viewKey]);
   const ordered = useMemo(() => stack(scene.cards), [scene]);
   const byId = useMemo(
     () => new Map(scene.cards.map((c) => [c.id, c])),
@@ -306,6 +318,13 @@ function Scene({
     setMode(m);
   }
   function commit(next: Board, group?: string) {
+    const locked=new Map(board.cards.filter(c=>c.locked).map(c=>[c.id,c]));
+    if(locked.size) {
+      next={...next,cards:next.cards.map(c=>{
+        const fixed=locked.get(c.id);
+        return fixed?{...c,x:fixed.x,y:fixed.y,w:fixed.w,h:fixed.h}:c;
+      })};
+    }
     const h = history.current;
     if (!group || group !== h.group) {
       h.past.push(board);
@@ -495,8 +514,13 @@ function Scene({
   }
   useLayoutEffect(() => {
     const id = line ? rows.get(line) : undefined;
-    if (id) select([id]);
-    fit(id ? board.cards.filter((c) => c.id === id) : board.cards);
+    const restored = !id&&viewKey?restoreBoard(viewKey,scene):undefined;
+    if(restored){select(restored.selection);setView(restored.view)}
+    else{
+      if (id&&scene.cards.some(c=>c.id===id)) select([id]);
+      const match=scene.cards.filter((c) => c.id === id);
+      fit(match.length ? match : scene.cards);
+    }
     const host = area.current!;
     const measure = () =>
       setViewport({ w: host.clientWidth, h: host.clientHeight });
@@ -682,6 +706,9 @@ function Scene({
       else if (a && !current) branch(a, nearestSide(a, start), start);
       else cancel();
       return;
+    } else if (endpoint==="bend" && edge) {
+      g.mode="bend";
+      g.ids=[edge.id];
     } else if (endpoint && edge) {
       g.mode = "connect";
       g.reconnect = edge;
@@ -716,13 +743,14 @@ function Scene({
       }
       const sel = selection.includes(id) ? selection : [id];
       select(sel);
+      if(current.locked&&!e.altKey)return;
       if (handle) {
         g.mode = "resize";
         g.ids = [id];
         g.handle = handle;
       } else {
         g.mode = "move";
-        g.ids = inside(board.cards, sel).map((c) => c.id);
+        g.ids = inside(board.cards, sel).filter(c=>!c.locked).map((c) => c.id);
         if (e.altKey) {
           const copy = duplicate(board, sel, { x: 0, y: 0 });
           g.copy = true;
@@ -759,6 +787,13 @@ function Scene({
         x: e.clientX - rect.x - g.start.x * view.z,
         y: e.clientY - rect.y - g.start.y * view.z,
       });
+    } else if(g.mode==="bend"){
+      g.next={...g.base,links:g.base.links.map(l=>{
+        if(l.id!==g.ids[0])return l;
+        const a=cards.get(l.from)!,b=cards.get(l.to)!;
+        return {...l,bend:{x:p.x-(a.x+a.w/2+b.x+b.w/2)/2,y:p.y-(a.y+a.h/2+b.y+b.h/2)/2}};
+      })};
+      setPreview(g.next);
     } else if (g.mode === "draw") {
       const last = g.path.at(-1)!;
       if (Math.hypot(last.x - p.x, last.y - p.y) < 1.5 / view.z) return;
@@ -783,7 +818,7 @@ function Scene({
       setPointer(undefined);
       if (g.mode === "box")
         select(
-          board.cards
+          scene.cards
             .filter((c) =>
               c.kind === "frame"
                 ? c.x >= box.x &&
@@ -933,6 +968,8 @@ function Scene({
         data-shape={shape}
         data-stroke={border}
         data-picked={active || undefined}
+        data-locked={c.locked||undefined}
+        data-folded={c.collapsed||undefined}
         data-editing={isEditing || undefined}
         data-to={wire?.target === c.id || undefined}
         className="wb-card"
@@ -987,6 +1024,7 @@ function Scene({
             edit(c);
         }}
       >
+        {(c.locked||c.collapsed)&&<span className="wb-badge">{[c.locked&&t("位置锁定","Pinned"), c.collapsed&&t("已折叠","Folded")].filter(Boolean).join(" · ")}</span>}
         {c.kind === "ink" ? (
           <svg width={c.w} height={c.h}>
             <polyline
@@ -1196,8 +1234,8 @@ function Scene({
     !(el as Element).closest("input,textarea,[role=dialog]");
   function copySelection(e: React.ClipboardEvent) {
     if (!canClipboard(e.target) || !selected.length) return;
-    const source = subBoard(board, selection),
-      plain = describe(board, selection);
+    const source = subBoard(scene, selection),
+      plain = describe(scene, selection);
     e.preventDefault();
     e.clipboardData.setData("text/plain", plain);
     const token = uid();
@@ -1234,7 +1272,7 @@ function Scene({
         else if (cmd && key === "a") {
           reset();
           setMode("select");
-          select(board.cards.map((c) => c.id));
+          select(scene.cards.map((c) => c.id));
         } else if (cmd && key === "d" && selected.length) copyGroup();
         else if (key === "delete" || key === "backspace") removeSelection();
         else if (key === "enter" && picked && e.target === area.current)
@@ -1624,6 +1662,7 @@ function Scene({
               ),
           )}
           {ordered.filter((c) => c.kind !== "frame").map(draw)}
+          {selectedPath && !wire && <i className="wb-end wb-bend" data-endpoint="bend" title={t("拖动设置折点，切换线型可重置","Drag to bend. Choose a line type to reset.")} style={{left:selectedPath.middle.x,top:selectedPath.middle.y-(edge?.text ? 18 / v:0)}}/>}
           {selectedPath &&
             !wire &&
             (["from", "to"] as const).map((end) => {

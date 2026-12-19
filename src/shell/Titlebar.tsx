@@ -59,7 +59,7 @@ export default function Titlebar({
           onClick={onSearch}
         >
           <Search size={15} />
-          <span>{t("搜索", "Search")}</span>
+          <span>{t("搜索与继续", "Search & resume")}</span>
         </button>
       )}
       <button

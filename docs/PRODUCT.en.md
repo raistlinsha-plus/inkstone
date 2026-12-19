@@ -1,5 +1,7 @@
 # Inkstone product tour
 
+> [3.0 Beta 1 features and limits](DELIVERY-v3.0.0-beta.1.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+
 **English** · [简体中文](PRODUCT.md) · [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md)
 
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.

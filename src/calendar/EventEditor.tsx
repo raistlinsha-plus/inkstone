@@ -1,3 +1,12 @@
+import { translate as t } from "../i18n";
+import {
+  ruleName,
+  rules,
+  scopeLabels,
+  repeatHint,
+  type Scope,
+} from "./repeatRules";
+import { scheduleEvents, seriesOf } from "./eventSeries";
 import DateField from "./DateField";
 import { msg } from "../i18n";
 import { Temporal } from "temporal-polyfill";
@@ -26,7 +35,11 @@ interface Props {
   timeZone?: string;
   busy?: boolean;
   stale?: boolean;
-  onSave: (event: CalendarEvent) => void | Promise<void>;
+  onSave: (
+    event: CalendarEvent,
+    copies?: CalendarEvent[],
+    scope?: Scope,
+  ) => void | Promise<void>;
   onDelete?: () => void | Promise<void>;
   onCancel: () => void;
 }
@@ -60,6 +73,10 @@ export default function EventEditor({
   const initialDate =
     date ??
     (event ? event.start.slice(0, 10) : dateInZone(new Date(), timeZone));
+  const series = seriesOf(event);
+  const [scope, setScope] = useState<Scope>(saved?.scope ?? "one");
+  const [rule, setRule] = useState(saved?.rule ?? 0);
+  const [count, setCount] = useState(saved?.count ?? 4);
   const [title, setTitle] = useState(saved?.title ?? event?.title ?? "");
   const [zone, setZone] = useState(saved?.zone ?? event?.timeZone ?? timeZone);
   const [allDay, setAllDay] = useState(
@@ -101,6 +118,9 @@ export default function EventEditor({
   const [notes, setNotes] = useState(saved?.notes ?? event?.notes ?? "");
   useEffect(() => {
     rememberPlanningForm(form, {
+      rule,
+      count,
+      scope,
       title,
       zone,
       allDay,
@@ -113,6 +133,9 @@ export default function EventEditor({
     });
   }, [
     form,
+    rule,
+    count,
+    scope,
     title,
     zone,
     allDay,
@@ -170,7 +193,11 @@ export default function EventEditor({
           events: [candidate],
         }),
       );
-      await onSave(candidate);
+      if (!event && rule) {
+        const [first, ...copies] = scheduleEvents(candidate, rule, count);
+        await onSave(first, copies);
+      } else if (series) await onSave(candidate, [], scope);
+      else await onSave(candidate);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -336,6 +363,65 @@ export default function EventEditor({
           </select>
         </label>
       </div>
+      {!event ? (
+        <div className="event-repeat">
+          <label>
+            {t("重复", "Repeat")}
+            <select
+              value={rule}
+              disabled={waiting}
+              onChange={(e) => setRule(Number(e.target.value))}
+            >
+              {[0, ...rules].map((r) => (
+                <option key={r} value={r}>
+                  {ruleName(r)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!!rule && (
+            <>
+              <label>
+                {t("总次数", "Total")}
+                <input
+                  type="number"
+                  min={2}
+                  max={52}
+                  required
+                  value={count || ""}
+                  disabled={waiting}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                />
+              </label>
+              <small>{repeatHint(start.slice(0, 10), rule, count)}</small>
+            </>
+          )}
+        </div>
+      ) : (
+        series && (
+          <label>
+            {ruleName(series.rule)} · {series.index}/{series.count}　
+            {t("改期范围", "Reschedule")}
+            <select
+              value={scope}
+              disabled={waiting}
+              onChange={(e) => setScope(e.target.value as Scope)}
+            >
+              {Object.entries(scopeLabels()).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+            <small>
+              {t(
+                "仅同步日期和时间的变化，保留已完成、已取消及其他单独改期的日程。",
+                "Only time shifts carry over. Done, cancelled and separately moved events stay put.",
+              )}
+            </small>
+          </label>
+        )
+      )}
       <label>
         {msg("备注")}
         <textarea

@@ -107,6 +107,7 @@ export interface Commands {
   >;
   file_hash: Command<{ path: string }, string>;
   read_file: Command<{ path: string }, FileData>;
+  read_large_page: Command<{ path: string; workspaceRoot: string; page: number; stamp?: string }, { text: string; stamp: string; pages: number; size: number }>;
   create_file: Command<{ path: string; content?: string }, void>;
   discard_draft: Command<
     { path: string; workspaceRoot?: string; expected?: { content: string; baseHash: string } },

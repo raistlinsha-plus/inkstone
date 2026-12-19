@@ -13,6 +13,7 @@ use std::{
 };
 use tauri::{Manager, State};
 use uuid::Uuid;
+pub mod shots;
 pub mod video_note;
 pub mod works;
 type Result<T> = std::result::Result<T, String>;

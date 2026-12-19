@@ -1,3 +1,4 @@
+import Storyboard from "./Storyboard";
 import { workReady } from "../companion/StudyGifts";
 import {
   useEffect,
@@ -731,7 +732,8 @@ export default function ImageGeneration({
       </header>
       {studio&&<DeskTabs tab={tab} change={next=>void changeTab(next)} disabled={!!working || videoBusy || recoloring || loadingReference}/>}
       <div ref={scrollArea} className={studio?"studio-body":undefined} style={studio?undefined:{display:"contents"}}>
-      {tab==="flow"?<Recipes projectId={studioProject} recipe={recipe} setRecipe={setRecipe} apply={startFlow}/>:
+      {tab==="shots"?<Storyboard projectId={studioProject} dirty={workDirty} busy={videoBusy} setBusy={setVideoBusy} clip={clip} start={draft=>{setRun(null);setClip(draft);setTab("video")}} inspect={job=>{setRun(job);setTab("video")}}/>:
+       tab==="flow"?<Recipes projectId={studioProject} recipe={recipe} setRecipe={setRecipe} apply={startFlow}/>:
        tab==="works"?<StudioWorks projectId={studioProject} space={projects.find(p=>p.id===studioProject)?.title??t("本机","This device")}
         focus={activeWork} add={workAsset} select={setActiveWork} busy={videoBusy} setBusy={setVideoBusy} unsaved={workDirty}
         onVideo={v=>{setRun(v);setTab("video")}}

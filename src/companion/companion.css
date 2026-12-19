@@ -861,12 +861,12 @@
   .companion-pet-avatar
     .motuan-sprite[data-motion="gentle"][data-state="idle"]
     .motuan-open-eyes {
-    animation: companion-blink 8s steps(1, end) infinite;
+    animation: companion-blink 8s steps(1, end) 1;
   }
   .companion-pet-avatar
     .motuan-sprite[data-motion="gentle"][data-state="idle"]
     .motuan-closed-eyes {
-    animation: companion-blink-closed 8s steps(1, end) infinite;
+    animation: companion-blink-closed 8s steps(1, end) 1;
   }
   .companion-pet-avatar
     .motuan-sprite[data-motion="gentle"][data-state="happy"]

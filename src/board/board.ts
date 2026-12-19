@@ -12,6 +12,8 @@ export type Card = Rect & {
   text: string;
   paint: Paint;
   // Retain the old field so untouched v2.4 boards roundtrip byte for byte.
+  locked?: boolean;
+  collapsed?: boolean;
   oval?: boolean;
   shape?: Shape;
   fontSize?: number;
@@ -32,6 +34,7 @@ export type Link = {
   route?: "straight" | "elbow" | "curve";
   arrow?: "end" | "both" | "none";
   dashed?: boolean;
+  bend?: Point;
 };
 export type Board = {
   version: 1;
@@ -140,6 +143,8 @@ function valid(b: Board) {
             c.fontSize <= 72)) &&
         optional(c.align, ["left", "center", "right"]) &&
         optional(c.border, ["solid", "dash", "none"]) &&
+        (c.locked === undefined || typeof c.locked==="boolean") &&
+        (c.collapsed === undefined || (c.kind==="frame" && typeof c.collapsed==="boolean")) &&
         (c.bold === undefined || typeof c.bold === "boolean") &&
         paints.includes(c.paint) &&
         (c.oval === undefined ||
@@ -167,6 +172,7 @@ function valid(b: Board) {
         optional(l.toSide, sides) &&
         optional(l.route, ["straight", "elbow", "curve"]) &&
         optional(l.arrow, ["end", "both", "none"]) &&
+        (l.bend===undefined || point(l.bend)) &&
         (l.dashed === undefined || typeof l.dashed === "boolean") &&
         l.from !== l.to &&
         ids.includes(l.from) &&

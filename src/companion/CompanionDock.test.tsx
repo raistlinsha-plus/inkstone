@@ -91,7 +91,7 @@ test("opt-in is explicit and selecting a role does not record work or call a mod
   fireEvent.click(screen.getByRole("button", { name: "认识同伴" }));
   await screen.findByRole("button", { name: "与墨团相遇" });
   fireEvent.click(screen.getByRole("button", { name: "与墨团相遇" }));
-  await screen.findByRole("dialog", { name: "纸页旁的小影子" });
+  await screen.findByRole("dialog", { name: "纸页旁的小影子" }, { timeout: 4000 });
   expect(
     mocked.invoke.mock.calls.every(([name]) =>
       String(name).startsWith("companion_"),

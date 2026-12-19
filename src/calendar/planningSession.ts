@@ -8,6 +8,7 @@ import type { ProjectTask } from "../tasks/project";
 import type { WorkspaceCalendarView } from "./projectCalendarView";
 
 export interface EventFormValues {
+  rule?:number;count?:number;scope?:import("./repeatRules").Scope;
   title: string;
   zone: string;
   allDay: boolean;

@@ -1,7 +1,7 @@
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 
 export type Destination = "documents" | "chat" | "tasks" | "calendar";
-export type StartDestination = "resume" | "documents" | "chat";
+export type StartDestination = "resume" | Destination;
 export type WorkLocation = {
   destination: Destination;
   conversation?: string;
@@ -21,7 +21,7 @@ export function rememberCompanionPin(pinned: boolean) {
 }
 export function startupPreference(): StartDestination {
   const v = readLayoutSetting(startKey);
-  return v === "documents" || v === "chat" ? v : "resume";
+  return v === "documents" || v === "chat" || v === "tasks" || v === "calendar" ? v : "resume";
 }
 export function rememberStartup(v: StartDestination) {
   writeLayoutSetting(startKey, v);

@@ -11,6 +11,7 @@ export default function AjiSprite({
   animate: boolean;
 }) {
   const wet = mood === "happy" || mood === "milestone";
+  const closed = wet || mood === "resting" || mood === "reading";
   return (
     <svg
       viewBox="0 0 48 48"
@@ -18,38 +19,56 @@ export default function AjiSprite({
       data-companion-sprite="aji"
       data-state={mood}
       data-motion={animate ? "gentle" : "static"}
-      shapeRendering="crispEdges"
       aria-hidden="true"
     >
-      <path fill="#547b7133" d="M11 39h29v2H11zM15 42h18v1H15z" />
-      <g
-        transform={
-          mood === "held" ? "translate(5 5) scale(1 1.15)" : "translate(5 9)"
-        }
-      >
-        {ajiPaths.map(({ d, fill }) => (
-          <path key={fill} d={d} fill={fill} />
-        ))}
-        {(mood === "resting" || wet) && (
-          <>
-            <path fill="#70c7aa" d="M6 10h5v4H6zM15 10h6v4h-6z" />
-            <path fill="#19373b" d="M7 12h3v1H7zM16 12h4v1h-4z" />
-          </>
+      <ellipse cx="24" cy="41" rx="18" ry="3" fill="#818b77" opacity=".14" />
+      <path
+        d="M5 41q10-2 18-1t18 0q-7 3-18 2T5 41Z"
+        fill="#65795e"
+        opacity=".24"
+      />
+      <g className="motuan-sprite-body" shapeRendering="crispEdges">
+        <g transform="translate(6 10) scale(2)">
+          {ajiPaths.map(({ d, fill }) => (
+            <path key={fill} d={d} fill={fill} />
+          ))}
+        </g>
+        {(closed || mood === "idle") && (
+          <g className={closed ? undefined : "motuan-closed-eyes"}>
+            <path fill="#5b9e86" d="M14 22h4v4h-4zM26 22h4v4h-4z" />
+            <path fill="#233f3b" d="M13 23h6v2h-6zM25 23h6v2h-6z" />
+          </g>
         )}
-        {mood === "landing" && <path fill="#318b81" d="M32 15h8v6h-2v-4h-6z" />}
         {outfit >= 1 && (
-          <path fill="#e8ae5c" d="M10 19h8v1h-8zM13 20h3v2h-3z" />
+          <path fill="#e9ba70" d="M17 33h12v2H17zM21 35h4v2h-4z" />
         )}
-        {outfit >= 2 && <path fill="#fff5d1" d="M29 4h3V2h4v2h3v2H29z" />}
+        {outfit >= 2 && <path fill="#f3e3be" d="M31 7h3V5h5v2h3v3H31z" />}
+        {mood === "reading" && (
+          <g>
+            <path fill="#7e805c" d="M13 34h7v2h6v-2h7v7h-8v2h-4v-2h-8Z" />
+            <path
+              fill="#e7d8ad"
+              d="M14 35h6v2h3v4h-3v-1h-6zm11 2h2v-2h5v5h-5v1h-2z"
+            />
+          </g>
+        )}
+        {(outfit > 0 || mood === "ready" || mood === "milestone") && (
+          <g
+            transform={
+              mood === "ready" || mood === "milestone"
+                ? "translate(31 25)"
+                : "translate(6 28)"
+            }
+          >
+            <path fill="#ae7249" d="M0 0h8v12H5v2H3v-2H0z" />
+            <path fill="#f4d285" d="M1 1h6v10H5v1H3v-1H1z" />
+            <path fill="#f3e3be" d="M1 5h2V3h2v2h2v2H1z" />
+          </g>
+        )}
       </g>
       {wet && (
-        <g className="aji-bead">
-          <path fill="#318b81" d="M7 5h1v2h1v1h1v3H5V8h1V7h1z" />
-          <path fill="#c0ecd7" d="M6 8h1v2H6z" />
-        </g>
+        <path className="aji-bead" fill="#5b9e86" d="M6 6h2v3h2v4H4V9h2z" />
       )}
-      <path fill="#ae7249" d="M6 33h6v9l-3-2-3 2z" />
-      <path fill="#f4d285" d="M7 34h4v5H7z" />
     </svg>
   );
 }

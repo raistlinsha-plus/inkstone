@@ -1,5 +1,7 @@
 # 砚台产品路线图
 
+> [3.0 Beta 1 更新与限制](DELIVERY-v3.0.0-beta.1.md) · 搜索与继续、跨批问答、32 MiB 编辑、脑图变更、周期计划、分镜与像素同伴。以下保留早期版本记录。
+
 ## 正式源码 · 2.21.0（10292）
 
 [正式源码与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [Apple Silicon Mac 试用包](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [安装与首次运行](QUICKSTART.md)

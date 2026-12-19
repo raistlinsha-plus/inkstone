@@ -6,6 +6,7 @@ import {
   BookMarked,
   Check,
   Clapperboard,
+  Film,
   History,
   ImagePlus,
   PanelsTopLeft,
@@ -31,7 +32,7 @@ import {
 import "./creation-studio.css";
 import { KeepWork } from "../companion/StudyGifts";
 
-export type StudioTab = "image" | "video" | "flow" | "history" | "works";
+export type StudioTab = "shots" | "image" | "video" | "flow" | "history" | "works";
 export function DeskTabs({
   tab,
   change,
@@ -47,6 +48,7 @@ export function DeskTabs({
         [
           ["image", ImagePlus, t("图片", "Image")],
           ["video", Clapperboard, t("视频", "Video")],
+          ["shots", Film, t("分镜","Shots")],
           ["flow", PanelsTopLeft, t("创作流程", "Workflows")],
           ["history", History, t("最近创作", "Recent")],
           ["works", BookMarked, t("作品", "Works")],

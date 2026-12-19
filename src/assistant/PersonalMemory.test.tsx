@@ -165,3 +165,29 @@ test("temporary chat respects the composer shortcut, then restores focus", async
   expect(invoke.mock.calls).toHaveLength(2);
   expect(document.activeElement).toBe(input);
 });
+test("decision cards require an explicit selection, and correcting one replaces the current revision", async () => {
+  const decision = { ...c, id: "meeting", body: "【决定】周六" };
+  invoke.mockResolvedValue({ cards: [decision, b], suggestions: false });
+  render(<App />);
+  await screen.findByText("【决定】周六");
+  expect(screen.getByTestId("sent").textContent).toBe("b");
+  fireEvent.click(screen.getByText("本轮全部排除"));
+  expect(screen.getByTestId("sent").textContent).toBe("");
+  fireEvent.click(screen.getAllByText("更正")[0]);
+  fireEvent.change(screen.getByLabelText("记住什么"), {
+    target: { value: "【决定】周日" },
+  });
+  fireEvent.click(screen.getByText("保存"));
+  await waitFor(() =>
+    expect(invoke).toHaveBeenLastCalledWith(
+      "assistant_memories",
+      expect.objectContaining({
+        change: expect.objectContaining({
+          previous: { id: "meeting", revision: 1 },
+          body: "【决定】周日",
+          progress: true,
+        }),
+      }),
+    ),
+  );
+});

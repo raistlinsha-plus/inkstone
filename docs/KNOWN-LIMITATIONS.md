@@ -1,5 +1,7 @@
 # Known limitations
 
+> [3.0 Beta 1 features and limits](DELIVERY-v3.0.0-beta.1.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+
 ## v2.21.0 stable source
 
 - **Distribution.** The [stable release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) includes source and a checksum. The [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) requires macOS 13 or later, uses ad hoc signing and has no Developer ID signature or Apple notarization. macOS may block launch. No Windows installer is published.

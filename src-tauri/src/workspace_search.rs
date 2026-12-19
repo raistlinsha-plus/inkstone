@@ -111,6 +111,42 @@ fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, 
             });
         }
     }
+    // For Resume, inspect only the active leaf of visible conversations.
+    // Never use a previous branch or a raw provider response as a fallback.
+    if query.trim().is_empty() {
+        hits.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        hits.truncate(32);
+        let _guard = crate::maintenance::mutation(data)?;
+        let db = assistant::open(data)?;
+        let mut stmt = db
+            .prepare(
+                "SELECT t.id,a.id,substr(json_extract(a.response,'$.text'),1,96)
+          FROM conversations c JOIN turns t ON c.active_leaf_id=t.id AND t.conversation_id=c.id
+          JOIN candidates a ON a.id=t.selected_candidate_id AND a.turn_id=t.id
+          WHERE c.id=?1 AND c.workspace_id=?2 AND c.archived=0 AND json_valid(a.response)",
+            )
+            .map_err(|e| e.to_string())?;
+        for hit in hits.iter_mut().take(5) {
+            let owner = if hit.general {
+                assistant::GENERAL_OWNER
+            } else {
+                &local_owner
+            };
+            if let Ok((turn, candidate, text)) = stmt.query_row([hit.id.as_str(), owner], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                ))
+            }) {
+                if !text.trim().is_empty() {
+                    hit.turn = Some(turn);
+                    hit.candidate = Some(candidate);
+                    hit.excerpt = Some(text);
+                }
+            }
+        }
+    }
     // Limit matching to the selected answer, never tool receipts, hidden branches or stored context.
     if !query.trim().is_empty() {
         let _guard = crate::maintenance::mutation(data)?;

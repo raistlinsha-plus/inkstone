@@ -1,3 +1,6 @@
+import {saveEvents} from "./eventSeries";
+import type {Scope} from "./repeatRules";
+import {useSeriesMove,RescheduleCancelled} from "../tasks/SeriesMove";
 import DateField from "./DateField";
 import type { PlanningSource } from "../tasks/project";
 import {
@@ -23,7 +26,6 @@ import {
   filterCalendarEvents,
   projectEvents,
   replaceCalendarBlock,
-  saveCalendarEvent,
   type CalendarDocument,
   type CalendarEvent,
   type DateRange,
@@ -51,7 +53,7 @@ import { useLocale, translate as t } from "../i18n";
 import "./calendar.css";
 import "./project-calendar.css";
 export interface CalendarPatch {
-  occurrences?: {id:string;content:string}[];
+  occurrences?: {id:string;content:string;expectedHash?:string}[];
   documentId: string;
   expectedHash: string;
   content: string;
@@ -72,7 +74,7 @@ interface Props {
   onAskForHelp?: (task: TaskHelpDraft) => void;
   spaceId?: string;
   initialDay?: string;
-  onCreateCalendar?: (event: CalendarEvent) => Promise<void>;
+  onCreateCalendar?: (event: CalendarEvent,copies?:CalendarEvent[]) => Promise<void>;
   initialRange?: DateRange;
   initialQuery?: string;
 }
@@ -81,7 +83,7 @@ export default function ProjectCalendar({
   spacePicker,
   session,
   documents,
-  onPatch,
+  onPatch:commitPatch,
   onOpen,
   onError,
   onUndo,
@@ -97,6 +99,7 @@ export default function ProjectCalendar({
   onAskForHelp,
 }: Props) {
   const { language } = useLocale();
+  const {onPatch,dialog:seriesDialog}=useSeriesMove(documents,commitPatch);
   const saved = session?.calendar;
   const [taskEditor, setTaskEditor] = useState<TaskEditing | null>(
     saved?.taskEditor?.form.changed ? saved.taskEditor : null,
@@ -326,7 +329,7 @@ export default function ProjectCalendar({
         });
       setError("");
     } catch (error) {
-      fail(error);
+      if(!(error instanceof RescheduleCancelled)) fail(error);
     } finally {
       setSaving(false);
     }
@@ -370,7 +373,7 @@ export default function ProjectCalendar({
       await onPatch({ documentId: document.documentId, expectedHash, content });
       setError("");
     } catch (error) {
-      fail(error);
+      if(!(error instanceof RescheduleCancelled)) fail(error);
     } finally {
       setSaving(false);
     }
@@ -444,7 +447,7 @@ export default function ProjectCalendar({
     }
     setEditing({ source: selectedTarget, date, time, allDay, form: {} });
   };
-  const save = async (event?: CalendarEvent) => {
+  const save = async (event?: CalendarEvent,copies?:CalendarEvent[],scope?:Scope) => {
     if (!editing || busy || saving) return;
     setSaving(true);
     setError("");
@@ -463,7 +466,7 @@ export default function ProjectCalendar({
             ),
           );
         const blockSource = event
-          ? saveCalendarEvent(block.text, event)
+          ? saveEvents(block.text,event,copies,scope)
           : deleteCalendarEvent(block.text, editing.event!.id);
         await onPatch({
           documentId: document.documentId,
@@ -471,7 +474,7 @@ export default function ProjectCalendar({
           content: replaceCalendarBlock(document.content, block, blockSource),
         });
       } else if (event && onCreateCalendar) {
-        await onCreateCalendar(event);
+        if(copies?.length) await onCreateCalendar(event,copies);else await onCreateCalendar(event);
       } else {
         throw Error(
           t(
@@ -523,6 +526,7 @@ export default function ProjectCalendar({
       className="project-calendar inkstone-calendar"
       aria-label={msg("项目日历")}
     >
+      {seriesDialog}
       <ProjectCalendarHeader
         spacePicker={spacePicker}
         view={view}
@@ -805,7 +809,7 @@ export default function ProjectCalendar({
                 (!currentEditing ||
                   currentEditing.hash !== editingSource.document.hash)
               }
-              onSave={(event) => save(event)}
+              onSave={save}
               onDelete={editing.event ? () => save() : undefined}
               onCancel={() => {
                 finishEditing();

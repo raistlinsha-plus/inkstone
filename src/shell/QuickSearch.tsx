@@ -1,3 +1,4 @@
+import {runStatus} from "../assistant/creationFlow";
 import type { CreationRecord } from "../assistant/creationFlow";
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 import { scanTrackedTasks } from "../content/tasks";
@@ -109,6 +110,7 @@ export default function QuickSearch({
       live = false;
     };
   }, [project, tab]);
+  const [resumable, resume]=useState<{project:string;tasks:PersonalRecord[];works:CreationRecord[];partial:boolean}>();
   const [value, setValue] = useState("");
   const [selected, setSelected] = useState(0);
   const [opening, setOpening] = useState(false);
@@ -123,6 +125,18 @@ export default function QuickSearch({
   const resultsId = useId();
   const term = value.trim(),
     key = JSON.stringify([tab, project, term]);
+  const showResume = tab==="files" && !term && !hideRecent;
+  useEffect(()=>{
+    resume(undefined);
+    if(!showResume)return;
+    let live=true;
+    const timer=window.setTimeout(()=>{
+      void Promise.allSettled([searchTasks(),project?searchCreations(project):Promise.resolve([])]).then(([a,b])=>{
+        if(live)resume({project,tasks:a.status==="fulfilled"?a.value??[]:[],works:b.status==="fulfilled"?b.value??[]:[],partial:a.status==="rejected"||b.status==="rejected"});
+      });
+    },170);
+    return ()=>{live=false;window.clearTimeout(timer)};
+  },[showResume,project]);
   const projects = library.projects.filter((p) => !p.archived);
   const [folders,setFolders] = useState<{space:string; locations:Record<string,string>}>();
   useEffect(() => {
@@ -240,9 +254,32 @@ export default function QuickSearch({
       });
     }
     rows.length = 0;
-    if (!hideRecent)
-      for (const { row } of recent.sort((a, b) => b.at - a.at).slice(0, 5))
-        rows.push({ ...row, group: t("继续上次", "Resume") });
+    if (showResume) {
+      const sorted=recent.sort((a,b)=>b.at-a.at);
+      // Keep each recent activity accessible even after a long reading session.
+      const covered=new Map<string,number>();
+      for(const {row} of sorted){
+        const kind=row.target.kind==="history"?"chat":row.target.kind==="file"&&row.target.path.endsWith(".board.md")?"board":"document";
+        const count=covered.get(kind)??0;
+        if(count>=(kind==="board"?1:2))continue;
+        covered.set(kind,count+1);
+        rows.push({...row,group:t("继续上次","Resume")});
+      }
+      if(resumable?.project===project){
+        const tasks:Row[]=[];
+        for(const r of resumable.tasks){
+          const task=r.content && scanTrackedTasks(r.content)[0];
+          if(!task||task.done)continue;
+          tasks.push({key:"task:"+r.id,title:task.title,group:t("未完成 · 个人任务","Open · personal tasks"),detail:[task.inProgress?t("进行中","In progress"):t("待开始","Not started"),task.due].filter(Boolean).join(" · "),target:{kind:"task",id:r.id}});
+          if(tasks.length===2)break;
+        }
+        rows.push(...tasks);
+        const pending=(v:CreationRecord)=>v.kind==="video"&&["unknown","queued","in_progress","completed"].includes(v.status);
+        for(const v of [...resumable.works].sort((a,b)=>Number(pending(b))-Number(pending(a))).slice(0,2)){
+          rows.push({key:"media:"+v.id,title:v.prompt,group:t("继续创作","Studio"),detail:v.kind==="video"?runStatus(v)+" · "+v.model:v.model,target:{kind:"creation",record:v}});
+        }
+      }
+    }
   }
   if (tab === "tasks" && extra?.project === project)
     for (const r of extra.tasks ?? []) {
@@ -501,6 +538,7 @@ export default function QuickSearch({
             extra?.project === project &&
             extra.failure) ||
           current?.error ||
+          (showResume && resumable?.project===project && resumable.partial && t("部分任务或作品暂时无法读取","Some tasks or creations are unavailable")) ||
           (loading
             ? t("正在本机查找…", "Searching locally…")
             : rows.length

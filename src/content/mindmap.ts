@@ -38,7 +38,9 @@ export function outlineTree(source: string): MindNode {
         item.children?.every(
           (n, i) => i === 0 || (n.type === "list" && !n.ordered),
         );
-      const firstLine = source.slice(item.position.start.offset).split(eol)[0];
+      const from = item.position.start.offset;
+      const end = source.indexOf(eol, from);
+      const firstLine = source.slice(from, end===-1?undefined:end);
       const m: MindNode = {
         id: `l${item.position.start.offset}`,
         label: para ? textOf(para) : "空节点",

@@ -1,9 +1,4 @@
-import {
-  addDays,
-  dateInZone,
-  dateTimeInput,
-  zonedInput,
-} from "../content/calendar";
+import { addDays, dateInZone, dateTimeInput } from "../content/calendar";
 import {
   taskLine,
   setTaskPlan,
@@ -11,9 +6,10 @@ import {
   type TaskHelpDraft,
 } from "../content/tasks";
 import { translate as t } from "../i18n";
+import { offset, rules, movedInstant } from "../calendar/repeatRules";
 import { chatOrigin } from "./TaskChat";
 export const seriesInfo = (content: string) =>
-  /^<!--inkstone-series:v1 ([a-f0-9-]{36}) (1|7) (\d+) (\d+)-->$/m.exec(
+  /^<!--inkstone-series:v1 ([a-f0-9-]{36}) (1|7|5|31|32) (\d+) (\d+)-->$/m.exec(
     content,
   );
 export const reminder = "<!--inkstone-reminder:v1-->";
@@ -23,7 +19,7 @@ export function withReminder(content: string, enabled: boolean) {
     ? content.trimEnd() + "\n\n" + reminder
     : content.replace(/\n*<!--inkstone-reminder:v1-->/, "");
 }
-// Materialize a bounded series in one atomic write. Later edits only affect one row.
+// Materialize a bounded series in one atomic write. Dates and reminders are per instance.
 export function repeatTask(
   task: TaskHelpDraft,
   interval: number,
@@ -32,7 +28,7 @@ export function repeatTask(
   fromChat = false,
 ) {
   if (
-    ![1, 7].includes(interval) ||
+    !rules.includes(interval) ||
     !Number.isInteger(count) ||
     count < 2 ||
     count > 52 ||
@@ -45,18 +41,15 @@ export function repeatTask(
         "Choose a date for an open task and 2–52 occurrences.",
       ),
     );
+  const anchor = task.slot
+    ? dateTimeInput(task.slot.start, task.slot.zone).slice(0, 10)
+    : (task.plan?.start ?? task.due!);
   return Array.from({ length: count }, (_, i) => {
-    const days = i * interval,
+    const days = offset(anchor, interval, i),
       id = i ? crypto.randomUUID() : task.id;
     const shift = (day: string) => addDays(day, days);
-    const instant = (value: string) => {
-      if (!days) return value;
-      const local = dateTimeInput(value, task.slot!.zone);
-      return zonedInput(
-        shift(local.slice(0, 10)) + local.slice(10),
-        task.slot!.zone,
-      );
-    };
+    const instant = (value: string) =>
+      movedInstant(value, task.slot!.zone, days * 1440);
     const slot = task.slot;
     const draft = {
       ...task,

@@ -955,3 +955,8 @@
 .wb-dialog .wb-destination {display:block;font-size:12px;margin-top:4px}
 .wb-dialog footer {flex-wrap:wrap}
 .wb-dialog .wb-to-chat {margin-right:auto}
+.wb .wb-badge{position:absolute;right:6px;top:6px;font-size:10px;line-height:16px;padding:0 5px;border-radius:5px;background:var(--ui-selected);color:var(--ui-accent);pointer-events:none}
+.wb .wb-bend{cursor:move}
+.wb .wb-bend::after{border-radius:2px;transform:rotate(45deg);background:var(--ui-overlay);border-color:var(--wb-handle)}
+.wb-card[data-locked]{cursor:default}
+.wb-card[data-locked] .wb-grip{display:none}

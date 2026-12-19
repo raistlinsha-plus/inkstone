@@ -189,3 +189,24 @@ test("personal tasks stay global while both media sources use the selected space
     ["video_list", { projectId: "b" }],
   ]);
 });
+
+test("resume brings back unfinished tasks and pending videos, respecting hide recent",async()=>{
+  const open=vi.fn().mockResolvedValue(true);
+  api.mockImplementation(async cmd=>{
+    if(cmd==="quick_search_history")return [{id:"c",title:"Trip",turn:"last",candidate:"kept",general:true,excerpt:"Leaf only"}];
+    if(cmd==="video_list")return [{id:"v",kind:"video",prompt:"Waves",model:"movie",status:"queued",createdAt:9}];
+    return [];
+  });
+  render(<QuickSearch workspace={workspace} library={library} onOpen={open} onClose={vi.fn()}/>);
+  await screen.findByText("Leaf only");
+  fireEvent.click(await screen.findByText("Waves"));
+  await waitFor(()=>expect(open).toHaveBeenCalledWith(expect.objectContaining({kind:"creation"}),"a"));
+  fireEvent.click(screen.getByText("Hide recent"));
+  expect(screen.queryByText("Waves")).toBeNull();
+  expect(screen.queryByText("Leaf only")).toBeNull();
+  expect(api.mock.calls.some(c=>c[0]==="video_check")).toBe(false);
+  for(const v of ["tasks","calendar"] as const){
+    rememberStartup(v);
+    expect(restoreLocation(true).destination).toBe(v);
+  }
+});

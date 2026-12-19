@@ -18,6 +18,7 @@ import {isTaskNote, boardName, mindName,label as mediaLabel} from "./library/med
 import "./library/media.css";
 import TaskList from "./tasks/TaskList";
 import { resolvePlanningLine, type PlanningSource } from "./tasks/project";
+import { seriesHistory } from "./tasks/seriesHistory";
 import { applyPersonalChanges, planningDocuments, personalPrefix, setPersonalRow } from "./tasks/personal";
 import { appendTrackedTasks, taskLine, type TaskDraft, type TaskHelpDraft } from "./content/tasks";
 import ChatTaskDialog, { type ChatTaskMessage } from "./tasks/ChatTaskDialog";
@@ -142,6 +143,7 @@ import type { ImportTask, LibraryDocument, LibraryView } from "./library";
 import LibraryBrowser from "./LibraryBrowser";
 import { CreateEntry, type NewDocumentRequest, type NewEntry } from "./library/CreateEntry";
 import ModalDialog from "./ModalDialog";
+import { LongReader, MergeDraft } from "./document/ReadAndMerge";
 import { ArchivedDocument } from "./library/ArchivedSpace";
 import ParserWorker from "./parser.worker?worker&inline";
 import { invoke } from "./platform/ipc";
@@ -303,6 +305,8 @@ export default function App() {
     savePanePreference("sidebar-closed", sidebarClosed);
   }, [panelOpen, sidebarClosed]);
   const sidebarDrag = useRef<{ x: number; width: number } | null>(null);
+  const [reader, setReader] = useState<{path:string;root:string}>();
+  const [comparison, setComparison] = useState<{path:string;root:string;draft:string;base?:string;revision:number}>();
   const [nameBusy, setNameBusy] = useState(false);
   const [libraryMutationBusy, setLibraryMutationBusy] = useState(false);
   const libraryMutation = useRef<PendingMutation | null>(null);
@@ -2108,7 +2112,9 @@ export default function App() {
           },
         );
     } catch (e) {
-      if (current()) fail(e);
+      if (current() && String(e).includes("32 MiB 的编辑上限") && workspaceRef.current)
+        setReader({path, root:workspaceRef.current.root});
+      else if (current()) fail(e);
       return false;
     }
     return true;
@@ -2611,7 +2617,7 @@ export default function App() {
   function recordPlanningChange(documentId: string, before: string, afterHash: string) {
     calendarHistory.current.push({documentId, before, afterHash});
     while (calendarHistory.current.length > 30 ||
-      calendarHistory.current.reduce((n, h) => n + h.before.length, 0) > 8_000_000)
+      calendarHistory.current.reduce((n, h) => n + (h.series?.reduce((size, row) => size + row.content.length, 0) ?? h.before.length), 0) > 8_000_000)
       calendarHistory.current.shift();
   }
   async function writePersonalTask(operation:PendingMutation,id:string,expectedHash:string,content:string) {
@@ -2629,7 +2635,7 @@ export default function App() {
     return hashes;
   }
   async function patchCalendar(patch: {
-    occurrences?:{id:string;content:string}[];
+    occurrences?:{id:string;content:string;expectedHash?:string}[];
     documentId: string;
     expectedHash: string;
     content: string;
@@ -2650,11 +2656,10 @@ export default function App() {
     try {
       const {documentId,expectedHash}=patch;
       if (before.personal && patch.occurrences?.length) {
-        const others=patch.occurrences.map(row=>({...row,expectedHash:""}));
-        const changes=[{id:documentId.slice(personalPrefix.length),expectedHash,content:patch.content},...others];
+        const {changes,undo}=seriesHistory(calendarDocuments,patch);
         const hashes=await saveSeries(operation,changes);
         noteActivity(); recordPlanningChange(documentId,before.content,hashes[0]);
-        calendarHistory.current.at(-1)!.series=changes.map(({id},i)=>({id,expectedHash:hashes[i],content:i===0?before!.content:""}));
+        calendarHistory.current.at(-1)!.series=undo(hashes);
         notify(t("已安排 "+changes.length+" 次，可撤销","Scheduled "+changes.length+" occurrences. Undo available."));
         return;
       }
@@ -2752,7 +2757,7 @@ export default function App() {
       endCalendarWrite(operation);
     }
   }
-  async function newCalendarDocument(event?: CalendarEvent) {
+  async function newCalendarDocument(event?: CalendarEvent,copies:CalendarEvent[]=[]) {
     const projectId = workspaceRef.current?.managedProjectId;
     if (!projectId || navigationBlocked()) {
       if (event) throw Error(msg("请等待当前操作完成后再修改日程"));
@@ -2771,7 +2776,7 @@ export default function App() {
       await invoke("library_create_document", {
         projectId,
         title: title + ".md",
-        content: "# " + title + "\n\n~~~calendar\n" + (event ? saveCalendarEvent(template, event) : template) + "\n~~~\n",
+        content: "# " + title + "\n\n~~~calendar\n" + (event ? [event,...copies].reduce(saveCalendarEvent,template) : template) + "\n~~~\n",
       });
       if (!currentCalendarWrite(operation)) return;
       await refreshLibrary();
@@ -4121,14 +4126,14 @@ export default function App() {
     ? continuationSource(assistant.conversation) : undefined;
   const canResumeReview = !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
     !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt && reading !== "general";
-  function nextReviewBatch(turnId: string) {
-    const reviewPlan = reviewContinuation(assistant.conversation, generalAsk, turnId);
+  function nextReviewBatch(turnId: string, aggregate = false) {
+    const reviewPlan = reviewContinuation(assistant.conversation, generalAsk, turnId, aggregate);
     if (!canResumeReview || !reviewPlan || navigationBlocked() || chatInFlight.current || questionRef.current) return;
     restoreDraftContext({
       ...draftContext, webAccess: "local-only",
       ...(reviewPlan.projectId ? { sources: { projectId: reviewPlan.projectId, documentIds: reviewPlan.documentIds ?? [] } } : {}),
     });
-    const action = reviewPlan.local ? t("更多原句", "More matches") : t("继续盘点", "Continue space review");
+    const action = aggregate ? t("汇总盘点","Synthesize space review") : reviewPlan.local ? t("更多原句", "More matches") : t("继续盘点", "Continue space review");
     fillSuggestion(action + (reviewPlan.job ? " #" + reviewPlan.job : ""));
   }
   const continuationCheck = useRef(0);
@@ -4510,6 +4515,30 @@ export default function App() {
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
       <ReminderBar enabled={native && !booting && !!workspace} open={id=>openSearchDestination({kind:"task",id},null)}/>
+      {reader && workspace?.root===reader.root && <LongReader path={reader.path} root={reader.root} close={()=>setReader(undefined)}/>}
+      {comparison && workspace?.root===comparison.root && document?.path===comparison.path && comparison.revision===document.revision && <MergeDraft
+        file={comparison} close={()=>setComparison(undefined)} apply={async (content,disk,hash)=>{
+          await draftInFlight.current.catch(()=>{});
+          const live=syncEditor();
+          if(!live || !live.conflict || live.path!==comparison.path || live.content!==comparison.draft ||
+            live.revision!==comparison.revision || workspaceRef.current?.root!==comparison.root || saveInFlight.current)
+            throw Error(t("草稿已变化，请重新比较。","Draft changed. Reopen the comparison."));
+          const next={...live,saved:disk,content,hash,conflict:false,recovered:false,draftSaved:undefined,revision:live.revision+1};
+          if(content===disk){
+            await invoke("discard_draft",{path:live.path,workspaceRoot:comparison.root,expected:{content:live.content,baseHash:live.hash}});
+          }else{
+            await invoke("save_draft",{path:live.path,workspaceRoot:comparison.root,content,baseHash:hash});
+            next.draftSaved=undefined;
+          }
+          if(docRef.current?.revision!==live.revision || docRef.current.path!==live.path || workspaceRef.current?.root!==comparison.root)
+            throw Error(t("文档已切换。","The active document changed."));
+          docRef.current=next;
+          setDocument(next);
+          setError("");
+          setDraftError("");
+          if(content!==disk)requestAnimationFrame(()=>{if(docRef.current===next)void saveCurrent().catch(fail)});
+        }}
+      />}
       {clip&&<NoteClip clip={clip} close={()=>setClip(undefined)} created={async project=>{
         await refreshLibrary();
         if(project===workspaceRef.current?.managedProjectId){setIndexDirty(true);await refreshFiles();}
@@ -5253,6 +5282,11 @@ export default function App() {
                       ? msg("当前编辑已保留为草稿。")
                       : msg("当前编辑尚未保存草稿，请保留窗口并重试或另存。")}
                   </span>
+                  {!document.missing && !boardVisible && !isPhoto && workspace && <button onClick={()=>{
+                    const live=syncEditor();
+                    if(live?.conflict)setComparison({path:live.path,root:workspace.root,draft:live.content,
+                      base:live.recovered?undefined:live.saved,revision:live.revision});
+                  }}>{t("比较与合并","Compare and merge")}</button>}
                   {document.missing ? (
                     <button onClick={() => void restoreOriginal()}>
                       {msg("恢复原位置")}
@@ -5333,6 +5367,7 @@ export default function App() {
                   }}
                 />:boardVisible ? <Whiteboard
                   key={JSON.stringify([workspace?.root, document.path, document.revision])}
+                  viewKey={JSON.stringify([workspace?.root, document.path])}
                   content={document.content}
                   settings={settings}
                   line={line}
@@ -5390,8 +5425,10 @@ export default function App() {
                   onOpenSource={() => changeMode("source")}
                   line={line}
                   onChange={(content) => {
+                    if (docRef.current?.path!==document.path || docRef.current.revision!==document.revision ||
+                      workspaceRef.current?.root!==workspace?.root) return;
                     setSaveWarning("");
-                    setDocument((old) => (old ? { ...old, content } : old));
+                    setDocument(old=>old?.path===document.path && old.revision===document.revision ? {...old,content} : old);
                   }}
                   onError={fail}
                   position={position}
@@ -5438,7 +5475,7 @@ export default function App() {
                 <span>
                   {saving ? (
                     msg("正在保存…")
-                  ) : dirty ? (
+                  ) : dirty || document.conflict ? (
                     document.conflict ? (
                       document.draftSaved === document.content ? (
                         msg("草稿已保留")
@@ -5446,7 +5483,8 @@ export default function App() {
                         msg("草稿未保存")
                       )
                     ) : (
-                      msg("等待自动保存")
+                      draftError ? t("草稿保存失败","Draft failed") : document.draftSaved === document.content ?
+                        t("草稿已保留 · 等待写入","Draft saved · Write pending") : msg("等待自动保存")
                     )
                   ) : (
                     <>

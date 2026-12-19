@@ -6,7 +6,7 @@ use std::{
 };
 
 /// Byte budget for editable UTF-8 documents only. Uploads have independent limits.
-pub const MAX_FILE: u64 = 10 * 1024 * 1024;
+pub const MAX_FILE: u64 = 32 * 1024 * 1024;
 pub fn hash(value: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(value.as_ref()))
 }
@@ -66,7 +66,7 @@ pub fn read_text(path: &Path) -> Result<String, String> {
     use std::io::Read;
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     let size = file.metadata().map_err(|e| e.to_string())?.len();
-    let too_large = "文件超过 10 MiB 的编辑上限，请先拆分文件";
+    let too_large = "文件超过 32 MiB 的编辑上限，可在本地工作区分段只读至 100 MiB";
     if size > MAX_FILE {
         return Err(too_large.into());
     }
@@ -235,8 +235,8 @@ pub fn scan(
         match read_text(entry.path()) {
             Ok(content) => {
                 total += content.len();
-                if total > 30 * 1024 * 1024 {
-                    return Err("本次资料超过 30 MB，请选择更小的建库范围".into());
+                if total > crate::files::MAX_FILE as usize {
+                    return Err("本次资料超过 32 MiB，请选择更小的建库范围".into());
                 }
                 documents.push(IndexDocument {
                     path,
@@ -349,7 +349,7 @@ mod long_text_tests {
     fn editable_utf8_budget_counts_bytes_and_checks_the_tail() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("长文.md");
-        for mib in [2, 8, 10] {
+        for mib in [2, 8, 10, 32] {
             for extra in 0..=1 {
                 let size = mib * 1024 * 1024 + extra;
                 let mut data = "x".repeat(size - "尾🌿".len());
@@ -359,7 +359,7 @@ mod long_text_tests {
                 if size as u64 <= MAX_FILE {
                     assert_eq!(result.unwrap(), data);
                 } else {
-                    assert!(result.unwrap_err().contains("10 MiB"));
+                    assert!(result.unwrap_err().contains("32 MiB"));
                     assert_eq!(fs::metadata(&path).unwrap().len(), size as u64);
                 }
             }

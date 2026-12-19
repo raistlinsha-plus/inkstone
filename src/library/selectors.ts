@@ -27,6 +27,7 @@ export function selectDocuments(
     sensitivity: "base",
   });
   const pinned = new Set(pins);
+  const term = query.toLocaleLowerCase();
   return documents
     .filter(
       (d) =>
@@ -34,7 +35,7 @@ export function selectDocuments(
         (tab === "trash" ? d.status !== "ready" : d.status === "ready") &&
         (tab !== "recent" || d.opened > 0) &&
         (tab !== "pinned" || pinned.has(d.id)) &&
-        d.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()) &&
+        (!term || d.title.toLocaleLowerCase().includes(term)) &&
         (type === "all" ||
           (imageName(d.path)
             ? type === "image"

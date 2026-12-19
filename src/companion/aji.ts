@@ -5,7 +5,7 @@ const palette = Array.from(
   pixels.matchAll(/0x([a-f\d]{6})/gi),
   (m) => "#" + m[1],
 );
-const rows = Array.from(pixels.matchAll(/"([.0-7]{36})"/g), (m) => m[1]);
+const rows = Array.from(pixels.matchAll(/"([.0-7]{18})"/g), (m) => m[1]);
 export const ajiPaths = palette.map((fill, n) => {
   let d = "";
   rows.forEach((row, y) => {
@@ -36,7 +36,7 @@ export function ajiArt(stage: number) {
     ["#ecf3e8", "#d7e7e2", "#d6e8ef"][stage] +
     '"/>' +
     rain +
-    '<path fill="#a5c6bd" d="M8 39h40v2H8zM14 42h26v1H14z"/><g transform="translate(9 9)">' +
+    '<path fill="#a5c6bd" d="M8 39h40v2H8zM14 42h26v1H14z"/><g transform="translate(9 9) scale(2)">' +
     ajiPaths
       .map(({ d, fill }) => '<path fill="' + fill + '" d="' + d + '"/>')
       .join("") +

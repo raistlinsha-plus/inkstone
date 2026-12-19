@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.0.0-beta.1 · 3.0 Beta 1
+
+[中文交付说明](docs/DELIVERY-v3.0.0-beta.1.md) · [Release guide](docs/DELIVERY-v3.0.0-beta.1.en.md)
+
+- Continue recent work, manage chat memory, check citations across batches and test retrieval against saved questions.
+- Edit up to 32 MiB, read larger local files in pages, reconcile external edits and review mind map changes.
+- Lock and fold board groups, plan recurring tasks and events, export storyboards and meet Aji in Motuan’s original pixel style.
+
 ## v2.21.0 · 2026-12-19 · 正式源码版 · Stable source (10292)
 
 [中文操作和限制](docs/DELIVERY-v2.21.0.md) · [English](docs/DELIVERY-v2.21.0.en.md)

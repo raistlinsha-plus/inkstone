@@ -26,6 +26,7 @@ import {
 import { imeBoundary, isImeEvent } from "./platform/ime";
 import {
   Fragment,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -388,7 +389,7 @@ export default function LibraryBrowser({
       setWorking(false);
     }
   }
-  const allDocs = selectDocuments(
+  const allDocs = useMemo(() => selectDocuments(
     view.documents,
     projectId,
     tab,
@@ -396,11 +397,11 @@ export default function LibraryBrowser({
     query,
     pins,
     compact ? "all" : typeFilter,
-  );
+  ), [view.documents, projectId, tab, sortBy, query, pins, compact, typeFilter]);
   const inDirectory = !compact && tab === "all";
-  const docs = inDirectory
+  const docs = useMemo(() => inDirectory
     ? allDocs.filter((doc) => (organ.locations[doc.id] ?? "") === folder)
-    : allDocs;
+    : allDocs, [allDocs, inDirectory, organ.locations, folder]);
   const directories =
     inDirectory && typeFilter === "all"
       ? childFolders(organ.folders, folder).filter((f) =>
@@ -409,18 +410,18 @@ export default function LibraryBrowser({
             .includes(query.trim().toLocaleLowerCase()),
         )
       : [];
-  const readyDocuments = compact
+  const readyDocuments = useMemo(() => compact
     ? []
     : view.documents.filter(
         (doc) => doc.projectId === projectId && doc.status === "ready",
-      );
-  const resume = !folder && tab === "all" && typeFilter === "all" && !query
+      ), [compact, view.documents, projectId]);
+  const resume = useMemo(() => !folder && tab === "all" && typeFilter === "all" && !query
     ? readyDocuments.filter(d => d.opened > 0).sort((a, b) => b.opened - a.opened).slice(0, 2)
-    : [];
+    : [], [folder, tab, typeFilter, query, readyDocuments]);
   const showingFirstUse =
     !compact && !folder && !!firstUseGuide && readyDocuments.length === 0;
   const filtered = Boolean(query || (!compact && typeFilter !== "all"));
-  const order = docs.map((d) => d.id).join("|") + preferences.pinnedCollapsed;
+  const order = useMemo(() => docs.map((d) => d.id).join("|"), [docs]) + preferences.pinnedCollapsed;
   useLayoutEffect(() => {
     const list = listRef.current,
       old = anchor.current;

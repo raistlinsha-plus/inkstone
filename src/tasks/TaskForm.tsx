@@ -1,3 +1,5 @@
+import { RescheduleCancelled } from "./SeriesMove";
+import { ruleName, repeatHint, rules } from "../calendar/repeatRules";
 import { repeatTask, reminder, seriesInfo, withReminder } from "./recurrence";
 import DateField from "../calendar/DateField";
 import {
@@ -325,7 +327,8 @@ export default function TaskForm({
         else onScheduled?.(calendarDay);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (!(e instanceof RescheduleCancelled))
+        setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
       submitting.current = false;
@@ -572,11 +575,10 @@ export default function TaskForm({
               <div className="personal-repeat">
                 {series ? (
                   <small>
-                    {series[2] === "1"
-                      ? t("每天", "Daily")
-                      : t("每周", "Weekly")}{" "}
-                    · {series[3]} / {series[4]}　
-                    {t("只更改这一次", "Edits apply to this occurrence")}
+                    {ruleName(Number(series[2]))} · {series[3]} / {series[4]}　
+                    {doc.content.includes("<!--inkstone-exception:v1-->")
+                      ? t("已单独改期", "Rescheduled separately")
+                      : t("改期时可选择范围", "Choose scope when rescheduling")}
                   </small>
                 ) : (
                   <div>
@@ -586,9 +588,11 @@ export default function TaskForm({
                         value={repeat}
                         onChange={(e) => setRepeat(Number(e.target.value))}
                       >
-                        <option value={0}>{t("不重复", "Never")}</option>
-                        <option value={1}>{t("每天", "Daily")}</option>
-                        <option value={7}>{t("每周", "Weekly")}</option>
+                        {[0, ...rules].map((r) => (
+                          <option value={r} key={r}>
+                            {ruleName(r)}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     {!!repeat && (
@@ -608,9 +612,18 @@ export default function TaskForm({
                 )}
                 {!!repeat && (
                   <small>
+                    {repeatHint(
+                      start.slice(0, 10) || planStart || due,
+                      repeat,
+                      count,
+                    ) ||
+                      t(
+                        "先选日期，重复次数包含本次。",
+                        "Select a date. Count includes this task.",
+                      )}
                     {t(
-                      "含本次。保存后每次可单独改期或跳过。",
-                      "Includes this task. Each occurrence can be moved or skipped.",
+                      " · 按执行时段、计划首日或截止日依次确定首日。",
+                      " · Uses the slot, plan start, then due date.",
                     )}
                   </small>
                 )}

@@ -1,0 +1,41 @@
+import {it,expect} from 'vitest';
+import {EditorState} from '@codemirror/state';
+import {DocumentSession} from '../session';
+import {patchSource,toView} from '../rich/sourceRevision';
+import {pagesOf} from '../rich/sections';
+import {branchPage} from '../preview/MindBranches';
+import {inspectSource} from '../preview/MindChanges';
+import {makeMap,materialForMap,splitOrigin} from '../content/noteSnapshot';
+import {readMarkdownMind} from '../content/markdownMind';
+import {positionedMind} from '../content/mindPositions';
+it("preserves unrelated UTF-8 text and mixed endings through a 32 MiB edit, undo and redo",()=>{
+ const header='# 夏天\r\n\n~~~unknown\r\n🌿\n~~~\n',tail='\r\n见面地点\n\n[^2]: 保留文字\r\n';
+ const filler='a'.repeat(32*1024*1024-new TextEncoder().encode(header+tail).length);
+ const source=header+filler+tail;
+ const state=EditorState.create({doc:source});
+ const from=toView(source,source.indexOf('见面地点'));
+ const transaction=state.update({changes:{from,to:from+4,insert:'集合地点'}});
+ const modified=patchSource(source,transaction.changes,'\r\n');
+ const expected=header+filler+tail.replace('见面','集合');
+ expect(modified===expected).toBe(true);
+ const session=new DocumentSession(source);session.commit(modified,'source');
+ session.undo();expect(session.content===source).toBe(true);
+ session.redo();expect(session.content===expected).toBe(true);
+ const parts=pagesOf(modified).pages;
+ expect(parts.map(p=>modified.slice(p.from,p.to)).join('')===expected).toBe(true);
+},25000);
+it("compares a changed source without silently moving handmade topics",()=>{
+ const before='# 旅行计划\n## 集合点\n## 装备';
+ const {body,references}=splitOrigin(makeMap("周末","doc",materialForMap(before,"")));
+ const tree=positionedMind(readMarkdownMind(body,"周末"),new Map());
+ const review=inspectSource('# 旅行计划\n## 装备\n## 午餐',references!,tree);
+ expect(review.changes.length).toBe(2);
+ expect(review.changes.find(c=>c.topic.label==='装备')?.line).toBe(2);
+ expect(review.additions.map(h=>h.label)).toEqual(['午餐']);
+});
+it("can reach every child of a 1000-topic branch without drawing the whole tree",()=>{
+ const children=Array.from({length:1000},(_,n)=>({id:String(n),label:'节点'+n,children:[]}));
+ const tree={id:'root',label:'图',children};
+ const all=Array.from({length:branchPage(tree,0).pages},(_,n)=>branchPage(tree,n).root.children.map(c=>c.id)).flat();
+ expect(all).toEqual(children.map(n=>n.id));
+});

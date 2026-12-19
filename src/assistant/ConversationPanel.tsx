@@ -224,7 +224,7 @@ export function ConversationTimeline({
   onIllustrate?: (text: string) => void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
-  onNextBatch?:(turnId: string)=>void;
+  onNextBatch?:(turnId: string, aggregate?: boolean)=>void;
   onSummarizeMatches?: (excerpts:string[])=>void;
   onVerifyClaim?: (claim: string) => void;
   onTestSpaceQuestion?: (question: string, project: string, originalAnswer: string) => void;
@@ -462,7 +462,10 @@ export function ConversationTimeline({
           <p>{translate("当前分支从近到远选取，按原顺序发送。","Recent turns from this branch were sent in conversation order.")} {record.trace.historyContext.characters.toLocaleString()} {translate("字","characters")}{record.trace.historyContext.excerpted ? translate("，较长消息已节选。", ". Longer messages were excerpted.") : ""}</p>
         </details>}
         {!active && record.trace?.inventory && (
-          <SpaceReview trace={record.trace} disabled={busy || switching || !!conversation?.archived}
+          <SpaceReview trace={record.trace}
+            history={path}
+            onAggregate={onNextBatch && turn && candidate?.id===turn.selectedCandidateId && reviewContinuation(conversation,general,turn.id,true)
+              ? ()=>onNextBatch(turn.id,true): undefined} disabled={busy || switching || !!conversation?.archived}
             onCheck={checkProject && reuse?.refine && initial && initial.sources?.projectId === checkProject
               ? id => {
                 const ids = initial.sources?.documentIds;
@@ -715,7 +718,7 @@ export function ConversationTimeline({
         const candidate = selectedCandidate(turn);
         if (candidate?.requestId && candidate.requestId === live?.snapshot?.id) return null;
         return (
-          <section className="assistant-turn" key={turn.id}>
+          <section className="assistant-turn" id={"review-turn-"+turn.id} key={turn.id}>
             <div className="chat-question-group">
               <div
                 className="assistant-question"

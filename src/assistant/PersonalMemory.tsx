@@ -28,6 +28,17 @@ type Edit = Pick<
   Card,
   "global" | "body" | "progress" | "enabled" | "expires" | "source"
 > & { previous?: Ref };
+// Progress cards are explicit-use. Keep their type visible in exports and older clients.
+const kindPattern = /^【(决定|待确认|事实|Decision|Open|Fact)】/;
+function kinds() {
+  return [t("决定", "Decision"), t("待确认", "Open"), t("事实", "Fact")];
+}
+function kind(body: string) {
+  const name = kindPattern.exec(body)?.[1];
+  return name
+    ? ["决定", "待确认", "事实", "Decision", "Open", "Fact"].indexOf(name) % 3
+    : -1;
+}
 const empty: Edit = {
   global: false,
   body: "",
@@ -383,15 +394,28 @@ export function usePersonalMemory({
     );
     setExcluded((p) => [...p.filter((i) => i !== id), ...(use ? [] : [id])]);
   }
+  const [resume, resuming] = useState(false);
+  const progress = choices.filter((c) => c.progress);
+  useEffect(() => resuming(false), [owner, active, conversation]);
   const strip =
     (choices.length > 0 || pending || (limited && cards.length > 0)) &&
     !skip ? (
       <div className="memory-strip">
         {choices.length > 0 ? (
-          <details>
+          <details
+            onToggle={(e) => {
+              if (!e.currentTarget.open) resuming(false);
+            }}
+          >
             <summary>
               <BookMarked size={14} />
               {t("本轮记忆", "Memory this turn")} · {selected.length}
+              {!!progress.length && (
+                <span>
+                  {" "}
+                  · {t("接着聊", "Resume")} {progress.length}
+                </span>
+              )}
             </summary>
             <div className="memory-candidates">
               <small>
@@ -400,27 +424,66 @@ export function usePersonalMemory({
                   "Up to three. Select progress manually. Some may be omitted if context is full.",
                 )}
               </small>
-              {choices.map((c) => (
-                <label key={c.id}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(c)}
+              <div className="memory-tools">
+                {!!progress.length && (
+                  <button
+                    type="button"
+                    aria-pressed={resume}
+                    onClick={() => resuming(!resume)}
+                  >
+                    {resume
+                      ? t("查看全部", "Show all")
+                      : t("只看进度", "Progress only")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={locked || !selected.length}
+                  onClick={() => {
+                    setExplicit([]);
+                    setExcluded(cards.map(token));
+                  }}
+                >
+                  {t("本轮全部排除", "Exclude all this turn")}
+                </button>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => setModal("private")}
+                >
+                  {t("改用临时聊天", "Temporary chat")}
+                </button>
+              </div>
+              {(resume ? progress : choices).map((c) => (
+                <div className="memory-one" key={c.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(c)}
+                      disabled={locked}
+                      onChange={(e) => toggle(c, e.target.checked)}
+                    />
+                    <span>
+                      {c.body}
+                      <small>
+                        {scope(c.global)} ·{" "}
+                        {new Date(c.updated).toLocaleDateString()} ·{" "}
+                        {c.progress
+                          ? t("接着做", "Resume")
+                          : c.source
+                            ? t("来自问题", "From a question")
+                            : t("手动保存", "Manually saved")}
+                      </small>
+                    </span>
+                  </label>
+                  <button
+                    type="button"
                     disabled={locked}
-                    onChange={(e) => toggle(c, e.target.checked)}
-                  />
-                  <span>
-                    {c.body}
-                    <small>
-                      {scope(c.global)} ·{" "}
-                      {new Date(c.updated).toLocaleDateString()} ·{" "}
-                      {c.progress
-                        ? t("接着做", "Resume")
-                        : c.source
-                          ? t("来自问题", "From a question")
-                          : t("手动保存", "Manually saved")}
-                    </small>
-                  </span>
-                </label>
+                    onClick={() => manage(editable(c))}
+                  >
+                    {t("更正", "Correct")}
+                  </button>
+                </div>
               ))}
               <button type="button" onClick={() => manage()}>
                 {t("管理记忆", "Manage memory")}
@@ -509,7 +572,7 @@ export function usePersonalMemory({
             className="memory-editor"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!busy && edit.body.trim())
+              if (!busy && edit.body.replace(kindPattern, "").trim())
                 void refresh({ op: "save", ...edit });
             }}
           >
@@ -527,6 +590,55 @@ export function usePersonalMemory({
                 onChange={(e) => update({ body: e.target.value })}
               />
             </label>
+            <div
+              className="memory-tools"
+              role="group"
+              aria-label={t("记忆类型", "Memory type")}
+            >
+              <button
+                type="button"
+                aria-pressed={!edit.progress}
+                onClick={() =>
+                  update({
+                    progress: false,
+                    body: edit.body.replace(kindPattern, ""),
+                  })
+                }
+              >
+                {t("偏好", "Preference")}
+              </button>
+              {kinds().map((name, i) => (
+                <button
+                  type="button"
+                  key={name}
+                  aria-pressed={edit.progress && kind(edit.body) === i}
+                  disabled={
+                    edit.body.replace(kindPattern, "").length +
+                      name.length +
+                      2 >
+                    240
+                  }
+                  onClick={() =>
+                    update({
+                      progress: true,
+                      global: false,
+                      body:
+                        "【" + name + "】" + edit.body.replace(kindPattern, ""),
+                    })
+                  }
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            {edit.previous && (
+              <small>
+                {t(
+                  "更正将替换此条记忆。已有会话不变，进度需要重新勾选。",
+                  "Replaces this memory. Past chats stay intact. Select updated progress again.",
+                )}
+              </small>
+            )}
             {!edit.previous && (
               <div className="memory-tools">
                 {[
@@ -569,7 +681,12 @@ export function usePersonalMemory({
               <input
                 type="checkbox"
                 checked={edit.progress}
-                onChange={(e) => update({ progress: e.target.checked })}
+                onChange={(e) =>
+                  update({
+                    progress: e.target.checked,
+                    body: edit.body.replace(kindPattern, ""),
+                  })
+                }
               />
               {t(
                 "作为进度卡，仅在选择「接着做」时带入",
@@ -596,7 +713,7 @@ export function usePersonalMemory({
                 {t("取消", "Cancel")}
               </button>
               <button
-                disabled={busy || !edit.body.trim()}
+                disabled={busy || !edit.body.replace(kindPattern, "").trim()}
                 className="button primary"
               >
                 {t("保存", "Save")}

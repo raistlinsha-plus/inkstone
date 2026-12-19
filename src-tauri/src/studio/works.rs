@@ -158,7 +158,7 @@ struct Origin {
 fn entry_name(id: &str, video: bool) -> String {
     format!("assets/{id}.{}", if video { "mp4" } else { "json" })
 }
-fn zip_entry<W: Write + Seek>(out: &mut ZipWriter<W>, name: &str, bytes: &[u8]) -> Result<()> {
+pub(super) fn zip_entry<W: Write + Seek>(out: &mut ZipWriter<W>, name: &str, bytes: &[u8]) -> Result<()> {
     out.start_file(
         name,
         SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),

@@ -1,3 +1,5 @@
+import {saveEvents} from "./eventSeries";
+import type {Scope} from "./repeatRules";
 import { msg } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -10,7 +12,6 @@ import {
   filterCalendarEvents,
   inspectCalendar,
   monthRange,
-  saveCalendarEvent,
   setCalendarView,
   type CalendarEvent,
 } from "../content/calendar";
@@ -98,9 +99,9 @@ export default function CalendarBlock({
       else setEditing({ base: source, event });
     }
   };
-  const save = (event: CalendarEvent) => {
+  const save = (event: CalendarEvent,copies?:CalendarEvent[],scope?:Scope) => {
     if (!editing) return;
-    const next = saveCalendarEvent(editing.base, event);
+    const next = saveEvents(editing.base,event,copies,scope);
     if (apply(editing.base, next)) {
       setAnchor(eventDay(event, zone));
       finishEditing();

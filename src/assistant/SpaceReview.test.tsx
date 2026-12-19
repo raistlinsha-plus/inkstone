@@ -52,3 +52,14 @@ test("local search distinguishes document count from hit count and can check eac
   fireEvent.click(screen.getAllByText(/单独核对|Check separately/)[8]);
   expect(onCheck).toHaveBeenCalledWith("note8");
 });
+test("finished jobs include every selected batch with an explicit synthesis action",()=>{
+ const onAggregate=vi.fn();
+ const page=(batch:number)=>({...trace,inventory:{...trace.inventory!,batch,job:"abcde0123456",remaining:2-batch}});
+ const history=[1,2].map(i=>({id:"turn"+i,selectedCandidateId:"c",candidates:[{id:"c",status:"complete",response:{finishReason:"stop",trace:page(i),text:"batch-content"+i}}]})) as unknown as import("./types").Turn[];
+ render(<SpaceReview trace={page(2)} disabled={false} onAggregate={onAggregate} history={history}/>);
+ expect(screen.getByText("batch-content1")).toBeTruthy();
+ expect(screen.getByText("batch-content2")).toBeTruthy();
+ expect(onAggregate).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByText("准备跨批汇总"));
+ expect(onAggregate).toHaveBeenCalledTimes(1);
+});

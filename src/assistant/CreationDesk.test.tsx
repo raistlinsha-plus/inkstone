@@ -71,6 +71,7 @@ beforeEach(() => {
     if (cmd === "image_generation_preview") return url;
     if (cmd === "creation_put") return true;
     if (cmd === "creation_list") return [];
+    if (cmd === "studio_reel") return {revision:0,title:"",shots:[]};
     if (cmd === "video_models") return [model];
     if (cmd === "video_list") return [run];
     if (cmd === "video_create") return run;
@@ -304,4 +305,27 @@ it("keeps composition presets visible in the prompt and never sends on selection
   await click(/方形头像/);
   expect(prompt.value).toBe("山间小屋");
   expect(calls("image_generation_preview")).toHaveLength(0);
+});
+
+it("plans a shot locally and never submits on handoff to video",async()=>{
+  render(<ImageGeneration {...props}/>);
+  await click("分镜");
+  await click("添加第一个镜头");
+  change("镜头描述","Waves at dusk");
+  await click("复制镜头");
+  await click("撤销");
+  await click("前往视频核对");
+  await screen.findByDisplayValue("Waves at dusk");
+  expect(calls("studio_reel").at(-1)?.[1]).toMatchObject({projectId:"local",change:{shots:[{prompt:"Waves at dusk",frame:null}]}});
+  expect(calls("video_create")).toHaveLength(0);
+});
+
+it("routes a matching queued shot back to its job without generating another",async()=>{
+  render(<ImageGeneration {...props}/>);
+  await click("分镜");
+  await click("添加第一个镜头");
+  change("镜头描述","Water moves");
+  await click(/查看同参数记录/);
+  expect(calls("video_create")).toHaveLength(0);
+  expect(calls("video_check")).toHaveLength(0);
 });

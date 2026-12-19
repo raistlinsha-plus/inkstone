@@ -1,5 +1,5 @@
 .studio-shell .studio-nav {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .studio-shell .sw-head select {
   flex: 1;
@@ -112,3 +112,6 @@
     flex-basis: 100%;
   }
 }
+
+.studio-shell .studio-nav button{white-space:nowrap;padding-inline:3px}
+@media(max-width:680px){.studio-shell .studio-nav{grid-template-columns:repeat(3,minmax(0,1fr))}}

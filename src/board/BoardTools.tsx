@@ -20,6 +20,7 @@ import { tint } from "./snapshot";
 import { translate as t } from "../i18n";
 import { isImeEvent } from "../platform/ime";
 import {
+  LockKeyhole, LockKeyholeOpen, FoldVertical, UnfoldVertical,
   StickyNote,
   Square,
   Circle,
@@ -328,8 +329,8 @@ export function SelectionTools({
               <Tool
                 key={route}
                 name={name}
-                active={(edge.route ?? "straight") === route}
-                run={() => patchEdge({ route })}
+                active={!edge.bend && (edge.route ?? "straight") === route}
+                run={() => patchEdge({ route, bend:undefined })}
               >
                 <Icon />
               </Tool>
@@ -345,6 +346,8 @@ export function SelectionTools({
           </>
         ) : (
           <>
+            {!multi && single.kind!=="ink"&&<Tool name={single.locked?t("解锁位置","Unlock position"):t("锁定位置","Lock position")} active={single.locked} run={()=>patchCard({locked:!single.locked})}>{single.locked?<LockKeyhole/>:<LockKeyholeOpen/>}</Tool>}
+            {!multi && single.kind==="frame"&&<Tool name={single.collapsed?t("展开分组","Expand frame"):t("折叠分组","Collapse frame")} active={single.collapsed} run={()=>patchCard({collapsed:!single.collapsed})}>{single.collapsed?<UnfoldVertical/>:<FoldVertical/>}</Tool>}
             {multi ? (
               <>
                 <span className="wb-count">{selected.length}</span>

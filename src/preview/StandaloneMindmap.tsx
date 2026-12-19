@@ -1,3 +1,5 @@
+import MindChanges from "./MindChanges";
+import MindBranches from "./MindBranches";
 import type {NoteSpace} from "../library/NoteLinks";
 import {OriginReview,type OriginRequest} from "../library/NoteTools";
 import {splitOrigin,withOrigin,type Origin} from "../content/noteSnapshot";
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function StandaloneMindmap({ noteSpace,title, source, viewKey, format = "markdown", onApply, onError, onHistory, onLocate, onOpenSource }: Props) {
+  const [diff,showDiff]=useState(false);
   const [review,setReview]=useState<OriginRequest>();
   const { body:rawBody, style, offset, positions, lineCount } = useMemo(() => mindPresentation(source, format), [source, format]);
   const {body,references}=useMemo(()=>noteSpace&&format==="markdown"?splitOrigin(rawBody):{body:rawBody,references:undefined},[rawBody,format,!!noteSpace]);
@@ -40,10 +43,7 @@ export default function StandaloneMindmap({ noteSpace,title, source, viewKey, fo
     return total;
   }, [rawTree]);
   const tree = useMemo(() => rawTree && count <= mindNodeLimit ? positionedMind(rawTree, positions) : undefined, [rawTree, count, positions]);
-  if (count > mindNodeLimit) return <section className="preview-help">
-    <p>{t("这张脑图超过 500 个节点。请在源码中精简至 500 个节点以内，再返回画布。", "This map exceeds 500 nodes. Reduce it to 500 or fewer in Source, then return to the canvas.")}</p>
-    {onOpenSource && <button type="button" onClick={onOpenSource}>{t("打开源码", "Open source")}</button>}
-  </section>;
+  if (rawTree && count > mindNodeLimit) return <MindBranches key={source.length+viewKey} tree={rawTree} open={onOpenSource}/>;
   if (!tree) return <>
     <p className="preview-help">{t("此图含有扩展 Mermaid 语法。可在「源码」或「分栏」中编辑。", "This map uses extended Mermaid syntax. Edit it in Source or Split view.")}</p>
     <Graph canvas kind="mermaid" source={source} onError={onError} onLocate={onLocate}/>
@@ -55,9 +55,14 @@ export default function StandaloneMindmap({ noteSpace,title, source, viewKey, fo
     if (references || (positions.size && next.source !== body)) {
       const parsed = format === "mermaid" ? readMermaidMind(next.source) : readMarkdownMind(next.source, title);
       if (parsed) remapped = transferPositions(tree!, positionedMind(parsed, new Map()), edit, next.selection,(before,after)=>{
-        const origin=before.id===edit.id&&refreshed?refreshed:references?.items.get(before.positionKey!)
+        const origin=edit.type==="rename"&&before.id===edit.id&&refreshed?refreshed:references?.items.get(before.positionKey!)
         if(origin)remappedRefs?.items.set(after.positionKey!,origin)
       });
+    }
+    if(edit.type==="child"&&refreshed&&next.selection&&remappedRefs){
+      const updated=positionedMind(readMarkdownMind(next.source,title),remapped);
+      const key=findTopic(updated,next.selection)?.positionKey;
+      if(key)remappedRefs.items.set(key,refreshed);
     }
     const result = { ...next, source: withMindStyle(withOrigin(next.source,remappedRefs), format, style, remapped) };
     onApply(source, result.source);
@@ -93,7 +98,15 @@ export default function StandaloneMindmap({ noteSpace,title, source, viewKey, fo
   }
   return <>
     {review&&noteSpace&&<OriginReview request={review} space={noteSpace} onClose={()=>setReview(undefined)} onRefresh={(label,origin)=>change({type:"rename",id:review.node,label},origin)}/>}
+    {diff&&references&&noteSpace&&<MindChanges refs={references} tree={tree} space={noteSpace} close={()=>showDiff(false)} compare={locate}
+      link={(topic,origin)=>{
+        const items=new Map(references.items);
+        items.set(topic.positionKey!,origin);
+        onApply(source,withMindStyle(withOrigin(body,{...references,items}),format,style,positions))
+      }}
+      adopt={(label,origin)=>change({type:"child",id:tree.id,label},origin)}/>}
     <EditableMindCanvas
+    onReviewChanges={references&&noteSpace?()=>showDiff(true):undefined}
     tree={tree} remainingSlots={mindNodeLimit - count} source={source} viewKey={viewKey} style={style}
     onStyle={next => onApply(source, withMindStyle(rawBody, format, next, positions))}
     onPosition={position} onResetPositions={positions.size ? () => onApply(source, withMindStyle(rawBody, format, style)) : undefined}
