@@ -168,7 +168,22 @@ async fn rejected_vs_uncertain_survive_restart_and_damaged_neighbours() {
         .await
         .is_err());
     let dir = root(t.path(), "audit").unwrap();
-    assert!(guard_submission(&dir, unresolved).is_ok());
+    assert!(guard_submission(&dir, unresolved, None).is_ok());
+    let mut image_job = Record::load(&dir, &unresolved.id).unwrap();
+    image_job.run.has_image = true;
+    image_job.run.status = "completed".into();
+    image_job.reference_hash = Some("first".into());
+    image_job.save(&dir).unwrap();
+    assert!(guard_submission(&dir, &image_job.run, Some("first")).is_err());
+    assert!(guard_submission(&dir, &image_job.run, Some("other")).is_ok());
+    assert!(
+        video_remove(b.state(), "audit".into(), unresolved.id.clone())
+            .await
+            .is_err()
+    );
+    image_job.reference_hash = None;
+    image_job.save(&dir).unwrap();
+    assert!(guard_submission(&dir, &image_job.run, Some("other")).is_err());
 
     let img = json!({"prompt":"fixture","origin":{"model":"sample"},"url":"data:image/png;base64,iVBORw0KGgo="});
     creation_put(b.state(), "audit".into(), Uuid::new_v4().to_string(), img)
@@ -185,6 +200,6 @@ async fn rejected_vs_uncertain_survive_restart_and_damaged_neighbours() {
     let imgs = creation_list(b.state(), "audit".into()).await.unwrap();
 
     assert_eq!(runs.len(), 2);
-    assert!(guard_submission(&dir, unresolved).is_err());
+    assert!(guard_submission(&dir, unresolved, None).is_err());
     assert_eq!(imgs.len(), 1);
 }

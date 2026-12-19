@@ -279,6 +279,8 @@ pub struct VideoRun {
 struct Record {
     run: VideoRun,
     remote: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reference_hash: Option<String>,
 }
 impl Record {
     fn save(&self, dir: &Path) -> Result<()> {
@@ -413,7 +415,7 @@ async fn metadata(
 static JOBS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 // A fresh client UUID is not evidence that the previous order failed.
 // All entry points, including storyboards, share this check under JOBS.
-fn guard_submission(dir: &Path, candidate: &VideoRun) -> Result<()> {
+fn guard_submission(dir: &Path, candidate: &VideoRun, reference_hash: Option<&str>) -> Result<()> {
     let (jobs, damaged) = scan::<Record>(dir)?;
     if !damaged.is_empty() {
         return Err("视频记录损坏，无法排除重复订单。请先核对记录和服务商账单".into());
@@ -425,6 +427,9 @@ fn guard_submission(dir: &Path, candidate: &VideoRun) -> Result<()> {
             && run.prompt.trim() == candidate.prompt.trim()
             && run.duration == candidate.duration && run.size == candidate.size
             && run.has_image == candidate.has_image
+            // Older records carry only the image flag. Treat them conservatively.
+            && !matches!((job.reference_hash.as_deref(), reference_hash),
+                (Some(a), Some(b)) if a != b)
         {
             return Err(format!("VIDEO_PENDING:{}", run.id));
         }
@@ -469,14 +474,14 @@ pub async fn video_create(
     {
         return Err("请检查视频提示词、时长与画幅".into());
     }
-    let (q, model) = request(&state, &model_reference, None, false)?;
+    let mut reference_hash = None;
     let mut form = reqwest::multipart::Form::new()
-        .text("model", model.clone())
         .text("prompt", prompt.clone())
         .text("seconds", duration.to_string())
         .text("size", size.clone());
     if let Some(url) = &reference {
         let (mime, bytes) = pixels(url)?;
+        reference_hash = Some(files::hash(&bytes));
         let part = reqwest::multipart::Part::bytes(bytes)
             .file_name(format!("input.{}", &mime[6..]))
             .mime_str(mime)
@@ -489,11 +494,12 @@ pub async fn video_create(
         return Err("已经提交过该任务，请查看创作记录".into());
     }
     let mut record = Record {
+        reference_hash,
         remote: None,
         run: VideoRun {
             id: request_id,
             model_reference,
-            model,
+            model: String::new(),
             prompt,
             size,
             duration,
@@ -505,7 +511,10 @@ pub async fn video_create(
             progress: 0,
         },
     };
-    guard_submission(&dir, &record.run)?;
+    guard_submission(&dir, &record.run, record.reference_hash.as_deref())?;
+    let (q, model) = request(&state, &record.run.model_reference, None, false)?;
+    form = form.text("model", model.clone());
+    record.run.model = model;
     record.save(&dir)?;
     let response = metadata(q.multipart(form), Some((&mut record, &dir))).await?;
     record.apply(&response)?;
@@ -655,7 +664,7 @@ pub async fn video_remove(
     let _lock = works::WORKS.lock().await;
     works::ensure_unused(&dir, &id)?;
     if matches!(Record::load(&dir, &id)?.run.status.as_str(),
-        "unknown" | "queued" | "in_progress") {
+        "unknown" | "queued" | "in_progress" | "completed") {
         return Err("请先核实未决订单，暂不能移除该记录".into());
     }
     delete(&dir.join(format!("{id}.mp4")))?;

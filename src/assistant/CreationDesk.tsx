@@ -531,7 +531,8 @@ export function RecentCreations({
                   disabled={
                     busy ||
                     (item.kind === "video" &&
-                      (item.status === "unknown" ||
+                      (item.status === "completed" ||
+                        item.status === "unknown" ||
                         item.status === "queued" ||
                         item.status === "in_progress"))
                   }

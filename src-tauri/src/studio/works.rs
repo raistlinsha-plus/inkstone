@@ -372,6 +372,7 @@ fn unpack(stage: &Path, mut zip: ZipArchive<fs::File>, p: &Package, copies: &Cop
             }
             files::write_atomic(&stage.join(format!("{id}.mp4")), &bytes)?;
             Record {
+                reference_hash: None,
                 remote: None,
                 run: VideoRun {
                     id,
@@ -553,6 +554,7 @@ mod tests {
             put(dir, &ids[i], &frame).unwrap();
         }
         Record {
+            reference_hash: None,
             remote: Some("PRIVATE".into()),
             run: VideoRun {
                 id: ids[2].clone(),
