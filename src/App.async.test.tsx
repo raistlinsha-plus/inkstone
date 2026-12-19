@@ -2764,6 +2764,69 @@ test("rapid space navigation flushes question drafts even when the document is c
   );
 });
 
+test("space navigation saves a follow-up typed while writing the file and locks the old composer", async () => {
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", {name:"问这篇文档"}));
+  const composer = await readyComposer("向当前文档提问");
+  const saving = deferred<{hash:string}>();
+  const opening = deferred<void>();
+  overrides.set("save_file", () => saving.promise);
+  overrides.set("open_library", async () => {
+    await opening.promise;
+    throw Error("空间暂不可用");
+  });
+  fireEvent.change(screen.getByLabelText("测试正文"), {target:{value:"编辑后的正文"}});
+  fireEvent.click(screen.getByRole("button", {name:"项目 p2"}));
+  await waitFor(() => expect(calls("save_file")).toHaveLength(1));
+  fireEvent.change(composer, {target:{value:"保存正文时输入的追问"}});
+  await act(async () => saving.resolve({hash:"saved"}));
+  await waitFor(() => expect(calls("open_library").at(-1)?.[1]).toMatchObject({projectId:"p2"}));
+  expect(mockConversation.draft).toBe("保存正文时输入的追问");
+  expect(mockConversation.scope).toBe("a.md");
+  expect(composer.disabled).toBe(true);
+  await act(async () => opening.resolve());
+  expect(composer.disabled).toBe(false);
+  expect(composer.value).toBe("保存正文时输入的追问");
+});
+
+test("quit locks the composer during a slow draft write and unlocks it after failure", async () => {
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", {name:"问这篇文档"}));
+  const composer = await readyComposer("向当前文档提问");
+  const writing = deferred<void>();
+  overrides.set("assistant_update", async () => {
+    await writing.promise;
+    throw Error("磁盘暂不可写");
+  });
+  fireEvent.change(composer, {target:{value:"保留我的问题"}});
+  let quit: Promise<void> | void;
+  act(() => { quit = api.events.get("request-quit")?.({}); });
+  await waitFor(() => expect(calls("assistant_update")).toHaveLength(1));
+  expect(composer.disabled).toBe(true);
+  await act(async () => { writing.resolve(); await quit; });
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(composer.disabled).toBe(false);
+  expect(composer.value).toBe("保留我的问题");
+});
+
+test("the question composer keeps an uncommitted IME candidate during navigation and quit", async () => {
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", {name:"问这篇文档"}));
+  const composer = await readyComposer("向当前文档提问");
+  fireEvent.compositionStart(composer);
+  fireEvent.click(screen.getByRole("button", {name:"项目 p2"}));
+  await act(async () => { await api.events.get("request-quit")?.({}); });
+  expect(calls("open_library").some(([, a]) => a.projectId === "p2")).toBe(false);
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(composer.isConnected).toBe(true);
+  expect(composer.disabled).toBe(false);
+});
+
 test("failed question draft persistence blocks space navigation and retains the input", async () => {
   await boot();
   await openDocument("a.md");

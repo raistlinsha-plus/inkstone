@@ -1476,18 +1476,24 @@ export default function App() {
     const original = docRef.current;
     const current = () => workspaceRef.current?.root === root &&
       docRef.current?.revision === original?.revision && docRef.current?.path === original?.path;
-    try {
-      await assistant.flushForNavigation();
-    } catch (e) {
-      fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
-      return false;
+    async function saveQuestions() {
+      try {
+        await assistant.flushForNavigation();
+        return current() && inputReady();
+      } catch (e) {
+        fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
+        return false;
+      }
     }
+    if (!(await saveQuestions())) return false;
     // Reads and saves can be slow. Drain edits made during each await,
     // stopping if another navigation has already replaced this editor.
     while (current() && inputReady()) {
       try {
         await saveCurrent();
-        if (!current() || !inputReady()) return false;
+        // The composer remains editable during the file write. Drain it again,
+        // then read the editor so neither buffer can change behind the other.
+        if (!current() || !inputReady() || !(await saveQuestions())) return false;
         const live = syncEditor();
         if (!live || (live.content === live.saved && !live.conflict)) return true;
       } catch (e) {
@@ -1505,7 +1511,7 @@ export default function App() {
           title: msg("保留草稿并继续？"),
           kind: "warning",
         }))) return false;
-        if (!current() || !inputReady()) return false;
+        if (!current() || !inputReady() || !(await saveQuestions())) return false;
         if (syncEditor()?.content === snapshot?.content) return true;
       }
     }
@@ -3112,10 +3118,10 @@ export default function App() {
     if (citationOpenInFlight.current || (next && !enableGeneralAsk))
       return false;
     if (generalAsk === next) return true;
-    if (navigationBlocked()) return false;
+    if (navigationBlocked() || !inputReady()) return false;
     try {
       await assistant.flushForNavigation();
-      if (navigationBlocked()) return false;
+      if (navigationBlocked() || !inputReady()) return false;
       restoreDraftContext();
       clearMemorySelection();
       setCitationPreview(undefined);
@@ -4200,7 +4206,8 @@ export default function App() {
     openAsk();
   }
   const composerLocked =
-    assistant.loading || openingConversation || citationOpening;
+    assistant.loading || openingConversation || citationOpening ||
+    closing || workspaceBusy || documentBusy || libraryMutationBusy || nameBusy;
   const [branchChanges, setBranchChanges] = useState(0);
   const continuation = generalAsk && !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
     !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt

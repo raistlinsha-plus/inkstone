@@ -470,7 +470,8 @@ test("draft flush waits for the finished revision and survives retryable write f
   expect(drained).toBe(true);
 });
 
-test("a newer draft remains pending when an older save completes", async () => {
+test.each(["flushDraft", "flushForNavigation"] as const)(
+  "%s drains later typing before returning even while an older save completes", async (flush) => {
   const h = await ready();
   await act(async () => {
     await h.result.current.create(null);
@@ -488,7 +489,7 @@ test("a newer draft remains pending when an older save completes", async () => {
   act(() => h.result.current.saveDraft(null, "旧草稿"));
   let old!: Promise<void>;
   act(() => {
-    old = h.result.current.flushDraft();
+    old = h.result.current[flush]();
   });
   await waitFor(() =>
     expect(api.invoke.mock.calls.some(([n]) => n === "assistant_update")).toBe(
@@ -499,7 +500,6 @@ test("a newer draft remains pending when an older save completes", async () => {
   await act(async () => {
     saving.resolve({ ...make(), draft: "旧草稿", revision: 1 });
     await old;
-    await h.result.current.flushDraft();
   });
   expect(h.result.current.conversation?.draft).toBe("最新草稿");
 });
