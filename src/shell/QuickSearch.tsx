@@ -31,6 +31,11 @@ import type { LibraryView } from "../library";
 import type { Workspace, SearchResult, FileEntry } from "../types";
 import "./quick-search.css";
 
+export const historyDraftWarning = (t: (zh: string, en: string) => string) => t(
+  "这段会话有另一分支的未发送草稿。请先回到原会话处理草稿，再从这里继续。",
+  "An unsent draft belongs to another branch. Resolve it in the original chat before continuing here.",
+);
+
 export type SearchDestination =
   | { kind: "file"; path: string; passage?: SearchResult }
   | {
@@ -400,9 +405,11 @@ export default function QuickSearch({
           <p>{preview.text}</p>
         </article>
         <div className="quick-search-status" role="status">
-          {failure || t("从这里继续后，追问和默认导出将使用此处的分支。", "Continuing here will use this branch for follow-ups and default exports.")}
+          {failure || (preview.draftConflict
+            ? historyDraftWarning(t)
+            : t("从这里继续后，追问和默认导出将使用此处的分支。", "Continuing here will use this branch for follow-ups and default exports."))}
         </div>
-        <button type="button" className="quick-search-full" disabled={opening}
+        <button type="button" className="quick-search-full" disabled={opening || preview.draftConflict}
           onClick={() => void enter(preview.target, true)}>
           {t("从这里继续", "Continue from here")} <ArrowRight size={15} />
         </button>

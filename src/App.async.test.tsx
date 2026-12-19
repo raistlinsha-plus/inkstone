@@ -3297,6 +3297,66 @@ test("new chat from a generating expanded document starts with no selected mater
   expect(composer.value).toBe("");
 });
 
+test("explicit history continuation makes the selected answer the next prompt’s parent", async () => {
+  await askSynthetic(syntheticAnswer);
+  await screen.findByRole("heading", {name:"季度分析"});
+  const first = mockConversation.turns[0];
+  const send = async (value: string) => {
+    fireEvent.change(await readyComposer("向当前文档提问"), {target:{value}});
+    fireEvent.click(screen.getByRole("button", {name:"发送问题"}));
+  };
+  await send("再讲一次");
+  await waitFor(() => expect(mockConversation.turns).toHaveLength(2));
+  overrides.set("quick_search_history", () => [{
+    id: mockConversation.id, title:"季度会话", general:false,
+    turn:first.id, candidate:first.selectedCandidateId, excerpt:"季度摘录",
+  }]);
+  overrides.set("quick_search_answer", () => ({
+    question:first.question, text:"季度回答", historical:false, draftConflict:false,
+  }));
+  fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
+  const search = within(await screen.findByRole("dialog",{name:"搜索与继续"}));
+  fireEvent.click(search.getByRole("button",{name:"会话历史"}));
+  fireEvent.change(search.getByRole("combobox",{name:"查找会话或提问"}),{target:{value:"季度"}});
+  fireEvent.click(await search.findByRole("option",{name:"会话 · 季度会话"}));
+  const preview = within(await screen.findByRole("dialog", {name:"历史回答预览"}));
+  expect(mockConversation.activeLeafId).not.toBe(first.id);
+  fireEvent.click(preview.getByRole("button",{name:"从这里继续"}));
+  await waitFor(() => expect(mockConversation.activeLeafId).toBe(first.id));
+  await send("从最初的分析继续");
+  await waitFor(() => expect(calls("assistant_ask")).toHaveLength(3));
+  expect(calls("assistant_ask").at(-1)?.[1].parentTurnId).toBe(first.id);
+});
+
+test("history continuation refuses a live root-branch edit even when the search preview predates draft persistence", async () => {
+  await askSynthetic(syntheticAnswer);
+  await screen.findByRole("heading", {name:"季度分析"});
+  const turn = mockConversation.turns[0];
+  overrides.set("quick_search_history", () => [{
+    id: mockConversation.id, title: "季度会话", general: false,
+    turn: turn.id, candidate: turn.selectedCandidateId, excerpt: "季度摘录",
+  }]);
+  overrides.set("quick_search_answer", () => ({
+    question: turn.question, text: "季度回答", historical: false, draftConflict: false,
+  }));
+  fireEvent.click(screen.getByRole("button",{name:"修改问题并分支"}));
+  const composer = await readyComposer("向当前文档提问");
+  fireEvent.change(composer, {target: {value:"保留根分支上的修改"}});
+  fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
+  const search = within(await screen.findByRole("dialog",{name:"搜索与继续"}));
+  fireEvent.click(search.getByRole("button",{name:"会话历史"}));
+  fireEvent.change(search.getByRole("combobox",{name:"查找会话或提问"}),{target:{value:"季度"}});
+  fireEvent.click(await search.findByRole("option",{name:"会话 · 季度会话"}));
+  const preview = within(await screen.findByRole("dialog", {name:"历史回答预览"}));
+  const before = calls("assistant_get").length;
+  fireEvent.click(preview.getByRole("button",{name:"从这里继续"}));
+  await preview.findByText(/另一分支的未发送草稿/);
+  expect(calls("assistant_get")).toHaveLength(before);
+  expect(calls("assistant_update").some(([, args]) => args.activeLeafId)).toBe(false);
+  expect(calls("assistant_ask")).toHaveLength(1);
+  expect(composer.value).toBe("保留根分支上的修改");
+});
+
 test("opening a history search result restores that conversation from the general store", async () => {
   enableTestChat();
   const earlier = {

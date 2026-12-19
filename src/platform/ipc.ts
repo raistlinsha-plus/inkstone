@@ -36,7 +36,7 @@ export interface Commands {
   quick_search_passages: Command<QuickSearchQuery, SearchResult[]>;
   quick_search_answer: Command<
     { projectId: string | null; general: boolean; conversation: string; turn: string; candidate: string },
-    { question: string; text: string; historical: boolean }
+    { question: string; text: string; historical: boolean; draftConflict: boolean }
   >;
   quick_search_history: Command<QuickSearchQuery, HistoryHit[]>;
   companion_state: Command<undefined, CompanionSnapshot>;

@@ -241,6 +241,31 @@ test("answer search previews a historical branch without navigating until explic
   }, "a");
 });
 
+test("a stored branch draft keeps the historical preview read-only", async () => {
+  const open = vi.fn();
+  api.mockImplementation(async cmd => {
+    if (cmd === "quick_search_history") return [{
+      id: "chat", title: "Conversation", general: true, turn: "root", candidate: "answer",
+    }];
+    if (cmd === "quick_search_answer") return {
+      question: "Earlier question", text: "Earlier answer", historical: true, draftConflict: true,
+    };
+    return [];
+  });
+  render(<QuickSearch workspace={workspace} library={library} onOpen={open} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:"Chat history"}));
+  const field = screen.getByRole("combobox", {name:"Find a chat or question"});
+  fireEvent.change(field, {target:{value:"Earlier"}});
+  fireEvent.click(await screen.findByRole("option", {name:/Conversation$/}));
+  await screen.findByText(/unsent draft belongs to another branch/);
+  const button = screen.getByRole<HTMLButtonElement>("button", {name:"Continue from here"});
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Back to results"));
+  expect(screen.getByRole<HTMLInputElement>("combobox", {name:"Find a chat or question"}).value).toBe("Earlier");
+});
+
 test("reading position controls clear only session data and can prevent future writes", () => {
   saveEditorSession("a", "first.md", "source");
   render(<QuickSearch workspace={workspace} library={library} onOpen={vi.fn()} onClose={vi.fn()} />);

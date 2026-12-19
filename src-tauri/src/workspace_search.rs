@@ -100,6 +100,7 @@ pub struct AnswerPreview {
     question: String,
     text: String,
     historical: bool,
+    draft_conflict: bool,
 }
 
 // Preview the exact selected answer in its own space. No conversation load,
@@ -136,21 +137,40 @@ fn answer_preview(
     turn: &str,
     candidate: &str,
 ) -> Result<AnswerPreview, String> {
-    db.query_row(
+    let (question, text, historical, leaf, has_text, context) = db.query_row(
         "WITH RECURSIVE lineage(id) AS (
             SELECT active_leaf_id FROM conversations WHERE id=?1 AND workspace_id=?2 AND archived=0
             UNION
             SELECT t.parent_turn_id FROM turns t JOIN lineage l ON l.id=t.id WHERE t.conversation_id=?1
          )
          SELECT t.question, json_extract(a.response,'$.text'),
-                NOT EXISTS(SELECT 1 FROM lineage WHERE id=t.id)
+                NOT EXISTS(SELECT 1 FROM lineage WHERE id=t.id),
+                c.active_leaf_id, length(trim(c.draft))>0, c.draft_context
          FROM conversations c JOIN turns t ON t.conversation_id=c.id
          JOIN candidates a ON a.id=t.selected_candidate_id AND a.turn_id=t.id
          WHERE c.id=?1 AND c.workspace_id=?2 AND c.archived=0
            AND t.id=?3 AND a.id=?4 AND json_valid(a.response)",
         rusqlite::params![conversation, owner, turn, candidate],
-        |r| Ok(AnswerPreview { question: r.get(0)?, text: r.get(1)?, historical: r.get(2)? }),
-    ).map_err(|_| "历史回答已变化，请重新搜索。".to_owned())
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?,
+                r.get::<_, bool>(4)?, r.get::<_, String>(5)?)),
+    ).map_err(|_| "历史回答已变化，请重新搜索。".to_owned())?;
+    // An edited question has its own parent (possibly the root). Ordinary
+    // drafts belong to the live leaf. Do not expose draft contents in search.
+    let context: assistant::DraftContext = serde_json::from_str(&context)
+        .map_err(|_| "无法核对会话草稿，请先打开原会话。".to_owned())?;
+    let draft_conflict = match &context.branch {
+        Some(branch) => branch.parent_turn_id.as_deref() != Some(turn),
+        None => {
+            (has_text || context != assistant::DraftContext::default())
+                && leaf.as_deref() != Some(turn)
+        }
+    };
+    Ok(AnswerPreview {
+        question,
+        text,
+        historical,
+        draft_conflict,
+    })
 }
 
 fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, String> {
@@ -279,6 +299,7 @@ mod tests {
         let before = assistant::export(data.path(), owner, &c.id).unwrap();
         let old = answer_preview(&db, owner, &c.id, "other", "other").unwrap();
         assert!(old.historical);
+        assert!(!old.draft_conflict);
         assert_eq!(old.text, "other");
         assert!(
             !answer_preview(&db, owner, &c.id, "first", "first")
@@ -296,6 +317,35 @@ mod tests {
                 .markdown,
             before.markdown
         );
+        for (context, blocked_here, blocked_other) in [
+            (serde_json::json!({}), false, true),
+            (
+                serde_json::json!({"branch":{"parentTurnId":"first"}}),
+                true,
+                true,
+            ),
+            (
+                serde_json::json!({"branch":{"parentTurnId":null}}),
+                true,
+                true,
+            ),
+            (
+                serde_json::json!({"branch":{"parentTurnId":"other"}}),
+                true,
+                false,
+            ),
+        ] {
+            db.execute(
+                "UPDATE conversations SET draft='unsent',draft_context=?1 WHERE id=?2",
+                rusqlite::params![context.to_string(), &c.id],
+            )
+            .unwrap();
+            for (turn, blocked) in [("current", blocked_here), ("other", blocked_other)] {
+                let preview = answer_preview(&db, owner, &c.id, turn, turn).unwrap();
+                assert_eq!(preview.draft_conflict, blocked);
+                assert!(!serde_json::to_string(&preview).unwrap().contains("unsent"));
+            }
+        }
     }
 
     #[test]

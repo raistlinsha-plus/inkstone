@@ -161,7 +161,7 @@ import Sources from "./shell/Sources";
 import SpaceNavigation from "./shell/SpaceNavigation";
 import { flushSync } from "react-dom";
 import NoticePractice from "./shell/NoticePractice";
-import QuickSearch, { type SearchDestination } from "./shell/QuickSearch";
+import QuickSearch, { historyDraftWarning, type SearchDestination } from "./shell/QuickSearch";
 import { initializeFreshRail, restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import { officeImportLink } from "./library/officeOriginal";
 import WorkspaceRail from "./shell/WorkspaceRail";
@@ -181,6 +181,16 @@ import type {
 } from "./types";
 
 type OpeningSource = SearchResult & { requireVersion?: true };
+type HistoryOrigin = ClipOrigin & { fromSearch?: true };
+
+// Check the in-memory draft as well as the stored one. Debounced edits may
+// not have reached the database at the time of the read-only preview.
+function guardHistoryDraft(turn: string, leaf: string | null, draft: string, context?: AssistantDraftContext) {
+  const conflict = context?.branch
+    ? context.branch.parentTurnId !== turn
+    : leaf !== turn && (draft.trim() || context?.sources || context?.webAccess === "local-only");
+  if (conflict) throw Error(historyDraftWarning(t));
+}
 type CitationPreview = {
   source: SearchResult;
   choices: SearchResult[];
@@ -276,7 +286,7 @@ export default function App() {
   const practiceSpace = activeProjects.find(p => p.id === workspace?.managedProjectId) ?? activeProjects[0];
   const searchOrigin = useRef<HTMLElement | undefined>(undefined);
   const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
-  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:ClipOrigin} | null>(null);
+  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:HistoryOrigin} | null>(null);
   function showQuickSearch() {
     if (!workspaceRef.current || globalThis.document.querySelector('[role="dialog"]')) return;
     const origin = globalThis.document.activeElement;
@@ -1703,7 +1713,7 @@ export default function App() {
     setWelcome(true);
     revealDocumentPane();
   }
-  async function openSearchDestination(result: SearchDestination, projectId: string | null, origin?:ClipOrigin) {
+  async function openSearchDestination(result: SearchDestination, projectId: string | null, origin?:HistoryOrigin) {
     if (!workspaceRef.current || navigationBlocked()) return false;
     const scopeChanged = !!projectId && workspaceRef.current.managedProjectId !== projectId;
     if (result.kind === "lookup") {
@@ -1730,8 +1740,12 @@ export default function App() {
       return true;
     }
     if (result.kind==="creation") return false;
-    if (result.kind==="history" && result.turn && result.candidate)
-      origin={conversation:result.id,general:result.general,turn:result.turn,candidate:result.candidate};
+    if (result.kind==="history" && result.turn && result.candidate) {
+      const live = assistantRef.current.conversation;
+      if (live?.id === result.id && result.general === generalAsk)
+        guardHistoryDraft(result.turn, live.activeLeafId, questionRef.current, draftContextRef.current);
+      origin={conversation:result.id,general:result.general,turn:result.turn,candidate:result.candidate,fromSearch:true};
+    }
     if (result.kind === "file") {
       if (projectId) {
         const item = libraryView.documents.find(d => d.projectId === projectId && d.path === result.path && d.status === "ready");
@@ -3013,7 +3027,7 @@ export default function App() {
     setQuestion(next.draft);
     setAssistantRunError(undefined);
   }
-  async function selectRecentConversation(id: string,origin?:ClipOrigin) {
+  async function selectRecentConversation(id: string,origin?:HistoryOrigin) {
     if (
       assistant.loading ||
       citationOpenInFlight.current ||
@@ -3029,6 +3043,13 @@ export default function App() {
       if (next) activateConversation(next);
       if(next&&origin){
         const turn=next.turns.find(v=>v.id===origin.turn);
+        if (origin.fromSearch) {
+          // Re-check after navigation and draft flush. A stale preview must
+          // never select a different candidate or change a draft's parent.
+          guardHistoryDraft(origin.turn, next.activeLeafId, next.draft, next.draftContext);
+          if (turn?.selectedCandidateId !== origin.candidate)
+            throw Error(t("历史回答已变化，请重新搜索。", "This answer changed. Search again."));
+        }
         if(!turn?.candidates.some(v=>v.id===origin.candidate))throw Error(t("原回答已移除，笔记摘录仍然保留。","The original answer is unavailable. The note still contains your excerpt."));
         if(next.archived)throw Error(t("请先恢复已归档会话。","Restore the archived chat first."));
         if(turn.selectedCandidateId!==origin.candidate)await assistant.select(turn.id,origin.candidate);
