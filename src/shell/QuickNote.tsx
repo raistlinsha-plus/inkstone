@@ -1,6 +1,12 @@
 import { useRef, useState } from "react";
-import { confirm } from "@tauri-apps/plugin-dialog";
-import { invoke } from "@tauri-apps/api/core";
+import {
+  type Draft,
+  confirmDiscard,
+  createNoteSpace,
+  recover,
+  saveNote,
+  storeDraft,
+} from "../space/quickNote";
 import { Check, X } from "lucide-react";
 import type { LibraryProject, LibraryDocument } from "../library";
 import { isTaskNote } from "../library/mediaTypes";
@@ -9,29 +15,6 @@ import { translate as t, systemMessage } from "../i18n";
 import { isImeEvent } from "../platform/ime";
 import "../assistant/note-clip.css";
 
-type Draft = { project: string; title: string; text: string };
-function recover(
-  key: string,
-  projects: LibraryProject[],
-  current?: string | null,
-): Draft {
-  try {
-    const value = JSON.parse(localStorage.getItem(key) || "null");
-    if (
-      value &&
-      ["title", "text", "project"].every((k) => typeof value[k] === "string")
-    )
-      return value;
-  } catch {
-    /* storage may be unavailable */
-  }
-  return {
-    project:
-      projects.find((p) => p.id === current)?.id ?? projects[0]?.id ?? "",
-    title: "",
-    text: "",
-  };
-}
 export default function QuickNote({
   library,
   projects,
@@ -49,8 +32,7 @@ export default function QuickNote({
   end: () => void;
   saved: (note: LibraryDocument, open: boolean) => void;
 }) {
-  const key = "inkstone:quick-note:v1:" + library;
-  const [draft, setDraft] = useState(() => recover(key, projects, current));
+  const [draft, setDraft] = useState(() => recover(library, projects, current));
   const [created, setCreated] = useState<LibraryProject>();
   const choices =
     created && !projects.some((p) => p.id === created.id)
@@ -69,9 +51,7 @@ export default function QuickNote({
     setDraft(next);
     setError("");
     try {
-      if (next.title || next.text)
-        localStorage.setItem(key, JSON.stringify(next));
-      else localStorage.removeItem(key);
+      storeDraft(library, next);
       warn(false);
     } catch {
       warn(true);
@@ -82,10 +62,7 @@ export default function QuickNote({
     lock.current = true;
     setBusy(true);
     try {
-      return await confirm(message, {
-        title: t("快记", "Quick note"),
-        kind: "warning",
-      });
+      return await confirmDiscard(message, t("快记", "Quick note"));
     } catch {
       setError(
         t("无法确认操作，已保留草稿。", "Could not confirm. Draft kept."),
@@ -135,21 +112,18 @@ export default function QuickNote({
     try {
       let projectId = draft.project;
       if (!choices.length) {
-        const space = await invoke<LibraryProject>("library_create_project", {
-          title: t("我的笔记", "My notes"),
-        });
+        const space = await createNoteSpace(t("我的笔记", "My notes"));
         setCreated(space);
         projectId = space.id;
         edit({ project: projectId });
       }
-      note = await invoke<LibraryDocument>("library_create_document", {
+      note = await saveNote(
         projectId,
-        title: title + ".md",
-        content:
-          (name ? "# " + name + "\n\n" : "") + draft.text.trimEnd() + "\n",
-      });
+        title + ".md",
+        (name ? "# " + name + "\n\n" : "") + draft.text.trimEnd() + "\n",
+      );
       try {
-        localStorage.removeItem(key);
+        storeDraft(library);
       } catch {
         /* the saved file is authoritative */
       }

@@ -124,6 +124,9 @@ export interface Commands {
   }, void>;
   library_trash: Command<{ id: string; restore: boolean }, void>;
   library_rename: Command<{ id: string; title: string }, void>;
+  library_create_project: Command<{ title: string }, import("../library").LibraryProject>;
+  creation_list: Command<{ projectId: string }, import("../assistant/creationFlow").ImageRecord[]>;
+  video_list: Command<{ projectId: string }, import("../assistant/creationFlow").VideoRun[]>;
   library_create_document: Command<
     {
       projectId: string;

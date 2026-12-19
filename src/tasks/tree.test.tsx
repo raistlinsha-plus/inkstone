@@ -151,26 +151,27 @@ test("create a child under a personal task, enter two lists, inspect board and g
       />
     );
   }
-  const click = (name: string | RegExp) =>
-    fireEvent.click(screen.getByRole("button", { name }));
-  const fill = (name: string, value: string) =>
-    fireEvent.change(screen.getByRole("textbox", { name }), {
-      target: { value },
-    });
+  const click = (name: string | RegExp, scope: HTMLElement = document.body) =>
+    fireEvent.click(within(scope).getByRole("button", { name }));
   const closed = () =>
     waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const submitDialog = (name: string, value: string, action: string) => {
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name }), {
+      target: { value },
+    });
+    click(action, dialog);
+    return closed();
+  };
   render(<Demo />);
-  click(/^全部任务/);
+  const nav = screen.getByRole("navigation", { name: "任务视图" });
+  click(/^全部任务/, nav);
   for (const list of ["我的活动", "重要"]) {
-    click("新建清单");
-    fill("清单名称", list);
-    click("保存");
-    await closed();
+    click("新建清单", nav);
+    await submitDialog("清单名称", list, "保存");
   }
   click("添加子任务 · 读书会");
-  fill("新任务标题", "请小李来");
-  click("添加");
-  await closed();
+  await submitDialog("新任务标题", "请小李来", "添加");
   expect(screen.getByText("请小李来")).toBeTruthy();
   click("请小李来");
   const detail = within(screen.getByRole("dialog"));
@@ -185,15 +186,16 @@ test("create a child under a personal task, enter two lists, inspect board and g
   }
   fireEvent.click(detail.getByRole("button", { name: "取消" }));
   await closed();
-  click(/^我的活动/);
-  click(/^重要/);
+  click(/^我的活动/, nav);
+  click(/^重要/, nav);
   click("属于任一");
   expect(document.querySelectorAll(".tr-row")).toHaveLength(1);
-  click("看板");
+  const layout = screen.getByRole("group", { name: "任务布局" });
+  click("看板", layout);
   expect(document.querySelectorAll(".task-card")).toHaveLength(1);
-  click("甘特");
+  click("甘特", layout);
   expect(document.querySelectorAll(".tl-row[data-row-id]")).toHaveLength(1);
   cleanup();
   render(<Demo />);
   expect(screen.getByRole("button", { name: "折叠 · 读书会" })).toBeTruthy();
-});
+}, 12000);

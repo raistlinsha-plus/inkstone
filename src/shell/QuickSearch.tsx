@@ -1,9 +1,5 @@
-import type {
-  CreationRecord,
-  ImageRecord,
-  VideoRun,
-} from "../assistant/creationFlow";
-import { invoke } from "@tauri-apps/api/core";
+import type { CreationRecord } from "../assistant/creationFlow";
+import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 import { scanTrackedTasks } from "../content/tasks";
 import type { PersonalRecord } from "../tasks/personal";
 import { CircleCheck, Image as Picture, Play } from "lucide-react";
@@ -11,6 +7,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   searchPassages,
   searchHistory,
+  searchTasks,
+  searchCreations,
   type HistoryHit,
 } from "../space/quickSearch";
 import {
@@ -83,13 +81,9 @@ export default function QuickSearch({
     "files",
   );
   const pref = "inkstone:recent-hidden";
-  const [hideRecent, setHideRecent] = useState(() => {
-    try {
-      return localStorage.getItem(pref) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [hideRecent, setHideRecent] = useState(
+    () => readLayoutSetting(pref) === "1",
+  );
   const [extra, setExtra] = useState<{
     project: string;
     tasks?: PersonalRecord[];
@@ -102,22 +96,11 @@ export default function QuickSearch({
     setExtra(undefined);
     void (async () => {
       if (tab === "tasks") {
-        const tasks = await invoke<PersonalRecord[]>("personal_task_list", {});
+        const tasks = await searchTasks();
         if (live) setExtra({ project, tasks: tasks ?? [] });
       } else {
-        const [images, videos] = await Promise.all([
-          invoke<ImageRecord[]>("creation_list", { projectId: project }),
-          invoke<VideoRun[]>("video_list", { projectId: project }),
-        ]);
-        const works: CreationRecord[] = [
-          ...(images ?? []).map((v) => ({ ...v, kind: "image" as const })),
-          ...(videos ?? []).map((v) => ({ ...v, kind: "video" as const })),
-        ];
-        if (live)
-          setExtra({
-            project,
-            works: works.sort((a, b) => b.createdAt - a.createdAt),
-          });
+        const works = await searchCreations(project);
+        if (live) setExtra({ project, works });
       }
     })().catch((e) => {
       if (live) setExtra({ project, failure: displayError(e) });
@@ -505,11 +488,7 @@ export default function QuickSearch({
             style={{ float: "right" }}
             onClick={() => {
               setHideRecent(!hideRecent);
-              try {
-                localStorage.setItem(pref, hideRecent ? "0" : "1");
-              } catch {
-                /* optional */
-              }
+              writeLayoutSetting(pref, hideRecent ? "0" : "1");
             }}
           >
             {hideRecent
