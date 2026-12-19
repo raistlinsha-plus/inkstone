@@ -1,6 +1,6 @@
 # 砚台 · 产品与功能总览
 
-> [3.0 Beta 1 更新与限制](DELIVERY-v3.0.0-beta.1.md) · 搜索与继续、跨批问答、32 MiB 编辑、脑图变更、周期计划、分镜与像素同伴。以下保留早期版本记录。
+> [3.0 更新与限制](DELIVERY-v3.0.0.md) · 搜索与继续、跨批问答、32 MiB 编辑、脑图变更、周期计划、分镜与像素同伴。以下保留早期版本记录。
 
 **简体中文** · [English](PRODUCT.en.md) · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md)
 
@@ -73,4 +73,4 @@
 
 编辑、离线示例、关键词检索和同伴故事可以先于模型配置使用。生成真实回答、整理 Wiki、构建向量和调用重排时，相应的服务商会收到该任务所需的问题、正文片段或候选证据。启用网页搜索后会向 Brave 提交经过校验的公开查询。模型密钥保存在 Inkstone 的本地私有配置中，日常使用无需登录钥匙串授权。旧密钥可在设置中按服务导入。除 Markdown、TXT、JSON 和 MMD 外，可导入 HEIC、HEIF、JPEG、PNG、WebP 和 GIF。图片文字由 macOS 在本机识别，可用于检索与问答。需要描述画面时，可在图片页主动将预览发送给已配置的视觉模型，再保存描述。PDF 支持及其他规划见[路线图](ROADMAP.zh-CN.md)与[已知限制](KNOWN-LIMITATIONS.md)。[模型与隐私](../SECURITY.md)
 
-GitHub 稳定版提供源码及校验文件。另有 Apple Silicon Mac 测试版 DMG，采用 ad hoc 签名，未经 Apple 公证，macOS 可能阻止首次打开。Windows 11 x64 仍是工程候选版。[安装方式与首次练习](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [技术栈](TECH-STACK.md) · [路线图](ROADMAP.zh-CN.md)
+GitHub 稳定版提供源码及校验文件。另有 Apple Silicon Mac 版 DMG，采用 ad hoc 签名，未经 Apple 公证，macOS 可能阻止首次打开。Windows 11 x64 仍是工程候选版。[安装方式与首次练习](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [技术栈](TECH-STACK.md) · [路线图](ROADMAP.zh-CN.md)

@@ -1,8 +1,14 @@
 # Known limitations
 
-> [3.0 Beta 1 features and limits](DELIVERY-v3.0.0-beta.1.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+> [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
 
-## v2.21.0 stable source
+## v3.0.0 · build 10294
+
+- The Apple Silicon DMG is ad hoc signed. It has no Developer ID signature or Apple notarization and macOS may block it. Windows is experimental and ships as source only.
+- Edit text up to 32 MiB per note. Eligible local text up to 100 MiB can be read in pages. File size, index coverage and the model context window are separate limits.
+- Video requires a compatible provider. The live trial returned an authentication error. Check prior requests and charges before retrying.
+
+## v2.21.0 release history
 
 - **Distribution.** The [stable release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) includes source and a checksum. The [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) requires macOS 13 or later, uses ad hoc signing and has no Developer ID signature or Apple notarization. macOS may block launch. No Windows installer is published.
 - **Memory.** Temporary chats skip saved preferences but still use the configured provider. Forgetting a card cannot remove copies already sent, exported or backed up.

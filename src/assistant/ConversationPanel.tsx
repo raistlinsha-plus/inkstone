@@ -1171,9 +1171,17 @@ export function EvidencePreview({
   return (
     <>
       <p className="muted">
-        {msg("第")}
-        {source.startLine}–{source.endLine}
-        {msg("行 · 本轮来源快照。打开原文时会核对当前版本。")}
+        {source.startLine === source.endLine
+          ? translate(`第 ${source.startLine} 行`, `Line ${source.startLine}`)
+          : translate(
+              `第 ${source.startLine}–${source.endLine} 行`,
+              `Lines ${source.startLine}–${source.endLine}`,
+            )}
+        {" · "}
+        {translate(
+          "本轮来源快照。打开原文时会核对当前版本。",
+          "Snapshot for this turn. Opening the source checks the current version.",
+        )}
       </p>
       {unavailable && (
         <p role="status" className="panel-warning">
