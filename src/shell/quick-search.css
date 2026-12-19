@@ -202,3 +202,12 @@
 .quick-search-privacy p { margin: 5px 0; }
 .quick-search-privacy label { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: 12px; }
 .quick-search-privacy input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--ui-accent); }
+
+.quick-search.modal {
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+}
+.quick-search.modal :is(h2, .icon-button, .quick-search-answer) {
+  color: var(--ui-text);
+}
