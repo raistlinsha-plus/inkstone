@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.0.2 · Source milestone · 10296
+
+- Preview a matching history turn without changing the active branch. Exclude interrupted answers from follow-up context. Explain when temporary chat resets its scope.
+- Block matching unresolved video orders across restarts and entry points. Manual clearance requires checking the original order. No automatic resubmission.
+
 ## v3.0.1 · Source milestone · 10295
 
 - Keep pending edits during document changes, workspace changes and quit. Detect active composition. Discard only drafts owned by the current editing session.

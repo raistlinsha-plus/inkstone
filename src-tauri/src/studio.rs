@@ -411,6 +411,44 @@ async fn metadata(
 }
 // Serialize writes and prevent a stale response from resurrecting a removed job.
 static JOBS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+// A fresh client UUID is not evidence that the previous order failed.
+// All entry points, including storyboards, share this check under JOBS.
+fn guard_submission(dir: &Path, candidate: &VideoRun) -> Result<()> {
+    let (jobs, damaged) = scan::<Record>(dir)?;
+    if !damaged.is_empty() {
+        return Err("视频记录损坏，无法排除重复订单。请先核对记录和服务商账单".into());
+    }
+    for job in jobs {
+        let run = job.run;
+        if matches!(run.status.as_str(), "unknown" | "queued" | "in_progress" | "completed")
+            && run.model_reference == candidate.model_reference
+            && run.prompt.trim() == candidate.prompt.trim()
+            && run.duration == candidate.duration && run.size == candidate.size
+            && run.has_image == candidate.has_image
+        {
+            return Err(format!("VIDEO_PENDING:{}", run.id));
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn video_confirm_absent(
+    state: State<'_, AppState>,
+    project_id: String,
+    id: String,
+) -> Result<VideoRun> {
+    let _guard = JOBS.lock().await;
+    let dir = root(&state.data_dir, &project_id)?;
+    let mut record = Record::load(&dir, &id)?;
+    if record.run.status != "unknown" || record.remote.is_some() {
+        return Err("订单状态已变化，请刷新创作记录".into());
+    }
+    record.run.status = "cleared".into();
+    record.save(&dir)?;
+    Ok(record.run)
+}
+
 #[tauri::command]
 pub async fn video_create(
     state: State<'_, AppState>,
@@ -467,6 +505,7 @@ pub async fn video_create(
             progress: 0,
         },
     };
+    guard_submission(&dir, &record.run)?;
     record.save(&dir)?;
     let response = metadata(q.multipart(form), Some((&mut record, &dir))).await?;
     record.apply(&response)?;
@@ -494,7 +533,7 @@ pub async fn video_check(
     let mut record = Record::load(&dir, &id)?;
     if matches!(
         &record.run.status[..],
-        "failed" | "downloaded" | "completed" | "rejected"
+        "failed" | "downloaded" | "completed" | "rejected" | "cleared"
     ) {
         return Ok(record.run);
     }
@@ -615,6 +654,10 @@ pub async fn video_remove(
     let dir = root(&state.data_dir, &project_id)?;
     let _lock = works::WORKS.lock().await;
     works::ensure_unused(&dir, &id)?;
+    if matches!(Record::load(&dir, &id)?.run.status.as_str(),
+        "unknown" | "queued" | "in_progress") {
+        return Err("请先核实未决订单，暂不能移除该记录".into());
+    }
     delete(&dir.join(format!("{id}.mp4")))?;
     delete(&dir.join(format!("{id}.job")))
 }

@@ -3247,6 +3247,7 @@ pub fn run() {
             studio::video_models,
             studio::video_create,
             studio::video_check,
+            studio::video_confirm_absent,
             studio::video_list,
             studio::video_download,
             studio::video_preview,

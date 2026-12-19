@@ -134,6 +134,42 @@ async fn rejected_vs_uncertain_survive_restart_and_damaged_neighbours() {
         .iter()
         .any(|item| item.status == "unknown" && item.rejection_code.is_none()));
 
+    let unresolved = history
+        .iter()
+        .find(|item| item.status == "unknown")
+        .unwrap();
+    let previous = unresolved.id.clone();
+    let blocked = video_create(
+        b.state(),
+        "audit".into(),
+        reference.clone(),
+        " disconnect ".into(),
+        None,
+        4,
+        "1280x720".into(),
+        Uuid::new_v4().to_string(),
+        None,
+    )
+    .await
+    .err()
+    .unwrap();
+    assert_eq!(blocked, format!("VIDEO_PENDING:{previous}"));
+    assert!(video_remove(b.state(), "audit".into(), previous.clone())
+        .await
+        .is_err());
+    assert_eq!(
+        video_confirm_absent(b.state(), "audit".into(), previous.clone())
+            .await
+            .unwrap()
+            .status,
+        "cleared"
+    );
+    assert!(video_confirm_absent(b.state(), "audit".into(), previous)
+        .await
+        .is_err());
+    let dir = root(t.path(), "audit").unwrap();
+    assert!(guard_submission(&dir, unresolved).is_ok());
+
     let img = json!({"prompt":"fixture","origin":{"model":"sample"},"url":"data:image/png;base64,iVBORw0KGgo="});
     creation_put(b.state(), "audit".into(), Uuid::new_v4().to_string(), img)
         .await
@@ -149,5 +185,6 @@ async fn rejected_vs_uncertain_survive_restart_and_damaged_neighbours() {
     let imgs = creation_list(b.state(), "audit".into()).await.unwrap();
 
     assert_eq!(runs.len(), 2);
+    assert!(guard_submission(&dir, unresolved).is_err());
     assert_eq!(imgs.len(), 1);
 }
