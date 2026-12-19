@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.1.0-beta.1 · Source milestone · 10297
+
+- Compare two fictional notices, apply a correction, and save a note with a task offline.
+- Resume individual notes in each space when the document identity and saved version match. Explicit citation targets take precedence.
+
 ## v3.0.2 · Source milestone · 10296
 
 - Preview a matching history turn without changing the active branch. Exclude interrupted answers from follow-up context. Explain when temporary chat resets its scope.
