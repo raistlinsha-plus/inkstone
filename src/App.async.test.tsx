@@ -3374,3 +3374,129 @@ test("a named exclusion leaves a reviewable one-file draft and local search send
     question:"精确查找 A-017", webAccess:"local-only", sources: {projectId:"p1",documentIds:["b.md"]},
   });
 });
+
+test("a second edit during the final navigation save is written against the new hash", async () => {
+  await boot();
+  await openDocument("a.md");
+  const read = deferred<FileData>();
+  const saving = deferred<{ hash: string }>();
+  overrides.set("read_file", () => read.promise);
+  overrides.set("save_file", () => saving.promise);
+  fireEvent.click(screen.getByRole("button", { name: "打开 b.md" }));
+  await waitFor(() => expect(calls("read_file")).toHaveLength(2));
+  const editor = screen.getByLabelText("测试正文");
+  fireEvent.change(editor, { target: { value: "读取时输入" } });
+  await act(async () => read.resolve(disk.get("b.md")!));
+  expect(calls("save_file")).toHaveLength(1);
+  fireEvent.change(editor, { target: { value: "保存时又输入" } });
+  overrides.delete("save_file");
+  overrides.delete("read_file");
+  await act(async () => saving.resolve({ hash: "first-save" }));
+  expect(calls("save_file")[1]?.[1]).toMatchObject({
+    path: "a.md", content: "保存时又输入", expectedHash: "first-save",
+    workspaceRoot: workspace("p1").root,
+  });
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe("正文 b.md");
+  await openDocument("a.md");
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe("保存时又输入");
+});
+
+test("the old editor is inert for the entire native workspace switch and unlocks on failure", async () => {
+  await boot();
+  await openDocument("a.md");
+  const editor = screen.getByLabelText("测试正文");
+  fireEvent.change(editor, { target: { value: "空间切换前的修改" } });
+  const opening = deferred<void>();
+  overrides.set("open_library", async () => {
+    await opening.promise;
+    throw Error("空间不可用");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "项目 p2" }));
+  await waitFor(() => expect(calls("open_library").at(-1)?.[1]).toMatchObject({ projectId: "p2" }));
+  expect(editor.closest("[inert]")).not.toBeNull();
+  expect(calls("save_file").at(-1)?.[1]).toMatchObject({
+    path: "a.md", content: "空间切换前的修改", workspaceRoot: workspace("p1").root,
+  });
+  await act(async () => { await api.events.get("request-quit")?.({}); });
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(calls("quit_app")).toHaveLength(0);
+  await act(async () => opening.resolve());
+  expect(editor.closest("[inert]")).toBeNull();
+  fireEvent.change(editor, { target: { value: "切换失败后仍能编辑" } });
+  await openDocument("b.md");
+  expect(disk.get("a.md")?.content).toBe("切换失败后仍能编辑");
+});
+
+test("an active composition prevents navigation and native quit until text is committed", async () => {
+  await boot();
+  await openDocument("a.md");
+  const editor = screen.getByLabelText("测试正文");
+  fireEvent.compositionStart(editor);
+  fireEvent.click(screen.getByRole("button", { name: "打开 b.md" }));
+  fireEvent.click(screen.getByRole("button", { name: "项目 p2" }));
+  await act(async () => { await api.events.get("request-quit")?.({}); });
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(calls("read_file")).toHaveLength(1);
+  expect(calls("open_library").some(([, args]) => args.projectId === "p2")).toBe(false);
+  fireEvent.compositionEnd(editor);
+  fireEvent.change(editor, { target: { value: "选字完成" } });
+  fireEvent.keyUp(editor, { key: "Enter" });
+  await openDocument("b.md");
+  expect(disk.get("a.md")?.content).toBe("选字完成");
+});
+
+test("undo during an outstanding draft write clears only the matching draft before leaving", async () => {
+  await boot();
+  await openDocument("a.md");
+  const writing = deferred<void>();
+  overrides.set("save_draft", () => writing.promise);
+  const editor = screen.getByLabelText("测试正文");
+  fireEvent.change(editor, { target: { value: "撤销的内容" } });
+  await waitFor(() => expect(calls("save_draft")).toHaveLength(1));
+  fireEvent.change(editor, { target: { value: "正文 a.md" } });
+  fireEvent.click(screen.getByRole("button", { name: "打开 b.md" }));
+  expect(calls("discard_draft")).toHaveLength(0);
+  await act(async () => writing.resolve());
+  expect(calls("discard_draft")).toHaveLength(1);
+  expect(calls("discard_draft")[0][1]).toEqual({
+    path: "a.md", workspaceRoot: workspace("p1").root,
+    expected: { content: "撤销的内容", baseHash: "hash-a.md" },
+  });
+  expect(calls("save_file")).toHaveLength(0);
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe("正文 b.md");
+});
+
+test("a declined recovery is never discarded by an unrelated clean flush", async () => {
+  await boot();
+  disk.set("a.md", { ...file("a.md"), draft: { content: "历史草稿", baseHash: "hash-a.md" } });
+  api.confirm.mockResolvedValueOnce(false);
+  await openDocument("a.md");
+  await openDocument("b.md");
+  expect(calls("discard_draft")).toHaveLength(0);
+  expect(calls("save_draft")).toHaveLength(0);
+});
+
+test("a failed quit draft unlocks the same editor and keeps the latest input", async () => {
+  await boot();
+  await openDocument("a.md");
+  const editor = screen.getByLabelText("测试正文");
+  const wait = deferred<void>();
+  overrides.set("save_draft", async () => {
+    await wait.promise;
+    throw Error("草稿写入失败");
+  });
+  fireEvent.change(editor, { target: { value: "退出前的未保存文字" } });
+  let quit: Promise<void> | void;
+  act(() => { quit = api.events.get("request-quit")?.({}); });
+  await waitFor(() => expect(calls("save_draft")).toHaveLength(1));
+  expect(editor.closest("[inert]")).not.toBeNull();
+  await act(async () => {
+    wait.resolve();
+    await quit;
+  });
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(editor.closest("[inert]")).toBeNull();
+  expect((editor as HTMLTextAreaElement).value).toBe("退出前的未保存文字");
+});

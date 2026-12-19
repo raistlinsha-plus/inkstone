@@ -746,6 +746,9 @@ export default function App() {
   const workspaceTransition = useRef(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const closingRef = useRef(false);
+  const [closing, setClosing] = useState(false);
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const documentMutation = useRef(false);
   const [noteImageEdit,setNoteImageEdit] = useState<{note:LibraryDocument; clicked?:{name:string; start?:number}} | null>(null);
   function editNoteImage(clicked?: {name:string; start?:number}) {
     const current=syncEditor();
@@ -786,7 +789,7 @@ export default function App() {
     saveCurrent,
   } = useDocumentPersistence({
     workspaceRef,
-    libraryMutationBusy: libraryMutationBusy || nameBusy,
+    libraryMutationBusy: libraryMutationBusy || nameBusy || workspaceBusy || documentBusy || closing,
     formatError: displayError,
     onError: fail,
     onSaved(warning) {
@@ -897,6 +900,7 @@ export default function App() {
     return (
       interaction.current.busy ||
       interaction.current.booting ||
+      documentMutation.current ||
       !!libraryMutation.current ||
       !!calendarWrite.current ||
       !!nameMutation.current ||
@@ -1310,9 +1314,22 @@ export default function App() {
     }, 3500);
     return () => clearInterval(timer);
   }, [document?.path]);
+  function inputReady() {
+    if (!editorHandle.current?.isComposing?.() &&
+        !window.document.querySelector(".app-shell [data-ime-composing]")) return true;
+    notify(t("请先完成输入法选字，再重试。", "Finish composing text, then try again."));
+    return false;
+  }
   const quit = useEffectEvent(async () => {
     if (closingRef.current) return;
+    if (!inputReady() || workspaceTransition.current || documentMutation.current) {
+      if (workspaceTransition.current || documentMutation.current)
+        notify(t("请等待文档或空间切换完成后再退出。", "Wait until the document or workspace finishes switching before quitting."));
+      await invoke("cancel_app_quit").catch(fail);
+      return;
+    }
     closingRef.current = true;
+    setClosing(true);
     try {
       if (briefBusy.current) {
         closingRef.current = false;
@@ -1401,7 +1418,10 @@ export default function App() {
       closingRef.current = false;
       fail(e);
     } finally {
-      if (!closingRef.current) await invoke("cancel_app_quit").catch(fail);
+      if (!closingRef.current) {
+        setClosing(false);
+        await invoke("cancel_app_quit").catch(fail);
+      }
     }
   });
   useEffect(() => {
@@ -1451,27 +1471,45 @@ export default function App() {
     return () => window.removeEventListener("keydown", handler);
   });
   async function mayLeave() {
+    if (!inputReady()) return false;
+    const root = workspaceRef.current?.root;
+    const original = docRef.current;
+    const current = () => workspaceRef.current?.root === root &&
+      docRef.current?.revision === original?.revision && docRef.current?.path === original?.path;
     try {
       await assistant.flushForNavigation();
     } catch (e) {
       fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
       return false;
     }
-    try {
-      await saveCurrent();
-      return true;
-    } catch (e) {
+    // Reads and saves can be slow. Drain edits made during each await,
+    // stopping if another navigation has already replaced this editor.
+    while (current() && inputReady()) {
       try {
-        await persistDraft();
-      } catch (draftError) {
-        fail(draftError);
-        return false;
+        await saveCurrent();
+        if (!current() || !inputReady()) return false;
+        const live = syncEditor();
+        if (!live || (live.content === live.saved && !live.conflict)) return true;
+      } catch (e) {
+        if (!current() || !inputReady()) return false;
+        const snapshot = syncEditor();
+        try {
+          await persistDraft();
+        } catch (draftError) {
+          fail(draftError);
+          return false;
+        }
+        if (!current() || !inputReady()) return false;
+        if (syncEditor()?.content !== snapshot?.content) continue;
+        if (!(await confirm(`${displayError(e)}。继续切换会保留恢复草稿。`, {
+          title: msg("保留草稿并继续？"),
+          kind: "warning",
+        }))) return false;
+        if (!current() || !inputReady()) return false;
+        if (syncEditor()?.content === snapshot?.content) return true;
       }
-      return confirm(`${displayError(e)}。继续切换会保留恢复草稿。`, {
-        title: msg("保留草稿并继续？"),
-        kind: "warning",
-      });
     }
+    return false;
   }
   async function chooseWorkspace() {
     if (!native) {
@@ -1544,20 +1582,24 @@ export default function App() {
       previousEpoch = workspaceEpoch.current;
     if (
       (!committedReopen && !(await mayLeave())) ||
-      (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic())) ||
+      !inputReady() ||
       request !== openSequence.current ||
       previousEpoch !== workspaceEpoch.current ||
       (!committedReopen && navigationBlocked())
     )
       return false;
-    const epoch = ++workspaceEpoch.current;
+    let epoch = previousEpoch;
     rememberPosition();
     workspaceTransition.current = true;
     setWorkspaceBusy(true);
-    cancelSearch();
-    ++calendarLoadSequence.current;
     let entered = false;
     try {
+      if (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic()))
+        return false;
+      if (epoch !== workspaceEpoch.current || request !== openSequence.current) return false;
+      epoch = ++workspaceEpoch.current;
+      cancelSearch();
+      ++calendarLoadSequence.current;
       const ws = await invoke("open_library", {
         projectId: projectId ?? null,
       });
@@ -1843,20 +1885,34 @@ export default function App() {
       operation.finish();
     }
   }
+  async function withDocumentLocked(action: () => Promise<void>) {
+    if (navigationBlocked() || !inputReady()) return;
+    documentMutation.current = true;
+    setDocumentBusy(true);
+    ++openSequence.current;
+    try {
+      await action();
+    } finally {
+      documentMutation.current = false;
+      setDocumentBusy(false);
+    }
+  }
   async function trashLibraryDocument(doc: LibraryDocument, restore: boolean) {
     if (navigationBlocked()) return;
     const epoch = workspaceEpoch.current;
-    if (!(await mayLeave())) return;
-    if (epoch !== workspaceEpoch.current || navigationBlocked()) return;
-    await invoke("library_trash", { id: doc.id, restore });
-    if (doc.path === docRef.current?.path && !restore) {
-      setDocument(null);
-      docRef.current = null;
-      setWelcome(true);
-    }
-    await refreshLibrary();
-    await refreshFiles();
-    setIndexDirty(true);
+    if (!(await mayLeave()) || epoch !== workspaceEpoch.current) return;
+    await withDocumentLocked(async () => {
+      await invoke("library_trash", { id: doc.id, restore });
+      if (doc.projectId === workspaceRef.current?.managedProjectId &&
+          doc.path === docRef.current?.path && !restore) {
+        setDocument(null);
+        docRef.current = null;
+        setWelcome(true);
+      }
+      await refreshLibrary();
+      await refreshFiles();
+      setIndexDirty(true);
+    });
   }
   useEffect(() => {
     if (!native) return;
@@ -1966,7 +2022,8 @@ export default function App() {
     const request = ++openSequence.current,
       epoch = workspaceEpoch.current;
     const current = () =>
-      request === openSequence.current && epoch === workspaceEpoch.current;
+      request === openSequence.current && epoch === workspaceEpoch.current &&
+      !closingRef.current;
     if (!skipLeave && !(await mayLeave())) return false;
     if (!current() || calendarWrite.current || workspaceTransition.current)
       return false;
@@ -1991,6 +2048,7 @@ export default function App() {
         content = file.draft.content;
         recovered = true;
       }
+      if (!current() || !inputReady()) return false;
       if (!skipLeave && !(await mayLeave())) return false;
       if (!current()) return false;
       const live = docRef.current;
@@ -2030,7 +2088,9 @@ export default function App() {
             msg("当前正文与引用快照无法匹配。打开当前文档时将跳过原引用行号。"),
             { title: msg("引用版本不匹配"), kind: "warning" },
           );
-          if (!openCurrent || !current()) return false;
+          if (!openCurrent || !current() || !inputReady()) return false;
+          if (!skipLeave && !(await mayLeave())) return false;
+          if (!current()) return false;
           target = undefined;
         }
       }
@@ -2120,32 +2180,38 @@ export default function App() {
     return true;
   }
   async function restoreOriginal() {
-    const doc = syncEditor();
-    if (!doc) return;
-    try {
+    await withDocumentLocked(async () => {
+      await saveInFlight.current;
+      await draftInFlight.current.catch(() => {});
+      const doc = syncEditor();
+      if (!doc?.missing) return;
+      const workspaceRoot = workspaceRef.current?.root;
       await invoke("create_file", { path: doc.path, content: doc.content });
-      await invoke("discard_draft", { path: doc.path });
+      await invoke("discard_draft", {
+        path: doc.path, workspaceRoot,
+        expected: { content: doc.content, baseHash: doc.hash },
+      });
       await refreshFiles();
-      await openPath(doc.path, undefined, true);
-      notify({ key: "已恢复原位置" });
-    } catch (e) {
-      fail(e);
-    }
+      if (await openPath(doc.path, undefined, true))
+        notify({ key: "已恢复原位置" });
+    }).catch(fail);
   }
   async function reloadDisk() {
-    if (
-      !document ||
-      !(await confirm(msg("放弃当前编辑并载入磁盘版本？"), {
+    await withDocumentLocked(async () => {
+      const doc = syncEditor();
+      if (!doc || !(await confirm(msg("放弃当前编辑并载入磁盘版本？"), {
         title: "载入磁盘版本",
         kind: "warning",
-      }))
-    )
-      return;
-    try {
-      const file = await invoke("read_file", { path: document.path });
+      }))) return;
+      await saveInFlight.current;
+      await draftInFlight.current.catch(() => {});
+      const workspaceRoot = workspaceRef.current?.root;
+      const file = await invoke("read_file", { path: doc.path });
       if (file.missing)
         throw new Error("原文件仍不存在，请恢复原位置或另存为。");
-      await invoke("discard_draft", { path: document.path });
+      if (file.draft) await invoke("discard_draft", {
+        path: doc.path, workspaceRoot, expected: file.draft,
+      });
       const next = {
         path: file.path,
         content: file.content,
@@ -2158,9 +2224,7 @@ export default function App() {
       setDocument(next);
       docRef.current = next;
       setError("");
-    } catch (e) {
-      fail(e);
-    }
+    }).catch(fail);
   }
   async function openBoardCard(path:string,card:string){
     const project=workspaceRef.current?.managedProjectId;
@@ -5327,7 +5391,9 @@ export default function App() {
                   {msg("已恢复未保存草稿，保存后写入原文件。")}
                 </div>
               )}
-              <div className="editor-container" onClick={e => {
+              <div className="editor-container"
+                inert={workspaceBusy || closing || libraryMutationBusy || nameBusy || documentBusy}
+                onClick={e => {
                 if (isPhoto || boardName(document.path) || !workspace?.managedProjectId || !document.content.includes("![") || !(e.target instanceof HTMLImageElement) || e.target.closest("button, a, .ProseMirror, .ed-image-dialog")) return;
                 const name=e.target.alt;
                 const offset=e.target.dataset.noteImageOffset;

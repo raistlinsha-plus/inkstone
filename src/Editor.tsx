@@ -47,6 +47,7 @@ export interface EditorHandle {
   selectedText: () => string;
   restorePosition: (position: EditorPosition) => void;
   getContent: () => string;
+  isComposing?: () => boolean;
   undo: () => void;
   redo: () => void;
   captureInsertion: () => InsertionTarget;
@@ -206,6 +207,7 @@ export default function Editor({
   };
   useImperativeHandle(handleRef, () => ({
     getContent: sync,
+    isComposing: () => inner.current?.isComposing?.() ?? false,
     focus: () => inner.current?.focus(),
     capturePosition: () => inner.current?.capturePosition(),
     selectedText: () => inner.current?.selectedText() ?? "",

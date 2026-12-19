@@ -121,6 +121,7 @@ export interface EditorHandle {
   selectedText: () => string;
   restorePosition: (position: EditorPosition) => void;
   getContent: () => string;
+  isComposing?: () => boolean;
   insertBlock: (kind: BlockKind, calendarView?: "agenda" | "month") => void;
   runInsertCommand: (id: string) => void;
   editTable?: (action:TableAction) => void;
@@ -210,6 +211,7 @@ export default function TextEditor({
   useImperativeHandle(
     handleRef,
     () => ({
+      isComposing: () => beforeComposition.current !== null,
       getContent: () => beforeComposition.current ?? readCurrent.current(),
       focus: () => {
         if (source.current) source.current.focus();
