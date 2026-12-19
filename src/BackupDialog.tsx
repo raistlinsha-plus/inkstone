@@ -2,12 +2,13 @@ import RecoverBackupNote, {
   type RecoverTarget,
   type BackupNote,
 } from "./library/RecoverBackupNote";
-import { msg } from "./i18n";
+import { msg, translate as t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
 import ModalDialog from "./ModalDialog";
+import { BackupStudio, type TransferProject } from "./assistant/StudioTransfer";
 interface BackupReport {
   path: string;
   files: number;
@@ -30,11 +31,15 @@ interface BackupValidation {
   warnings: string[];
 }
 export default function BackupDialog({
+  projects,
+  documentCount,
   target,
   onClose,
   onPrepare,
   onBusy,
 }: {
+  projects?: TransferProject[];
+  documentCount?: number;
   target?: RecoverTarget;
   onClose: () => void;
   onPrepare: () => Promise<boolean>;
@@ -53,12 +58,12 @@ export default function BackupDialog({
     [busy, setBusy] = useState(false);
   const flight = useRef(false),
     active = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    active.current = true;
+    return () => {
       active.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const select = async (which: "parent" | "path") => {
     try {
       const result = await open({
@@ -151,13 +156,48 @@ export default function BackupDialog({
           <X size={18} />
         </button>
       </div>
+      {projects && documentCount !== undefined && (
+        <strong className="backup-count">
+          {t(
+            "资料库内 · " +
+              projects.length +
+              " 个空间 · " +
+              documentCount +
+              " 篇文档",
+            "In the library · " +
+              projects.length +
+              " spaces · " +
+              documentCount +
+              " documents",
+          )}
+        </strong>
+      )}
       <p className="muted">
-        {msg(
-          "备份全部文档空间的正文、附件、目录、历史和恢复草稿。外部原件、系统设置、API密钥与系统口令不打包；索引可重新建立。未应用的内容块表单请先应用或取消。",
+        {t(
+          "资料库备份包含全部空间的正文、附件、目录、历史、恢复草稿与个人任务。请先应用或取消正在编辑的内容块。",
+          "The library backup includes documents, attachments, folders, revisions, recovery drafts and personal tasks in all spaces. Finish or cancel pending block edits first.",
         )}
       </p>
+      <p className="muted">
+        {t(
+          "创作素材按空间另存。外部原件、系统设置、API 密钥、口令、快记草稿、创作模板、摆设和任务对话链接留在本机。索引可重建。",
+          "Export studio assets separately for each space. External originals, settings, API keys, passwords, quick drafts, recipes, decorations and task links stay on this device. Indexes can be rebuilt.",
+        )}
+      </p>
+      {projects?.length ? (
+        <BackupStudio
+          projects={projects}
+          initial={target?.projectId}
+          busy={busy}
+          onBusy={(v) => {
+            flight.current = v;
+            setBusy(v);
+            onBusy(v);
+          }}
+        />
+      ) : null}
       <section className="backup-section">
-        <h3>{msg("1. 生成完整备份")}</h3>
+        <h3>{t("1. 生成资料库备份", "1. Create a library backup")}</h3>
         <label>
           {msg("保存位置")}
           <div className="path-picker">
@@ -232,6 +272,11 @@ export default function BackupDialog({
               {(validation.totalBytes / 1024 / 1024).toFixed(2)} MB · schema{" "}
               {validation.schemaVersion}
             </p>
+            {validation.valid && (
+              <small title={validation.manifestHash}>
+                SHA-256 · {validation.manifestHash.slice(0, 16)}…
+              </small>
+            )}
             {[...validation.issues, ...validation.warnings].map((i, n) => (
               <p key={n}>{i}</p>
             ))}
@@ -320,6 +365,9 @@ export default function BackupDialog({
             {report.files} {msg("个文件 ·")}{" "}
             {(report.totalBytes / 1024 / 1024).toFixed(2)} MB
           </p>
+          <small title={report.manifestHash}>
+            SHA-256 · {report.manifestHash.slice(0, 16)}…
+          </small>
           {report.warnings.map((w, i) => (
             <p key={i}>{w}</p>
           ))}

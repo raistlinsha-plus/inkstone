@@ -182,6 +182,15 @@ pub fn plan(
                             {
                                 return Some(format!("{}{}", encoded(name), suffix));
                             }
+                            if !image {
+                                match crate::studio::video_note::export_clip(
+                                    &path, relative, source, &folder,
+                                ) {
+                                    Ok(true) => return Some(format!("{relative}{suffix}")),
+                                    Ok(false) => (),
+                                    Err(e) => failure = Some(e),
+                                }
+                            }
                             let ext = source
                                 .extension()
                                 .and_then(|x| x.to_str())

@@ -1,3 +1,12 @@
+import type {
+  CreationRecord,
+  ImageRecord,
+  VideoRun,
+} from "../assistant/creationFlow";
+import { invoke } from "@tauri-apps/api/core";
+import { scanTrackedTasks } from "../content/tasks";
+import type { PersonalRecord } from "../tasks/personal";
+import { CircleCheck, Image as Picture, Play } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   searchPassages,
@@ -15,13 +24,23 @@ import {
 import ModalDialog from "../ModalDialog";
 import { useLocale } from "../i18n";
 import { isImeEvent } from "../platform/ime";
+import { layout } from "../library/Organization";
 import type { LibraryView } from "../library";
 import type { Workspace, SearchResult, FileEntry } from "../types";
 import "./quick-search.css";
 
 export type SearchDestination =
   | { kind: "file"; path: string; passage?: SearchResult }
-  | { kind: "history"; id: string; general: boolean }
+  | {
+      kind: "history";
+      id: string;
+      general: boolean;
+      turn?: string;
+      candidate?: string;
+    }
+  | { kind: "task"; id: string }
+  | { kind: "creation"; record: CreationRecord }
+  | { kind: "lookup"; query: string }
   | { kind: "full"; query: string };
 type Props = {
   workspace: Workspace;
@@ -60,7 +79,53 @@ export default function QuickSearch({
 }: Props) {
   const { t } = useLocale();
   const [project, setProject] = useState(workspace.managedProjectId || "");
-  const [tab, setTab] = useState<"files" | "history">("files");
+  const [tab, setTab] = useState<"files" | "history" | "tasks" | "works">(
+    "files",
+  );
+  const pref = "inkstone:recent-hidden";
+  const [hideRecent, setHideRecent] = useState(() => {
+    try {
+      return localStorage.getItem(pref) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [extra, setExtra] = useState<{
+    project: string;
+    tasks?: PersonalRecord[];
+    works?: CreationRecord[];
+    failure?: string;
+  }>();
+  useEffect(() => {
+    if (tab !== "tasks" && tab !== "works") return;
+    let live = true;
+    setExtra(undefined);
+    void (async () => {
+      if (tab === "tasks") {
+        const tasks = await invoke<PersonalRecord[]>("personal_task_list", {});
+        if (live) setExtra({ project, tasks: tasks ?? [] });
+      } else {
+        const [images, videos] = await Promise.all([
+          invoke<ImageRecord[]>("creation_list", { projectId: project }),
+          invoke<VideoRun[]>("video_list", { projectId: project }),
+        ]);
+        const works: CreationRecord[] = [
+          ...(images ?? []).map((v) => ({ ...v, kind: "image" as const })),
+          ...(videos ?? []).map((v) => ({ ...v, kind: "video" as const })),
+        ];
+        if (live)
+          setExtra({
+            project,
+            works: works.sort((a, b) => b.createdAt - a.createdAt),
+          });
+      }
+    })().catch((e) => {
+      if (live) setExtra({ project, failure: displayError(e) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [project, tab]);
   const [value, setValue] = useState("");
   const [selected, setSelected] = useState(0);
   const [opening, setOpening] = useState(false);
@@ -76,6 +141,20 @@ export default function QuickSearch({
   const term = value.trim(),
     key = JSON.stringify([tab, project, term]);
   const projects = library.projects.filter((p) => !p.archived);
+  const [folders,setFolders] = useState<{space:string; locations:Record<string,string>}>();
+  useEffect(() => {
+    if (!project || tab !== "files") return;
+    let live = true;
+    void layout(project).then(result => {
+      if (live && result?.locations) setFolders({space:project,locations:result.locations});
+    }).catch(() => { /* A readable space label is still available offline. */ });
+    return () => { live=false; };
+  }, [project,tab]);
+  const readablePath = (d:{title:string;path:string}) => {
+    if (!project) return d.title === d.path ? "" : d.path;
+    const folder = folders?.space === project && "id" in d && typeof d.id === "string" ? folders.locations[d.id] : "";
+    return [projects.find(p=>p.id===project)?.title ?? workspace.name,folder].filter(Boolean).join(" / ");
+  };
   const titles = useMemo(() => {
     if (tab !== "files" || !term) return [];
     const candidates = project
@@ -88,20 +167,25 @@ export default function QuickSearch({
       .filter(
         (d) =>
           d.title.toLowerCase().includes(lower) ||
-          d.path.toLowerCase().includes(lower),
+          (project ? readablePath(d) : d.path).toLowerCase().includes(lower),
       )
       .slice(0, 12);
-  }, [tab, term, project, library.documents, workspace.files]);
+  }, [tab, term, project, folders, library.documents, library.projects, workspace.files]);
   useEffect(() => {
     setSelected(0);
     setFailure("");
-    if (tab === "files" && !term) return;
+    if (
+      tab === "tasks" ||
+      tab === "works" ||
+      (tab === "files" && !term && hideRecent)
+    )
+      return;
     let live = true;
     const timer = setTimeout(async () => {
       try {
         const args = { projectId: project || null, query: term };
         const next =
-          tab === "files"
+          tab === "files" && term
             ? { passages: await searchPassages(args) }
             : { history: await searchHistory(args) };
         if (live) setResult({ key, ...next });
@@ -113,7 +197,7 @@ export default function QuickSearch({
       live = false;
       clearTimeout(timer);
     };
-  }, [key, tab, project, term]);
+  }, [key, tab, project, term, hideRecent]);
   const current = result?.key === key ? result : undefined;
   type Row = {
     key: string;
@@ -125,7 +209,7 @@ export default function QuickSearch({
   const rows: Row[] = titles.map((d) => ({
     key: "file" + d.path,
     title: d.title,
-    detail: d.path !== d.title ? d.path : "",
+    detail: readablePath(d),
     group: t("文档", "Documents"),
     target: { kind: "file", path: d.path },
   }));
@@ -140,12 +224,84 @@ export default function QuickSearch({
     });
   for (const hit of current?.history || [])
     rows.push({
-      key: hit.id,
+      key: hit.id + (hit.turn ?? ""),
       title: hit.title,
-      detail: hit.general ? t("普通问答", "General chat") : hit.scopeLabel,
+      detail:
+        hit.excerpt ||
+        (hit.general ? t("普通问答", "General chat") : hit.scopeLabel),
       group: t("会话", "Conversations"),
-      target: { kind: "history", id: hit.id, general: hit.general },
+      target: {
+        kind: "history",
+        id: hit.id,
+        general: hit.general,
+        ...(hit.turn ? { turn: hit.turn, candidate: hit.candidate } : {}),
+      },
     });
+  if (tab === "files" && !term) {
+    const recent = rows.map((row, i) => ({
+      row,
+      at: Date.parse(current?.history?.[i]?.updatedAt ?? "") || 0,
+    }));
+    for (const d of library.documents) {
+      if (d.projectId !== project || d.status !== "ready" || !d.opened)
+        continue;
+      recent.push({
+        row: {
+          key: d.id,
+          title: d.title,
+          detail: readablePath(d),
+          target: { kind: "file", path: d.path },
+          group: "",
+        },
+        at: d.opened < 1e12 ? d.opened * 1000 : d.opened,
+      });
+    }
+    rows.length = 0;
+    if (!hideRecent)
+      for (const { row } of recent.sort((a, b) => b.at - a.at).slice(0, 5))
+        rows.push({ ...row, group: t("继续上次", "Resume") });
+  }
+  if (tab === "tasks" && extra?.project === project)
+    for (const r of extra.tasks ?? []) {
+      if (!r.content?.toLowerCase().includes(term.toLowerCase())) continue;
+      const task = scanTrackedTasks(r.content)[0];
+      if (!task || !task.title.toLowerCase().includes(term.toLowerCase()))
+        continue;
+      rows.push({
+        key: r.id,
+        title: task.title,
+        detail: [
+          task.done
+            ? t("已完成", "Done")
+            : task.inProgress
+              ? t("进行中", "In progress")
+              : t("待开始", "Open"),
+          task.due,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        group: t("个人任务", "Personal tasks"),
+        target: { kind: "task", id: r.id },
+      });
+      if (rows.length === 100) break;
+    }
+  if (tab === "works" && extra?.project === project)
+    for (const item of extra.works ?? []) {
+      if (
+        !(item.prompt + " " + item.model)
+          .toLowerCase()
+          .includes(term.toLowerCase())
+      )
+        continue;
+      rows.push({
+        key: item.id,
+        title: item.prompt,
+        detail: item.model,
+        group: t("最近创作", "Recent creations"),
+        target: { kind: "creation", record: item },
+      });
+      if (rows.length === 100) break;
+    }
   const active = Math.min(selected, rows.length - 1);
   useEffect(() => {
     if (active >= 0)
@@ -171,7 +327,16 @@ export default function QuickSearch({
       setOpening(false);
     }
   };
-  const loading = !current && (tab === "history" || !!term);
+  const loading =
+    tab === "tasks" || tab === "works"
+      ? extra?.project !== project
+      : !current && (tab === "history" || !!term);
+  const extraHint =
+    tab === "tasks"
+      ? t("查找个人任务", "Find personal tasks")
+      : tab === "works"
+        ? t("查找图片或视频", "Find images or video")
+        : null;
   return (
     <ModalDialog
       label={t("搜索工作台", "Search workspace")}
@@ -189,9 +354,11 @@ export default function QuickSearch({
           maxLength={200}
           value={value}
           aria-label={
-            tab === "files"
-              ? t("查找标题或原文", "Find a title or passage")
-              : t("查找会话或提问", "Find a chat or question")
+            extraHint
+              ? extraHint
+              : tab === "files"
+                ? t("查找标题或原文", "Find a title or passage")
+                : t("查找会话或提问", "Find a chat or question")
           }
           aria-autocomplete="list"
           aria-expanded="true"
@@ -200,12 +367,14 @@ export default function QuickSearch({
             active >= 0 ? resultsId + "-" + active : undefined
           }
           placeholder={
-            tab === "files"
-              ? t("查找标题或原文…", "Find a title or passage…")
-              : t(
-                  "查找会话标题或以前的提问…",
-                  "Find a chat or an earlier question…",
-                )
+            extraHint
+              ? extraHint
+              : tab === "files"
+                ? t("查找标题或原文…", "Find a title or passage…")
+                : t(
+                    "查找会话标题或以前的提问…",
+                    "Find a chat or an earlier question…",
+                  )
           }
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
@@ -239,23 +408,30 @@ export default function QuickSearch({
       </div>
       <div className="quick-search-filters">
         <div role="group" aria-label={t("查找内容", "Search for")}>
-          {(["files", "history"] as const).map((k) => (
-            <button
-              type="button"
-              key={k}
-              aria-pressed={tab === k}
-              onClick={() => {
-                setTab(k);
-                input.current?.focus();
-              }}
-            >
-              {k === "files"
-                ? t("空间资料", "Space files")
-                : t("会话历史", "Chat history")}
-            </button>
-          ))}
+          {(["files", "history", "tasks", "works"] as const)
+            .filter((k) => k !== "works" || !!project)
+            .map((k) => (
+              <button
+                type="button"
+                key={k}
+                aria-pressed={tab === k}
+                onClick={() => {
+                  setTab(k);
+                  input.current?.focus();
+                }}
+              >
+                {k === "files"
+                  ? t("空间资料", "Space files")
+                  : k === "tasks"
+                    ? t("个人任务", "Tasks")
+                    : k === "works"
+                      ? t("作品", "Creations")
+                      : t("会话历史", "Chat history")}
+              </button>
+            ))}
         </div>
         <select
+          hidden={tab === "tasks"}
           value={project}
           aria-label={t("搜索空间", "Search in space")}
           onChange={(e) => {
@@ -298,7 +474,15 @@ export default function QuickSearch({
               onPointerMove={() => setSelected(i)}
               onClick={() => void enter(row.target)}
             >
-              {row.target.kind === "history" ? (
+              {row.target.kind === "task" ? (
+                <CircleCheck size={17} />
+              ) : row.target.kind === "creation" ? (
+                row.target.record.kind === "image" ? (
+                  <Picture size={17} />
+                ) : (
+                  <Play size={17} />
+                )
+              ) : row.target.kind === "history" ? (
                 <MessageSquareText size={17} />
               ) : row.target.kind === "file" && row.target.passage ? (
                 <TextQuote size={17} />
@@ -314,7 +498,29 @@ export default function QuickSearch({
         ))}
       </div>
       <div className="quick-search-status" role="status">
+        {tab === "files" && !term && (
+          <button
+            type="button"
+            className="text-button"
+            style={{ float: "right" }}
+            onClick={() => {
+              setHideRecent(!hideRecent);
+              try {
+                localStorage.setItem(pref, hideRecent ? "0" : "1");
+              } catch {
+                /* optional */
+              }
+            }}
+          >
+            {hideRecent
+              ? t("显示最近", "Show recent")
+              : t("隐藏最近", "Hide recent")}
+          </button>
+        )}
         {failure ||
+          ((tab === "tasks" || tab === "works") &&
+            extra?.project === project &&
+            extra.failure) ||
           current?.error ||
           (loading
             ? t("正在本机查找…", "Searching locally…")
@@ -328,6 +534,13 @@ export default function QuickSearch({
                 : t("没有找到匹配项", "No matches"))}
       </div>
       {tab === "files" && (
+        <div className="quick-search-actions">
+        {project && term && <button type="button" className="quick-search-full"
+          title={t("在 AI 问答中准备本机精确查找，不调用模型", "Prepare a local search in Chat without calling a model")}
+          disabled={opening || Array.from(term).length > 100}
+          onClick={() => void enter({kind:"lookup", query:term})}>
+          {t("本机查原文", "Find text locally")} <ArrowRight size={15} />
+        </button>}
         <button
           type="button"
           className="quick-search-full"
@@ -337,6 +550,7 @@ export default function QuickSearch({
           {t("进入完整资料检索", "Open detailed search")}
           <ArrowRight size={15} />
         </button>
+        </div>
       )}
     </ModalDialog>
   );

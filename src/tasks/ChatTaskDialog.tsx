@@ -1,3 +1,4 @@
+import DateField from "../calendar/DateField";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "../ModalDialog";
@@ -5,6 +6,7 @@ import { isTaskNote } from "../library/mediaTypes";
 import type { LibraryView } from "../library";
 import type { FileData, SaveResult } from "../types";
 import { useLocale } from "../i18n";
+import { documentChatTasks } from "./TaskChat";
 import { appendTrackedTasks } from "../content/tasks";
 import {
   actionId,
@@ -309,10 +311,12 @@ export default function ChatTaskDialog({
           fromQuestion: !!selected[i].fromQuestion,
         })),
       });
+      const taskIds = tasks.map((task) => task.id);
+      documentChatTasks(id, taskIds);
       onSaved({
         projectId: project,
         documentId: id,
-        taskIds: tasks.map((task) => task.id),
+        taskIds,
         before: data,
         after,
         result,
@@ -491,11 +495,10 @@ export default function ChatTaskDialog({
           </label>
           <label>
             {t("截止日", "Due date")}
-            <input
-              type="date"
+            <DateField
               value={r.due}
               disabled={working}
-              onChange={(e) => update(i, { due: e.target.value })}
+              onChange={(due) => update(i, { due })}
             />
           </label>
           <button
@@ -595,7 +598,13 @@ export default function ChatTaskDialog({
             (saveAnswer && (!activeProject || !noteTitle.trim())) ||
             selected.some((r) => !r.title.trim())
           }
-          onClick={() => void save()}
+          onClick={(e) => {
+            const invalid = e.currentTarget
+              .closest(".chat-task-dialog")
+              ?.querySelector<HTMLInputElement>(".date-field input:invalid");
+            if (invalid) invalid.reportValidity();
+            else void save();
+          }}
         >
           {office
             ? t("应用所选", "Apply selected")

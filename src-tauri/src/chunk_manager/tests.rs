@@ -55,6 +55,7 @@ impl Fixture {
             strategy: policy.into(),
             max_chars: 600,
             edits: vec![],
+            preview_query: None,
             revision: None,
         }
     }
@@ -358,6 +359,7 @@ fn managed_trash_and_archive_prevent_replay_and_cross_space_paths_fail_closed() 
         strategy: "length".into(),
         max_chars: 600,
         edits: vec![],
+        preview_query: None,
         revision: None,
     };
     let token = prepare(
@@ -420,6 +422,7 @@ fn portable_backup_rebuilds_checked_manual_boundaries_undo_and_answer_preference
             index: 1,
             at: None,
         }],
+        preview_query: None,
         revision: Some(source.revision),
     };
     let cancel = AtomicBool::new(false);
@@ -549,6 +552,7 @@ fn half_line_exclusions_survive_retrieval_and_short_passage_fallback_in_external
         evidence_count: 1,
         strict_reader_floor: None,
         expand_parents: false,
+        expand_slices: false,
         candidate_count: 1,
         retrieval_mode: "keyword".into(),
         rerank_status: "disabled".into(),
@@ -568,6 +572,15 @@ fn half_line_exclusions_survive_retrieval_and_short_passage_fallback_in_external
         assert_eq!(passages.len(), 1);
         assert_eq!(passages[0].text, "本机");
     }
+    found.expand_slices = true;
+    let expanded = crate::candidate_reading::fast_context(&f.ws, &found, 3200, Some(FILE), None);
+    assert_eq!(expanded[0].text, "# 版本记录\n\n本机");
+    assert_eq!((expanded[0].start_line,expanded[0].end_line),(1,3));
+    assert!(!allows_full_text(&c,FILE).unwrap());
+    // A limited context may still include the original short hit.
+    assert_eq!(crate::candidate_reading::fast_context(&f.ws, &found, 202, Some(FILE), None)[0].text,"本机");
+    let passages = crate::candidate_reading::workspace_candidates(&state, &f.ws, None, &found, None).unwrap();
+    assert_eq!(passages[0].text, expanded[0].text);
     found.results[0].text.push_str("拼入已排除的内容");
     assert!(crate::candidate_reading::workspace_candidates(
         &state,
@@ -601,4 +614,16 @@ fn reset_only_vectors_keeps_manual_exclusions_and_undo() {
     tx.commit().unwrap();
     assert_eq!(counts(&conn,FILE,Some(&hash)).unwrap(),(3,0,0,false));
     assert_eq!(db::lexical(&conn,"10246",Some(FILE)).len(),1);
+}
+
+#[test]
+fn excluded_headings_stay_out_of_keywords_and_pending_vectors() {
+    let f = Fixture::new();
+    f.create(FILE, DOC, false);
+    f.run(&f.edit("exclude", 0, None)).unwrap();
+    let c = db::open(&f.ws.db).unwrap();
+    assert!(db::lexical(&c, "记录", Some(FILE)).is_empty());
+    let pending = pending(&c,FILE,DOC,vec![],&Provider{enabled:true,..Default::default()},"profile").unwrap();
+    assert!(!pending.inputs.is_empty());
+    assert!(pending.inputs.iter().all(|input| !input.contains("版本记录")));
 }

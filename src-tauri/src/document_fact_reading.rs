@@ -238,9 +238,19 @@ pub(super) async fn answer(
         );
         return Ok(Some(doc.finish(reply, vec![doc.hit(line, line, String::new(), original.to_owned())])));
     }
-    let factual = factual || (selected && req.previous.is_none() && size<=2800 &&
-        q.trim_end_matches(['？','?','。']).contains(['？','?','；',';']) &&
-        mentions_record_content(&q,text));
+    // A configured sentence review should get independent questions before
+    // auto-routing expands a single matching topic into a whole-note request.
+    // Keep explicit full-document and record-set instructions authoritative.
+    let implicit_compound = selected && req.previous.is_none() && size <= 2800
+        && q.trim_end_matches(['？', '?', '。']).contains(['？', '?', '；', ';'])
+        && mentions_record_content(&q, text);
+    if implicit_compound && !factual && !record_question && !field_question
+        && crate::evidence_reader::split_facets(req.question).len() > 1
+        && crate::candidate_reading::provider_allowed(state, req.config, Some(req.approval))?
+    {
+        return Ok(None);
+    }
+    let factual = factual || implicit_compound;
     let long = size > 8000 || text.lines().count() > 240 || size > req.config.context_chars;
     let mut subjects = named_subjects(req.question, text);
     for (_, rows) in &mut subjects {

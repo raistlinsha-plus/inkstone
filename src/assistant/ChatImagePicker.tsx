@@ -215,7 +215,10 @@ export function ChatImagePicker({
   );
 }
 
+import Multimodal,{visionChoice,type VisionTarget} from "../Multimodal";
+import { modelsFor,type ModelCatalog } from "../modelCatalog";
 export function ConfirmChatImage({
+  catalog,initialReference,
   photo,
   endpoint,
   defaultModel,
@@ -228,9 +231,15 @@ export function ConfirmChatImage({
   defaultModel: string;
   imageQuestion?: string;
   onClose: () => void;
-  onConfirm: (model: string, previewHash: string) => void;
+  catalog?:ModelCatalog;
+  initialReference?:string;
+  onConfirm: (model: string, previewHash: string,target?:VisionTarget) => void;
 }) {
-  const [model, setModel] = useState(defaultModel);
+  const [typed, setModel] = useState(defaultModel);
+  const [selected,choose]=useState(initialReference??"");
+  const choice=visionChoice(catalog,selected);
+  const useCatalog=!!selected||modelsFor(catalog,"vision").length>0;
+  const model=useCatalog?choice?.model??"":typed;
   const state = usePreview(photo);
   return (
     <ModalDialog
@@ -260,15 +269,16 @@ export function ConfirmChatImage({
             )}
       </p>
       {imageQuestion && <p>{imageQuestion}</p>}
+      {useCatalog?<Multimodal catalog={catalog} selected={selected} choose={choose}/>:<>
       <small className="chat-image-endpoint">{endpoint}</small>
       <label className="chat-image-model">
-        {t("视觉模型", "Vision model")}
+        {t("多模态", "Multimodal")}
         <input
           value={model}
           maxLength={256}
           onChange={(e) => setModel(e.target.value)}
         />
-      </label>
+      </label></>}
       <footer>
         <button type="button" data-autofocus onClick={onClose}>
           {t("取消", "Cancel")}
@@ -277,13 +287,13 @@ export function ConfirmChatImage({
           type="button"
           className="primary"
           disabled={
-            !endpoint ||
+            !(choice?.address||endpoint) ||
             !model.trim() ||
             !state?.preview?.hash ||
             !state.preview.url
           }
           onClick={() =>
-            state?.preview && onConfirm(model.trim(), state.preview.hash)
+            state?.preview && (choice?onConfirm(choice.model,state.preview.hash,choice):onConfirm(model.trim(), state.preview.hash))
           }
         >
           {t("发送图片", "Send image")}

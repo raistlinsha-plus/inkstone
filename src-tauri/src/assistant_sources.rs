@@ -119,6 +119,17 @@ pub struct Trace {
     pub unread: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reading: Option<ReadingReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) inventory: Option<crate::assistant_runtime::inventory::Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) outline: Option<OutlineCoverage>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub(crate) struct OutlineCoverage {
+    pub total: usize,
+    pub reached: usize,
+    pub gaps: Vec<usize>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -248,6 +259,16 @@ pub fn validate_trace(value: &serde_json::Value) -> Result<(), String> {
     let trace: Trace = serde_json::from_value(value.clone()).map_err(|_| "查阅轨迹格式无效")?;
     if trace.history_context.as_ref().is_some_and(|h| h.used > h.available || h.available > 200 || h.used > 32) {
         return Err("对话上下文范围无效".into());
+    }
+    if trace.inventory.as_ref().is_some_and(|r| !r.valid() || trace.reading.is_some() || trace.route!="local") {
+        return Err("空间盘点记录无效".into());
+    }
+    if trace.outline.as_ref().is_some_and(|outline| {
+        trace.reading.is_none() || outline.total == 0 || outline.reached > outline.total
+            || outline.gaps.len() > (outline.total - outline.reached).min(4)
+            || outline.gaps.contains(&0)
+    }) {
+        return Err("章节阅读范围无效".into());
     }
     if let Some(r) = &trace.reading {
         if r.hash.len() != 64

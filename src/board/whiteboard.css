@@ -1,0 +1,957 @@
+.wb {
+  --wb-surface: color-mix(in srgb, var(--ui-overlay) 97%, transparent);
+  --wb-shadow: 0 1px 3px #1830280a, 0 5px 17px #1830280c;
+  --wb-handle: var(--ui-accent);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  height: 100%;
+  overflow: clip;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wb[data-large] {
+  position: fixed;
+  inset: 47px 0 0;
+  height: auto;
+  z-index: 40;
+}
+.wb .wb-area {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  isolation: isolate;
+  touch-action: none;
+  outline: none;
+}
+.wb-area[data-grid] {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ui-control-line) 26%, transparent) 0.85px,
+    transparent 0.95px
+  );
+}
+.wb .wb-area[data-mode="pan"],
+.wb .wb-area[data-mode="pan"] * {
+  cursor: grab;
+}
+.wb .wb-area[data-mode="pan"]:active,
+.wb .wb-area[data-mode="pan"]:active * {
+  cursor: grabbing;
+}
+.wb .wb-area:is([data-mode="insert"], [data-mode="draw"], [data-mode="link"]),
+.wb
+  .wb-area:is([data-mode="insert"], [data-mode="draw"], [data-mode="link"])
+  * {
+  cursor: crosshair;
+}
+.wb .wb-dock,
+.wb-starters,
+.wb-map {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  z-index: 3;
+  color: var(--ui-text);
+  background: var(--wb-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  box-shadow: var(--wb-shadow);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.wb :is(.wb-dock, .wb-status, .wb-starters, .wb-card header) button,
+.wb-list button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font: inherit;
+  color: inherit;
+  line-height: 1.35;
+  min-height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 7px;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.wb
+  :is(.wb-dock, .wb-status, .wb-starters, .wb-card header)
+  button:enabled:hover,
+.wb-list button:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.wb
+  :is(.wb-dock, .wb-status)
+  button:is([aria-pressed="true"], [aria-expanded="true"]) {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.wb button:focus-visible,
+.wb-card:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.wb :is(.wb-dock, .wb-status) button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.wb .wb-dock svg,
+.wb-status svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.85;
+}
+.wb .wb-dock svg + svg {
+  width: 10px;
+  margin-left: -3px;
+}
+.wb-dock b {
+  display: block;
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--ui-line);
+}
+.wb-tools {
+  top: 50%;
+  left: 14px;
+  transform: translateY(-50%);
+  max-height: calc(100% - 120px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  flex-direction: column;
+}
+.wb .wb-tools button {
+  min-height: 34px;
+  min-width: 34px;
+}
+.wb .wb-tools button:first-child[aria-pressed="true"] {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.wb .wb-tools svg {
+  width: 18px;
+  height: 18px;
+}
+.wb-tools b {
+  height: 1px;
+  width: 24px;
+  margin: 3px 0;
+}
+.wb-strip {
+  top: 13px;
+  left: 14px;
+}
+.wb-ai {
+  top: 13px;
+  right: 14px;
+}
+.wb .wb-ai button:not(:disabled):first-child {
+  color: var(--ui-accent);
+}
+.wb-zoom {
+  right: 14px;
+  bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wb-zoom button:nth-child(5) {
+  min-width: 50px;
+}
+.wb .wb-status {
+  position: absolute;
+  bottom: 15px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  color: var(--ui-muted);
+  gap: 6px;
+  font-size: 12px;
+  max-width: calc(100% - 294px);
+  white-space: nowrap;
+}
+.wb-status span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb .wb-status button {
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+  box-shadow: 0 1px 3px #12191a08;
+}
+.wb .wb-map {
+  box-sizing: border-box;
+  width: 166px;
+  height: 106px;
+  bottom: 62px;
+  right: 14px;
+  padding: 6px;
+  cursor: crosshair;
+}
+.wb .wb-help {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  bottom: 54px;
+  left: 14px;
+  padding: 14px;
+  max-height: calc(100% - 64px);
+  overflow: auto;
+}
+.wb-help div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+}
+.wb-help kbd {
+  font: inherit;
+  color: var(--ui-muted);
+  background: var(--ui-hover);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.wb .wb-pop {
+  width: 174px;
+  padding: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  z-index: 6;
+}
+.wb .wb-pop button,
+.wb .fly-layers button,
+.wb .fly-arrow button {
+  justify-content: flex-start;
+  gap: 9px;
+  padding-inline: 10px;
+}
+.wb .wb-palette {
+  left: 66px;
+  top: 50%;
+  transform: translateY(-40%);
+  padding: 7px;
+}
+.wb-shape-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+}
+.wb .wb-shape-grid button {
+  flex-direction: column;
+  width: 79px;
+  height: 62px;
+  font-size: 11px;
+}
+.wb .wb-shape-grid svg {
+  height: 22px;
+  width: 22px;
+  stroke-width: 1.5;
+}
+.wb-context-row,
+.wb-inline,
+.wb-paints {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.wb .wb-context {
+  padding: 4px;
+  max-width: calc(100% - 12px);
+  z-index: 5;
+}
+.wb-context-row {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.wb-context-row > * {
+  flex: none;
+}
+.wb-count {
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ui-accent);
+}
+.wb .wb-context input,
+.wb-context select {
+  width: clamp(112px, 21cqw, 222px);
+  padding: 6px 7px;
+  border-radius: 7px;
+  background: var(--ui-field);
+  font: inherit;
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text);
+}
+.wb-context select {
+  width: auto;
+}
+.wb .wb-paints button {
+  min-width: 22px;
+  padding: 0 4px;
+}
+.wb-paints i {
+  display: block;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  border: 1px solid #545c543f;
+}
+.wb .wb-paints button[aria-pressed="true"] {
+  background: transparent;
+}
+.wb .wb-paints button[aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2px var(--ui-overlay),
+    0 0 0 3px var(--ui-accent);
+}
+.wb .wb-fly {
+  top: calc(100% + 5px);
+  left: 0;
+  padding: 6px;
+  flex-direction: column;
+  align-items: stretch;
+}
+.wb .wb-fly[data-up] {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+.wb .wb-fly:is(.fly-arrow, .fly-layers, .fly-format) {
+  right: 0;
+  left: auto;
+}
+.wb .wb-order {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.wb-inline {
+  justify-content: space-between;
+  gap: 4px;
+}
+.wb .wb-inline button span {
+  font-size: 11px;
+}
+.wb .wb-inline button:has(span) svg {
+  display: none;
+}
+.wb-dash {
+  width: 16px;
+  border-bottom: 1.5px dashed currentColor;
+}
+.wb-starters {
+  display: block;
+  top: 49%;
+  left: calc(50% + 12px);
+  width: min(502px, calc(100% - 132px));
+  transform: translate(-50%, -50%);
+  padding: 14px 17px;
+  background: var(--ui-overlay);
+  white-space: normal;
+  box-shadow: 0 6px 30px #1625180d;
+  border-radius: 16px;
+}
+.wb-starters header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 10px 2px;
+  font-size: 14px;
+}
+.wb-starters > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.wb .wb-starters > div button {
+  flex-direction: column;
+  height: 116px;
+  gap: 7px;
+  padding: 0 4px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-paper);
+  font-size: 13px;
+}
+.wb .wb-starters > div button:hover {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.wb-starters svg {
+  max-width: 100%;
+}
+.wb-starters p {
+  margin: 14px 0 1px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  text-align: center;
+}
+.wb-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.wb-lines {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.wb-lines path:not(.wb-hit, marker path) {
+  fill: none;
+}
+.wb-stroke {
+  stroke: var(--ui-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wb-hit {
+  stroke: transparent;
+  fill: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.wb-hit:hover + .wb-stroke,
+.wb-lines [data-chosen] .wb-stroke {
+  filter: drop-shadow(0 0 3px var(--ui-accent));
+}
+.wb-guide line:not([marker-end]) {
+  stroke: #df6498;
+}
+.wb-plane polyline {
+  stroke: var(--ui-text);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+.wb-plane .wb-edge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--ui-paper);
+  color: var(--ui-accent);
+  font-size: 12px;
+  white-space: nowrap;
+  max-width: 175px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.wb-plane .wb-edge:hover {
+  border-color: var(--ui-accent);
+}
+.wb-box,
+.wb-ghost {
+  position: absolute;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ui-selected) 44%, transparent);
+  border: 1px solid var(--ui-accent);
+}
+.wb-ghost {
+  border-style: dashed;
+}
+.wb-ghost[data-shape="diamond"] {
+  border: 0;
+  background: color-mix(in srgb, var(--ui-accent) 24%, transparent);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.wb-card {
+  --shade: var(--ui-overlay);
+  --stroke: color-mix(in srgb, var(--ui-control-line) 53%, transparent);
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--shade);
+  border: 1px solid var(--stroke);
+  cursor: move;
+}
+.wb-card[data-shape="sticky"] {
+  box-shadow:
+    0 2px 4px #1926100d,
+    0 6px 16px #18311707;
+}
+.wb-card[data-shape="label"] {
+  background: none;
+  border-color: transparent;
+}
+.wb-card[data-shape="diamond"] {
+  background: none;
+  border: 0;
+}
+.wb-card .wb-diamond {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.wb-diamond path {
+  stroke: var(--stroke);
+  fill: var(--shade);
+}
+.wb-card[data-stroke="dash"] .wb-diamond path {
+  stroke-dasharray: 6 4;
+}
+.wb-card[data-kind="ink"] {
+  background: none;
+  border-color: transparent;
+  pointer-events: none;
+}
+.wb-card[data-kind="ink"] polyline {
+  pointer-events: stroke;
+}
+.wb-card[data-paint="sun"] {
+  --shade: color-mix(in srgb, var(--ui-overlay), #ffc943 24%);
+}
+.wb-card[data-paint="mint"] {
+  --shade: color-mix(in srgb, var(--ui-overlay), #51be87 20%);
+}
+.wb-card[data-paint="sky"] {
+  --shade: color-mix(in srgb, var(--ui-overlay), #5698e8 20%);
+}
+.wb-card[data-paint="rose"] {
+  --shade: color-mix(in srgb, var(--ui-overlay), #f98177 21%);
+}
+.wb-card[data-kind="frame"] {
+  background: color-mix(in srgb, var(--shade) 60%, transparent);
+  box-shadow: none;
+  justify-content: flex-start;
+}
+.wb-card[data-stroke="dash"] {
+  border-style: dashed;
+}
+.wb-card[data-stroke="none"] {
+  --stroke: transparent;
+}
+.wb-card[data-picked],
+.wb-card[data-to] {
+  outline: calc(1.7px * var(--wb-scale)) solid var(--wb-handle);
+  outline-offset: calc(2px * var(--wb-scale));
+}
+.wb-card[data-to] {
+  box-shadow: 0 0 0 6px var(--ui-selected);
+}
+/* During editing the shape itself is the focus indicator. No nested form
+   outlines, and no rectangular ring around an ellipse or a diamond. */
+.wb-card[data-editing] {
+  outline: none;
+  cursor: text;
+}
+.wb-card[data-editing]:not([data-shape="diamond"]) {
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 calc(3px * var(--wb-scale))
+    color-mix(in srgb, var(--ui-focus) 12%, transparent);
+}
+.wb-card[data-editing][data-shape="label"] {
+  background: color-mix(in srgb, var(--ui-overlay) 90%, transparent);
+  border-radius: 5px;
+}
+.wb-card[data-editing] .wb-diamond path {
+  stroke: var(--ui-focus);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+@media (forced-colors: active) {
+  .wb-card[data-editing] {
+    outline: 2px solid Highlight;
+  }
+}
+.wb-card header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 16px;
+  font-size: 12px;
+}
+.wb .wb-card header button {
+  min-height: 18px;
+  padding: 0;
+  justify-content: flex-start;
+  min-width: 0;
+  flex: 1;
+  color: var(--ui-accent);
+}
+.wb-card header button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-card header button:disabled {
+  text-decoration: line-through;
+}
+.wb-card header svg {
+  flex: none;
+}
+.wb-card .wb-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+  color: var(--ui-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.wb-card:not([data-shape="sticky"]) .wb-text {
+  flex: 0 1 auto;
+  max-height: 100%;
+  margin-block: auto;
+}
+.wb-card[data-editing] .wb-text {
+  overflow: hidden;
+}
+.wb-card .wb-text > span {
+  visibility: hidden;
+}
+.wb-card .wb-text textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  margin: 0;
+  resize: none;
+  appearance: none;
+  overflow: auto;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  white-space: inherit;
+  overflow-wrap: inherit;
+  scrollbar-width: thin;
+  caret-color: var(--ui-focus);
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+.wb-card em {
+  color: var(--ui-muted);
+  font-style: normal;
+}
+.wb-card[data-kind="frame"] .wb-text {
+  flex: none;
+  height: 27px;
+}
+.wb-card[data-kind="photo"] img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.wb-card[data-kind="photo"] .wb-text {
+  flex: none;
+  height: 21px;
+}
+.wb-card[data-kind="photo"] .wb-text:empty {
+  display: none;
+}
+.wb-grip,
+.wb-card [data-port],
+.wb-end {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  z-index: 2;
+  transform: translate(-50%, -50%) scale(var(--wb-scale));
+}
+.wb-grip:after,
+.wb-end:after,
+.wb-card [data-port]:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--ui-overlay);
+  border: 1.5px solid var(--wb-handle);
+}
+.wb-grip[data-resize]:not(
+    [data-resize="nw"],
+    [data-resize="ne"],
+    [data-resize="sw"],
+    [data-resize="se"]
+  ):after {
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+}
+.wb-card [data-port] {
+  display: none;
+  cursor: crosshair;
+  width: 21px;
+  height: 21px;
+}
+.wb-area[data-mode="select"] .wb-card:is(:hover, [data-picked]) [data-port] {
+  display: grid;
+}
+/* Bridge the gap on hover so a port remains reachable before selection. */
+.wb-card:not([data-picked]) [data-port]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.wb-card [data-port="left"]::before {
+  margin-right: -12px;
+}
+.wb-card [data-port="right"]::before {
+  margin-left: -12px;
+}
+.wb-card [data-port="top"]::before {
+  margin-bottom: -12px;
+}
+.wb-card [data-port="bottom"]::before {
+  margin-top: -12px;
+}
+.wb-card [data-port="left"] {
+  transform: translate(-50%, -50%) scale(var(--wb-scale)) translateX(-19px);
+}
+.wb-card [data-port="right"] {
+  transform: translate(-50%, -50%) scale(var(--wb-scale)) translateX(19px);
+}
+.wb-card [data-port="top"] {
+  transform: translate(-50%, -50%) scale(var(--wb-scale)) translateY(-19px);
+}
+.wb-card [data-port="bottom"] {
+  transform: translate(-50%, -50%) scale(var(--wb-scale)) translateY(19px);
+}
+.wb-card [data-port]:after,
+.wb-end:after {
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  background: var(--wb-handle);
+  border: 1.5px solid var(--ui-overlay);
+  box-shadow: 0 0 0 1px var(--wb-handle);
+}
+.wb-card [data-port]:hover:after {
+  width: 15px;
+  height: 15px;
+}
+.wb-end {
+  cursor: crosshair;
+  pointer-events: auto;
+}
+.wb-fallback {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  height: 100%;
+  text-align: center;
+}
+.wb-list button {
+  min-height: 34px;
+}
+@container (max-width:720px) {
+  .wb-ai button span {
+    display: none;
+  }
+}
+@container (max-width:475px) {
+  .wb .wb-strip span,
+  .wb-status span {
+    display: none;
+  }
+  .wb-strip,
+  .wb-tools {
+    left: 6px;
+  }
+  .wb-ai,
+  .wb-zoom {
+    right: 6px;
+  }
+  .wb-starters {
+    width: calc(100% - 76px);
+    left: calc(50% + 22px);
+    padding: 9px;
+  }
+  .wb-starters > div {
+    gap: 4px;
+  }
+  .wb .wb-starters > div button {
+    font-size: 11px;
+    height: 87px;
+  }
+  .wb-context-row {
+    max-width: calc(100cqw - 25px);
+  }
+}
+@container (max-width:315px) {
+  .wb .wb-ai {
+    top: auto;
+    bottom: 56px;
+  }
+  .wb .wb-zoom button {
+    min-width: 22px;
+    padding: 2px;
+  }
+  .wb-tools {
+    max-height: calc(100% - 110px);
+    overflow-y: auto;
+  }
+  .wb-starters > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .wb .wb-starters > div button {
+    height: 46px;
+    flex-direction: row;
+  }
+  .wb-starters > div svg {
+    width: 48px;
+    height: 36px;
+  }
+}
+.modal.wb-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(528px, 94vw);
+  padding: 22px;
+  max-height: 86vh;
+  overflow: auto;
+}
+.wb-dialog header,
+.wb-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wb-dialog h2,
+.wb-dialog p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.wb-dialog h2 {
+  font-size: 18px;
+}
+.wb-dialog p {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ui-muted);
+}
+.wb-dialog p[role="alert"] {
+  color: var(--ui-danger);
+}
+.wb-dialog footer {
+  justify-content: flex-end;
+}
+.wb-dialog input,
+.wb-dialog textarea {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-control-line);
+  background: var(--ui-field);
+  color: var(--ui-text);
+}
+.wb-dialog textarea {
+  resize: vertical;
+  min-height: 66px;
+}
+.wb-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 43vh;
+  overflow: auto;
+}
+.wb-list button {
+  justify-content: flex-start;
+  min-height: 34px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wb-list button svg {
+  flex: none;
+}
+.wb-dialog img {
+  max-height: 32vh;
+  min-height: 80px;
+  object-fit: contain;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-paper);
+}
+.wb-response {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  min-height: 100px;
+  font-size: 14px;
+  line-height: 1.65;
+  user-select: text;
+  -webkit-user-select: text;
+}
+@container (max-width:710px) {
+  .wb-tools button span {
+    display: none;
+  }
+}
+.wb .modal.wb-dialog {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+  box-shadow: 0 20px 65px var(--ui-shadow);
+}
+.wb .modal.wb-dialog h2 {
+  color: inherit;
+  font-size: 18px;
+  margin: 0;
+}
+.wb .wb-dialog .icon-button,
+.wb .wb-dialog .button:not(.primary) {
+  background: transparent;
+  border-color: var(--ui-line);
+  color: var(--ui-muted);
+}
+.wb .wb-dialog .icon-button:hover,
+.wb .wb-dialog .button:not(.primary):hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.wb .wb-dialog .button.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+}
+.wb .wb-dialog .button.primary:hover:enabled {
+  background: var(--ui-action-hover);
+}
+
+.wb-dialog .wb-scope {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--ui-muted)}
+.wb-dialog .wb-scope button {border:0;border-radius:7px;background:var(--ui-selected);color:var(--ui-accent);padding:6px 10px}
+.wb-dialog .wb-scope button:enabled:hover {background:var(--ui-hover)}
+.wb-dialog .wb-excerpt {padding:12px;border:1px solid var(--ui-line);background:var(--ui-surface);border-radius:10px;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.65;font-size:14px;max-height:24vh;min-height:56px;overflow:auto}
+.wb-dialog .wb-destination {display:block;font-size:12px;margin-top:4px}
+.wb-dialog footer {flex-wrap:wrap}
+.wb-dialog .wb-to-chat {margin-right:auto}

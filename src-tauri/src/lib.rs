@@ -1,7 +1,9 @@
 mod app_facts;
 mod answer_validation;
 mod answer_revision;
+mod attributes;
 mod note_image;
+mod note_tools;
 mod assistant;
 mod assistant_commands;
 mod space_rules;
@@ -11,12 +13,14 @@ mod assistant_sources;
 mod assistant_images;
 mod brief;
 mod calendar;
+mod personal_tasks;
 mod calendar_commands;
 mod task_note;
 mod meeting_followup;
 mod candidate_reading;
 mod companion;
 mod companion_commands;
+mod motuan_desktop;
 mod credentials;
 mod db;
 mod chunk_manager;
@@ -49,6 +53,8 @@ pub mod external_access;
 mod files;
 mod library;
 mod media;
+mod studio;
+mod board_ask;
 mod image_generation;
 mod organization;
 mod library_commands;
@@ -1864,6 +1870,7 @@ async fn search_with_rules(
         evidence_count,
         candidate_count,
         expand_parents,
+        expand_slices: rules.expand_parents && !(plan.rerank && reranker.strict),
         strict_reader_floor: (plan.rerank && reranker.strict).then_some(reranker.min_score),
         retrieval_mode: if used { "hybrid" } else { "bm25" }.into(),
         rerank_status,
@@ -2000,6 +2007,16 @@ async fn ask_pipeline(
         assistant::workspace_id(&state.data_dir, &workspace(state)?)
     };
     let original = web_question.unwrap_or(retrieval_question);
+    if candidate_reading::knowledge::excluded(original) && !reading::explicitly_chat(original) {
+        return Ok(reading::blocked(candidate_reading::knowledge::EXCLUSION_NOTICE, scope));
+    }
+    if assistant_runtime::inventory::local_command(original) {
+        if scope.is_some() && options.branch.as_ref().and_then(|b|b.scope.as_ref())!=scope.as_ref() {
+            return Ok(reading::blocked("请在知识空间选择要查找的文档。", scope));
+        }
+        let ws=workspace(state)?;
+        return assistant_runtime::inventory::local_answer(state,app,request_id,original,options.branch.as_deref(),options,&ws).await;
+    }
     if options.selection.is_some()
         && (scope.is_none() || options.reading_mode == Some(ReadingMode::General))
     {
@@ -2069,8 +2086,9 @@ async fn ask_pipeline(
     }
     // Resolve evidence-dependent pronouns only after a turn actually chose
     // local evidence. Doing this before routing treats chat drafts like files.
+    let review_next = scope.is_none() && assistant_runtime::inventory::resume(original);
     let prepared = match options.branch.as_deref() {
-        Some(started) if started.followup_sources.is_some() && followup_gate.is_none()
+        Some(started) if !review_next && started.followup_sources.is_some() && followup_gate.is_none()
             && original == retrieval_question && options.selection.is_none()
             && !reading::self_contained(original, previous_user)
             && !(scope.is_some() && reading::facts::refers_to_document(original)) =>
@@ -2120,6 +2138,16 @@ async fn ask_pipeline(
         }
     }
     let context_workspace = workspace(state)?;
+    if scope.is_none() && followup_gate.is_none() && !weekday_continuation {
+        let input = reading::Request {
+            app, state, question: original, previous: previous_user, request_id,
+            branch: options.branch.as_deref(), options, config: &config,
+            approval: &approval, owner: &owner, policy, strict,
+        };
+        if let Some(answer) = assistant_runtime::inventory::answer(input, &context_workspace, &rules, revision).await? {
+            return Ok(answer);
+        }
+    }
     let budget = config.context_chars.saturating_sub(
         prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + 500,
     );
@@ -3177,6 +3205,14 @@ pub fn run() {
             external_access::grants::external_grant_create,
             external_access::grants::external_grant_revoke,
             task_note::task_note_append,
+            personal_tasks::personal_task_batch,
+            attributes::attribute_sheet,
+            attributes::attribute_source,
+            attributes::attribute_extract,
+            personal_tasks::task_tree_read,
+            personal_tasks::task_tree_commit,
+            personal_tasks::personal_task_list,
+            personal_tasks::personal_task_save,
             calendar_commands::calendar_list,
             calendar_commands::calendar_save,
             calendar_commands::export_calendar_ics,
@@ -3188,6 +3224,7 @@ pub fn run() {
             library_commands::library_purge_preview,
             library_commands::library_purge_execute,
             library_commands::library_purge_status,
+            library_commands::reconcile_library,
             library_commands::open_library,
             library_commands::library_create_project,
             library_commands::library_rename_project,
@@ -3197,6 +3234,23 @@ pub fn run() {
             media::ocr::media_image_ocr,
             media::media_export_original,
             media::media_describe,
+            studio::board_vision,
+            board_ask::board_text,
+            studio::works::studio_work,
+            studio::creation_put,
+            studio::creation_list,
+            studio::creation_get,
+            studio::creation_remove,
+            studio::video_models,
+            studio::video_create,
+            studio::video_check,
+            studio::video_list,
+            studio::video_download,
+            studio::video_preview,
+            studio::video_export,
+            studio::video_note::video_note_preview,
+            studio::video_note::video_note_append,
+            studio::video_remove,
             image_generation::image_generation_settings,
             image_generation::image_generation_preview,
             image_generation::image_generation_cancel,
@@ -3213,6 +3267,7 @@ pub fn run() {
             library::library_preview_import,
             library_commands::cancel_import,
             library_commands::library_bundle_preview,
+            library_commands::library_scan_page,
             library_commands::library_export,
             library_commands::library_reveal,
             library_commands::library_check_source_update,
@@ -3244,6 +3299,7 @@ pub fn run() {
             rename_file,
             index_stats,
             workspace_index_status,
+            chunk_manager::chunk_defaults,
             chunk_manager::chunk_page,
             chunk_manager::chunk_plan,
             chunk_manager::apply_chunk_plan,
@@ -3286,6 +3342,9 @@ pub fn run() {
             answer_revision::drafts::assistant_load_revision,
             answer_revision::drafts::assistant_save_revision,
             answer_revision::assistant_cancel_revision,
+            note_tools::note_context,
+            note_tools::note_source_snapshot,
+            note_tools::note_paste_image,
             note_image::note_image_preview,
             note_image::note_image_append,
             note_image::occurrence::note_image_gallery,
@@ -3294,6 +3353,7 @@ pub fn run() {
             note_image::occurrence::note_image_undo,
             assistant_images::assistant_image_preview,
             assistant::tasks::task_document,
+            assistant::tasks::clip_append,
             assistant::tasks::task_prepare_chat_note,
             assistant::office::office_edit_material,
             assistant::office::office_image_attempt,
@@ -3348,9 +3408,13 @@ pub fn run() {
             wiki::wiki_review,
             wiki::wiki_read,
             wiki::wiki_source,
+            assistant_commands::assistant_memories,
+            assistant_commands::assistant_temporary,
             assistant_commands::assistant_memory_settings,
             assistant_commands::assistant_memory_update,
             assistant_commands::assistant_history_preview,
+            motuan_desktop::motuan_desktop,
+            companion_commands::companion_activity,
             companion_commands::companion_state,
             companion_commands::companion_settings,
             companion_commands::companion_recall,
@@ -3407,3 +3471,6 @@ pub fn run() {
             _ => {}
         });
 }
+
+#[cfg(all(test,target_os="macos",not(feature="desktop-e2e")))]
+mod studio_live_test;

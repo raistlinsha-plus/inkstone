@@ -1,4 +1,4 @@
-import { imageName, mindName } from "./mediaTypes";
+import { imageName, boardName, mindName } from "./mediaTypes";
 import type { LibraryDocument } from "../library";
 export type DocumentSort = "nameAsc" | "nameDesc" | "updatedDesc";
 export type LibraryTab = "all" | "recent" | "pinned" | "trash";
@@ -38,11 +38,13 @@ export function selectDocuments(
         (type === "all" ||
           (imageName(d.path)
             ? type === "image"
-            : mindName(d.path)
-              ? type === "mindmap"
-              : type === "md"
-                ? /\.(md|markdown)$/i.test(d.path)
-                : d.path.split(".").at(-1)?.toLowerCase() === type)),
+            : boardName(d.path)
+              ? type === "board"
+              : mindName(d.path)
+                ? type === "mindmap"
+                : type === "md"
+                  ? /\.(md|markdown)$/i.test(d.path)
+                  : d.path.split(".").at(-1)?.toLowerCase() === type)),
     )
     .sort((a, b) => {
       if (tab === "recent")

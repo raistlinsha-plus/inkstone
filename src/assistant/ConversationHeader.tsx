@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   Expand,
   Minimize2, Pin, PinOff,
-  MessageSquarePlus,
+  Search, MessageSquarePlus,
   History,
   MoreHorizontal,
   PanelRightClose,
@@ -56,6 +56,7 @@ export function ConversationHeader({
   onUseHistory?: (preview: HistoryPreview) => void;
   scope?: string | null;
 }) {
+  const [eraseMemories,setEraseMemories]=useState(true);
   const [dialog, setDialog] = useState<
       "history" | "background" | "rename" | "delete" | "export" | null
     >(null),
@@ -191,6 +192,10 @@ export function ConversationHeader({
           </div>
         )}
         <div className="assistant-toolbar-actions">
+          {!!c?.turns?.length&&<button type="button" aria-label={t("查找本次会话","Find in chat")} title={t("查找本次会话","Find in chat")}
+            onClick={()=>window.dispatchEvent(new CustomEvent("inkstone-find-in-thread",{detail:c.id}))}>
+            <Search size={15}/>
+          </button>}
           <button
             disabled={disabled}
             onClick={() => {
@@ -325,7 +330,7 @@ export function ConversationHeader({
                     </button>
                     <button
                       disabled={disabled || generating}
-                      onClick={() => setDialog("delete")}
+                      onClick={() => {setEraseMemories(true);setDialog("delete");}}
                     >
                       {msg("删除会话…")}
                     </button>
@@ -587,6 +592,7 @@ export function ConversationHeader({
               <p>
                 {msg("将删除此会话、问题、回答候选、来源快照和草稿。工作文档与角色进度保留。你自行保存的导出文件或旧备份仍可能含有历史内容。")}
               </p>
+              <label className="memory-check"><input type="checkbox" checked={eraseMemories} onChange={e=>setEraseMemories(e.target.checked)}/>{t("同时删除从此会话保存的记忆和进度","Also forget memories and progress saved from this chat")}</label>
               <div className="modal-actions">
                 <button disabled={working} onClick={() => setDialog(null)}>
                   {msg("保留会话")}
@@ -596,7 +602,8 @@ export function ConversationHeader({
                   disabled={working}
                   onClick={() =>
                     void run(async () => {
-                      await controller.remove();
+                      await controller.remove(!eraseMemories);
+                      setEraseMemories(true);
                       onNew();
                       setDialog(null);
                     })

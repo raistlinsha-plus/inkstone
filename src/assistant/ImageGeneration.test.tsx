@@ -210,6 +210,7 @@ it("retries a failed destination lookup without generating or saving again", asy
     "image_generation_settings",
     "library_layout",
     "image_generation_preview",
+    "creation_put",
     "library_layout",
   ]);
 });

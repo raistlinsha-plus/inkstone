@@ -284,6 +284,11 @@ pub struct Options {
     #[serde(default)]
     pub skip_preferences: bool,
     pub history: Option<HistoryRef>,
+    pub cards: Vec<super::cards::Reference>,
+    #[serde(skip)]
+    pub(crate) allow_personal: bool,
+    #[serde(skip)]
+    pub(crate) card_budget: usize,
 }
 
 /// Only the user-selected constraints are frozen, never a model credential,
@@ -407,6 +412,8 @@ pub(super) fn validate_policies(c: &Connection) -> Result<(), String> {
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     preferences: Vec<UsedPreference>,
+    #[serde(skip_serializing_if="Vec::is_empty")]
+    cards: Vec<super::cards::Reference>,
     history: Option<UsedHistory>,
     pub notes: Vec<&'static str>,
 }
@@ -505,6 +512,10 @@ pub fn compose(
             }
         }
     }
+    if let Ok((extra,refs))=super::cards::compose(data,workspace,options,total_budget.saturating_sub(blocks.chars().count())) {
+        blocks.push_str(&extra);
+        used.cards=refs;
+    }
     (blocks, used)
 }
 
@@ -568,7 +579,8 @@ pub(super) fn validate_usage(usage: &serde_json::Value) -> Result<(), String> {
                 .iter()
                 .all(|note| note.as_str().is_some_and(|s| s.len() <= 180))
     });
-    if valid_preferences && valid_history && valid_notes {
+    let valid_cards=usage.get("cards").is_none_or(|v|v.as_array().is_some_and(|rows|rows.len()<=3&&rows.iter().all(|r|valid_id(&r["id"])&&r["revision"].as_i64().is_some_and(|n|n>0))));
+    if valid_preferences && valid_history && valid_notes && valid_cards {
         Ok(())
     } else {
         Err("问答上下文快照无效".into())

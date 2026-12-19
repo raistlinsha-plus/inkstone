@@ -1,0 +1,309 @@
+//! Read saved notes without marking them as opened. These are local reads only,
+//! bounded to the active space, independent of the embedding and OCR queues.
+use crate::{documents, files, library, maintenance, media, organization, AppState};
+use serde::Serialize;
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+use tauri::State;
+
+fn checked(data: &Path, root: &Path, id: &str) -> Result<library::Document, String> {
+    let doc = library::get(data, id)?;
+    if doc.status != "ready" || library::project_root(data, &doc.project_id)? != root {
+        return Err("文档或空间已变化，请刷新".into());
+    }
+    Ok(doc)
+}
+#[derive(Serialize)]
+pub struct Snapshot {
+    hash: String,
+    content: String,
+}
+#[tauri::command]
+pub async fn note_source_snapshot(
+    state: State<'_, AppState>,
+    document_id: String,
+) -> Result<Snapshot, String> {
+    let ws = crate::workspace(&state)?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = checked(&data, &ws.root, &document_id)?;
+        let content = files::read_text(&files::resolve(&ws.root, &source.path, false)?)?;
+        Ok(Snapshot {
+            hash: files::hash(&content),
+            content,
+        })
+    })
+    .await
+    .map_err(|_| "无法读取来源笔记".to_owned())?
+}
+
+#[derive(Serialize)]
+pub struct Hit {
+    id: String,
+    line: usize,
+    snippet: String,
+    hash: String,
+}
+#[derive(Serialize)]
+pub struct Results {
+    hits: Vec<Hit>,
+    skipped: usize,
+    limited: bool,
+}
+
+fn relative_target(from: &str, url: &str) -> Option<PathBuf> {
+    let raw = url.split(['?', '#']).next()?;
+    if raw.is_empty() || raw.starts_with('/') || raw.contains(':') {
+        return None;
+    }
+    let decoded = percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()?;
+    let mut path = PathBuf::from(from);
+    path.pop();
+    for part in decoded.split('/') {
+        match part {
+            "." => (),
+            ".." if path.pop() => (),
+            "" | ".." => return None,
+            x if x.contains(['\\', ':']) => return None,
+            x => path.push(x),
+        }
+    }
+    Some(path)
+}
+
+fn find_reference(text: &str, from: &str, target: &str, covers: &[String]) -> Option<usize> {
+    use pulldown_cmark::{Event, Options, Parser, Tag};
+    if !text.contains('[') {
+        return None;
+    }
+    Parser::new_ext(text, Options::all())
+        .into_offset_iter()
+        .find_map(|(event, span)| {
+            let destination = match event {
+                Event::Start(Tag::Link { dest_url, .. }) => dest_url,
+                Event::Start(Tag::Image { dest_url, .. }) => {
+                    if covers.iter().any(|c| c == dest_url.as_ref()) {
+                        return Some(text[..span.start].matches('\n').count() + 1);
+                    }
+                    dest_url
+                }
+                _ => return None,
+            };
+            (relative_target(from, &destination)?.as_path() == Path::new(target))
+                .then(|| text[..span.start].matches('\n').count() + 1)
+        })
+}
+
+// Appending a picture to a note stores its own copy. Identify the file using
+// the same digest as note_image, not an ambiguous title/alt text match.
+fn attachments(file: &Path) -> Vec<String> {
+    [false, true]
+        .into_iter()
+        .filter_map(|preview| {
+            let asset = media::stored_asset(file, preview).ok()?;
+            if fs::metadata(&asset).ok()?.len() > 8 * 1024 * 1024 {
+                return None;
+            }
+            let ext = asset.extension()?.to_str()?.to_ascii_lowercase();
+            Some(format!(
+                "assets/cover-{}.{}",
+                files::hash(fs::read(asset).ok()?),
+                ext
+            ))
+        })
+        .collect()
+}
+
+fn scan(
+    data: &Path,
+    root: &Path,
+    doc: &library::Document,
+    query: Option<String>,
+) -> Result<Results, String> {
+    let mut result = Results {
+        hits: vec![],
+        skipped: 0,
+        limited: false,
+    };
+    let search = query.map(|s| s.trim().to_lowercase());
+    if search
+        .as_ref()
+        .is_some_and(|s| s.is_empty() || s.len() > 1024)
+    {
+        return Err("请输入较短的搜索词".into());
+    }
+    let covers = if search.is_none() {
+        let file = files::resolve(root, &doc.path, false)?;
+        if files::read_text(&file)?.starts_with("<!-- inkstone-image:v1 -->") {
+            attachments(&file)
+        } else {
+            vec![]
+        }
+    } else {
+        vec![]
+    };
+    let mut budget = 128 * 1024 * 1024usize;
+    for other in library::list(data)?.documents {
+        if other.project_id != doc.project_id
+            || other.status != "ready"
+            || (search.is_none() && other.id == doc.id)
+        {
+            continue;
+        }
+        if !matches!(
+            Path::new(&other.path)
+                .extension()
+                .and_then(|s| s.to_str())
+                .map(str::to_lowercase)
+                .as_deref(),
+            Some("md" | "markdown")
+        ) {
+            continue;
+        }
+        if search.is_some() && crate::assistant::tasks::is_task_note(&other.path) {
+            continue;
+        }
+        if budget == 0 || result.hits.len() >= 500 {
+            result.limited = true;
+            break;
+        }
+        let Ok(text) = files::resolve(root, &other.path, false).and_then(|p| files::read_text(&p))
+        else {
+            result.skipped += 1;
+            continue;
+        };
+        budget = budget.saturating_sub(text.len());
+        let line = match &search {
+            Some(_) if !text.starts_with("<!-- inkstone-image:v1 -->") => None,
+            Some(q) => text
+                .lines()
+                .position(|l| l.to_lowercase().contains(q))
+                .map(|i| i + 1),
+            None => find_reference(&text, &other.path, &doc.path, &covers),
+        };
+        if let Some(line) = line {
+            let snippet = text
+                .lines()
+                .nth(line - 1)
+                .unwrap_or("")
+                .trim()
+                .chars()
+                .take(140)
+                .collect();
+            result.hits.push(Hit {
+                id: other.id,
+                line,
+                snippet,
+                hash: files::hash(text),
+            });
+        }
+    }
+    Ok(result)
+}
+#[tauri::command]
+pub async fn note_context(
+    state: State<'_, AppState>,
+    document_id: String,
+    images_query: Option<String>,
+) -> Result<Results, String> {
+    let ws = crate::workspace(&state)?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let doc = checked(&data, &ws.root, &document_id)?;
+        scan(&data, &ws.root, &doc, images_query)
+    })
+    .await
+    .map_err(|_| "未能读取关联笔记".to_owned())?
+}
+
+fn save_clip(file: &Path, bytes: &[u8]) -> Result<String, String> {
+    let dir = file.parent().ok_or("笔记路径无效")?.join("assets");
+    if !dir.exists() {
+        fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    }
+    if dir.canonicalize().map_err(|e| e.to_string())? != dir {
+        return Err("笔记附件目录已变化".into());
+    }
+    let name = format!("clip-{}.png", files::hash(bytes));
+    let target = dir.join(&name);
+    if target.try_exists().map_err(|e| e.to_string())? {
+        if !fs::symlink_metadata(&target)
+            .is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+            || fs::read(&target).map_err(|e| e.to_string())? != bytes
+        {
+            return Err("目标图片文件已变化".into());
+        }
+    } else {
+        let mut temp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
+        temp.write_all(bytes)
+            .and_then(|_| temp.as_file().sync_all())
+            .map_err(|e| e.to_string())?;
+        temp.persist_noclobber(&target).map_err(|e| e.to_string())?;
+    }
+    Ok(format!("assets/{name}"))
+}
+
+#[tauri::command]
+pub async fn note_paste_image(
+    state: State<'_, AppState>,
+    document_id: String,
+    png: String,
+) -> Result<String, String> {
+    let ws = crate::workspace(&state)?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = maintenance::mutation(&data)?;
+        let bytes = crate::png_export_bytes(&png)?;
+        if bytes.len() > 8 * 1024 * 1024 {
+            return Err("粘贴图片最多 8 MB".into());
+        }
+        documents::with_write_lock(&ws.root, || {
+            let doc = checked(&data, &ws.root, &document_id)?;
+            if !crate::assistant::tasks::is_task_note(&doc.path) {
+                return Err("请在普通笔记中粘贴".into());
+            }
+            organization::check_destination(&library::conn(&data)?, &doc.project_id, "")?;
+            save_clip(&files::resolve(&ws.root, &doc.path, false)?, &bytes)
+        })
+    })
+    .await
+    .map_err(|_| "粘贴图片失败".to_owned())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn matches_only_real_relative_links() {
+        let find = |text: &str| {
+            find_reference(
+                text,
+                "documents/a/note.md",
+                "documents/b/b!.md",
+                &["assets/cover-aa.png".to_string()],
+            )
+        };
+        assert_eq!(find("# Note\n\n[b](../b/b%21.md)"), Some(3));
+        assert_eq!(find("![cover](assets/cover-aa.png)"), Some(1));
+        assert_eq!(find("![cover](assets/cover-bb.png)"), None);
+        assert_eq!(find("`[b](../b/b!.md)`"), None);
+        assert_eq!(find("[b](https://example.com/documents/b/b!.md)"), None);
+        assert_eq!(find("[b](../../../documents/b/b!.md)"), None);
+    }
+    #[test]
+    fn pasted_images_are_idempotent_and_never_clobber_edits() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let path = root.join("note.md");
+        let name = save_clip(&path, b"abc").unwrap();
+        assert_eq!(save_clip(&path, b"abc").unwrap(), name);
+        fs::write(root.join(&name), b"edited").unwrap();
+        assert!(save_clip(&path, b"abc").is_err());
+        assert_eq!(fs::read(root.join(name)).unwrap(), b"edited");
+    }
+}

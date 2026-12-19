@@ -78,6 +78,11 @@ fn unpack(recipe: &Recipe, text: &str, path: &str) -> Result<Layout, String> {
         return Err("备份切片规则越界".into());
     }
     let strategy = recipe.strategy.as_str();
+    if policy::valid(strategy,recipe.max) && recipe.anchors.is_empty(){
+        let layout=generate(text,path,strategy,recipe.max);
+        layout.validate()?;
+        return Ok(layout);
+    }
     match strategy {
         "length" | "section" | "auto" | "paragraph" if recipe.anchors.is_empty() => {
             return Ok(generate(text, path, strategy, recipe.max))
@@ -133,11 +138,12 @@ fn unpack(recipe: &Recipe, text: &str, path: &str) -> Result<Layout, String> {
         });
         cursor = anchor.end;
     }
-    let layout = Layout {
+    let mut layout = Layout {
         strategy: strategy.into(),
         max_chars: recipe.max,
         parts,
     };
+    layout.drop_hidden_headings();
     layout.validate()?;
     Ok(layout)
 }

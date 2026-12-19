@@ -1,3 +1,5 @@
+import { PondJourney, PondSettings } from "./PondView";
+import { pondChange, type PondAction } from "./pond";
 import { msg, useLocale, type Message } from "../i18n";
 import {
   useCallback,
@@ -39,6 +41,8 @@ import {
 import "./companion.css";
 
 import ExperienceJournal from "./ExperienceJournal";
+import MotuanStudy, { closeStudy } from "./MotuanStudy";
+import { DeliveryPreference } from "./StudyGifts";
 import CompanionPet from "./CompanionPet";
 import CharacterSprite from "./CharacterSprite";
 import { loadCompanionState } from "./state";
@@ -61,6 +65,7 @@ import {
 
 type View =
   | "pet"
+  | "study"
   | "choose"
   | "growth"
   | "journal"
@@ -176,7 +181,9 @@ export default function CompanionDock({
   const inWorkspace = surface?.open === true;
   const managed = surface !== undefined;
   const requestedPage = useRef<View>("pet");
+  const [quietNotice, setQuietNotice] = useState("");
   const setPet = (visible: boolean) => {
+    setQuietNotice("");
     const generation = visible ? (snapshot?.generation ?? null) : null;
     setPetGeneration(generation);
     try {
@@ -254,7 +261,23 @@ export default function CompanionDock({
       if (live.current && requestEpoch === epoch.current) setBusy(false);
     }
   };
+  useEffect(() => {
+    const updated = () => void refresh(false);
+    window.addEventListener("inkstone:pond-updated", updated);
+    return () => window.removeEventListener("inkstone:pond-updated", updated);
+  }, [refresh]);
   const settings = snapshot?.settings;
+  const changePond = (action: PondAction) => {
+    if (!snapshot) return;
+    void run(
+      () => pondChange(action, contextOf(snapshot)),
+      () => {
+        if (action === "clear" && snapshot.settings.characterId === "aji")
+          closeStudy();
+        void refresh(false);
+      },
+    );
+  };
   const [recallResult, setRecallResult] = useState<{
     key: string;
     data: CompanionRecall;
@@ -346,8 +369,12 @@ export default function CompanionDock({
         }),
       (next) => {
         setSnapshot(next);
-        if (!next.settings.enabled || next.settings.characterId !== role) {
+        if (
+          (!next.settings.enabled && settings?.enabled) ||
+          next.settings.characterId !== role
+        ) {
           setMilestone(false);
+          closeStudy();
         }
       },
     );
@@ -431,6 +458,7 @@ export default function CompanionDock({
           ? characterProfiles()[role].name +
             {
               motuan: msg("把叶签推到页边。"),
+              aji: t("留下了一朵小云。", " left a tiny cloud."),
               yanzhou: msg("放下一枚铜书签。"),
               zhiwei: msg("夹好了一枚叶形纸签。"),
             }[role] +
@@ -504,7 +532,9 @@ export default function CompanionDock({
         setSnapshot(s);
         setView("stories");
         setNotice(
-          skipped ? msg("已跳过本章，可以随时重看。") : msg("已读完本章，可以随时重看。"),
+          skipped
+            ? msg("已跳过本章，可以随时重看。")
+            : msg("已读完本章，可以随时重看。"),
         );
         if (
           stage > 0 &&
@@ -564,9 +594,13 @@ export default function CompanionDock({
   };
   const ViewContainer = inWorkspace ? CompanionPage : ModalDialog;
   const title =
-    view === "story" || view === "cg"
-      ? (episode?.title ?? msg("角色故事"))
-      : msg((view && viewTitles[view]) || "书房手札");
+    view === "study"
+      ? role === "aji"
+        ? t("阿霁的小书房", "Aji’s study")
+        : t("墨团的小书房", "Motuan’s study")
+      : view === "story" || view === "cg"
+        ? (episode?.title ?? msg("角色故事"))
+        : msg((view && viewTitles[view]) || "书房手札");
   const pending = snapshot?.pending ?? [];
   const activityLabel = pending.length
     ? msg("工作已保存，经历待保存")
@@ -590,6 +624,16 @@ export default function CompanionDock({
           onClick={() => setView("pet")}
         >
           {msg("桌宠")}
+        </button>
+      )}
+      {inWorkspace && (
+        <button
+          type="button"
+          disabled={busy}
+          aria-current={view === "study" ? "page" : undefined}
+          onClick={() => setView("study")}
+        >
+          {t("小书房", "Study")}
         </button>
       )}
       <button
@@ -640,7 +684,9 @@ export default function CompanionDock({
         surface?.navigationHost &&
         (view === "stories" || view === "story") && (
           <section className="companion-season-nav" aria-label={msg("第一季")}>
-            <p>{r.name} {msg("· 第一季")}</p>
+            <p>
+              {r.name} {msg("· 第一季")}
+            </p>
             {episodes.map((ep) => (
               <button
                 key={ep.id}
@@ -754,7 +800,9 @@ export default function CompanionDock({
               </div>
               <button
                 type="button"
-                aria-label={settings.compact ? msg("展开同伴") : msg("收起同伴")}
+                aria-label={
+                  settings.compact ? msg("展开同伴") : msg("收起同伴")
+                }
                 title={settings.compact ? msg("展开同伴") : msg("收起同伴")}
                 onClick={() => updateSettings({ compact: !settings.compact })}
               >
@@ -777,7 +825,9 @@ export default function CompanionDock({
               >
                 <BookOpen size={14} />
                 <span>
-                  <small>{msg("最近一起完成 ·")} {recall.recent.day}</small>
+                  <small>
+                    {msg("最近一起完成 ·")} {recall.recent.day}
+                  </small>
                   <strong>{recall.recent.text}</strong>
                   <small>{msg("来自本空间已确认的手札 · 查看来源")}</small>
                 </span>
@@ -845,7 +895,9 @@ export default function CompanionDock({
             )}
             {snapshot?.eligible != null && (
               <div className="companion-ready">
-                <span>{stageNames()[snapshot.eligible]} · {msg("章节可阅读")}</span>
+                <span>
+                  {stageNames()[snapshot.eligible]} · {msg("章节可阅读")}
+                </span>
                 <button
                   type="button"
                   onClick={() => openStory(snapshot.eligible!)}
@@ -896,7 +948,10 @@ export default function CompanionDock({
               <h2>{title}</h2>
               <p>
                 {view === "choose"
-                  ? msg("所有用户自由选择，知识与工具能力相同。")
+                  ? t(
+                      "同伴共享书房，分别保留故事与装扮。",
+                      "Companions share the study but keep their own stories and outfits.",
+                    )
                   : inWorkspace
                     ? msg("书房同伴 · 本机进度")
                     : msg("经历、剧情和偏好保存在本机，不作为文档问答证据。")}
@@ -904,11 +959,22 @@ export default function CompanionDock({
             </div>
             <button
               type="button"
-              aria-label={inWorkspace ? surface?.returnLabel || msg("返回工作区") : msg("关闭同伴面板")}
+              aria-label={
+                inWorkspace
+                  ? surface?.returnLabel || msg("返回工作区")
+                  : msg("关闭同伴面板")
+              }
               disabled={busy}
               onClick={closeView}
             >
-              {inWorkspace ? <><ArrowLeft size={15} />{surface?.returnLabel || msg("返回工作区")}</> : <X size={18} />}
+              {inWorkspace ? (
+                <>
+                  <ArrowLeft size={15} />
+                  {surface?.returnLabel || msg("返回工作区")}
+                </>
+              ) : (
+                <X size={18} />
+              )}
             </button>
           </header>
           {(inWorkspace ||
@@ -948,7 +1014,24 @@ export default function CompanionDock({
               </p>
             )}
             {view === "choose" && snapshot && (
-              <CharacterPicker selected={selected} onSelect={setSelected} />
+              <CharacterPicker
+                pond={snapshot.pond}
+                selected={selected}
+                onSelect={setSelected}
+              />
+            )}
+            {view === "study" && snapshot && (
+              <MotuanStudy
+                key={role}
+                role={role}
+                pond={snapshot.pond}
+                onCloud={() => changePond("cloud")}
+                onChoose={() => {
+                  setSelected("aji");
+                  setView("choose");
+                }}
+                animate={settings?.mode === "gentle" && !settings.reducedMotion}
+              />
             )}
             {view === "pet" && snapshot && (
               <div className="companion-pet-overview">
@@ -968,7 +1051,9 @@ export default function CompanionDock({
                     <p>{r.description}</p>
                     {settings?.enabled && (
                       <p>
-                        {petEnabled ? msg("桌宠在文档工作区可见") : msg("桌宠已收起")}
+                        {petEnabled
+                          ? msg("桌宠在文档工作区可见")
+                          : msg("桌宠已收起")}
                       </p>
                     )}
                   </div>
@@ -994,6 +1079,15 @@ export default function CompanionDock({
                       >
                         {petEnabled ? msg("收起桌宠") : msg("显示桌宠")}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelected(role);
+                          setView("choose");
+                        }}
+                      >
+                        {msg("更换角色")}
+                      </button>
                       <button type="button" onClick={() => setView("stories")}>
                         {msg("阅读故事")}
                       </button>
@@ -1011,6 +1105,13 @@ export default function CompanionDock({
                       </button>
                     </>
                   )}
+                  {inWorkspace && (
+                    <button type="button" onClick={() => setView("study")}>
+                      {role === "aji"
+                        ? t("和阿霁接雨珠", "Catch rain with Aji")
+                        : t("和墨团玩纸团", "Play with Motuan")}
+                    </button>
+                  )}
                 </div>
                 {recall?.recent && (
                   <button
@@ -1020,9 +1121,11 @@ export default function CompanionDock({
                   >
                     <BookOpen size={15} />
                     <span>
-                      <small>{msg("最近一起完成 ·")} {recall.recent.day}</small>
+                      <small>
+                        {msg("最近一起完成 ·")} {recall.recent.day}
+                      </small>
                       <strong>{recall.recent.text}</strong>
-                  <small>{msg("来自本空间已确认的手札 · 查看来源")}</small>
+                      <small>{msg("来自本空间已确认的手札 · 查看来源")}</small>
                     </span>
                   </button>
                 )}
@@ -1037,11 +1140,21 @@ export default function CompanionDock({
                 )}
               </div>
             )}
+            {view === "pet" && snapshot?.pond && role !== "aji" && (
+              <PondJourney
+                pond={snapshot.pond}
+                onChoose={() => {
+                  setSelected("aji");
+                  setView("choose");
+                }}
+              />
+            )}
             {view === "growth" && snapshot && (
               <GrowthOverview
                 snapshot={snapshot}
                 busy={busy}
                 onStory={openStory}
+                onPlay={() => setView("study")}
               />
             )}
             {view === "journal" && snapshot && (
@@ -1165,7 +1278,9 @@ export default function CompanionDock({
                   src={cgArt(role, stage)}
                   alt={`${r.name} ${episode?.title}CG预览`}
                 />
-                <figcaption>{msg("书房故事预览插画 · 虚构文字与场景")}</figcaption>
+                <figcaption>
+                  {msg("书房故事预览插画 · 虚构文字与场景")}
+                </figcaption>
               </figure>
             )}
             {view === "motuan-bonus" && <MotuanBonusScene />}
@@ -1197,11 +1312,13 @@ export default function CompanionDock({
                         updateSettings({ outfit: Number(e.target.value) })
                       }
                     >
-                      {stageNames().slice(0, level + 1).map((n, i) => (
-                        <option key={n} value={i}>
-                          {n} {msg("· 已解锁")}
-                        </option>
-                      ))}
+                      {stageNames()
+                        .slice(0, level + 1)
+                        .map((n, i) => (
+                          <option key={n} value={i}>
+                            {n} {msg("· 已解锁")}
+                          </option>
+                        ))}
                     </select>
                   </label>
                 </div>
@@ -1216,6 +1333,57 @@ export default function CompanionDock({
                   />
                   {msg("开启角色陪伴；关闭后不新增经历、不补记历史")}
                 </label>
+                {snapshot?.pond && (
+                  <PondSettings
+                    pond={snapshot.pond}
+                    busy={busy}
+                    onChange={changePond}
+                  />
+                )}
+                <div
+                  className="companion-presence"
+                  onChange={() => setQuietNotice("")}
+                >
+                  <strong>{t("显示与通知", "Visibility and notes")}</strong>
+                  <label className="companion-check">
+                    <input
+                      type="checkbox"
+                      disabled={busy || !settings?.enabled}
+                      checked={petEnabled}
+                      onChange={(e) => setPet(e.target.checked)}
+                    />
+                    {t("在文档工作区显示桌宠", "Show the pet in Documents")}
+                  </label>
+                  <DeliveryPreference dragon={role === "aji"} />
+                  <p>
+                    {t(
+                      "关闭角色陪伴会同时收起小窗并关闭纸签。全部静默只收起桌宠和小窗、关闭纸签，保留成长设置。",
+                      "Turning off companionship also hides the window and disables notes. Silence all hides the pet and window and turns off notes without changing growth settings.",
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setPet(false);
+                      setMilestone(false);
+                      setQuietNotice(
+                        closeStudy()
+                          ? t(
+                              "已静默，可分别重新开启。",
+                              "Silenced. Turn each back on separately.",
+                            )
+                          : t(
+                              "无法保存静默设置。",
+                              "Could not save silence settings.",
+                            ),
+                      );
+                    }}
+                  >
+                    {t("全部静默", "Silence all")}
+                  </button>
+                  <small role="status">{quietNotice}</small>
+                </div>
                 <label className="companion-check">
                   <input
                     type="checkbox"
@@ -1228,7 +1396,9 @@ export default function CompanionDock({
                   {msg("减少动态效果")}
                 </label>
                 <p className="companion-note">
-                  {msg("角色动效在温和陪伴中播放。专注模式、减少动态或 macOS 的减少动态设置会让形象保持静止。")}
+                  {msg(
+                    "角色动效在温和陪伴中播放。专注模式、减少动态或 macOS 的减少动态设置会让形象保持静止。",
+                  )}
                 </p>
                 <button
                   onClick={() => {
@@ -1258,14 +1428,20 @@ export default function CompanionDock({
                   {msg("回顾最近一起完成的事")}
                 </label>
                 <p className="companion-note">
-                  {msg("开启后，在当前空间显示这个角色近 30 天的一条已确认经历。来源版本校验通过才展示，经历保存在本机。")}
+                  {msg(
+                    "开启后，在当前空间显示这个角色近 30 天的一条已确认经历。来源版本校验通过才展示，经历保存在本机。",
+                  )}
                 </p>
-                <p className="companion-note">{msg("回答偏好可在问答工具栏中管理。")}</p>
+                <p className="companion-note">
+                  {msg("回答偏好可在问答工具栏中管理。")}
+                </p>
                 {snapshot.preferences
                   .filter((preference) => preference.key === "nickname")
                   .map((preference) => (
                     <div className="companion-preference" key={preference.id}>
-                      <span>{msg("保留的旧称呼 ·")} {preference.value}</span>
+                      <span>
+                        {msg("保留的旧称呼 ·")} {preference.value}
+                      </span>
                       <button
                         disabled={busy}
                         onClick={() =>
@@ -1299,10 +1475,18 @@ export default function CompanionDock({
             {view === "reset" && (
               <>
                 <p>
-                  {msg("将清除同伴设置、经历卡、去重账本、故事进度、形象/CG解锁、偏好与待存内容。")}
+                  {t(
+                    "小书房的摆设也会一并清空。",
+                    "Study decorations will also be reset.",
+                  )}
+                  {msg(
+                    "将清除同伴设置、经历卡、去重账本、故事进度、形象/CG解锁、偏好与待存内容。",
+                  )}
                 </p>
                 <p>
-                  {msg("工作文档、知识会话、索引和API密钥保留。你已有的历史备份仍可能含删除前的数据，恢复时请核对范围。")}
+                  {msg(
+                    "工作文档、知识会话、索引和API密钥保留。你已有的历史备份仍可能含删除前的数据，恢复时请核对范围。",
+                  )}
                 </p>
               </>
             )}
@@ -1325,7 +1509,11 @@ export default function CompanionDock({
                 </button>
                 <button
                   className="primary"
-                  disabled={busy || !snapshot}
+                  disabled={
+                    busy ||
+                    !snapshot ||
+                    (selected === "aji" && !snapshot.pond?.unlocked)
+                  }
                   onClick={() => {
                     if (!snapshot) return;
                     void run(
@@ -1345,19 +1533,28 @@ export default function CompanionDock({
                         }),
                       (s) => {
                         setSnapshot(s);
-                        if (selected !== role) setMilestone(false);
+                        if (selected !== role) {
+                          setMilestone(false);
+                          closeStudy();
+                        }
                         setStage(0);
                         setChoice(null);
                         setView(
-                          s.roles[selected]?.read.includes(0)
-                            ? "growth"
-                            : "story",
+                          selected === "aji"
+                            ? "study"
+                            : s.roles[selected]?.read.includes(0)
+                              ? "growth"
+                              : "story",
                         );
                       },
                     );
                   }}
                 >
-                  {language === "en" ? `Meet ${characterProfiles()[selected].name}` : `与${characterProfiles()[selected].name}相遇`}
+                  {selected === "aji"
+                    ? t("选择阿霁", "Choose Aji")
+                    : language === "en"
+                      ? `Meet ${characterProfiles()[selected].name}`
+                      : `与${characterProfiles()[selected].name}相遇`}
                 </button>
               </>
             ) : view === "story" && !inWorkspace ? (
@@ -1392,8 +1589,14 @@ export default function CompanionDock({
                           setSnapshot(s);
                           setMilestone(false);
                           setPet(false);
+                          closeStudy(true);
+                          window.dispatchEvent(
+                            new Event("inkstone:pond-reset"),
+                          );
                           setView(inWorkspace ? "pet" : null);
-                          setNotice(msg("同伴资料已清空，工作文档和知识会话保留。"));
+                          setNotice(
+                            msg("同伴资料已清空，工作文档和知识会话保留。"),
+                          );
                         },
                       );
                   }}
@@ -1402,7 +1605,9 @@ export default function CompanionDock({
                 </button>
               </>
             ) : view === "motuan-bonus" || (view === "cg" && inWorkspace) ? (
-              <button onClick={() => setView("album")}>{msg("返回相册")}</button>
+              <button onClick={() => setView("album")}>
+                {msg("返回相册")}
+              </button>
             ) : view === "story" ? (
               <button
                 type="button"

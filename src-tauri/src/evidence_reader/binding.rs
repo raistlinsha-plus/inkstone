@@ -328,6 +328,29 @@ pub(super) struct Question {
     valid: bool,
 }
 
+/// Decide whether the open note contains a named schedule being asked about.
+/// Ignore a weekday only for this routing check. Evidence selection still uses
+/// the original condition, including when that day is absent from the note.
+pub(crate) fn names_schedule(question: &str, body: &str) -> bool {
+    if !has(question, &["几点", "何时", "什么时候", "什么时间", "时刻"]) {
+        return false;
+    }
+    super::split_facets(question).iter().any(|part| {
+        let part = super::semantic::shared_condition(part).map_or(part.as_str(), |(_, rest)| rest);
+        let day = crate::assistant::grounding::weekday(part);
+        let query = Question::new(&day.map_or_else(|| part.to_owned(), |d| part.replacen(d, "", 1)));
+        query.valid
+            && query.kind == Value::Clock
+            && query.relation.is_some()
+            && query.phrase.chars().count() >= 3
+            && part.contains(&query.phrase)
+            && body.split(['。', '！', '；', ';', '，', ',', '\n']).any(|line| {
+                let row = line.trim_start().trim_start_matches(['-', '*', '·', ' ']);
+                row.starts_with(&query.phrase) && query.prose_clause(row) != Support::Absent
+            })
+    })
+}
+
 impl Question {
     pub(super) fn new(text: &str) -> Self {
         let mut q = normalize(text.trim().trim_end_matches(['？', '?', '。']));

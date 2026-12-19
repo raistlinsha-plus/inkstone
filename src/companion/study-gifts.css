@@ -1,0 +1,51 @@
+.study-gifts {
+  margin-block: 16px;
+  border-block: 1px solid var(--ui-line);
+  padding: 14px 0;
+  display: grid;
+  gap: 14px;
+}
+.study-gifts > div,
+.study-gifts > label,
+.study-letter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.study-gifts > div > div,
+.study-gifts > div > strong {
+  flex: 1;
+}
+.study-gifts p {
+  font-size: 12px;
+  color: var(--ui-muted);
+  margin: 4px 0;
+}
+.study-gifts > label {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.study-gifts input {
+  accent-color: var(--ui-accent);
+}
+.studio-list li button.studio-keepsake[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.study-letter {
+  position: fixed;
+  bottom: 26px;
+  right: 24px;
+  padding: 10px 12px;
+  max-width: min(420px, 80vw);
+  z-index: 12;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px #1324211a;
+  background: var(--ui-selected);
+  font-size: 13px;
+}
+body:has([aria-modal="true"]) .study-letter {
+  display: none;
+}

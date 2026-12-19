@@ -46,6 +46,10 @@ const currentDocuments = [
   "docs/ROADMAP.zh-CN.md",
   "docs/DELIVERY-v1.5.0.md",
   "docs/DELIVERY-v1.5.0.en.md",
+  "docs/DELIVERY-v2.21.0.md",
+  "docs/DELIVERY-v2.21.0.en.md",
+  "docs/DELIVERY-v2.12.0.md",
+  "docs/DELIVERY-v2.12.0.en.md",
   "docs/DELIVERY-v2.0.4.en.md",
   "docs/DELIVERY-v2.0.4.md",
   "evals/v2.0.4/README.md",
@@ -58,6 +62,7 @@ const currentDocuments = [
   "evals/v2.0.0/images.md",
   "docs/DELIVERY-v1.18.1.md",
   "docs/DELIVERY-v1.18.1.en.md",
+  "examples/v2.21-reading/README.md",
   "examples/v1.18-workbench/README.md",
   "docs/DELIVERY-v1.11.3.md",
   "docs/DELIVERY-v1.11.3.en.md",
@@ -91,6 +96,8 @@ const currentDocuments = [
   "docs/design/context-and-companion.zh-CN.md",
   "docs/design/after-rc4.zh-CN.md",
   "docs/ARCHITECTURE-4A.md",
+  "docs/ARCHITECTURE-4A.zh-CN.md",
+  "docs/QA-PIPELINE.zh-CN.md",
   "docs/TECH-STACK.md",
   "docs/PUBLIC-RELEASE-v0.6.6.md",
   "evals/v0.6.6/README.md",
@@ -100,6 +107,7 @@ const currentDocuments = [
   "docs/QUICKSTART.en.md",
   "docs/ROADMAP.md",
   "docs/LOCAL-INSTALLATION.md",
+  "docs/LOCAL-INSTALLATION-HISTORY.md",
   "docs/MACOS_RELEASE.md",
   "docs/GITHUB-READINESS-v0.7.md",
   "docs/ARCHITECTURE-v0.7.md",
@@ -180,5 +188,7 @@ console.log(
     ? "Original public snapshot fingerprints and links verified; "
     : "Public documentation links verified; original delivery fingerprints not enforced on contributor edits; ") +
     Object.keys(manifest.files).length +
-    " files in the historical snapshot; " + currentDocuments.length + " current documents checked. Native/API checks are separate.",
+    " files in the historical snapshot; " +
+    currentDocuments.length +
+    " current documents checked. Native/API checks are separate.",
 );

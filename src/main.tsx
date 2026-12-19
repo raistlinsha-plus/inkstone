@@ -13,6 +13,7 @@ import "./editor-workbench.css";
 import "./knowledge/wiki.css";
 import "./workbench-controls.css";
 import "./workbench-layout.css";
+import "./daily.css";
 
 initializeLocale();
 initializeAppearance();

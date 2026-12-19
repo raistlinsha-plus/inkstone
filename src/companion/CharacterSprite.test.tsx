@@ -108,7 +108,10 @@ test("growth names only outstanding requirements and preserves unknown legacy ou
   expect(acquaintance.getByText("已跳过")).toBeTruthy();
   fireEvent.click(acquaintance.getByRole("button"));
   expect(open).toHaveBeenCalledWith(1);
-  expect(together.getByText("下一章 · 还需1 条经历、一次复盘")).toBeTruthy();
+  expect(together.getByText("下一章 · 等待下一次相遇")).toBeTruthy();
+  const details = screen.getByText(/成长记录与解锁条件/).closest("details")!;
+  expect(details.open).toBe(false);
+  expect(within(details).getByText(/还需1 条经历、一次复盘/)).toBeTruthy();
   snapshot.events = 8;
   snapshot.hasRevision = true;
   snapshot.eligible = 2;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { continuationSource } from "./continueReading";
+import { continuationSource, reviewContinuation } from "./continueReading";
 import type { Conversation } from "./types";
 
 function partialReading(): Conversation {
@@ -67,4 +67,55 @@ test("a selection, prior answer or finished read cannot silently become a docume
   response.memory = undefined;
   reading.next = null;
   expect(continuationSource(chat)).toBeUndefined();
+});
+
+test("only the same completed space and selected branch can be resumed", () => {
+  const chat = partialReading();
+  const turn = chat.turns[0];
+  const answer = turn.candidates[0].response!;
+  const inventory = { total: 15, read: 0, skipped: 0, failed: 0, remaining: 15,
+    batch: 0, estimate: 2, characters: 360, shown: 0 };
+  answer.trace = { route: "local", steps: [], unread: [], inventory };
+  expect(reviewContinuation(chat, true)).toBeUndefined();
+  turn.sources = { projectId: "a", documentIds: [] };
+  expect(reviewContinuation(chat, true)).toEqual({ projectId: "a" });
+  expect(reviewContinuation(chat, false)).toBeUndefined();
+  turn.sources.projectId = "outside";
+  expect(reviewContinuation(chat, true)).toBeUndefined();
+  turn.sources = undefined;
+  answer.externalSources = [];
+  expect(reviewContinuation(chat, false)).toEqual({});
+  turn.selectedCandidateId = null;
+  expect(reviewContinuation(chat, false)).toBeUndefined();
+  turn.selectedCandidateId = "selected";
+  inventory.remaining = 0;
+  expect(reviewContinuation(chat, false)).toBeUndefined();
+  answer.trace.inventory = { ...inventory, matches: 15, shown: 12 };
+  expect(reviewContinuation(chat, false)).toEqual({});
+  answer.trace.inventory.shown = 15;
+  expect(reviewContinuation(chat, false)).toBeUndefined();
+});
+
+test("review cards restore independent jobs after an intervening local lookup, only within the active branch", () => {
+  const chat = partialReading();
+  const turn = chat.turns[0];
+  turn.sources!.documentIds = [];
+  const inventory = { total: 13, read: 12, skipped: 0, failed: 0, remaining: 1,
+    batch: 1, estimate: 2, characters: 132, shown: 0, job: "abcdef012345" };
+  const answer = turn.candidates[0].response!;
+  answer.trace = { route: "local", steps: [], unread: [], inventory };
+  const lookup = partialReading().turns[0];
+  lookup.id = "new";
+  lookup.parentTurnId = turn.id;
+  lookup.candidates[0].response!.trace = { ...answer.trace,
+    inventory: { ...inventory, job: "012345abcdef", matches: 13, shown: 12, remaining: 0 } };
+  chat.turns.push(lookup);
+  chat.activeLeafId = lookup.id;
+  expect(reviewContinuation(chat, true, turn.id)).toEqual({ projectId: "a", local: false, job: inventory.job });
+  expect(reviewContinuation(chat, true)).toEqual({ projectId: "a", local: true, job: "012345abcdef", documentIds: ["b"] });
+  lookup.parentTurnId = null;
+  expect(reviewContinuation(chat, true, turn.id)).toBeUndefined();
+  lookup.parentTurnId = turn.id;
+  lookup.candidates[0].response!.trace.inventory!.job = inventory.job;
+  expect(reviewContinuation(chat, true, turn.id)).toBeUndefined();
 });

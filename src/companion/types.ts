@@ -1,5 +1,5 @@
-import { msg, type Message } from "../i18n";
-export type CharacterId = "motuan" | "yanzhou" | "zhiwei";
+import { translate, msg, type Message } from "../i18n";
+export type CharacterId = "aji" | "motuan" | "yanzhou" | "zhiwei";
 export interface Context {
   generation: string;
   revision: number;
@@ -48,6 +48,7 @@ export interface CompanionRecall {
   statuses: Record<string, SourceStatus>;
 }
 export interface Snapshot extends Context {
+  pond?: import("./pond").Pond;
   recallEnabled?: boolean;
   timezone: string;
   settings: CompanionSettings;
@@ -92,6 +93,17 @@ export function characterProfiles(): Record<
       name: msg("墨团"),
       description: msg("墨色书猫 · 叶纹纸签"),
       quote: msg("这枚纸签……刚好留给你。"),
+    },
+    aji: {
+      name: translate("阿霁", "Aji"),
+      description: translate(
+        "砚池青龙 · 云纹书签",
+        "Jade dragon · Cloud bookmark",
+      ),
+      quote: translate(
+        "小角抖落一颗雨珠。",
+        "A raindrop slips off a tiny horn.",
+      ),
     },
     yanzhou: {
       name: msg("砚舟"),

@@ -58,7 +58,7 @@ use crate::space_rules::Rules;
 use rusqlite::{params_from_iter, Connection};
 use std::collections::{HashMap, HashSet};
 
-pub(crate) const GUIDANCE: &str = "按用户要求先给结论，再给能核对它的原文出处。不要依据通常做法补写原文没有的限制、空间关系和因果。逐项区分对象、版本、时间和单位；多篇对照用同一组维度，保留各篇独有条件。仅在有生效或更正依据时采用新口径，否则并列分歧并说明待核实点。编号须完整一致，相似项不可替代。可从不同原句合并同一对象的信息，不能拼凑不同对象。只回答用户所问的字段，缺证只标明缺的那项。不要扩展到其他未问事项，不要重复摘录、解释流程或列通用免责声明。正文只显示 [1] 形式的引文序号，不显示内部来源 ID 或流程术语。用简短自然的语言，比较时每个维度一行，先说哪一方更高或更低再给数值。摘录不代表全文。";
+pub(crate) const GUIDANCE: &str = "按用户要求先给结论，再给能核对它的原文出处。不要依据通常做法补写原文没有的限制、空间关系和因果。逐项区分对象、版本、时间和单位；多篇对照用同一组维度，保留各篇独有条件。若资料相互矛盾，按同一事项并列旧值 [出处]、新值 [出处] 和更正或生效依据 [出处]。仅在有明确取代或生效依据时采用新口径，否则保留分歧并说明待核实点。文件名、上传顺序和修改时间不证明生效先后。编号须完整一致，相似项不可替代。可从不同原句合并同一对象的信息，不能拼凑不同对象。只回答用户所问的字段，缺证只标明缺的那项。不要扩展到其他未问事项，不要重复摘录、解释流程或列通用免责声明。正文只显示 [1] 形式的引文序号，不显示内部来源 ID 或流程术语。用简短自然的语言，比较时每个维度一行，先说哪一方更高或更低再给数值。摘录不代表全文。";
 
 pub(crate) fn synthesis(q: &str) -> bool {
     let q = q.to_lowercase();
@@ -101,7 +101,7 @@ pub(crate) fn synthesis(q: &str) -> bool {
     .any(|w| q.contains(w))
 }
 
-fn overview(q: &str) -> bool {
+pub(crate) fn overview(q: &str) -> bool {
     [
         "概览",
         "综述",
@@ -120,7 +120,7 @@ fn overview(q: &str) -> bool {
     .any(|w| q.contains(w))
 }
 
-fn names(q: &str) -> Vec<&str> {
+pub(crate) fn names(q: &str) -> Vec<&str> {
     if [
         "提到了《",
         "提到《",
@@ -147,27 +147,106 @@ fn names(q: &str) -> Vec<&str> {
     titles
 }
 
-fn excluded(q: &str) -> bool {
-    [
-        "排除《",
-        "不看《",
-        "不要用《",
-        "不要看《",
-        "不参考《",
-        "忽略《",
-        "不包括《",
-        "不使用《",
-        "》除外",
-        "》以外",
-        "除了《",
-        "exclude 《",
-        "except 《",
+pub(crate) const EXCLUSION_NOTICE: &str =
+    "这次没有发送资料。请只选中允许使用的文档，移除问题中的排除条件后再提问。";
+
+// Resolve negative scope before title matching, expansion, retrieval and any
+// provider call. A mention following a negation is never positive consent.
+// Do not infer the complement of a list: even an empty list can mean an
+// entire workspace in a Selection.
+pub(crate) fn excluded(q: &str) -> bool {
+    let folded = q.to_ascii_lowercase().replace('’', "'");
+    let joined: String = folded
+        .chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '\u{200b}'..='\u{200d}' | '\u{feff}'))
+        .collect();
+    // Do not let a prohibition against web search veto a positive file
+    // selection. An explicitly quoted title after a negation still wins.
+    let has_target = joined.contains(['《', '「', '“', '"', '\x60']) ||
+        "文档 材料 旧稿 旧版 初稿 通知 附件 笔记 这篇 那篇 文件 资料 第一个 第二个 第一篇 第二篇 前者 后者 .md .txt .pdf .docx document file note attachment"
+            .split_whitespace().any(|x| joined.contains(x));
+    if "排除 忽略 跳过 剔除 去掉 除去 除了 不含《 除外 》以外 》之外 」以外 ”以外 》不要 》不看 》别用 》不读"
+        .split_whitespace().any(|x| joined.contains(x)) {
+        return true;
+    }
+    let english = folded
+        .split(|c: char| !c.is_ascii_alphabetic() && c != '\'')
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let spaced = format!(" {english} ");
+    if [
+        " exclude ",
+        " excluding ",
+        " except ",
+        " ignore ",
+        " skip ",
+        " omit ",
+        " disregard ",
+        " without using ",
+        " do not use ",
+        " don't use ",
+        " do not read ",
+        " don't read ",
+        " do not include ",
+        " don't include ",
+        " do not reference ",
+        " do not cite ",
+        " do not send ",
+        " do not upload ",
+        " do not share ",
+        " do not let ",
+        " don't let ",
+        " don't send ",
+        " don't upload ",
+        " don't share ",
+        " never send ",
+        " never read ",
+        " never upload ",
+        " never use ",
     ]
     .iter()
-    .any(|x| q.contains(x))
+    .any(|x| spaced.contains(x))
+        && (has_target
+            || !["web", "internet", "online"]
+                .iter()
+                .any(|x| folded.contains(x)))
+    {
+        return true;
+    }
+    for word in "不要 请勿 别再 别 禁止 无需 不许 不得 不能 不需要 切勿 勿 不".split_whitespace()
+    {
+        for (pos, _) in joined.match_indices(word) {
+            // 分别、区别、识别 are not prohibitions.
+            if word == "别" && joined[..pos].ends_with(['分','区','识','差','特']) {
+                continue;
+            }
+            let phrase = joined[pos + word.len()..]
+                .trim_start_matches(['，', '、', ',', ':', '：', '去', '再']);
+            if phrase.is_empty() {
+                continue;
+            }
+            let starts = |options: &str| options.split_whitespace().any(|x| phrase.starts_with(x));
+            if starts("用展开 用列 用说明 用解释 用赘述 用分析 用详细 用重复 用给 用写 联网 上网 搜索网页 查网 用网页 使用网页 用网络 使用网络 带资料 用常识 使用常识 用外部 使用外部 用历史 使用历史") {
+                continue;
+            }
+            // An intervening subject such as “让模型” must not turn a
+            // prohibited title into a positive selection. Keep unrelated
+            // instructions in a separate clause (e.g. 不要联网，只查《甲》).
+            let clause = phrase.split(['。','，',',','；',';','？','?','！','!','、']).next().unwrap_or_default();
+            if clause.contains(['《','「','“','"','`']) && word != "不" {
+                return true;
+            }
+            if starts("《 「 “ 阅读 看 读取 查阅 参考 扫描 使用 调用 读 用 上传 发给 发送 转发 外发 外传 提交 分享 传输 传给 传送 交给 让模型 给模型 向模型 允许模型")
+                || has_target && starts("查询 引用 依据 根据 考虑 包含 包括 检索 访问 发送 分析 采用 涉及 提供 提取 纳入 基于 碰 打开 把 将 从 选取 选中") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
-fn mentioned<'a>(q: &str, titles: impl Iterator<Item = &'a str>) -> Vec<String> {
+pub(crate) fn mentioned<'a>(q: &str, titles: impl Iterator<Item = &'a str>) -> Vec<String> {
     let mut matched = names(q).into_iter().map(str::to_string).collect::<Vec<_>>();
     if !matched.is_empty() {
         return matched;
@@ -237,13 +316,16 @@ fn identifiers(q: &str) -> Vec<String> {
 
 fn exact(text: &str, term: &str) -> bool {
     let text = text.to_ascii_lowercase();
-    text.match_indices(term).any(|(i, _)| {
-        (!term.starts_with(id_char) || !text[..i].ends_with(id_char))
-            && (!term.ends_with(id_char) || !text[i + term.len()..].starts_with(id_char))
-    })
+    text.match_indices(term)
+        .any(|(i, _)| match_at(&text, term, i))
 }
 
-fn literals(q: &str) -> Vec<String> {
+pub(crate) fn match_at(text: &str, term: &str, i: usize) -> bool {
+    (!term.starts_with(id_char) || !text[..i].ends_with(id_char))
+        && (!term.ends_with(id_char) || !text[i + term.len()..].starts_with(id_char))
+}
+
+pub(crate) fn literals(q: &str) -> Vec<String> {
     let mut needles = identifiers(q);
     if q.contains('《') && names(q).is_empty() {
         for title in q
@@ -302,6 +384,8 @@ pub(crate) fn selected_parts(
     if body.trim().is_empty() {
         return vec![];
     }
+    let readable = crate::files::reading_text(body);
+    let body = readable.as_ref();
     let span = share.clamp(256, 2600);
     if body.chars().count() <= span {
         return vec![(body.into(), 1, body.lines().count())];
@@ -796,8 +880,8 @@ pub(crate) fn prepare(
 // to look elsewhere. Unnamed selected items remain available for other turns.
 pub(crate) fn selected_ids(q: &str, docs: &[(String, String)]) -> Result<Vec<String>, String> {
     let titles = mentioned(q, docs.iter().map(|(_, title)| title.as_str()));
-    if !titles.is_empty() && excluded(q) {
-        return Err("请只选中要查阅的资料，移除排除项后再提问。".into());
+    if excluded(q) {
+        return Err(EXCLUSION_NOTICE.into());
     }
     if titles.is_empty() {
         return Ok(docs.iter().map(|d| d.0.clone()).collect());
@@ -1002,6 +1086,7 @@ impl Plan {
             evidence_count: self.sources.len(),
             strict_reader_floor: None,
             expand_parents: true,
+        expand_slices: true,
             candidate_count: self.sources.len(),
             retrieval_mode: "keyword".into(),
             rerank_status: "not-requested".into(),

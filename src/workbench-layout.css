@@ -240,7 +240,8 @@
   }
   :root .workspace-shell :is(.workbench-page-bar .task-tools, .calendar-project-picker,
     .calendar-inspector, .calendar-options-panel,
-    .sidebar .library-project, .library-browser.compact .library-list-meta) select,
+    .sidebar .library-project, .library-browser .library-list-meta) select,
+  :root :is(.quick-search-filters, .question-source-picker, .modal.image-generation, .modal.backup-modal) select:not([multiple]),
   :root .modal.model-services-modal :is(.settings-utilities, .mc-content, .mc-add) select {
     -webkit-appearance: none;
     appearance: none;
@@ -251,3 +252,32 @@
     text-overflow: ellipsis;
   }
 }
+
+.library-browser:not(.compact) .library-list-meta {gap:14px;flex-wrap:wrap}
+.library-browser .library-list-meta .library-format-filter {margin-inline-start:auto}
+.library-browser .library-list-meta .library-format-filter select {max-width:145px}
+
+/* Keep the OS menu, with the same closed control across reading and writing. */
+:root :is(.quick-search-filters, .question-source-picker, .library-browser:not(.compact) .library-list-meta) select:not([multiple]) {
+  box-sizing:border-box;
+  min-height:32px;
+  padding-block:4px;
+  padding-inline-start:9px;
+  font-size:13px;
+  line-height:20px;
+  cursor:pointer;
+  border:1px solid var(--ui-line);
+  background-color:var(--ui-field);
+  color:var(--ui-text);
+  border-radius:var(--page-radius, 8px);
+}
+:root :is(.quick-search-filters, .question-source-picker, .library-list-meta) select:hover:enabled {border-color:var(--ui-control-line)}
+.workspace-shell .document-title :is(.document-location, .topic-from-editor),
+.workspace-shell .topic-space-tabs button,
+.workspace-shell .task-card .task-card-title,
+.workspace-shell .task-row-title,
+.quick-search-status .text-button,
+.workspace-shell .editor-status > button {min-height:26px;border-radius:6px}
+.workspace-shell .editor-status > button {padding:3px 7px}
+.workspace-shell .editor-status > button:enabled:hover,
+.workspace-shell .document-title button:enabled:hover {background:var(--ui-hover);color:var(--ui-accent)}

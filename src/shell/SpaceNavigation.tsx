@@ -4,7 +4,6 @@ import { loadCompanionState } from "../companion/state";
 import {
   CalendarDays,
   ListChecks,
-  Database,
   Folder,
   PawPrint,
   Search,
@@ -19,7 +18,6 @@ import { dismissOnOutside, focusMenuButton } from "../platform/menu";
 import { isImeEvent } from "../platform/ime";
 import "./space-navigation.css";
 import {
-  compactRail,
   rememberStartup,
   companionPinned,
   rememberCompanionPin,
@@ -39,14 +37,11 @@ type Props = {
   generalOpen: boolean;
   homeOpen?: boolean;
   searchOpen?: boolean;
-  canIndex: boolean;
-  indexDirty: boolean;
   onHome: () => void;
   onGeneralAsk?: () => void;
   onCalendar: () => void;
   onTasks: () => void;
   onSearch: () => void;
-  onIndex: () => void;
   companionOpen?: boolean;
   onCompanion?: () => void;
 };
@@ -58,14 +53,11 @@ export default function SpaceNavigation({
   generalOpen,
   homeOpen,
   searchOpen,
-  canIndex,
-  indexDirty,
   onHome,
   onGeneralAsk,
   onCalendar,
   onTasks,
   onSearch,
-  onIndex,
   companionOpen = false,
   onCompanion,
 }: Props) {
@@ -77,9 +69,7 @@ export default function SpaceNavigation({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null),
     menu = useRef<HTMLDivElement>(null);
-  const menuId = useId(),
-    indexId = useId();
-  const compact = compactRail();
+  const menuId = useId();
   const available = !!onCompanion;
   useEffect(() => {
     if (!available || pinned !== null) return;
@@ -232,31 +222,6 @@ export default function SpaceNavigation({
           t("同伴", "Buddy"),
           onCompanion,
         )}
-      {!compact && (
-        <button
-          type="button"
-          aria-label={msg("资料索引")}
-          aria-describedby={indexId}
-          disabled={!canIndex}
-          onClick={onIndex}
-          className="space-index-shortcut"
-        >
-          <Database size={17} />
-          <span className="rail-caption">{t("索引", "Index")}</span>
-          {indexDirty && <i className="pending-dot" aria-hidden="true" />}
-        </button>
-      )}
-      <span id={indexId} hidden>
-        {indexDirty
-          ? t(
-              "有待处理项，打开管理此空间查看。",
-              "Pending updates. Open Manage this space for details.",
-            )
-          : t(
-              "快捷入口，资料索引已移至管理此空间。",
-              "Shortcut to Index under Manage this space.",
-            )}
-      </span>
       {
         <>
           <button
@@ -304,22 +269,6 @@ export default function SpaceNavigation({
                   }
                 }}
               >
-                {compact && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-describedby={indexId}
-                    disabled={!canIndex}
-                    onClick={() => {
-                      close();
-                      onIndex();
-                    }}
-                  >
-                    <Database size={16} />
-                    {msg("资料索引")}
-                    {indexDirty ? " ·" : ""}
-                  </button>
-                )}
                 {onCompanion && !pinned && (
                   <button
                     type="button"

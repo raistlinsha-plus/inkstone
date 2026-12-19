@@ -1,6 +1,6 @@
 # macOS 公证发布手册
 
-本手册用于以后发布经过公证的安装包。当前 [v2.0.4 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4)提供源码。另有 [Apple Silicon Mac 测试 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1)，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
+本手册用于以后发布经过公证的安装包。当前 [v2.21.0 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0)提供源码。另有 [Apple Silicon Mac 测试 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1)，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
 
 ## 签名与提交
 

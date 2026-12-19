@@ -84,7 +84,7 @@ test("browse only images and attach a visual description after explicit confirma
     false,
   );
   const review = await openImageReview();
-  fireEvent.change(review.getByLabelText("视觉模型"), {
+  fireEvent.change(review.getByLabelText("多模态"), {
     target: { value: "fixture-vision" },
   });
   fireEvent.click(review.getByRole("button", { name: "发送图片" }));

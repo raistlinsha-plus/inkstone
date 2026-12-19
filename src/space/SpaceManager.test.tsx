@@ -207,7 +207,7 @@ test("uses live counts, respects skipped files, and avoids eagerly loading the l
     screen.getByRole("button", { name: /索引切片 3，1 片另行排除/ }),
   ).toBeTruthy();
   expect(screen.getByRole("button", { name: /仅关键词文档 · 1/ })).toBeTruthy();
-  click("资料索引");
+  click("资料与搜索");
   expect(p.onIndex).toHaveBeenCalledOnce();
   click("试问这个空间");
   expect(screen.getByText("单库检索")).toBeTruthy();
@@ -390,7 +390,7 @@ test("checked-only scope stays explicit, and a disabled field cannot broaden a p
   fireEvent.change(screen.getByLabelText("切片方式"), {
     target: { value: "length" },
   });
-  const field = screen.getByRole("spinbutton");
+  const field = screen.getByRole("spinbutton",{name:/每片字符上限/});
   fireEvent.change(field, { target: { value: "127" } });
   expect((btn("预览更新范围") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(field, { target: { value: "600" } });
@@ -625,3 +625,35 @@ test("a removed trial document does not open an unrelated first document", async
   await screen.findByText(/找不到原命中文档/);
   expect(actions()).not.toContain("chunk_page");
 });
+test("local delimiter trial passes the literal marker, placement and query without applying",async()=>{
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  fireEvent.click(screen.getByText("第二篇"));
+  await screen.findByText("第二篇详情");
+  click("预览如何切分");
+  fireEvent.change(screen.getByLabelText("切片方式"),{target:{value:"marker"}});
+  fireEvent.change(screen.getByLabelText("标识符"),{target:{value:" "}});
+  expect((btn("预览更新范围") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("标识符"),{target:{value:"【通知】"}});
+  fireEvent.change(screen.getByLabelText(/匹配位置/),{target:{value:"prefix"}});
+  fireEvent.change(screen.getByLabelText(/标识符归属/),{target:{value:"skip"}});
+  fireEvent.change(screen.getByPlaceholderText(/周日几点开门/),{target:{value:"周日几点开门"}});
+  click("预览更新范围");
+  await screen.findByText("可复用向量");
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {request: {root,paths:[docs[1].path],strategy:"marker2:prefix:skip:【通知】",maxChars:1600,previewQuery:"周日几点开门"}});
+  expect(actions()).not.toContain("apply_chunk_plan");
+});
+
+test("new document policy is revision checked and does not rebuild existing documents",async()=>{
+  ipc.mockImplementation((cmd:string,args:any)=>cmd==="chunk_defaults"?Promise.resolve(args.choice?{...args.choice,revision:4}:{revision:3,strategy:"keep",maxChars:1600}):mock(cmd,args));
+  render(<SpaceManager {...props()} initialTab="chunks" />);
+  await screen.findByText("甲😀乙丙丁");
+  click("预览如何切分");
+  fireEvent.change(screen.getByLabelText("切片方式"),{target:{value:"paragraph"}});
+  fireEvent.click(screen.getByText("新文档默认切片"));
+  await screen.findByText(/由应用决定 · v3/);
+  click("将上方方案设为默认");
+  await screen.findByText(/按段落 · 1600 字符 · v4/);
+  expect(ipc).toHaveBeenCalledWith("chunk_defaults",{root,choice:{revision:3,strategy:"paragraph",maxChars:1600}});
+  expect(actions()).not.toContain("apply_chunk_plan");
+})

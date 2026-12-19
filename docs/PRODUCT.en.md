@@ -4,6 +4,8 @@
 
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
+**[New in 2.21.0](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
+
 ## Chat, read a note and prepare a meeting
 
 | What you want to do | Where to start | What to check |

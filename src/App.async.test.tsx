@@ -188,6 +188,7 @@ vi.mock("./LibraryBrowser", async () => {
         <div>文档空间首页{rest.onTopics && <button onClick={()=>rest.onTopics?.()}>知识专题</button>}</div>
       ) : (
         <div aria-label="测试文档库">
+          <button onClick={rest.onIndex}>资料与搜索</button>
           {view.projects.map((p) => (
             <button key={p.id} onClick={() => onProject(p.id)}>
               项目 {p.title}
@@ -685,7 +686,7 @@ test("a late index snapshot from the previous space cannot populate the current 
   await boot();
   fireEvent.click(screen.getByRole("button", { name: "项目 p2" }));
   await screen.findByRole("button", { name: "打开 c.md" });
-  fireEvent.click(screen.getByRole("button", { name: "资料索引" }));
+  fireEvent.click(screen.getByRole("button", { name: "资料与搜索" }));
   await screen.findByText("当前空间索引");
   await act(async () =>
     old.resolve({
@@ -723,6 +724,8 @@ test("a Finder drop starts at the space root after cancelling a folder import", 
   const rootButton = sidebar.getByRole("button", { name: "空间根目录" });
   const hitTest = vi.fn(() => rootButton);
   Object.defineProperty(document,"elementFromPoint",{value:hitTest, configurable:true});
+  await act(async () => api.drop?.({payload: {type:"drop",paths:[]}}));
+  expect(screen.queryByRole("dialog",{name:"导入本地文档"})).toBeNull();
   await act(async () => api.drop?.({ payload: { type: "drop", position: {x:24,y:24}, paths: ["/fixture/new.md"] } }));
   importer = within(await screen.findByRole("dialog", { name: "导入本地文档" }));
   expect(importer.getByText(/p1 \/ 根目录/)).toBeTruthy();
@@ -773,7 +776,7 @@ test("import completion and opening the index manager refresh persisted summary 
   await waitFor(() => expect((done as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(done);
   const beforeOpen = calls("index_stats").length;
-  fireEvent.click(screen.getByRole("button", { name: "资料索引" }));
+  fireEvent.click(screen.getByRole("button", { name: "资料与搜索" }));
   const modal = await screen.findByRole("dialog", { name: "资料索引管理" });
   await waitFor(() =>
     expect(
@@ -814,7 +817,7 @@ test("a late summary response cannot replace stats from the newly selected space
   await waitFor(() => expect(calls("index_stats").length).toBeGreaterThan(0));
   fireEvent.click(screen.getByRole("button", { name: "项目 p2" }));
   await screen.findByRole("button", { name: "打开 c.md" });
-  fireEvent.click(screen.getByRole("button", { name: "资料索引" }));
+  fireEvent.click(screen.getByRole("button", { name: "资料与搜索" }));
   const modal = await screen.findByRole("dialog", { name: "资料索引管理" });
   const count = () =>
     within(modal)
@@ -1000,13 +1003,14 @@ test("a committed space creation switches the real App while the LibraryBrowser 
   await waitFor(() =>
     expect(
       (
-        within(sidebar).getByRole("combobox", {
+        within(sidebar).getByRole("button", {
           name: "当前空间",
-        }) as HTMLSelectElement
+        }) as HTMLButtonElement
       ).disabled,
     ).toBe(false),
   );
-  fireEvent.click(within(sidebar).getByRole("button", { name: "新建空间" }));
+  fireEvent.click(within(sidebar).getByRole("button", { name: "当前空间" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "新建空间" }));
   const nameDialog = screen.getByRole("dialog", { name: "新建空间" });
   fireEvent.change(within(nameDialog).getByLabelText("空间名称"), {
     target: { value: "新空间" },
@@ -1015,7 +1019,7 @@ test("a committed space creation switches the real App while the LibraryBrowser 
   await waitFor(() => expect(calls("library_create_project")).toHaveLength(1));
   expect(
     (
-      within(sidebar).getByLabelText("当前空间") as HTMLSelectElement
+      within(sidebar).getByLabelText("当前空间") as HTMLButtonElement
     ).disabled,
   ).toBe(true);
   expect(
@@ -1034,11 +1038,11 @@ test("a committed space creation switches the real App while the LibraryBrowser 
   await waitFor(() =>
     expect(
       (
-        within(sidebar).getByRole("combobox", {
+        within(sidebar).getByRole("button", {
           name: "当前空间",
-        }) as HTMLSelectElement
-      ).value,
-    ).toBe("p3"),
+        }) as HTMLButtonElement
+      ).textContent,
+    ).toBe("新空间"),
   );
   const openNew = await within(sidebar).findByRole("button", {
     name: /^新空间笔记\.md$/,
@@ -1119,11 +1123,14 @@ test("reopening the current document retains edits saved during a slow read", as
 });
 
 test("tasks and calendar have independent entries and leave document navigation to Documents", async () => {
-  overrides.set("calendar_list", () => ({documents:[], warnings:[]}));
-  overrides.set("task_note_append", ({taskLine}) => ({
-    document:{documentId:"note",path:"Tasks.md",title:"Tasks.md",content:taskLine,hash:"new"},
-    beforeContent:"",
-  }));
+  const personalTasks = new Map();
+  overrides.set("calendar_list", () => ({documents:[], warnings:[],personalTasks:[...personalTasks.values()]}));
+  overrides.set("personal_task_save", ({id, content, expectedHash}) => {
+    expect(personalTasks.get(id)?.hash ?? "").toBe(expectedHash);
+    if(content) personalTasks.set(id,{id,content,hash:"new"});
+    else personalTasks.delete(id);
+    return content ? "new" : "";
+  });
   await boot();
   fireEvent.click(screen.getByRole("button", {name:"任务"}));
   await screen.findByRole("heading", {name:"今天"});
@@ -1133,13 +1140,37 @@ test("tasks and calendar have independent entries and leave document navigation 
   fireEvent.change(screen.getByRole("textbox", {name:"任务标题"}),{target:{value:"Write a prototype"}});
   fireEvent.click(screen.getByRole("button", {name:"添加任务"}));
   await screen.findByRole("checkbox",{name:"Write a prototype"});
-  expect(calls("task_note_append")[0][1]).toMatchObject({projectId:"p1",title:"任务清单.md"});
+  expect(calls("task_note_append")).toHaveLength(0);
+  expect(calls("personal_task_save")[0][1]).toMatchObject({expectedHash:"", content:expect.stringContaining("Write a prototype")});
+  fireEvent.click(screen.getByRole("button",{name:"撤销上次修改"}));
+  await waitFor(()=>expect(screen.queryByRole("checkbox",{name:"Write a prototype"})).toBeNull());
+  expect(personalTasks.size).toBe(0);
   fireEvent.click(screen.getByRole("button", {name:"日历"}));
   await screen.findByTestId("calendar-documents");
   expect(document.querySelector(".sidebar-compact")).toBeNull();
   expect(screen.queryByRole("navigation",{name:"任务视图"})).toBeNull();
   fireEvent.click(screen.getByRole("button", {name:"我的文档"}));
   await waitFor(()=>expect(document.querySelector(".sidebar-compact")).not.toBeNull());
+});
+
+test.each([true, false])("adding to a deferred note checks its hash and keeps existing text (stale %s)", async (stale)=>{
+  overrides.set("calendar_list",()=>({documents:[{documentId:"note",path:"a.md",title:"a.md",content:"",hash:"base"}],deferredIds:["note"],warnings:[]}));
+  overrides.set("calendar_save",()=>({hash:"saved",indexStale:true}));
+  await boot();
+  overrides.set("read_file",()=>({...disk.get("a.md"),path:"a.md",hash:stale?"changed":"base",content:"# Keep this title"}));
+  fireEvent.click(screen.getByRole("button",{name:"任务"}));
+  fireEvent.change(await screen.findByRole("textbox",{name:"任务标题"}),{target:{value:"Prepare breakfast"}});
+  await screen.findByRole("option",{name:"a.md"});
+  fireEvent.change(screen.getByLabelText("新增任务保存到"),{target:{value:"note"}});
+  fireEvent.click(screen.getByRole("button",{name:"添加任务"}));
+  if(stale) {
+    await screen.findByText(/原文已更改或有未保存的编辑/);
+    expect(calls("calendar_save")).toHaveLength(0);
+  } else {
+    await waitFor(()=>expect(calls("calendar_save")).toHaveLength(1));
+    expect(calls("calendar_save")[0][1]).toMatchObject({expectedHash:"base",content:expect.stringMatching(/^# Keep this title[\s\S]*Prepare breakfast/)});
+  }
+  expect(calls("personal_task_save")).toHaveLength(0);
 });
 
 test("the rail keeps its visible controls while document and task panes fold independently", async () => {
@@ -1401,6 +1432,33 @@ test("cancelled date navigation neither reports success nor starts a fallback RA
   expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe(
     "需保留的正文",
   );
+});
+
+test("the real library opens one pasted document and preserves its body through the app mutation guard", async () => {
+  api.realLibrary = true;
+  const content = "# 资料\n内容";
+  overrides.set("library_create_document", ({title}) => {
+    disk.set(title, file(title, content));
+    return libraryDoc(title);
+  });
+  render(<App />);
+  const sidebar = await screen.findByLabelText("文档库侧栏");
+  const create = within(sidebar).getByRole("button", {name:"新建"});
+  await waitFor(() => expect((create as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(create);
+  fireEvent.click(screen.getByRole("menuitem", {name:"粘贴为文档"}));
+  const form = screen.getByLabelText("粘贴的文本").closest("form")!;
+  fireEvent.change(screen.getByLabelText("粘贴的文本"), {target:{value:content}});
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "粘贴为文档" })).toBeNull());
+  expect(calls("library_create_document")).toHaveLength(1);
+  expect(calls("library_create_document")[0][1]).toEqual({
+    title:"剪贴笔记.md", projectId:"p1", folder:"", content,
+  });
+  expect(screen.getByTestId("opened-path").textContent).toBe("剪贴笔记.md:");
 });
 
 test("file naming stays open while saving, ignores duplicate submits and ignores dropped files", async () => {
@@ -2847,7 +2905,7 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   expect(calls("assistant_ask")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
   await screen.findByAltText("Board.heic");
-  fireEvent.change(screen.getByLabelText("视觉模型"),{target:{value:"vision-test"}});
+  fireEvent.change(screen.getByLabelText("多模态"),{target:{value:"vision-test"}});
   // A user can keep the review open until their first draft is saved.
   await waitFor(() => expect(mockConversation?.draft).toBe("请比较白板和会议笔记。"));
   expect(calls("assistant_ask")).toHaveLength(0);
@@ -2872,7 +2930,7 @@ async function startGeneratedImage(preview: () => Promise<string> | string) {
   await boot();
   fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
   await readyComposer("向 AI 提问");
-  fireEvent.click(screen.getByRole("button", { name: "生成图片" }));
+  fireEvent.click(screen.getByRole("button", { name: "图片与视频" }));
   await screen.findByText("fixture-image");
   fireEvent.change(screen.getByLabelText("图片描述"), { target: { value: "Synthetic poster" } });
   fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
@@ -3257,4 +3315,28 @@ test("an image follow-up in the chat composer opens its own saved reference befo
   await waitFor(() => expect(calls("assistant_image_preview").at(-1)?.[1]).toMatchObject({projectId:"p1",documentId:"pict"}));
   expect(calls("assistant_ask")).toHaveLength(0);
   expect(calls("image_generation_preview")).toHaveLength(0);
+});
+
+test("a named exclusion leaves a reviewable one-file draft and local search sends only that scope", async () => {
+  overrides.set("ask_question", () => syntheticAnswer);
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  const input = await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", {name:"添加资料"}));
+  fireEvent.change(screen.getByRole("combobox",{name:"知识空间"}), {target:{value:"p1"}});
+  for (const name of ["a.md", "b.md"]) fireEvent.click(screen.getByRole("checkbox",{name}));
+  fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
+  fireEvent.change(input, {target:{value:"不要读取《a》，A-017"}});
+  fireEvent.click(screen.getByRole("button",{name:/移除并修改问题/}));
+  expect(input.value).toBe("A-017");
+  expect(screen.queryByRole("button",{name:"移除本轮文档 a.md"})).toBeNull();
+  expect(screen.getByRole("button",{name:"移除本轮文档 b.md"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"查原文"}));
+  expect(input.value).toBe("精确查找 A-017");
+  expect(calls("assistant_ask")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(() => expect(calls("assistant_ask")).toHaveLength(1));
+  expect(calls("assistant_ask")[0][1]).toMatchObject({
+    question:"精确查找 A-017", webAccess:"local-only", sources: {projectId:"p1",documentIds:["b.md"]},
+  });
 });

@@ -92,6 +92,7 @@ export interface HistoryPreview {
   createdAt: string;
 }
 export interface MemoryUsage {
+  cards?: {id:string;revision:number}[];
   preferences: {
     id: string;
     revision: number;
@@ -110,7 +111,7 @@ export interface ChatImage {
   documentId: string;
   mode: "ocr" | "description" | "vision";
 }
-export interface VisionConsent { previewHash: string; documentId: string; model: string; baseUrl: string }
+export interface VisionConsent { reference?:string; previewHash: string; documentId: string; model: string; baseUrl: string }
 export interface AssistantSourcePlan {
   topic?: { pageId: string; revision: number };
   image?: ChatImage;
@@ -143,6 +144,22 @@ export interface ExternalSource {
   citation: number;
 }
 export interface RetrievalTrace {
+  outline?: { reached: number; total: number; gaps: number[] };
+  inventory?: {
+    job?: string;
+    matchingDocuments?: number;
+    issueIds?: string[];
+    total: number;
+    read: number;
+    skipped: number;
+    failed: number;
+    remaining: number;
+    batch: number;
+    estimate: number;
+    characters: number;
+    matches?: number;
+    shown: number;
+  };
   historyContext?: {used:number; available:number; characters:number; excerpted:boolean};
   reading?: {lines?: [number, number]; nextHeading?: string; hash:string; selection?: import("../knowledge/SpaceRules").Excerpt|null; sentChars:number; totalChars:number; start:number; next?:number|null; full:boolean}|null;
   route: string;
@@ -153,7 +170,7 @@ export interface StartQuestion {
   visionConsent?: VisionConsent;
   sources?: AssistantSourcePlan;
   webAccess?: AssistantWebAccess;
-  memoryOptions?: { skipPreferences: boolean; history: HistoryRef | null;
+  memoryOptions?: { cards?:{id:string;revision:number}[]; skipPreferences: boolean; history: HistoryRef | null;
     retrievalOverride?: import("../knowledge/SpaceRules").Mode;
     readingMode?: import("../knowledge/SpaceRules").ReadingMode;
     selection?: import("../knowledge/SpaceRules").Excerpt;

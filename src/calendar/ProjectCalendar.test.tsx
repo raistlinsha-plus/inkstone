@@ -11,7 +11,7 @@ import {
 import CalendarBoard from "./CalendarBoard";
 import ProjectCalendar from "./ProjectCalendar";
 import { imeBoundary } from "../platform/ime";
-import { scanTrackedTasks, taskLine } from "../content/tasks";
+import { scanTrackedTasks, setTaskPlan, taskLine } from "../content/tasks";
 import {
   calendarTemplate,
   calendarBlocks,
@@ -272,10 +272,10 @@ it("starts on the requested week and creates the first event only after confirmi
   fireEvent.click(screen.getByRole("button", { name: "empty time slot" }));
   expect(create).not.toHaveBeenCalled();
   expect((screen.getByLabelText("事项开始") as HTMLInputElement).value).toBe(
-    "2027-02-12T23:30",
+    "2027-02-12 23:30",
   );
   expect((screen.getByLabelText("事项结束") as HTMLInputElement).value).toBe(
-    "2027-02-13T00:30",
+    "2027-02-13 00:30",
   );
   fireEvent.change(screen.getByLabelText("事项标题"), {
     target: { value: "First event" },
@@ -314,7 +314,7 @@ it("projects due and execution independently and retains the source when editing
     />,
   );
   expect(
-    screen.getByRole("button", { name: "到期 · Review transcript" }).dataset
+    screen.getByRole("button", { name: "截止 · Review transcript" }).dataset
       .allDay,
   ).toBe("true");
   const slot = screen.getByRole("button", { name: "执行 · Review transcript" });
@@ -612,7 +612,7 @@ it("restores an existing task inspector and refuses its saved draft after the so
     onError: vi.fn(),
   };
   const initial = render(<ProjectCalendar {...props} documents={[doc]} />);
-  fireEvent.click(screen.getByRole("button", { name: "到期 · Follow up" }));
+  fireEvent.click(screen.getByRole("button", { name: "截止 · Follow up" }));
   fireEvent.change(screen.getByLabelText("任务标题"), {
     target: { value: "电话确认" },
   });
@@ -657,7 +657,7 @@ it("reopens the calendar board after viewing an unchanged task or event source",
     onError: vi.fn(),
   };
   let pane = render(<ProjectCalendar {...props} />);
-  for (const name of ["到期 · 回访", "A事项1"]) {
+  for (const name of ["截止 · 回访", "A事项1"]) {
     fireEvent.click(screen.getByRole("button", { name }));
     fireEvent.click(screen.getByRole("button", { name: "回到原文 ↗" }));
     pane.unmount();
@@ -787,23 +787,23 @@ it("opens the selected day's week and preserves a timed drop at the exact minute
   act(() => board().onWeek!("2026-10-01"));
   expect(board().mode).toBe("week");
   expect(board().anchor).toBe("2026-10-01");
-  expect(screen.queryByText("到期 · 确认名单")).toBeNull();
+  expect(screen.queryByText("截止 · 确认名单")).toBeNull();
   expect(screen.getByText("拖入周历或点击安排")).toBeTruthy();
   drop(new Date(2026, 9, 1, 14, 15));
-  expect(slotInput("开始").value).toBe("2026-10-01T14:15");
-  expect(slotInput("结束").value).toBe("2026-10-01T15:15");
+  expect(slotInput("开始").value).toBe("2026-10-01 14:15");
+  expect(slotInput("结束").value).toBe("2026-10-01 15:15");
   expect(patch).not.toHaveBeenCalled();
 });
 
 it("reopens a due marker as a local 09:00–10:00 month slot draft and cancels without writing", () => {
   const { patch, drop } = monthWithQueue();
-  fireEvent.click(screen.getByRole("button", { name: "到期 · 确认名单" }));
+  fireEvent.click(screen.getByRole("button", { name: "截止 · 确认名单" }));
   expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(false);
   drop("2026-10-30");
   expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
   expect(globalThis.document.activeElement).toBe(slotInput("开始"));
-  expect(slotInput("开始").value).toBe("2026-10-30T09:00");
-  expect(slotInput("结束").value).toBe("2026-10-30T10:00");
+  expect(slotInput("开始").value).toBe("2026-10-30 09:00");
+  expect(slotInput("结束").value).toBe("2026-10-30 10:00");
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
   expect(screen.queryByLabelText("任务详情")).toBeNull();
   expect(board().anchor).toBe("2026-10-28");
@@ -817,7 +817,7 @@ it("protects an edited month slot from a second drop and saves its source and or
   fireEvent.change(slotInput("结束"), { target: { value: "2026-10-30T14:45" } });
   drop("2026-11-01");
   expect(screen.getByRole("alert").textContent).toContain("修改尚未保存");
-  expect(slotInput("开始").value).toBe("2026-10-30T13:15");
+  expect(slotInput("开始").value).toBe("2026-10-30 13:15");
   expect(patch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存任务" }));
   await waitFor(() => expect(screen.queryByLabelText("任务详情")).toBeNull());
@@ -847,7 +847,7 @@ it("follows an adjacent month cell only after the slot write succeeds", async ()
     }),
   );
   drop("2026-11-01");
-  expect(slotInput("开始").value).toBe("2026-11-01T09:00");
+  expect(slotInput("开始").value).toBe("2026-11-01 09:00");
   expect(board().anchor).toBe("2026-10-28");
   expect(patch).not.toHaveBeenCalled();
   const save = screen.getByRole("button", { name: "保存任务" });
@@ -868,7 +868,7 @@ it("keeps the current month and the edited draft if an adjacent month write fail
   fireEvent.click(screen.getByRole("button", { name: "保存任务" }));
   expect((await screen.findByRole("alert")).textContent).toContain("原文写入失败");
   expect(board().anchor).toBe("2026-10-28");
-  expect(slotInput("结束").value).toBe("2026-11-01T11:15");
+  expect(slotInput("结束").value).toBe("2026-11-01 11:15");
   expect(screen.getByRole("button", { name: "保存任务" }).matches(":disabled")).toBe(false);
   expect(patch).toHaveBeenCalledTimes(1);
 });
@@ -924,4 +924,51 @@ it("clears the queue search before collapsing and restores keyboard focus", () =
   expect(screen.queryByText("任务21")).toBeNull();
   fireEvent.click(screen.getByText("显示更多"));
   expect(screen.getByText("任务21")).toBeTruthy();
+});
+
+it("reopens the latest plan after an unedited calendar inspector goes stale on the same line", async () => {
+  const task = { id: crypto.randomUUID(), title: "准备读书会讲稿" };
+  const first = { start: "2026-10-26", end: "2026-10-28" };
+  const latest = { start: "2026-10-27", end: "2026-10-29" };
+  const onPatch = vi.fn().mockResolvedValue(undefined);
+  const calendar = (hash: string, plan: typeof first) => (
+    <ProjectCalendar
+      documents={[
+        {
+          ...document("A"),
+          hash,
+          content: setTaskPlan(taskLine(task), task.id, plan),
+        },
+      ]}
+      onPatch={onPatch}
+      onOpen={vi.fn()}
+      onError={vi.fn()}
+    />
+  );
+  const view = render(calendar("a", first));
+  const open = () =>
+    fireEvent.click(
+      screen.getByRole("button", { name: "计划 · " + task.title }),
+    );
+  const start = () =>
+    (screen.getByLabelText(/计划开始日/) as HTMLInputElement).value;
+  open();
+  expect(start()).toBe(first.start);
+  view.rerender(calendar("b", latest));
+  expect(screen.getByText(/原文已更改/)).toBeTruthy();
+  open();
+  expect(start()).toBe(latest.start);
+  fireEvent.change(screen.getByLabelText("任务标题"), {
+    target: { value: "完善讲稿" },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "保存任务" }));
+  });
+  expect(onPatch).toHaveBeenCalledOnce();
+  expect(onPatch.mock.calls[0][0].expectedHash).toBe("b");
+  expect(scanTrackedTasks(onPatch.mock.calls[0][0].content)[0]).toMatchObject({
+    id: task.id,
+    title: "完善讲稿",
+    plan: latest,
+  });
 });

@@ -49,8 +49,9 @@ function renderLibrary(
 }
 test("sidebar rename selects the current title and cancellation returns focus to the space selector", () => {
   renderLibrary(async () => {});
-  const selector = screen.getByRole("combobox", { name: "当前空间" });
-  fireEvent.click(screen.getByRole("button", { name: "重命名空间" }));
+  const selector = screen.getByRole("button", { name: "当前空间" });
+  fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "重命名空间" }));
   const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
   expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("旧空间");
   fireEvent.change(input, { target: { value: " " } });
@@ -65,7 +66,8 @@ test("a name taken concurrently leaves the sidebar draft editable and lets the u
   const rename = vi.fn().mockRejectedValueOnce("空间名称重复").mockResolvedValueOnce({ id: "s1" });
   api.invoke.mockImplementation(async name => name === "library_rename_project" ? rename() : {});
   renderLibrary(async () => {});
-  fireEvent.click(screen.getByRole("button", { name: "重命名空间" }));
+  fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "重命名空间" }));
   const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
   fireEvent.change(input, {target:{value:"晚课"}});
   fireEvent.submit(input.closest("form")!);
@@ -99,7 +101,8 @@ test("space creation is single flight and stays guarded until its list refresh c
         refresh = r;
       }),
   );
-  fireEvent.click(screen.getByRole("button", { name: "新建空间" }));
+  fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "新建空间" }));
   fireEvent.change(screen.getByLabelText("空间名称"), {
     target: { value: "新空间" },
   });
@@ -130,7 +133,8 @@ test("a failed refresh after a committed space never leaves a repeatable create 
   );
   const refresh = vi.fn().mockRejectedValueOnce(Error("刷新中断")).mockResolvedValueOnce(undefined);
   const props = renderLibrary(refresh);
-  fireEvent.click(screen.getByRole("button", { name: "新建空间" }));
+  fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "新建空间" }));
   fireEvent.change(screen.getByLabelText("空间名称"), {
     target: { value: "新空间" },
   });
@@ -194,7 +198,7 @@ test("the workbench scopes recent documents, pinning and type views without repe
   fireEvent.click(screen.getByRole("menuitem", { name: "取消置顶" }));
   await waitFor(() => expect(pin).toHaveBeenCalledWith("m", false));
   fireEvent.click(screen.getByRole("button", { name: "全部资料" }));
-  fireEvent.click(screen.getByRole("button", { name: "JSON" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "文档类型筛选" }), {target:{value:"json"}});
   expect(screen.queryByText("guide.md")).toBeNull();
   expect(screen.getByText("report.json")).toBeTruthy();
 });
@@ -310,22 +314,26 @@ test("an entered folder lists only direct children and all create paths use the 
     expect(screen.queryByRole("button", { name: "C" })).toBeNull();
     fireEvent.click(child);
     expect(navigate).toHaveBeenCalledWith("A/B");
-    fireEvent.click(screen.getByRole("button", { name: "新建文档" }));
-    expect(add).toHaveBeenCalledWith("A");
+    fireEvent.click(screen.getByRole("button", { name: "新建" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "新建文档" }));
+    expect(add).toHaveBeenCalledWith("A", { kind: "note", folders: tree.folders });
     fireEvent.click(screen.getByRole("button", { name: "导入文档" }));
     expect(copy).toHaveBeenCalledWith(undefined, "A");
     const area = screen.getByRole("region", { name: "我的文档" });
     fireEvent.paste(area, { clipboardData: { getData: () => "# 资料\n内容" } });
-    expect(
-      (screen.getByLabelText("粘贴的文本") as HTMLTextAreaElement).value,
-    ).toBe("# 资料\n内容");
-    fireEvent.click(screen.getByRole("button", { name: "确定" }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith(docs[0]));
-    expect(api.invoke).toHaveBeenCalledWith("library_create_document", {
-      projectId: "s1",
-      folder: "A",
-      title: "剪贴笔记.md",
-      content: "# 资料\n内容",
+    expect(add).toHaveBeenLastCalledWith("A", {
+      kind: "paste",
+      folders: tree.folders,
+      text: "# 资料\n内容",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "新建" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "新建文件夹" }));
+    fireEvent.change(screen.getByLabelText("文件夹名称"), {target:{value:"新目录"}});
+    fireEvent.change(screen.getByLabelText("创建位置"), {target:{value:"Other"}});
+    fireEvent.click(screen.getByRole("button", { name: "创建" }));
+    await waitFor(() => expect(navigate).toHaveBeenLastCalledWith("Other/新目录"));
+    expect(api.invoke).toHaveBeenCalledWith("library_layout", {
+      projectId:"s1", action:"folder", value:"Other/新目录", documentId:undefined,
     });
   } finally {
     vi.unstubAllGlobals();

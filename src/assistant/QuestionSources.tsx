@@ -6,7 +6,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { createPortal } from "react-dom";
 import { ChatImagePicker } from "./ChatImagePicker";
 import { imageName, label as mediaLabel } from "../library/mediaTypes";
-import { ImagePlus, Paperclip, Plus, X } from "lucide-react";
+import { exclusionHint, localLookup, narrowSelection } from "./sourceIntent";
+import { Search, ImagePlus, Paperclip, Plus, X } from "lucide-react";
 import type { LibraryDocument, LibraryView } from "../library";
 import { isImeEvent } from "../platform/ime";
 import { dismissOnOutside } from "../platform/menu";
@@ -27,6 +28,9 @@ export default function QuestionSources({
   onViewTopic,
   chooseRequest,
   localOnly,
+  question = "",
+  modelName,
+  onFill,
 }: {
   view: LibraryView;
   currentDocument?: LibraryDocument;
@@ -41,6 +45,9 @@ export default function QuestionSources({
   publishedTopic?: { title?: string; valid: boolean };
   chooseRequest?: number;
   localOnly?: boolean;
+  question?: string;
+  modelName?: string;
+  onFill?: (question: string) => void;
   onViewTopic?: () => void;
 }) {
   const [files, setFiles] = useState<AssistantAttachment[]>([]);
@@ -113,6 +120,22 @@ export default function QuestionSources({
       : attachedIds;
   const photo = docs.find((doc) => doc.id === selected.image?.documentId);
   const remainingDocumentIds = documentIds.filter((id) => id !== photo?.id);
+  const chosen = docs.filter(doc => remainingDocumentIds.includes(doc.id));
+  const local = localLookup(question);
+  const supportsLookup = !attachedIds.length && !selected.image && !selected.topic;
+  const conflict = !local && !!project && exclusionHint(question);
+  const narrowing = conflict && supportsLookup && chosen.length === documentIds.length
+    ? narrowSelection(question, chosen) : undefined;
+  function removeDocument(id: string) {
+    const remaining = documentIds.filter(item => item !== id);
+    onChange({ ...selected, projectId: remaining.length ? selected.projectId : null, documentIds: remaining });
+  }
+  function lookup(projectId: string) {
+    if (!onFill || !supportsLookup || local) return;
+    if (!selected.projectId) onChange({ projectId, documentIds: [] });
+    setAdding(false);
+    onFill(translate("精确查找 ", "Exact search ") + question.trim());
+  }
   const selectedFiles = files.filter((file) => attachedIds.includes(file.id));
   const staleDocumentScope =
     (!!selected.projectId && !project) ||
@@ -263,6 +286,26 @@ export default function QuestionSources({
         pickerButton.current?.focus();
       }}
     >
+      {onFill && (project || attachedIds.length > 0) && <div className="turn-source-summary">
+        <span title={local ? undefined : modelName}>
+          {local ? translate("本机查原文 · 不调用模型", "Local search · No model") :
+            [translate("本轮", "This turn"), modelName || translate("未设置模型", "No model"),
+             localOnly ? translate("网页关闭", "Web off") : translate("按需联网", "Web as needed")].join(" · ")}
+        </span>
+        <span>{translate("发送后清除选择", "Selection clears on send")}</span>
+        {project && supportsLookup && !conflict && !local && <button type="button" disabled={disabled || working}
+          onClick={() => lookup(project.id)}
+          title={translate("仅在本机逐行匹配，输入编号或短语", "Match a code or phrase locally, line by line")}>
+          <Search size={13} aria-hidden />{translate("查原文", "Find text")}
+        </button>}
+      </div>}
+      {conflict && <div className="turn-scope-conflict" role="status">
+        {translate("请只保留允许使用的文档，并移除问题中的排除条件。", "Keep only allowed files and remove exclusions from your question.")}
+        {narrowing && onFill && <button type="button" disabled={disabled || working} onClick={() => {
+          removeDocument(narrowing.remove.id);
+          onFill(narrowing.rest);
+        }}>{translate("移除并修改问题", "Remove and edit question")} · {narrowing.remove.title}</button>}
+      </div>}
       {selected.topic && <div className="composer-selected-sources topic-selection">
         <button className="question-source-chip" type="button" disabled={disabled||working} onClick={()=>onChange({})} title={translate("移除专题范围","Remove topic scope")}>{translate("专题","Topic")} · {selectedTitle || translate("已选专题","Selected topic")} · v{selected.topic.revision}<X size={14}/></button>
         {publishedTopic && !publishedTopic.valid && <span role="alert">{translate("专题资料已变化或暂不可核对。", "Topic sources changed or cannot be verified.")}</span>}
@@ -303,6 +346,14 @@ export default function QuestionSources({
               <X size={12} />
             </button>
           )}
+          {chosen.map(doc => <button key={doc.id} type="button"
+            className="question-source-chip chosen-document"
+            disabled={disabled || working} title={doc.path}
+            aria-label={translate("移除本轮文档 ", "Remove file ") + doc.title}
+            onClick={() => removeDocument(doc.id)}>
+            <span>{chosen.some(other => other.title === doc.title && other.id !== doc.id) ? doc.path : doc.title}</span>
+            <X size={12} aria-hidden />
+          </button>)}
           {photo && (
             <span className="composer-image-chip">
               <button
@@ -530,6 +581,11 @@ export default function QuestionSources({
               >
                 {msg("使用整个空间")}
               </button>
+              {supportsLookup && !local && !conflict && onFill && (!selected.projectId || selected.projectId === browsing.id) &&
+                <button type="button" className="button small" disabled={disabled || working || !browsingDocs.length}
+                  onClick={() => lookup(browsing.id)}>
+                  <Search size={13} aria-hidden /> {translate("本机查原文", "Find text locally")}
+                </button>}
               {browsingDocs.length > 5 && (
                 <input
                   type="search"

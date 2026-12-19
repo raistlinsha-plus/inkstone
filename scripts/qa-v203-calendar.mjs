@@ -116,18 +116,18 @@ async function verify(width, height, timezoneId, colorScheme) {
     await form.waitFor();
     assert.equal(
       await form.getByLabel("开始", { exact: true }).inputValue(),
-      "2026-08-17T09:00",
+      "2026-08-17 09:00",
     );
     assert.equal(
       await form.getByLabel("结束", { exact: true }).inputValue(),
-      "2026-08-17T10:00",
+      "2026-08-17 10:00",
     );
     assert.equal(
       await form.getByLabel("截止日", { exact: true }).inputValue(),
       "2026-08-10",
     );
     for (const selector of [
-      "input[type=datetime-local]",
+      ".date-field[data-clock] input",
       ".task-detail-submit button",
     ]) {
       for (const node of await form.locator(selector).all()) {

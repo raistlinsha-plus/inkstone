@@ -98,7 +98,7 @@ pub fn draft(
         return Err("文件格式不支持".into());
     }
     if content.len() as u64 > files::MAX_FILE {
-        return Err("草稿超过 2 MB 限制".into());
+        return Err("草稿超过 10 MiB 限制".into());
     }
     let target = files::draft_path(data_dir, ws, path);
     fs::create_dir_all(target.parent().ok_or("草稿目录不可用")?).map_err(|e| e.to_string())?;
@@ -166,7 +166,7 @@ fn save_inner(
     )?;
     library::lifecycle::require_ready(data_dir, ws, path)?;
     if content.len() as u64 > files::MAX_FILE {
-        return Err("内容超过 2 MB，无法保存".into());
+        return Err("内容超过 10 MiB，无法保存".into());
     }
     let p = files::resolve(&ws.root, path, false)?;
     with_write_lock(&p, || {
@@ -269,28 +269,68 @@ pub fn library_workspace(data_dir: &Path, project: &str) -> Result<Workspace, St
     })
 }
 pub fn refresh_project(data_dir: &Path, project: &str) -> Result<(), String> {
-    let ws = library_workspace(data_dir, project)?;
-    let view = library::list(data_dir)?;
-    let mut bytes = 0usize;
-    for doc in view
-        .documents
-        .iter()
-        .filter(|d| d.project_id == project && d.status == "ready")
-    {
-        if doc.path.to_lowercase().ends_with(".json") {
-            continue;
-        }
-        let path = files::resolve(&ws.root, &doc.path, false)?;
-        with_write_lock(&path, || {
-            let content = files::read_text(&path)?;
-            bytes += content.len();
-            if bytes > 30 * 1024 * 1024 {
-                return Err("本地索引文本超过 30 MB，请拆分项目".into());
-            }
-            refresh_local(&ws, data_dir, &doc.path, &content)
-        })?;
-    }
+    let missed=reconcile(data_dir,project,||false)?;
+    if missed>0 {return Err(format!("有 {missed} 篇资料未能完成更新"));}
     Ok(())
+}
+
+// Metadata only. Never a source of evidence or permission to send a document.
+#[derive(PartialEq, Eq)]
+struct Stamp {
+    time:std::time::SystemTime, bytes:u64, title:String, id:String,
+    #[cfg(unix)]
+    inode:(u64,i64,i64),
+}
+fn stamp(path:&Path,doc:&library::Document)->Option<Stamp>{
+    #[cfg(unix)]
+    use std::os::unix::fs::MetadataExt;
+    let m=fs::metadata(path).ok()?;
+    Some(Stamp{time:m.modified().ok()?,bytes:m.len(),title:doc.title.clone(),id:doc.id.clone(),
+        #[cfg(unix)]
+        inode:(m.ino(),m.ctime(),m.ctime_nsec()),
+    })
+}
+
+pub fn reconcile(data:&Path,project:&str,cancelled:impl Fn()->bool)->Result<usize,String>{
+    static SEEN:OnceLock<Mutex<HashMap<PathBuf,(Stamp,String)>>>=OnceLock::new();
+    let cache=SEEN.get_or_init(Default::default);
+    let ws=library_workspace(data,project)?;
+    let docs=library::project_documents(data,project)?;
+    let conn=db::open(&ws.db)?;
+    let mut missed=0;
+    for doc in docs {
+        if cancelled(){break;}
+        if doc.path.to_lowercase().ends_with(".json"){continue;}
+        let Ok(path)=files::resolve(&ws.root,&doc.path,false) else{missed+=1;continue};
+        let result=with_write_lock(&path,||{
+            let current=stamp(&path,&doc);
+            let stored=conn.query_row("SELECT hash FROM documents WHERE path=?",[&doc.path],|r|r.get::<_,String>(0)).ok();
+            if let (Some(now),Some(hash))=(&current,&stored) {
+                if cache.lock().ok().is_some_and(|m|m.get(&path).is_some_and(|(s,h)|s==now && h==hash)) {return Ok(())}
+            }
+            let content=files::read_text(&path)?;
+            let hash=files::hash(&content);
+            if stored.as_ref()==Some(&hash){
+                db::update_title(&conn,&doc.path,&doc.title)?;
+            }else{
+                refresh_local(&ws,data,&doc.path,&content)?;
+            }
+            // The open path used to read the whole space again for the calendar.
+            // Defer unrelated Markdown; imported event blocks still project immediately.
+            if crate::calendar::might_have_calendar(&content) || content.contains("<!--inkstone-task:"){
+                crate::calendar::refresh_saved(data,&ws.root,&doc.path,&content)?;
+            }
+            if let Some(s)=current {
+                if let Ok(mut m)=cache.lock(){
+                    if m.len()>=32000 {m.clear();}
+                    m.insert(path.clone(),(s,hash));
+                }
+            }
+            Ok(())
+        });
+        if result.is_err(){missed+=1;}
+    }
+    Ok(missed)
 }
 
 #[cfg(test)]

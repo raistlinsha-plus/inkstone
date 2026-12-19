@@ -173,3 +173,21 @@ test("the split separator resizes with the keyboard without changing document co
   expect(document.activeElement).toBe(divider);
   expect(changed).not.toHaveBeenCalled();
 });
+
+test("long note preview navigates in bounded parts and source replacements require review", () => {
+  const onChange = vi.fn();
+  const text="开头"+ "a".repeat(309000)+"尾部";
+  render(<Editor content={text} mode="split" path="long.md" onChange={onChange} onError={vi.fn()}/>);
+  const segments=screen.getByLabelText("分段阅读") as HTMLSelectElement;
+  expect(segments.options.length).toBeGreaterThan(10);
+  fireEvent.click(screen.getByTitle("下一段"));
+  expect(segments.value).toBe("1");
+  expect(document.querySelector(".ed-page-body")!.textContent!.length).toBeLessThanOrEqual(24000);
+  fireEvent.keyDown(screen.getByLabelText("正文测试输入"),{key:"f",metaKey:true});
+  fireEvent.change(screen.getByLabelText("查找原文"),{target:{value:"尾部"}});
+  fireEvent.change(screen.getByLabelText("替换为"),{target:{value:"末尾"}});
+  fireEvent.click(screen.getByText("预览全部"));
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("全部替换"));
+  expect(onChange).toHaveBeenCalledWith(text.replace("尾部","末尾"));
+});

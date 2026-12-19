@@ -65,21 +65,22 @@
   gap: 8px;
   align-items: center;
   margin: 0 0 14px;
-  color: var(--green);
+  color: var(--ui-accent);
 }
 .space-resume button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--paper);
-  border: 1px solid var(--border);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
   border-radius: 8px;
   padding: 6px 10px;
   min-width: 0;
   max-width: 100%;
 }
-.space-resume button:hover {
-  border-color: var(--green);
+.space-resume button:hover:not(:disabled) {
+  background: var(--ui-selected);
+  border-color: var(--ui-accent);
 }
 .space-resume span {
   max-width: 200px;

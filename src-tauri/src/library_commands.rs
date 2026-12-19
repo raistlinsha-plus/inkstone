@@ -148,28 +148,20 @@ pub async fn open_library(
     if id != library::OFFLINE_EXAMPLE_PROJECT {
         library::select_project(&state.data_dir, &id)?;
     }
-    let mut view = open_workspace(state.clone(), root.display().to_string()).await?;
-    let data = state.data_dir.clone();
-    let project = id.clone();
-    let refreshed = tauri::async_runtime::spawn_blocking(move || {
-        let _permit = crate::maintenance::mutation(&data)?;
-        let result = documents::refresh_project(&data, &project);
-        let _ = calendar::refresh(&data, &project);
-        result
-    })
-    .await;
-    if !matches!(refreshed, Ok(Ok(()))) {
-        view.warning = Some("文档可用；本地索引有未完成项，可在知识库中更新。".into());
-    }
-    if let Ok(ws) = workspace(&state) {
-        if let Ok(c) = crate::db::open(&ws.db) {
-            view.stats = crate::db::stats(
-                &c,
-                &crate::providers::fingerprint(&crate::settings(&state)?.embedding),
-            );
-        }
-    }
-    Ok(view)
+    open_workspace(state, root.display().to_string()).await
+}
+
+#[tauri::command]
+pub async fn reconcile_library(app:tauri::AppHandle,state:State<'_,AppState>,project_id:String)->Result<usize,String>{
+    use tauri::Manager;
+    let data=state.data_dir.clone();
+    let generation=state.workspace_generation.load(Ordering::SeqCst);
+    if library::project_at_root(&data,&workspace(&state)?.root).as_deref()!=Some(&project_id) {return Err("空间已切换".into())}
+    tauri::async_runtime::spawn_blocking(move||{
+        let _permit=crate::maintenance::mutation(&data)?;
+        let state=app.state::<AppState>();
+        documents::reconcile(&data,&project_id,||state.workspace_generation.load(Ordering::SeqCst)!=generation)
+    }).await.map_err(|_|"空间刷新未完成".to_string())?
 }
 #[tauri::command]
 pub async fn library_create_project(
@@ -672,4 +664,36 @@ mod archive_lifecycle_tests {
             .unwrap();
         library_trash(app.state(), binned.id, true).await.unwrap();
     }
+}
+
+#[cfg(target_os="macos")]
+pub(crate) fn scan_page(bytes:&[u8],page:u32)->Result<serde_json::Value,String>{
+    use std::ffi::{c_char,CStr};
+    extern "C" {
+        fn inkstone_read_page(bytes:*const u8,length:usize,page:u32)->*mut c_char;
+        fn ink_pdf_free(ptr:*mut c_char);
+    }
+    // The bridge reads the slice synchronously and returns an owned UTF-8 JSON string.
+    let result = unsafe{inkstone_read_page(bytes.as_ptr(), bytes.len(),page)};
+    if result.is_null(){return Err("无法识别所选页，请核对页码及 PDF 权限。".into());}
+    let parsed=unsafe{serde_json::from_slice(CStr::from_ptr(result).to_bytes())};
+    unsafe{ink_pdf_free(result)};
+    parsed.map_err(|_|"无法解析识别结果".into())
+}
+#[tauri::command]
+pub async fn library_scan_page(state:State<'_,AppState>, document_id:String, page:u32)->Result<serde_json::Value,String>{
+    let data=state.data_dir.clone();
+    let root=workspace(&state)?.root;
+    tauri::async_runtime::spawn_blocking(move || {
+        let doc=library::get(&data,&document_id)?;
+        if doc.status!="ready" || library::project_root(&data,&doc.project_id)?.canonicalize().map_err(|_|"无法读取资料")? !=root{
+            return Err("请在当前空间打开原笔记。".to_string());
+        }
+        let (name,bytes)=library::export_office_original(&data,&doc,None)?;
+        if !name.to_lowercase().ends_with(".pdf")||page==0||page>2000{return Err("请选择有效的 PDF 页面".into());}
+        #[cfg(target_os="macos")]
+        {scan_page(&bytes,page)}
+        #[cfg(not(target_os="macos"))]
+        {let _=bytes; Err("当前仅 Mac 版支持本机识别。".into())}
+    }).await.map_err(|_|"识别中断".to_string())?
 }

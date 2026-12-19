@@ -1,0 +1,170 @@
+.studio-transfer,
+.backup-studio {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  color: var(--ui-text);
+  font-size: 13px;
+}
+.backup-studio {
+  margin: 14px 0 20px;
+}
+.backup-studio > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 550;
+}
+.backup-studio select {
+  min-width: 0;
+  flex: 1;
+  max-width: 280px;
+  font: inherit;
+  border-radius: 7px;
+  min-height: 32px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  padding: 0 8px;
+}
+.studio-transfer > details,
+.studio-transfer .st-warning,
+.studio-transfer .st-report {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  min-width: 0;
+}
+.studio-transfer summary {
+  cursor: pointer;
+  min-height: 28px;
+}
+.studio-transfer > details > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  min-height: 36px;
+  color: var(--ui-accent);
+  border-radius: 9px;
+  list-style: none;
+}
+.studio-transfer > details > summary::-webkit-details-marker {
+  display: none;
+}
+.studio-transfer > details > summary:hover {
+  background: var(--ui-hover);
+}
+.studio-transfer > details > summary::after {
+  content: "";
+  margin-inline: auto 4px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.studio-transfer > details[open] > summary::after {
+  transform: rotate(225deg);
+}
+.studio-transfer summary span,
+.studio-transfer small {
+  font-size: 12px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.studio-transfer .st-body,
+.studio-transfer .st-report {
+  padding: 10px 12px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.studio-transfer .st-body {
+  border-top: 1px solid var(--ui-line);
+}
+.studio-transfer :is(.st-actions, .st-facts, .st-warning) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.studio-transfer .st-facts {
+  gap: 6px 16px;
+  font-size: 12px;
+}
+.studio-transfer .st-facts b {
+  margin-left: 4px;
+  color: var(--ui-accent);
+}
+.studio-transfer .st-warning {
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ui-warning, var(--ui-text));
+}
+.studio-transfer .st-warning span {
+  flex: 1 1 150px;
+}
+.studio-transfer .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--ui-overlay);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text);
+  min-height: 32px;
+}
+.studio-transfer .button:hover:enabled {
+  background: var(--ui-hover);
+  border-color: var(--ui-control-line);
+}
+.studio-transfer ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  max-height: 116px;
+  font:
+    11px/1.65 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.studio-transfer small[role="alert"] {
+  color: var(--ui-danger);
+}
+
+/* WKWebView caps native popup buttons at 21px. Keep the OS menu and
+   keyboard behaviour while matching the height of the adjacent controls. */
+:root .modal:is(.image-generation, .backup-modal) select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  min-height: var(--field-height, 36px);
+  line-height: 1.4;
+  padding-block: 6px;
+  padding-inline-start: 10px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--field-radius, 8px);
+  color: var(--ui-text);
+  background-color: var(--ui-field);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:root .modal:is(.image-generation, .backup-modal) select:hover:enabled {
+  border-color: var(--ui-accent);
+}
+@media (forced-colors: active) {
+  :root .modal:is(.image-generation, .backup-modal) select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+    padding-right: 8px;
+  }
+}

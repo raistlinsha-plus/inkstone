@@ -32,6 +32,8 @@ pub struct CalendarDocument {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarView {
+    pub personal_tasks: Vec<crate::personal_tasks::PersonalTask>,
+    pub deferred_ids: Vec<String>,
     pub documents: Vec<CalendarDocument>,
     pub warnings: Vec<String>,
 }
@@ -247,8 +249,19 @@ fn closed_fence(raw: &str) -> bool {
     opening >= 3 && ending.len() >= opening && ending.chars().all(|c| c == marker)
 }
 
+// Fast negative check. An entity in a fence info string can encode a letter.
+pub(crate) fn might_have_calendar(content: &str) -> bool {
+    (content.contains("```") || content.contains("~~~"))
+        && (content.contains("calendar")
+            || content.contains('&')
+            || content
+                .as_bytes()
+                .windows(8)
+                .any(|w| w.eq_ignore_ascii_case(b"calendar")))
+}
+
 fn projection(content: &str) -> (Vec<Projected>, Vec<String>) {
-    if !content.contains("```") && !content.contains("~~~") {
+    if !might_have_calendar(content) {
         return (vec![], vec![]);
     }
     let mut result: Vec<Projected> = vec![];
@@ -324,7 +337,7 @@ fn projection_lock<T>(action: impl FnOnce() -> Result<T, String>) -> Result<T, S
 }
 pub fn refresh(data: &Path, project: &str) -> Result<CalendarView, String> {
     let _permit = crate::maintenance::mutation(data)?;
-    projection_lock(|| refresh_project(data, project))
+    projection_lock(|| refresh_project(data, project, false))
 }
 pub fn purge_document(data: &Path, project: &str, document: &str) -> Result<(), String> {
     if !data.join("calendar.sqlite3").exists() {
@@ -346,37 +359,29 @@ pub fn purge_document(data: &Path, project: &str, document: &str) -> Result<(), 
         tx.commit().map_err(error)
     })
 }
-fn refresh_project(data: &Path, project: &str) -> Result<CalendarView, String> {
+pub fn compact(data:&Path,project:&str)->Result<CalendarView,String>{
+    let _permit = crate::maintenance::mutation(data)?;
+    projection_lock(||refresh_project(data,project,true))
+}
+fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarView, String> {
     let root = library::project_root(data, project)?;
-    let view = library::list(data)?;
+    let view = library::project_documents(data,project)?;
+    let mut deferred_ids=vec![];
+    let mut unread=vec![];
     let mut documents = vec![];
     let mut warnings = vec![];
     let mut projected = vec![];
     let cache = connection(data).ok();
     let mut dirty_tasks = vec![];
-    let mut bytes = 0usize;
-    for doc in view
-        .documents
-        .iter()
-        .filter(|d| d.project_id == project && d.status == "ready")
-    {
+    for doc in &view {
         if !doc.path.to_lowercase().ends_with(".md")
             && !doc.path.to_lowercase().ends_with(".markdown")
         {
             continue;
         }
-        if documents.len() >= 2000 {
-            warnings.push("日历最多扫描 2000 篇文档，请缩小项目".into());
-            break;
-        }
         let read = files::resolve(&root, &doc.path, false).and_then(|p| files::read_text(&p));
         match read {
             Ok(content) => {
-                bytes += content.len();
-                if bytes > 30 * 1024 * 1024 {
-                    warnings.push("项目日历文本超过 30 MB，请拆分项目".into());
-                    break;
-                }
                 let hash = files::hash(&content);
                 let (events, errors) = projection(&content);
                 warnings.extend(errors.into_iter().map(|e| format!("{}：{e}", doc.title)));
@@ -388,6 +393,11 @@ fn refresh_project(data: &Path, project: &str) -> Result<CalendarView, String> {
                         dirty_tasks.push(documents.len());
                         tasks::rows(&content)
                     });
+                let content=if compact && !content.is_empty() && task_rows.is_empty()
+                    && !content.contains("<!--inkstone-task:") && !might_have_calendar(&content){
+                    deferred_ids.push(doc.id.clone());
+                    String::new()
+                } else {content};
                 documents.push(CalendarDocument {
                     chat_task_ids: Vec::new(),
                     task_hash: hash.clone(),
@@ -399,7 +409,7 @@ fn refresh_project(data: &Path, project: &str) -> Result<CalendarView, String> {
                     hash,
                 });
             }
-            Err(e) => warnings.push(format!("{}：{e}", doc.title)),
+            Err(e) => { unread.push(doc.id.as_str()); warnings.push(format!("{}：{e}", doc.title)); },
         }
     }
     if documents.iter().any(|doc| !doc.task_rows.is_empty()) {
@@ -410,12 +420,19 @@ fn refresh_project(data: &Path, project: &str) -> Result<CalendarView, String> {
     let stored = (|| -> Result<(), String> {
         let mut c = connection(data)?;
         let tx = c.transaction().map_err(error)?;
-        tx.execute("DELETE FROM events WHERE project=?", [project])
-            .map_err(error)?;
-        let present = documents
-            .iter()
-            .map(|d| d.document_id.as_str())
-            .collect::<HashSet<_>>();
+        // Do not discard previously indexed events for temporarily unreadable files.
+        if unread.is_empty() {
+            tx.execute("DELETE FROM events WHERE project=?", [project]).map_err(error)?;
+        } else {
+            let mut stmt=tx.prepare("SELECT DISTINCT document FROM events WHERE project=?").map_err(error)?;
+            let ids=stmt.query_map([project],|r|r.get::<_,String>(0)).map_err(error)?.collect::<Result<Vec<_>,_>>().map_err(error)?;
+            drop(stmt);
+            let keep=unread.iter().copied().collect::<HashSet<_>>();
+            for id in ids { if !keep.contains(id.as_str()) {
+                tx.execute("DELETE FROM events WHERE project=? AND document=?",params![project,id]).map_err(error)?;
+            }}
+        }
+        let present = documents.iter().map(|d|d.document_id.as_str()).chain(unread.iter().copied()).collect::<HashSet<_>>();
         tasks::remove_missing(&tx, project, &present)?;
         for idx in dirty_tasks {
             let doc = &documents[idx];
@@ -430,6 +447,8 @@ fn refresh_project(data: &Path, project: &str) -> Result<CalendarView, String> {
         warnings.push("日历索引暂不可用；当前列表仍根据原文显示，稍后刷新可重建。".into());
     }
     Ok(CalendarView {
+        personal_tasks: vec![],
+        deferred_ids,
         documents,
         warnings,
     })
@@ -664,7 +683,8 @@ mod tests {
         };
         layout("folder", None);
         assert_eq!(
-            serde_json::to_value(layout("move", Some(doc.id.clone()))).unwrap()["locations"][&doc.id],
+            serde_json::to_value(layout("move", Some(doc.id.clone()))).unwrap()["locations"]
+                [&doc.id],
             "资料"
         );
         let assert_rows = || {

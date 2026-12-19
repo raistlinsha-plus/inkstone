@@ -231,12 +231,13 @@ pub fn assistant_save_running_draft(
 #[tauri::command]
 pub fn assistant_delete(
     state: State<'_, AppState>,
+    keep_memories: Option<bool>,
     conversation_id: String,
     expected_revision: i64,
     general: Option<bool>,
 ) -> Result<(), String> {
     let id = owner(&state, general)?;
-    assistant::delete(&state.data_dir, &id, &conversation_id, expected_revision)
+    assistant::delete_with_cards(&state.data_dir, &id, &conversation_id, expected_revision,keep_memories.unwrap_or(false))
 }
 #[tauri::command]
 pub fn assistant_export(
@@ -354,6 +355,13 @@ async fn run_ask(
                 let mut options = memory_options.unwrap_or_default();
                 let configured = crate::settings(state)?;
                 options.require_pinned_retry = configured.chat.enabled;
+                options.card_budget = (configured.chat.context_chars / 20).min(840);
+                // Never attach fresh private context to retries or to a constrained source request.
+                if regenerate_turn_id.is_some() { options.cards.clear(); }
+                options.allow_personal = options.history.is_none() && options.selection.is_none()
+                    && !matches!(options.reading_mode,Some(memory::ReadingMode::Grounded|memory::ReadingMode::Mixed))
+                    && if general==Some(true) { sources.as_ref().is_none_or(|s|s.is_empty()) }
+                       else { options.reading_mode==Some(memory::ReadingMode::General) };
                 if regenerate_turn_id.is_some() {
                     // A draft's override cannot redirect an accepted turn. An explicit
                     // replacement arrives as retry_model after reviewing its destination.
@@ -510,3 +518,64 @@ mod parallel_tests;
 #[cfg(test)]
 #[path = "release_panel_tests.rs"]
 mod release_panel;
+
+#[cfg(test)]
+#[path = "space_inventory_tests.rs"]
+mod space_inventory_tests;
+
+#[tauri::command]
+pub fn assistant_memories(
+    state: State<'_, AppState>,
+    workspace_root: Option<String>,
+    general: bool,
+    project: Option<String>,
+    change: Option<assistant::cards::Change>,
+) -> Result<assistant::cards::Collection,String> {
+    let owner = if general {
+        if let Some(p) = project {
+            library::project_title(&state.data_dir,&p)?;
+            format!("managed:{p}")
+        } else { assistant::GENERAL_OWNER.to_string() }
+    } else {
+        memory_context(&state,workspace_root.as_deref().ok_or("请先选择空间")?)?.1
+    };
+    assistant::cards::manage(&state.data_dir,&owner,if general {assistant::GENERAL_OWNER} else {&owner},change)
+}
+
+/// No SQL conversation, lookup, draft, settings write or retrieval. A temporary exchange
+/// exists only in the foreground component until the dialog is dismissed.
+#[tauri::command]
+pub async fn assistant_temporary(
+    state: State<'_, AppState>, request_id:String, question:String,
+    previous:Vec<(String,String)>, model:String, address:String
+) -> Result<String,String> {
+    temporary(&state,request_id,question,previous,model,address).await
+}
+pub(crate) async fn temporary(
+    state:&AppState, request_id:String,question:String,previous:Vec<(String,String)>,model:String,address:String
+)->Result<String,String>{
+    if !request_id.starts_with("temp-") || request_id.len()>90 || question.trim().is_empty()
+      || question.chars().count()>1500 || previous.len()>8 {
+        return Err("临时问题或上下文超出限制".into());
+    }
+    let lease=state.chat_runs.register(&request_id,"private-session")?;
+    lease.observe(&state, async {
+        lease.ready(|_|{}).await?;
+        let config=crate::settings(&state)?.chat;
+        if !config.enabled || config.model!=model || config.base_url!=address {
+            return Err("问答模型已变化，请重新打开临时聊天".into());
+        }
+        let cancel=crate::chat_runs::cancel(&state);
+        let total:usize=previous.iter().map(|(q,a)|q.chars().count()+a.chars().count()+30).sum();
+        if total+question.chars().count()+150>config.context_chars {
+            return Err("临时上下文过长，请清空本次对话后重试".into());
+        }
+        let key=crate::model_catalog::chat_key(&state,&config,&cancel).await?;
+        let answer=crate::providers::stream_conversation(
+            &state.client,&config,key.as_deref(),
+            "你是砚台的临时聊天助手。只依据本次对话和通用知识回答，没有任何资料、工具和其他对话的访问权限。",
+            &previous,question.trim(),None,crate::providers::ReplyKind::General,&cancel,None,&request_id
+        ).await?;
+        Ok(answer.text)
+    }).await
+}

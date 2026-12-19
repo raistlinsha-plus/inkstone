@@ -123,7 +123,7 @@ test("a visual request can be cancelled and confirms the model and exact display
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
   expect(close).toHaveBeenCalledOnce();
   expect(confirm).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("视觉模型"), {
+  fireEvent.change(screen.getByLabelText("多模态"), {
     target: { value: "model-b" },
   });
   fireEvent.click(screen.getByRole("button", { name: "发送图片" }));
@@ -256,4 +256,21 @@ test("replacing a pinned topic with a document requires explicit consent", async
   expect(change).toHaveBeenCalledTimes(1);
   expect(change.mock.calls[0][0]).toMatchObject({projectId:"work", documentIds:["note"]});
   expect(change.mock.calls[0][0].topic).toBeUndefined();
+});
+
+test("a catalog selection confirms provider, role and picture together",async()=>{
+ invoke.mockResolvedValue(preview);
+ const confirm=vi.fn();
+ const services=["A","B","C"].map(id=>({
+   id,name:id,address:"https://"+id.toLowerCase()+".example/v1",enabled:true,hasKey:true,
+   models:[{id:"shared",reference:"ink:model:"+id,uses:id==="A"?["chat" as const]:["vision" as const]}]
+ }));
+ const catalog={revision:1,services,defaults:{vision:"ink:model:B",chat:"ink:model:A"}};
+ render(<ConfirmChatImage photo={photo} defaultModel="shared" endpoint={services[0].address} catalog={catalog} onClose={()=>{}} onConfirm={confirm}/>);
+ await screen.findByAltText("board.heic");
+ expect((screen.getByLabelText("多模态") as HTMLSelectElement).value).toBe("ink:model:B");
+ expect(screen.queryByText(services[0].address)).toBeNull();
+ fireEvent.change(screen.getByLabelText("多模态"),{target:{value:"ink:model:C"}});
+ fireEvent.click(screen.getByRole("button",{name:"发送图片"}));
+ expect(confirm).toHaveBeenCalledWith("shared","digest",{address:services[2].address,reference:"ink:model:C",model:"shared",name:"C"});
 });

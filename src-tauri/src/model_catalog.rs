@@ -12,7 +12,7 @@ use std::{
 };
 use tauri::State;
 
-const USES: [&str; 5] = ["chat", "embedding", "rerank", "generation", "edit"];
+const USES: [&str; 7] = ["chat", "embedding", "rerank", "generation", "edit", "vision", "video"];
 const PREFIX: &str = "ink:model:";
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -76,6 +76,14 @@ impl Catalog {
                 .find(|m| m.reference == token && m.uses.iter().any(|u| u == usage))
                 .map(|m| (s, m))
         })
+    }
+    // Bind the visible provider, endpoint, role and model to a single credential slot.
+    // Looking up a bare model ID would silently mix accounts on shared gateways.
+    pub fn vision_service(&self, token: &str, address: &str, id: &str) -> Result<&Service, String> {
+        self.find(token, "vision")
+            .filter(|(s,m)| s.address == address && m.id == id)
+            .map(|(s,_)| s)
+            .ok_or_else(|| "多模态服务已变化，请重新选择并确认图片".into())
     }
     pub fn selected(&self, usage: &str) -> Option<(&Service, &Model)> {
         self.find(self.defaults.get(usage)?, usage)
@@ -468,7 +476,7 @@ async fn probe(
         let ids: BTreeSet<String> = items
             .iter()
             .filter_map(|r| r["id"].as_str())
-            .filter(|id| !id.is_empty() && id.len() <= 256 && !id.chars().any(char::is_control))
+            .filter(|id| !id.is_empty() && id.trim() == *id && id.len() <= 256 && !id.chars().any(char::is_control))
             .take(2000)
             .map(str::to_owned)
             .collect();
@@ -476,10 +484,29 @@ async fn probe(
     }
     providers::validate(&p)?;
     match usage.as_str() {
-        "chat" => {
-            let r=providers::request(&state.client,&p,key,"chat/completions",serde_json::json!({"model":model,"messages":[{"role":"user","content":"Reply OK."}],"stream":false}),&cancel,1).await?;
-            let v = providers::bounded_json(r, 2 * 1024 * 1024, &cancel).await?;
-            providers::completion_text(&v)?;
+        "chat" | "vision" => {
+            use base64::Engine;
+            // Exercise the same request path, including streamed response parsing,
+            // as a real turn. Never use a personal attachment for a capability check.
+            let picture = (usage == "vision").then(|| {
+                let png = include_bytes!("../native/fixtures/media-board.png");
+                format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png))
+            });
+            let answer = providers::stream_conversation(
+                &state.client, &p, key, "Follow the user's short instruction.", &[],
+                if picture.is_some() { "Transcribe the complete line in this image, including its year." }
+                else { "连接测试。请只回复 OK。" },
+                picture.as_deref(), providers::ReplyKind::General, &cancel, None, "model-test",
+            ).await?;
+            if !matches!(answer.finish_reason.as_str(), "stop" | "unknown") {
+                return Err("模型未返回完整测试结果，请检查模型能力或稍后重试".into());
+            }
+            if picture.is_some() {
+                let text = answer.text.to_ascii_uppercase();
+                if !["INKSTONE", "RESEARCH", "2026"].iter().all(|part| text.contains(*part)) {
+                    return Err("模型未读出测试图中的文字，请核对读图能力".into());
+                }
+            }
         }
         "embedding" => {
             providers::embed(&state.client, &p, key, &["连接测试".into()], &cancel).await?;
@@ -590,6 +617,34 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    #[ignore = "Explicit live check with a built-in image and a synthetic Chinese writing prompt"]
+    async fn installed_provider_stream_and_vision() -> Result<(), String> {
+        let data = crate::evaluation_v086::saved_credential_directory()?;
+        let raw = crate::evaluation_v086::saved_settings()?;
+        let catalog = Catalog::current(&data, &raw)?;
+        let (s, m) = catalog.selected("chat").ok_or("请先配置问答模型")?;
+        let temp = tempfile::tempdir().map_err(|_| "无法创建验收目录")?;
+        let st = state(temp.path(), raw);
+        crate::evaluation_v086::CREDENTIAL_DIRECTORY.scope(data, async {
+            let key = crate::local_key_raw(&st, &s.credential_slot, &s.address)?;
+            let p = Provider {
+                enabled: true, base_url: s.address.clone(), model: m.id.clone(), ..Default::default()
+            };
+            let output = providers::stream_conversation(
+                &st.client, &p, key.as_deref(), "使用简体中文。", &[],
+                "请为一场虚构的海滨小城读书会写五段活动介绍，每段约一百字。", None,
+                providers::ReplyKind::General, &AtomicBool::new(false), None, "model-live",
+            ).await?;
+            let count = output.text.chars().filter(|c| ('一'..='鿿').contains(c)).count();
+            println!("Chinese characters: {count}, completion: {}", output.finish_reason);
+            assert!(count >= 200 && output.finish_reason == "stop");
+            let (service, model) = catalog.selected("vision").unwrap_or((s, m));
+            probe(&st, service.clone(), model.id.clone(), "vision".into(), None).await?;
+            println!("Synthetic image: verified title and year");
+            Ok(())
+        }).await
+    }
     #[tokio::test]
     #[ignore = "Explicit live check using the saved provider and a synthetic greeting"]
     async fn installed_provider_discovery_and_text() -> Result<(), String> {

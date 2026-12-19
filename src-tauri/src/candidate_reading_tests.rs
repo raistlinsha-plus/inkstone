@@ -439,6 +439,7 @@ fn strict_rerank_and_revoked_or_stale_documents_never_reenter_as_candidates() {
         evidence_count: 0,
         strict_reader_floor: Some(0.75),
         expand_parents: true,
+        expand_slices: true,
         candidate_count: 1,
         retrieval_mode: "hybrid".into(),
         rerank_status: "applied".into(),
@@ -1160,6 +1161,7 @@ fn related_context_keeps_strict_scope_and_rejects_known_conflicts() {
         evidence_count: 1,
         strict_reader_floor: Some(0.75),
         expand_parents: true,
+        expand_slices: true,
         candidate_count: 1,
         retrieval_mode: "rerank".into(),
         rerank_status: "applied".into(),
@@ -1252,7 +1254,7 @@ async fn general_chat_image_uses_only_its_selected_channel_and_rechecks_permissi
         if image_mode == ImageMode::Vision {
             assert!(run!().err().unwrap().contains("确认"));
             assert!(listener.accept().is_err());
-            let consent = VisionConsent { document_id: id.clone(), base_url: crate::settings(&state).unwrap().chat.base_url, model: "isolated-vision".into(), preview_hash: "stale".into() };
+            let consent = VisionConsent { reference:None,document_id: id.clone(), base_url: crate::settings(&state).unwrap().chat.base_url, model: "isolated-vision".into(), preview_hash: "stale".into() };
             turn.vision_consent = Some(consent);
             assert!(run!().err().unwrap().contains("已变化"));
             assert!(listener.accept().is_err());
@@ -1292,6 +1294,7 @@ async fn image_reader_rechecks_consent_and_sends_only_the_confirmed_jpeg() {
     let asset = assets.join("preview.jpg");
     let provider = crate::settings(&state).unwrap().chat;
     let mut consent = VisionConsent {
+        reference:None,
         document_id: doc.id.clone(),
         base_url: provider.base_url.clone(),
         model: "fixture-vision".into(),
@@ -1424,4 +1427,129 @@ fn named_space_fields_must_keep_their_shared_subject() {
     assert!(coordinated_fields("只查附录，排除早期记录。").is_none());
     assert!(coordinated_fields("分别核对领用地点和最近通知。").is_none());
     assert!(coordinated_fields("列出甲组的库存和单价和借期。").is_none());
+}
+
+#[tokio::test]
+async fn multimodal_confirmation_routes_pixels_to_b_for_chat_and_viewer() {
+    use crate::assistant_images::{ImageMode, ImageSelection, VisionConsent};
+    let data = tempfile::tempdir().unwrap();
+    let (state, a) = setup(data.path(), false);
+    let b=TcpListener::bind("127.0.0.1:0").unwrap();
+    b.set_nonblocking(true).unwrap();
+    let address=format!("http://{}",b.local_addr().unwrap());
+    let model="synthetic-vision".to_string();
+    let token="ink:model:test".to_string();
+    state.settings.lock().unwrap().model_catalog=Some(crate::model_catalog::Catalog{
+        services:vec![crate::model_catalog::Service{
+            enabled:true,address:address.clone(),credential_slot:"test-b".into(),
+            models:vec![crate::model_catalog::Model{id:model.clone(),reference:token.clone(),uses:vec!["vision".into()]}],
+            ..Default::default()
+        }],..Default::default()
+    });
+    let body = "<!-- inkstone-image:v1 -->\n# report.png\n\n![图片](assets/0123abcd5678-preview%2Ejpg)\n\n## 图中文字\n\nOCR_LOCAL";
+    let (mut turn,id)=selected_turn_with_body(data.path(),"描述图片",false,body);
+    let doc=library::get(data.path(),&id).unwrap();
+    let assets=library::project_root(data.path(),"inbox").unwrap().join(doc.path).parent().unwrap().join("assets");
+    fs::create_dir_all(&assets).unwrap();
+    let jpeg=[255,216,255,217];
+    fs::write(assets.join("0123abcd5678-preview.jpg"),jpeg).unwrap();
+    let consent=VisionConsent{document_id:id.clone(),model,reference:Some(token),base_url:address,preview_hash:crate::files::hash(jpeg)};
+    turn.sources.as_mut().unwrap().image=Some(ImageSelection{document_id:id.clone(),mode:ImageMode::Vision});
+    turn.vision_consent=Some(consent.clone());
+    for viewer in [false,true]{
+        let server=serve(b.try_clone().unwrap(),200,"fixture [1]",||{});
+        if viewer{
+           crate::media::describe_confirmed(&state,"inbox",&id,"describe","isolated-test",&consent).await.unwrap();
+        }else{
+           assistant_runtime::general(None,&state,&turn,"image","keyword",&Default::default()).await.unwrap();
+        }
+        let sent=server.join().unwrap();
+        assert_eq!(sent["model"],"synthetic-vision");
+        assert!(sent.to_string().contains("data:image/jpeg;base64,"));
+        assert!(a.accept().is_err());
+    }
+    let server=serve(b.try_clone().unwrap(),200,"board answer",||{});
+    crate::studio::board_vision_confirmed(&state,consent.reference.clone(),"data:image/jpeg;base64,/9j/2Q==".into(),"diagram".into(),consent.model.clone(),consent.base_url.clone()).await.unwrap();
+    let wire=server.join().unwrap();
+    assert_eq!(wire["model"],"synthetic-vision");
+    assert!(wire.to_string().contains("data:image/jpeg;base64,"));
+    assert!(a.accept().is_err());
+    state.settings.lock().unwrap().model_catalog.as_mut().unwrap().services[0].enabled=false;
+    assert!(crate::media::describe_confirmed(&state,"inbox",&id,"describe","isolated-test",&consent).await.is_err());
+    assert!(b.accept().is_err());
+}
+
+#[tokio::test]
+async fn multimodal_confirmation_temporary_does_not_open_a_chat_store(){
+ let dir=tempfile::tempdir().unwrap();
+ let (state,listener)=setup(dir.path(),false);
+ let config=crate::settings(&state).unwrap().chat;
+ let server=serve(listener,200,"ok",||{});
+ crate::assistant_commands::temporary(&state,"temp-synthetic".into(),"ask".into(),vec![("first".into(),"previous".into())],config.model,config.base_url).await.unwrap();
+ let wire=server.join().unwrap();
+ let m=wire["messages"].as_array().unwrap();
+ assert_eq!(m.len(),4);
+ assert_eq!(m[1]["content"],"first");
+ assert_eq!(m[3]["content"],"ask");
+ assert!(!dir.path().join("assistant.sqlite3").exists());
+}
+
+#[tokio::test]
+async fn personal_memory_loopback_matrix_checks_actual_generation_requests() {
+    use crate::assistant::{
+        cards::{manage, Change, Reference},
+        memory::Options,
+        GENERAL_OWNER,
+    };
+    let questions = [
+        "写一句关于云朵的诗",
+        "给书房取一个雅致的名字",
+        "帮我想一句鼓励朋友的话",
+        "写一句关于春雨的散文",
+        "写一句清晨的问候",
+    ];
+    for (index, prompt) in questions.iter().enumerate() {
+        for case in ["local", "global", "progress", "omitted", "paused", "expired", "changed", "wrong-owner", "strict", "over-budget", "skip", "deleted"] {
+            let dir = tempfile::tempdir().unwrap();
+            let data = dir.path();
+            let (state, listener) = setup(data, false);
+            let owner = if case == "wrong-owner" { "different-space" } else { GENERAL_OWNER };
+            let marker = format!("FIXTURE-{index}-{case}");
+            let change: Change = serde_json::from_value(json!({
+                "op":"save",
+                "global":case=="global",
+                "progress":case=="progress",
+                "enabled":case!="paused",
+                "body":marker,
+                "expires":if case=="expired" { Some("2000-01-01") } else { None },
+            })).unwrap();
+            let reply = manage(data, owner, owner, Some(change)).unwrap();
+            let saved = serde_json::to_value(reply).unwrap();
+            let mut reference: Reference = serde_json::from_value(saved["cards"][0].clone()).unwrap();
+            if case == "changed" {
+                reference.revision += 1;
+            }
+            if case == "deleted" {
+                manage(data, owner, owner, Some(Change::Forget{previous:reference.clone()})).unwrap();
+            }
+            let options = Options {
+                cards: if case == "omitted" { vec![] } else { vec![reference] },
+                allow_personal: case != "strict",
+                skip_preferences: case == "skip",
+                card_budget: if case == "over-budget" { 3 } else { 400 },
+                ..Default::default()
+            };
+            let c = assistant::create(data, GENERAL_OWNER, None, "通用".into(), None).unwrap();
+            let started = assistant::begin_with_sources(
+                data, GENERAL_OWNER, &c.id, c.revision, prompt, None, None, "fixture",
+                "keyword", Some(Selection::default()), Some(WebAccess::LocalOnly),
+            ).unwrap();
+            let server = serve(listener, 200, "fixture", || {});
+            assistant_runtime::general(None, &state, &started, "fixture", "keyword", &options).await.unwrap();
+            let body = server.join().unwrap();
+            let wire = body["messages"].to_string();
+            assert!(wire.contains(prompt), "{index} {case} missing question");
+            assert_eq!(wire.contains(&marker), matches!(case, "local" | "global" | "progress"), "{index} {case}");
+        }
+    }
 }

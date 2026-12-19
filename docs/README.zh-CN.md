@@ -2,15 +2,28 @@
 
 **简体中文** · [English](../README.md)
 
-砚台是 Apple Silicon Mac 上的本地 Markdown 工作台。用自己的模型问一篇笔记，或对照整个空间里的多份资料。点开引用回到原句，核实后写成文稿、建立待办，再排进日历。
+给 Mac 用户的本地 Markdown 笔记与 AI 工作台。用自己的模型问一篇笔记或整个空间，点开引文核对原句，再把待办排进日历。离线也能写作、搜索和管理任务。
 
-[**在线试用两篇笔记**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [下载双语练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) · [2.0.4 逐题评测](../evals/v2.0.4/README.md)
+[**v2.21.0 正式版源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [**Mac 试用版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [快速开始](QUICKSTART.md) · [本版使用指南](DELIVERY-v2.21.0.md)
 
-[![邀请函上该写几点？原说明是松厅 09:40，修订通知改为竹厅 09:50。点击切换资料范围。](assets/v2.0.4/inkstone-zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)
+Mac 试用包适用于 macOS 13 及以上的 Apple Silicon Mac。应用采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证，macOS 可能阻止首次打开。[Apple 安全提醒说明](https://support.apple.com/zh-cn/102445) · Windows 11 x64 目前仅提供工程候选源码。
 
-[**获取 v2.0.4 正式版源码与校验值**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**下载 Mac 测试版 DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [桌面版快速开始](QUICKSTART.md) · [本版交付与验证](DELIVERY-v2.0.4.md)
+## 读书会改期了，地点也变了吗？
 
-单独提供的测试版 DMG 适用于 macOS 13 及以上的 Apple Silicon Mac。包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。[Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445) Windows 11 x64 目前仅提供工程候选源码。
+第一份通知写着「潮汐书店」，第二份把时间改到 **3 月 14 日 11:00**，却没提地点。发邀请前，先看看两份通知各自写了什么，再决定哪一句需要找人确认。
+
+[![砚台 2.21.0 属性表对照两份通知，右侧显示 RD-017 改期的原文行号](assets/v2.21.0/zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#reading)
+
+[**在线试一试**](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#reading) · [获取两篇 Markdown 示例](../examples/v2.21-reading/README.md)
+
+在「文档」点击空间名称，选「属性表 → 活动通知」。先用本地规则提取，再逐条核对原句，确认可信的记录。问答中选中这个空间，输入 `查属性 RD-017`，就能查到已确认、已索引且与原文一致的记录。
+
+| 2.21 新体验 | 可以这样试 |
+| --- | --- |
+| 跨会话接续 | 保存回答偏好，主动选择进度卡继续上次的工作。发送前查看本轮记忆，或另开临时聊天。 |
+| 写长文、调检索 | 整节移动、批量替换前预览、编辑最大 10 MiB 的 UTF-8 文本。按标题、标识符或长度试切，同一问题对比结果。 |
+| 一件事放进多张清单 | 把「确认场地」同时加入「读书会」和「本周重点」，在看板改一次状态，甘特图也能看到。 |
+| 遇见阿霁 | 累计七个有效日解锁像素小龙，随时可以切回墨团。 |
 
 ## 试试同一个问题，换一组资料
 
@@ -64,7 +77,7 @@
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v2.0.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.21.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -87,10 +100,10 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v2.0.4.md) | [Release notes](DELIVERY-v2.0.4.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v2.21.0.md) | [Release notes](DELIVERY-v2.21.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
-[架构说明](ARCHITECTURE-4A.zh-CN.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)
+[架构与代码索引](ARCHITECTURE-4A.md) · [问答技术详解](QA-PIPELINE.zh-CN.md) · [技术栈](TECH-STACK.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)
 
 ## 许可
 

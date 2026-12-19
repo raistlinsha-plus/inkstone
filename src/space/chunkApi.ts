@@ -42,7 +42,7 @@ export interface PageRequest {
   limit?: number;
   detail?: number;
 }
-export type Strategy = "keep" | "auto" | "paragraph" | "section" | "length";
+export type Strategy = "keep" | "auto" | "paragraph" | "section" | "length" | "marker" | `heading2:${string}` | `marker2:${string}` | `window2:${number}`;
 export interface Edit {
   action: "split" | "merge" | "exclude" | "restore";
   index: number;
@@ -53,10 +53,21 @@ export interface PlanRequest {
   paths: string[];
   strategy: Strategy;
   maxChars: number;
+  previewQuery?: string;
   edits?: Edit[];
   revision?: string;
 }
+export interface PreviewHit {index:number;startLine:number;endLine:number;quote:string}
 export interface PlanDocument {
+  unmatched?:boolean;
+  markerCount?:number;
+  headingCount?:number;
+  shortest?:number;
+  longest?:number;
+  duplicateChars?:number;
+  omittedChars?:number;
+  currentHits?:PreviewHit[];
+  proposedHits?:PreviewHit[];
   path: string;
   before: number;
   after: number;

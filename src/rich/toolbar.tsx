@@ -12,14 +12,25 @@ import {
   ListTodo,
   ChevronDown,
   MoreHorizontal,
+  Quote,
+  Image,
+  Table,
+  SquareCode,
+  Minus,
+  RemoveFormatting,
 } from "lucide-react";
 
-const svg = (Icon: typeof Bold) =>
+export const svg = (Icon: typeof Bold) =>
   renderToStaticMarkup(
     <Icon size={16} strokeWidth={1.75} aria-hidden="true" />,
   );
 // Crepe's supported icon configuration keeps the editor's own commands and state.
 export const formattingIcons = {
+  imageIcon: svg(Image),
+  tableIcon: svg(Table),
+  codeBlockIcon: svg(SquareCode),
+  quoteIcon: svg(Quote),
+  hrIcon: svg(Minus),
   boldIcon: svg(Bold),
   italicIcon: svg(Italic),
   strikethroughIcon: svg(Strikethrough),
@@ -39,7 +50,14 @@ const labels = [
   "有序列表",
   "任务列表",
   "链接",
+  "本地图片",
+  "表格",
+  "代码块",
+  "引用",
+  "分隔线",
+  "清除文字格式",
 ] as const;
+export const clearIcon = svg(RemoveFormatting);
 const shortcuts = ["⌘B", "⌘I", "", "⌘E", "", "", "", "⌘K"];
 
 /** Overflow forwards to Crepe's original controls; it never edits the document itself. */
@@ -159,7 +177,10 @@ export function enhanceFormattingToolbar(
       bar.querySelectorAll<HTMLButtonElement>(".top-bar-item"),
     );
     buttons.forEach((button, i) => {
-      const label = labels[i] === "任务列表" ? translate("复选清单", "Checklist") : msg(labels[i] ?? "排版操作");
+      const label =
+        labels[i] === "任务列表"
+          ? translate("复选清单", "Checklist")
+          : msg(labels[i] ?? "排版操作");
       button.dataset.formatAction = i === 7 ? "link" : "format";
       button.setAttribute("aria-label", label);
       button.title = `${label}${shortcuts[i] ? ` · ${shortcuts[i]}` : ""}`;
@@ -167,8 +188,9 @@ export function enhanceFormattingToolbar(
         "aria-pressed",
         String(button.classList.contains("active")),
       );
-      button.dataset.formatGroup = i < 4 ? "文字格式" : i < 7 ? "列表" : "链接";
-      button.dataset.groupStart = String(i === 4 || i === 7);
+      button.dataset.formatGroup =
+        i < 4 ? "文字格式" : i < 7 ? "列表" : i < 11 ? "链接" : "段落";
+      button.dataset.groupStart = String(i === 4 || i === 7 || i === 11);
     });
     const width = bar.getBoundingClientRect().width;
     // Detached/hidden bars have no layout yet. Do not discard commands before mounting.
@@ -184,20 +206,27 @@ export function enhanceFormattingToolbar(
     const groupGap =
       Number.parseFloat(style.getPropertyValue("--editor-group-gap")) || 8;
     const cost = (i: number) =>
-      buttonWidth + gap + (i === 4 || i === 7 ? groupGap : 0);
+      buttonWidth + gap + (i === 4 || i === 7 || i === 11 ? groupGap : 0);
     const total = buttons.reduce((n, _, i) => n + cost(i), headingWidth);
     const overflow = width > 0 && total > width;
+    // Keep emphasis, lists and the most used insert actions accessible before
+    // secondary styles. Never reorder the accessible controls in the document.
     let remaining = width - headingWidth - buttonWidth - gap;
-    let fits = true;
+    const visible = new Set<number>();
+    const order =
+      buttons.length <= 8
+        ? buttons.map((_, i) => i)
+        : [0, 4, 1, 7, 8, 9, 6, 10, 5, 11, 3, 2, 13, 12];
+    for (const i of order) {
+      if (buttons[i] && (remaining >= cost(i) || !overflow)) {
+        visible.add(i);
+        remaining -= cost(i);
+      }
+    }
     hiddenItems = [];
     buttons.forEach((button, i) => {
-      if (overflow) {
-        fits = fits && remaining >= cost(i);
-        if (fits) remaining -= cost(i);
-      }
-      const hide = overflow && !fits;
-      button.hidden = hide;
-      if (hide) hiddenItems.push(button);
+      button.hidden = !visible.has(i);
+      if (button.hidden) hiddenItems.push(button);
     });
     trigger.hidden = hiddenItems.length === 0;
     makeMenu();

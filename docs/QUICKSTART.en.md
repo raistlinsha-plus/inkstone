@@ -1,16 +1,18 @@
-# Get started with Inkstone v2.0.4 on a Mac
+# Get started with Inkstone v2.21.0 on a Mac
 
-Use an Apple Silicon Mac running macOS 13 or later. The v2.0.4 stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
+Use an Apple Silicon Mac running macOS 13 or later. The v2.21.0 stable release provides source code and a SHA-256 checksum. The Mac test DMG is a separate prerelease. Windows 11 x64 remains an engineering candidate. For English or Simplified Chinese, open **Models and settings → Language / 语言**.
 
-**Try two notes first.** Switch sources in the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) and open the citation to see why 09:40 changed to 09:50. It uses fictional notes and fixed answers without a model key. You can also [update a brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) or [revise an invitation](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo).
+**Try a feature without a key.** Save two Markdown notes in the same space, each with the line `Event ID: RD-017`. Click the space name, open **Properties → Events** and extract with local rules. Select the ID in the first row, choose **As a new entity** and confirm it. Link the second ID to the same entity, then open **Relations** to check both sources.
+
+**Compare two notes.** Switch sources in the [browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) and open the citation to see why 09:40 changed to 09:50. It uses fictional notes and fixed answers without a model key. You can also [update a brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) or [revise an invitation](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo).
 
 **Use your own model.** Unzip the [exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) and import just the two notes in `en` into a new space. Keep the answer key in `START-HERE.md` outside the space. After connecting a model, open Announcement and choose **Ask about this document**. Next, attach the space in **AI chat**. Ask both times, “Where and when should guests arrive on 18 December?” Open each citation to see when the correction becomes available.
 
-[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v2.0.4.en.md)
+[简体中文](QUICKSTART.md) · [Desktop guide](USER-MANUAL.en.md) · [Release notes](DELIVERY-v2.21.0.en.md)
 
 ## Try the Mac test DMG
 
-Open the prerelease page and download the DMG and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, back up your spaces before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1)
+Open the prerelease page and download the DMG and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, save your work, back up your library and quit the old app before replacing it. Open the disk image and drag Inkstone into Applications. This preview is for macOS 13 or later on Apple Silicon. [Mac test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1)
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
@@ -19,13 +21,13 @@ The app is ad hoc signed, has no Developer ID signature and has not been notariz
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v2.0.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.21.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0)
 
 ## Check the scope of a question
 

@@ -10,6 +10,7 @@ export interface HistoryHit {
   title: string;
   general: boolean;
   scopeLabel: string;
+  turn?:string; candidate?:string; excerpt?:string;
   updatedAt: string;
 }
 

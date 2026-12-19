@@ -1,3 +1,4 @@
+import { played } from "./pond";
 import { msg, translate, type Message } from "../i18n";
 import {
   useCallback,
@@ -279,6 +280,7 @@ export default function CompanionPet({
   }, [open, close]);
 
   function react(next: "happy" | "landing", milliseconds: number) {
+    played();
     setReaction(next);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setReaction(null), milliseconds);
@@ -336,7 +338,10 @@ export default function CompanionPet({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-describedby={`${menuId}-help`}
-        title={translate(`${name} · 点击互动，拖动或用方向键停靠`, `${name} · Click to interact, drag or use arrow keys to dock`)}
+        title={translate(
+          `${name} · 点击互动，拖动或用方向键停靠`,
+          `${name} · Click to interact, drag or use arrow keys to dock`,
+        )}
         onFocus={(event) =>
           onBeforeInteract?.(
             event.relatedTarget instanceof Element ? event.relatedTarget : null,
@@ -467,13 +472,17 @@ export default function CompanionPet({
                       ? msg("安静陪读")
                       : msg("一起读一会儿。")}
               </p>
-              <details className="pet-reason"><summary>{msg("为什么是这个动作？")}</summary>
+              <details className="pet-reason">
+                <summary>{msg("为什么是这个动作？")}</summary>
                 <p>{msg(moodReasons[mood])}</p>
                 <small>{msg("动作在本机决定，不会为此调用模型。")}</small>
               </details>
               <div className="pet-actions">
                 <button type="button" onClick={() => react("happy", 1800)}>
-                  <Heart size={14} /> {role === "motuan" ? msg("摸摸") : msg("打招呼")}
+                  <Heart size={14} />{" "}
+                  {role === "motuan" || role === "aji"
+                    ? msg("摸摸")
+                    : msg("打招呼")}
                 </button>
                 <button
                   type="button"

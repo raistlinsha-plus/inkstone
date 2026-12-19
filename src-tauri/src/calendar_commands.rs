@@ -6,9 +6,13 @@ pub async fn calendar_list(
     project_id: String,
 ) -> Result<calendar::CalendarView, String> {
     let data = state.data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || calendar::refresh(&data, &project_id))
-        .await
-        .map_err(|_| "日历读取未完成".to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut view = calendar::compact(&data, &project_id)?;
+        view.personal_tasks = crate::personal_tasks::list(&data)?;
+        Ok(view)
+    })
+    .await
+    .map_err(|_| "日历读取未完成".to_string())?
 }
 #[tauri::command]
 pub async fn calendar_save(
@@ -79,6 +83,46 @@ pub async fn export_calendar_ics(
 mod tests {
     use super::*;
     use tauri::Manager;
+
+    #[tokio::test]
+    async fn defer_plain_notes_without_hiding_events_or_tasks() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let app = tauri::test::mock_builder()
+            .manage(
+                crate::evaluation_v086::isolated_state(
+                    data,
+                    Default::default(),
+                    Default::default(),
+                )
+                .unwrap(),
+            )
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let project = library::create_project(data, "本地测试").unwrap().id;
+        let plain = "# Notes\n\n```js\nconsole.log(1)\n```\n".repeat(32000);
+        let note = library::create_document(data, &project, "long.md", &plain).unwrap();
+        let tasks =
+            r#"- [ ] Plan <!--inkstone-task:v1 {"id":"b2e919cb-88b6-4c9c-82cf-06d39c32c495"}-->"#;
+        library::create_document(data, &project, "todo.md", tasks).unwrap();
+        let event = "~~~calendar\n{}\n~~~\n";
+        library::create_document(data, &project, "event.md", event).unwrap();
+        let view = calendar_list(app.state(), project).await.unwrap();
+        assert_eq!(view.deferred_ids, vec![note.id.clone()]);
+        assert!(view
+            .documents
+            .iter()
+            .any(|d| d.document_id == note.id && d.content.is_empty() && !d.hash.is_empty()));
+        assert!(view.documents.iter().any(|d| d.content == tasks));
+        assert!(view.documents.iter().any(|d| d.content == event));
+        let bytes = serde_json::to_vec(&view).unwrap().len();
+        assert!(bytes < 8192);
+        eprintln!(
+            "Deferred {} bytes. Full calendar response {} bytes.",
+            plain.len(),
+            bytes
+        );
+    }
 
     #[tokio::test]
     async fn archiving_an_open_space_preserves_source_until_restored() {

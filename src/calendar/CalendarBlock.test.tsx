@@ -225,7 +225,7 @@ it("keeps a user's changed instant when switching back into a repeated DST hour"
     target: { value: "UTC" },
   });
   expect((screen.getByLabelText("事项开始") as HTMLInputElement).value).toBe(
-    "2026-11-01T05:30",
+    "2026-11-01 05:30",
   );
   fireEvent.change(screen.getByLabelText("事项开始"), {
     target: { value: "2026-11-01T06:30" },
@@ -234,7 +234,7 @@ it("keeps a user's changed instant when switching back into a repeated DST hour"
     target: { value: "America/New_York" },
   });
   expect((screen.getByLabelText("事项开始") as HTMLInputElement).value).toBe(
-    "2026-11-01T01:30",
+    "2026-11-01 01:30",
   );
   fireEvent.click(screen.getByRole("button", { name: "保存事项" }));
   expect(save).toHaveBeenCalledWith(

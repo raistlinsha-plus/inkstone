@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  Images,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -17,6 +18,8 @@ import { ConfirmChatImage } from "../assistant/ChatImagePicker";
 import type { Settings } from "../types";
 import { imageName, label } from "./mediaTypes";
 import "./image-reader.css";
+import {Backlinks,type GoToNote} from "./NoteLinks";
+import {ImageStrip,GalleryImage} from "./ImageStrip";
 
 interface Analysis {
   model: string;
@@ -85,7 +88,10 @@ function PendingImageText({ photo }: { photo: LibraryDocument }) {
   </>;
 }
 
+import Multimodal,{visionChoice,type VisionTarget} from "../Multimodal";
+import {modelsFor,type ModelCatalog} from "../modelCatalog";
 interface ViewerProps {
+  catalog?: ModelCatalog;
   path: string;
   content: string;
   documents: LibraryDocument[];
@@ -93,10 +99,12 @@ interface ViewerProps {
   citationLine?: number;
   onEditImage?: (doc: LibraryDocument) => void;
   onReady?: (element: HTMLElement) => void;
+  onReference?: GoToNote;
   open: (doc: LibraryDocument) => void;
   append: (text: string) => Promise<void> | void;
 }
 export default function MediaViewer({
+  catalog,
   path,
   content,
   documents,
@@ -105,6 +113,7 @@ export default function MediaViewer({
   onReady,
   onEditImage,
   open,
+  onReference,
   append,
 }: ViewerProps) {
   const images = documents
@@ -119,11 +128,14 @@ export default function MediaViewer({
     subscribe,
     () => analyses.get(id) ?? empty,
   );
-  const [panel, setPanel] = useState<"text" | "analysis" | null>(() =>
+  const [panel, setPanel] = useState<"text" | "analysis" | "gallery" | null>(() =>
     citationLine ? "text" : analyses.has(id) ? "analysis" : null,
   );
   const [src, setSource] = useState("");
   const [error, setError] = useState("");
+  const [compare,setCompare]=useState<LibraryDocument>()
+  const [caption,setCaption]=useState("")
+  const [references,setReferences]=useState(false)
   const [zoom, setZoom] = useState(false);
   const [history, setHistory] = useState<
     { mode: string; model: string; referenceName?: string; requestId: string }[]
@@ -146,7 +158,17 @@ export default function MediaViewer({
   }, [photo?.projectId, photo?.id, onEditImage]);
   const name = label(photo?.title ?? path.split("/").pop() ?? path);
   const body = content.split(/^## 图中文字\s*$/m)[1] ?? "";
-  const [ocr, ...saved] = body.split(/^## (?:模型描述|Model description)\s*$/m);
+  const [ocr, ...saved] = body.split(/^## (模型描述|Model description|图注|Caption)\s*$/m);
+  const notes = saved.flatMap((s,i)=>i%2 ? [{name:saved[i-1],text:s}] : [])
+  async function addCaption(){
+    if(draft.saving||!caption.trim())return
+    update(id,{saving:true,error:""})
+    try{
+      await append("\n\n## "+t("图注","Caption")+"\n\n"+caption.trim().replace(/\s*\n\s*/g," ")+"\n")
+      setCaption("")
+    }catch(reason){update(id,{error:String(reason)})}
+    finally{update(id,{saving:false})}
+  }
   useEffect(() => {
     let active = true;
     setError("");
@@ -176,6 +198,7 @@ export default function MediaViewer({
   const [review, setReview] = useState<{
     id: string;
     endpoint: string;
+    catalog?:ModelCatalog;reference?:string;
     configuredModel: string;
     model: string;
     question: string;
@@ -193,9 +216,12 @@ export default function MediaViewer({
     setLoadingReview(true);
     update(id, { error: "" });
     try {
-      const { chat } = await invoke<Settings>("get_settings");
+      const { chat,modelCatalog } = await invoke<Settings>("get_settings");
+      const reference=draft.model.startsWith("ink:model:")?draft.model:"";
+      const target=visionChoice(modelCatalog,reference);
+      if(reference&&!target)throw Error(t("请重新选择多模态模型","Select a multimodal model again"));
       if (request !== reviewRequest.current) return;
-      if (!chat.enabled || !chat.baseUrl)
+      if (!target&&(!chat.enabled || !chat.baseUrl))
         throw Error(
           t(
             "请在模型设置中启用问答服务。",
@@ -204,7 +230,8 @@ export default function MediaViewer({
         );
       setReview({
         id,
-        endpoint: chat.baseUrl,
+        catalog:modelCatalog,reference:target?.reference,
+        endpoint: target?.address||chat.baseUrl,
         configuredModel: chat.model,
         model: draft.model.trim() || chat.model,
         question:
@@ -218,7 +245,7 @@ export default function MediaViewer({
       if (request === reviewRequest.current) setLoadingReview(false);
     }
   }
-  async function analyze(model: string, previewHash: string) {
+  async function analyze(model: string, previewHash: string,target?:VisionTarget) {
     if (!photo || review?.id !== id || analyses.get(id)?.pending) return;
     setReview(undefined);
     update(id, { pending: true, error: "" });
@@ -232,7 +259,8 @@ export default function MediaViewer({
           documentId: photo.id,
           model,
           previewHash,
-          baseUrl: review.endpoint,
+          ...(target?{reference:target.reference}:{}),
+          baseUrl: target?.address||review.endpoint,
         },
       });
       update(id, { result });
@@ -286,6 +314,7 @@ export default function MediaViewer({
         }
       }}
     >
+      <div className={"nt-reader"+(panel ? " has-tools":"")+(panel==="gallery"&&compare?" is-split":"")}>
       <div className={"picture-stage" + (zoom ? " is-zoomed" : "")}>
         {src ? (
           <img src={src} alt={name} onDoubleClick={() => setZoom(!zoom)} />
@@ -294,6 +323,8 @@ export default function MediaViewer({
             <span role="status">{t("正在打开图片…", "Opening image…")}</span>
           )
         )}
+      </div>
+      {panel==="gallery"&&compare&&<div className={"picture-stage"+(zoom?" is-zoomed":"")}><GalleryImage key={compare.id} item={compare}/></div>}
       </div>
       <div
         className="picture-controls"
@@ -324,6 +355,7 @@ export default function MediaViewer({
             </button>
           </div>
         )}
+        {photo&&<button aria-expanded={panel==="gallery"} onClick={()=>setPanel(panel==="gallery"?null:"gallery")}><Images/>{t("图库","Gallery")}</button>}
         {history.length > 0 && (
           <details>
             <summary>
@@ -377,7 +409,8 @@ export default function MediaViewer({
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {panel && (
+      {panel==="gallery"&&photo&&<ImageStrip images={images} photo={photo} open={open} compare={compare} onCompare={setCompare} onClose={()=>setPanel(null)}/>}
+      {panel && panel!=="gallery" && (
         <section
           className="picture-panel"
           aria-label={
@@ -404,16 +437,23 @@ export default function MediaViewer({
               {photo && ocr.trim() === "（本机文字识别未完成）"
                 ? <PendingImageText key={id} photo={photo} />
                 : <p className="picture-copy">{ocr.trim() || t("未识别到文字", "No text detected")}</p>}
-              {saved.length > 0 && (
+              {notes.length > 0 && (
                 <>
-                  <strong>{t("已保存的描述", "Saved descriptions")}</strong>
-                  {saved.map((s, i) => (
-                    <p className="picture-copy" key={i}>
-                      {s.trim()}
-                    </p>
+                  {notes.map((s, i) => (
+                    <div key={i}><strong>{s.name==="Caption"||s.name==="图注"?t("图注","Caption"):t("已保存的描述", "Saved descriptions")}</strong>
+                    <p className="picture-copy">{s.text.trim()}</p></div>
                   ))}
                 </>
               )}
+              <label>{t("添加图注","Add caption")}
+                <input value={caption} disabled={draft.saving} maxLength={1000} placeholder={t("记录地点、人物或感受…","Place, people, thoughts…")} onChange={e=>setCaption(e.target.value)}/>
+              </label>
+              <div className="picture-send">
+                {photo&&onReference&&<button aria-expanded={references} onClick={()=>setReferences(!references)}>{t("查看引用笔记","Show references")}</button>}
+                <button className="picture-primary" disabled={draft.saving||!caption.trim()} onClick={()=>void addCaption()}>{t("保存图注","Save caption")}</button>
+              </div>
+              {draft.error&&<p role="alert">{draft.error}</p>}
+              {photo&&onReference&&references&&<Backlinks current={photo} documents={documents} open={onReference}/>}
             </>
           ) : (
             <>
@@ -421,8 +461,8 @@ export default function MediaViewer({
                 {src && (
                   <img src={src} alt={t("将发送的预览", "Preview to send")} />
                 )}
-                <label>
-                  {t("视觉模型", "Vision model")}
+                {modelsFor(catalog,"vision").length?<Multimodal catalog={catalog} selected={draft.model.startsWith("ink:model:")?draft.model:""} choose={model=>update(id,{model})} disabled={draft.pending||draft.saving}/>:<label>
+                  {t("多模态", "Multimodal")}
                   <input
                     placeholder={
                       defaultModel ||
@@ -432,7 +472,7 @@ export default function MediaViewer({
                     disabled={draft.pending || draft.saving}
                     onChange={(e) => update(id, { model: e.target.value })}
                   />
-                </label>
+                </label>}
               </div>
               <label>
                 {t("问题", "Question")}
@@ -492,11 +532,12 @@ export default function MediaViewer({
         createPortal(
           <ConfirmChatImage
             photo={photo}
+            catalog={review.catalog} initialReference={review.reference}
             endpoint={review.endpoint}
             defaultModel={review.model}
             imageQuestion={review.question}
             onClose={() => setReview(undefined)}
-            onConfirm={(model, hash) => void analyze(model, hash)}
+            onConfirm={(model, hash,target) => void analyze(model, hash,target)}
           />,
           document.body,
         )}

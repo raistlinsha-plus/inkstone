@@ -216,7 +216,7 @@ it("writes a task to its chosen document, follows a due marker back to its line,
   fireEvent.click(screen.getByRole("button", { name: "B ↗" }));
   expect(open).toHaveBeenCalledWith({ path: "B.md", line: 3, taskId: scanTrackedTasks(writes[0].content)[0].id });
   fireEvent.click(
-    screen.getByRole("button", { name: /到期 · Revise appendix/ }),
+    screen.getByRole("button", { name: /截止 · Revise appendix/ }),
   );
   fireEvent.click(
     within(screen.getByRole("form", { name: "任务详情" })).getByLabelText(
@@ -230,7 +230,7 @@ it("writes a task to its chosen document, follows a due marker back to its line,
     due: dateInZone(),
   });
   fireEvent.click(
-    screen.getByRole("button", { name: /到期 · Revise appendix/ }),
+    screen.getByRole("button", { name: /截止 · Revise appendix/ }),
   );
   fireEvent.click(screen.getByRole("button", { name: "external edit" }));
   expect(

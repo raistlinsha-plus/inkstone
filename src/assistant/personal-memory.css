@@ -1,0 +1,166 @@
+.memory-strip {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.memory-strip details {
+  width: 100%;
+}
+.memory-strip summary,
+.memory-tools,
+.memory-hint,
+.memory-check,
+.memory-candidates label,
+.memory-list section > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.memory-strip summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--ui-accent, var(--green));
+  min-height: 26px;
+  padding-inline: 5px;
+  border-radius: 7px;
+}
+.memory-strip summary::after {
+  content: "⌄";
+}
+.memory-strip details[open] summary::after {
+  transform: rotate(180deg);
+}
+.memory-candidates,
+.memory-list,
+.private-thread {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.memory-candidates {
+  max-height: min(190px, 24vh);
+  padding: 6px 8px;
+  border-top: 1px solid var(--ui-line);
+}
+.memory-candidates label {
+  padding: 4px 0;
+  flex-wrap: nowrap;
+}
+.memory-candidates span,
+.memory-list strong,
+.memory-dialog small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.memory-candidates small,
+.memory-dialog small {
+  display: block;
+  font-size: 12px;
+  color: var(--ui-muted);
+  line-height: 1.6;
+}
+.memory-tools button,
+.memory-hint button,
+.memory-list button,
+.memory-candidates button,
+.memory-dialog .modal-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  min-height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.memory-strip summary:hover,
+.memory-dialog button:not(.primary):hover,
+.memory-tools button:not(.primary):hover {
+  background: var(--ui-hover);
+}
+.memory-dialog {
+  width: min(570px, 92vw);
+  padding: 22px;
+  max-height: 88vh;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  color: var(--ui-text);
+}
+.memory-dialog h2,
+.memory-dialog p {
+  margin: 0;
+}
+.memory-dialog p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ui-muted);
+}
+.memory-tools input[type="search"] {
+  flex: 1;
+  min-width: 140px;
+}
+.memory-editor,
+.memory-editor label:not(.memory-check),
+.memory-fields > div {
+  display: grid;
+  gap: 8px;
+}
+.memory-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 10px;
+}
+.memory-dialog input:not([type="checkbox"]),
+.memory-dialog select,
+.memory-dialog textarea {
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 7px 10px;
+  background: var(--ui-field);
+  color: inherit;
+  border: 1px solid var(--ui-line);
+}
+.memory-dialog .memory-check {
+  font-size: 13px;
+  flex-wrap: nowrap;
+}
+.memory-list {
+  max-height: min(40vh, 400px);
+  min-height: 58px;
+}
+.memory-list section {
+  display: grid;
+  gap: 5px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--ui-line);
+}
+.memory-list section strong {
+  font-size: 14px;
+  font-weight: 550;
+}
+.memory-list button {
+  color: var(--ui-accent, var(--green));
+}
+.private-thread {
+  min-height: 120px;
+  max-height: 42vh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.private-thread > div > p {
+  margin: 12px 0 8px auto;
+  padding: 8px 12px;
+  background: var(--ui-hover);
+  border-radius: 12px;
+  width: fit-content;
+  color: var(--ui-text);
+}
+.private-dialog textarea {
+  resize: vertical;
+  min-height: 72px;
+}

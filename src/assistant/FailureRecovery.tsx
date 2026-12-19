@@ -43,6 +43,13 @@ export default function FailureRecovery({
       {t("检查本轮模型服务", "Check this turn’s model service")}
     </button>
   );
+  const status=diagnostic?.httpStatus;
+  const recovery=failed&&(
+    status===429 ? t("请求过于频繁。请稍后重试，或选择其他可用模型。","Too many requests. Wait or try a different model.") :
+    status===401||status===403 ? t("服务拒绝访问。请核对凭据和模型权限。","Check credentials and access to this model.") :
+    status===413||/context.length|context.window|上下文过长|token.limit/i.test(warning) ? t("上下文过长。请减少附件或选取更短的原文。","Shorten the selection or remove attachments.") :
+    status===415||/unsupported.image|image.input|不支持图片/i.test(warning) ? t("请切换到支持图片输入的多模态模型或仅发送文字。","Select a multimodal model with image input, or send text only.") :
+    status==null&&diagnostic?.phase==="connecting" ? t("连接未建立。请核对网络和服务地址。","Could not connect. Check your network and provider address.") : "");
   const partial = reason === "interrupted" && (
     <p role="status">
       {t(
@@ -55,6 +62,7 @@ export default function FailureRecovery({
     return (
       <>
         {partial}
+        {recovery&&<p role="status">{recovery}</p>}
         {settingsAction}
       </>
     );
@@ -81,6 +89,7 @@ export default function FailureRecovery({
   const retryTime = retryAt == null ? undefined : new Date(retryAt * 1000);
   return (
     <div className="assistant-recovery">
+      {recovery&&<p role="status">{recovery}</p>}
       {partial}
       {candidate.status === "failed" &&
         phase === "waiting" &&

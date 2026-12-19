@@ -1,24 +1,14 @@
-.space-entry,
 .media-tools,
 .folder-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.space-entry {
-  justify-content: space-between;
-  padding: 4px;
-}
-.space-entry button,
 .library-folders button,
 .media-tools button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.space-entry details > div {
-  display: grid;
-  gap: 4px;
 }
 .library-folders {
   padding: 4px 8px;
@@ -111,41 +101,6 @@
 }
 .media-stage {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-.space-entry {
-  position: relative;
-}
-.space-entry details[open] > div {
-  position: absolute;
-  right: 0;
-  z-index: 8;
-  padding: 6px;
-  background: var(--ui-paper);
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-}
-.space-entry details[open] > div button {
-  text-align: left;
-  justify-content: flex-start;
-}
-.space-entry {
-  padding: 2px 12px 8px;
-  gap: 4px;
-}
-.space-entry > button,
-.space-entry summary {
-  padding: 5px 8px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  color: var(--ui-muted);
-}
-.space-entry > button:hover,
-.space-entry summary:hover {
-  color: var(--ui-text);
-  background: var(--ui-surface);
-  border-radius: 6px;
 }
 .library-folders {
   overflow: visible;

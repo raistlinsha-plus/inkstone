@@ -53,7 +53,7 @@ export default function ReviewChanges({
           byPath.get(req.paths[0])?.strategy ?? "",
         )));
   const only = rows.length === 1 ? rows[0] : null;
-  const changes = rows.filter((r) => r.changed || r.protected);
+  const changes = rows.filter((r) => r.changed || r.protected || r.unmatched);
   const shown = expanded || !changes.length ? rows : changes;
   const original = change.kind === "preview" ? change.original : null;
   const canSubmit =
@@ -145,6 +145,92 @@ export default function ReviewChanges({
                   "Only vectors with matching models and text can be reused. New chunks remain searchable by keyword. Embedding is a separate action under Index.",
                 )}
               </p>
+              {rows.some((r) => r.unmatched) && (
+                <p className="sm-warning">
+                  {t(
+                    "有文档未匹配指定边界。请检查标题级别、行首或独占行设置。下方按段落示例仅供对比，未匹配的文档不会写入。",
+                    "Some documents have no matching boundary. Check headings or delimiter placement. Paragraph examples for those documents are preview-only.",
+                  )}
+                </p>
+              )}
+              {only && !only.protected && only.shortest !== undefined && (
+                <div className="sm-policy-meta">
+                  <span>{strategyLabel(only.strategy)}</span>
+                  {only.strategy === "smart2" && (
+                    <span>
+                      {only.headingCount
+                        ? t("已识别章节结构", "Headings detected")
+                        : t(
+                            "按段落、问答与长度组织",
+                            "Grouped by paragraphs, Q&A and size",
+                          )}
+                    </span>
+                  )}
+                  {!!only.markerCount && (
+                    <span>
+                      {t("匹配标识符", "Delimiters")} · {only.markerCount}
+                    </span>
+                  )}
+                  <span>
+                    {only.shortest}–{only.longest}{" "}
+                    {t("字符 / 片", "chars per chunk")}
+                  </span>
+                  <span>
+                    {t("边界省略", "Omitted markers")} ·{" "}
+                    {only.omittedChars ?? 0} {t("字符", "chars")}
+                  </span>
+                  <span>
+                    {t("重叠", "Overlap")} ·{" "}
+                    {(
+                      ((only.duplicateChars ?? 0) * 100) /
+                      Math.max(only.characters, 1)
+                    ).toFixed(1)}
+                    %
+                  </span>
+                  {!only.unmatched && (
+                    <span>
+                      {t("预计需补向量", "Estimated missing vectors")} ·{" "}
+                      {Math.max(0, only.after - only.reusedVectors)}
+                    </span>
+                  )}
+                </div>
+              )}
+              {req?.previewQuery && only && (
+                <section className="sm-policy-compare">
+                  <h4>
+                    {t("本机试搜", "Local matches")} · {req.previewQuery}
+                  </h4>
+                  {[only.currentHits, only.proposedHits].map((hits, i) => (
+                    <div key={i}>
+                      <strong>
+                        {i
+                          ? only.unmatched
+                            ? t("按段落示例", "Paragraph fallback")
+                            : t("试切结果", "Proposed")
+                          : t("当前切片", "Current")}
+                      </strong>
+                      {hits?.length ? (
+                        hits.map((hit) => (
+                          <p key={hit.index}>
+                            <small>
+                              #{hit.index + 1} · L{hit.startLine}–{hit.endLine}
+                            </small>
+                            <br />
+                            {hit.quote}
+                          </p>
+                        ))
+                      ) : (
+                        <p>
+                          {t(
+                            "未命中或索引待更新",
+                            "No matches or pending index",
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </section>
+              )}
               {rows.some((r) => r.protected) && (
                 <p className="sm-warning">
                   {t(
@@ -195,11 +281,13 @@ export default function ReviewChanges({
                     <strong>{byPath.get(r.path)?.title || r.path}</strong>
                     <span>
                       {strategyLabel(r.strategy)} ·{" "}
-                      {r.protected
-                        ? t("受保护，已跳过", "Protected, skipped")
-                        : r.changed
-                          ? r.before + " → " + r.after
-                          : t("未变化", "Unchanged")}
+                      {r.unmatched
+                        ? t("未匹配，跳过", "No matches, skipped")
+                        : r.protected
+                          ? t("受保护，已跳过", "Protected, skipped")
+                          : r.changed
+                            ? r.before + " → " + r.after
+                            : t("未变化", "Unchanged")}
                     </span>
                   </div>
                 ))}
@@ -228,6 +316,7 @@ export default function ReviewChanges({
                           {t("字", "chars")}{" "}
                           {p.excluded && t("· 已排除", "· Excluded")}
                         </small>
+                        {p.heading && <strong>{p.heading}</strong>}
                         <p>{p.preview}</p>
                       </div>
                     ))}

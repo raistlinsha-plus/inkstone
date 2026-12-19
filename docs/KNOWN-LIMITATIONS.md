@@ -1,6 +1,13 @@
 # Known limitations
 
-## v2.0.4 stable source
+## v2.21.0 stable source
+
+- **Distribution.** The [stable release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) includes source and a checksum. The [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) requires macOS 13 or later, uses ad hoc signing and has no Developer ID signature or Apple notarization. macOS may block launch. No Windows installer is published.
+- **Memory.** Temporary chats skip saved preferences but still use the configured provider. Forgetting a card cannot remove copies already sent, exported or backed up.
+- **Documents.** UTF-8 editing supports up to 10 MiB per file. Large notes use segmented previews, with full reads for saving and recovery. Extraction reads the beginning of eligible Markdown and TXT files, at most about 48,000 characters locally and potentially less with a model. Check partial reads before treating a field as missing.
+- **Relations and tasks.** Links are confirmed by the user. Explore one hop at a time. Bulk changes spanning source documents require a personal copy. [Guide and limits](DELIVERY-v2.21.0.en.md)
+
+## v2.0.4 release history
 
 Space overviews can sample notes. Exact record lookup requires current indexed passages. Keyword-only search may miss paraphrases. Inspect the original citations before relying on a comparison. The Apple Silicon test DMG is separate, ad hoc signed and unnotarized. Windows remains experimental. The [Windows Server smoke test](https://github.com/raistlinsha-plus/inkstone/actions/runs/49108742597) installed the app but timed out waiting for WebView2 to display it. No Windows installer is published. [Verification details](DELIVERY-v2.0.4.en.md)
 

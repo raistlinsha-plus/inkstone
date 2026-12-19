@@ -326,3 +326,73 @@ test("reverting a service edit releases the advanced fields without saving", () 
   expect(input("每批切片数").matches(":disabled")).toBe(false);
   expect(invoke).not.toHaveBeenCalled();
 });
+
+test("discovery ranks suggestions but only assigns explicit roles and never probes a paid endpoint", async()=>{
+ invoke.mockImplementation((cmd)=>cmd==="model_catalog_probe"?Promise.resolve(["secret-custom","gpt-image-1","veo-3.1","qwen3-vl","text-embedding-3"]):Promise.resolve(base));
+ const {ui,button,edit,onSave}=openSettings();
+ edit("服务模板","AIHubMix");
+ fireEvent.change(within(ui.getByLabelText("API Base URL").closest("fieldset")!).getByLabelText("API Key"),{target:{value:"fake-only"}});
+ fireEvent.click(button("获取模型"));
+ await ui.findByText("veo-3.1");
+ const usage=ui.getByRole("combobox",{name:"模型用途"});
+ fireEvent.change(usage,{target:{value:"video"}});
+ fireEvent.click(button("只看推荐 · 视频生成"));
+ expect(ui.queryByText("qwen3-vl")).toBeNull();
+ fireEvent.click(button("veo-3.1"));
+ fireEvent.change(usage,{target:{value:"vision"}});
+ fireEvent.click(button("qwen3-vl"));
+ fireEvent.click(button("保存设置"));
+ await waitFor(()=>expect(onSave).toHaveBeenCalled());
+ const commands=invoke.mock.calls;
+ expect(commands.map(c=>c[0])).toEqual(["model_catalog_probe","model_catalog_save"]);
+ const {catalog}=commands[1][1];
+ expect(Object.keys(catalog.defaults).sort()).toEqual(["video","vision"]);
+ expect(catalog.services[0].models.map((m:{uses:string[]})=>m.uses)).toEqual([["video"],["vision"]]);
+});
+
+test("first chat reuses an embedding service and discards the empty quick-setup row", async () => {
+  const settings = structuredClone(base);
+  const service: ModelService = {
+    id: "existing",
+    name: "已有服务",
+    address: "https://models.example.test/v1",
+    enabled: true,
+    hasKey: true,
+    models: [],
+  };
+  const embedding = await modelReference(service, "embedding-model");
+  service.models.push({id:"embedding-model", reference:embedding, uses:["embedding"]});
+  settings.modelCatalog = { revision: 1, services: [service], defaults: { embedding } };
+  const onSave = vi.fn();
+  invoke.mockImplementation(async (command: string) =>
+    command === "model_catalog_probe" ? ["qwen4-35b-a3b"] : settings,
+  );
+  const ui = render(
+    <SettingsModal chatSetupOnly value={settings} onSave={onSave} onClose={vi.fn()} />,
+  );
+  fireEvent.click(ui.getByRole("button", { name: "已有服务" }));
+  fireEvent.click(ui.getByRole("button", { name: "获取模型" }));
+  fireEvent.click(await ui.findByRole("button", { name: "qwen4-35b-a3b" }));
+  fireEvent.click(ui.getByRole("button", { name: "保存并返回对话" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  const saved = invoke.mock.calls.find(([op]) => op === "model_catalog_save")![1];
+  expect(saved.catalog.services).toHaveLength(1);
+  expect(saved.catalog.services[0].id).toBe("existing");
+  expect(saved.catalog.defaults).toEqual({
+    embedding,
+    chat: await modelReference(service, "qwen4-35b-a3b"),
+  });
+  expect(saved.keys).toEqual({});
+});
+
+test("a partially entered key on another service cannot disappear silently", async () => {
+  const ui = render(
+    <SettingsModal value={base} onSave={vi.fn()} onClose={vi.fn()} />,
+  );
+  fireEvent.change(within(ui.container.querySelector<HTMLElement>(".mc-content:not([hidden])")!).getByLabelText("API Key"), { target: { value: "fixture" } });
+  fireEvent.click(ui.getByRole("button", { name: "添加服务" }));
+  fireEvent.change(ui.getByLabelText("服务模板"), { target: { value: "DeepSeek" } });
+  fireEvent.click(ui.getByRole("button", { name: "保存设置" }));
+  expect((await ui.findByRole("alert")).textContent).toContain("请填写完整的服务地址");
+  expect(invoke).not.toHaveBeenCalled();
+});

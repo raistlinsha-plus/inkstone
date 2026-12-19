@@ -97,5 +97,39 @@
       "motuan.c1.a": ["Tuck it into this manuscript", "Motuan slides the bookmark between the pages and presses the corner with a white paw. A bit of leaf pattern peeks out when the book closes."],
       "motuan.c1.b": ["Keep it in our bookmark box", "It nudges the box towards you, waits for you to put the bookmark away, then closes the lid with its nose."]
     }
+  },
+  "aji.intro.v1": {
+    "title": "After the Rain",
+    "paragraphs": [
+      "It has stopped raining outside. In the ink pond, a drop rolls from two golden horns. A jade dragon hooks its tail over the rim and blinks.",
+      "“I’m Aji. That shower happened when I was learning how to turn a page.” A slender tail sets a bookmark beside the spine.",
+      "A little scale shines on the bookmark. Before you can think what to write, Aji has curled up to wait."
+    ]
+  },
+  "aji.acquaintance.v1": {
+    "title": "An Upside-down Roof",
+    "paragraphs": [
+      "Aji stares at the eaves. You move the inkstone closer to the window. A tail pats the water.",
+      "It was the reflection Aji was watching. A ripple bends the roof into a boat. Aji noses your bookmark aboard.",
+      "“Now we can’t lose it,” says Aji. After a moment: “And if we do, I know the way home.”"
+    ]
+  },
+  "aji.together.v1": {
+    "title": "A Cloud for a Sunny Day",
+    "paragraphs": [
+      "Three watermarks dry by the window. Aji joins them with a horn, finishing the last stroke in a curl. A cloud.",
+      "Who is the paper for? “The next sunny day,” Aji says at last. “I want it to see how lovely a place can look after rain.”",
+      "The little dragon offers you the cloud. It looks between the inkstone and the page. Where will it land?"
+    ],
+    "choices": {
+      "aji.c1.a": [
+        "Leave it by the pond",
+        "Aji blows a second little cloud onto the water. The two touch noses."
+      ],
+      "aji.c1.b": [
+        "Tuck it into the book",
+        "Next time, Aji lifts the corner with a tail. A scrap of blue sky peeks out."
+      ]
+    }
   }
 }

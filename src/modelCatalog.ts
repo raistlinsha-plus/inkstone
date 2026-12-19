@@ -1,6 +1,6 @@
 import type { Settings } from "./types";
 
-export type ModelUse = "chat" | "embedding" | "rerank" | "generation" | "edit";
+export type ModelUse = "chat" | "embedding" | "rerank" | "generation" | "edit" | "vision" | "video";
 export type CatalogModel = { id: string; reference: string; uses: ModelUse[] };
 export type ModelService = {
   id: string;
@@ -21,8 +21,12 @@ export const roles: ModelUse[] = [
   "rerank",
   "generation",
   "edit",
+  "vision",
+  "video",
 ];
 export const useNames: Record<ModelUse, [string, string]> = {
+  vision: ["多模态", "Multimodal"],
+  video: ["视频生成", "Video"],
   chat: ["问答", "Chat"],
   embedding: ["向量化", "Embedding"],
   rerank: ["重排", "Reranking"],

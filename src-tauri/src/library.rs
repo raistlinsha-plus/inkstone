@@ -522,7 +522,7 @@ pub(crate) fn create_with_assets(
         return Err("文件名需要 .md、.txt、.json 或 .mmd 后缀".into());
     }
     if content.len() as u64 > files::MAX_FILE {
-        return Err("文档超过 2 MB".into());
+        return Err("文档超过 10 MiB".into());
     }
     let root = project_root(data, project)?;
     let mut c = conn(data)?;
@@ -1656,6 +1656,9 @@ pub fn import_into_folder(
                 );
                 warnings.extend(link_warnings);
             }
+            if text.len() as u64 > files::MAX_FILE {
+                return Err("转换链接后的文档超过 10 MiB，请先拆分文档".into());
+            }
             files::write_atomic(&stage.join(&plan.title), text.as_bytes())?;
             fs::create_dir_all(target.parent().unwrap()).map_err(err)?;
             fs::rename(&stage, &target).map_err(err)?;
@@ -2375,18 +2378,17 @@ pub fn retried(data: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+pub fn project_documents(data:&Path, project:&str)->Result<Vec<Document>,String>{
+    let c=conn(data)?;
+    let mut stmt=c.prepare(&format!("SELECT {DOC_COLS} FROM documents WHERE status='ready' AND project=? ORDER BY opened DESC,updated DESC,id")).map_err(err)?;
+    let rows=stmt.query_map([project],doc_row).map_err(err)?;
+    rows.collect::<Result<Vec<_>,_>>().map_err(err)
+}
 pub fn flat_tree(data: &Path, project: &str) -> Result<Vec<crate::models::FileEntry>, String> {
-    Ok(list(data)?
-        .documents
-        .into_iter()
-        .filter(|d| d.project_id == project && d.status == "ready")
-        .map(|d| crate::models::FileEntry {
-            path: d.path,
-            name: d.title,
-            directory: false,
-            children: vec![],
-        })
-        .collect())
+    let c=conn(data)?;
+    let mut stmt=c.prepare("SELECT path,title FROM documents WHERE status='ready' AND project=? ORDER BY opened DESC,updated DESC,id").map_err(err)?;
+    let rows=stmt.query_map([project],|r|Ok(crate::models::FileEntry{path:r.get(0)?,name:r.get(1)?,directory:false,children:vec![]})).map_err(err)?;
+    rows.collect::<Result<Vec<_>,_>>().map_err(err)
 }
 pub fn scan_documents(
     data: &Path,

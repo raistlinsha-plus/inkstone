@@ -1,0 +1,223 @@
+.date-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+:root .date-field > input[type="text"] {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 34px 6px 10px;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  font: 400 14px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
+}
+.date-field > svg {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.date-field:focus-within > svg {
+  color: var(--ui-accent);
+}
+:root .date-field > input[type="text"]:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+}
+:root
+  :is(.workspace-shell, .modal, .inkstone-calendar)
+  .date-field
+  > input[type="text"]:is(:focus-visible, [aria-expanded="true"]) {
+  outline: none;
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-focus) 14%, transparent);
+}
+:root .date-field > input[type="text"][aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+:root .date-field > input[type="text"]::placeholder {
+  color: var(--ui-placeholder);
+}
+:is(.calendar-options-panel, .calendar-date-nav, .companion-journal-filters)
+  .date-field {
+  width: 151px;
+}
+:root .date-panel {
+  position: fixed;
+  z-index: 9000;
+  inset: auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
+  width: min(320px, calc(100vw - 20px));
+  max-height: calc(100vh - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-line);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 40px var(--ui-shadow),
+    0 2px 6px #14251d0d;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  font: 400 14px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  text-align: start;
+}
+.date-panel-heading,
+.date-panel-time,
+.date-panel-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.date-panel-heading strong {
+  margin-inline: 8px auto;
+  font-size: 16px;
+  font-weight: 600;
+}
+.date-panel-grid,
+.date-panel-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  align-items: center;
+  justify-items: center;
+}
+.date-panel-week {
+  padding: 10px 0 6px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+:root .date-panel button {
+  position: relative;
+  margin: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+  box-shadow: none;
+}
+:root .date-panel button[data-day] {
+  width: min(38px, 100%);
+  height: 36px;
+  margin-bottom: 1px;
+}
+:root .date-panel button[data-neighbor] {
+  color: var(--ui-muted);
+  opacity: 0.7;
+}
+:root .date-panel button[data-range] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  opacity: 1;
+}
+:root .date-panel button[aria-current="date"] {
+  color: var(--ui-accent);
+  font-weight: 650;
+}
+:root .date-panel button[aria-current="date"]::after {
+  position: absolute;
+  content: "";
+  bottom: 3px;
+  height: 3px;
+  width: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+:root .date-panel button:hover:enabled {
+  background: var(--ui-hover);
+  opacity: 1;
+}
+:root .date-panel button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+:root .date-panel button:is([aria-pressed="true"], .confirm-time) {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  font-weight: 600;
+  opacity: 1;
+}
+:root .date-panel button.confirm-time:disabled {
+  opacity: 0.42;
+}
+:root
+  .date-panel
+  button:is([aria-pressed="true"], .confirm-time):hover:enabled {
+  background: var(--ui-action-hover);
+}
+:root .date-panel button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 0;
+}
+.date-panel-time,
+.date-panel-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-line);
+}
+.date-panel-time {
+  padding-inline: 8px;
+  gap: 6px;
+  color: var(--ui-muted);
+}
+:root .date-panel .date-panel-time input[type="text"] {
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  min-height: 32px;
+  width: 78px;
+  text-align: center;
+  font: inherit;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 7px;
+}
+:root .date-panel .date-panel-time input[aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+:root .date-panel .date-panel-footer button {
+  width: auto;
+  padding: 0 9px;
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 550;
+}
+:root .date-panel .date-panel-footer button.confirm-time {
+  color: var(--ui-on-action);
+}
+:root .date-panel .date-panel-footer button[data-clear] {
+  margin-inline-end: auto;
+  color: var(--ui-muted);
+  font-weight: 400;
+}

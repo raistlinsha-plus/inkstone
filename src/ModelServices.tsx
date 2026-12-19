@@ -1,3 +1,10 @@
+import {
+  readChecks,
+  saveChecks,
+  updateAssignments,
+  type Check as ProbeCheck,
+} from "./modelLibrary";
+import { ModelChoiceList } from "./ModelChoiceList";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -6,6 +13,7 @@ import {
   ChevronRight,
   LoaderCircle,
   Plus,
+  RefreshCw,
   Search,
   Server,
   X,
@@ -25,6 +33,8 @@ import {
 import "./model-services.css";
 
 const addresses = {
+  AIHubMix: "https://aihubmix.com/v1",
+  SiliconFlow: "https://api.siliconflow.cn/v1",
   OpenAI: "https://api.openai.com/v1",
   DeepSeek: "https://api.deepseek.com/v1",
   Ollama: "http://localhost:11434/v1",
@@ -44,6 +54,7 @@ export default function ModelServices({
   value,
   firstUse,
   focusService,
+  suggestedChat,
   onClose,
   onSave,
   advanced,
@@ -51,6 +62,7 @@ export default function ModelServices({
   value: Settings;
   firstUse: boolean;
   focusService?: string;
+  suggestedChat?: string;
   onClose: () => void;
   onSave: (s: Settings) => void;
   advanced: {
@@ -63,7 +75,7 @@ export default function ModelServices({
 }) {
   const { t } = useLocale();
   const initial = value.modelCatalog!;
-  const [catalog, setCatalog] = useState<ModelCatalog>(() => {
+  const [originalCatalog] = useState<ModelCatalog>(() => {
     const c = structuredClone(initial);
     if (
       !c.services.length ||
@@ -73,30 +85,67 @@ export default function ModelServices({
       c.services.unshift(blank());
     return c;
   });
-  const [selected, setSelected] = useState(
-    catalog.services.find(s => s.id === focusService)?.id ?? catalog.services.find((s) => s.models.some((m) => m.uses.includes("chat")))
-      ?.id ?? catalog.services[0]?.id,
+  const [catalog, setCatalog] = useState<ModelCatalog>(() =>
+    suggestedChat &&
+    modelsFor(initial, "chat").some(
+      (item) => item.model.reference === suggestedChat,
+    )
+      ? {
+          ...originalCatalog,
+          defaults: { ...originalCatalog.defaults, chat: suggestedChat },
+        }
+      : originalCatalog,
   );
-  const [defaults, setDefaults] = useState(false);
+  const [selected, setSelected] = useState(
+    catalog.services.find((s) => s.id === focusService)?.id ??
+      catalog.services.find((s) =>
+        s.models.some((m) => m.uses.includes("chat")),
+      )?.id ??
+      catalog.services[0]?.id,
+  );
+  const [defaults, setDefaults] = useState(!!suggestedChat);
   const [search, setSearch] = useState("");
   type ModelDraft = { id: string; usage: ModelUse };
-  const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>({});
-  const { id: modelId, usage } = modelDrafts[selected] ?? { id: "", usage: "chat" };
+  const [modelDrafts, setModelDrafts] = useState<Record<string, ModelDraft>>(
+    {},
+  );
+  const { id: modelId, usage } = modelDrafts[selected] ?? {
+    id: "",
+    usage: "chat",
+  };
   const editModel = (patch: Partial<ModelDraft>) =>
-    setModelDrafts((current) => ({ ...current, [selected]: { id: modelId, usage, ...patch } }));
-  const pendingModel = catalog.services.find((s) => modelDrafts[s.id]?.id.trim());
+    setModelDrafts((current) => ({
+      ...current,
+      [selected]: { id: modelId, usage, ...patch },
+    }));
+  const pendingModel = catalog.services.find((s) =>
+    modelDrafts[s.id]?.id.trim(),
+  );
   const modelInput = useRef<HTMLInputElement>(null);
-  const [discovered, setDiscovered] = useState<string[]>([]);
+  const [directories, setDirectories] = useState<
+    Record<string, { ids: string[]; previous: string[] }>
+  >({});
+  const directory = directories[selected];
+  const [inLibrary, setLibrary] = useState(false);
+  const libraryTrigger = useRef<HTMLButtonElement>(null);
+  function exitLibrary() {
+    setLibrary(false);
+    requestAnimationFrame(() =>
+      libraryTrigger.current?.focus({ preventScroll: true }),
+    );
+  }
+  const [modelFilter, setModelFilter] = useState("");
   const [discoveryFilter, setDiscoveryFilter] = useState("");
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [imageTest, setImageTest] = useState<{
     usage: ModelUse;
     id: string;
   } | null>(null);
+  const [checks, setChecks] = useState(() => readChecks(initial.revision));
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [originalCatalog] = useState(catalog);
+
   const [showAdvanced, setShowAdvanced] = useState(false);
   const advancedLink = useRef<HTMLButtonElement>(null);
   const backLink = useRef<HTMLButtonElement>(null);
@@ -104,8 +153,11 @@ export default function ModelServices({
   const locked = !!busy || advanced.busy;
   // Service definitions and advanced parameters have separate save commands.
   // Keep navigation available, but never silently drop or submit the other draft.
-  const serviceEdited = !!pendingModel || Object.keys(keys).length > 0 ||
-    (catalog !== originalCatalog && JSON.stringify(catalog) !== JSON.stringify(originalCatalog));
+  const serviceEdited =
+    !!pendingModel ||
+    Object.keys(keys).length > 0 ||
+    (catalog !== originalCatalog &&
+      JSON.stringify(catalog) !== JSON.stringify(originalCatalog));
   const otherDraft = showAdvanced ? serviceEdited : advanced.dirty;
   const back = () => {
     restoreFocus.current = true;
@@ -121,7 +173,87 @@ export default function ModelServices({
   const service = catalog.services.find((s) => s.id === selected);
   const [mainChat, setMainChat] = useState("");
   const [embedAccepted, setEmbedAccepted] = useState(false);
+  // Model references include the service URL and are rebuilt only on save.
+  // Confirmation must be tied to that exact destination, not translated copy.
+  const [pendingIndexChange, setPendingIndexChange] = useState(false);
+  const embedOwner = modelsFor(catalog, "embedding").find(
+    ({ model }) => model.reference === catalog.defaults.embedding,
+  )?.service;
+  const indexChanged =
+    pendingIndexChange ||
+    catalog.defaults.embedding !== initial.defaults.embedding ||
+    (!!embedOwner &&
+      embedOwner.address.trim() !==
+        initial.services.find((s) => s.id === embedOwner.id)?.address.trim());
+  const original = initial.services.find((s) => s.id === selected);
+  const unavailable = roles.filter(
+    (role) =>
+      catalog.defaults[role] &&
+      !modelsFor(catalog, role).some(
+        (x) => x.model.reference === catalog.defaults[role],
+      ),
+  );
+  function resetProbes() {
+    const present = new Set(
+      [...(service?.models ?? []), ...(original?.models ?? [])].map(
+        (m) => m.reference,
+      ),
+    );
+    setChecks((old) =>
+      Object.fromEntries(
+        Object.entries(old).filter(
+          ([token]) =>
+            !token.startsWith("draft:" + selected + "/") &&
+            !present.has(token.slice(0, token.lastIndexOf("|"))),
+        ),
+      ),
+    );
+    setDirectories((old) => {
+      const next = { ...old };
+      delete next[selected];
+      return next;
+    });
+    setStatus("");
+    setDiscoveryFilter("");
+    setImageTest(null);
+  }
+  function record(id: string, usage: ModelUse, state: ProbeCheck["state"]) {
+    const item = service?.models.find((m) => m.id === id);
+    if (!item || !service) return;
+    const next = {
+      ...checks,
+      [item.reference + "|" + usage]: { state, at: Date.now() },
+    };
+    setChecks(next);
+    if (keys[selected] === undefined && original?.address === service.address) {
+      const stored = readChecks(initial.revision);
+      stored[item.reference + "|" + usage] = next[item.reference + "|" + usage];
+      saveChecks(initial.revision, stored);
+    }
+  }
+  function checkLabel(reference: string, u: ModelUse) {
+    const item = checks[reference + "|" + u];
+    if (!item) return t("待验证", "Untested");
+    const message =
+      item.state === "verified"
+        ? t("已实测", "Tested")
+        : item.state === "denied"
+          ? t("无权限", "Access denied")
+          : t("未通过", "Failed");
+    return (
+      message +
+      " · " +
+      new Date(item.at).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    );
+  }
   function change(next: ModelCatalog) {
+    setEmbedAccepted(false);
+    setPendingIndexChange(false);
     setCatalog(next);
     setStatus("");
     setError("");
@@ -131,8 +263,9 @@ export default function ModelServices({
     if (patch.address !== undefined && patch.address !== service.address) {
       const next = { ...keys };
       delete next[service.id];
+      resetProbes();
       setKeys(next);
-      setDiscovered([]);
+
       setDiscoveryFilter("");
       setImageTest(null);
     }
@@ -144,12 +277,15 @@ export default function ModelServices({
     });
   }
   function focus(id: string) {
+    setLibrary(false);
+    setModelFilter("");
     setShowAdvanced(false);
     setDefaults(false);
     setImageTest(null);
     if (selected === id) return;
+    setMainChat("");
     setSelected(id);
-    setDiscovered([]);
+
     setDiscoveryFilter("");
     setStatus("");
     setError("");
@@ -162,20 +298,48 @@ export default function ModelServices({
   }
   async function probe(kind: ModelUse | "discover", id = "") {
     if (!service || busy) return;
+    const outgoing = {
+      ...service,
+      address: service.address.trim(),
+      name: service.name.trim(),
+    };
+    if (!outgoing.name) {
+      try {
+        outgoing.name = new URL(outgoing.address).hostname;
+        update({ name: outgoing.name });
+      } catch {
+        setError(t("请填写完整的服务地址", "Enter the full provider URL"));
+        return;
+      }
+    }
     const trigger = document.activeElement;
     setBusy(kind + " " + id);
+    setImageTest(null);
     setStatus("");
     setError("");
     const start = performance.now();
     try {
       const result = await invoke<string[]>("model_catalog_probe", {
-        service,
+        service: outgoing,
         model: id,
         usage: kind,
         key: keys[service.id] ?? null,
       });
       if (kind === "discover") {
-        setDiscovered(result);
+        if (!result.length) {
+          setError(
+            t(
+              "可选模型为空，请手动输入模型 ID。",
+              "No models returned. Enter a model ID manually.",
+            ),
+          );
+          return;
+        }
+        setDirectories((current) => ({
+          ...current,
+          [selected]: { ids: result, previous: current[selected]?.ids ?? [] },
+        }));
+        setLibrary(true);
         setStatus(
           t("可选模型", "Available models") +
             " · " +
@@ -184,7 +348,8 @@ export default function ModelServices({
             Math.round(performance.now() - start) +
             " ms",
         );
-      } else
+      } else {
+        record(id, kind, "verified");
         setStatus(
           id +
             " · " +
@@ -193,7 +358,14 @@ export default function ModelServices({
             Math.round(performance.now() - start) +
             " ms",
         );
+      }
     } catch (e) {
+      if (kind !== "discover")
+        record(
+          id,
+          kind,
+          /鉴权失败|401|403/.test(String(e)) ? "denied" : "failed",
+        );
       setError(
         (id ? id + " · " : "") +
           systemMessage(String(e)) +
@@ -214,59 +386,132 @@ export default function ModelServices({
       });
     }
   }
+  function assign(ids: string[], add: boolean) {
+    if (!service || !ids.length) return;
+    const models = updateAssignments(service, ids, usage, add, original);
+    if (models.length > 512) {
+      setError(
+        t(
+          "每个服务最多启用 512 个模型，请缩小范围。",
+          "Up to 512 models per provider. Narrow your selection.",
+        ),
+      );
+      return;
+    }
+    setImageTest(null);
+    update({ models });
+    const name = ids[0];
+    if (add) {
+      if (
+        ["vision", "video", "generation", "edit"].includes(usage) &&
+        !catalog.defaults[usage] &&
+        service.enabled
+      ) {
+        const reference = models.find((m) => m.id === name)!.reference;
+        setEmbedAccepted(false);
+        setPendingIndexChange(false);
+        setCatalog((c) => ({
+          ...c,
+          defaults: { ...c.defaults, [usage]: reference },
+        }));
+        setStatus(
+          t(
+            "已设为该用途的默认模型，可在「默认模型」更改。",
+            "Set as the default for this use. Change it in Default models.",
+          ),
+        );
+      }
+      if (firstUse || name === modelId.trim()) editModel({ id: "" });
+      if (firstUse && usage === "chat") {
+        setMainChat(name);
+        setStatus(t("用于首次问答", "First chat model") + " · " + name);
+      }
+    } else if (ids.includes(mainChat)) setMainChat("");
+  }
   function addModel(id: string) {
-    if (!service || !id.trim()) return;
-    const name = id.trim(),
-      current = service.models.find((m) => m.id === name);
-    update({
-      models: current
-        ? service.models.map((m) =>
-            m === current
-              ? { ...m, uses: [...new Set([...m.uses, usage])] }
-              : m,
-          )
-        : [
-            ...service.models,
-            {
-              id: name,
-              reference: "draft:" + service.id + "/" + name,
-              uses: [usage],
-            },
-          ],
-    });
-    if (name === modelId.trim()) editModel({ id: "" });
-    if (firstUse && usage === "chat") setMainChat(name);
+    if (id.trim()) assign([id.trim()], true);
   }
   async function save() {
     if (locked || showAdvanced || advanced.dirty) return;
     if (pendingModel && (!firstUse || pendingModel.id !== selected)) {
       focus(pendingModel.id);
-      setError(t("请先添加已输入的模型 ID，或清空输入框。", "Add the pending model ID or clear the field before saving."));
+      setError(
+        t(
+          "请先添加已输入的模型 ID，或清空输入框。",
+          "Add the pending model ID or clear the field before saving.",
+        ),
+      );
       requestAnimationFrame(() => modelInput.current?.focus());
+      return;
+    }
+    if (unavailable.length) {
+      setLibrary(false);
+      setDefaults(true);
+      setError(
+        t(
+          "请先为已停用的默认项选择替代模型，或明确选择未指定。",
+          "Choose replacement defaults or explicitly unassign them.",
+        ),
+      );
       return;
     }
     setBusy("save");
     setError("");
     try {
       const next = structuredClone(catalog);
-      const typed = firstUse && usage==="chat" ? modelId.trim() : "";
-      const owner = next.services.find(s=>s.id===selected);
+      // Quick setup offers a new provider even if an existing service can
+      // handle chat. Ignore unused placeholders, preserving every real draft.
+      next.services = next.services.filter(
+        (s) =>
+          s.id === selected ||
+          initial.services.some((saved) => saved.id === s.id) ||
+          !!s.name.trim() ||
+          !!s.address.trim() ||
+          s.models.length > 0 ||
+          s.hasKey ||
+          keys[s.id] !== undefined ||
+          !!modelDrafts[s.id]?.id.trim(),
+      );
+      const typed = firstUse && usage === "chat" ? modelId.trim() : "";
+      const owner = next.services.find((s) => s.id === selected);
       if (typed && owner) {
-        const known = owner.models.find(m=>m.id===typed);
-        if (!known) owner.models.push({id:typed,uses:["chat"],reference:"draft:"+owner.id+"/"+typed});
-        else if(!known.uses.includes("chat")) known.uses.push("chat");
-        if(!owner.name.trim()) {
-          try { owner.name=new URL(owner.address.trim()).hostname } catch { /* Address validation below. */ }
+        const known = owner.models.find((m) => m.id === typed);
+        if (!known)
+          owner.models.push({
+            id: typed,
+            uses: ["chat"],
+            reference: "draft:" + owner.id + "/" + typed,
+          });
+        else if (!known.uses.includes("chat")) known.uses.push("chat");
+        if (!owner.name.trim()) {
+          try {
+            owner.name = new URL(owner.address.trim()).hostname;
+          } catch {
+            /* Address validation below. */
+          }
         }
       }
+      const verified: Record<string, ProbeCheck> = {};
       for (const s of next.services) {
         s.name = s.name.trim();
         s.address = s.address.trim();
+        if (!s.name) {
+          try {
+            s.name = new URL(s.address).hostname;
+          } catch {
+            throw Error(
+              t("请填写完整的服务地址", "Enter the full provider URL"),
+            );
+          }
+        }
         for (const m of s.models) {
           const old = m.reference;
           m.reference = await modelReference(s, m.id);
-          for (const u of m.uses)
+          for (const u of m.uses) {
             if (old && next.defaults[u] === old) next.defaults[u] = m.reference;
+            const item = checks[old + "|" + u];
+            if (item) verified[m.reference + "|" + u] = item;
+          }
         }
       }
       for (const u of roles)
@@ -283,15 +528,28 @@ export default function ModelServices({
         const hit = next.services
           .find((s) => s.id === selected && s.enabled)
           ?.models.find(
-            (m) => m.uses.includes("chat") && (!(typed||mainChat) || m.id === (typed||mainChat)),
+            (m) =>
+              m.uses.includes("chat") &&
+              (!(typed || mainChat) ||
+                m.id === (typed || mainChat) ||
+                !owner?.models.some(
+                  (other) =>
+                    other.id === (typed || mainChat) &&
+                    other.uses.includes("chat"),
+                )),
           );
         if (hit) next.defaults.chat = hit.reference;
         else if (firstUse)
           throw Error(t("请先添加一个问答模型", "Add a chat model first"));
       }
       const currentEmbedding = next.defaults.embedding;
-      if (currentEmbedding !== initial.defaults.embedding && !embedAccepted) {
+      if (
+        currentEmbedding !== initial.defaults.embedding &&
+        !(indexChanged && embedAccepted)
+      ) {
+        setPendingIndexChange(true);
         setDefaults(true);
+        setLibrary(false);
         throw Error(
           t(
             "请确认向量模型变更对已有索引的影响",
@@ -299,9 +557,12 @@ export default function ModelServices({
           ),
         );
       }
-      onSave(
-        await invoke<Settings>("model_catalog_save", { catalog: next, keys }),
-      );
+      const saved = await invoke<Settings>("model_catalog_save", {
+        catalog: next,
+        keys,
+      });
+      if (saved.modelCatalog) saveChecks(saved.modelCatalog.revision, verified);
+      onSave(saved);
     } catch (e) {
       setError(systemMessage(String(e)));
     } finally {
@@ -314,7 +575,7 @@ export default function ModelServices({
       label={t("模型服务", "Model services")}
       className={`model-services-modal settings-modal${firstUse && catalog.services.length === 1 ? " mc-quick-chat" : ""}`}
       onClose={onClose}
-      onEscape={showAdvanced ? back : onClose}
+      onEscape={inLibrary ? exitLibrary : showAdvanced ? back : onClose}
       busy={locked}
     >
       <header className="modal-heading">
@@ -323,12 +584,6 @@ export default function ModelServices({
             ? t("连接问答模型", "Connect a chat model")
             : t("模型与设置", "Models and settings")}
         </h2>
-        {showAdvanced && (
-          <button type="button" className="mc-back" ref={backLink} disabled={locked} onClick={back}>
-            <ArrowLeft size={15} />
-            {t("返回模型服务", "Back to model services")}
-          </button>
-        )}
         <button
           type="button"
           className="icon-button"
@@ -339,7 +594,14 @@ export default function ModelServices({
           <X size={18} />
         </button>
       </header>
-      {firstUse && <p className="mc-chat-hint">{t("填写服务地址与密钥，获取模型或直接输入模型 ID 后保存。向量、重排与生图服务可稍后设置。","Enter the URL and key, then fetch models or type a model ID and save. Other services can be set up later.")}</p>}
+      {firstUse && (
+        <p className="mc-chat-hint">
+          {t(
+            "① 填写地址与密钥　 ② 获取或输入问答模型　 ③ 可先测试，再保存为默认问答模型",
+            "① Enter URL and key　② Pick or type a chat model　③ Test if desired and save as default",
+          )}
+        </p>
+      )}
       <fieldset disabled={locked} className="mc-fields">
         <div className="mc-body">
           <nav aria-label={t("模型服务", "Model services")} className="mc-nav">
@@ -378,12 +640,21 @@ export default function ModelServices({
                     key={s.id}
                     className="mc-row"
                     aria-current={
-                      s.id === selected && !defaults && !showAdvanced ? "page" : undefined
+                      s.id === selected && !defaults && !showAdvanced
+                        ? "page"
+                        : undefined
                     }
                     onClick={() => focus(s.id)}
                   >
                     <Server size={15} />
                     <span>{s.name || t("新服务", "New provider")}</span>
+                    {s.enabled && (
+                      <span
+                        aria-hidden="true"
+                        className="mc-enabled"
+                        title={t("已启用", "Enabled")}
+                      />
+                    )}
                     {!s.enabled && <small>{t("已停用", "Off")}</small>}
                   </button>
                 ))}
@@ -393,6 +664,7 @@ export default function ModelServices({
               aria-current={defaults && !showAdvanced ? "page" : undefined}
               onClick={() => {
                 setShowAdvanced(false);
+                setLibrary(false);
                 setDefaults(true);
                 setError("");
                 setStatus("");
@@ -406,17 +678,49 @@ export default function ModelServices({
                 className="mc-row"
                 ref={advancedLink}
                 aria-current={showAdvanced ? "page" : undefined}
-                onClick={() => setShowAdvanced(true)}
+                onClick={() => {
+                  setLibrary(false);
+                  setShowAdvanced(true);
+                }}
               >
                 {t("工作台与高级设置", "Workbench and advanced settings")}
                 <ChevronRight size={15} />
               </button>
             )}
           </nav>
-          <fieldset className="mc-content" hidden={showAdvanced} disabled={advanced.dirty}>
+          {inLibrary && directory && service && (
+            <ModelChoiceList
+              key={selected}
+              ids={directory.ids}
+              previous={directory.previous}
+              usage={usage}
+              service={service}
+              original={original}
+              firstUse={firstUse}
+              assign={assign}
+              setUsage={(usage) => editModel({ usage })}
+              onBack={exitLibrary}
+              onRefresh={() => void probe("discover")}
+              filter={discoveryFilter}
+              setFilter={setDiscoveryFilter}
+            />
+          )}
+          <fieldset
+            className="mc-content"
+            hidden={showAdvanced || inLibrary}
+            disabled={advanced.dirty}
+          >
             {defaults ? (
               <>
                 <h3>{t("默认模型", "Default models")}</h3>
+                {suggestedChat && (
+                  <p className="mc-use-note">
+                    {t(
+                      "保存后才会更改全局默认问答模型。",
+                      "Save to apply this default to all chats.",
+                    )}
+                  </p>
+                )}
                 {roles.map((u) => (
                   <label className="mc-label" key={u}>
                     {roleName(u)}
@@ -433,6 +737,14 @@ export default function ModelServices({
                         if (u === "embedding") setEmbedAccepted(false);
                       }}
                     >
+                      {unavailable.includes(u) && (
+                        <option value={catalog.defaults[u]} disabled>
+                          {t(
+                            "当前默认项已停用，请重新选择",
+                            "Default unavailable — select a replacement",
+                          )}
+                        </option>
+                      )}
                       <option value="">{t("未指定", "Unassigned")}</option>
                       {modelsFor(catalog, u)
                         .filter((x) => x.model.reference)
@@ -444,8 +756,7 @@ export default function ModelServices({
                     </select>
                   </label>
                 ))}
-                {(catalog.defaults.embedding !== initial.defaults.embedding ||
-                  error.includes("索引")) && (
+                {indexChanged && (
                   <label className="mc-check">
                     <input
                       type="checkbox"
@@ -499,26 +810,39 @@ export default function ModelServices({
                       </select>
                     </label>
                   )}
-                  <label className="mc-label">
-                    {t("服务名称", "Provider name")}
-                    <input
-                      value={service.name}
-                      maxLength={96}
-                      placeholder={t("如：办公模型", "e.g. Office models")}
-                      onChange={(e) => update({ name: e.target.value })}
-                    />
-                  </label>
-                  <label className="mc-label">
-                    {service.id === "legacy-rerank"
-                      ? t("重排接口地址", "Rerank endpoint")
-                      : "API Base URL"}
-                    <input
-                      value={service.address}
-                      placeholder="https://…/v1"
-                      maxLength={2048}
-                      onChange={(e) => update({ address: e.target.value })}
-                    />
-                  </label>
+                  {original?.hasKey && original.address !== service.address && (
+                    <p className="mc-use-note">
+                      {t(
+                        "服务地址已变化。原密钥不会发给新地址，请重新填写。",
+                        "The original key will not be sent to a new URL. Enter a new key.",
+                      )}
+                    </p>
+                  )}
+                  <div className="mc-endpoint-fields">
+                    <label className="mc-label">
+                      {t("服务名称", "Provider name")}
+                      <input
+                        value={service.name}
+                        maxLength={96}
+                        placeholder={t(
+                          "留空按服务地址命名",
+                          "Use provider host if blank",
+                        )}
+                        onChange={(e) => update({ name: e.target.value })}
+                      />
+                    </label>
+                    <label className="mc-label">
+                      {service.id === "legacy-rerank"
+                        ? t("重排接口地址", "Rerank endpoint")
+                        : "API Base URL"}
+                      <input
+                        value={service.address}
+                        placeholder="https://…/v1"
+                        maxLength={2048}
+                        onChange={(e) => update({ address: e.target.value })}
+                      />
+                    </label>
+                  </div>
                   <label className="mc-label">
                     API Key
                     <input
@@ -542,6 +866,7 @@ export default function ModelServices({
                         const next = { ...keys };
                         if (e.target.value) next[service.id] = e.target.value;
                         else delete next[service.id];
+                        resetProbes();
                         setKeys(next);
                       }}
                     />
@@ -555,6 +880,7 @@ export default function ModelServices({
                           const next = { ...keys };
                           if (e.target.checked) next[service.id] = "";
                           else delete next[service.id];
+                          resetProbes();
                           setKeys(next);
                         }}
                       />
@@ -565,27 +891,46 @@ export default function ModelServices({
                     </label>
                   )}
                   <div className="mc-title mc-model-heading">
-                    <h3>{t("可用模型", "Models")}</h3>
+                    <h3>
+                      {t("可用模型", "Models")}{" "}
+                      <small>{service.models.length}</small>
+                    </h3>
                     <button
+                      ref={libraryTrigger}
                       type="button"
                       className="button small"
                       disabled={!service.address.trim()}
-                      onClick={() => void probe("discover")}
+                      onClick={() => {
+                        setImageTest(null);
+                        if (directory) setLibrary(true);
+                        else void probe("discover");
+                      }}
                     >
-                      {t("获取模型", "Fetch models")}
+                      <RefreshCw size={13} />
+                      {directory
+                        ? t("管理模型", "Manage models")
+                        : t("获取模型", "Fetch models")}
                     </button>
                   </div>
                   <div className="mc-add">
                     <select
-                      aria-label={t("模型用途", "Model use")}
+                      aria-label={
+                        inLibrary
+                          ? t("手动用途", "Manual use")
+                          : t("模型用途", "Model use")
+                      }
                       value={usage}
-                      onChange={(e) => editModel({ usage: e.target.value as ModelUse })}
+                      onChange={(e) =>
+                        editModel({ usage: e.target.value as ModelUse })
+                      }
                     >
-                      {(firstUse ? (["chat"] as ModelUse[]) : roles).map((u) => (
-                        <option key={u} value={u}>
-                          {roleName(u)}
-                        </option>
-                      ))}
+                      {(firstUse ? (["chat"] as ModelUse[]) : roles).map(
+                        (u) => (
+                          <option key={u} value={u}>
+                            {roleName(u)}
+                          </option>
+                        ),
+                      )}
                     </select>
                     <input
                       aria-label={t("模型 ID", "Model ID")}
@@ -609,125 +954,199 @@ export default function ModelServices({
                       {t("添加", "Add")}
                     </button>
                   </div>
-                  {!!discovered.length && (
-                    <div className="mc-discovery">
+                  {usage === "video" && (
+                    <p className="mc-use-note">
+                      {t(
+                        "需兼容 /videos 的创建、查询和 MP4 下载。请在创作室确认费用后生成。",
+                        "Requires /videos submission, status and MP4 download. Confirm charges in Studio.",
+                      )}
+                    </p>
+                  )}
+                  {usage === "vision" && (
+                    <p className="mc-use-note">
+                      {t(
+                        "输入 · 文本、图片　输出 · 文本。用于问答、看图与白板，需支持 Chat Completions 图片输入。",
+                        "Input · text and images. Output · text. For chat, images and boards. Requires Chat Completions image input.",
+                      )}
+                    </p>
+                  )}
+                  {!!service.models.length && (
+                    <p className="mc-use-note">
+                      {t(
+                        "测试将发送一个示例请求，服务商可能计费。",
+                        "Each test sends a sample request. Provider charges may apply.",
+                      )}
+                    </p>
+                  )}
+                  {service.models.length > 5 && (
+                    <label className="mc-find">
+                      <Search size={14} />
                       <input
-                        aria-label={t("筛选服务端模型", "Filter remote models")}
-                        value={discoveryFilter}
-                        placeholder={t("筛选模型", "Filter models")}
-                        onChange={(e) => setDiscoveryFilter(e.target.value)}
-                      />
-                      {discovered
-                        .filter((id) =>
-                          id
-                            .toLowerCase()
-                            .includes(discoveryFilter.toLowerCase()),
-                        )
-                        .slice(0, 100)
-                        .map((id) => (
-                          <button
-                            type="button"
-                            key={id}
-                            onClick={() => addModel(id)}
-                          >
-                            <Plus size={13} />
-                            {id}
-                          </button>
-                        ))}
-                    </div>
-                  )}
-                  {service.models.map((m) => (
-                    <div className="mc-model" key={m.id}>
-                      <div>
-                        <strong>{m.id}</strong>
-                        <small>{m.uses.map(roleName).join(" · ")}</small>
-                      </div>
-                      <div className="mc-actions">
-                        {m.uses.map((u) => (
-                          <button
-                            type="button"
-                            key={u}
-                            className="button small"
-                            onClick={() => {
-                              if (u === "generation" || u === "edit")
-                                setImageTest({ usage: u, id: m.id });
-                              else void probe(u, m.id);
-                            }}
-                          >
-                            {t("测试", "Test")}
-                            {m.uses.length > 1 ? " " + roleName(u) : ""}
-                          </button>
-                        ))}
-                        <button
-                          className="icon-button"
-                          aria-label={
-                            t("移除模型", "Remove model") + " " + m.id
-                          }
-                          onClick={() =>
-                            update({
-                              models: service.models.filter(
-                                (x) => x.id !== m.id,
-                              ),
-                            })
-                          }
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  {imageTest && (
-                    <div className="mc-image-confirm">
-                      <p>
-                        {t(
-                          "将向所选模型发送一次示例图片请求，服务商可能计费。",
-                          "This will run one sample image request. Your provider may charge for it.",
+                        type="search"
+                        placeholder={t(
+                          "查找已添加的模型",
+                          "Search added models",
                         )}
-                      </p>
-                      <button
-                        className="button small"
-                        onClick={() => {
-                          void probe(imageTest.usage, imageTest.id);
-                          setImageTest(null);
-                        }}
-                      >
-                        {t("运行测试", "Run test")}
-                      </button>{" "}
-                      <button
-                        className="button small"
-                        onClick={() => setImageTest(null)}
-                      >
-                        {t("取消", "Cancel")}
-                      </button>
-                    </div>
-                  )}
-                  {firstUse && service.models.filter(m=>m.uses.includes("chat")).length>1 && (
-                    <label className="mc-label">
-                      {t("用于首次问答", "First chat model")}
-                      <select
-                        value={
-                          mainChat ||
-                          service.models.find((m) => m.uses.includes("chat"))
-                            ?.id ||
-                          ""
-                        }
-                        onChange={(e) => setMainChat(e.target.value)}
-                      >
-                        {service.models
-                          .filter((m) => m.uses.includes("chat"))
-                          .map((m) => (
-                            <option key={m.id}>{m.id}</option>
-                          ))}
-                      </select>
+                        aria-label={t(
+                          "查找已添加的模型",
+                          "Search added models",
+                        )}
+                        value={modelFilter}
+                        onChange={(e) => setModelFilter(e.target.value)}
+                      />
                     </label>
                   )}
+                  {service.models
+                    .filter(
+                      (m) =>
+                        service.models.length <= 5 ||
+                        m.id
+                          .toLowerCase()
+                          .includes(modelFilter.trim().toLowerCase()),
+                    )
+                    .map((m) => (
+                      <div key={m.id}>
+                        <div className="mc-model">
+                          <div>
+                            <strong>{m.id}</strong>
+                            {m.uses.map((u) => (
+                              <small
+                                className="mc-check-state"
+                                key={u}
+                                data-check={
+                                  checks[m.reference + "|" + u]?.state
+                                }
+                              >
+                                {roleName(u)}
+                                {catalog.defaults[u] === m.reference &&
+                                  t(" · 默认", " · Default")}{" "}
+                                ·{" "}
+                                {u === "video"
+                                  ? t("在创作室验证", "Test in Studio")
+                                  : checkLabel(m.reference, u)}
+                              </small>
+                            ))}
+                          </div>
+                          <div className="mc-actions">
+                            {m.uses
+                              .filter((u) => u !== "video")
+                              .map((u) => (
+                                <button
+                                  type="button"
+                                  key={u}
+                                  className="button small"
+                                  onClick={() => {
+                                    if (
+                                      u === "generation" ||
+                                      u === "edit" ||
+                                      u === "vision"
+                                    )
+                                      setImageTest({ usage: u, id: m.id });
+                                    else void probe(u, m.id);
+                                  }}
+                                >
+                                  {t("测试", "Test")}
+                                  {m.uses.length > 1 ? " " + roleName(u) : ""}
+                                </button>
+                              ))}
+                            <button
+                              className="icon-button"
+                              aria-label={
+                                t("移除模型", "Remove model") + " " + m.id
+                              }
+                              onClick={() => {
+                                setImageTest(null);
+                                update({
+                                  models: service.models.filter(
+                                    (x) => x.id !== m.id,
+                                  ),
+                                });
+                              }}
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        </div>
+                        {imageTest?.id === m.id && (
+                          <div className="mc-image-confirm">
+                            <p>
+                              <strong>
+                                {m.id} · {roleName(imageTest.usage)}
+                              </strong>
+                              {imageTest.usage === "vision"
+                                ? t(
+                                    "仅发送内置英文样例图和识别要求，服务商可能计费。",
+                                    "Only a built-in sample image and transcription prompt are sent. Charges may apply.",
+                                  )
+                                : t(
+                                    "将向所选模型发送一次示例图片请求，服务商可能计费。",
+                                    "This will run one sample image request. Your provider may charge for it.",
+                                  )}
+                            </p>
+                            <button
+                              className="button small"
+                              onClick={() => {
+                                void probe(imageTest.usage, imageTest.id);
+                                setImageTest(null);
+                              }}
+                            >
+                              {t("运行测试", "Run test")}
+                            </button>{" "}
+                            <button
+                              className="button small"
+                              onClick={() => setImageTest(null)}
+                            >
+                              {t("取消", "Cancel")}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  {firstUse &&
+                    service.models.filter((m) => m.uses.includes("chat"))
+                      .length > 1 && (
+                      <label className="mc-label">
+                        {t("用于首次问答", "First chat model")}
+                        <select
+                          value={
+                            mainChat ||
+                            service.models.find((m) => m.uses.includes("chat"))
+                              ?.id ||
+                            ""
+                          }
+                          onChange={(e) => setMainChat(e.target.value)}
+                        >
+                          {service.models
+                            .filter((m) => m.uses.includes("chat"))
+                            .map((m) => (
+                              <option key={m.id}>{m.id}</option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
                 </>
               )
             )}
           </fieldset>
           {!firstUse && (
             <section className="mc-content mc-advanced" hidden={!showAdvanced}>
-              <h3>{t("工作台与高级设置", "Workbench and advanced settings")}</h3>
+              {showAdvanced && (
+                <div className="mc-advanced-head">
+                  <button
+                    type="button"
+                    className="mc-back"
+                    ref={backLink}
+                    disabled={locked}
+                    onClick={back}
+                  >
+                    <ArrowLeft size={15} />
+                    {t("返回模型服务", "Back to model services")}
+                  </button>
+                  <h3>
+                    {t("工作台与高级设置", "Workbench and advanced settings")}
+                  </h3>
+                </div>
+              )}
               {advanced.utilities}
               <fieldset disabled={serviceEdited} className="mc-parameters">
                 {advanced.parameters}
@@ -738,11 +1157,24 @@ export default function ModelServices({
       </fieldset>
       {otherDraft ? (
         <footer className="mc-footer">
-          <div role="status">{showAdvanced
-            ? t("请先保存模型服务的更改，再编辑高级参数。", "Save the model service changes before editing parameters.")
-            : t("请先保存高级参数，再编辑模型服务。", "Save the advanced parameters before editing model services.")}</div>
-          <button className="button" onClick={showAdvanced ? back : () => setShowAdvanced(true)}>
-            {showAdvanced ? t("查看更改", "Review changes") : t("返回高级设置", "Back to advanced settings")}
+          <div role="status">
+            {showAdvanced
+              ? t(
+                  "请先保存模型服务的更改，再编辑高级参数。",
+                  "Save the model service changes before editing parameters.",
+                )
+              : t(
+                  "请先保存高级参数，再编辑模型服务。",
+                  "Save the advanced parameters before editing model services.",
+                )}
+          </div>
+          <button
+            className="button"
+            onClick={showAdvanced ? back : () => setShowAdvanced(true)}
+          >
+            {showAdvanced
+              ? t("查看更改", "Review changes")
+              : t("返回高级设置", "Back to advanced settings")}
           </button>
         </footer>
       ) : showAdvanced ? (
@@ -756,7 +1188,21 @@ export default function ModelServices({
                 {t("处理中…", "Working…")}
               </>
             ) : (
-              error || status
+              error ||
+              status ||
+              (serviceEdited && !inLibrary && (
+                <span className="mc-save-summary">
+                  {t("尚未保存", "Unsaved")} · {catalog.services.length}{" "}
+                  {t("个服务", "providers")} ·{" "}
+                  {catalog.services.reduce(
+                    (total, s) => total + s.models.length,
+                    0,
+                  )}{" "}
+                  {t("个模型", "models")}
+                  {indexChanged &&
+                    t(" · 向量设置有变更", " · Embedding changes")}
+                </span>
+              ))
             )}
           </div>
           {!!busy && busy !== "save" && (

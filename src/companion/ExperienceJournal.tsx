@@ -1,3 +1,4 @@
+import DateField from "../calendar/DateField";
 import { msg } from "../i18n";
 import { useState } from "react";
 import {
@@ -67,10 +68,10 @@ export default function ExperienceJournal({
         </label>
         <label>
           {msg("起始日期")}
-          <input
-            type="date"
+          <DateField filter
             value={since}
-            onChange={(event) => setSince(event.target.value)}
+            timeZone={snapshot.timezone}
+            onChange={setSince}
           />
         </label>
       </div>

@@ -46,7 +46,9 @@ test("failed experience save keeps editable text and a retry succeeds", async ()
       .value,
   ).toBe("重要的新文字");
   fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
-  await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "修改经历卡" })).toBeNull(),
+  );
   expect(save.mock.calls).toEqual([
     ["card", "重要的新文字"],
     ["card", "重要的新文字"],

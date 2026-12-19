@@ -15,7 +15,9 @@ fn main() {
             "x86_64"
         };
         let mut objects = Vec::new();
-        for source in ["native/media.m", "native/window_lifecycle.m", "native/document_pdf.m"] {
+        println!("cargo:rerun-if-changed=native/aji.h");
+        for source in ["native/media.m", "native/window_lifecycle.m", "native/motuan.m", "native/document_pdf.m"] {
+            println!("cargo:rerun-if-changed={source}");
             let object = out
                 .join(std::path::Path::new(source).file_stem().unwrap())
                 .with_extension("o");

@@ -1,0 +1,87 @@
+.sm-levels,
+.sm-policy-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.sm-levels legend,
+.sm-preview-query {
+  font-size: 13px;
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.sm-levels legend {
+  padding: 0 0 6px;
+}
+.sm-levels button[aria-pressed="true"],
+.sm-policy-meta span {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.sm-levels small,
+.sm-preview-query small {
+  width: 100%;
+  font-weight: 400;
+}
+.sm-policy-meta span {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sm-preview-query {
+  display: grid;
+  gap: 6px;
+}
+.sm-preview-query input,
+.sm-trial .sm-grid input[type="text"] {
+  height: 34px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+}
+.sm-policy-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.sm-policy-compare h4 {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.sm-policy-compare > div {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.sm-policy-compare p {
+  margin: 6px 0 0;
+  line-height: 1.65;
+}
+.sm-inherit {
+  padding: 12px 14px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sm-inherit summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.sm-inherit p {
+  margin: 8px 0;
+}

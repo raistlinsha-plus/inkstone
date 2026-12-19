@@ -482,8 +482,12 @@ pub fn refresh_lexical(
 }
 /// Bounded local-only slicing for immediate keyword visibility; semantic indexing keeps its richer worker parser.
 pub fn local_chunks(content: &str, path: &str, max: usize) -> Vec<ChunkInput> {
+    let evidence = crate::files::reading_text(content);
+    let content = evidence.as_ref();
     let visible;
-    let content = if content.contains("<!--inkstone-task:v1 ")
+    let content = if (content.contains("<!--inkstone-task:v1 ")
+        || content.contains("<!--inkstone-plan:v1 ")
+        || content.contains("<!--inkstone-progress:v1 "))
         && (path.to_lowercase().ends_with(".md") || path.to_lowercase().ends_with(".markdown"))
     {
         visible = crate::calendar::tasks::retrieval_text(content);
@@ -535,22 +539,19 @@ pub fn local_chunks(content: &str, path: &str, max: usize) -> Vec<ChunkInput> {
         if markdown && (trim.starts_with("~~~") || trim.as_bytes().starts_with(&[96, 96, 96])) {
             fence = !fence;
         }
-        let chars: Vec<char> = line.chars().collect();
-        for part in chars.chunks(max - 1) {
-            if !buffer.is_empty() && buffer.chars().count() + part.len() + 1 > max {
-                flush(&mut chunks, &mut buffer, &heading, start, end);
+        let mut it=line.chars().peekable();
+        while it.peek().is_some(){
+            let part=it.by_ref().take(max-1).collect::<String>();
+            if !buffer.is_empty() && buffer.chars().count()+part.chars().count()+1>max {
+                flush(&mut chunks,&mut buffer,&heading,start,end);
             }
-            if buffer.is_empty() {
-                start = number;
-            }
-            buffer.extend(part);
+            if buffer.is_empty(){start=number;}
+            buffer.push_str(&part);
             buffer.push('\n');
-            end = number;
-            if buffer.chars().count() >= max {
-                flush(&mut chunks, &mut buffer, &heading, start, end);
-            }
+            end=number;
+            if buffer.chars().count()>=max {flush(&mut chunks,&mut buffer,&heading,start,end);}
         }
-        if chars.is_empty() && !buffer.is_empty() {
+        if line.is_empty() && !buffer.is_empty() {
             buffer.push('\n');
             end = number;
             if !fence || buffer.chars().count() >= max {

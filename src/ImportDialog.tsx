@@ -407,8 +407,8 @@ export default function ImportDialog({
       </div>
       <p className="preview-help">
         {t(
-          "PDF（Mac）和 DOCX 原件每份最多 8 MB，提取后正文最多 2 MB。扫描页会标明待 OCR。文本每篇最多 2 MB，内嵌图片最多 8 MB，独立图片最多 64 MB。",
-          "PDF (Mac) and DOCX originals can be up to 8 MB, with up to 2 MB of extracted text. Scanned pages are marked for OCR. Text files: 2 MB, embedded images: 8 MB, standalone images: 64 MB.",
+          "PDF（Mac）和 DOCX 原件每份最多 8 MB，提取后正文最多 10 MiB。扫描页会标明待 OCR。文本每篇最多 10 MiB，内嵌图片最多 8 MB，独立图片最多 64 MB。",
+          "PDF (Mac) and DOCX originals can be up to 8 MB, with up to 10 MiB of extracted text. Scanned pages are marked for OCR. Text files: 10 MiB, embedded images: 8 MB, standalone images: 64 MB.",
         )}
       </p>
       {busy && (

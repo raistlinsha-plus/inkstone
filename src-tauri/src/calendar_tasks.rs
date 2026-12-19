@@ -259,18 +259,101 @@ pub(super) fn write(
     Ok(())
 }
 
+// Local-day plans are independent root comments so v1 clients can edit
+// task metadata unchanged. Do not index raw markers or quoted examples as plans.
+const PLAN: &str = "<!--inkstone-plan:v1 ";
+const PROGRESS: &str = "<!--inkstone-progress:v1 ";
+#[derive(Default)]
+struct Plans<'a> {
+    markers: std::collections::HashSet<usize>,
+    started: std::collections::HashSet<String>,
+    days: HashMap<String, Option<(&'a str, &'a str)>>,
+}
+fn plans(source: &str) -> Plans<'_> {
+    let mut plans = Plans::default();
+    if !source.contains(PLAN) && !source.contains(PROGRESS) {
+        return plans;
+    }
+    let mut depth = 0;
+    for (event, bytes) in Parser::new_ext(source, Options::ENABLE_TASKLISTS).into_offset_iter() {
+        match event {
+            Event::Start(tag) => {
+                depth += 1;
+                if depth != 1 || !matches!(tag, Tag::HtmlBlock) {
+                    continue;
+                }
+                let comment = source[bytes.clone()].trim();
+                if let Some(id) = comment
+                    .strip_prefix(PROGRESS)
+                    .and_then(|s| s.strip_suffix("-->"))
+                    .filter(|s| valid_id(s))
+                {
+                    plans.markers.insert(bytes.start);
+                    plans.started.insert(id.to_ascii_lowercase());
+                    continue;
+                }
+                let Some(body) = comment.strip_prefix(PLAN) else {
+                    continue;
+                };
+                let Some((id, raw)) = body.split_once(' ') else {
+                    continue;
+                };
+                if !valid_id(id) || raw.contains(['\r', '\n']) {
+                    continue;
+                }
+                plans.markers.insert(bytes.start);
+                let span = raw
+                    .strip_suffix("-->")
+                    .and_then(|dates| dates.split_once(' '))
+                    .filter(|(a, b)| {
+                        date(a).is_ok() && date(b).is_ok() && a <= b && *b < "9999-12-31"
+                    });
+                plans
+                    .days
+                    .entry(id.to_ascii_lowercase())
+                    .and_modify(|v| *v = None)
+                    .or_insert(span);
+            }
+            Event::End(_) => depth -= 1,
+            _ => {}
+        }
+    }
+    plans
+}
+
 /// A text view for retrieval strips identifiers from tracked lines, retaining planned dates.
 pub(crate) fn retrieval_text(source: &str) -> std::borrow::Cow<'_, str> {
     let entries = rows(source);
-    if entries.is_empty() {
+    let plans = plans(source);
+    if entries.is_empty() && plans.markers.is_empty() {
         return std::borrow::Cow::Borrowed(source);
     }
     let mut text = String::with_capacity(source.len());
     let mut tasks = entries.iter().peekable();
+    let mut offset = 0;
     for (idx, line) in source.split_inclusive('\n').enumerate() {
+        let content_start = offset + line.len() - line.trim_start().len();
+        let hidden = plans.markers.contains(&offset) || plans.markers.contains(&content_start);
+        offset += line.len();
+        if hidden {
+            text.push_str(&line[line.trim_end_matches(['\r', '\n']).len()..]);
+            continue;
+        }
         if let Some(task) = tasks.next_if(|task| task.line == idx + 1) {
             if let Some(at) = line.rfind(PREFIX) {
                 text.push_str(line[..at].trim_end());
+                if !task.duplicate {
+                    let id = task.meta.id.to_ascii_lowercase();
+                    if !task.done && plans.started.contains(&id) {
+                        text.push_str(" · 进行中");
+                    }
+                    if let Some(Some((start, end))) = plans.days.get(&id) {
+                        text.push_str(" · plan ");
+                        text.push_str(start);
+                        text.push('–');
+                        text.push_str(end);
+                    }
+                }
                 if let Some(date) = &task.meta.due {
                     text.push_str(" · due ");
                     text.push_str(date);
@@ -301,6 +384,49 @@ pub(crate) fn retrieval_text(source: &str) -> std::borrow::Cow<'_, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn progress_is_independent_of_waiting_and_checkboxes_and_skips_examples() {
+        let id = "7741085c-8702-4250-a63a-c9a95f9af36a";
+        let row = format!(
+            r#"- [ ] 核对 <!--inkstone-task:v1 {{"id":"{id}","waiting":true,"followOn":"2028-03-08"}}-->"#
+        );
+        let progress = format!("{PROGRESS}{id}-->");
+        let original = format!("{row}\r\n{progress}\r\nEnd");
+        assert_eq!(
+            retrieval_text(&original),
+            "- [ ] 核对 · 进行中 · follow-up 2028-03-08\r\n\r\nEnd"
+        );
+        assert_eq!(
+            retrieval_text(&original.replace("[ ]", "[x]")),
+            "- [x] 核对 · follow-up 2028-03-08\r\n\r\nEnd"
+        );
+        for ignored in [format!("> {progress}"), format!("~~~\n{progress}\n~~~")] {
+            let input = format!("{row}\n{ignored}");
+            let text = retrieval_text(&input);
+            assert!(!text.contains("进行中"));
+            assert!(text.contains(&ignored));
+        }
+    }
+    #[test]
+    fn daily_plan_survives_v1_projection_and_is_hidden_from_retrieval() {
+        let id = "7741085c-8702-4250-a63a-c9a95f9af36a";
+        let row =
+            format!(r#"- [ ] Trip <!--inkstone-task:v1 {{"id":"{id}","due":"2028-03-08"}}-->"#);
+        let plan = format!("{PLAN}{id} 2028-02-28 2028-03-02-->");
+        let doc = format!("{row}\r\n{plan}\r\nEnd");
+        assert_eq!(rows(&doc).len(), 1);
+        assert_eq!(
+            retrieval_text(&doc),
+            "- [ ] Trip · plan 2028-02-28–2028-03-02 · due 2028-03-08\r\n\r\nEnd"
+        );
+        for source in [
+            format!("{row}\n{plan}\n{plan}"),
+            format!("{row}\n~~~\n{plan}\n~~~"),
+            format!("{row}\n> {plan}"),
+        ] {
+            assert!(!retrieval_text(&source).contains(" · plan "));
+        }
+    }
     #[test]
     fn actual_checkboxes_only_with_utf16_offsets_and_independent_dates() {
         let id = "7741085c-8702-4250-a63a-c9a95f9af36a";
