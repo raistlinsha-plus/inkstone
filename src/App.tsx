@@ -131,7 +131,9 @@ import {
 import Editor, { type EditorMode, type InsertionTarget } from "./Editor";
 import ImportDialog from "./ImportDialog";
 import {
+  forgetEditorSession,
   readEditorSession,
+  resumeEditorSession,
   saveEditorSession,
   type EditorPosition,
 } from "./document/editorSession";
@@ -157,6 +159,8 @@ import { chatTarget, modelsFor } from "./modelCatalog";
 import SettingsModal from "./SettingsModal";
 import Sources from "./shell/Sources";
 import SpaceNavigation from "./shell/SpaceNavigation";
+import { flushSync } from "react-dom";
+import NoticePractice from "./shell/NoticePractice";
 import QuickSearch, { type SearchDestination } from "./shell/QuickSearch";
 import { initializeFreshRail, restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import { officeImportLink } from "./library/officeOriginal";
@@ -241,6 +245,8 @@ export default function App() {
     ...catalog,
     projects: catalog.projects.map(p => p.systemTitle ? { ...p, title: defaultTitle } : p),
   }), [catalog, defaultTitle]);
+  // Async workspace changes may open a note before React renders its catalogue.
+  const sessionDocuments = useRef(libraryView.documents);
   const activeProjects = libraryView.projects.filter((project) => !project.archived);
   const workspace = useMemo(() => {
     if (rawWorkspace?.managedProjectId === "inbox" && rawWorkspace.name === "我的文档" &&
@@ -266,6 +272,8 @@ export default function App() {
   const searchInput = useRef<HTMLInputElement>(null);
   const [quickNote,setQuickNote] = useState(false);
   const [quickSearch, setQuickSearch] = useState(false);
+  const [noticePractice, setNoticePractice] = useState(false);
+  const practiceSpace = activeProjects.find(p => p.id === workspace?.managedProjectId) ?? activeProjects[0];
   const searchOrigin = useRef<HTMLElement | undefined>(undefined);
   const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
   const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:ClipOrigin} | null>(null);
@@ -799,11 +807,23 @@ export default function App() {
       if (!warning) void refreshStats();
     },
   });
-  function rememberPosition(selection?: number, scroll?: number) {
-    const ws = workspaceRef.current,
-      current = docRef.current;
-    if (!ws || !current) return;
-    saveEditorSession(ws.root, current.path, mode, { selection, scroll });
+  const positionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(positionTimer.current), []);
+  const sessionDocumentId = useRef<string | undefined>(undefined);
+  function rememberPosition(capture = true) {
+    window.clearTimeout(positionTimer.current);
+    const ws = workspaceRef.current, current = docRef.current;
+    if (!ws || !current || (ws.managedProjectId && !sessionDocumentId.current)) return;
+    let coordinates: EditorPosition | undefined;
+    try {
+      if (capture) coordinates = editorHandle.current?.capturePosition();
+    } catch {
+      // A detached editor may already have been destroyed during navigation.
+    }
+    saveEditorSession(ws.root, current.path, editorModeRef.current, coordinates, {
+      documentId: sessionDocumentId.current,
+      hash: current.content === current.saved && !current.conflict ? current.hash : undefined,
+    });
   }
   const [nameDialog, setNameDialog] = useState<
     "new" | "rename" | "copy" | null
@@ -1116,7 +1136,10 @@ export default function App() {
   async function refreshLibraryData() {
     const request = ++libraryRefreshSequence.current;
     const next = await invoke("library_list");
-    if (request === libraryRefreshSequence.current) setLibraryView(next);
+    if (request === libraryRefreshSequence.current) {
+      sessionDocuments.current = next.documents;
+      setLibraryView(next);
+    }
     return next;
   }
   async function refreshFiles() {
@@ -1239,8 +1262,13 @@ export default function App() {
           setStats(ws.stats);
           if (ws.warning) notify(ws.warning);
           const saved = readEditorSession(ws.root);
-          if (saved) await openPath(saved.path, undefined, true, saved);
-          const existing = !!saved || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
+          // A renamed document keeps its ID. Never reopen a replacement at the old path.
+          const resumePath = ws.managedProjectId
+            ? openedLibrary.documents.find(d => d.projectId === ws.managedProjectId && d.status === "ready" &&
+                (saved?.documentId ? d.id === saved.documentId : d.path === saved?.path))?.path
+            : saved?.path;
+          if (resumePath) await openPath(resumePath, undefined, true);
+          const existing = !!resumePath || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
           if (!disposed) {
             if (!existing) initializeFreshRail();
             setPendingWork(restoreLocation(existing));
@@ -1264,7 +1292,7 @@ export default function App() {
   }, [startupAttempt]);
 
   useEffect(() => {
-    rememberPosition();
+    rememberPosition(false);
   }, [mode]);
   useEffect(() => {
     if (!document || !native) return;
@@ -1401,17 +1429,7 @@ export default function App() {
       await Promise.all(stopping.map(run => run.finished));
       await flushRevisions();
       cancelSearch();
-      const ws = workspaceRef.current;
-      const current = docRef.current;
-      if (ws && current && editorHandle.current) {
-        try {
-          const lastPosition = editorHandle.current.capturePosition();
-          if (lastPosition)
-            saveEditorSession(ws.root, current.path, editorModeRef.current, lastPosition);
-        } catch {
-          // The view can already be tearing down. Document and drafts were saved above.
-        }
-      }
+      if (editorHandle.current) rememberPosition();
       for (const guard of imageGuards) await guard?.cancelGeneration();
       await invoke("quit_app");
     } catch (e) {
@@ -1909,8 +1927,12 @@ export default function App() {
     if (!(await mayLeave()) || epoch !== workspaceEpoch.current) return;
     await withDocumentLocked(async () => {
       await invoke("library_trash", { id: doc.id, restore });
-      if (doc.projectId === workspaceRef.current?.managedProjectId &&
-          doc.path === docRef.current?.path && !restore) {
+      const ws = workspaceRef.current;
+      if (!restore && ws?.managedProjectId === doc.projectId)
+        forgetEditorSession(ws.root, doc.path, doc.id);
+      if (!restore && (sessionDocumentId.current === doc.id ||
+          (ws?.managedProjectId === doc.projectId && doc.path === docRef.current?.path))) {
+        sessionDocumentId.current = undefined;
         setDocument(null);
         docRef.current = null;
         setWelcome(true);
@@ -2034,6 +2056,7 @@ export default function App() {
     if (!current() || calendarWrite.current || workspaceTransition.current)
       return false;
     if (!skipLeave) rememberPosition();
+    const requestedPassage = !!target;
     ++calendarLoadSequence.current;
     setCalendarBusy(false);
     try {
@@ -2130,6 +2153,15 @@ export default function App() {
       if (expandedOrigin.current && !citationOpenInFlight.current && !restore) {
         clearDocumentWorkbench();
       }
+      const ws = workspaceRef.current;
+      const documentId = ws?.managedProjectId
+        ? sessionDocuments.current.find(d => d.projectId === ws.managedProjectId && d.path === path && d.status === "ready")?.id
+        : undefined;
+      sessionDocumentId.current = documentId;
+      const resumable = ws && (!ws.managedProjectId || documentId);
+      if (!restore && !requestedPassage && resumable && !recovered && !file.missing) {
+        restore = resumeEditorSession(ws.root, path, documentId, file.hash);
+      }
       setPosition(restore);
       setDocument(next);
       docRef.current = next;
@@ -2166,17 +2198,10 @@ export default function App() {
               : "visual");
       beforeSplit.current = documentKind(path) === "markdown" && content.length <= 300000 ? "visual" : "source";
       setMode(nextMode);
-      const ws = workspaceRef.current;
-      if (ws)
-        saveEditorSession(
-          ws.root,
-          path,
-          nextMode,
-          restore ?? {
-            selection: 0,
-            scroll: 0,
-          },
-        );
+      if (resumable)
+        saveEditorSession(ws.root, path, nextMode, restore ?? { selection: 0, scroll: 0 }, {
+          documentId, hash: recovered || file.missing ? undefined : file.hash,
+        });
     } catch (e) {
       if (current() && String(e).includes("32 MiB 的编辑上限") && workspaceRef.current)
         setReader({path, root:workspaceRef.current.root});
@@ -4163,6 +4188,7 @@ export default function App() {
       onQuickNote={native ? ()=>setQuickNote(true) : undefined}
       onChat={()=>void switchGeneral(true)}
       onExample={() => void openLocalExample()}
+      onPractice={practiceSpace ? () => setNoticePractice(true) : undefined}
       onImport={() => showImport()}
       onAsk={openAsk}
     />
@@ -4680,6 +4706,30 @@ export default function App() {
       {assetToEdit && <ImageGeneration onOpenSettings={()=>setSettingsOpen(true)} settingsRevision={settings?.modelCatalog?.revision} projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
+      {noticePractice && practiceSpace && <NoticePractice space={practiceSpace.title} close={() => setNoticePractice(false)}
+        save={async (title, content) => {
+          if (navigationBlocked()) throw Error(t("请等待当前操作完成。", "Wait for the current operation to finish."));
+          libraryProps.onMutationBusy(true);
+          let note: LibraryDocument;
+          try {
+            note = await invoke("library_create_document", { projectId: practiceSpace.id, title, content });
+          } finally {
+            // Let the navigation guard see that this transaction finished, even for a fast IPC response.
+            flushSync(() => libraryProps.onMutationBusy(false));
+          }
+          // Creation has committed. Neither refresh nor navigation can retry it.
+          setNoticePractice(false);
+          notify(t("已保存练习笔记和任务 · ", "Practice note and task saved · ") + note.title);
+          try {
+            if (workspaceRef.current?.managedProjectId === note.projectId) {
+              setIndexDirty(true);
+              await refreshFiles();
+            } else await refreshLibrary();
+            if (!closingRef.current) await openLibraryDocument(note);
+          } catch (e) {
+            fail(t("笔记已保存，请刷新文档列表。", "Note saved. Refresh the document list.") + displayError(e));
+          }
+        }}/>}
       {quickSearch && workspace && <QuickSearch workspace={workspace} library={libraryView} returnFocus={searchOrigin.current}
         onOpen={openSearchDestination} onClose={()=>setQuickSearch(false)} />}
       {quickNote && <QuickNote library={libraryId ?? "default"} projects={activeProjects}
@@ -5523,14 +5573,17 @@ export default function App() {
                   onError={fail}
                   position={position}
                   onRange={selected => setRangeOwner(selected ? document.path + ":" + document.revision + ":" + mode : "")}
-                  onPosition={(selection, scroll) => {
-                    // A previous editor reports its final location while it unmounts.
-                    if (
-                      docRef.current?.path === document.path &&
+                  onPosition={() => {
+                    // Coalesce scroll events. A late event from the old editor must
+                    // not overwrite the new document's coordinates.
+                    const active = () => docRef.current?.path === document.path &&
                       docRef.current.revision === document.revision &&
-                      workspaceRef.current?.root === workspace?.root
-                    )
-                      rememberPosition(selection, scroll);
+                      workspaceRef.current?.root === workspace?.root;
+                    if (!active()) return;
+                    window.clearTimeout(positionTimer.current);
+                    positionTimer.current = window.setTimeout(() => {
+                      if (active()) rememberPosition();
+                    }, 300);
                   }}
                   rewriteSelection={workspace?.managedProjectId && openDocumentId && isTaskNote(document.path) ? selection=>{
                     void startBrief({projectId:workspace.managedProjectId!,targetId:openDocumentId,selection,
@@ -5952,6 +6005,7 @@ export default function App() {
                         : undefined,
                       apply: (sources, view) => {
                         ++libraryRefreshSequence.current;
+                        sessionDocuments.current = view.documents;
                         setLibraryView(view);
                         changeDraftContext({ ...draftContextRef.current, sources, webAccess: "local-only" });
                         requestAnimationFrame(() => questionInput.current?.focus());
@@ -6090,6 +6144,16 @@ export default function App() {
                           <small>
                             {msg("关键词检索可以离线使用。生成回答需要聊天模型。")}
                           </small>
+                        </div>
+                      )}
+                      {generalAsk && !topicScope && !settings?.chat.enabled && practiceSpace && (
+                        <div className="example-searches">
+                          <button disabled={busy || booting} onClick={() => setNoticePractice(true)}>
+                            {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
+                          </button>
+                          {native && <button disabled={busy || booting} onClick={() => setQuickNote(true)}>
+                            {t("先记一笔", "Write a note")}
+                          </button>}
                         </div>
                       )}
                       <div className="example-searches">

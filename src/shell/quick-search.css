@@ -190,3 +190,15 @@
   border-block: 1px solid var(--ui-line);
   line-height: 1.65;
 }
+.quick-search-privacy {
+  overflow-y: auto;
+  max-height: 32vh;
+  padding: 6px 20px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ui-muted);
+}
+.quick-search-privacy summary { cursor: pointer; }
+.quick-search-privacy p { margin: 5px 0; }
+.quick-search-privacy label { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: 12px; }
+.quick-search-privacy input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--ui-accent); }

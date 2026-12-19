@@ -1,3 +1,4 @@
+import { clearEditorSessions, positionsEnabled, setPositionsEnabled } from "../document/editorSession";
 import {runStatus} from "../assistant/creationFlow";
 import type { CreationRecord } from "../assistant/creationFlow";
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
@@ -83,6 +84,17 @@ export default function QuickSearch({
   const [tab, setTab] = useState<"files" | "history" | "tasks" | "works">(
     "files",
   );
+  const [remember, setRemember] = useState(positionsEnabled);
+  const [positionMessage, setPositionMessage] = useState("");
+  function changePositions(enabled?: boolean) {
+    const ok = enabled === undefined ? clearEditorSessions() : setPositionsEnabled(enabled);
+    setRemember(positionsEnabled());
+    setPositionMessage(!ok
+      ? t("无法更新位置记录，请检查本机存储。", "Could not update positions. Check local storage.")
+      : enabled
+        ? t("已开启位置记录。", "Saving positions is on.")
+        : t("已清除所有空间的阅读位置。", "Reading positions cleared in all spaces."));
+  }
   const pref = "inkstone:recent-hidden";
   const [hideRecent, setHideRecent] = useState(
     () => readLayoutSetting(pref) === "1",
@@ -399,7 +411,7 @@ export default function QuickSearch({
   }
   return (
     <ModalDialog
-      label={t("搜索工作台", "Search workspace")}
+      label={t("搜索与继续", "Search & resume")}
       onClose={onClose}
       busy={opening}
       returnFocus={returnFocus}
@@ -531,6 +543,7 @@ export default function QuickSearch({
               tabIndex={-1}
               disabled={opening}
               aria-label={row.group + " · " + row.title}
+              aria-description={row.detail || undefined}
               onPointerMove={() => setSelected(i)}
               onClick={() => void enter(row.target)}
             >
@@ -557,6 +570,21 @@ export default function QuickSearch({
           </div>
         ))}
       </div>
+      {tab === "files" && !term && (
+        <details className="quick-search-privacy">
+          <summary>{t("阅读位置与隐私", "Reading positions and privacy")}</summary>
+          <p>{t(
+            "每个空间在本机保留最近 20 篇的位置和版本信息。关闭会清除所有空间的位置，下次启动不再自动打开文档。最近列表可单独隐藏。",
+            "Keep positions and version details for 20 notes per space on this device. Turning this off clears all positions and stops reopening notes at launch. Hide recent items separately.",
+          )}</p>
+          <label><input type="checkbox" checked={remember} onChange={() => changePositions(!remember)} />
+            {t("记住阅读位置", "Remember reading positions")}</label>
+          <button type="button" className="text-button" onClick={() => changePositions()}>
+            {t("清除所有阅读位置", "Clear all reading positions")}
+          </button>
+          <div role="status">{positionMessage}</div>
+        </details>
+      )}
       <div className="quick-search-status" role="status">
         {tab === "files" && !term && (
           <button

@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { readEditorSession, saveEditorSession } from "./document/editorSession";
 import QuickSearch from "./shell/QuickSearch";
 import { searchTasks, searchCreations } from "./space/quickSearch";
 import {
@@ -238,4 +239,17 @@ test("answer search previews a historical branch without navigating until explic
   expect(open).toHaveBeenCalledWith({
     kind: "history", id: "c", general: false, turn: "side", candidate: "selected",
   }, "a");
+});
+
+test("reading position controls clear only session data and can prevent future writes", () => {
+  saveEditorSession("a", "first.md", "source");
+  render(<QuickSearch workspace={workspace} library={library} onOpen={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Reading positions and privacy"));
+  fireEvent.click(screen.getByRole("button", {name:"Clear all reading positions"}));
+  expect(readEditorSession("a")).toBeUndefined();
+  saveEditorSession("a", "second.md", "source");
+  expect(readEditorSession("a")?.path).toBe("second.md");
+  fireEvent.click(screen.getByRole("checkbox", {name:"Remember reading positions"}));
+  saveEditorSession("a", "third.md", "source");
+  expect(readEditorSession("a")).toBeUndefined();
 });

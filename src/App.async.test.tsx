@@ -278,6 +278,7 @@ vi.mock("./calendar/ProjectCalendar", () => ({
 }));
 vi.mock("./companion/CompanionDock", () => ({ default: () => null }));
 import App from "./App";
+import { scanTrackedTasks } from "./content/tasks";
 import { defaultRerankProvider } from "./types";
 import bundledSample from "../examples/v0.8.5/离线体验：社区阅读活动.md?raw";
 
@@ -354,9 +355,9 @@ async function readyComposer(label: string) {
   return composer;
 }
 async function openDetailedSearch() {
-  fireEvent.click(screen.getByRole("button", { name: "搜索工作台" }));
+  fireEvent.click(screen.getByRole("button", { name: "搜索与继续" }));
   fireEvent.click(await screen.findByRole("button", { name: "进入完整资料检索" }));
-  await waitFor(() => expect(screen.queryByRole("dialog", {name:"搜索工作台"})).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", {name:"搜索与继续"})).toBeNull());
 }
 async function openDocument(path: string) {
   fireEvent.click(screen.getByRole("button", { name: "打开 " + path }));
@@ -468,6 +469,39 @@ async function openSampleAndSearch(content = bundledSample) {
   );
   return sample;
 }
+
+test("an empty library can check two notices and save one real tracked task without a model", async () => {
+  const created = libraryDoc("周末拍摄集合安排.md");
+  overrides.set("library_list", () => ({ ...view, documents: disk.has(created.path) ? [created] : [] }));
+  overrides.set("library_create_document", ({ content }) => {
+    disk.set(created.path, file(created.path, content));
+    return created;
+  });
+  render(<App />);
+  await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", { name: "离线练习 · 核对两条通知" }));
+  const modal = within(await screen.findByRole("dialog", { name: "双通知练习" }));
+  fireEvent.click(modal.getByRole("button", { name: /周二/ }));
+  expect(modal.queryByRole("button", { name: "应用这处修订" })).toBeNull();
+  fireEvent.click(modal.getByRole("button", { name: /周五/ }));
+  fireEvent.click(modal.getByRole("button", { name: "应用这处修订" }));
+  fireEvent.click(modal.getByRole("button", { name: "撤销修订" }));
+  expect(modal.queryByRole("textbox")).toBeNull();
+  fireEvent.click(modal.getByRole("button", { name: "应用这处修订" }));
+  fireEvent.change(modal.getByRole("textbox"), {target: {value: "提醒志愿者到东门集合"}});
+  expect(calls("library_create_document")).toHaveLength(0);
+  fireEvent.click(modal.getByRole("button", { name: "保存为新笔记并打开" }));
+  const text = (await screen.findByLabelText<HTMLTextAreaElement>("测试正文")).value;
+  expect(text.split("##")[0]).toContain("周六 15:30 在东门集合。 18:00 一起吃晚饭，周一前交稿。");
+  expect(text).toContain("周二 · 拍摄通知（虚构）");
+  const tasks = scanTrackedTasks(text);
+  expect(tasks).toMatchObject([{title:"提醒志愿者到东门集合", done:false}]);
+  expect(tasks[0].due).toBeUndefined();
+  expect(tasks[0].slot).toBeUndefined();
+  expect(calls("library_create_document")).toHaveLength(1);
+  expect(calls("assistant_ask")).toHaveLength(0);
+  expect(calls("test_provider")).toHaveLength(0);
+});
 
 test("the isolated example can disclose missing evidence and preserve a versioned original without any model call", async () => {
   const sample = await openSampleAndSearch();
@@ -1650,6 +1684,8 @@ test("citation conflicts stay visible and survive saving an answer", async () =>
   expect(checks.getByText("待核对", { exact: true })).toBeTruthy();
   const citation = screen.getByTitle(/查看来源 1：.*有结论与来源不一致/);
   expect(citation.getAttribute("data-review")).toBe("conflict");
+  expect(citation.getAttribute("aria-label")).toBe("查看来源 1，周末规则");
+  expect(citation.getAttribute("aria-description")).toBe("第 1 行 · 有结论与来源不一致");
   fireEvent.click(citation);
   const source = await screen.findByRole("dialog", { name: "本轮来源预览" });
   fireEvent.click(within(source).getByRole("button", { name: "回到会话" }));
@@ -2386,6 +2422,28 @@ test("after opening a cited passage, resume writing restores the original select
   const restored = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
   await waitFor(() => expect(document.activeElement).toBe(restored));
   expect([restored.selectionStart, restored.selectionEnd]).toEqual([2, 4]);
+});
+
+test("title search resumes a note range and scroll only for the same saved version", async () => {
+  await boot();
+  await openDocument("a.md");
+  const original = screen.getByLabelText<HTMLTextAreaElement>("测试正文");
+  original.setSelectionRange(1, 4);
+  original.scrollTop = 52;
+  await openDocument("b.md");
+  fireEvent.click(screen.getByRole("button", { name: "搜索与继续" }));
+  const field = await screen.findByRole("combobox", { name: "查找标题或原文" });
+  fireEvent.change(field, { target: { value: "a.md" } });
+  fireEvent.click(await screen.findByRole("option", { name: "文档 · a.md" }));
+  await waitFor(() => expect(screen.getByTestId("opened-path").textContent).toContain("a.md"));
+  const resumed = screen.getByLabelText<HTMLTextAreaElement>("测试正文");
+  expect([resumed.selectionStart, resumed.selectionEnd, resumed.scrollTop]).toEqual([1, 4, 52]);
+  await openDocument("b.md");
+  disk.set("a.md", { ...file("a.md", "另一份正文"), hash: "new-hash" });
+  await openDocument("a.md");
+  const changed = screen.getByLabelText<HTMLTextAreaElement>("测试正文");
+  expect(changed.scrollTop).toBe(0);
+  expect(changed.selectionStart).toBe(changed.selectionEnd);
 });
 
 test("normal quit snapshots the live writing selection for the next launch", async () => {
@@ -3196,12 +3254,12 @@ test("workspace search shortcut preserves an unfinished question and returning f
   fireEvent.change(composer, {target:{value:"这句话还在写"}});
   composer.focus();
   fireEvent.keyDown(composer,{key:"f",metaKey:true,shiftKey:true});
-  const dialog = await screen.findByRole("dialog",{name:"搜索工作台"});
+  const dialog = await screen.findByRole("dialog",{name:"搜索与继续"});
   const field = within(dialog).getByRole("combobox",{name:"查找标题或原文"});
   fireEvent.change(field,{target:{value:"a.md"}});
   expect(await within(dialog).findByRole("option",{name:"文档 · a.md"})).toBeTruthy();
   fireEvent.keyDown(field,{key:"Escape"});
-  await waitFor(()=>expect(screen.queryByRole("dialog",{name:"搜索工作台"})).toBeNull());
+  await waitFor(()=>expect(screen.queryByRole("dialog",{name:"搜索与继续"})).toBeNull());
   expect(document.activeElement).toBe(composer);
   expect(composer.value).toBe("这句话还在写");
   expect(calls("assistant_ask")).toHaveLength(0);
@@ -3209,8 +3267,8 @@ test("workspace search shortcut preserves an unfinished question and returning f
 });
 test("a crossover search opens a document from the chosen space without changing the space before selection", async()=>{
   await boot();
-  fireEvent.click(screen.getByRole("button",{name:"搜索工作台"}));
-  const dialog=await screen.findByRole("dialog",{name:"搜索工作台"});
+  fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
+  const dialog=await screen.findByRole("dialog",{name:"搜索与继续"});
   fireEvent.change(within(dialog).getByRole("combobox",{name:"搜索空间"}),{target:{value:"p2"}});
   fireEvent.change(within(dialog).getByRole("combobox",{name:"查找标题或原文"}),{target:{value:"c.md"}});
   const row=await within(dialog).findByRole("option",{name:"文档 · c.md"});
@@ -3252,8 +3310,8 @@ test("opening a history search result restores that conversation from the genera
   overrides.set("assistant_get",(args)=>args.conversationId===earlier.id?earlier:newest);
   await boot();
   await openDocument("a.md");
-  fireEvent.click(screen.getByRole("button",{name:"搜索工作台"}));
-  const dialog=await screen.findByRole("dialog",{name:"搜索工作台"});
+  fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
+  const dialog=await screen.findByRole("dialog",{name:"搜索与继续"});
   fireEvent.click(within(dialog).getByRole("button",{name:"会话历史"}));
   const field=within(dialog).getByRole("combobox",{name:"查找会话或提问"});
   fireEvent.change(field,{target:{value:"借阅"}});

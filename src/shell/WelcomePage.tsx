@@ -18,6 +18,7 @@ export function FirstUseGuide({
   hasDocuments,
   disabled,
   onExample,
+  onPractice,
   onQuickNote,
   onChat,
   onImport,
@@ -29,6 +30,7 @@ export function FirstUseGuide({
   onQuickNote?: () => void;
   onChat?: () => void;
   onExample: () => void;
+  onPractice?: () => void;
   onImport: () => void;
   onAsk: () => void;
 }) {
@@ -37,6 +39,11 @@ export function FirstUseGuide({
       {!hasDocuments && onQuickNote && (
         <button className="button primary" disabled={disabled} onClick={onQuickNote}>
           <PenLine size={16} /> {t("先记一笔","Write a note")}
+        </button>
+      )}
+      {onPractice && (
+        <button className="button" disabled={disabled} onClick={onPractice}>
+          {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
         </button>
       )}
       {!hasDocuments && onChat && (
