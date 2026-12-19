@@ -521,3 +521,6 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+
+.calendar-event-editor .event-repeat{display:grid;grid-template-columns: minmax(0,1fr) 85px;gap:6px 12px}
+.event-repeat small{grid-column:1/-1;color:var(--ui-muted);font-weight:400}

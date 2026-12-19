@@ -1,5 +1,5 @@
 .companion-character-grid.pond-cast {
-  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .companion-character-grid.pond-cast button {
@@ -130,5 +130,19 @@
   }
   to {
     transform: translateY(0);
+  }
+}
+
+.companion-dialog-content {
+  container-type: inline-size;
+}
+@container (min-width: 656px) {
+  .companion-character-grid.pond-cast {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (max-width: 315px) {
+  .companion-character-grid.pond-cast {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

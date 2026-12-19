@@ -36,3 +36,7 @@
 }
 .assistant-timeline .space-review details button:hover:not(:disabled) { background: var(--ui-selected); }
 .assistant-timeline .space-review .review-issue { margin: 2px 0; }
+.assistant-timeline .space-review .review-digest summary { color: var(--ui-accent); }
+.review-outputs { max-height: min(40vh, 370px); overflow: auto; overscroll-behavior: contain; }
+.review-outputs > div { border-bottom: 1px solid var(--ui-line); padding: 6px; }
+.assistant-timeline .review-outputs p { white-space: pre-wrap; font-size: 13px; color: var(--ui-text); margin: 4px 8px; }

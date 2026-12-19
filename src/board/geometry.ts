@@ -415,6 +415,14 @@ export function routeLink(
     to = l.toSide ?? bSide;
   let start = anchor(a, from),
     end = anchor(b, to);
+  if (l.bend) {
+    const mid=lerp(center(a),center(b),.5);
+    const middle={x:mid.x+l.bend.x,y:mid.y+l.bend.y};
+    if(!l.fromSide)start=perimeter(a,middle,"right");
+    if(!l.toSide)end=perimeter(b,middle,"left");
+    const points=[start,middle,end];
+    return {start,end,middle,path:"M"+points.map(xy).join(" L"),startAngle:angle(middle,start),endAngle:angle(middle,end),bounds:box(points)};
+  }
   if (l.route === "curve") {
     const pull = Math.min(240, Math.max(30, distance(start, end) * 0.42));
     const p = plus(start, normals[from], pull),

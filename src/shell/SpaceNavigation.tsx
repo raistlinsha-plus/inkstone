@@ -329,7 +329,7 @@ export default function SpaceNavigation({
                   <span className="space-start-label">
                     {t("启动时打开", "Open at startup")}
                   </span>
-                  {(["resume", "chat", "documents"] as const).map(
+                  {(["resume", "chat", "documents", "tasks", "calendar"] as const).map(
                     (d: StartDestination) => (
                       <button
                         type="button"
@@ -349,7 +349,7 @@ export default function SpaceNavigation({
                           ? t("上次工作的位置", "Last workspace view")
                           : d === "chat"
                             ? t("AI 问答", "AI chat")
-                            : t("文档", "Documents")}
+                            : d === "tasks" ? t("任务", "Tasks") : d === "calendar" ? t("日历","Calendar") : t("文档", "Documents")}
                       </button>
                     ),
                   )}

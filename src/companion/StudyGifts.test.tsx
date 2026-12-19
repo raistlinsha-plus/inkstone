@@ -78,3 +78,25 @@ test("closing clears both existing and subsequent paper notices, without removin
   fireEvent.click(screen.getByRole("checkbox"));
   expect(screen.queryByText("墨团送来了创作纸签")).toBeNull();
 });
+
+test("desk stories grow independently by local day, remember placement and never send note data", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2028, 1, 28, 9));
+  const v = render(<StudyGifts />);
+  fireEvent.click(screen.getByText("留张纸签"));
+  expect(screen.getByText(/爪子/)).toBeTruthy();
+  v.rerender(<StudyGifts dragon />);
+  fireEvent.click(screen.getByText("留张纸签"));
+  expect(screen.getByText(/雨滴/)).toBeTruthy();
+  v.unmount();
+  vi.setSystemTime(new Date(2028, 2, 1, 9));
+  const v2 = render(<StudyGifts dragon />);
+  expect(screen.getByText(/晴空/)).toBeTruthy();
+  fireEvent.click(screen.getByText("收进抽屉"));
+  v2.rerender(<StudyGifts />);
+  expect(screen.getByText(/透出/)).toBeTruthy();
+  expect(screen.getByText("收进抽屉")).toBeTruthy();
+  v2.rerender(<StudyGifts dragon />);
+  expect(screen.getByText("摆回桌上")).toBeTruthy();
+  expect(invoke).not.toHaveBeenCalled();
+});

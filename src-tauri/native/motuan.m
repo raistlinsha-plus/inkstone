@@ -111,14 +111,14 @@ static void block(unsigned rgb, CGFloat x, CGFloat y, CGFloat width, CGFloat hei
     unsigned ink = 0x303d35, moss = 0x536354, gold = 0xf2d895;
     block(0xc6d3bc, 11, 61, 64, 3);
     if (self.dragon) {
-        for (int y = 0; y < 30; ++y) {
-            for (int x = 0; x < 36; ) {
+        for (int y = 0; y < 15; ++y) {
+            for (int x = 0; x < 18; ) {
                 char ch = aji_rows[y][x];
                 int first = x++;
-                while (x < 36 && aji_rows[y][x] == ch) x++;
+                while (x < 18 && aji_rows[y][x] == ch) x++;
                 if (ch < '0' || ch > '7') continue;
-                int up = self.dragged ? (29 - y) / 8 : 0;
-                block(aji_colors[ch-'0'], 8+first*2, 5+y*2-up, 2*(x-first), 2+((self.dragged && y%8 == 6)?1:0));
+                int up = self.dragged ? (14 - y) / 4 : 0;
+                block(aji_colors[ch-'0'], 8+first*4, 4+y*4-up, 4*(x-first), 4+((self.dragged && y%4 == 3)?1:0));
             }
         }
         if (self.perched && !self.dragged) {
@@ -126,6 +126,10 @@ static void block(unsigned rgb, CGFloat x, CGFloat y, CGFloat width, CGFloat hei
             block(aji_colors[3], 72, 37, 10, 2);
         }
         if (self.happy) {
+            for(NSInteger x = 24; x<=48; x+=24) {
+                block(aji_colors[2], x, 28, 8, 8);
+                block(aji_colors[0], x-2, 30, 12, 4);
+            }
             block(aji_colors[3], 13, 12, 4, 8); block(aji_colors[3], 11, 16, 8, 4);
             block(aji_colors[5], 13, 16, 2, 2);
         }

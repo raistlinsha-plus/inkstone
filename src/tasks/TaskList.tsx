@@ -1,3 +1,4 @@
+import { useSeriesMove, RescheduleCancelled } from "../tasks/SeriesMove";
 import { useTaskTree } from "./useTaskTree";
 import {
   BranchActions,
@@ -118,7 +119,7 @@ export default function TaskList({
   spaceId,
   documents,
   busy,
-  onPatch,
+  onPatch: commitPatch,
   onQuickAdd,
   onOpen,
   onCalendar,
@@ -129,6 +130,10 @@ export default function TaskList({
   onAskForHelp,
 }: Props) {
   const { language } = useLocale();
+  const { onPatch, dialog: seriesDialog } = useSeriesMove(
+    documents,
+    commitPatch,
+  );
   const [view, setView] = useState(() => initialView(spaceId, initialGanttDay));
   const [layout, setLayout] = useState<"list" | "board" | "gantt">(
     initialGanttDay ? "gantt" : "list",
@@ -328,7 +333,8 @@ export default function TaskList({
     try {
       await action();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof RescheduleCancelled))
+        setError(err instanceof Error ? err.message : String(err));
     } finally {
       pending.current = false;
       setWriting(false);
@@ -440,6 +446,7 @@ export default function TaskList({
   const showCreate = !["done", "active", "chat", "waiting"].includes(view);
   const navigation = (
     <nav className="task-navigation" aria-label={t("任务视图", "Task views")}>
+      {seriesDialog}
       {navigationHost === undefined && <h2>{t("任务", "Tasks")}</h2>}
       {(["today", "upcoming", "all", "personal"] as const).map(nav)}
       <div className="task-nav-divider" />

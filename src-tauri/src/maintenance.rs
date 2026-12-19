@@ -989,7 +989,7 @@ fn restored_catalog_check(stage: &Path, m: &Manifest) -> Result<(), String> {
         let saved: crate::models::Draft =
             serde_json::from_slice(&bytes).map_err(|_| "恢复草稿格式损坏，不能标为已校验")?;
         if saved.content.len() as u64 > files::MAX_FILE {
-            return Err("恢复草稿正文超过 10 MiB限制".into());
+            return Err("恢复草稿正文超过 32 MiB限制".into());
         }
     }
     Ok(())

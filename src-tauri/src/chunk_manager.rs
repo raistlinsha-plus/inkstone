@@ -387,7 +387,7 @@ fn gather(
             }
             let content = read(ws, &path)?;
             bytes += content.len();
-            if docs.len() >= 2000 || bytes > 30 * 1024 * 1024 {
+            if docs.len() >= 2000 || bytes > crate::files::MAX_FILE as usize {
                 return Err("资料超过单次上限，请分批试切".into());
             }
             docs.push(IndexDocument {
@@ -415,8 +415,8 @@ fn gather(
         }
         let content = read(ws, path)?;
         bytes += content.len();
-        if bytes > 30 * 1024 * 1024 {
-            return Err("资料超过 30 MB，请分批试切".into());
+        if bytes > crate::files::MAX_FILE as usize {
+            return Err("资料超过 32 MiB，请分批试切".into());
         }
         docs.push(IndexDocument {
             path: path.clone(),

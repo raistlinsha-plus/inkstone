@@ -497,7 +497,7 @@ export function FindPanel({
               disabled={
                 review !== text ||
                 text.length + (replace.length - term.length) * results.length >
-                  10485760
+                  32 * 1024 * 1024
               }
               onClick={() => {
                 apply(

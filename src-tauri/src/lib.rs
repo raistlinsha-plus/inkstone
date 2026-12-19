@@ -51,6 +51,7 @@ mod evidence_reader;
 mod export_destination;
 pub mod external_access;
 mod files;
+mod large_reader;
 mod library;
 mod media;
 mod studio;
@@ -3238,6 +3239,8 @@ pub fn run() {
             board_ask::board_text,
             studio::works::studio_work,
             studio::creation_put,
+            studio::shots::studio_reel,
+            studio::shots::studio_reel_export,
             studio::creation_list,
             studio::creation_get,
             studio::creation_remove,
@@ -3290,6 +3293,7 @@ pub fn run() {
             open_workspace,
             list_files,
             read_file,
+            large_reader::read_large_page,
             file_hash,
             resolve_image,
             save_file,

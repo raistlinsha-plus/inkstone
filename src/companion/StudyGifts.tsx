@@ -1,3 +1,4 @@
+import { DeskStories, type Pages } from "./DeskStories";
 import { createContext, useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { PawPrint, X, ArrowUpRight } from "lucide-react";
@@ -13,6 +14,7 @@ type Link = { projectId: string; id: string; kind: "image" | "video" };
 const key = "inkstone:study:gifts-v1";
 const change = "inkstone:gift-change";
 type Shelf = {
+  pages?: Pages;
   dragon?: boolean;
   date?: string;
   boats?: number;
@@ -112,7 +114,7 @@ export function clearGifts() {
   clearLetter();
 }
 export function workReady(link: Link) {
-  if (shelf().delivery !== true) return;
+  if (shelf().delivery !== true || document.fullscreenElement) return;
   window.dispatchEvent(
     new CustomEvent("inkstone:work-ready", { detail: link }),
   );
@@ -200,15 +202,26 @@ function day() {
   ].join("-");
 }
 export function StudyGifts({ dragon = false }: { dragon?: boolean } = {}) {
-  const { date, boats = 0, work } = useShelf();
+  const { date, boats = 0, work, pages } = useShelf();
   const [today, setDay] = useState(day),
     [error, setError] = useState(false);
   useEffect(() => {
-    const check = () => setDay(day());
-    const timer = setInterval(check, 60000);
+    let timer: number;
+    function check() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      setDay(day());
+      const now = new Date(),
+        next = new Date(now);
+      next.setHours(24, 0, 0, 50);
+      timer = window.setTimeout(check, next.getTime() - now.getTime());
+    }
+    check();
     window.addEventListener("focus", check);
+    document.addEventListener("visibilitychange", check);
     return () => {
-      clearInterval(timer);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
       window.removeEventListener("focus", check);
     };
   }, []);
@@ -216,6 +229,12 @@ export function StudyGifts({ dragon = false }: { dragon?: boolean } = {}) {
   const save = (s: Shelf) => setError(!write(s));
   return (
     <section className="study-gifts">
+      <DeskStories
+        dragon={dragon}
+        pages={pages}
+        today={today}
+        save={(next) => save({ pages: next })}
+      />
       <div>
         <svg
           viewBox="0 0 32 26"

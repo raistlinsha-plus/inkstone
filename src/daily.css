@@ -222,3 +222,14 @@
     justify-self: end;
   }
 }
+
+/* Keep actions legible without animating layout, including the beta version badge. */
+.workspace-shell .titlebar .titlebar-center{padding-inline:12px;position:absolute;left:50%;transform:translateX(-50%);max-width:28vw}
+.workspace-shell .titlebar{position:relative}
+.workspace-shell .titlebar .app-version{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:1080px){.workspace-shell .titlebar .titlebar-center{max-width:20vw}}
+:root :is(.workspace-shell,.modal) :is(.quick-search-trigger,.studio-nav button,.reel-tools button,.quick-search-filters button,.quick-search-results button,.modal-heading button.icon-button) {
+  border-radius:var(--control-round);
+  transition:background-color var(--motion-in) ease,color var(--motion-in) ease;
+}
+@media(prefers-reduced-motion:reduce){:root{--motion-in:0ms;--motion-out:0ms}}

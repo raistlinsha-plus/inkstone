@@ -1,3 +1,4 @@
+import MindBranches from "./MindBranches";
 import { msg } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import { loadBlockDraft, saveBlockDraft } from "./drafts";
@@ -84,9 +85,7 @@ export default function Mindmap({
   return (
     <section className="mindmap-preview">
       {nodes.length > 500 ? (
-        <div className="preview-error">
-          {msg("脑图超过 500 个节点，请精简或使用文档大纲。")}
-        </div>
+        <MindBranches key={source.length} tree={tree}/>
       ) : (
         <Graph
           toolbarHost={toolbarHost}

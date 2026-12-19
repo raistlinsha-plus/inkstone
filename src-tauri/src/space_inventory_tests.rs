@@ -160,6 +160,28 @@ async fn live_synthetic_two_batch_review() {
                     .is_some_and(|s| s.contains("十一") || s.contains("11")));
                 assert!(row["text"].as_str().is_some_and(|s| s.contains("[1]")));
                 assert_eq!(row["externalSources"].as_array().unwrap().len(), 1);
+
+                // Cross-batch synthesis must retain all sources and locate the final correction.
+                let job = row["trace"]["inventory"]["job"].as_str().unwrap();
+                let result = ask(&s, &c, &format!("汇总盘点 #{job}"), true).await;
+                let merged = answer(&result);
+                assert_eq!(merged["finishReason"], "stop");
+                assert_eq!(merged["externalSources"].as_array().unwrap().len(), 13);
+                let text = merged["text"].as_str().unwrap();
+                assert!(text.contains("跨批汇总 · 2 批"), "{text}");
+                let mentions = |times: &[&str]| times.iter().any(|time| text.contains(time));
+                assert!(
+                    mentions(&["九点", "九时", "9点", "9时", "9:00", "9：00"]),
+                    "{text}"
+                );
+                assert!(
+                    mentions(&["十一点", "十一时", "11点", "11时", "11:00", "11：00"]),
+                    "{text}"
+                );
+                let citations = crate::answer_validation::cited_numbers(text);
+                assert!(citations.contains(&13), "{text}");
+                assert!(citations.iter().all(|n| (1..=13).contains(n)), "{text}");
+                println!("Synthetic review after two batches: {text}");
             },
         )
         .await;
@@ -337,6 +359,14 @@ async fn knowledge_scoped_requests_and_independent_jobs() {
     assert_eq!(last["trace"]["inventory"]["job"], exact);
     assert_eq!(last["trace"]["inventory"]["shown"], 13);
     assert_eq!(posts.lock().unwrap().len(), 2);
+    let combine = format!("汇总盘点 #{}", review.as_str().unwrap());
+    let result = ask(&s2, &c, &combine, true).await;
+    let merged = answer(&result);
+    assert_eq!(merged["finishReason"], "stop", "{merged}");
+    assert!(merged["text"].as_str().unwrap().contains("跨批汇总"));
+    assert_eq!(merged["externalSources"].as_array().unwrap().len(), 13);
+    assert_eq!(*posts.lock().unwrap(), ["001", "002", "001+002"]);
+    let complete = result;
     // A change to an as-yet unread note also invalidates the review.
     let c = ask(&s2, &convo(&s2, true), "请盘点整个空间所有文档", true).await;
     let job = answer(&c)["trace"]["inventory"]["job"].as_str().unwrap();
@@ -350,7 +380,9 @@ async fn knowledge_scoped_requests_and_independent_jobs() {
     std::fs::write(ws.root.join(file), "本机刚更新").unwrap();
     let c = ask(&s2, &c, &format!("继续盘点 #{job}"), true).await;
     assert_eq!(answer(&c)["finishReason"], "no_evidence");
-    assert_eq!(posts.lock().unwrap().len(), 2);
+    let result = ask(&s2, &complete, &combine, true).await;
+    assert_eq!(answer(&result)["finishReason"], "no_evidence");
+    assert_eq!(posts.lock().unwrap().len(), 3);
     drop(std::net::TcpStream::connect(address).unwrap());
     server.join().unwrap();
 }

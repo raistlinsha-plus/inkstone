@@ -272,7 +272,9 @@ export function saveCalendarEvent(source: string, event: CalendarEvent) {
     "allDay",
     "status",
     "notes",
+    "inkstoneSeries",
   ] as const) {
+    if(field==="inkstoneSeries" && (!event.inkstoneSeries||JSON.stringify(data.events[index][field])===JSON.stringify(event[field])))continue;
     if (data.events[index][field] !== event[field])
       next = jsonChange(next, ["events", index, field], event[field]);
   }

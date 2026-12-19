@@ -1,0 +1,89 @@
+.modal-backdrop .series-move {
+  width: min(510px, 92vw);
+  max-height: 84vh;
+  overflow: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.series-move :is(header, footer, label) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.series-move header {
+  font-size: 16px;
+}
+.series-move header button {
+  margin-left: auto;
+  width: 30px;
+  padding: 0;
+}
+.series-move button {
+  font: inherit;
+  color: inherit;
+  padding: 6px 12px;
+  background: transparent;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+}
+.series-move button:hover {
+  background: var(--ui-hover);
+}
+.series-move footer {
+  justify-content: flex-end;
+}
+.series-move footer .primary {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.series-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--ui-field);
+  border-radius: 10px;
+  padding: 3px;
+  border: 1px solid var(--ui-line);
+}
+.series-choices button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.series-move p,
+.series-move dl,
+.series-move dd {
+  margin: 0;
+}
+.series-move dd {
+  font-variant-numeric: tabular-nums;
+}
+.series-move dl div {
+  display: grid;
+  grid-template-columns: 5.7em 1fr;
+  gap: 5px;
+  border-bottom: 1px solid var(--ui-line);
+  padding: 7px 0;
+}
+.series-move :is(dt, del, small) {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.series-move summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+}
+.series-move small {
+  line-height: 1.6;
+}

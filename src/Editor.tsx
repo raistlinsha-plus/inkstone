@@ -231,8 +231,8 @@ export default function Editor({
     },
   }));
   const applyMindChange = (base: string, next: string) => {
-    if (next.length > 10 * 1024 * 1024 || (next.length > 3495253 && new TextEncoder().encode(next).byteLength > 10 * 1024 * 1024))
-      throw Error(t("修改后正文超过 10 MiB，请分批修改或拆分文档。","This edit exceeds 10 MiB. Split the note before retrying."));
+    if (next.length > 32 * 1024 * 1024 || (next.length > 11184810 && new TextEncoder().encode(next).byteLength > 32 * 1024 * 1024))
+      throw Error(t("修改后正文超过 32 MiB，请分批修改或拆分文档。","This edit exceeds 32 MiB. Split the note before retrying."));
     sync();
     if (doc.apply(base, next)) publishReplacement();
   };

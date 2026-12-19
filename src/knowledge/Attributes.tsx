@@ -28,6 +28,7 @@ import {
   schema,
 } from "./attributeModel";
 import "./attributes.css";
+import PropertyQuestions from "./PropertyQuestions";
 
 const kinds = () => ({
   text: t("文本", "Text"),
@@ -102,6 +103,7 @@ export default function Attributes({
     [point, inspect] = useState<Point>(),
     [value, fill] = useState(""),
     [source, show] = useState<Source>(),
+    [asking, askTable] = useState(false),
     [graph, explore] = useState(false),
     [focus, center] = useState(""),
     [link, join] = useState("");
@@ -537,14 +539,21 @@ export default function Attributes({
     >
       <header>
         <div className="attr-tabs">
-          {[t("属性表", "Properties"), t("关系", "Relations")].map((s, i) => (
+          {[
+            t("属性表", "Properties"),
+            t("关系", "Relations"),
+            t("问属性表", "Ask the table"),
+          ].map((s, i) => (
             <button
               key={s}
-              disabled={busy || !!preview.length}
-              aria-pressed={graph === !!i}
+              disabled={
+                busy || !!preview.length || (i === 2 && !sheet.fields.length)
+              }
+              aria-pressed={asking ? i === 2 : graph === !!i}
               onClick={() => {
                 closeSide();
                 if (!i) {
+                  askTable(false);
                   explore(false);
                   return;
                 }
@@ -558,6 +567,7 @@ export default function Attributes({
                     }
                   }
                   setHashes(checked);
+                  askTable(i === 2);
                   explore(true);
                 });
               }}
@@ -704,6 +714,14 @@ export default function Attributes({
               </button>
             </div>
           </section>
+        ) : asking ? (
+          <PropertyQuestions
+            docs={docs}
+            sheet={sheet}
+            hashes={hashes}
+            open={open}
+            busy={busy}
+          />
         ) : graph ? (
           <section className="attr-network">
             <h2>{t("已确认的关系", "Confirmed relations")}</h2>

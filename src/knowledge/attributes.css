@@ -365,3 +365,10 @@
   color: var(--ui-accent);
   background: var(--ui-selected);
 }
+.attr-query{flex:1;min-width:0;overflow:auto;padding:24px;}
+.attr-query form,.attr-query-group > div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.attr-query form input,.attr-query-group span{flex:1;min-width:120px}
+.attr-query .attr-tools{margin:16px 0}
+.attr-query-group{padding:12px 0;border-top:1px solid var(--ui-line)}
+.attr-query-group strong{color:var(--ui-accent);font-weight:600}
+.attr-query-group button{overflow-wrap:anywhere;max-width:100%;text-align:left}

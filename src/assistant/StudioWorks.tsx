@@ -42,8 +42,8 @@ const empty = (): Work => ({
 export const discardWork = () =>
   confirm(
     t(
-      "放弃尚未保存的作品选择和名称？原来的图片和视频都会保留。",
-      "Discard unsaved selections and title? Original images and videos are kept.",
+      "放弃未保存的分镜或作品更改？原来的图片和视频都会保留。",
+      "Discard unsaved storyboard or work edits? Original images and videos are kept.",
     ),
     {
       kind: "warning",

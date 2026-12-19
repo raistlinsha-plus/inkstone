@@ -43,7 +43,7 @@ export async function verifyReadingSource(source: ReadingSource, view: LibraryVi
 
 // Receipts live on the selected branch. Restore only the newest page of each
 // job and only its original scope. Older versions had no job identifier.
-export function reviewContinuation(conversation: Conversation | null, general: boolean, turnId = conversation?.activeLeafId): { job?: string; local?: boolean; projectId?: string; documentIds?: string[] } | undefined {
+export function reviewContinuation(conversation: Conversation | null, general: boolean, turnId = conversation?.activeLeafId, aggregate=false): { job?: string; local?: boolean; projectId?: string; documentIds?: string[] } | undefined {
   if (!turnId || !conversation?.activeLeafId || conversation.archived) return;
   const path = branchTurns(conversation);
   const position = path.findIndex(turn => turn.id === turnId);
@@ -54,7 +54,8 @@ export function reviewContinuation(conversation: Conversation | null, general: b
   const page = answer?.trace?.inventory;
   if (!page || answer?.finishReason !== "stop" || selected?.status !== "complete" ||
       answer.trace?.route !== "local" || answer.trace.reading || answer.memory?.history ||
-      !(page.matches != null ? page.shown < page.matches : page.remaining > 0)) return;
+      !(aggregate ? page.job && page.batch>1 && page.matches == null && page.remaining===0
+        : page.matches != null ? page.shown < page.matches : page.remaining > 0)) return;
   const local = page.matches != null;
   if (conversation.scope && !(local && page.job && !general)) return;
   if (page.job ? !/^[a-f0-9]{12}$/.test(page.job) ||

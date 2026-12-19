@@ -41,6 +41,7 @@ import MindNodeMenu, { type NodeCommand, type NodeMenuAnchor } from "./MindNodeM
 import "./editable-mind.css";
 
 interface Props {
+  onReviewChanges?:()=>void;
   remainingSlots?: number;
   tree: CanvasNode;
   source: string;
@@ -184,6 +185,7 @@ function NodeShape({
 
 export default function EditableMindCanvas({
   tree,
+  onReviewChanges,
   remainingSlots = Infinity,
   source,
   viewKey,
@@ -779,6 +781,7 @@ export default function EditableMindCanvas({
         role="group"
         aria-label={t("节点操作", "Node actions")}
       >
+        {onReviewChanges&&<button type="button" disabled={!!draft} onClick={onReviewChanges}><FileText/>{t("查看变化","Review changes")}</button>}
         {remainingSlots === 0 && <span role="status">{t("已达 500 个节点上限。删除节点后可继续新增。", "500-node limit reached. Delete a node to add another.")}</span>}
         <button
           disabled={!!draft || !canAct(current, "child")}

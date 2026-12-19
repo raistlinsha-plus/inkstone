@@ -168,8 +168,7 @@ function parse(source: string, detectOverflow = false) {
     for (const ancestor of stack) ancestor.lastLine = lineNo;
     stack.push(node);
     trivia = lineNo + 1;
-    // The viewer only needs one extra node to offer source recovery.
-    if (detectOverflow && rows.size > mindNodeLimit) break;
+    // Keep the full read-only tree for the paged branch viewer.
   }
   return root && { root, rows, lines, eol, terminated };
 }

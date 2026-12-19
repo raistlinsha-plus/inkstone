@@ -4,6 +4,7 @@ import { translate as t } from "../i18n";
 import type { Change, SpaceDocument, Strategy } from "./chunkApi";
 import { strategyLabel } from "./state";
 import "./policies.css";
+import TrialSet from "./TrialSet";
 import { NewDocumentRule } from "./NewDocumentRule";
 
 export default function Trial({
@@ -318,6 +319,16 @@ export default function Trial({
           </small>
         </label>
       )}
+      {single?.included && (
+        <TrialSet
+          key={JSON.stringify([root, single.path])}
+          root={root}
+          path={single.path}
+          recipe={recipe}
+          limit={strategy === "keep" ? 1600 : +length}
+          disabled={busy || !valid}
+        />
+      )}
       {range === "one" && single && !single.included && (
         <p className="sm-warning">
           {t(
@@ -329,8 +340,8 @@ export default function Trial({
       {range !== "one" && (
         <small>
           {t(
-            "单次最多 2,000 篇、30 MB。如果有文档无法读取，先缩小范围后重试。",
-            "Up to 2,000 documents and 30 MB. Narrow the scope if a document is unreadable.",
+            "单次最多 2,000 篇、32 MiB。如果有文档无法读取，先缩小范围后重试。",
+            "Up to 2,000 documents and 32 MiB. Narrow the scope if a document is unreadable.",
           )}
         </small>
       )}

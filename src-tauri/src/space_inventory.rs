@@ -109,7 +109,12 @@ fn cursor(q: &str) -> Option<&str> {
     (valid_job(id)
         && matches!(
             label.to_ascii_lowercase().as_str(),
-            "继续盘点" | "continue space review" | "更多原句" | "more matches"
+            "继续盘点"
+                | "continue space review"
+                | "更多原句"
+                | "more matches"
+                | "汇总盘点"
+                | "synthesize space review"
         ))
     .then_some(id)
 }
@@ -123,6 +128,12 @@ pub(crate) fn resume(q: &str) -> bool {
             "继续盘点" | "继续核对空间" | "continue space review"
         )
 }
+fn synthesis(q: &str) -> bool {
+    let label = q.trim().to_ascii_lowercase();
+    cursor(q).is_some()
+        && (label.starts_with("汇总盘点 #") || label.starts_with("synthesize space review #"))
+}
+
 fn more_matches(q: &str) -> bool {
     let label = q.trim().to_ascii_lowercase();
     label.starts_with("更多原句 #") || label.starts_with("more matches #")
@@ -377,6 +388,7 @@ pub(crate) async fn local_answer(
 
 enum Task {
     Review,
+    Synthesis,
     Locate(String),
 }
 fn task(q: &str) -> Option<Task> {
@@ -588,7 +600,15 @@ fn previous(
             let more = receipt
                 .matches
                 .map_or(receipt.remaining > 0, |n| receipt.shown < n);
-            if !more {
+            if synthesis(req.question) {
+                if more
+                    || receipt.matches.is_some()
+                    || receipt.batch < 2
+                    || receipt.review_hash.is_none()
+                {
+                    return Err(CURSOR_ERROR.into());
+                }
+            } else if !more {
                 continue;
             }
             pending.insert(
@@ -697,12 +717,13 @@ fn scan(
         if !files::supported(Path::new(path))
             || path.to_ascii_lowercase().ends_with(".json")
             || indexed.is_none()
+            || !crate::chunk_manager::allows_full_text(&conn, path)?
         {
             r.skipped += 1;
             if notes.len() < 31 {
                 r.issue_ids.push(id.clone());
                 notes.push(format!(
-                    "未纳入文字索引 · {}",
+                    "未纳入或存在排除范围 · {}",
                     title.chars().take(120).collect::<String>()
                 ));
             }
@@ -753,6 +774,37 @@ fn scan(
                     }
                 }
                 matching_documents += usize::from(seen > start_count);
+            }
+            Task::Synthesis => {
+                // Re-open only documents completely covered by the selected receipt
+                // chain. Neither old generated text nor user-supplied snippets are evidence.
+                if !body.is_empty()
+                    && !previous
+                        .and_then(|p| p.offsets.get(&n))
+                        .is_some_and(|(h, end)| h == &hash && *end == body.len())
+                {
+                    return Err(CHANGED.into());
+                }
+                let mut at = 0;
+                let mut line = 1;
+                while at < body.len() {
+                    let end = at + boundary(&body[at..], 2400);
+                    let part = &body[at..end];
+                    let hit = passage(path, id, title, &hash, line, part);
+                    let cost = providers::chat_source_text(std::slice::from_ref(&hit))
+                        .chars()
+                        .count()
+                        + 8;
+                    if cost > left || sources.len() >= 32 {
+                        return Err("汇总超出单次模型预算或 32 段原文上限，本轮未发送。请使用本地批次总览或缩小范围。".into());
+                    }
+                    left -= cost;
+                    r.characters += part.chars().count();
+                    sources.push(hit);
+                    line += part.bytes().filter(|b| *b == b'\n').count();
+                    at = end;
+                }
+                r.read += 1;
             }
             Task::Review => {
                 let old = previous.and_then(|p| p.offsets.get(&n));
@@ -840,7 +892,7 @@ fn scan(
             .max(pending_chars.div_ceil(budget.max(1)))
             .max(2);
     }
-    if matches!(task, Task::Review) {
+    if !matches!(task, Task::Locate(_)) {
         r.review_hash = Some(files::hash(index_state));
     }
     if !preview {
@@ -892,7 +944,7 @@ pub(crate) async fn answer(
     } else {
         (req.question.to_owned(), None)
     };
-    let Some(kind) = task(&q) else {
+    let Some(mut kind) = task(&q) else {
         return Err(CURSOR_ERROR.into());
     };
     // Never let an exact-search continuation trigger a model request.
@@ -914,7 +966,19 @@ pub(crate) async fn answer(
     if docs.is_empty() {
         return Ok(Some(reading::blocked("当前空间没有可盘点的文档。", None)));
     }
-    let mut instruction = format!("用户请求：{q}\n{}\n{GUIDE}", knowledge::GUIDANCE);
+    let aggregate = synthesis(req.question);
+    if aggregate {
+        if !matches!(kind, Task::Review) {
+            return Err(CURSOR_ERROR.into());
+        }
+        kind = Task::Synthesis;
+    }
+    let guide = if aggregate {
+        "以下是该盘点每批读完的原始资料，按对象识别重复记录并合并各批结果。区分同名对象。按明确的修订关系确定当前值，列出旧值、新值和各自引文，不能仅凭排列顺序推断新旧。标出矛盾或缺失，不补造值。每个结论引用原文编号，只统计给定材料，禁止声称覆盖未读内容。"
+    } else {
+        GUIDE
+    };
+    let mut instruction = format!("用户请求：{q}\n{}\n{guide}", knowledge::GUIDANCE);
     let available = req.config.context_chars.saturating_sub(
         providers::ANSWER_SYSTEM.chars().count() + instruction.chars().count() + 280,
     );
@@ -958,6 +1022,12 @@ pub(crate) async fn answer(
             )));
         }
     }
+    if aggregate {
+        let previous = &prior.as_ref().ok_or(CURSOR_ERROR)?.last;
+        if r.read != previous.read || r.skipped != previous.skipped || r.failed != previous.failed {
+            return Err(CHANGED.into());
+        }
+    }
     if let Some(branch) = req.branch {
         r.job = if let Some(prior) = &prior {
             prior.last.job.clone()
@@ -981,7 +1051,7 @@ pub(crate) async fn answer(
         let conn = db::inspect(&ws.db)?;
         for hit in &hits {
             let exists=conn.query_row("SELECT EXISTS(SELECT 1 FROM documents d JOIN chunks c ON c.path=d.path AND c.hash=d.hash WHERE d.path=? AND d.hash=?)",[&hit.path,&hit.hash], |row|row.get::<_,bool>(0)).map_err(|_|CHANGED)?;
-            if !exists {
+            if !exists || !crate::chunk_manager::allows_full_text(&conn, &hit.path)? {
                 return Err(CHANGED.into());
             }
         }
@@ -1107,7 +1177,13 @@ pub(crate) async fn answer(
         {
             warning.push("本批未给出可定位的引文，结论待核对。".to_owned());
         }
-        if partial || r.batch > 1 {
+        if aggregate {
+            format!(
+                "**跨批汇总 · {} 批**　{}\n\n{reply}",
+                r.batch - 1,
+                r.summary()
+            )
+        } else if partial || r.batch > 1 {
             let label = if partial {
                 "部分结果"
             } else {
@@ -1118,7 +1194,14 @@ pub(crate) async fn answer(
             reply
         }
     };
-    trace.inventory = Some(r);
+    if aggregate {
+        trace.steps.push(format!(
+            "跨批核对 {} 批，已重新验证每篇来源版本。",
+            r.batch - 1
+        ));
+    } else {
+        trace.inventory = Some(r);
+    }
     let mut result = response(
         &finish,
         text,
@@ -1130,7 +1213,7 @@ pub(crate) async fn answer(
         "keyword",
         "not-requested",
     );
-    if matches!(kind, Task::Review) && !hits.is_empty() {
+    if !matches!(kind, Task::Locate(_)) && !hits.is_empty() {
         result.citation_checks =
             crate::answer_validation::audit_citations(&result.text, &finish, &hits);
         let audit = crate::answer_validation::audit_charts(&result.text, &hits);

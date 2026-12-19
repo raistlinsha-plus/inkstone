@@ -143,7 +143,7 @@ test("structured web paste keeps headings and text but removes remote images and
   ).toBeUndefined();
 });
 
-test("thirty mixed-language notes reopen without changing images, code, tables or unknown content", async () => {
+async function reopenSample(i: number) {
   const samples = [
     "中文 **English** 混排\n\n> “引用”",
     "| 备注 | 值 |\n| :- | -: |\n| A | 3 |",
@@ -152,25 +152,33 @@ test("thirty mixed-language notes reopen without changing images, code, tables o
     '<aside data-label="笔记">raw **text**</aside>',
     "~~~future-v42\n[保留](#anchor)\n~~~",
   ];
-  for (let i = 0; i < 30; i++) {
-    const original =
-      "# 标题 " +
-      i +
-      "\n\n" +
-      samples[i % samples.length] +
-      "\n\n" +
-      samples[(i + 1 + Math.floor(i / samples.length)) % samples.length] +
-      "\n";
-    const first = await open(original);
-    const saved = first.editor.getContent();
-    expect(saved).toBe(original);
-    first.unmount();
-    const reopened = await open(saved);
-    expect(reopened.editor.getContent()).toBe(original);
-    expect(reopened.onError).not.toHaveBeenCalled();
-    reopened.unmount();
-  }
-}, 30000);
+  const original =
+    "# 标题 " +
+    i +
+    "\n\n" +
+    samples[i % samples.length] +
+    "\n\n" +
+    samples[(i + 1 + Math.floor(i / samples.length)) % samples.length] +
+    "\n";
+  const first = await open(original);
+  const saved = first.editor.getContent();
+  expect(saved).toBe(original);
+  first.unmount();
+  const reopened = await open(saved);
+  expect(reopened.editor.getContent()).toBe(original);
+  expect(reopened.onError).not.toHaveBeenCalled();
+  reopened.unmount();
+}
+
+// Keep the full sequence and all 30 inputs in CI while avoiding one shared
+// timeout across sixty editor mounts. Set INKSTONE_EDITOR_STRESS=1 to repeat.
+const reopenCases = Array.from({ length: 30 }, (_, i) => i);
+test.each(reopenCases)("mixed-language note %i reopens byte-for-byte", reopenSample);
+if (process.env.INKSTONE_EDITOR_STRESS === "1") {
+  test("repeat all thirty notes in one session", async () => {
+    for (const i of reopenCases) await reopenSample(i);
+  }, 90000);
+}
 
 test("MathML equations use one fenced math command and survive undo", async () => {
   const { editor, getByRole, container } = await open("");

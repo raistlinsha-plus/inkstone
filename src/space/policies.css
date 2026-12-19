@@ -85,3 +85,7 @@
 .sm-inherit p {
   margin: 8px 0;
 }
+.sm-cover .sm-question-set{border:1px solid var(--ui-line);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+.sm-cover .sm-question-set summary{cursor:pointer;color:var(--ui-accent);padding:5px 0}
+.sm-cover .sm-question-set textarea{width:100%;resize:vertical;min-height:72px;margin:10px 0;border:1px solid var(--ui-line);border-radius:8px;background:var(--ui-field);color:inherit;padding:8px;font:inherit}
+.sm-cover .sm-question-set details{border-top:1px solid var(--ui-line);padding-block:5px}

@@ -98,7 +98,7 @@ pub fn draft(
         return Err("文件格式不支持".into());
     }
     if content.len() as u64 > files::MAX_FILE {
-        return Err("草稿超过 10 MiB 限制".into());
+        return Err("草稿超过 32 MiB 限制".into());
     }
     let target = files::draft_path(data_dir, ws, path);
     fs::create_dir_all(target.parent().ok_or("草稿目录不可用")?).map_err(|e| e.to_string())?;
@@ -166,7 +166,7 @@ fn save_inner(
     )?;
     library::lifecycle::require_ready(data_dir, ws, path)?;
     if content.len() as u64 > files::MAX_FILE {
-        return Err("内容超过 10 MiB，无法保存".into());
+        return Err("内容超过 32 MiB，无法保存".into());
     }
     let p = files::resolve(&ws.root, path, false)?;
     with_write_lock(&p, || {

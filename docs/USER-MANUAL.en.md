@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v2.21.0
+# Inkstone desktop user guide · v3.0.0-beta.1
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v2.21.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.0.0-beta.1.en.md)
 
 **Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. Select a progress card explicitly to resume work. Temporary chat skips long-term memory but still sends your question to the selected provider.
 
@@ -75,7 +75,7 @@ In **My spaces**, search by name and use a row’s **⋯** menu to pin, rename o
 ### Import files and check for changes
 
 1. Choose **Import documents** and select files or a folder. Check the space, destination folder, standalone images, attachments and skipped items. Use paths to tell files with the same name apart. Enable duplicate detection to skip identical content while keeping different files with the same name. Choose **Import copies**. Dropping files from Finder into the window targets the root of the current space.
-2. Text formats include Markdown, TXT, JSON and MMD. Select the option to copy eligible images at relative paths under the source folder, up to 8 MiB per image. Editable text is limited to 10 MiB per note and 30 MiB across at most 2,000 files per batch. Originals and attachments have separate limits. Select overflow files in a new batch.
+2. Text formats include Markdown, TXT, JSON and MMD. Select the option to copy eligible images at relative paths under the source folder, up to 8 MiB per image. Editable text is limited to 32 MiB per note and 32 MiB across at most 2,000 files per batch. Originals and attachments have separate limits. Select overflow files in a new batch.
 3. Open each PDF or DOCX import as an editable note. Check the page order, paragraphs and tables against the original. PDF text is grouped by page and Word text by body paragraph. Scanned pages and embedded pictures do not receive automatic OCR. For a scan without a text layer, first obtain a text copy. Choose **Export retained original** to retrieve a retained file.
 4. For partial failures, choose **Retry failed files**. For a folder, use **Check again and import** to preserve relative image paths. After an interruption, choose **Retry unfinished items**.
 5. In the note’s **… → Check source updates**, start with changed passages and expand the full text if needed. If both copies have changed, compare them before applying an update or choosing **Keep both**.

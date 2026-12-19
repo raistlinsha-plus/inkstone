@@ -522,7 +522,7 @@ pub(crate) fn create_with_assets(
         return Err("文件名需要 .md、.txt、.json 或 .mmd 后缀".into());
     }
     if content.len() as u64 > files::MAX_FILE {
-        return Err("文档超过 10 MiB".into());
+        return Err("文档超过 32 MiB".into());
     }
     let root = project_root(data, project)?;
     let mut c = conn(data)?;
@@ -932,7 +932,7 @@ fn preview_import(
                 continue;
             };
             text_bytes += content.len();
-            if text_bytes > 30 * 1024 * 1024 {
+            if text_bytes > crate::files::MAX_FILE as usize {
                 continue;
             }
             let hash = files::hash(&content);
@@ -1392,8 +1392,8 @@ pub fn import_into_folder(
             }
             let (content, originals) = read_import(&input)?;
             sum += content.len();
-            if sum > 30 * 1024 * 1024 {
-                return Err("本批文本超过 30 MB，请分批导入".to_string());
+            if sum > crate::files::MAX_FILE as usize {
+                return Err("本批文本超过 32 MiB，请分批导入".to_string());
             }
             let hash = files::hash(&content);
             let media_assets = media_assets::read(&input.path, &input.allowed, &content)?;
@@ -1657,7 +1657,7 @@ pub fn import_into_folder(
                 warnings.extend(link_warnings);
             }
             if text.len() as u64 > files::MAX_FILE {
-                return Err("转换链接后的文档超过 10 MiB，请先拆分文档".into());
+                return Err("转换链接后的文档超过 32 MiB，请先拆分文档".into());
             }
             files::write_atomic(&stage.join(&plan.title), text.as_bytes())?;
             fs::create_dir_all(target.parent().unwrap()).map_err(err)?;
@@ -2415,8 +2415,8 @@ pub fn scan_documents(
         match files::resolve(&root, &d.path, false).and_then(|p| files::read_text(&p)) {
             Ok(content) => {
                 total += content.len();
-                if total > 30 * 1024 * 1024 {
-                    return Err("本次资料超过 30 MB，请分批建库".into());
+                if total > crate::files::MAX_FILE as usize {
+                    return Err("本次资料超过 32 MiB，请分批建库".into());
                 }
                 docs.push(crate::models::IndexDocument {
                     path: d.path,
