@@ -8,6 +8,7 @@ use std::{collections::HashSet, path::Path};
 mod availability;
 mod dated_clock;
 mod facets;
+mod numbered;
 mod per_unit;
 mod predicate;
 pub(crate) mod wiki_alias;
@@ -730,7 +731,7 @@ pub fn mark(query: &str, results: &mut [SearchResult]) {
         .is_empty()
         .then(|| single_month_day(&query))
         .flatten();
-    for r in results {
+    for r in results.iter_mut() {
         let has_body = r.text.lines().any(|line| {
             let line = line.trim();
             if line.is_empty() {
@@ -837,6 +838,9 @@ pub fn mark(query: &str, results: &mut [SearchResult]) {
             "candidate"
         }
         .into();
+    }
+    if !typed && clock.is_none() && subquestions.is_empty() && attributed.is_none() {
+        numbered::refine(&query, results);
     }
 }
 

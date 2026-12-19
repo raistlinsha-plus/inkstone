@@ -296,7 +296,7 @@ fn id_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '-' | '_')
 }
 
-fn identifiers(q: &str) -> Vec<String> {
+pub(crate) fn identifiers(q: &str) -> Vec<String> {
     let mut result = Vec::new();
     for raw in q.split(|c: char| !id_char(c)) {
         let id = raw.trim_matches(['-', '_']);
