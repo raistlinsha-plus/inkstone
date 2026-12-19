@@ -1,8 +1,8 @@
 # Inkstone roadmap
 
-> [3.0 Beta 1 features and limits](DELIVERY-v3.0.0-beta.1.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+> [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
 
-## Stable source · 2.21.0 (10292)
+## Previous release · 2.21.0 (10292)
 
 [Stable source and checksum](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [Installation](QUICKSTART.en.md)
 

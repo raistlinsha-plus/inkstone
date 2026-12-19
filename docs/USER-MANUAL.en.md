@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v3.0.0-beta.1
+# Inkstone desktop user guide · v3.0.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.0.0-beta.1.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.0.0.en.md)
 
 **Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. Select a progress card explicitly to resume work. Temporary chat skips long-term memory but still sends your question to the selected provider.
 

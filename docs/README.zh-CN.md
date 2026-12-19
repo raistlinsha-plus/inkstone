@@ -1,26 +1,49 @@
 # 砚台 Inkstone · 写进笔记的事，下次直接问
 
-[English](../README.md) · **[下载 3.0 Beta 1 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0-beta.1)** · **[在线试用，不用密钥](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)** · [三分钟上手](QUICKSTART.md) · [新版亮点](DELIVERY-v3.0.0-beta.1.md)
+[English](../README.md) · **[下载 3.0.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.0.0.md)
 
-你有一份出游计划、一张路线图，还有几条反复改期的通知。到底几点集合？在砚台里选中这些笔记提问，点开引用核对原文，把最终安排拖进日历。写下的 Markdown 文件留在自己的 Mac 上。
+用 Markdown 写下周末拍摄计划。收到改期通知后，让 AI 对照两份笔记，点开引文确认时间，再把行程排进日历。写作、画图和安排任务都可以离线完成。
 
-[![砚台的本地笔记、脑图与像素同伴](assets/v3/zh.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN)
+[![砚台 3.0 的本地 Markdown 笔记和 AI 问答](assets/v3/zh.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN)
 
-**先试一件小事**　[比较两份通知](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo)，切换资料范围，找出集合时间为什么从 09:40 改成了 09:50。网页使用虚构样例和预设回答。桌面版可连接你自己的模型。
+**安装前**　适用于 Apple Silicon Mac，需 macOS 13 或更高版本。DMG 使用临时签名，未经 Apple 公证，系统可能阻止打开。升级前请先备份并验证资料库。
 
-**安装前**　适用于 Apple Silicon、macOS 13 及以上。测试包采用临时签名，未经 Apple 公证，系统可能阻止启动。升级请先备份并验证资料。也可选择 [2.21 稳定版源码](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0)。
+## 一篇 Markdown，写清整趟行程
 
-## 从一句想法，到一份能执行的计划
+用**表格**列机位，勾选**任务清单**核对装备，再插入**图表、公式、图片、代码块或 Mermaid 流程图**。在正文、源码和分栏视图之间切换，拖动大纲就能移动整节内容。单篇 UTF-8 文本可编辑至 **32 MiB**。
 
-| 在大纲和脑图之间切换 | 在白板上排路线、折叠分组 |
+![砚台 Markdown 编辑器，展示海边拍摄笔记、格式工具栏和多种内容组件](assets/v3/demo-editor.png)
+
+## 两份通知，到底按哪份走？
+
+选中原计划和改期通知，问一句「集合时间改了吗？日落拍摄呢？」从回答里的引用跳回原文，确认哪些安排要改，哪些照旧。也可以只问一篇，或选整个文档空间。
+
+![AI 问答根据两份资料核对集合安排，并给出可追溯的来源](assets/v3/demo-qa.png)
+
+[换一组资料，亲自核对一次 →](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) 网页演示使用虚构笔记和预设回答，无需密钥。桌面版可接入自己的模型。
+
+## 把大纲变成脑图，在白板上排路线
+
+| 从标题展开分支 | 用便签和连线安排拍摄路线 |
 | --- | --- |
 | ![周末计划脑图](assets/v3/demo-map.png) | ![路线白板](assets/v3/demo-board.png) |
-| **重看原稿改了哪几处** | **外部编辑冲突时逐段取舍** |
-| ![原稿核对](assets/v3/demo-review.png) | ![合并修改](assets/v3/demo-merge.png) |
 
-**合上计划，还有两个小伙伴。** 书猫墨团和小龙阿霁陪你读书、收集纸签。你也可以让它们安静待着。
+<details>
+<summary>原稿更新后，怎样核对脑图、合并外部编辑？</summary>
 
-![原本的大像素墨团和同一画风的阿霁](assets/v3/companions.png)
+| 逐条核对标题变化 | 对照底稿选择要保留的修改 |
+| --- | --- |
+| ![核对大纲](assets/v3/demo-review.png) | ![合并修改](assets/v3/demo-merge.png) |
+
+</details>
+
+## 小书房里的两位同伴
+
+| 墨团 · 在窗边玩纸团 | 阿霁 · 在灯下读书 |
+| --- | --- |
+| ![日光下的墨团，窗台放着一尾纸鱼](assets/v3/study-motuan.png) | ![傍晚的阿霁，点亮一盏小灯](assets/v3/study-aji.png) |
+
+累计七个有效日即可解锁阿霁。给喜欢的角色留张纸签，慢慢读完各自的故事。需要专注时可以关闭提示或隐藏桌宠。
 
 ## 砚台能做什么
 
@@ -29,13 +52,13 @@
 | 功能 | 可以这样用 |
 | --- | --- |
 | [Markdown 编辑器](USER-MANUAL.zh-CN.md) | 在正文、源码和分栏间切换，整节移动，批量替换前先预览。笔记里可放表格、公式、代码和 Mermaid 图表。单篇 UTF-8 文本可编辑至 32 MiB。 |
-| [AI 问答与写作](DELIVERY-v3.0.0-beta.1.md) | 直接聊天、写初稿、对比不同版本。下次接着聊时，自己选择带上哪些偏好和进度卡，也能开启临时聊天。 |
+| [AI 问答与写作](DELIVERY-v3.0.0.md) | 直接聊天、写初稿、对比不同版本。下次接着聊时，自己选择带上哪些偏好和进度卡，也能开启临时聊天。 |
 | [本地知识库](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) | 问一篇文档、几份资料或整个空间，点引用回原文。用同一问题对比切片方案，把分散在多篇笔记里的日期、地点等属性整理成表，逐条核对。 |
 | [思维导图](USER-MANUAL.zh-CN.md) | 从大纲看全篇结构，按 Tab 加子节点，按 Enter 加同级节点。直接改节点名称，切换青竹、彩色分支或墨线样式。 |
 | [白板](DELIVERY-v2.6.0.md) | 把便签、图片和原文摘录放到画布上，连线、对齐或导出选区 PNG。可以只问白板文字，也可以把选区预览交给多模态模型。 |
-| [任务、看板与甘特图](DELIVERY-v3.0.0-beta.1.md) | 随手记下独立待办，逐层拆成子任务。一件事能同时放进多张清单，在看板拖动状态，在甘特图上直接拖出日期范围。 |
+| [任务、看板与甘特图](DELIVERY-v3.0.0.md) | 随手记下独立待办，逐层拆成子任务。一件事能同时放进多张清单，在看板拖动状态，在甘特图上直接拖出日期范围。 |
 | [日历与日程](DELIVERY-v2.6.1.md) | 周历、月历和日程清单随时切换。改计划、排时段、保留原截止日，回到甘特图就能看到调整后的日期。 |
-| [像素桌宠](DELIVERY-v3.0.0-beta.1.md) | 和书猫墨团一起看书，逛逛小书房。累计七个有效日解锁小龙阿霁，随时可切换或静默。 |
+| [像素桌宠](DELIVERY-v3.0.0.md) | 和书猫墨团一起看书，逛逛小书房。累计七个有效日解锁小龙阿霁，随时可切换或静默。 |
 | [图片与视频创作](DELIVERY-v2.11.0.md) | 为文章生成配图，对比候选版本，按项目整理作品。短视频生成属于实验功能，需要兼容的服务。 |
 
 **还可以**　[用本机 OCR 找照片](USER-MANUAL.zh-CN.md) · [整理专题 Wiki](PRODUCT.md) · [追溯原文变化](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [备份与恢复](USER-MANUAL.zh-CN.md)
@@ -45,7 +68,7 @@
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v3.0.0-beta.1 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.0.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -68,7 +91,7 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v3.0.0-beta.1.md) | [Release notes](DELIVERY-v3.0.0-beta.1.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v3.0.0.md) | [Release notes](DELIVERY-v3.0.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
 [架构与代码索引](ARCHITECTURE-4A.md) · [问答技术详解](QA-PIPELINE.zh-CN.md) · [技术栈](TECH-STACK.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)

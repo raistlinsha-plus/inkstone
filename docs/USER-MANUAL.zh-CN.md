@@ -1,6 +1,6 @@
-# Inkstone 中文操作手册 · v3.0.0-beta.1
+# Inkstone 中文操作手册 · v3.0.0
 
-[English manual](USER-MANUAL.en.md) · [安装与首次运行](QUICKSTART.md) · [公开版交付与限制](DELIVERY-v3.0.0-beta.1.md)
+[English manual](USER-MANUAL.en.md) · [安装与首次运行](QUICKSTART.md) · [公开版交付与限制](DELIVERY-v3.0.0.md)
 
 **记住回答偏好。** 在「AI 问答 → … → 记忆与进度」保存偏好，选择适用范围和期限。短期进度要点「接着做」才会带入。临时聊天跳过长期记忆，提问仍会发送给所选模型服务。
 

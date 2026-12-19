@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-> [3.0 Beta 1 features and limits](DELIVERY-v3.0.0-beta.1.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+> [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
 
 **English** · [简体中文](PRODUCT.md) · [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md)
 

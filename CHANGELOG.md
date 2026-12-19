@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.0.0 · Stable · 10294
+
+[中文说明](docs/DELIVERY-v3.0.0.md) · [Release guide](docs/DELIVERY-v3.0.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)
+
+- Promotes the 3.0 Beta 1 feature set to stable. Previous stable users gain 32 MiB editing, source review across batches, recurring plans, storyboards and matching pixel companions.
+- Fixes line numbers and English source labels in citation previews.
+- Shows the Markdown editor, cited answers and both study scenes in English and Chinese. The Apple Silicon app remains ad hoc signed and unnotarized.
+
 ## v3.0.0-beta.1 · 3.0 Beta 1
 
 [中文交付说明](docs/DELIVERY-v3.0.0-beta.1.md) · [Release guide](docs/DELIVERY-v3.0.0-beta.1.en.md)

@@ -42,7 +42,11 @@ export default function ExternalSourcePreview({
   return (
     <>
       <p>
-        S{source.citation} · {sourceKind(source)}
+        S{source.citation} ·{" "}
+        {translate(
+          sourceKind(source),
+          source.kind === "web" ? "Web" : source.kind === "attachment" ? "Temporary file" : "Document",
+        )}
         {source.capturedAt ? ` · ${source.capturedAt}` : ""}
       </p>
       {(attachmentText ?? source.excerpt) && (

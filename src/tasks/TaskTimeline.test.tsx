@@ -189,8 +189,9 @@ it("rejects date edits when the document has changed", () => {
   expect((button("保存任务") as HTMLButtonElement).disabled).toBe(true);
   expect(onPatch).not.toHaveBeenCalled();
 });
-it("blocks a stale move and preserves due, follow-up and time slot", () => {
-  const start = dateInZone();
+it.each([0, 6])("blocks a stale move from day %i of the displayed week", (offset) => {
+  // A Sunday dragged forward leaves the viewport and becomes a locator.
+  const start = addDays(timeAxis(dateInZone(), "day").start, offset);
   const { onPatch, refresh } = setup(
     setTaskPlan(doc.content, task.id, { start, end: addDays(start, 1) }),
   );
@@ -198,11 +199,14 @@ it("blocks a stale move and preserves due, follow-up and time slot", () => {
   const track = bar.parentElement!;
   track.getBoundingClientRect = () => new DOMRect(0, 0, 700, 50);
   track.setPointerCapture = vi.fn();
-  fireEvent.pointerDown(bar, { pointerId: 1, button: 0, clientX: 100 });
-  fireEvent.pointerMove(track, { pointerId: 1, clientX: 200 });
-  expect(bar.dataset.drag).toBe("true");
+  const clientX = 50 + offset * 100;
+  fireEvent.pointerDown(bar, { pointerId: 1, button: 0, clientX });
+  fireEvent.pointerMove(track, { pointerId: 1, clientX: clientX + 100 });
+  if (offset === 6) expect(track.querySelector(".tl-locate")).toBeTruthy();
+  else expect(bar.dataset.drag).toBe("true");
+  expect(screen.getByText(/Esc 取消/).textContent).toContain(addDays(start, 1));
   refresh();
-  fireEvent.pointerUp(track, { pointerId: 1, clientX: 200 });
+  fireEvent.pointerUp(track, { pointerId: 1, clientX: clientX + 100 });
   expect(onPatch).not.toHaveBeenCalled();
   expect(screen.getByRole("alert").textContent).toContain("原文已变化");
 });

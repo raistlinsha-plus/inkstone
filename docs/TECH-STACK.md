@@ -1,6 +1,12 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**正式版基线为 [v2.21.0（10292）](DELIVERY-v2.21.0.md)。** 从 v2.0.0 到 v2.0.4，`package-lock.json` 与 `src-tauri/Cargo.lock` 里变化的只有 Inkstone 自身的版本号。这期间的问答、日历和设置变化来自应用代码。排查这几版的行为差异，可直接从后文的改动模块入手。
+**正式版基线为 [v3.0.0（10294）](DELIVERY-v3.0.0.md)。** 从 v2.0.0 到 v2.0.4，`package-lock.json` 与 `src-tauri/Cargo.lock` 里变化的只有 Inkstone 自身的版本号。这期间的问答、日历和设置变化来自应用代码。排查这几版的行为差异，可直接从后文的改动模块入手。
+
+## 3.0.0 的实现变化
+
+- 编辑与阅读沿用 Milkdown 和 CodeMirror。可编辑 UTF-8 文本上限 32 MiB。更大的本地文本由 `large_reader.rs` 分页读取，冲突比较见 `src/document/reconcile.ts`。
+- `space_inventory.rs` 在跨批汇总前复核资料范围、版本和证据预算。`PropertyQuestions.tsx` 用本地规则解析字段和日期筛选，试问题集由 `TrialSet.tsx` 管理。
+- 应用内阿霁与 macOS 原生绘制共用 `src-tauri/native/aji.h` 的色板和像素。正式版修正引用预览的本地化显示。
 
 ## 2.21.0 的实现变化
 
@@ -36,7 +42,7 @@
 
 `toolchain.json` 固定 Node.js 24.14.0、npm 11.9.0、Rust 1.99.1 和默认目标 `aarch64-apple-darwin`。Rust 工程采用 2021 edition，桌面应用和命令行工具同属 `src-tauri/Cargo.toml` 声明的工作区。前端由 TypeScript 编译检查、Vite 生成静态资源，桌面端由 Tauri 加载。安装好的 Mac 应用使用系统 WebKit，日常运行无需另开 Node.js 开发服务器。
 
-`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v2.21.0 正式发布源码。另行发布的 Apple Silicon Mac 测试映像使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
+`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v3.0.0 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
 
 以下组件版本取自两份锁文件。前端文件从 `src` 起算，原生模块从 `src-tauri/src` 起算。定位构建入口可看根目录 `package.json` 与 `scripts/desktop.mjs`。
 

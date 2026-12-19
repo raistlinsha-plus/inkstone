@@ -1,8 +1,8 @@
 # 砚台产品路线图
 
-> [3.0 Beta 1 更新与限制](DELIVERY-v3.0.0-beta.1.md) · 搜索与继续、跨批问答、32 MiB 编辑、脑图变更、周期计划、分镜与像素同伴。以下保留早期版本记录。
+> [3.0 更新与限制](DELIVERY-v3.0.0.md) · 搜索与继续、跨批问答、32 MiB 编辑、脑图变更、周期计划、分镜与像素同伴。以下保留早期版本记录。
 
-## 正式源码 · 2.21.0（10292）
+## 历史版本 · 2.21.0（10292）
 
 [正式源码与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [Apple Silicon Mac 试用包](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [安装与首次运行](QUICKSTART.md)
 
@@ -32,7 +32,7 @@
 
 | 平台 | 可用范围 |
 | --- | --- |
-| Apple 芯片 Mac，macOS 13 及以上 | 可从源码构建。另有独立的 [Mac 测试版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1)，采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证。首次打开可能受阻。 |
+| Apple 芯片 Mac，macOS 13 及以上 | 可从源码构建。另有独立的 [Mac 版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1)，采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证。首次打开可能受阻。 |
 | Windows 11 x64 | 仅提供实验性源码，暂无公开安装包。[工程验证范围](WINDOWS-ENGINEERING.zh-CN.md) |
 
 ### 已交付和已验证的范围

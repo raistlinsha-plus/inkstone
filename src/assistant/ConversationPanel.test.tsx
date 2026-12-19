@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { setLanguagePreference } from "../i18n";
-import { ConversationTimeline } from "./ConversationPanel";
+import { ConversationTimeline, EvidencePreview } from "./ConversationPanel";
 import type { Conversation, Turn } from "./types";
 import type { ChatResponse } from "../types";
 
@@ -413,5 +413,24 @@ test.each([false, true])("failed replies expose recovery next to the partial ans
     fireEvent.click(regenerate);
     fireEvent.change(models, {target:{value:"model-b"}});
     expect(retry.mock.calls.map(([turn, model]) => [turn.id,model])).toEqual([["turn",undefined],["turn","model-b"]]);
+  }
+});
+
+test.each([
+  ["en", 5, "Line 5 · Snapshot"],
+  ["en", 7, "Lines 5–7 · Snapshot"],
+  ["zh-CN", 5, "第 5 行 · 本轮来源快照"],
+  ["zh-CN", 7, "第 5–7 行 · 本轮来源快照"],
+] as const)("citation preview in %s ending at line %i", (language, endLine, expected) => {
+  setLanguagePreference(language);
+  try {
+    const source = {
+      id: 1, path: "plan.md", text: "Meet at 15:30", heading: "",
+      startLine: 5, endLine, hash: "v1", score: 1,
+    };
+    render(<EvidencePreview source={source} busy={false} onOpen={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getByText(expected, { exact: false })).toBeTruthy();
+  } finally {
+    setLanguagePreference("zh-CN");
   }
 });
