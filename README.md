@@ -1,12 +1,34 @@
 # Inkstone · 砚台
 
-[简体中文](docs/README.zh-CN.md) · **English**
+[简体中文](docs/README.zh-CN.md) · [Product tour](https://raistlinsha-plus.github.io/inkstone/?lang=en) · [Try the demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#reading) · [Join the discussion](https://github.com/raistlinsha-plus/inkstone/discussions/39)
 
-A local-first Markdown and AI workspace for Mac. Compare notes, check exactly which line changed and plan the follow-up. Bring your own model or use the editor, local search and tasks offline.
+**A local-first Markdown editor and AI workspace for Mac.** Think out loud in chat, sketch a mind map or whiteboard, then plan the week with tasks and a calendar. Motuan the cat and Aji the dragon can keep you company.
+
+砚台把 Markdown 编辑、AI 问答、本地知识库、思维导图、白板、任务、日历和像素桌宠放进同一个 Mac 工作台。
+
+[![Inkstone illustrated tour with a Markdown note, weekend plan and two pixel pets](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-overview-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en)
 
 [**v2.21.0 stable source**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [**Mac preview DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [Quick start](docs/QUICKSTART.en.md) · [Release guide](docs/DELIVERY-v2.21.0.en.md)
 
 The separate preview is for Apple Silicon Macs running macOS 13 or later. The app is ad hoc signed, without a Developer ID signature or Apple notarization. macOS may block the first launch. [Mac security alerts](https://support.apple.com/en-us/102445) · Windows 11 x64 is a source-only engineering candidate.
+
+## What can you do in Inkstone?
+
+**Start offline.** Write, search your notes, sketch and plan without an API key. Connect your own model when you want AI help. Remote services may receive selected content and charge for requests.
+
+| Feature | Try it |
+| --- | --- |
+| [Markdown editor](docs/USER-MANUAL.en.md) | Switch between visual editing, source and split view. Move a whole section, preview replacements and keep tables, math, code and Mermaid diagrams in your notes. Edit UTF-8 text up to 10 MiB per file. |
+| [AI chat & writing](docs/DELIVERY-v2.21.0.en.md) | Start a conversation without opening a notebook. Compare drafts, carry selected preferences or a progress card into the next chat, or start a temporary session. |
+| [Local knowledge base](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) | Ask one note, several documents or an entire space. Open the cited passage, compare chunking strategies and review extracted fields against the original lines. |
+| [Mind maps](docs/USER-MANUAL.en.md) | Turn an outline into a map. Use Tab for a child and Enter for a sibling, rename nodes and switch branch styles. |
+| [Whiteboards](docs/DELIVERY-v2.6.0.en.md) | Put notes, images and excerpts on a canvas. Connect shapes, align a selection and export it as PNG. Ask about the text or share a preview with a multimodal model. |
+| [Tasks & Gantt](docs/DELIVERY-v2.21.0.en.md) | Capture a personal task without a document. Nest subtasks, add the same task to several lists, move it across Kanban columns or drag out a date range in Gantt. |
+| [Calendar](docs/DELIVERY-v2.6.1.en.md) | Switch between week, month and agenda. Reschedule a plan without changing the deadline. Return to Gantt to see the new dates. |
+| [Desktop pets](docs/DELIVERY-v2.21.0.en.md) | Read with Motuan, visit the study or unlock Aji after seven active days. You can switch companions or turn off interruptions. |
+| [Image & video studio](docs/DELIVERY-v2.11.0.en.md) | Generate an illustration, compare versions and save a project. Short video generation is experimental and needs a compatible service. |
+
+**Beyond text** · [Find photos with local OCR](docs/USER-MANUAL.en.md) · [Build a topic Wiki](docs/PRODUCT.en.md) · [Check sources after a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Back up and restore](docs/USER-MANUAL.en.md#back-up-and-recover)
 
 ## Two notices, one reading group
 
@@ -17,13 +39,6 @@ The first note gives a time and a venue. The second moves the meeting to **14 Ma
 [**Try the interactive example**](https://raistlinsha-plus.github.io/inkstone/?lang=en#reading) · [Get the two Markdown files](examples/v2.21-reading/README.md)
 
 In **Documents**, open the space menu and choose **Properties → Events**. Extract the labeled lines locally, inspect the evidence and confirm the values you trust. Select that space in chat and type `/property RD-017` to check the confirmed and indexed lines.
-
-| New in 2.21 | Try it |
-| --- | --- |
-| Chat with continuity | Save a response preference, pick a progress card to resume a project, or start a temporary chat. Review what goes to your provider. |
-| Markdown and retrieval | Reorder a section, preview replacements and edit UTF-8 text up to 10 MiB. Compare retrieval by heading, separator or length before rebuilding. |
-| Tasks across lists | Add “Confirm the venue” to both Reading group and This week. Move it once on the board and see the same task in Gantt. |
-| A second companion | Unlock Aji, a pixel dragon, after seven distinct active days. Keep Motuan or switch whenever you like. |
 
 ## Ask the same question with different sources
 
@@ -54,22 +69,6 @@ A weekly report ends with a new checklist deadline. Does that also change the de
 **Starting with a blank page?** Ask for an internal announcement in AI chat, then revise it for guests. Compare drafts side by side, keep your own edits and restore earlier versions. [See the editor](docs/assets/v1.8.3/01-revision-700-en.png) · [Try a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo)
 
 The browser demo uses fictional notes and preset answers. No API key is needed. Desktop screenshots use sample data.
-
-## Work with your notes
-
-| When you want to… | In Inkstone |
-| --- | --- |
-| Write or collect material | Import copies of Markdown, TXT, JSON or Mermaid files into a space. Edit Markdown visually or alongside its source, including tables, diagrams, mind maps and charts. |
-| Share or recover one note | Check the files included in a ZIP before exporting. Recover an individual note from a verified backup as a separate copy. |
-| Work with photos | Import HEIC/HEIF, JPEG or PNG images. Search the text macOS recognizes locally, or ask a vision model about the image and save its description for later Q&A. |
-| Draft or revise | In **AI chat**, choose **Write** to draft, revise or prepare a checklist. Ask for a translation, a shorter version or a change of audience. |
-| Check a claim | Choose **Ask about this document**. Check the scope beside the composer before sending. Follow each citation back to the passage and inspect which sources the answer used. Standalone **AI chat** can also work with files selected for a single turn. |
-| Compare notes or find a record | Attach the notes, or choose a space and name files in 《brackets》. Include the full record ID for exact lookup. For a topic, use a question in your own words and inspect the cited passages. Space overviews may sample documents. |
-| Follow up on an answer | Turn a passage into a task, review its wording and select the destination note. In **Tasks**, add a due date or schedule time to work. In **Calendar**, drag the work session to reschedule it or open the source line. |
-| Maintain a project Wiki | Select the notes a Wiki may use, review proposed changes against the excerpts, and publish a topic or just its verified excerpts. Revisit the sources when they change. |
-| Read with a companion | Choose an optional pixel-art character for the page margin. Confirm completed work to unlock story chapters and illustrations, or enable focus mode for quiet writing. |
-
-[See the task list](docs/assets/v1.2.0-beta.1/en/tasks.png) · [See the calendar](docs/assets/v1.2.0-beta.1/en/calendar.png) · [Product tour](docs/PRODUCT.en.md)
 
 ## Try it from source
 
