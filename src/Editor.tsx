@@ -1,7 +1,17 @@
+import { ObjectTools, PictureDialog } from "./rich/ObjectTools";
+import type { Picture, EditorObject } from "./rich/objectCommands";
+import { SourceTools } from "./rich/SourceTools";
+import { structuredPaste } from "./rich/pasteWeb";
+import "./rich/writing.css";
+import { Sparkles, ClipboardPaste } from "lucide-react";
+import {BookOpen, GitBranch} from "lucide-react";
+import {NoteTools,type OpenTools} from "./library/NoteTools";
+import type {NoteSpace} from "./library/NoteLinks";
+import {pasteNoteImage} from "./library/pasteNoteImage";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { mindName } from "./library/mediaTypes";
 import StandaloneMindmap from "./preview/StandaloneMindmap";
-import { msg } from "./i18n";
+import { msg, translate as t } from "./i18n";
 import { dismissOnOutside } from "./platform/menu";
 import { isImeEvent } from "./platform/ime";
 import {
@@ -16,6 +26,8 @@ import {
 import type { EditorPosition } from "./document/editorSession";
 import TextEditor, { type EditorHandle as TextHandle } from "./TextEditor";
 import { DocumentSession, documentKind } from "./session";
+import { ChapterPane, FindPanel, WritingMenu, SectionList } from "./rich/ReadingTools";
+import { pagesOf,segmented } from "./rich/sections";
 import { headingOutline } from "./content/blocks";
 
 import JsonTree from "./preview/JsonTree";
@@ -44,7 +56,9 @@ interface Props {
   handleRef?: Ref<EditorHandle>;
   content: string;
   mode: EditorMode;
+  noteSpace?: NoteSpace;
   onOpenSource?: () => void;
+  rewriteSelection?: (text:string)=>void;
   path: string;
   fileTitle?: string;
   viewKey?: string;
@@ -54,7 +68,7 @@ interface Props {
   onPosition?: (selection: number, scroll: number) => void;
   onRange?: (selected: boolean) => void;
   position?: EditorPosition;
-  onOpenDoc?: (path: string) => void;
+  onOpenDoc?: (path: string,boardCard?:string) => void;
   onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
 }
@@ -72,7 +86,8 @@ export default function Editor({
   handleRef,
   content,
   mode,
-  onOpenSource,
+  noteSpace,
+  onOpenSource, rewriteSelection,
   path,
   fileTitle = path.split(/[\\/]/).pop() || path,
   viewKey = path,
@@ -105,11 +120,21 @@ export default function Editor({
   const [externalRevision, setExternalRevision] = useState(0);
   const [jump, setJump] = useState<number>();
   const [outline, setOutline] = useState(false);
+  const [find, setFind] = useState<string>();
+  const openFind=()=>{sync();setFind(inner.current?.selectedText().slice(0,160).split(/\r?\n/)[0]??"")};
+  const reveal=(from:number,to:number)=>inner.current?.revealRange?.(from,to);
   const [ratio, setRatio] = useState(50);
   const sourcePaneId = useId();
   const resizeStart = useRef({ x: 0, ratio: 50, paneWidth: 0 });
   const resizeSplit = (value: number) =>
     setRatio(Math.min(75, Math.max(25, Math.round(value))));
+  const [object,setObject] = useState<EditorObject>();
+  const [picture,setPicture] = useState<{initial:Picture;original:string}>();
+  const [selected,setSelected] = useState(false);
+  const imagePicker=useRef<HTMLInputElement>(null);
+  const imageInsertion=useRef<ReturnType<typeof captureInsertion>|undefined>(undefined);
+  const pasteMenu=useRef<HTMLDivElement>(null);
+  const [webPaste,setWebPaste] = useState<{html:string;plain:string;hasImages:boolean;original:string;anchor:number;selection:string}>();
   const [insertOpen, setInsertOpen] = useState(false);
   const insertMenuId = useId();
   const pendingInsertFocus = useRef<"first" | "last">(null);
@@ -206,6 +231,8 @@ export default function Editor({
     },
   }));
   const applyMindChange = (base: string, next: string) => {
+    if (next.length > 10 * 1024 * 1024 || (next.length > 3495253 && new TextEncoder().encode(next).byteLength > 10 * 1024 * 1024))
+      throw Error(t("修改后正文超过 10 MiB，请分批修改或拆分文档。","This edit exceeds 10 MiB. Split the note before retrying."));
     sync();
     if (doc.apply(base, next)) publishReplacement();
   };
@@ -222,23 +249,75 @@ export default function Editor({
       setExternalRevision(n => n + 1);
     }
   }, [content]);
-  const headings = useMemo(
-    () => (kind === "markdown" && outline ? headingOutline(doc.content) : []),
-    [kind, doc.content, outline],
-  );
+  const previewTooLarge = useMemo(()=>segmented(doc.content),[doc.content]);
+  const longNote=previewTooLarge&&kind==="markdown"&&!mindName(path);
+  const headings=useMemo(()=>{
+    if(kind!=="markdown"||!outline)return [];
+    if(previewTooLarge)return pagesOf(doc.content).titles;
+    const offsets=[0];
+    for(const match of doc.content.matchAll(/\n/g))offsets.push(match.index!+1);
+    return headingOutline(doc.content).map(h=>({...h,offset:offsets[h.line-1]}));
+  },[kind,outline,doc.content,previewTooLarge]);
   const locate = (n: number) => {
     setJump(undefined);
     requestAnimationFrame(() => setJump(n));
   };
-  const visualAllowed = kind === "markdown" && doc.content.length <= 300000;
+  const visualAllowed = kind === "markdown" && !previewTooLarge;
   const actualVisual = mode === "visual" && visualAllowed;
-  const previewTooLarge = doc.content.length > 300000;
   const hasPreview =
-    !previewTooLarge &&
+    (!previewTooLarge||longNote) &&
     (mode === "split" ||
       mode === "mindmap" ||
       (mode === "visual" && !actualVisual));
   const standaloneMap = mindName(path);
+  const [tools,setTools]=useState<OpenTools>()
+  function captureInsertion(){
+    const content=sync()
+    const editor=inner.current
+    if(!editor)throw Error(t("请稍候，编辑器正在打开。","Wait for the editor to load."))
+    const target=editor.captureSelection()
+    const insert=(text:string)=>{
+      if(editor!==inner.current||sync()!==content)throw Error(t("笔记已变化，请重新选择插入点。","The note changed. Select the insertion point again."))
+      editor.insertMarkdown(text,target)
+      sync()
+    }
+    return {content,insert,selection:editor.selectedText().trim()}
+  }
+  function pickImage(){
+    if(!noteSpace){inner.current?.runInsertCommand("image");return;}
+    try{
+      imageInsertion.current=captureInsertion();
+      imagePicker.current?.click();
+    }catch(e){onError(String(e))}
+  }
+  function runCommand(id:string) {
+    if(id==="image" && noteSpace)pickImage();
+    else inner.current?.runInsertCommand(id);
+    setInsertOpen(false);
+  }
+  function pasteAs(keep:boolean){
+    const data=webPaste;
+    setWebPaste(undefined);
+    if(!data||sync()!==data.original||data.anchor!==inner.current?.captureSelection().head||data.selection!==inner.current.selectedText()){
+      onError(t("插入点已变化，请重新粘贴。","The insertion point changed. Paste again."));return;
+    }
+    inner.current?.pasteWeb?.(data.plain,keep?data.html:undefined);
+  }
+  useEffect(()=>{setWebPaste(undefined);setObject(undefined);setSelected(false)},[mode,path]);
+  useEffect(()=>{
+    const menu=pasteMenu.current;
+    if(!webPaste||!menu)return;
+    menu.querySelector("button")?.focus({preventScroll:true});
+    return dismissOnOutside(event=>event.composedPath().includes(menu),()=>setWebPaste(undefined));
+  },[webPaste]);
+  function showTools(mode:OpenTools["mode"]){
+    try{
+      const captured=captureInsertion()
+      setInsertOpen(false)
+      setTools({...captured,mode})
+    }catch(e){onError(String(e))}
+  }
+
   const canvasOnly = hasPreview && mode === "mindmap" && (standaloneMap || kind === "mermaid");
   return (
     <div
@@ -247,7 +326,14 @@ export default function Editor({
       data-compact-tools={compactTools}
       className={`document-editor ${hasPreview ? "has-preview" : ""}`}
       onKeyDownCapture={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
         const target = event.target as HTMLElement;
+        if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="f"&&!isImeEvent(event.nativeEvent)&&!canvasOnly){
+          event.preventDefault();event.stopPropagation();openFind();return
+        }
+        if(webPaste&&!isImeEvent(event.nativeEvent)&&event.key==="Escape"){
+          event.preventDefault();event.stopPropagation();setWebPaste(undefined);inner.current?.focus();return;
+        }
         if (
           insertOpen &&
           !isImeEvent(event.nativeEvent) &&
@@ -296,7 +382,21 @@ export default function Editor({
         }
       }}
     >
-      <div className="editor-tools" role="group" aria-label={msg("编辑操作")}>
+      {noteSpace&&<input type="file" hidden ref={imagePicker} accept="image/png,image/jpeg,image/webp"
+        onChange={e=>{
+          const file=e.target.files?.[0], captured=imageInsertion.current;
+          e.target.value="";
+          imageInsertion.current=undefined;
+          if(!file||!captured)return;
+          void pasteNoteImage(noteSpace.current.id,file).then(captured.insert).catch(reason=>onError(String(reason)));
+        }}/>}
+      {picture&&<PictureDialog path={path} documentId={noteSpace?.current.id} initial={picture.initial} markdown={picture.original}
+        close={()=>setPicture(undefined)} save={next=>{
+          if(!inner.current?.editPicture||picture.original!==sync())throw Error(t("原文已变化，请重新选择图片。","Note changed. Select the image again."));
+          inner.current.editPicture(picture.initial,next);
+        }}/>}
+      {tools&&noteSpace&&<NoteTools space={noteSpace} draft={tools} onClose={()=>setTools(undefined)}/>}
+      <div className="editor-tools" data-writing-tools={kind==="markdown"&&!standaloneMap&&!canvasOnly} role="group" aria-label={msg("编辑操作")}>
         <div className="history-tools" role="group" aria-label={msg("历史操作")}>
           <button
             onClick={undo}
@@ -324,6 +424,15 @@ export default function Editor({
         />
         {kind === "markdown" && !standaloneMap && (
           <>
+            {!actualVisual && !canvasOnly && <SourceTools run={runCommand}/>}
+            {object && actualVisual && <ObjectTools object={object} run={a=>inner.current?.editTable?.(a)}
+              image={initial=>setPicture({initial,original:sync()})}/>}
+            {rewriteSelection&&selected&&!object&&<button type="button" className="ed-context"
+              aria-label={t("改写选段","Rewrite selection")} title={t("预览选段改写","Preview rewrite")}
+              onMouseDown={e=>e.preventDefault()}
+              onClick={()=>{const part=inner.current?.selectedText().trim();if(part)rewriteSelection(part)}}>
+              <Sparkles size={15}/><span className="toolbar-label">{t("改写","Rewrite")}</span>
+            </button>}
             <button
               className={outline ? "selected" : ""}
               onClick={() => setOutline(!outline)}
@@ -334,7 +443,11 @@ export default function Editor({
               <ListTree size={17} strokeWidth={1.75} aria-hidden="true" />
               <span className="toolbar-label">{msg("大纲")}</span>
             </button>
-            {!actualVisual && <span className="tools-spacer" />}
+            {noteSpace&&<button aria-label={t("笔记关联","Note connections")} title={t("插入链接、查看引用或生成脑图","Insert a link, view references or create a map")} onMouseDown={e=>e.preventDefault()} onClick={()=>showTools("link")}>
+              <BookOpen size={17} strokeWidth={1.75}/><span className="toolbar-label">{t("关联","Links")}</span>
+            </button>}
+            {!canvasOnly&&<WritingMenu root={editorRoot} find={openFind}/>}
+            {canvasOnly && <span className="tools-spacer" />}
             <div
               className="insert-control"
               ref={insertRoot}
@@ -379,17 +492,16 @@ export default function Editor({
                   role="menu"
                   aria-label={msg("插入内容")}
                 >
-                  {insertCommands.map((command) => (
+                  {noteSpace&&<button type="button" role="menuitem" tabIndex={-1} onMouseDown={e=>e.preventDefault()} onClick={()=>showTools("map")}><GitBranch size={15}/>{t("从文章生成脑图","Create map from note")}</button>}
+                  {insertCommands.filter(c=>actualVisual||c.id!=="clear").map((command) => (
                     <button
                       key={command.id}
                       type="button"
                       role="menuitem"
                       tabIndex={-1}
-                      disabled={!actualVisual && command.id === "clear"}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => {
-                        inner.current?.runInsertCommand(command.id);
-                        setInsertOpen(false);
+                        runCommand(command.id);
                       }}
                     >
                       <command.Icon size={15} />
@@ -422,34 +534,52 @@ export default function Editor({
             ))}
           </select>
         )}
+        {webPaste && <div ref={pasteMenu} className="ed-paste" role="group" aria-label={t("粘贴选项","Paste options")}
+            onMouseDown={e=>e.preventDefault()}>
+          <ClipboardPaste size={16}/>
+          {webPaste.hasImages&&<small>{t("跳过外部图片","Remote images skipped")}</small>}
+          <button type="button" onClick={()=>pasteAs(true)}>{t("保留结构","Keep formatting")}</button>
+          <button type="button" onClick={()=>pasteAs(false)}>{t("纯文本","Plain text")}</button>
+          <button type="button" onClick={()=>{setWebPaste(undefined);inner.current?.focus()}}>{t("取消","Cancel")}</button>
+        </div>}
       </div>
-      {!visualAllowed && mode === "visual" && (
+      {find!==undefined&&<FindPanel text={doc.content} seed={find} apply={apply} select={reveal} close={()=>{setFind(undefined);inner.current?.focus()}}/>}
+      {!visualAllowed && !longNote && mode === "visual" && (
         <div className="preview-help">
           {msg("此内容保留源码编辑与实时预览，避免转换损失。")}
         </div>
       )}
-      {previewTooLarge && mode !== "source" && (
+      {previewTooLarge && !longNote && mode !== "source" && (
         <div className="preview-help">
           {msg("文档超过 300 KB，已保留源码编辑以保持流畅；请精简后预览。")}
         </div>
       )}
       <div className="editor-panes">
         {outline && kind === "markdown" && (
-          <nav className="document-outline" aria-label={msg("文档大纲")}>
-            {headings.map((h) => (
-              <button
-                key={h.line}
-                style={{ paddingLeft: 10 + (h.depth - 1) * 10 }}
-                onClick={() => locate(h.line)}
-              >
-                {h.label}
-              </button>
-            ))}
-            {!headings.length && <p>{msg("暂无标题")}</p>}
-          </nav>
+          <SectionList titles={headings} text={doc.content} apply={apply} jump={locate}/>
         )}
         <div
           id={sourcePaneId}
+          onPasteCapture={(event)=>{
+            if(standaloneMap||kind!=="markdown"||event.defaultPrevented||!(event.target as HTMLElement).closest(".ProseMirror,.cm-content"))return
+            const clipboard=event.clipboardData
+            const plain=clipboard.getData("text/plain");
+            const web=actualVisual&&plain.trim()&&structuredPaste(clipboard.getData("text/html"));
+            if(web&&inner.current&&!(event.target as HTMLElement).closest("pre,code,textarea,input")){
+              event.preventDefault();event.stopPropagation();
+              setWebPaste({...web,plain,original:sync(),anchor:inner.current.captureSelection().head,selection:inner.current.selectedText()});
+              return;
+            }
+            if(!noteSpace)return;
+            const file=clipboard.files[0]
+            if(clipboard.files.length!==1||!file||!/^image\/(png|jpeg|webp)$/i.test(file.type)||clipboard.getData("text/plain").trim())return
+            event.preventDefault()
+            event.stopPropagation()
+            try{
+              const {insert}=captureInsertion()
+              void pasteNoteImage(noteSpace.current.id,file).then(insert).catch(reason=>onError(String(reason)))
+            }catch(e){onError(String(e))}
+          }}
           className="editor-source-pane"
           style={canvasOnly ? { display: "none" } : hasPreview ? { flex: `${ratio} 1 0px` } : undefined}
         >
@@ -463,7 +593,9 @@ export default function Editor({
             mode={actualVisual ? "visual" : "source"}
             line={jump ?? line}
             session={doc}
-            onRange={onRange}
+            onRange={has=>{setSelected(has);onRange?.(has)}}
+            pickImage={noteSpace?pickImage:undefined}
+            onObject={setObject}
             onPosition={onPosition}
             onOpenDoc={onOpenDoc}
             onOpenTask={onOpenTask}
@@ -533,8 +665,9 @@ export default function Editor({
               className="editor-preview-pane"
               style={{ flex: `${100 - ratio} 1 0px` }}
             >
-              {(standaloneMap || (kind === "mermaid" && isMermaidMindmap(doc.content)) || (mode === "mindmap" && kind === "markdown")) ? (
+              {longNote?<ChapterPane text={doc.content} path={path} onError={onError} select={reveal} position={()=>inner.current?.capturePosition()?.selection??0} apply={apply}/>:(standaloneMap || (kind === "mermaid" && isMermaidMindmap(doc.content)) || (mode === "mindmap" && kind === "markdown")) ? (
                 <StandaloneMindmap
+                  noteSpace={standaloneMap?noteSpace:undefined}
                   title={fileTitle.replace(/\.mindmap( 副本\d+)?\.md$/i, "$1")}
                   viewKey={viewKey}
                   source={doc.content}

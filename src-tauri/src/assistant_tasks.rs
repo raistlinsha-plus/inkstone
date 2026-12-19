@@ -78,7 +78,9 @@ pub(crate) fn is_task_note(path: &str) -> bool {
         .rsplit_once(" 副本")
         .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
         .map_or(stem, |(prefix, _)| prefix);
-    !crate::media::supported(Path::new(stem)) && !stem.to_ascii_lowercase().ends_with(".mindmap")
+    !crate::media::supported(Path::new(stem))
+        && !stem.to_ascii_lowercase().ends_with(".mindmap")
+        && !stem.to_ascii_lowercase().ends_with(".board")
 }
 
 fn target(data: &Path, project: &str, document: &str) -> Result<(Workspace, String), String> {
@@ -953,4 +955,70 @@ mod workflow {
         assert_eq!(note, after);
         assert!(!note.contains("Draft a guide"));
     }
+}
+
+#[derive(Serialize)]
+pub struct ClipReceipt {
+    before: String,
+    after: String,
+    hash: String,
+    warning: Option<String>,
+}
+fn append_clip(
+    data: &Path,
+    project: &str,
+    document: &str,
+    expected: &str,
+    markdown: &str,
+) -> Result<ClipReceipt, String> {
+    let _permit = maintenance::mutation(data)?;
+    let (ws, path) = target(data, project, document)?;
+    if markdown.trim().is_empty()
+        || markdown.len() > 512 * 1024
+        || !markdown.starts_with("> ")
+        || path.to_ascii_lowercase().ends_with(".board.md")
+    {
+        return Err("请检查摘录内容与目标文档".into());
+    }
+    documents::with_write_lock(&ws.root, || {
+        let note = read_task_note(&ws, data, &path)?;
+        if note.missing || note.draft.is_some() || note.hash != expected {
+            return Err("笔记已变化或有未保存的草稿，请重新预览".into());
+        }
+        let after = format!("{}\n\n{}\n", note.content, markdown);
+        let saved = documents::save_if_clean(&ws, data, &path, &after, expected)?;
+        Ok(ClipReceipt {
+            before: note.content,
+            after,
+            hash: saved.hash,
+            warning: saved.warning,
+        })
+    })
+}
+#[tauri::command]
+pub fn clip_append(
+    state: State<'_, AppState>,
+    project_id: String,
+    document_id: String,
+    expected: String,
+    markdown: String,
+) -> Result<ClipReceipt, String> {
+    append_clip(
+        &state.data_dir,
+        &project_id,
+        &document_id,
+        &expected,
+        &markdown,
+    )
+}
+
+#[test]
+fn clip_refuses_stale_note_and_does_not_append_twice() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let doc = library::create_document(data, "inbox", "旅程.md", "# Day").unwrap();
+    let old = files::hash("# Day");
+    let add = || append_clip(data, "inbox", &doc.id, &old, "> 一段旅行");
+    assert_eq!(add().unwrap().after, "# Day\n\n> 一段旅行\n");
+    assert!(add().is_err());
 }

@@ -191,7 +191,7 @@ pub(super) fn extract(path: &Path, ext: &str) -> Result<(String, Original), Stri
         }
         note.push('\n');
         if note.len() as u64 > files::MAX_FILE {
-            return Err("转换后的正文超过 2 MB，请分卷导入".into());
+            return Err("转换后的正文超过 10 MiB，请分卷导入".into());
         }
     }
     Ok((note, Original { relative, bytes }))

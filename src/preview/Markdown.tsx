@@ -1,3 +1,4 @@
+import { boardCardId } from "../board/outline";
 import { msg, translate as t } from "../i18n";
 import {
   useEffect,
@@ -127,7 +128,7 @@ export default function Markdown({
   onApply?: (base: string, next: string) => void;
   onLocate?: (line: number) => void;
   onError?: (error: string) => void;
-  onOpenDoc?: (path: string) => void;
+  onOpenDoc?: (path: string,boardCard?:string) => void;
   onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
   viewKey?: string;
@@ -253,7 +254,9 @@ export default function Markdown({
         const base = new URL(path, "https://workspace.invalid/"),
           dest = new URL(url, base);
         if (dest.origin !== base.origin) throw Error("不支持的链接");
-        onOpenDoc(decodeURIComponent(dest.pathname.slice(1)));
+        const destination=decodeURIComponent(dest.pathname.slice(1)),card=boardCardId(dest.hash);
+        if(card)onOpenDoc(destination,card);
+        else onOpenDoc(destination);
       } catch (e) {
         onError?.(String(e));
       }

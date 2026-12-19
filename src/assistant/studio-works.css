@@ -1,0 +1,114 @@
+.studio-shell .studio-nav {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.studio-shell .sw-head select {
+  flex: 1;
+  min-width: 0;
+}
+.studio-shell :is(.sw-filter, .sw-head) button {
+  flex: none;
+}
+.studio-shell .sw-filter input {
+  flex: 1;
+  min-width: 0;
+}
+.sw-head > svg {
+  color: var(--ui-accent);
+  flex: none;
+}
+.sw-rows {
+  display: grid;
+  gap: 8px;
+}
+.sw-row {
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  display: grid;
+  gap: 4px;
+  overflow: hidden;
+}
+.sw-row[data-picked="true"] {
+  background: var(--ui-surface);
+}
+.sw-asset {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  color: var(--ui-text);
+  text-align: left;
+  background: none;
+}
+.sw-asset span:last-child {
+  min-width: 0;
+  line-height: 1.5;
+  display: grid;
+}
+.sw-asset :is(b, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sw-asset b {
+  font-size: 13px;
+  font-weight: 550;
+}
+.sw-check {
+  display: grid;
+  place-items: center;
+  color: var(--ui-muted);
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--ui-hover);
+  flex: none;
+}
+.sw-asset[aria-pressed="true"] .sw-check {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.sw-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+  padding: 0 8px 8px;
+}
+.sw-row-actions button {
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-text);
+  font-size: 12px;
+  border-radius: 7px;
+}
+.studio-shell :is(.sw-filter, .sw-row-actions) button[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  font-weight: 550;
+}
+.sw-row-actions button:first-child,
+.sw-footer > small,
+.sw-footer > span {
+  margin-right: auto;
+}
+.sw-footer > span {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .sw-head,
+  .sw-filter {
+    flex-wrap: wrap;
+  }
+  .studio-shell .sw-filter input {
+    flex-basis: 100%;
+  }
+}

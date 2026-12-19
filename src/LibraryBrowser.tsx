@@ -1,3 +1,5 @@
+import Attributes from "./knowledge/Attributes";
+import { TableProperties } from "lucide-react";
 import TopicSpaceTabs from "./knowledge/TopicSpaceTabs";
 import ImageGeneration from "./assistant/ImageGeneration";
 import DirectImagePreview from "./library/DirectImagePreview";
@@ -8,15 +10,16 @@ import {
   folderParent,
   folderName,
 } from "./library/FolderPath";
-import { imageName, mindName, label } from "./library/mediaTypes";
+import { CreateEntry, type NewDocumentRequest, type NewEntry } from "./library/CreateEntry";
+import { LibraryMenu, NewMenu, SpacePicker } from "./library/LibraryMenus";
+import { imageName, boardName, mindName, label } from "./library/mediaTypes";
 import { layout, empty, FolderTree } from "./library/Organization";
 
-import { Image as Photo, Network, Layers, Folder, Settings2, BookOpen } from "lucide-react";
+import { Image as Photo, PanelsTopLeft, Network, Folder, Settings2, X } from "lucide-react";
 import ModalDialog from "./ModalDialog";
 import SpaceNameDialog from "./library/SpaceNameDialog";
 import { translate as t, msg, documentCount } from "./i18n";
 import {
-  dismissDetailsOnOutside,
   dismissOnOutside,
   focusMenuButton,
 } from "./platform/menu";
@@ -40,11 +43,7 @@ import TrashDialog from "./library/TrashDialog";
 import { invoke } from "@tauri-apps/api/core";
 import {
   FileText,
-  FolderPlus,
-  Upload,
-  Plus,
   Trash2,
-  FolderOpen,
   Download,
   MoreHorizontal,
   Pencil,
@@ -63,6 +62,7 @@ interface Props {
   view: LibraryView;
   projectId: string;
   compact?: boolean;
+  sidebarVisible?: boolean;
   browseFolder?: string;
   onBrowseFolder?: (path: string) => void;
   onSpaces?: () => void;
@@ -71,7 +71,7 @@ interface Props {
   selected?: string;
   onProject: (id: string, committed?: boolean) => void;
   onOpen: (doc: LibraryDocument) => void;
-  onNew: (folder?: string) => void;
+  onNew: (folder?: string, request?: NewDocumentRequest) => void;
   onImport: (task?: ImportTask, folder?: string) => void;
   onSearch?: () => void;
   onRefresh: () => Promise<void>;
@@ -95,6 +95,7 @@ export default function LibraryBrowser({
   view,
   projectId,
   compact,
+  sidebarVisible,
   browseFolder,
   onBrowseFolder,
   onSpaces,
@@ -133,7 +134,7 @@ export default function LibraryBrowser({
     tab: "source" | "history";
   } | null>(null);
   const [naming, setNaming] = useState<"new" | LibraryProject | null>(null);
-  const spaceSelector = useRef<HTMLSelectElement>(null);
+  const spaceSelector = useRef<HTMLButtonElement>(null);
   const {
     preferences,
     update: updateView,
@@ -291,7 +292,7 @@ export default function LibraryBrowser({
 
   const [action, setAction] = useState(""),
     [value, setValue] = useState(""),
-    [prompt, setPrompt] = useState(""),
+    [actionError, setActionError] = useState(""),
     [working, setWorking] = useState(false);
   const [moveDoc, setMoveDoc] = useState("");
   useEffect(() => {
@@ -341,23 +342,23 @@ export default function LibraryBrowser({
           ? folderParent(folder)
           : "",
     );
-    setPrompt("");
+    setActionError("");
     setMenu("");
     setAction(kind);
   }
-  async function applyAction() {
-    if (working || busy) return;
+  const actionPending = useRef(false);
+  async function applyAction(entry?: NewEntry) {
+    if (actionPending.current || busy) return;
+    actionPending.current = true;
     setWorking(true);
-    let doc: LibraryDocument | undefined;
+    setActionError("");
+    let committed = false;
     try {
-      if (action === "folder") {
-        const leaf = value.trim();
-        if (!leaf || leaf.includes("/"))
-          throw Error(t("请输入单个文件夹名称", "Enter a single folder name"));
-        const path = destination ? destination + "/" + leaf : leaf;
-        await layout(projectId, "folder", path);
+      if (action === "folder" && entry) {
+        const path = [entry.folder, entry.title].filter(Boolean).join("/");
+        setOrgan(await layout(projectId, "folder", path));
+        committed = true;
         navigate(path);
-        setTab("all");
       } else if (action === "renameFolder" || action === "moveFolder") {
         const name =
           action === "renameFolder" ? value.trim() : folderName(folder);
@@ -374,35 +375,16 @@ export default function LibraryBrowser({
         navigate(folderParent(folder));
       } else if (action === "move") {
         await layout(projectId, "move", value, moveDoc);
-      } else {
-        if (!(await onBeforeAction())) return;
-        if (action === "paste") {
-          doc = await invoke<LibraryDocument>("library_create_document", {
-            projectId,
-            folder: destination,
-            title: /\.md$/i.test(value.trim())
-              ? value.trim()
-              : value.trim() + ".md",
-            content: prompt,
-          });
-        } else if (action === "map") {
-          const title = value.trim() || t("思维脑图", "Mind map");
-          doc = await invoke<LibraryDocument>("library_create_document", {
-            projectId,
-            title: title + ".mindmap.md",
-            folder: destination,
-            content:
-              "# " + title + "\n\n- " + t("第一个想法", "First idea") + "\n",
-          });
-        }
       }
       window.dispatchEvent(new Event("inkstone-folders"));
-      await onRefresh();
       setAction("");
-      if (doc) onOpen(doc);
+      await onRefresh();
     } catch (e) {
-      onError(e);
+      if (action === "folder" && !committed)
+        setActionError(String(e).replace(/^Error: /, ""));
+      else onError(e);
     } finally {
+      actionPending.current = false;
       setWorking(false);
     }
   }
@@ -432,6 +414,9 @@ export default function LibraryBrowser({
     : view.documents.filter(
         (doc) => doc.projectId === projectId && doc.status === "ready",
       );
+  const resume = !folder && tab === "all" && typeFilter === "all" && !query
+    ? readyDocuments.filter(d => d.opened > 0).sort((a, b) => b.opened - a.opened).slice(0, 2)
+    : [];
   const showingFirstUse =
     !compact && !folder && !!firstUseGuide && readyDocuments.length === 0;
   const filtered = Boolean(query || (!compact && typeFilter !== "all"));
@@ -451,6 +436,7 @@ export default function LibraryBrowser({
     }
     rememberAnchor();
   }, [order]);
+  const [showAttributes,setAttributes]=useState(false);
   const [bundle,setBundle] = useState<{projectId: string; documentId: string|null; title: string}|null>(null);
   const [pages, setPages] = useState<Record<string, {start:number;limit:number}>>({});
   useEffect(() => {
@@ -531,6 +517,11 @@ export default function LibraryBrowser({
             <button
               className="library-open"
               data-nav-key={d.id}
+              draggable={d.status==="ready" && !busy}
+              onDragStart={event=>{
+                event.dataTransfer.setData("application/x-inkstone-document", d.id);
+                event.dataTransfer.effectAllowed = "copy";
+              }}
               title={d.title}
               aria-current={
                 selected === d.path && d.projectId === projectId
@@ -550,6 +541,8 @@ export default function LibraryBrowser({
                 <Pin size={compact ? 14 : 20} aria-label={msg("已置顶")} />
               ) : imageName(d.path) ? (
                 <Photo size={compact ? 14 : 20} />
+              ) : boardName(d.path) ? (
+                <PanelsTopLeft size={compact ? 14 : 20} />
               ) : mindName(d.path) ? (
                 <Network size={compact ? 14 : 20} />
               ) : (
@@ -785,6 +778,21 @@ export default function LibraryBrowser({
     </button>}
     </>;
   };
+  const space = project?.title ?? msg("我的文档");
+  const creation = (
+    <NewMenu
+      disabled={busy || working || !!project?.archived}
+      space={space}
+      folder={destination}
+      start={(kind) => {
+        if (kind === "folder" || kind === "generate") startAction(kind);
+        else onNew(destination, { kind, folders: organ.folders });
+      }}
+      importDoc={() => onImport(undefined, destination)}
+      openImages={() => void pickImages()}
+      topics={compact && onTopics ? () => onTopics() : undefined}
+    />
+  );
   return (
     <section
       ref={pageRef}
@@ -793,6 +801,8 @@ export default function LibraryBrowser({
         if (
           compact ||
           busy ||
+          working ||
+          project?.archived ||
           action ||
           (e.target as HTMLElement).closest(
             "input, textarea, [contenteditable=true]",
@@ -802,9 +812,7 @@ export default function LibraryBrowser({
         const text = e.clipboardData.getData("text/plain");
         if (!text.trim()) return;
         e.preventDefault();
-        startAction("paste");
-        setValue(t("剪贴笔记", "Clipboard note"));
-        setPrompt(text);
+        onNew(destination, { kind: "paste", folders: organ.folders, text });
       }}
       className={`library-browser ${compact ? "compact" : ""}`}
       aria-label={compact ? msg("文档库侧栏") : msg("我的文档")}
@@ -822,37 +830,6 @@ export default function LibraryBrowser({
         }
       }}
     >
-      {compact && (
-        <div className="space-entry">
-          <button disabled={busy} onClick={onSpaces}>
-            <Layers size={15} />
-            {t("我的空间", "My spaces")}
-          </button>
-          <details
-            ref={dismissDetailsOnOutside}
-            onClick={(e) => {
-              if ((e.target as Element).closest("button"))
-                e.currentTarget.open = false;
-            }}
-          >
-            <summary>{t("创建与整理", "Create and organize")}</summary>
-            <div>
-              <button onClick={() => void pickImages()}>
-                {t("打开图片…", "Open images…")}
-              </button>
-              <button onClick={() => startAction("folder")}>
-                {t("新建文件夹", "New folder")}
-              </button>
-              <button onClick={() => startAction("map")}>
-                {t("新建独立脑图", "New mind map")}
-              </button>
-              <button onClick={() => startAction("generate")}>
-                {t("生成图片", "Generate image")}
-              </button>
-            </div>
-          </details>
-        </div>
-      )}
       {previewFiles.length > 0 && (
         <DirectImagePreview
           files={previewFiles}
@@ -871,11 +848,25 @@ export default function LibraryBrowser({
           }}
         />
       )}
+      {showAttributes && <Attributes key={projectId} docs={view.documents.filter(d=>d.projectId===projectId && d.status==="ready" && /\.(?:md|txt|markdown)$/i.test(d.path))}
+        projectId={projectId} initial={topicDocs} onOpen={onOpen} onClose={()=>setAttributes(false)} />}
       {action === "generate" && (
         <ImageGeneration projects={view.projects} projectId={projectId} initialFolder={destination}
           onRefresh={onRefresh} onOpen={onOpen} onClose={() => setAction("")} />
       )}
-      {action && action !== "generate" && (
+      {action === "folder" && (
+        <CreateEntry
+          kind="folder"
+          space={space}
+          folder={destination}
+          folders={organ.folders}
+          busy={busy || working}
+          error={actionError}
+          close={() => setAction("")}
+          submit={(entry) => void applyAction(entry)}
+        />
+      )}
+      {action && action !== "generate" && action !== "folder" && (
         <ModalDialog
           label={t("空间操作", "Space action")}
           busy={working}
@@ -896,15 +887,7 @@ export default function LibraryBrowser({
                   ? t("移动文件夹", "Move folder")
                   : action === "deleteFolder"
                     ? t("删除空文件夹", "Delete empty folder")
-                    : action === "paste"
-                      ? t("将文本粘贴为文档", "Paste text as a document")
-                      : action === "folder"
-                        ? t("新建文件夹", "New folder")
-                        : action === "move"
-                          ? t("移动到文件夹", "Move to folder")
-                          : action === "map"
-                            ? t("新建脑图", "New mind map")
-                            : t("生成图片", "Generate image")}
+                    : t("移动到文件夹", "Move to folder")}
             </h2>
             {action === "deleteFolder" ? (
               <p>
@@ -936,16 +919,6 @@ export default function LibraryBrowser({
                 onChange={(e) => setValue(e.target.value)}
               />
             )}
-            {action === "paste" && (
-              <textarea
-                autoFocus
-                required
-                aria-label={t("粘贴的文本", "Pasted text")}
-                placeholder={t("在这里粘贴文本…", "Paste your text here…")}
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-              />
-            )}
             <div>
               <button
                 type="button"
@@ -959,8 +932,7 @@ export default function LibraryBrowser({
                   working ||
                   busy ||
                   (!["move", "moveFolder", "deleteFolder"].includes(action) &&
-                    !value.trim()) ||
-                  (action === "paste" && !prompt.trim())
+                    !value.trim())
                 }
               >
                 {working ? t("处理中…", "Working…") : msg("确定")}
@@ -1004,162 +976,96 @@ export default function LibraryBrowser({
             </p>
           </div>
           <div className="library-heading-actions">
-            {onManage && <button type="button" className="button" disabled={busy} onClick={onManage}>
-              <Settings2 size={15}/>{t("空间管理","Manage space")}
-            </button>}
-            <button
-              className="button primary"
-              disabled={busy}
-              onClick={() => onNew(destination)}
-            >
-              <Plus size={15} /> {msg("新建文档")}
-            </button>
-            {!showingFirstUse && (
-              <button
-                className="button"
-                disabled={busy}
-                onClick={() => onImport(undefined, destination)}
-              >
-                <Upload size={15} /> {msg("导入文档")}
+            {projectId && !project?.archived && <button className="attr-entry" disabled={busy} onClick={()=>setAttributes(true)}><TableProperties size={15}/>{t("属性表","Properties")}</button>}
+            {!sidebarVisible && creation}
+            {!sidebarVisible && onManage && (
+              <button type="button" className="space-picker-settings" disabled={busy}
+                title={t("空间管理", "Manage space")} aria-label={t("空间管理", "Manage space")} onClick={onManage}>
+                <Settings2 size={16} />
               </button>
             )}
+            <LibraryMenu
+              className="library-more-tools"
+              label={folder ? t("文件夹操作", "Folder actions") : msg("空间工具")}
+              trigger={<MoreHorizontal size={17} />}
+              disabled={busy}
+            >
+              {folder && (
+                <>
+                  <button type="button" role="menuitem" tabIndex={-1}
+                    disabled={busy}
+                    onClick={() => startAction("renameFolder")}
+                  >
+                    <Pencil size={15} />
+                    {t("重命名文件夹", "Rename folder")}
+                  </button>
+                  <button type="button" role="menuitem" tabIndex={-1} disabled={busy} onClick={() => startAction("moveFolder")}>
+                    <Folder size={15} />
+                    {t("移动文件夹", "Move folder")}
+                  </button>
+                  <button type="button" role="menuitem" tabIndex={-1}
+                    disabled={
+                      busy ||
+                      childFolders(organ.folders, folder).length > 0 ||
+                      Object.values(organ.locations).includes(folder)
+                    }
+                    onClick={() => startAction("deleteFolder")}
+                  >
+                    <Trash2 size={15} />
+                    {t("删除空文件夹", "Delete empty folder")}
+                  </button>
+                </>
+              )}
+              {!folder && (
+                <>
+                  {onSearch && readyDocuments.length > 0 && (
+                    <button type="button" role="menuitem" tabIndex={-1} disabled={busy} onClick={onSearch}>
+                      <Search size={15} /> {msg("搜索这些资料")}
+                    </button>
+                  )}
+                  <button type="button" role="menuitem" tabIndex={-1} disabled={busy || !onIndex} onClick={onIndex}>
+                    <Database size={15} /> {msg("查看逐文档索引")}
+                  </button>
+                  <button type="button" role="menuitem" tabIndex={-1} disabled={busy} onClick={() => void exportDoc()}>
+                    <Download size={15} /> {msg("导出空间")}
+                  </button>
+                  <button type="button" role="menuitem" tabIndex={-1} disabled={busy || !onBackup} onClick={onBackup}>
+                    <Archive size={15} /> {msg("备份与恢复预演")}
+                  </button>
+                </>
+              )}
+            </LibraryMenu>
           </div>
         </header>
       )}
-      {!compact && (
-        <div
-          className="library-space-tools"
-          role="group"
-          aria-label={msg("空间工具")}
-        >
-          <button disabled={busy} onClick={() => startAction("folder")}>
-            <FolderPlus size={15} />
-            {t("新建文件夹", "New folder")}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              startAction("paste");
-              setValue(t("剪贴笔记", "Clipboard note"));
-            }}
-          >
-            <FileText size={15} />
-            {t("粘贴文本", "Paste text")}
-          </button>
-          {folder && (
-            <>
-              <button
-                disabled={busy}
-                onClick={() => startAction("renameFolder")}
-              >
-                <Pencil size={15} />
-                {t("重命名文件夹", "Rename folder")}
-              </button>
-              <button disabled={busy} onClick={() => startAction("moveFolder")}>
-                <Folder size={15} />
-                {t("移动文件夹", "Move folder")}
-              </button>
-              <button
-                disabled={
-                  busy ||
-                  childFolders(organ.folders, folder).length > 0 ||
-                  Object.values(organ.locations).includes(folder)
-                }
-                onClick={() => startAction("deleteFolder")}
-              >
-                <Trash2 size={15} />
-                {t("删除空文件夹", "Delete empty folder")}
-              </button>
-            </>
-          )}
-          {!folder && (
-            <>
-              {onSearch && readyDocuments.length > 0 && (
-                <button disabled={busy} onClick={onSearch}>
-                  <Search size={15} /> {msg("搜索这些资料")}
-                </button>
-              )}
-              <button disabled={busy || !onIndex} onClick={onIndex}>
-                <Database size={15} /> {msg("查看逐文档索引")}
-              </button>
-              <button disabled={busy} onClick={() => void exportDoc()}>
-                <Download size={15} /> {msg("导出空间")}
-              </button>
-              <button disabled={busy || !onBackup} onClick={onBackup}>
-                <Archive size={15} /> {msg("备份与恢复预演")}
-              </button>
-            </>
-          )}
+      {!compact && !folder && firstUseGuide}
+      {resume.length > 0 && (
+        <div className="space-resume">
+          <strong>{t("继续阅读", "Resume")}</strong>
+          {resume.map(d => (
+            <button disabled={busy} key={d.id}
+              aria-label={t("继续阅读 ", "Resume ") + d.title} onClick={() => onOpen(d)}>
+              <FileText size={14} /><span>{d.title}</span>
+            </button>
+          ))}
         </div>
       )}
-      {!compact && !folder && firstUseGuide}
-      {!compact && !folder && readyDocuments.length>0 && tab==="all" && !filtered && <div className="space-resume">
-        {onManage&&<button disabled={busy} onClick={onManage}><Settings2 size={15}/>{t("检查可问范围","Check searchable notes")}</button>}
-        {readyDocuments.some(d=>d.opened>0) && <><strong>{t("继续阅读","Resume")}</strong>
-          {readyDocuments.filter(d=>d.opened>0).sort((a,b)=>b.opened-a.opened).slice(0,2).map(d=><button disabled={busy} key={d.id} aria-label={t("继续阅读 ","Resume ")+d.title} onClick={()=>onOpen(d)}><FileText size={14}/><span>{d.title}</span></button>)}</>}
-      </div>}
       <div className="library-controls">
         {compact && (
-          <div className="library-project">
-            <select
-              ref={spaceSelector}
-              aria-label={compact ? msg("当前空间") : msg("文档空间")}
-              disabled={busy}
-              value={projectId}
-              onChange={(e) => {
-                setTab("all");
-                onProject(e.target.value);
-              }}
-            >
-              {view.projects
-                .filter((p) => !p.archived || p.id === projectId)
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-            </select>
-            <button
-              title={msg("新建空间")}
-              aria-label={msg("新建空间")}
-              disabled={busy}
-              onClick={() => setNaming("new")}
-            >
-              <FolderPlus size={16} />
-            </button>
-            <button
-              className="icon-button"
-              title={msg("重命名空间")}
-              aria-label={msg("重命名空间")}
-              disabled={busy || !project}
-              onClick={() => project && setNaming(project)}
-            >
-              <Pencil size={16} />
-            </button>
-            {onManage && <button className="icon-button" type="button" disabled={busy} onClick={onManage}
-              aria-label={t("空间管理","Manage space")} title={t("空间管理","Manage space")}><Settings2 size={16}/></button>}
-            {!compact && (
-              <>
-                <button
-                  className="text-button"
-                  disabled={busy}
-                  onClick={() => void exportDoc()}
-                >
-                  <Download size={14} />
-                  {msg("导出空间")}
-                </button>
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    void invoke("library_reveal", { projectId }).catch(onError)
-                  }
-                >
-                  <FolderOpen size={14} />
-                  {msg("打开文件夹")}
-                </button>
-              </>
-            )}
-          </div>
+          <SpacePicker
+            project={project}
+            projects={view.projects}
+            busy={busy}
+            anchor={spaceSelector}
+            choose={(id) => {
+              setTab("all");
+              onProject(id);
+            }}
+            name={setNaming}
+            manage={onManage}
+            spaces={onSpaces}
+            properties={()=>setAttributes(true)}
+          />
         )}
         {naming && (
           <SpaceNameDialog
@@ -1177,30 +1083,25 @@ export default function LibraryBrowser({
             }}
           />
         )}
+        {compact && creation}
         {compact && (
-          <div className="library-shortcuts">
-            <button disabled={busy} onClick={() => onNew(destination)}>
-              <Plus size={13} strokeWidth={2} aria-hidden="true" />
-              <span>{msg("新建")}</span>
-            </button>
-            <button
-              disabled={busy}
-              onClick={() => onImport(undefined, destination)}
-            >
-              <Upload size={13} strokeWidth={2} aria-hidden="true" />
-              <span>{msg("导入文档")}</span>
-            </button>
-            {onTopics && <button type="button" disabled={busy} onClick={()=>onTopics()} title={t("知识专题","Topics")} aria-label={t("知识专题","Topics")}><BookOpen size={13}/><span>{t("专题","Topics")}</span></button>}
+          <div className="library-title-search">
+            <Search size={15} aria-hidden />
+            <input
+              className="library-search"
+              aria-label={msg("查找文档")}
+              placeholder={msg("查找文档标题…")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && <button type="button" aria-label={msg("清除筛选")}
+              onClick={(e) => {
+                e.currentTarget.parentElement?.querySelector("input")?.focus();
+                setQuery("");
+              }}>
+              <X size={14} />
+            </button>}
           </div>
-        )}
-        {compact && (
-          <input
-            className="library-search"
-            aria-label={compact ? msg("查找文档") : msg("搜索我的文档")}
-            placeholder={msg("查找文档标题…")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
         )}
         {!compact && onTopics && projectId && <TopicSpaceTabs projectId={projectId} count={topicDocs.length}
           open={create=>onTopics(create?topicDocs:undefined)} />}
@@ -1231,36 +1132,27 @@ export default function LibraryBrowser({
             </button>
           ))}
         </div>
-        {!compact && (
-          <div
-            className="workbench-type-filter"
-            role="group"
-            aria-label={msg("文档类型筛选")}
-          >
-            {[
-              ["all", msg("全部类型")],
-              ["md", "Markdown"],
-              ["image", t("图片", "Images")],
-              ["mindmap", t("脑图", "Mind maps")],
-              ["txt", msg("纯文本")],
-              ["json", "JSON"],
-              ["mmd", "Mermaid"],
-            ].map(([id, label]) => (
-              <button
-                key={id}
-                aria-pressed={typeFilter === id}
-                onClick={() => setTypeFilter(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="library-list-meta">
           <span>
             {documentCount(docs.length, tab === "trash")}
             {query && <> · {msg("匹配")}</>}
           </span>
+          {!compact && <label className="library-format-filter">
+            {t("筛选", "Filter")}
+            <select aria-label={msg("文档类型筛选")} value={typeFilter}
+              onChange={e => { anchor.current=null; setTypeFilter(e.target.value); }}>
+            {[
+              ["all", msg("全部类型")],
+              ["md", "Markdown"],
+              ["image", t("图片", "Images")],
+              ["mindmap", t("脑图", "Mind maps")],
+              ["board", t("白板", "Whiteboards")],
+              ["txt", msg("纯文本")],
+              ["json", "JSON"],
+              ["mmd", "Mermaid"],
+            ].map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>}
           {tab !== "recent" && tab !== "trash" && (
             <label>
               {msg("排序")}
@@ -1382,7 +1274,7 @@ export default function LibraryBrowser({
                 {msg("清除筛选")}
               </button>
             ) : (
-              tab === "all" &&
+              !compact && tab === "all" &&
               !showingFirstUse && (
                 <button
                   disabled={busy}

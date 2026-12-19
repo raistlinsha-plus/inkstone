@@ -36,6 +36,7 @@ function serviceOrigin(address: string): string | null {
 
 export default function SettingsModal({
   focusService,
+  suggestedChat,
   value,
   initialTab = "embedding",
   chatSetupOnly = false,
@@ -48,6 +49,7 @@ export default function SettingsModal({
   value: Settings;
   initialTab?: Tab;
   focusService?: string;
+  suggestedChat?:string;
   chatSetupOnly?: boolean;
   onClose: () => void;
   onSave: (settings: Settings) => void;
@@ -727,6 +729,7 @@ export default function SettingsModal({
         <ModelServices
           value={value}
           focusService={focusService}
+          suggestedChat={suggestedChat}
           firstUse={chatSetupOnly}
           onClose={onClose}
           onSave={onSave}

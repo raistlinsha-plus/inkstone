@@ -68,9 +68,21 @@
 :root .workspace-shell .knowledge-panel .agent-composer textarea:focus-visible,
 :root .workspace-shell .knowledge-panel .search-form input:focus-visible,
 :root .workspace-shell .workspace-manager .space-search input:focus-visible,
-:root .workspace-shell .task-quick-title input:focus-visible {
+:root .workspace-shell .task-quick-title input:focus-visible,
+/* These controls draw focus on the containing surface. */
+:root .workspace-shell .wb-card .wb-text textarea:focus-visible,
+:root .modal.chat-image-dialog .chat-image-list input[type="search"]:focus-visible,
+:root .modal.quick-search .quick-search-head input:focus-visible {
   outline: none;
   box-shadow: none;
+}
+/* Keep inline diagram inputs distinct from ordinary form controls. */
+:root .workspace-shell .editable-mind .mind-inline-editor input:focus-visible,
+:root .workspace-shell .wb .wb-context input:focus-visible {
+  outline: none;
+  caret-color: var(--ui-focus);
+  border-color: var(--ui-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-focus) 12%, transparent);
 }
 :root .modal .modal-actions .button {
   min-height: var(--field-height);
@@ -88,5 +100,27 @@
 
 @media (forced-colors: active) {
   :root { --ui-focus: Highlight; }
+  :root .workspace-shell .editable-mind .mind-inline-editor input:focus-visible,
+  :root .workspace-shell .wb .wb-context input:focus-visible,
+  :root .modal.chat-image-dialog .chat-image-list label:focus-within,
+  :root .modal.quick-search .quick-search-head:has(input:focus) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
   :root .modal [aria-invalid="true"]:focus-visible { outline-color: Highlight; }
 }
+
+.modal .modal-heading > button.icon-button,
+.modal button:has(> svg.lucide-x:only-child) {
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  width:32px;
+  height:32px;
+  flex:none;
+  padding:0;
+  border-radius:8px;
+  transition:background-color .13s;
+}
+.modal .modal-heading > button.icon-button:hover:enabled,
+.modal button:has(> svg.lucide-x:only-child):hover:enabled { background:var(--ui-hover); }

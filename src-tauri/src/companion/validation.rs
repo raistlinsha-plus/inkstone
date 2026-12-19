@@ -27,7 +27,8 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
         }
     }
     let d = load(&c)?;
-    if !valid_character(&d.settings.character_id)
+    if !pond::available(&d, &d.settings.character_id)
+        || !pond::valid(&d)
         || !["focus", "gentle"].contains(&d.settings.mode.as_str())
         || d.timezone.parse::<Tz>().is_err()
     {

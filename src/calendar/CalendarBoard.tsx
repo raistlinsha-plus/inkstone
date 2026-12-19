@@ -1,24 +1,52 @@
+import PlanningHint from "./PlanningHint";
 import { calendarEventLabel } from "./localizedCalendar";
 import { msg } from "../i18n";
 import { useLocale } from "../i18n";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
 import type { CalendarRef } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import zhCn from "@fullcalendar/react/locales/zh-cn";
-import { dateInZone, type CalendarEvent } from "../content/calendar";
+import {
+  addDays,
+  dateInZone,
+  eventDay,
+  eventEndDay,
+  type CalendarEvent,
+} from "../content/calendar";
 import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/monarch/theme.css";
 import "@fullcalendar/react/themes/monarch/palettes/green.css";
 import "./calendar.css";
-const FullCalendar = lazy(() => import("@fullcalendar/react"));
+const loadBoard = () => import("@fullcalendar/react");
+const FullCalendar = lazy(loadBoard);
+const plugins = [themePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin];
+// Warm just the local renderer while idle. Do not read any library content.
+if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+  window.requestIdleCallback(
+    () => {
+      void loadBoard().catch(() => {});
+    },
+    { timeout: 2500 },
+  );
+}
 export interface CalendarRow {
   key: string;
   event: CalendarEvent;
   source?: string;
   slotSourceHash?: string;
+  planSourceHash?: string;
+  personal?: boolean;
 }
 interface Props {
   rows: CalendarRow[];
@@ -29,6 +57,12 @@ interface Props {
   onDate: (date: string, time?: string, allDay?: boolean) => void;
   onEdit: (key: string) => void;
   onSchedule?: (key: string, date: Date | string) => void;
+  onMovePlan?: (
+    key: string,
+    expectedHash: string,
+    start: string,
+    end: string,
+  ) => void;
   onMoveSlot?: (
     key: string,
     expectedHash: string,
@@ -37,6 +71,53 @@ interface Props {
   ) => void;
   readOnly?: boolean;
 }
+export function calendarTaskClasses(row: CalendarRow, today: string) {
+  if (!row.key.startsWith("task:")) return "calendar-regular-event";
+  const kind = row.key.slice(row.key.lastIndexOf(":") + 1);
+  const overdue =
+    (kind === "due" || kind === "follow") &&
+    row.event.status !== "done" &&
+    row.event.start < today;
+  return (
+    "calendar-task-marker calendar-task-" +
+    kind +
+    (overdue ? " calendar-task-overdue" : "")
+  );
+}
+
+// FullCalendar's overflow count excludes visible rows. A narrow cell can
+// have no visible rows at all. Count span coverage, including continuations
+// whose actual DOM node is anchored to a different day.
+export function MonthOverflow({
+  hidden,
+  coverage,
+}: {
+  hidden: number;
+  coverage: { start: string; end: string }[];
+}) {
+  const { t } = useLocale();
+  const [day, setDay] = useState("");
+  const locate = useCallback((node: HTMLSpanElement | null) => {
+    if (node)
+      setDay(
+        node.closest<HTMLElement>('[role="cell"][data-date]')?.dataset.date ??
+          "",
+      );
+  }, []);
+  let total = 0;
+  if (day)
+    for (const range of coverage) {
+      if (range.start <= day && day < range.end && ++total > hidden) break;
+    }
+  return (
+    <span ref={locate}>
+      {total === hidden
+        ? t("共 " + hidden + " 项", hidden + " total")
+        : t("还有 " + hidden + " 项", "+" + hidden + " more")}
+    </span>
+  );
+}
+
 export default function CalendarBoard({
   rows,
   anchor,
@@ -44,16 +125,88 @@ export default function CalendarBoard({
   onDate,
   onEdit,
   onMoveSlot,
+  onMovePlan,
   onSchedule,
   onWeek,
   mode = "embedded",
   readOnly = false,
 }: Props) {
-  const { language, t } = useLocale();
-  const calendar = useRef<CalendarRef>(null);
+  const { language, region, t } = useLocale();
+  const today = dateInZone(new Date(), timeZone);
+  const coverage = useMemo(
+    () =>
+      mode === "month"
+        ? rows.map(({ event }) => ({
+            start: eventDay(event, timeZone),
+            end: eventEndDay(event, timeZone),
+          }))
+        : [],
+    [mode, rows, timeZone],
+  );
+  const byKey = useMemo(
+    () => new Map(rows.map((row) => [row.key, row])),
+    [rows],
+  );
+  function labelEvent(element: HTMLElement, id: string) {
+    const row = byKey.get(id);
+    if (!row) return;
+    const label =
+      row.event.title +
+      " · " +
+      calendarEventLabel(row.event, timeZone, region, language);
+    element.title = label;
+    element.dataset.planningKey = id;
+    element.setAttribute(
+      "aria-label",
+      label +
+        " · " +
+        (readOnly ? t("查看详情", "View details") : t("编辑", "Edit")),
+    );
+  }
+  const board = useRef<HTMLDivElement>(null);
+  // FullCalendar can reuse a segment node after a drag without a second mount.
   useEffect(() => {
-    calendar.current?.getApi().gotoDate(anchor);
+    board.current
+      ?.querySelectorAll<HTMLElement>("[data-planning-key]")
+      .forEach((el) => labelEvent(el, el.dataset.planningKey!));
+  }, [byKey, timeZone, region, language, readOnly]);
+  const calendar = useRef<CalendarRef>(null);
+  const previous = useRef(anchor);
+  useEffect(() => {
+    if (previous.current !== anchor)
+      calendar.current?.getApi().gotoDate(anchor);
+    previous.current = anchor;
   }, [anchor]);
+  const hasSlot = !!onMoveSlot,
+    hasPlan = !!onMovePlan;
+  const events = useMemo(
+    () =>
+      rows.map((row) => ({
+        id: row.key,
+        title:
+          (row.key.startsWith("task:") && row.key.endsWith(":due")
+            ? "◆ "
+            : "") + row.event.title,
+        start: row.event.start,
+        end: row.event.end,
+        allDay: row.event.allDay,
+        editable:
+          !readOnly &&
+          row.event.status !== "done" &&
+          ((mode === "week" && hasSlot && !!row.slotSourceHash) ||
+            (mode !== "embedded" && hasPlan && !!row.planSourceHash)),
+        className: [
+          `calendar-status-${row.event.status}`,
+          calendarTaskClasses(row, today),
+        ].join(" "),
+        extendedProps: {
+          source: row.source,
+          planSourceHash: row.planSourceHash,
+          slotSourceHash: row.slotSourceHash,
+        },
+      })),
+    [rows, mode, hasSlot, hasPlan, readOnly, today],
+  );
   function moveSlot(info: {
     event: { id: string; startStr: string; endStr: string; allDay: boolean };
     oldEvent: { extendedProps: Record<string, unknown> };
@@ -61,18 +214,24 @@ export default function CalendarBoard({
   }) {
     const { id, startStr, endStr, allDay } = info.event;
     const hash = info.oldEvent.extendedProps.slotSourceHash;
+    const planHash = info.oldEvent.extendedProps.planSourceHash;
     // Repaint from the Markdown snapshot only after its guarded write succeeds.
     info.revert();
+    if (allDay && startStr && typeof planHash === "string") {
+      onMovePlan?.(id, planHash, startStr, endStr || addDays(startStr, 1));
+    }
     if (!allDay && startStr && endStr && typeof hash === "string")
       onMoveSlot?.(id, hash, startStr, endStr);
   }
   return (
     <div
+      ref={board}
       className={mode === "week" ? "inkstone-week" : "inkstone-month"}
       aria-label={
         mode === "week" ? t("事项周历", "Week calendar") : msg("事项月历")
       }
     >
+      <PlanningHint selector="[data-planning-key]" />
       <Suspense
         fallback={
           <p className="calendar-empty">
@@ -83,12 +242,7 @@ export default function CalendarBoard({
         <FullCalendar
           key={mode}
           ref={calendar}
-          plugins={[
-            themePlugin,
-            dayGridPlugin,
-            timeGridPlugin,
-            interactionPlugin,
-          ]}
+          plugins={plugins}
           initialView={mode === "week" ? "timeGridWeek" : "dayGridMonth"}
           initialDate={anchor}
           droppable={!!onSchedule && !readOnly && mode !== "embedded"}
@@ -139,38 +293,18 @@ export default function CalendarBoard({
             dayCellTopContent: ({ dayNumberText }) => (
               <span title={t("查看所在周", "View week")}>{dayNumberText}</span>
             ),
-            moreLinkHint: (count: number) =>
-              t(`还有 ${count} 项，查看全部`, `Show all, ${count} more`),
-            moreLinkText: (count: number) =>
-              t(`还有 ${count} 项`, `+${count} more`),
+            moreLinkHint: t(
+              "查看当天全部事项",
+              "Show all events for this date",
+            ),
+            moreLinkContent: ({ num }) => (
+              <MonthOverflow hidden={num} coverage={coverage} />
+            ),
           })}
           eventDisplay="block"
           editable={false}
-          events={rows.map((row) => ({
-            id: row.key,
-            title: row.event.title,
-            start: row.event.start,
-            end: row.event.end,
-            allDay: row.event.allDay,
-            editable:
-              mode === "week" &&
-              !!onMoveSlot &&
-              row.slotSourceHash !== undefined &&
-              row.event.status !== "done",
-            className: [
-              `calendar-status-${row.event.status}`,
-              row.key.startsWith("task:") ? "calendar-task-marker" : "",
-              row.key.startsWith("task:")
-                ? row.event.allDay
-                  ? "calendar-task-date"
-                  : "calendar-task-slot"
-                : "calendar-regular-event",
-            ].join(" "),
-            extendedProps: {
-              source: row.source,
-              slotSourceHash: row.slotSourceHash,
-            },
-          }))}
+          events={events}
+          eventResizableFromStart
           dateClick={(info) =>
             onDate(
               info.dateStr.slice(0, 10),
@@ -178,7 +312,11 @@ export default function CalendarBoard({
               info.allDay,
             )
           }
-          eventAllow={(span) => !span.allDay}
+          eventAllow={(span, event) =>
+            !event ||
+            !event.id.startsWith("task:") ||
+            span.allDay === !!event.extendedProps.planSourceHash
+          }
           eventDrop={moveSlot}
           eventResize={moveSlot}
           eventClick={(info) => onEdit(info.event.id)}
@@ -187,12 +325,7 @@ export default function CalendarBoard({
             minute: "2-digit",
             hour12: false,
           }}
-          eventDidMount={(info) => {
-            info.el.setAttribute(
-              "aria-label",
-              `${info.event.title}，${info.event.allDay ? t("全天", "All day") : info.timeText}，${readOnly ? t("查看详情", "View details") : t("点击编辑", "Edit")}`,
-            );
-          }}
+          eventDidMount={(info) => labelEvent(info.el, info.event.id)}
         />
       </Suspense>
     </div>
@@ -212,6 +345,7 @@ export function CalendarAgenda({
   readOnly?: boolean;
 }) {
   const { language, region, t } = useLocale();
+  const today = dateInZone(new Date(), timeZone);
   if (!rows.length)
     return (
       <p className="calendar-empty">
@@ -225,7 +359,7 @@ export function CalendarAgenda({
       {rows.map((row) => (
         <li
           key={row.key}
-          className={`calendar-agenda-row calendar-status-${row.event.status}`}
+          className={`calendar-agenda-row calendar-status-${row.event.status} ${calendarTaskClasses(row, today)}`}
         >
           <button
             className="calendar-event-open"
@@ -254,7 +388,7 @@ export function CalendarAgenda({
               <span className="calendar-event-notes">{row.event.notes}</span>
             )}
           </button>
-          {row.source && (
+          {row.source && !row.personal && (
             <button
               className="calendar-source"
               onClick={() => onOpen?.(row.key)}

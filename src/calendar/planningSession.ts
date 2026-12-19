@@ -51,7 +51,13 @@ export interface TaskEditing {
   form: PlanningForm<{
     title: string;
     due: string;
+    planStart?: string;
+    planEnd?: string;
     done: boolean;
+    inProgress?: boolean;
+    repeat?: number;
+    count?: number;
+    alert?: boolean;
     waiting: boolean;
     followOn: string;
     zone: string;

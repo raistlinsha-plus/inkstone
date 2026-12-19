@@ -105,3 +105,15 @@ pub async fn companion_recall_source(
         .await
         .map_err(|error| error.to_string())?
 }
+
+#[tauri::command]
+pub async fn companion_activity(
+    state: State<'_, AppState>,
+    action: String,
+    context: Option<companion::Context>,
+) -> Result<companion::PondStatus, String> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || companion::activity(&data, &action, context))
+        .await
+        .map_err(|e| e.to_string())?
+}

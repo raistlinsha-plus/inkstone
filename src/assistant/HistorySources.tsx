@@ -14,6 +14,7 @@ export type SourceReuse = {
   current?: AssistantSourcePlan;
   apply: (sources: AssistantSourcePlan, view: LibraryView) => void;
   choose: () => void;
+  refine?: (project: string, documents: string[], question: string) => void;
 };
 
 type Page = { id: string; title: string; revision: number; stale: boolean };
@@ -47,12 +48,14 @@ function visibleCitations(text: string) {
 
 export default function HistorySources({
   plan,
+  question,
   citations,
   text,
   disabled,
   reuse,
 }: {
   plan: AssistantSourcePlan;
+  question?: string;
   citations: (SearchResult | undefined)[];
   text: string;
   disabled: boolean;
@@ -120,7 +123,31 @@ export default function HistorySources({
       live = false;
     };
   }, [open, projectId, topic?.pageId]);
-  if (!projectId || (!topic && !ids.length)) return null;
+  if (!projectId) return null;
+  if (!topic && !ids.length) {
+    if (plan.image || plan.attachments?.length || !question || !reuse?.refine) return null;
+    // The picker accepts five notes. Keep one slot free and never copy an
+    // attachment or web source into a follow-up from a whole-space query.
+    const documents = [...new Set(citations.flatMap(hit => {
+      if (!hit || hit.external && (hit.external.kind !== "document" || hit.external.projectId !== projectId)) return [];
+      const id = hit.external?.documentId ?? hit.documentId;
+      return id ? [id] : [];
+    }))];
+    if (!documents.length) return null;
+    return (
+      <div className="history-sources">
+        <span>{t("命中 " + documents.length + " 篇文档", documents.length + " matching documents")}</span>
+        <button
+          type="button"
+          disabled={disabled}
+          title={t("保留原问题和前四篇命中资料，核对或补充后再发送。", "Review the question and up to four matches before sending.")}
+          onClick={() => reuse.refine?.(projectId, documents.slice(0, 4), question)}
+        >
+          {documents.length > 4 ? t("选取前 4 篇并补充", "Refine first 4 matches") : t("补充资料再问", "Refine sources")}
+        </button>
+      </div>
+    );
+  }
   const rows = ids.map((id, i) => {
     const doc = review?.view.documents.find(
       (d) => d.projectId === projectId && d.id === id,

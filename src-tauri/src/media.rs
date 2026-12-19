@@ -277,7 +277,7 @@ pub(crate) async fn describe_confirmed(
     if provider.model != configured_model {
         return Err("模型设置已变化，请重新确认后发送".into());
     }
-    provider.model = consent.model.trim().to_owned();
+    provider=crate::assistant_images::target(state,provider,consent)?;
     let preview = crate::assistant_images::confirmed_pixels(
         &state.data_dir,
         project_id,
@@ -285,7 +285,7 @@ pub(crate) async fn describe_confirmed(
         &provider,
         consent,
     )?;
-    let key = crate::local_key(state, "chat", &provider.base_url)?;
+    let key = crate::local_key_raw(state,provider.key_slot.as_deref().unwrap_or("chat"),&provider.base_url)?;
     let body = serde_json::json!({"model":provider.model,"messages":[{"role":"user","content":[{"type":"text","text":question},{"type":"image_url","image_url":{"url":preview}}]}]});
     let cancel = std::sync::atomic::AtomicBool::new(false);
     let res = crate::providers::request(

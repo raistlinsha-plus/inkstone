@@ -2,6 +2,10 @@
 //! text is the selected workspace or an already indexed generation. No text or
 //! vector supplied in an edit request is trusted or sent to a provider.
 pub(crate) mod portable;
+mod policy;
+pub(crate) mod defaults;
+mod neighbors;
+pub(crate) use neighbors::expand_active;
 mod slicing;
 mod storage;
 #[cfg(test)]
@@ -18,6 +22,12 @@ use std::{
 };
 use storage::*;
 use tauri::{Manager, State};
+/// Reads that bypass retrieval must not cross an exclusion or an unresolved anchor.
+pub(crate) fn allows_full_text(c: &Connection, path: &str) -> Result<bool, String> {
+    Ok(stored(c, path)?.is_none_or(|layout| {
+        layout.strategy != "conflict" && !layout.parts.iter().any(|p| p.excluded)
+    }))
+}
 fn err(e: impl ToString) -> String {
     e.to_string()
 }
@@ -208,6 +218,28 @@ fn page(c: &Connection, path: &str, content: &str, f: Filter) -> Result<Page, St
     })
 }
 #[tauri::command]
+pub(crate) async fn chunk_defaults(
+    state: State<'_,AppState>,
+    root: String,
+    choice: Option<defaults::Choice>,
+) -> Result<defaults::Choice,String> {
+    let ws = target(&state,&root)?;
+    if let Some(next)=choice {
+        crate::check_idle(&state)?;
+        writable(&state.data_dir,&ws)?;
+        let mut c=db::open(&ws.db)?;
+        let tx=c.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let _guard=maintenance::exclusive(&state.data_dir)?;
+        target(&state,&root)?;
+        writable(&state.data_dir,&ws)?;
+        let saved=defaults::write(&tx,next)?;
+        tx.commit().map_err(err)?;
+        Ok(saved)
+    } else {
+        defaults::read(&db::inspect(&ws.db)?)
+    }
+}
+#[tauri::command]
 pub(crate) async fn chunk_page(
     state: State<'_, AppState>,
     root: String,
@@ -266,6 +298,8 @@ pub(crate) struct Request {
     max_chars: usize,
     #[serde(default)]
     edits: Vec<Edit>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    preview_query:Option<String>,
     revision: Option<String>,
 }
 #[derive(Serialize)]
@@ -281,6 +315,15 @@ struct Report {
     protected: bool,
     changed: bool,
     strategy: String,
+    marker_count:usize,
+    heading_count:usize,
+    duplicate_chars:usize,
+    omitted_chars:usize,
+    shortest:usize,
+    longest:usize,
+    unmatched:bool,
+    current_hits:Vec<policy::SearchHit>,
+    proposed_hits:Vec<policy::SearchHit>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -303,10 +346,10 @@ fn gather(
     catalogue: &Catalogue,
     r: &Request,
 ) -> Result<Vec<IndexDocument>, String> {
-    if !matches!(
-        r.strategy.as_str(),
-        "keep" | "auto" | "section" | "length" | "paragraph"
-    ) || !(128..=12000).contains(&r.max_chars)
+    if (!matches!(r.strategy.as_str(), "keep" | "auto" | "section" | "length" | "paragraph")
+        && !policy::valid(&r.strategy,r.max_chars))
+        || r.preview_query.as_ref().is_some_and(|q|q.chars().count()>120 || r.paths.len()!=1)
+        || !(128..=12000).contains(&r.max_chars)
         || r.paths.len() > 2000
         || r.edits.len() > 256
     {
@@ -423,7 +466,12 @@ fn prepare(
         let current = before.hash.as_deref() == Some(&hash);
         let protected =
             before.layout.protected() && r.edits.is_empty() && !(single && r.strategy == "auto");
+        let mut info=policy::Summary::default();
+        let mut unmatched=false;
         let next = if !r.edits.is_empty() {
+            if before.layout.strategy.starts_with("window2:") {
+                return Err("当前切片有重叠。请先选择不重叠的策略，再手动调整，避免相邻切片保留同一段原文。".into());
+            }
             if !current
                 || r.revision.as_ref() != Some(&revision)
                 || before.layout.strategy == "conflict"
@@ -435,6 +483,8 @@ fn prepare(
             next
         } else if protected || (r.strategy == "keep" && current) {
             before.layout.clone()
+        } else if r.strategy == "keep" && before.hash.is_none() {
+            defaults::initial(c,&path,&content)?.unwrap_or_else(||generate(&content,&path,"auto",r.max_chars))
         } else {
             let (method, max) = if r.strategy == "keep" {
                 if before.managed {
@@ -443,12 +493,19 @@ fn prepare(
                     ("auto", r.max_chars)
                 }
             } else {
-                (r.strategy.as_str(), r.max_chars)
+                (policy::upgrade(&r.strategy), r.max_chars)
             };
-            generate(&content, &path, method, max)
+            if let Some((layout,summary))=policy::generate(&content,method,max){
+                info=summary;
+                unmatched=(method.starts_with("marker2:")&&info.marks==0)||
+                    (method.starts_with("heading2:")&&layout.parts.iter().all(|p|p.chunk.heading.is_empty()));
+                if unmatched {
+                    generate(&content,&path,"paragraph",max)
+                }else{layout}
+            }else{generate(&content, &path, method, max)}
         };
         next.validate()?;
-        let altered = !protected
+        let altered = !protected && !unmatched
             && (!current
                 || digest(&next)? != digest(&before.layout)?
                 || !db::keyword_complete(c, &path, &hash));
@@ -468,7 +525,14 @@ fn prepare(
             }
         }
         let after = next.active().count();
+        let query=r.preview_query.as_deref().unwrap_or_default();
+        let current_hits=if current{policy::search(&before.layout,query)}else{vec![]};
+        let proposed_hits=if !protected||current{policy::search(&next,query)}else{vec![]};
         documents.push(Report {
+            marker_count:info.marks,heading_count:info.headings,duplicate_chars:info.overlap,omitted_chars:info.omitted,
+            shortest:next.active().map(|c|c.text.chars().count()).min().unwrap_or(0),
+            longest:next.active().map(|c|c.text.chars().count()).max().unwrap_or(0),
+            unmatched,current_hits,proposed_hits,
             path: path.clone(),
             before: before.layout.active().count(),
             after,
@@ -724,6 +788,19 @@ pub(crate) fn refresh(
     // A legacy document can also retain unchanged paid vectors on a local
     // save. Opt in only when an overlay or reusable embedding actually exists.
     let configured = is_configured(c, path);
+    if !configured && db::meta(c,"chunk_default_v2").is_some()
+        && !c.query_row("SELECT EXISTS(SELECT 1 FROM documents WHERE path=?)",[path],|r|r.get::<_,bool>(0)).map_err(err)?
+    {
+        let tx=c.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let before=StateBefore::load(&tx,path)?;
+        if before.hash.is_none() {
+            if let Some(next)=defaults::initial(&tx,path,content)? {
+                save_layout(&tx,&Change{path:path.into(),title:title.into(),hash:files::hash(content),before,next},false)?;
+                tx.commit().map_err(err)?;
+                return Ok(true)
+            }
+        }
+    }
     if !configured && (!db::has_vectors(c) || !c.query_row(
         "SELECT EXISTS(SELECT 1 FROM chunks c JOIN vectors v ON c.id=v.rowid WHERE c.path=?1 AND v.doc_path=?1)",[path],|r|r.get::<_,bool>(0)).map_err(err)?) {
         return Ok(false);
@@ -834,7 +911,11 @@ pub(crate) fn pending(
     let hash = files::hash(content);
     let before = StateBefore::load(c, path)?;
     let revision = before.revision(path, &hash)?;
-    let next = if before.managed {
+    let initial = if before.hash.is_none() { defaults::initial(c,path,content)? } else { None };
+    let managed=before.managed||initial.is_some();
+    let next = if let Some(layout)=initial {
+        layout
+    } else if before.managed {
         if before.hash.as_ref() == Some(&hash) {
             before.layout.clone()
         } else {
@@ -877,7 +958,7 @@ pub(crate) fn pending(
     }
     Ok(Pending {
         next,
-        managed: before.managed,
+        managed,
         revision,
         inputs,
     })

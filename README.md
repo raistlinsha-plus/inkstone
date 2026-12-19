@@ -2,15 +2,28 @@
 
 [简体中文](docs/README.zh-CN.md) · **English**
 
-Inkstone is a local-first Markdown workspace for Apple Silicon Macs. Ask your own model about one note or compare a whole space. Jump from a citation to the original passage, draft a reply and schedule follow-up work on your calendar.
+A local-first Markdown and AI workspace for Mac. Compare notes, check exactly which line changed and plan the follow-up. Bring your own model or use the editor, local search and tasks offline.
 
-[**Try two notes in your browser**](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Download the sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) · [See the v2.0.4 evaluation](evals/v2.0.4/README.md)
+[**v2.21.0 stable source**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [**Mac preview DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [Quick start](docs/QUICKSTART.en.md) · [Release guide](docs/DELIVERY-v2.21.0.en.md)
 
-[![Which time goes on the invite? The correction moves guest entry from Pine Hall at 09:40 to Bamboo Hall at 09:50. Open the interactive example.](docs/assets/v2.0.4/inkstone-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo)
+The separate preview is for Apple Silicon Macs running macOS 13 or later. The app is ad hoc signed, without a Developer ID signature or Apple notarization. macOS may block the first launch. [Mac security alerts](https://support.apple.com/en-us/102445) · Windows 11 x64 is a source-only engineering candidate.
 
-[**v2.0.4 stable source and checksum**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) · [**Mac test DMG**](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4-macos-preview.1) · [Desktop quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v2.0.4.en.md)
+## Two notices, one reading group
 
-The separate test DMG is for Apple Silicon Macs running macOS 13 or later. The app uses ad hoc signing, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. [About Mac security alerts](https://support.apple.com/en-us/102445) Windows 11 x64 is a source-only engineering candidate.
+The first note gives a time and a venue. The second moves the meeting to **14 March at 11:00**. Can you still put Tide Books in the invitation? The new note says nothing about the venue. Check the two lines side by side before you decide.
+
+[![Inkstone 2.21.0 showing the two start times for event RD-017 and the exact line behind the change](docs/assets/v2.21.0/en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#reading)
+
+[**Try the interactive example**](https://raistlinsha-plus.github.io/inkstone/?lang=en#reading) · [Get the two Markdown files](examples/v2.21-reading/README.md)
+
+In **Documents**, open the space menu and choose **Properties → Events**. Extract the labeled lines locally, inspect the evidence and confirm the values you trust. Select that space in chat and type `/property RD-017` to check the confirmed and indexed lines.
+
+| New in 2.21 | Try it |
+| --- | --- |
+| Chat with continuity | Save a response preference, pick a progress card to resume a project, or start a temporary chat. Review what goes to your provider. |
+| Markdown and retrieval | Reorder a section, preview replacements and edit UTF-8 text up to 10 MiB. Compare retrieval by heading, separator or length before rebuilding. |
+| Tasks across lists | Add “Confirm the venue” to both Reading group and This week. Move it once on the board and see the same task in Gantt. |
+| A second companion | Unlock Aji, a pixel dragon, after seven distinct active days. Keep Motuan or switch whenever you like. |
 
 ## Ask the same question with different sources
 
@@ -63,7 +76,7 @@ The browser demo uses fictional notes and preset answers. No API key is needed. 
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v2.0.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v2.21.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -86,10 +99,10 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v2.0.4.en.md) | [交付与验证](docs/DELIVERY-v2.0.4.md) |
+| Release notes and verification | [Release notes](docs/DELIVERY-v2.21.0.en.md) | [交付与验证](docs/DELIVERY-v2.21.0.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
-[Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)
+[Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Q&A internals (中文)](docs/QA-PIPELINE.zh-CN.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)
 
 ## License
 

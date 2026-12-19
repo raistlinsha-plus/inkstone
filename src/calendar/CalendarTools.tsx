@@ -1,10 +1,9 @@
+import DateField from "./DateField";
 import { calendarMonthLabel } from "./localizedCalendar";
 import { msg, useLocale } from "../i18n";
 import { Temporal } from "temporal-polyfill";
 import {
   dateInZone,
-  monthRange,
-  validDate,
   type CalendarMode,
 } from "../content/calendar";
 interface Props {
@@ -88,17 +87,12 @@ export default function CalendarTools({
         <strong>{calendarMonthLabel(anchor, label, region)}</strong>
         <label>
           {msg("转到日期")}
-          <input
+          <DateField filter
             aria-label={msg("日历转到日期")}
-            type="date"
             value={anchor}
-            onInput={(e) => {
-              if (validDate(e.currentTarget.value))
-                onAnchor(e.currentTarget.value);
-            }}
-            onChange={(e) => {
-              if (validDate(e.target.value)) onAnchor(e.target.value);
-            }}
+            timeZone={timeZone}
+            required
+            onChange={onAnchor}
           />
         </label>
       </div>

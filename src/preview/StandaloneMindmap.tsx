@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import type {NoteSpace} from "../library/NoteLinks";
+import {OriginReview,type OriginRequest} from "../library/NoteTools";
+import {splitOrigin,withOrigin,type Origin} from "../content/noteSnapshot";
+import { useMemo,useState } from "react";
 import { translate as t } from "../i18n";
 import { mindNodeLimit, mindPresentation, withMindStyle, type MindFormat, type MindChange } from "../content/editableMind";
 import { findTopic, maxMindOffset, positionedMind, transferPositions } from "../content/mindPositions";
@@ -9,6 +12,7 @@ import EditableMindCanvas from "./EditableMindCanvas";
 import Graph from "./Graph";
 
 interface Props {
+  noteSpace?:NoteSpace;
   onOpenSource?: () => void;
   title: string;
   source: string;
@@ -20,8 +24,10 @@ interface Props {
   onLocate?: (line: number) => void;
 }
 
-export default function StandaloneMindmap({ title, source, viewKey, format = "markdown", onApply, onError, onHistory, onLocate, onOpenSource }: Props) {
-  const { body, style, offset, positions, lineCount } = useMemo(() => mindPresentation(source, format), [source, format]);
+export default function StandaloneMindmap({ noteSpace,title, source, viewKey, format = "markdown", onApply, onError, onHistory, onLocate, onOpenSource }: Props) {
+  const [review,setReview]=useState<OriginRequest>();
+  const { body:rawBody, style, offset, positions, lineCount } = useMemo(() => mindPresentation(source, format), [source, format]);
+  const {body,references}=useMemo(()=>noteSpace&&format==="markdown"?splitOrigin(rawBody):{body:rawBody,references:undefined},[rawBody,format,!!noteSpace]);
   const rawTree = useMemo(() => format === "mermaid" ? readMermaidMind(body, true) : readMarkdownMind(body, title), [body, title, format]);
   const count = useMemo(() => {
     const pending = rawTree ? [rawTree] : [];
@@ -42,14 +48,18 @@ export default function StandaloneMindmap({ title, source, viewKey, format = "ma
     <p className="preview-help">{t("此图含有扩展 Mermaid 语法。可在「源码」或「分栏」中编辑。", "This map uses extended Mermaid syntax. Edit it in Source or Split view.")}</p>
     <Graph canvas kind="mermaid" source={source} onError={onError} onLocate={onLocate}/>
   </>;
-  function change(edit: MindChange) {
+  function change(edit: MindChange, refreshed?:Origin) {
     const next = format === "mermaid" ? changeMermaidMind(body, edit) : changeMarkdownMind(body, title, edit);
     let remapped = positions;
-    if (positions.size && next.source !== body) {
+    const remappedRefs=references?{...references,items:new Map<string,Origin>()}:undefined
+    if (references || (positions.size && next.source !== body)) {
       const parsed = format === "mermaid" ? readMermaidMind(next.source) : readMarkdownMind(next.source, title);
-      if (parsed) remapped = transferPositions(tree!, positionedMind(parsed, new Map()), edit, next.selection);
+      if (parsed) remapped = transferPositions(tree!, positionedMind(parsed, new Map()), edit, next.selection,(before,after)=>{
+        const origin=before.id===edit.id&&refreshed?refreshed:references?.items.get(before.positionKey!)
+        if(origin)remappedRefs?.items.set(after.positionKey!,origin)
+      });
     }
-    const result = { ...next, source: withMindStyle(next.source, format, style, remapped) };
+    const result = { ...next, source: withMindStyle(withOrigin(next.source,remappedRefs), format, style, remapped) };
     onApply(source, result.source);
     return result;
   }
@@ -68,17 +78,26 @@ export default function StandaloneMindmap({ title, source, viewKey, format = "ma
     const y = rounded((node.offset?.y ?? 0) + dy);
     if (x || y) next.set(node.positionKey, { x, y });
     else next.delete(node.positionKey);
-    onApply(source, withMindStyle(body, format, style, next));
+    onApply(source, withMindStyle(rawBody, format, style, next));
   }
   function locate(id: string) {
+    if(references){
+      const current=findTopic(tree!,id)
+      const origin=current?.positionKey?references.items.get(current.positionKey):undefined
+      if(current&&origin)setReview({node:id,name:current.label,documentId:references.documentId,origin})
+      else onError(t("这是独立节点，没有关联的原文。","This node has no linked excerpt."))
+      return
+    }
     const node = flattenMind(outlineTree(body)).find(n => n.id === id);
     if (node && onLocate) onLocate(node.line + (node.from >= offset ? lineCount : 0));
   }
-  return <EditableMindCanvas
+  return <>
+    {review&&noteSpace&&<OriginReview request={review} space={noteSpace} onClose={()=>setReview(undefined)} onRefresh={(label,origin)=>change({type:"rename",id:review.node,label},origin)}/>}
+    <EditableMindCanvas
     tree={tree} remainingSlots={mindNodeLimit - count} source={source} viewKey={viewKey} style={style}
-    onStyle={next => onApply(source, withMindStyle(body, format, next, positions))}
-    onPosition={position} onResetPositions={positions.size ? () => onApply(source, withMindStyle(body, format, style)) : undefined}
+    onStyle={next => onApply(source, withMindStyle(rawBody, format, next, positions))}
+    onPosition={position} onResetPositions={positions.size ? () => onApply(source, withMindStyle(rawBody, format, style)) : undefined}
     onChange={change} onHistory={onHistory} onError={onError}
-    onLocateNode={onLocate && format === "markdown" ? locate : undefined}
-  />;
+    onLocateNode={(onLocate||references) && format === "markdown" ? locate : undefined}
+  /></>;
 }

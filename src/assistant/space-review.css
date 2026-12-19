@@ -1,0 +1,38 @@
+.assistant-timeline .space-review {
+  margin: 0 0 10px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.assistant-timeline .space-review .sr-progress {
+  gap: 4px 12px;
+  margin: 0;
+}
+.assistant-timeline .space-review strong {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.assistant-timeline .space-review summary {
+  color: var(--ui-warning-text);
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 4px;
+}
+.assistant-timeline .space-review details[open] {
+  border-inline-start: 2px solid var(--ui-line);
+  padding-inline-start: 10px;
+  margin-top: 6px;
+}
+
+.assistant-timeline .space-review details button {
+  font-size: 12px;
+  color: var(--ui-accent);
+  border: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: transparent;
+}
+.assistant-timeline .space-review details button:hover:not(:disabled) { background: var(--ui-selected); }
+.assistant-timeline .space-review .review-issue { margin: 2px 0; }

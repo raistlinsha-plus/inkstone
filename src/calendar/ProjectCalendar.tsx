@@ -1,10 +1,15 @@
+import DateField from "./DateField";
 import type { PlanningSource } from "../tasks/project";
-import { changeTrackedTask, type TaskDraft } from "../content/tasks";
+import {
+  setTaskPlan,
+  changeTrackedTask,
+  type TaskHelpDraft,
+} from "../content/tasks";
 import { msg } from "../i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { RefreshCw, Undo2 } from "lucide-react";
 import {
-  calendarBlocks,
+  documentCalendars,
   validDate as validCalendarDate,
   addDays,
   calendarIcs,
@@ -41,16 +46,18 @@ import { exportCalendar } from "./export";
 import { useCalendarFocus } from "./useCalendarFocus";
 import UnscheduledTasks, { unscheduledKey } from "./UnscheduledTasks";
 import TaskForm from "../tasks/TaskForm";
-import { projectTasks, taskCalendarRows } from "../tasks/project";
+import { projectTasks, taskCalendarRows, taskFormKey } from "../tasks/project";
 import { useLocale, translate as t } from "../i18n";
 import "./calendar.css";
 import "./project-calendar.css";
 export interface CalendarPatch {
+  occurrences?: {id:string;content:string}[];
   documentId: string;
   expectedHash: string;
   content: string;
 }
 interface Props {
+  onTimeline?: (day: string) => void;
   spacePicker?: ReactNode;
   session?: PlanningSession;
   documents: CalendarDocument[];
@@ -62,7 +69,7 @@ interface Props {
   busy?: boolean;
   onRefresh?: () => void;
   onNewDocument?: () => void;
-  onAskForHelp?: (task: TaskDraft) => void;
+  onAskForHelp?: (task: TaskHelpDraft) => void;
   spaceId?: string;
   initialDay?: string;
   onCreateCalendar?: (event: CalendarEvent) => Promise<void>;
@@ -70,6 +77,7 @@ interface Props {
   initialQuery?: string;
 }
 export default function ProjectCalendar({
+  onTimeline,
   spacePicker,
   session,
   documents,
@@ -104,7 +112,8 @@ export default function ProjectCalendar({
   const datedTasks = useMemo(
     () =>
       taskCalendarRows(tasks, zone, {
-        due: t("到期", "Due"),
+        plan: t("计划", "Plan"),
+        due: t("截止", "Due"),
         slot: t("执行", "Scheduled"),
         follow: t("跟进", "Follow up"),
       }),
@@ -197,7 +206,7 @@ export default function ProjectCalendar({
   const available = useMemo(
     () =>
       documents.flatMap((document) =>
-        calendarBlocks(document.content)
+        documentCalendars(document)
           .filter((block) => block.data)
           .map((block) => ({
             document,
@@ -225,6 +234,11 @@ export default function ProjectCalendar({
             ? datedTasks.map((r) => ({
                 ...r,
                 id: r.origin.task.id,
+                personal: r.origin.document.personal,
+                planSourceHash:
+                  r.key.endsWith(":plan") && !r.origin.task.planConflict
+                    ? r.origin.document.hash
+                    : undefined,
                 slotSourceHash: r.key.endsWith(":slot")
                   ? r.origin.document.hash
                   : undefined,
@@ -271,6 +285,52 @@ export default function ProjectCalendar({
     setError(message);
     onError(message);
   };
+  async function movePlan(
+    key: string,
+    expectedHash: string,
+    start: string,
+    end: string,
+  ) {
+    if (busy || saving || editing || taskEditor) return;
+    const origin = datedTasks.find(
+      (row) => row.key === key && key.endsWith(":plan"),
+    )?.origin;
+    if (
+      !origin ||
+      origin.document.hash !== expectedHash ||
+      !origin.task.plan ||
+      origin.task.done ||
+      origin.task.planConflict
+    ) {
+      fail(
+        t(
+          "任务已变化，请刷新后重试。",
+          "The task has changed. Refresh and try again.",
+        ),
+      );
+      return;
+    }
+    setSaving(true);
+    try {
+      const { document, task } = origin;
+      // Calendar end dates are exclusive, personal plans include the last day.
+      const content = setTaskPlan(document.content, task.id, {
+        start,
+        end: addDays(end, -1),
+      });
+      if (content !== document.content)
+        await onPatch({
+          documentId: document.documentId,
+          expectedHash,
+          content,
+        });
+      setError("");
+    } catch (error) {
+      fail(error);
+    } finally {
+      setSaving(false);
+    }
+  }
   async function moveTaskSlot(
     key: string,
     expectedHash: string,
@@ -471,6 +531,13 @@ export default function ProjectCalendar({
         range={range}
         busy={busy || saving}
         onView={chooseView}
+        onTimeline={
+          onTimeline
+            ? () => {
+                if (canSwitchEditor()) onTimeline(anchor);
+              }
+            : undefined
+        }
         onDate={chooseAnchor}
         onNew={
           available.length || onCreateCalendar || onNewDocument
@@ -496,14 +563,13 @@ export default function ProjectCalendar({
             {view !== "agenda" && (
               <label>
                 {msg("转到日期")}
-                <input
-                  type="date"
+                <DateField
+                  filter
                   aria-label={msg("日历转到日期")}
                   value={anchor}
-                  onChange={(e) => {
-                    if (validCalendarDate(e.target.value))
-                      chooseAnchor(e.target.value);
-                  }}
+                  timeZone={zone}
+                  required
+                  onChange={chooseAnchor}
                 />
               </label>
             )}
@@ -534,23 +600,29 @@ export default function ProjectCalendar({
             <>
               <label>
                 {msg("从")}
-                <input
+                <DateField
+                  filter
                   aria-label={msg("日历范围开始")}
-                  type="date"
                   value={range.start}
-                  onInput={(e) => chooseRangeStart(e.currentTarget.value)}
-                  onChange={(e) => chooseRangeStart(e.target.value)}
+                  timeZone={zone}
+                  required
+                  onChange={chooseRangeStart}
+                  rangeStart={range.start}
+                  rangeEnd={addDays(range.end, -1)}
                 />
               </label>
               <label>
                 {msg("至")}
-                <input
+                <DateField
+                  filter
                   aria-label={msg("日历范围结束")}
-                  type="date"
                   value={addDays(range.end, -1)}
+                  timeZone={zone}
+                  required
+                  onChange={chooseRangeEnd}
+                  rangeStart={range.start}
+                  rangeEnd={addDays(range.end, -1)}
                   min={range.start}
-                  onInput={(e) => chooseRangeEnd(e.currentTarget.value)}
-                  onChange={(e) => chooseRangeEnd(e.target.value)}
                 />
               </label>
             </>
@@ -602,12 +674,7 @@ export default function ProjectCalendar({
         {taskEditor && (
           <aside className="calendar-inspector">
             <TaskForm
-              key={
-                taskEditor.origin.document.documentId +
-                ":" +
-                (taskEditor.origin?.task.line ?? "new") +
-                (scheduleAt ? ":schedule" : ":edit")
-              }
+              key={taskFormKey(taskEditor.origin, scheduleAt)}
               form={taskEditor.form}
               scheduleAt={scheduleAt}
               onScheduled={(day) => {
@@ -753,6 +820,11 @@ export default function ProjectCalendar({
               mode={view}
               onWeek={(day) => chooseView("week", day)}
               onSchedule={showTasks && !busy && !saving ? schedule : undefined}
+              onMovePlan={
+                !busy && !saving && !editing && !taskEditor
+                  ? movePlan
+                  : undefined
+              }
               onMoveSlot={
                 view === "week" && !busy && !saving && !editing && !taskEditor
                   ? moveTaskSlot

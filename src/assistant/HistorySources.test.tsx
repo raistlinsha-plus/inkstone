@@ -164,3 +164,17 @@ test("menu distinguishes persistent topics, one-turn documents and web state", a
   );
   expect(screen.getByText(/本轮使用 2 篇，发送后清空/)).toBeTruthy();
 });
+
+test("a space result can prepare a scoped re-ask, leaving room to add a missing note", () => {
+  const refine = vi.fn();
+  const citations = ["one", "one", "two", "three", "four", "five", "outside"].map(
+    documentId => ({ external: { kind: "document", documentId, projectId: documentId === "outside" ? "other" : "space" } }) as SearchResult,
+  );
+  const reuse = {refine, choose: vi.fn(), apply: vi.fn()};
+  render(<HistorySources plan={{projectId: "space"}} question="我在哪儿提到灯塔？" citations={citations}
+    text="一共 [1] [3]" reuse={reuse} disabled={false} />);
+  expect(screen.getByText("命中 5 篇文档")).toBeTruthy();
+  fireEvent.click(screen.getByText("选取前 4 篇并补充"));
+  expect(refine).toHaveBeenCalledWith("space", ["one", "two", "three", "four"], "我在哪儿提到灯塔？");
+  expect(reuse.apply).not.toHaveBeenCalled();
+});

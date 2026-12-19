@@ -89,6 +89,14 @@ fn approved_ranges(
         let mut exact = hit.clone();
         if !crate::chunk_manager::is_configured(&index,&hit.path) {
             exact.text = lines.join("\n");
+        } else if found.expand_slices && found.strict_reader_floor.is_none()
+            && gate.is_none() && hit.evidence && !include_scoped_clues
+        {
+            crate::chunk_manager::expand_active(&index, &mut exact, remaining.saturating_sub(200).min(2400));
+            if sources.iter().any(|s: &SearchResult| s.path == exact.path && s.start_line == exact.start_line
+                && s.end_line == exact.end_line && s.text == exact.text) {
+                continue;
+            }
         }
         let cost = exact.text.chars().count() + 200;
         if cost > remaining {
@@ -229,6 +237,10 @@ pub(crate) fn workspace_candidates(
             passage.start_line = from + 1;
             passage.end_line = to + 1;
             passage.text = lines[from..=to].join("\n");
+        } else if found.expand_slices && found.strict_reader_floor.is_none()
+            && gate.is_none() && hit.evidence
+        {
+            crate::chunk_manager::expand_active(&index, &mut passage, 4000);
         }
         if passages.iter().any(|s: &SearchResult| {
             s.path == passage.path

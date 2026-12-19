@@ -11,6 +11,8 @@ export function chunkStructured(
 ): Chunk[] {
   if (!/\.json$/i.test(path)) {
     if (/\.(txt|mmd)$/i.test(path)) return chunkDocument(content, false, max);
+    // Keep citation line numbers while excluding the drawing coordinates from embeddings.
+    content = content.replace(/\n~~~inkstone-board\r?\n\{"version":1,[^\n]*\n~~~(?=\r?\n|$)/g,"\n\n\n");
     content = taskRetrievalText(content);
     const tree = parseMarkdown(content);
     const special = (n: MarkdownNode) =>

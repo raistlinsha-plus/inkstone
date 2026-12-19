@@ -1,3 +1,4 @@
+import { ModelQuickPick } from "./ModelQuickPick";
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -540,7 +541,7 @@ export function SpaceRulesPanel({
                 checked={draft.expandParents}
                 onChange={(e) => patch({ expandParents: e.target.checked })}
               />
-              {t("补全表格或代码块的上下文", "Expand table and code context")}
+              {t("命中后补全同节切片、表格或代码块", "Expand adjacent section, table and code context")}
             </label>
             <label className="sr-check">
               <input
@@ -791,6 +792,8 @@ export function ReadingBar({
   setReading,
   model,
   setModel,
+  manageModels,
+  dismissModels,
   rules,
   settings,
   space,
@@ -810,6 +813,8 @@ export function ReadingBar({
   setReading: (v: ReadingMode) => void;
   model: string;
   setModel: (v: string) => void;
+  manageModels?:(reference?:string)=>void;
+  dismissModels?:()=>void;
   rules: Rules;
   settings: Settings | null;
   space?: string;
@@ -845,16 +850,18 @@ export function ReadingBar({
                 : t("普通问答", "General chat")}
           </span>
         )}
-        <button
+        {settings?.modelCatalog && <ModelQuickPick settings={settings} model={model} inherited={reading==="general"?"":rules.model} vision={vision} onChange={setModel} disabled={disabled} onManage={manageModels} onDismiss={dismissModels}/>}
+        {(!settings?.modelCatalog||showRetrieval||withSources&&reading!=="general")&&<button
           type="button"
-          className="sr-model"
-          disabled={disabled || vision}
+          aria-label={settings?.modelCatalog?t("本轮问答规则","Turn rules"):undefined}
+          className={settings?.modelCatalog?"sr-rules":"sr-model"}
+          disabled={disabled || (vision&&!settings?.modelCatalog)}
           aria-expanded={open}
           title={t("本轮模型与规则", "Model and rules for this turn")}
           onClick={() => setOpen(!open)}
         >
           <SlidersHorizontal size={13} />
-          <span>
+          {!settings?.modelCatalog&&<><span>
             {vision
               ? t("图片模型", "Image model")
               : modelName(
@@ -862,8 +869,8 @@ export function ReadingBar({
                   settings,
                 )}
           </span>
-          <ChevronDown size={12} />
-        </button>
+          <ChevronDown size={12} /></>}
+        </button>}
         {excerpt && (
           <button
             type="button"
@@ -874,12 +881,12 @@ export function ReadingBar({
           </button>
         )}
       </div>
-      {open && (
+      {open && (!settings?.modelCatalog||showRetrieval||withSources&&reading!=="general") && (
         <div className="sr-details">
-          <label>
+          {!settings?.modelCatalog&&<label>
             {t("本轮模型 ID", "Model for this turn")} ·{" "}
             <Service url={chatTarget(settings, model || (reading === "general" ? "" : rules.model)).address} />
-            {settings?.modelCatalog ? <ChatChoices settings={settings} value={model} disabled={disabled} onChange={setModel}/> : <input
+            <input
               maxLength={256}
               value={model}
               disabled={disabled}
@@ -888,8 +895,8 @@ export function ReadingBar({
                 settings,
               )}
               onChange={(e) => setModel(e.target.value)}
-            />}
-          </label>
+            />
+          </label>}
           {showRetrieval && (
             <label>
               {t("检索方式", "Retrieval mode")}
@@ -931,8 +938,8 @@ export function ReadingBar({
                   "No current document or space instructions.",
                 )
               : t(
-                  "只对本轮覆盖模型。提示词与资料范围互相独立。",
-                  "The model override is for this turn only. Instructions cannot expand the source scope.",
+                  "本轮规则不会扩大资料范围。",
+                  "Turn rules cannot expand the source scope.",
                 )}
           </small>
         </div>

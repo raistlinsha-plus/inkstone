@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { act, createRef } from "react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+import Editor, { type EditorHandle } from "../Editor";
+import { sourceFormat } from "./sourceFormat";
+import { structuredPaste } from "./pasteWeb";
+
+beforeAll(() => {
+  vi.stubGlobal("ClipboardEvent", Event);
+  Object.defineProperty(Range.prototype, "getClientRects", {
+    configurable: true,
+    value: () => [new DOMRect(0, 0, 1, 16)],
+  });
+  Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+    configurable: true,
+    value: () => new DOMRect(0, 0, 1, 16),
+  });
+  vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+});
+afterAll(() => {
+  Reflect.deleteProperty(Range.prototype, "getClientRects");
+  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+afterEach(cleanup);
+
+async function open(
+  content: string,
+  mode: "source" | "visual" | "split" = "visual",
+) {
+  const ref = createRef<EditorHandle>();
+  const onError = vi.fn(),
+    onOpenDoc = vi.fn();
+  const result = render(
+    <Editor
+      content={content}
+      handleRef={ref}
+      path="documents/test/note.md"
+      mode={mode}
+      onChange={vi.fn()}
+      onOpenDoc={onOpenDoc}
+      onError={onError}
+    />,
+  );
+  await waitFor(() => expect(ref.current?.capturePosition()).toBeDefined());
+  return { ...result, editor: ref.current!, onError, onOpenDoc };
+}
+
+test("source formatting wraps and toggles a selection, headings edit whole lines", () => {
+  expect(sourceFormat("bold", "文本段", 1, 2)).toMatchObject({
+    insert: "**本**",
+    anchor: 3,
+    head: 4,
+  });
+  expect(sourceFormat("bold", "文**本**段", 3, 4)).toMatchObject({
+    from: 1,
+    to: 6,
+    insert: "本",
+  });
+  expect(sourceFormat("h2", "文\n# 小节\n尾", 4, 4)).toMatchObject({
+    insert: "## 小节",
+  });
+  expect(sourceFormat("ordered", "a\nb\n", 0, 4)).toMatchObject({
+    insert: "1. a\n2. b",
+  });
+});
+
+test("format controls and structure commands in split mode edit source and undo in one step", async () => {
+  const { editor, getByRole } = await open("原文", "split");
+  act(() => editor.restorePosition({ selection: 2, anchor: 0, scroll: 0 }));
+  fireEvent.click(getByRole("button", { name: "粗体" }));
+  expect(editor.getContent()).toBe("**原文**");
+  act(() => editor.undo());
+  expect(editor.getContent()).toBe("原文");
+});
+
+test("a toolbar table starts in a cell and offers column and row edits", async () => {
+  const { editor, container, getByRole, findByRole, onError } = await open("");
+  for (const name of ["表格", "本地图片", "代码块", "引用", "清除文字格式"])
+    expect(getByRole("button", { name })).toBeTruthy();
+  fireEvent.pointerDown(getByRole("button", { name: "表格" }));
+  await waitFor(() =>
+    expect(container.querySelectorAll(".ProseMirror th").length).toBe(3),
+  );
+  const before = editor.getContent();
+  const menu = await findByRole("button", { name: "编辑表格" });
+  fireEvent.click(menu);
+  fireEvent.click(getByRole("button", { name: "右侧加列" }));
+  await waitFor(() =>
+    expect(container.querySelectorAll(".ProseMirror th").length).toBe(4),
+  );
+  fireEvent.click(menu);
+  fireEvent.click(getByRole("button", { name: "居中对齐" }));
+  expect(editor.getContent()).toMatch(/:-+:/);
+  fireEvent.click(menu);
+  fireEvent.click(getByRole("button", { name: "下方加行" }));
+  await waitFor(() =>
+    expect(container.querySelectorAll(".ProseMirror tr").length).toBe(4),
+  );
+  act(() => editor.undo());
+  act(() => editor.undo());
+  act(() => editor.undo());
+  expect(editor.getContent()).toBe(before);
+  expect(onError).not.toHaveBeenCalled();
+});
+
+test("the editor keeps image alt text through unrelated edits and reopens a board by immutable card ID", async () => {
+  const { editor, onOpenDoc, container } = await open(
+    '# 标题\n\n![灯塔](img.png "日落")\n\n[原卡](../board/test.board.md#inkstone-card-xyz-1)\n',
+  );
+  fireEvent.click(container.querySelector(".ProseMirror a")!, {
+    metaKey: true,
+  });
+  expect(onOpenDoc).toHaveBeenCalledWith(
+    "documents/board/test.board.md",
+    "xyz-1",
+  );
+  act(() =>
+    editor.restorePosition({
+      selection: 3,
+      scroll: 0,
+      visual: { anchor: 1, head: 3 },
+    }),
+  );
+  fireEvent.pointerDown(
+    container.querySelector('.formatting-host [aria-label="粗体"]')!,
+  );
+  const updated = editor.getContent();
+  expect(updated).toContain('![灯塔](img.png "日落")');
+  expect(updated).toContain("**标题**");
+});
+test("structured web paste keeps headings and text but removes remote images and markup with handlers", () => {
+  const raw = structuredPaste(
+    '<h2>标题</h2><p onclick="bad()"><a href="https://example.com">来源</a></p><img src="https://example.com/tracker">',
+  );
+  expect(raw?.hasImages).toBe(true);
+  expect(raw?.html).toContain("<h2>标题</h2>");
+  expect(raw?.html).not.toMatch(/img|onclick|tracker/);
+  expect(
+    structuredPaste('<h1 data-pm-slice="1">内部复制</h1>'),
+  ).toBeUndefined();
+});
+
+test("thirty mixed-language notes reopen without changing images, code, tables or unknown content", async () => {
+  const samples = [
+    "中文 **English** 混排\n\n> “引用”",
+    "| 备注 | 值 |\n| :- | -: |\n| A | 3 |",
+    "~~~js\nconsole.log('中文');\n~~~",
+    '![原图](assets/abc.png "Caption 中文")',
+    '<aside data-label="笔记">raw **text**</aside>',
+    "~~~future-v42\n[保留](#anchor)\n~~~",
+  ];
+  for (let i = 0; i < 30; i++) {
+    const original =
+      "# 标题 " +
+      i +
+      "\n\n" +
+      samples[i % samples.length] +
+      "\n\n" +
+      samples[(i + 1 + Math.floor(i / samples.length)) % samples.length] +
+      "\n";
+    const first = await open(original);
+    const saved = first.editor.getContent();
+    expect(saved).toBe(original);
+    first.unmount();
+    const reopened = await open(saved);
+    expect(reopened.editor.getContent()).toBe(original);
+    expect(reopened.onError).not.toHaveBeenCalled();
+    reopened.unmount();
+  }
+}, 30000);
+
+test("MathML equations use one fenced math command and survive undo", async () => {
+  const { editor, getByRole, container } = await open("");
+  fireEvent.click(getByRole("button", { name: "插入" }));
+  fireEvent.click(getByRole("menuitem", { name: "公式" }));
+  expect(editor.getContent()).toContain("E = mc^2");
+  await waitFor(() =>
+    expect(container.querySelector("math msup")).toBeTruthy(),
+  );
+  act(() => editor.undo());
+  expect(editor.getContent()).toBe("");
+});
+
+test("web paste waits for a decision, then inserts one formatted undo step", async () => {
+  const { editor, container, findByRole } = await open("");
+  const pm = container.querySelector(".ProseMirror")!;
+  fireEvent.paste(pm, {
+    clipboardData: {
+      getData: (type: string) =>
+        type === "text/plain" ? "本地" : "<h2>本地</h2>",
+    },
+  });
+  expect(editor.getContent()).toBe("");
+  fireEvent.click(await findByRole("button", { name: "保留结构" }));
+  expect(editor.getContent()).toContain("## 本地");
+  act(() => editor.undo());
+  expect(editor.getContent()).toBe("");
+});

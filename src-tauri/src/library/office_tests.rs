@@ -362,3 +362,13 @@ fn retained_office_original_requires_explicit_zip_consent_even_after_link_remova
         assert!(preview(true).files.iter().any(|n|n.ends_with(".docx")));
     }
 }
+
+#[cfg(target_os="macos")]
+#[test]
+fn page_vision_is_local_and_scoped() {
+    let bytes=pdf(&["First","Inkstone notebook"]);
+    assert!(crate::library_commands::scan_page(&bytes,3).is_err());
+    let r=crate::library_commands::scan_page(&bytes,2).unwrap();
+    assert!(r["jpeg"].as_str().unwrap().len()>1000);
+    assert!(r["text"].as_str().unwrap().to_lowercase().contains("notebook"));
+}

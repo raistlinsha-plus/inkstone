@@ -26,13 +26,10 @@ function Rail({ location = "tasks" }: { location?: string }) {
         tasksOpen={location === "tasks"}
         calendarOpen={location === "calendar"}
         generalOpen={false}
-        canIndex
-        indexDirty={false}
         onHome={() => {}}
         onCalendar={() => {}}
         onTasks={() => {}}
         onSearch={() => {}}
-        onIndex={() => {}}
       />
       <button aria-label="Settings">
         <svg />

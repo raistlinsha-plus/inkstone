@@ -5,11 +5,28 @@ import {
   type CalendarDocument,
   type CalendarEvent,
 } from "../content/calendar";
+import { progressPrefix } from "../content/taskProgress";
+import { planPrefix } from "../content/tasksPlan";
 import { scanTrackedTasks, type TrackedTask } from "../content/tasks";
 export interface ProjectTask {
   document: CalendarDocument;
   task: TrackedTask;
 }
+// Use the snapshot the user chose to open. A background refresh must leave an
+// existing draft stale, but reopening the same line must read the new version.
+export function taskFormKey(
+  { document, task }: ProjectTask,
+  scheduleAt?: Date | true,
+) {
+  return JSON.stringify([
+    document.documentId,
+    document.hash,
+    task.id,
+    task.line,
+    scheduleAt instanceof Date ? scheduleAt.getTime() : scheduleAt,
+  ]);
+}
+
 export interface PlanningSource {
   path: string;
   line: number;
@@ -39,13 +56,44 @@ export function resolvePlanningLine(content: string, source: PlanningSource) {
   return task && !task.duplicate ? task.line : undefined;
 }
 
+// The workspace adapter reuses unchanged documents across planning screens.
+// Keep parsed rows for exactly the lifetime of those objects. A document title,
+// path, or hash alone is not unique across spaces or unsaved edits.
+type Projection = Pick<CalendarDocument, "hash" | "content" | "taskHash" | "taskRows"> & {
+  rows: ProjectTask[];
+};
+const projection = new WeakMap<CalendarDocument, Projection>();
+
+function tasksForDocument(document: CalendarDocument) {
+  const { hash, content, taskHash, taskRows } = document;
+  const previous = projection.get(document);
+  if (
+    previous &&
+    previous.content === content &&
+    previous.hash === hash &&
+    previous.taskRows === taskRows &&
+    previous.taskHash === taskHash
+  )
+    return previous.rows;
+  const staleProjection =
+    previous &&
+    previous.content !== content &&
+    previous.taskRows === taskRows;
+  const tasks =
+    taskRows &&
+    taskHash === hash &&
+    !staleProjection &&
+    !content.includes(planPrefix) &&
+    !content.includes(progressPrefix)
+      ? taskRows
+      : scanTrackedTasks(content);
+  const rows = tasks.map((task) => ({ document, task }));
+  projection.set(document, { hash, content, taskHash, taskRows, rows });
+  return rows;
+}
+
 export function projectTasks(documents: CalendarDocument[]) {
-  return documents.flatMap((document) =>
-    (document.taskHash === document.hash && document.taskRows
-      ? document.taskRows
-      : scanTrackedTasks(document.content)
-    ).map((task) => ({ document, task })),
-  );
+  return documents.flatMap(tasksForDocument);
 }
 export type TaskFilter = "open" | "unscheduled" | "due" | "waiting" | "done";
 export function filterTasks(
@@ -78,7 +126,7 @@ export function filterTasks(
     );
 }
 export type TaskView =
-  "today" | "upcoming" | "all" | "done" | "waiting" | "unscheduled" | "chat";
+  "today" | "upcoming" | "all" | "personal" | "pending" | "active" | "done" | "waiting" | "unscheduled" | "chat";
 
 export function taskDates(task: TrackedTask, zone: string) {
   const start = task.slot && dateInZone(new Date(task.slot.start), zone);
@@ -100,33 +148,41 @@ export function taskViewState(
   zone: string,
 ) {
   const { due, follow, start, end } = taskDates(task, zone);
-  const overdue =
-    !task.done && Boolean((due && due < today) || (follow && follow < today));
+  const dueOverdue = !task.done && Boolean(due && due < today);
+  const followOverdue = !task.done && Boolean(follow && follow < today);
+  const overdue = dueOverdue || followOverdue;
   const activeToday =
+    Boolean(task.plan && task.plan.start <= today && task.plan.end >= today) ||
     due === today ||
     follow === today ||
     Boolean(start && end && start <= today && end >= today);
-  const future = [due, follow, start]
+  const future = [due, follow, start, task.plan?.start]
     .filter((date): date is string => !!date && date > today)
     .sort()[0];
   const fromChat = document.chatTaskIds?.includes(task.id) ?? false;
   return {
     overdue,
+    dueOverdue,
+    followOverdue,
     today: overdue || activeToday,
     upcoming: !task.done && !!future,
     all: true,
+    personal: !!document.personal,
+    pending: !task.done && !task.inProgress,
+    active: !task.done && !!task.inProgress,
     done: task.done,
     waiting: !task.done && !!task.waiting,
     unscheduled: !task.done && !task.slot,
     chat: fromChat,
     next: future,
-    sort: [due, follow, start].filter(Boolean).sort()[0] ?? "~",
+    sort:
+      [due, follow, start, task.plan?.start].filter(Boolean).sort()[0] ?? "~",
   };
 }
 export function taskCalendarRows(
   rows: ProjectTask[],
   zone: string,
-  labels: { due: string; follow: string; slot: string },
+  labels: { due: string; follow: string; slot: string; plan?: string },
 ) {
   return rows.flatMap((row) => {
     const { task, document } = row;
@@ -151,7 +207,7 @@ export function taskCalendarRows(
         source: document.title,
         event: {
           id: key,
-          title: labels[kind] + " · " + task.title,
+          title: (labels[kind] ?? "Plan") + " · " + task.title,
           start,
           end,
           timeZone,
@@ -161,6 +217,8 @@ export function taskCalendarRows(
         },
       });
     }
+    if (task.plan)
+      add("plan", task.plan.start, addDays(task.plan.end, 1), zone, true);
     if (task.due) add("due", task.due, addDays(task.due, 1), zone, true);
     if (!task.done && task.waiting && task.followOn)
       add("follow", task.followOn, addDays(task.followOn, 1), zone, true);

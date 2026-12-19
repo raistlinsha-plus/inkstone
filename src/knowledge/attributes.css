@@ -1,0 +1,367 @@
+.workspace-shell .library-heading-actions .attr-entry,
+.modal.attribute-workspace button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ui-text);
+  font: 500 13px/1.4 var(--font-sans);
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.workspace-shell .library-heading-actions .attr-entry {
+  border-color: var(--ui-line);
+  white-space: nowrap;
+}
+.workspace-shell .library-heading-actions .attr-entry:hover,
+.modal.attribute-workspace button:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.modal.attribute-workspace {
+  width: min(1160px, 95vw);
+  height: min(790px, 91vh);
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.attribute-workspace svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.modal.attribute-workspace :is(h2, h3, p) {
+  margin: 0 0 12px;
+  text-align: left;
+}
+.modal.attribute-workspace h2 {
+  font-size: 20px;
+  line-height: 1.5;
+}
+.attribute-workspace p,
+.attribute-workspace small,
+.attribute-workspace span {
+  color: var(--ui-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.attribute-workspace :is(header, footer, .attr-tools, .attr-tabs) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: none;
+}
+.attribute-workspace > :is(header, footer, .attr-tools) {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.attribute-workspace > footer {
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 0;
+  min-height: 52px;
+}
+.attribute-workspace > footer span {
+  max-width: 65%;
+  max-height: 58px;
+  overflow: auto;
+}
+.attribute-workspace .attr-tabs {
+  background: var(--ui-surface);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
+}
+.attribute-workspace .attr-end {
+  margin-left: auto;
+}
+.modal.attribute-workspace button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.modal.attribute-workspace button.attr-primary {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.modal.attribute-workspace button.attr-primary:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+.attribute-workspace button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.modal.attribute-workspace :is(input:not([type="checkbox"]), textarea, select) {
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+  padding: 6px 10px;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background-color: var(--ui-field);
+}
+.modal.attribute-workspace .attr-tools input {
+  width: clamp(150px, 18vw, 235px);
+}
+.attr-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+.attr-body > section,
+.attr-grid {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.attr-body > section {
+  padding: 28px clamp(20px, 4vw, 60px);
+}
+.attr-body .attr-start {
+  margin: auto;
+  max-width: 820px;
+  max-height: 100%;
+  text-align: center;
+}
+.attr-body .attr-start :is(h2, p) {
+  text-align: center;
+}
+.attr-start > svg {
+  width: 40px;
+  height: 40px;
+  color: var(--ui-accent);
+  margin-bottom: 16px;
+  stroke-width: 1.35;
+}
+.attr-start > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  margin: 28px auto 12px;
+  gap: 12px;
+}
+.attr-start > div button {
+  flex-direction: column;
+  text-align: left;
+  align-items: start !important;
+  background: var(--ui-surface) !important;
+  border-color: var(--ui-line) !important;
+  padding: 18px !important;
+  justify-content: start !important;
+}
+.attr-start > div button:hover {
+  border-color: var(--ui-accent) !important;
+}
+.attr-start b {
+  color: var(--ui-accent);
+  font-size: 15px;
+}
+.attr-grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  min-width: 100%;
+  width: max-content;
+  font-size: 13px;
+  color: inherit;
+}
+.attr-grid :is(td, th) {
+  border-right: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+  text-align: left;
+  background: var(--ui-paper);
+  padding: 4px 8px;
+  min-width: 165px;
+  max-width: 250px;
+  white-space: nowrap;
+}
+.attr-grid th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding-inline: 12px;
+}
+.attr-grid thead th {
+  background: var(--ui-surface);
+  top: 0;
+  left: auto;
+  z-index: 2;
+}
+.attr-grid thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.attr-grid th:first-child {
+  min-width: 215px;
+  max-width: 315px;
+}
+.attr-grid th input {
+  width: 15px;
+  height: 15px;
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+  accent-color: var(--ui-action);
+}
+.modal.attribute-workspace .attr-grid :is(td, th) button {
+  display: inline-block;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  vertical-align: middle;
+  padding: 6px;
+}
+.modal.attribute-workspace .attr-grid td button {
+  width: 100%;
+  color: var(--ui-muted);
+}
+.modal.attribute-workspace td button[data-state="ok"] {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.modal.attribute-workspace td button[data-state="review"] {
+  color: var(--ui-text);
+}
+.modal.attribute-workspace td button[data-state="warn"] {
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-surface);
+}
+.attr-grid td svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.attr-grid thead th button + button,
+.attr-grid small {
+  font-size: 12px !important;
+  color: var(--ui-muted) !important;
+}
+.attr-grid thead th button + button {
+  float: right;
+}
+.attr-grid p {
+  padding: 20px;
+}
+.attr-body > aside {
+  width: clamp(296px, 30vw, 370px);
+  padding: 16px 20px;
+  border-left: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  overflow: auto;
+  flex: none;
+  overflow-wrap: anywhere;
+}
+.attr-body > aside header {
+  margin-bottom: 12px;
+}
+.attr-body label {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.attr-body details {
+  margin: 12px 0;
+}
+.attr-body summary {
+  color: var(--ui-accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+.attr-body pre {
+  font: 13px/1.65 var(--font-sans);
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.modal.attribute-workspace .attr-quote {
+  display: block;
+  padding: 12px;
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+  text-align: left;
+  margin-bottom: 8px;
+  width: 100%;
+  max-height: 200px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.attr-quote strong {
+  display: block;
+  color: var(--ui-accent);
+  margin-top: 6px;
+}
+.attr-network article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--ui-surface);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.attr-network article strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.attr-network article > div {
+  flex-basis: 100%;
+  padding-left: 22px;
+  border-left: 1px solid var(--ui-line);
+  margin: 4px 0 0 12px;
+}
+.attr-network h3 {
+  margin-top: 20px !important;
+}
+.modal.attribute-workspace .attr-network article button {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  margin: 2px;
+}
+.modal.attr-bulk {
+  width: min(560px, 90vw);
+  max-height: 78vh;
+  overflow: auto;
+}
+.modal.attr-bulk > div:not(.modal-actions) {
+  max-height: 42vh;
+  overflow: auto;
+  background: var(--ui-surface);
+  padding: 4px 15px;
+  border-radius: 10px;
+}
+.modal.attr-bulk p {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.modal.attribute-workspace .attr-grid tr:has(:focus-visible) td {
+  background-color: var(--ui-surface);
+}
+.modal.attribute-workspace footer button:first-of-type:not(.attr-end) {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}

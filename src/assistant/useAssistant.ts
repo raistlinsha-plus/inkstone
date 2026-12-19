@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { detachTaskLinks } from "../tasks/TaskChat";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AssistantDraftContext,
@@ -467,7 +468,7 @@ export function useAssistant(
     [serial, install, request],
   );
   const remove = useCallback(
-    () =>
+    (keepMemories=false) =>
       serial(async () => {
         if (draftTimer.current) clearTimeout(draftTimer.current);
         pendingDraft.current = null;
@@ -475,9 +476,11 @@ export function useAssistant(
         if (!c) return;
         const epoch = generation.current;
         await request("assistant_delete", {
+          ...(keepMemories?{keepMemories}:{}),
           conversationId: c.id,
           expectedRevision: c.revision,
         });
+        detachTaskLinks(c.id);
         if (epoch === generation.current) {
           if (general) lastGeneralConversation.current = null;
           install(null);

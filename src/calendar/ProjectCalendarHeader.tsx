@@ -1,5 +1,6 @@
 import { isImeEvent } from "../platform/ime";
 import {
+  ChartGantt,
   ChevronLeft,
   ChevronRight,
   ListFilter,
@@ -14,6 +15,7 @@ import { dismissDetailsOnOutside } from "../platform/menu";
 import type { WorkspaceCalendarView } from "./projectCalendarView";
 
 interface Props {
+  onTimeline?: () => void;
   spacePicker?: ReactNode;
   view: WorkspaceCalendarView;
   anchor: string;
@@ -29,6 +31,7 @@ interface Props {
 }
 
 export default function ProjectCalendarHeader({
+  onTimeline,
   spacePicker,
   view,
   anchor,
@@ -116,6 +119,17 @@ export default function ProjectCalendarHeader({
                   : t("日程清单", "Agenda")}
             </button>
           ))}
+          {onTimeline && (
+            <button
+              type="button"
+              disabled={busy}
+              title={t("在甘特图查看当前日期", "Open this date in Gantt")}
+              onClick={onTimeline}
+            >
+              <ChartGantt size={14} />
+              {t("甘特", "Gantt")}
+            </button>
+          )}
         </div>
         <CalendarPopover
           label={filtered ? t("已筛选", "Filtered") : t("筛选", "Filter")}

@@ -1310,3 +1310,30 @@ fn a_notice_title_and_a_question_are_not_a_drafting_request() {
     assert!(!source_brief("告知我会员和访客分别何时签到。"));
     assert!(source_brief("请写一句提醒，告诉访客分别何时签到。"));
 }
+
+#[test]
+fn sidebar_schedule_requires_the_complete_name_and_relation() {
+    let body = "月晕书房周一营业至 18:30。月晕书房出售门票，星湾戏台开场时间为 20:00。";
+    let f = Fixture::new(false, body, false, 16000);
+    for (q, source) in [
+        ("周二月晕书房几点关门？", true),
+        ("月晕书房几点闭店？", true),
+        ("书房几点闭店？", false),
+        ("月晕书房几点开场？", false),
+        ("月晕书房二号店几点闭店？", false),
+    ] {
+        let route = preview(&f.state, q, &f.doc.path, None, None).unwrap();
+        assert_eq!(route, if source { "document" } else { "chat" }, "{q}");
+    }
+}
+
+#[test]
+fn outline_coverage_counts_only_touched_sections_and_preserves_gaps() {
+    let tree = sections("# 开始\n开头\n## 中间\n正文\n~~~\n# 引用示例，不是标题\n~~~\n## 最后一节\n结尾", 1);
+    let hits: Vec<_> = [1, 9].into_iter().map(|line|
+        crate::candidate_reading::explicit_passage("a", "note", "hash", line, line, "片段".into())
+    ).collect();
+    let coverage = outline_coverage(&tree, &hits).unwrap();
+    assert_eq!((coverage.reached, coverage.total), (2, 3));
+    assert_eq!(coverage.gaps, [3]);
+}

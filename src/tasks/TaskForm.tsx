@@ -1,10 +1,21 @@
+import { repeatTask, reminder, seriesInfo, withReminder } from "./recurrence";
+import DateField from "../calendar/DateField";
 import {
   rememberPlanningForm,
   type TaskEditing,
 } from "../calendar/planningSession";
-import { useEffect, useRef, useState } from "react";
+import { TaskChatContext, taskSource, chatOrigin } from "./TaskChat";
+import {
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import {
   CalendarClock,
+  ChartGantt,
   ChevronRight,
   ExternalLink,
   FileText,
@@ -21,78 +32,88 @@ import {
 import {
   appendTrackedTasks,
   changeTrackedTask,
+  taskStatus,
   taskMarker,
+  setTaskPlan,
   type TaskDraft,
+  type TaskHelpDraft,
 } from "../content/tasks";
+import { validTaskPlan } from "../content/tasksPlan";
 import type { CalendarPatch } from "../calendar/ProjectCalendar";
 import { translate as t, useLocale } from "../i18n";
 import type { ProjectTask } from "./project";
 import { isImeEvent } from "../platform/ime";
 import TaskOrigin from "./TaskOrigin";
-
-function TaskDateInput({
-  type = "date",
-  value,
-  onChange,
-  hint,
-  autoFocus,
-}: {
-  type?: "date" | "datetime-local";
-  value: string;
-  onChange: (value: string) => void;
-  hint: string;
-  autoFocus?: boolean;
-}) {
-  return (
-    <span className="task-date-control">
-      <input
-        type={type}
-        autoFocus={autoFocus}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {!value && (
-        <span className="task-date-hint" data-hint={hint} aria-hidden="true" />
-      )}
-    </span>
-  );
-}
+import { statusItems, statusKeys } from "./progress";
 
 export default function TaskForm({
   form,
   scheduleAt,
+  showPlan,
   onScheduled,
   document: doc,
   current,
   origin,
   onPatch,
   onClose,
+  dismiss,
   busy,
   onCalendar,
   onAskForHelp,
   onOpenSource,
   openSourceLabel,
+  branch,
+  onRemoveBranch,
 }: {
   form?: TaskEditing["form"];
   scheduleAt?: Date | true;
+  showPlan?: boolean;
   onScheduled?: (day: string) => void;
   document: CalendarDocument;
   current?: CalendarDocument;
   origin?: ProjectTask;
   onPatch: (p: CalendarPatch) => Promise<void>;
   onClose: () => void;
+  dismiss?: Ref<() => void>;
   busy: boolean;
   onCalendar?: (day: string) => void;
-  onAskForHelp?: (task: TaskDraft) => void;
+  onAskForHelp?: (task: TaskHelpDraft) => void;
   onOpenSource?: () => void;
   openSourceLabel?: string;
+  branch?: React.ReactNode;
+  onRemoveBranch?: () => void;
 }) {
   useLocale();
   const task = origin?.task;
   const saved = form?.values;
   const [id] = useState(() => task?.id ?? crypto.randomUUID());
+  const chat = useContext(TaskChatContext);
+  const [link] = useState(() =>
+    doc.personal && task ? taskSource(id) : undefined,
+  );
   const [title, setTitle] = useState(saved?.title ?? task?.title ?? "");
+  const [planStart, setPlanStart] = useState(
+    saved?.planStart ?? task?.plan?.start ?? "",
+  );
+  const [planEnd, setPlanEnd] = useState(
+    saved?.planEnd ?? task?.plan?.end ?? "",
+  );
+  const [planOpen, setPlanOpen] = useState(
+    Boolean(
+      showPlan ||
+      saved?.planStart ||
+      saved?.planEnd ||
+      task?.plan ||
+      task?.planConflict,
+    ),
+  );
   const [due, setDue] = useState(saved?.due ?? task?.due ?? "");
+  const [repeat, setRepeat] = useState(saved?.repeat ?? 0);
+  const [count, setCount] = useState(saved?.count ?? 4);
+  const [alert, setAlert] = useState(
+    () => saved?.alert ?? doc.content.includes(reminder),
+  );
+  const series = doc.personal && seriesInfo(doc.content);
   const [waiting, setWaiting] = useState(
     saved?.waiting ?? task?.waiting ?? false,
   );
@@ -124,21 +145,54 @@ export default function TaskForm({
       );
     }
   }, [scheduleAt]);
-  const [done, setDone] = useState(saved?.done ?? task?.done ?? false);
+  const [status, setStatus] = useState(() => taskStatus(saved ?? task ?? {}));
+  const states = statusItems();
+  const done = status === "done";
+  const inProgress = status === "active";
   useEffect(() => {
     rememberPlanningForm(form, {
       title,
+      repeat,
+      count,
+      alert,
+      planStart,
+      planEnd,
       due,
       done,
+      inProgress,
       waiting,
       followOn,
       start,
       end,
       zone,
     });
-  }, [form, title, due, done, waiting, followOn, start, end, zone]);
+  }, [
+    form,
+    title,
+    repeat,
+    count,
+    alert,
+    planStart,
+    planEnd,
+    due,
+    done,
+    inProgress,
+    waiting,
+    followOn,
+    start,
+    end,
+    zone,
+  ]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Escape and backdrop close use the same dirty check in the modal and inspector.
+  function dismissDraft() {
+    if (saving) return;
+    if (!form?.changed) onClose();
+    else setConfirmDiscard((shown) => !shown);
+  }
+  useImperativeHandle(dismiss, () => dismissDraft);
   const submitting = useRef(false);
   const stale = !current || current.hash !== doc.hash;
   async function write(
@@ -150,16 +204,30 @@ export default function TaskForm({
     setError("");
     try {
       let content: string;
+      let occurrences: CalendarPatch["occurrences"];
       let calendarDay: string | undefined;
-      let helpDraft: TaskDraft | undefined;
+      let helpDraft: TaskHelpDraft | undefined;
       if (action === "rekey" && task?.duplicate) {
         content =
           doc.content.slice(0, task.markerFrom) +
           taskMarker({ ...task, id: crypto.randomUUID() }) +
           doc.content.slice(task.markerTo);
       } else if (action === "untrack" && task)
-        content = changeTrackedTask(doc.content, task, null);
+        content = doc.personal
+          ? ""
+          : changeTrackedTask(doc.content, task, null);
       else {
+        const plan =
+          planStart || planEnd ? { start: planStart, end: planEnd } : undefined;
+        if (plan && !validTaskPlan(plan)) {
+          setPlanOpen(true);
+          throw Error(
+            t(
+              "请填写计划的起止日，结束日不能早于开始日。",
+              "Enter both dates. The end cannot precede the start.",
+            ),
+          );
+        }
         if (Boolean(start) !== Boolean(end))
           throw Error(
             t(
@@ -177,6 +245,7 @@ export default function TaskForm({
           title: title.trim(),
           due: due || undefined,
           done,
+          inProgress: inProgress || undefined,
           waiting: waiting || undefined,
           followOn: waiting && followOn ? followOn : undefined,
           slot:
@@ -188,22 +257,62 @@ export default function TaskForm({
                 }
               : undefined,
         };
-        if (action === "help") helpDraft = draft;
+        if (action === "help") helpDraft = plan ? { ...draft, plan } : draft;
         if (
           action === "calendar" ||
           (action === "save" && scheduleAt && draft.slot)
         )
           calendarDay = draft.slot
             ? dateInZone(new Date(draft.slot.start))
-            : (draft.due ?? draft.followOn);
-        content = task
-          ? changeTrackedTask(doc.content, task, draft)
-          : appendTrackedTasks(doc.content, [draft]);
+            : (plan?.start ?? draft.due ?? draft.followOn);
+        const sameLine =
+          task &&
+          task.title === draft.title &&
+          taskStatus(task) === status &&
+          task.due === draft.due &&
+          Boolean(task.waiting) === Boolean(draft.waiting) &&
+          task.followOn === draft.followOn &&
+          task.slot?.start === draft.slot?.start &&
+          task.slot?.end === draft.slot?.end &&
+          task.slot?.zone === draft.slot?.zone;
+        content = !task
+          ? appendTrackedTasks(doc.content, [draft])
+          : sameLine
+            ? doc.content
+            : changeTrackedTask(doc.content, task, draft);
+        if (task?.plan?.start !== plan?.start || task?.plan?.end !== plan?.end)
+          content = setTaskPlan(content, id, plan);
+        if (doc.personal) {
+          if (alert && !plan && !draft.slot && !draft.due)
+            throw Error(
+              t(
+                "请设置截止日、计划或执行时段。",
+                "Choose a date or time first.",
+              ),
+            );
+          const fromChat = !!doc.chatTaskIds?.includes(id);
+          if (fromChat && !content.includes(chatOrigin))
+            content += "\n\n" + chatOrigin;
+          content = withReminder(content, alert);
+          if (repeat && !series) {
+            const [first, ...copies] = repeatTask(
+              { ...draft, plan },
+              repeat,
+              count,
+              alert,
+              fromChat,
+            );
+            content =
+              content.trimEnd() + "\n\n" + seriesInfo(first.content)![0];
+            occurrences = copies;
+          }
+        }
       }
       if (content !== doc.content)
         await onPatch({
           documentId: doc.documentId,
           expectedHash: doc.hash,
+          ...(occurrences ? { occurrences } : {}),
           content,
         });
       if (helpDraft) {
@@ -238,19 +347,22 @@ export default function TaskForm({
         <div className="task-detail-times">
           <label className="task-detail-field">
             {t("开始", "Start")}
-            <TaskDateInput
+            <DateField
               type="datetime-local"
               autoFocus={!!scheduleAt}
               value={start}
+              timeZone={zone}
               onChange={setStart}
               hint={t("选择开始时间", "Select start time")}
             />
           </label>
           <label className="task-detail-field">
             {t("结束", "End")}
-            <TaskDateInput
+            <DateField
               type="datetime-local"
               value={end}
+              defaultTime="10:00"
+              timeZone={zone}
               onChange={setEnd}
               hint={t("选择结束时间", "Select end time")}
             />
@@ -261,12 +373,14 @@ export default function TaskForm({
           </label>
         </div>
       </details>
-      {onCalendar && (start || due || (waiting && followOn)) && (
+      {onCalendar && (start || due || planStart || (waiting && followOn)) && (
         <button
           type="button"
           className="task-detail-calendar"
           disabled={!title.trim()}
-          onClick={() => void write("calendar")}
+          onClick={(e) => {
+            if (e.currentTarget.form?.reportValidity()) void write("calendar");
+          }}
         >
           {t("保存并在日历中查看", "Save and show in calendar")}
           <ExternalLink size={12} aria-hidden="true" />
@@ -281,6 +395,7 @@ export default function TaskForm({
       <span>
         {doc.title}
         {task ? " · L" + task.line : ""}
+        {doc.chatTaskIds?.includes(id) && t(" · 来自问答", " · From chat")}
       </span>
     </>
   );
@@ -295,7 +410,7 @@ export default function TaskForm({
       onKeyDown={(e) => {
         if (e.key === "Escape" && !isImeEvent(e.nativeEvent) && !saving) {
           e.preventDefault();
-          onClose();
+          dismissDraft();
         }
       }}
     >
@@ -303,7 +418,44 @@ export default function TaskForm({
         <h2>
           {task ? t("任务详情", "Task details") : t("新增任务", "New task")}
         </h2>
-        {onOpenSource ? (
+        {link && chat ? (
+          <button
+            type="button"
+            className="task-detail-source"
+            disabled={busy || saving}
+            onClick={() => {
+              if (form?.changed) {
+                setError(
+                  t(
+                    "请先保存或取消本次修改。",
+                    "Save or cancel these changes first.",
+                  ),
+                );
+                return;
+              }
+              onClose();
+              requestAnimationFrame(() => chat(link));
+            }}
+          >
+            {t(
+              "个人任务 · 回到原对话",
+              "Personal task · Open original conversation",
+            )}
+            <ExternalLink size={12} aria-hidden="true" />
+          </button>
+        ) : doc.personal ? (
+          <span className="task-detail-source">
+            {doc.chatTaskIds?.includes(id)
+              ? t(
+                  "个人任务 · 来自问答 · 本机无对话链接",
+                  "Personal task · From chat · No local link",
+                )
+              : t(
+                  "个人任务 · 仅保存在本机",
+                  "Personal task · Stored on this device",
+                )}
+          </span>
+        ) : onOpenSource ? (
           <button
             type="button"
             className="task-detail-source"
@@ -347,16 +499,31 @@ export default function TaskForm({
                 autoFocus={!scheduleAt}
               />
             </label>
+            {branch}
             {scheduleAt && scheduleFields}
+            <div
+              role="radiogroup"
+              aria-label={t("任务状态", "Task status")}
+              className="task-detail-progress"
+            >
+              {statusKeys.map((key) => {
+                const [Icon, name] = states[key];
+                return (
+                  <label key={key} data-state={key}>
+                    <input
+                      type="radio"
+                      name="task-status"
+                      value={key}
+                      checked={key === status}
+                      onChange={() => setStatus(key)}
+                    />
+                    <Icon aria-hidden="true" size={15} />
+                    {name}
+                  </label>
+                );
+              })}
+            </div>
             <div className="task-detail-status">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={done}
-                  onChange={(e) => setDone(e.target.checked)}
-                />
-                {t("已完成", "Completed")}
-              </label>
               <label>
                 <input
                   type="checkbox"
@@ -369,16 +536,20 @@ export default function TaskForm({
                 <button
                   type="button"
                   className="task-detail-untrack"
-                  onClick={() => void write("untrack")}
+                  onClick={onRemoveBranch ?? (() => void write("untrack"))}
                 >
-                  {t("取消跟踪", "Stop tracking")}
+                  {doc.personal
+                    ? series
+                      ? t("跳过本次", "Skip this time")
+                      : t("删除任务", "Delete task")
+                    : t("取消跟踪", "Stop tracking")}
                 </button>
               )}
             </div>
             <div className="task-detail-dates">
               <label className="task-detail-field">
                 {t("截止日", "Due date")}
-                <TaskDateInput
+                <DateField
                   type="date"
                   value={due}
                   onChange={setDue}
@@ -388,7 +559,7 @@ export default function TaskForm({
               {waiting && (
                 <label className="task-detail-field">
                   {t("跟进日", "Follow-up date")}
-                  <TaskDateInput
+                  <DateField
                     type="date"
                     value={followOn}
                     onChange={setFollowOn}
@@ -397,51 +568,221 @@ export default function TaskForm({
                 </label>
               )}
             </div>
+            {doc.personal && (
+              <div className="personal-repeat">
+                {series ? (
+                  <small>
+                    {series[2] === "1"
+                      ? t("每天", "Daily")
+                      : t("每周", "Weekly")}{" "}
+                    · {series[3]} / {series[4]}　
+                    {t("只更改这一次", "Edits apply to this occurrence")}
+                  </small>
+                ) : (
+                  <div>
+                    <label>
+                      {t("重复", "Repeat")}
+                      <select
+                        value={repeat}
+                        onChange={(e) => setRepeat(Number(e.target.value))}
+                      >
+                        <option value={0}>{t("不重复", "Never")}</option>
+                        <option value={1}>{t("每天", "Daily")}</option>
+                        <option value={7}>{t("每周", "Weekly")}</option>
+                      </select>
+                    </label>
+                    {!!repeat && (
+                      <label>
+                        {t("共", "Total")}
+                        <input
+                          type="number"
+                          min={2}
+                          max={52}
+                          value={count || ""}
+                          onChange={(e) => setCount(Number(e.target.value))}
+                        />
+                        {t("次", "times")}
+                      </label>
+                    )}
+                  </div>
+                )}
+                {!!repeat && (
+                  <small>
+                    {t(
+                      "含本次。保存后每次可单独改期或跳过。",
+                      "Includes this task. Each occurrence can be moved or skipped.",
+                    )}
+                  </small>
+                )}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={alert}
+                    onChange={(e) => setAlert(e.target.checked)}
+                  />
+                  {t("应用内提醒", "In-app reminder")}
+                </label>
+                {alert && (
+                  <small>
+                    {t(
+                      "在执行时段开始时提醒。未排时段则在截止日或计划首日的上午 9 点提醒，限当天打开应用时。",
+                      "At start time or 9 am on the due or first planned day, while the app is open that day.",
+                    )}
+                  </small>
+                )}
+              </div>
+            )}
+            {task?.planConflict ? (
+              <p role="alert">
+                {t(
+                  "计划记录重复或日期无效，请核对原文。",
+                  "Plan records are duplicated or invalid. Check the source.",
+                )}
+              </p>
+            ) : (
+              <div className="task-detail-schedule">
+                <details
+                  open={planOpen}
+                  onToggle={(event) => setPlanOpen(event.currentTarget.open)}
+                >
+                  <summary>
+                    <ChartGantt size={16} aria-hidden="true" />
+                    {t("计划区间", "Plan dates")}
+                    <ChevronRight
+                      size={15}
+                      aria-hidden="true"
+                      className="task-detail-chevron"
+                    />
+                  </summary>
+                  <div className="task-detail-dates">
+                    <label className="task-detail-field">
+                      {t("计划开始日", "Plan start")}
+                      <DateField
+                        value={planStart}
+                        rangeStart={planStart}
+                        rangeEnd={planEnd}
+                        onChange={(v) => {
+                          setPlanStart(v);
+                          if (!planEnd || planEnd === planStart) setPlanEnd(v);
+                        }}
+                        hint={t("选择日期", "Select date")}
+                      />
+                    </label>
+                    <label className="task-detail-field">
+                      {t("计划结束日", "Plan end")}
+                      <DateField
+                        value={planEnd}
+                        rangeStart={planStart}
+                        rangeEnd={planEnd}
+                        onChange={setPlanEnd}
+                        hint={t("含当天", "Inclusive")}
+                      />
+                    </label>
+                  </div>
+                  <div className="task-detail-plan-note">
+                    <small>
+                      {t(
+                        "含起止日，截止日与执行时段单独设置。",
+                        "Includes both days. Due date and time slot are separate.",
+                      )}
+                    </small>
+                    {(planStart || planEnd) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlanStart("");
+                          setPlanEnd("");
+                        }}
+                      >
+                        {t("清除计划", "Clear dates")}
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
+            )}
+            {!done && due && planEnd && planEnd > due && (
+              <small className="task-date-advice" role="status">
+                {t(
+                  "计划晚于截止日，保存时会保留这两个日期。",
+                  "This plan ends after the due date. Both dates will be kept.",
+                )}
+              </small>
+            )}
             {!scheduleAt && scheduleFields}
           </fieldset>
         )}
-        {task && <TaskOrigin documentId={doc.documentId} taskId={task.id} />}
+        {task && !doc.personal && (
+          <TaskOrigin documentId={doc.documentId} taskId={task.id} />
+        )}
         {error && (
           <p className="calendar-error" role="alert">
             {error}
           </p>
         )}
       </div>
-      <div className="task-detail-actions">
-        {task && !task.duplicate && onAskForHelp && (
-          <button
-            type="button"
-            className="task-detail-help"
-            disabled={locked || !title.trim()}
-            onClick={() => void write("help")}
-          >
-            <Sparkles size={15} aria-hidden="true" />
-            {t("保存并拆解", "Save and break down with AI")}
-          </button>
-        )}
-        <div className="task-detail-submit">
-          <button type="button" onClick={onClose} disabled={saving}>
-            {t("取消", "Cancel")}
-          </button>
-          {task?.duplicate ? (
+      {confirmDiscard ? (
+        <div className="task-detail-actions task-discard">
+          <strong role="alert">
+            {t("放弃未保存的修改？", "Discard unsaved changes?")}
+          </strong>
+          <div className="task-detail-submit">
             <button
               type="button"
-              disabled={busy || saving || stale}
-              onClick={() => void write("rekey")}
+              autoFocus
+              onClick={() => setConfirmDiscard(false)}
             >
-              {t("为这项重新编号", "Assign a new ID")}
+              {t("继续编辑", "Keep editing")}
             </button>
-          ) : (
             <button
-              className="task-detail-save"
-              type="submit"
-              disabled={busy || saving || stale || !title.trim()}
+              type="button"
+              disabled={saving}
+              data-danger
+              onClick={onClose}
             >
-              {t("保存任务", "Save task")}
+              {t("放弃修改", "Discard")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="task-detail-actions">
+          {task && !task.duplicate && onAskForHelp && (
+            <button
+              type="button"
+              className="task-detail-help"
+              disabled={locked || !title.trim()}
+              onClick={(e) => {
+                if (e.currentTarget.form?.reportValidity()) void write("help");
+              }}
+            >
+              <Sparkles size={15} aria-hidden="true" />
+              {t("保存并拆解", "Save and break down with AI")}
             </button>
           )}
+          <div className="task-detail-submit">
+            <button type="button" onClick={onClose} disabled={saving}>
+              {t("取消", "Cancel")}
+            </button>
+            {task?.duplicate ? (
+              <button
+                type="button"
+                disabled={busy || saving || stale}
+                onClick={() => void write("rekey")}
+              >
+                {t("为这项重新编号", "Assign a new ID")}
+              </button>
+            ) : (
+              <button
+                className="task-detail-save"
+                type="submit"
+                disabled={busy || saving || stale || !title.trim()}
+              >
+                {t("保存任务", "Save task")}
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </form>
   );
 }

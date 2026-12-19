@@ -188,6 +188,9 @@ pub struct SearchResponse {
     #[serde(skip)]
     pub strict_reader_floor: Option<f64>,
     pub expand_parents: bool,
+    /// Authorizes joining adjacent active slices only. Never authorizes a direct read.
+    #[serde(skip)]
+    pub expand_slices: bool,
     pub candidate_count: usize,
     pub retrieval_mode: String,
     pub rerank_status: String,

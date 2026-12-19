@@ -1,0 +1,75 @@
+.modal.note-clip {
+  width: min(540px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.note-clip label {
+  font-size: 13px;
+  font-weight: 550;
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.note-clip :is(textarea, select, input) {
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.note-clip textarea {
+  resize: vertical;
+  min-height: 86px;
+}
+.note-clip fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.clip-tail,
+.clip-saved {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  font-size: 13px;
+}
+.clip-tail p {
+  margin: 0 0 8px;
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+}
+.clip-saved {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.note-clip [role="alert"] {
+  margin: 0;
+  color: var(--danger);
+}
+.note-clip .modal-actions {
+  margin: 0;
+}
+.editor-status .clip-jump {max-width:150px;font-size:12px;color:var(--ui-accent);background:var(--ui-field);border:1px solid var(--ui-line);border-radius:6px;}
+.modal.note-clip h2, .modal.note-clip .icon-button {color:var(--ui-text)}
+.modal.note-clip h2{font-size:17px}
+.modal.note-clip .modal-actions{justify-content:flex-end;position:sticky;bottom:-22px;padding:12px 0;background:var(--ui-overlay);border-color:var(--ui-line)}
+.modal.note-clip > * {flex-shrink:0}
+.modal.note-clip .clip-tail p {white-space:pre-line;max-height:70px;overflow:auto}

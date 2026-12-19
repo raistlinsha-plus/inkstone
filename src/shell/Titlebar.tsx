@@ -1,5 +1,5 @@
 import { msg, useLocale } from "../i18n";
-import { PanelRightClose, PanelRightOpen, Search } from "lucide-react";
+import { PanelRightClose, PanelRightOpen, SquarePen, Search } from "lucide-react";
 import { version } from "../../package.json";
 export default function Titlebar({
   sidebarToggle,
@@ -7,11 +7,13 @@ export default function Titlebar({
   panelOpen,
   onToggle,
   onSearch,
+  onQuickNote,
 }: {
   sidebarToggle?: React.ReactNode;
   workspaceName?: string;
   panelOpen: boolean;
   onToggle: () => void;
+  onQuickNote?: () => void;
   onSearch?: () => void;
 }) {
   const { language, t } = useLocale();
@@ -37,6 +39,11 @@ export default function Titlebar({
       <span className="titlebar-center" data-tauri-drag-region>
         {workspaceName ?? msg("本地写作与知识空间")}
       </span>
+      {onQuickNote && <button type="button" className="quick-search-trigger" aria-haspopup="dialog"
+        aria-label={t("快记", "Quick note")} title={t("快记", "Quick note")}
+        onClick={onQuickNote}>
+        <SquarePen size={15}/><span>{t("快记", "Quick note")}</span>
+      </button>}
       {onSearch && (
         <button
           type="button"

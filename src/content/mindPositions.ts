@@ -34,12 +34,13 @@ export function findTopic(node: CanvasNode, id: string): CanvasNode | undefined 
 // Re-parsing a text edit changes source line IDs. Pair the unaffected children
 // in document order, including repeated captions. A reparented topic snaps to
 // its new branch but carries its descendants' local adjustments with it.
-export function transferPositions(before: CanvasNode, after: CanvasNode, edit: MindChange, selection?: string): MindPositions {
+export function transferPositions(before: CanvasNode, after: CanvasNode, edit: MindChange, selection?: string, matched?: (before: CanvasNode, after: CanvasNode) => void): MindPositions {
   const positions: MindPositions = new Map();
   const removed = edit.type === "delete" || edit.type === "move" ? edit.id : undefined;
   const inserted = ["move", "child", "sibling"].includes(edit.type) ? selection : undefined;
   function pair(a: CanvasNode, b: CanvasNode, keep = true) {
     if (a.label !== b.label && !(edit.type === "rename" && a.id === edit.id)) return;
+    matched?.(a,b);
     if (keep && a.offset && b.positionKey) positions.set(b.positionKey, a.offset);
     const oldChildren = a.children.filter(n => n.id !== removed);
     const newChildren = b.children.filter(n => n.id !== inserted);

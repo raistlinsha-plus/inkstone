@@ -1,3 +1,6 @@
+import { patchSource, preserveSurroundings,toView,toSource } from "./rich/sourceRevision";
+import { segmented } from "./rich/sections";
+import { boardCardId } from "./board/outline";
 import { msg, translate } from "./i18n";
 import { isImeEvent } from "./platform/ime";
 import {
@@ -41,6 +44,7 @@ import { jsonParseLinter } from "@codemirror/lang-json";
 import type { EditorPosition } from "./document/editorSession";
 import type { DocumentSession } from "./session";
 import { Crepe } from "@milkdown/crepe";
+import { Decoration,DecorationSet } from "@milkdown/kit/prose/view";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import { commandsCtx, editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from "@milkdown/kit/core";
 import { linkAttr } from "@milkdown/kit/preset/commonmark";
@@ -57,6 +61,8 @@ import {
   insertSource,
   runInsertCommand,
 } from "./rich/commands";
+import { sourceFormat } from "./rich/sourceFormat";
+import {currentObject, editTable,editPicture, keepImageDescription, type Picture,type TableAction,type EditorObject} from "./rich/objectCommands";
 import { RichMarkdownAdapter } from "./rich/markdown";
 import {
   NodeSelection,
@@ -67,7 +73,7 @@ import { $prose } from "@milkdown/kit/utils";
 import { sourceFromVisual, visualFromSource } from "./rich/positions";
 import { insertMarkdownDocument } from "./rich/insertMarkdown";
 import { revealTextPosition } from "./rich/navigation";
-import { enhanceFormattingToolbar, formattingIcons } from "./rich/toolbar";
+import { enhanceFormattingToolbar, formattingIcons, clearIcon } from "./rich/toolbar";
 import {
   identityPlugin,
   rememberVisualBlockIdentities,
@@ -111,11 +117,15 @@ const sourceHighlight = HighlightStyle.define([
 export interface EditorHandle {
   focus: () => void;
   capturePosition: () => EditorPosition | undefined;
+  revealRange?: (start:number,end:number)=>void;
   selectedText: () => string;
   restorePosition: (position: EditorPosition) => void;
   getContent: () => string;
   insertBlock: (kind: BlockKind, calendarView?: "agenda" | "month") => void;
   runInsertCommand: (id: string) => void;
+  editTable?: (action:TableAction) => void;
+  editPicture?: (before:Picture,after:Picture) => void;
+  pasteWeb?: (text:string, html?:string)=>void;
   closeMenus: () => void;
   captureSelection: () => { mode: "visual" | "source"; head: number };
   insertMarkdown: (
@@ -137,7 +147,9 @@ interface Props {
   session?: DocumentSession;
   onPosition?: (selection: number, scroll: number) => void;
   onRange?: (selected: boolean) => void;
-  onOpenDoc?: (path: string) => void;
+  pickImage?: () => void;
+  onObject?: (object?:EditorObject)=>void;
+  onOpenDoc?: (path: string,boardCard?:string) => void;
   onOpenTask?: (id: string) => void;
   onOpenAnswerSource?: (source: AnswerSourceLink) => void;
 }
@@ -155,6 +167,7 @@ export default function TextEditor({
   session,
   onPosition,
   onRange,
+  pickImage,onObject,
   onOpenDoc,
   onOpenTask,
   onOpenAnswerSource,
@@ -166,6 +179,7 @@ export default function TextEditor({
     content,
     onPosition,
     onRange,
+    pickImage,onObject,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -175,6 +189,7 @@ export default function TextEditor({
     content,
     onPosition,
     onRange,
+    pickImage,onObject,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -187,6 +202,8 @@ export default function TextEditor({
   const adapter = useRef<RichMarkdownAdapter | null>(null);
   const callback = useRef(onChange);
   const source = useRef<EditorView | null>(null);
+  const sourceText=useRef(content);
+  const visualBaselines=useRef(new WeakMap<ProseNode,string>());
   const pendingFocus = useRef<Element | null>(null);
   const beforeComposition = useRef<string | null>(null);
   const readCurrent = useRef<() => string>(() => content);
@@ -203,7 +220,7 @@ export default function TextEditor({
       capturePosition: () => {
         if (source.current) {
           const { anchor, head } = source.current.state.selection.main;
-          return { selection: head, anchor, scroll: source.current.scrollDOM.scrollTop };
+          return { selection: toSource(sourceText.current,head), anchor: toSource(sourceText.current,anchor), scroll: source.current.scrollDOM.scrollTop };
         }
         if (visual.current?.editor.status === "Created")
           return visual.current.editor.action((ctx) => {
@@ -215,6 +232,20 @@ export default function TextEditor({
               scroll: root.current?.scrollTop ?? 0,
             };
           });
+      },
+      revealRange:(start,end)=>{
+        const code=source.current;
+        if(code) {
+          const anchor=toView(sourceText.current,start),head=toView(sourceText.current,end);
+          if(head<=code.state.doc.length)code.dispatch({selection:{anchor,head},effects:EditorView.scrollIntoView(anchor,{y:"center"})});
+        } else if(visual.current?.editor.status==="Created"){
+          visual.current.editor.action(ctx=>{
+            const view=ctx.get(editorViewCtx),doc=view.state.doc;
+            const raw=readCurrent.current();
+            const a=visualFromSource(doc,start,raw),b=visualFromSource(doc,end,raw);
+            view.dispatch(view.state.tr.setSelection(TextSelection.between(doc.resolve(a),doc.resolve(b))).scrollIntoView());
+          });
+        }
       },
       selectedText: () => {
         const code = source.current;
@@ -232,7 +263,7 @@ export default function TextEditor({
       restorePosition: position => {
         const code = source.current;
         if (code) {
-          const clamp = (offset: number) => Math.max(0, Math.min(code.state.doc.length, offset));
+          const clamp = (offset: number) => Math.max(0, Math.min(code.state.doc.length, toView(sourceText.current,offset)));
           code.dispatch({selection: {anchor: clamp(position.anchor ?? position.selection), head: clamp(position.selection)}});
           code.focus();
           code.scrollDOM.scrollTop = position.scroll;
@@ -298,14 +329,38 @@ export default function TextEditor({
           try {
             view.dispatch({
               changes: { from: head, insert: "\n\n" + text + "\n\n" },
-              selection: { anchor: head + text.length + 4 },
+              selection: { anchor: head + toView(text,text.length) + 4 },
             });
           } finally {
             applying.current = false;
           }
-          callback.current(view.state.doc.toString(), true);
+          callback.current(sourceText.current, true);
           view.focus();
         } else throw Error("编辑模式已变化，请重新选择插入位置。");
+      },
+      editTable: action => {
+        if (visual.current?.editor.status!=="Created")return;
+        publishStructure.current(false);
+        visual.current.editor.action(ctx=>editTable(ctx,action));
+        publishStructure.current(true);
+      },
+      editPicture: (before,after) => {
+        if (visual.current?.editor.status!=="Created") throw Error(translate("请重新选择图片。","Select the image again."));
+        publishStructure.current(false);
+        visual.current.editor.action(ctx=>editPicture(ctx,before,after));
+        publishStructure.current(true);
+      },
+      pasteWeb: (text,html) => {
+        if(visual.current?.editor.status!=="Created")return;
+        publishStructure.current(false);
+        visual.current.editor.action(ctx=>{
+          const view=ctx.get(editorViewCtx);
+          if(view.composing)return;
+          if(html)view.pasteHTML(html);
+          else view.pasteText(text);
+          view.focus();
+        });
+        publishStructure.current(true);
       },
       closeMenus: () => {
         if (visual.current?.editor.status === "Created")
@@ -315,6 +370,7 @@ export default function TextEditor({
         if (visual.current?.editor.status === "Created") {
           publishStructure.current(false);
           visual.current.editor.action((ctx) => {
+            if(ctx.get(editorViewCtx).composing)return;
             hideCrepeMenu(ctx);
             runInsertCommand(
               ctx,
@@ -328,10 +384,18 @@ export default function TextEditor({
           const view = source.current,
             sel = view.state.selection.main;
           try {
-          const change = id === "tracked-task"
+          if(view.composing)return;
+          const format=sourceFormat(id,view.state.doc.toString(),sel.from,sel.to);
+          const change = format ?? (id === "tracked-task"
             ? trackSourceSelection(view.state.doc.toString(), sel.from, sel.to, translate("新任务","New task"))
-            : {from:sel.from, to:sel.to, insert:"\n\n"+insertSource(id, view.state.sliceDoc(sel.from, sel.to))+"\n\n"};
-          view.dispatch({changes:change, selection: {anchor: change.from + change.insert.length}});
+            : {from:id==="code"?sel.from:sel.to, to:sel.to, insert:"\n\n"+insertSource(id, view.state.sliceDoc(sel.from, sel.to))+"\n\n"});
+          applying.current=true;
+          try{
+            view.dispatch({changes:change, selection: format ? {anchor:format.anchor,head:format.head} : {anchor: change.from + change.insert.length}});
+          }finally{applying.current=false;}
+          const value=sourceText.current;
+          lastPublished.current=value;
+          callback.current(value,true);
           view.focus();
           } catch(error) {
             latest.current.onError(String(error));
@@ -402,6 +466,10 @@ export default function TextEditor({
       callback.current(value, structure);
     };
     if (mode === "source") {
+      sourceText.current=content;
+      const eol=content.match(/\r\n|\n|\r/)?.[0]??"\n";
+      const large=segmented(content);
+      let flush:ReturnType<typeof setTimeout>|undefined;
       const view = new EditorView({
         parent: root.current,
         state: EditorState.create({
@@ -435,15 +503,24 @@ export default function TextEditor({
             foldGutter(),
             bracketMatching(),
             syntaxHighlighting(sourceHighlight),
-            ...(/\.json$/i.test(path)
+            ...(large?[]:/\.json$/i.test(path)
               ? [json(), linter(jsonParseLinter())]
               : /\.(txt|mmd)$/i.test(path)
                 ? []
                 : [markdown()]),
             EditorView.lineWrapping,
             EditorView.updateListener.of((update) => {
-              if (update.docChanged && !applying.current && !composing)
-                publish(update.state.doc.toString());
+              if(update.docChanged){
+                sourceText.current=patchSource(sourceText.current,update.changes,eol);
+                clearTimeout(flush);
+                if(!applying.current&&!composing){
+                  if(large)flush=setTimeout(()=>{if(!composing)publishCommittedText()},120);
+                  else publish(sourceText.current);
+                }
+                if(!applying.current && surface.closest('[data-typewriter="true"]')){
+                  requestAnimationFrame(()=>{if(source.current===update.view&&!composing)update.view.dispatch({effects:EditorView.scrollIntoView(update.view.state.selection.main.head,{y:"center"})})});
+                }
+              }
               if (update.selectionSet || update.docChanged) {
                 latest.current.onRange?.(!update.state.selection.main.empty);
                 if (session) {
@@ -503,16 +580,16 @@ export default function TextEditor({
       });
       source.current = view;
       publishCommittedText = () => {
-        const value = view.state.doc.toString();
+        const value = sourceText.current;
         if (value !== lastPublished.current) publish(value);
       };
       view.dispatch({
         selection: {
           anchor: Math.min(
-            session?.selectionAnchor ?? session?.selection ?? 0,
+            toView(content,session?.selectionAnchor ?? session?.selection ?? 0),
             view.state.doc.length,
           ),
-          head: Math.min(session?.selection ?? 0, view.state.doc.length),
+          head: Math.min(toView(content,session?.selection ?? 0), view.state.doc.length),
         },
       });
       if (session?.positionMode === "visual")
@@ -525,13 +602,12 @@ export default function TextEditor({
       if (pendingFocus.current === document.activeElement && pendingFocus.current) view.focus();
       pendingFocus.current = null;
       if (session) session.positionMode = "source";
-      const baseline = view.state.doc;
-      readCurrent.current = () =>
-        view.state.doc.eq(baseline) ? content : view.state.doc.toString();
+      readCurrent.current = () => sourceText.current;
       return () => {
+        clearTimeout(flush);
         if (session) {
-          session.selection = view.state.selection.main.head;
-          session.selectionAnchor = view.state.selection.main.anchor;
+          session.selection = toSource(sourceText.current,view.state.selection.main.head);
+          session.selectionAnchor = toSource(sourceText.current,view.state.selection.main.anchor);
           session.scrollTop = view.scrollDOM.scrollTop;
           session.positionMode = "source";
         }
@@ -617,12 +693,28 @@ export default function TextEditor({
         [Crepe.Feature.TopBar]: {
           ...formattingIcons,
           buildTopBar: (builder) => {
-            builder.getGroup("block").clear();
-            builder.getGroup("more").clear();
-            const insert = builder.getGroup("insert");
-            insert.group.items = insert.group.items.filter(
-              (item) => item.key === "link",
-            );
+            builder.getGroup("more").addItem("clear", {
+              icon: clearIcon, active: () => false,
+              onRun: ctx => runInsertCommand(ctx, "clear")
+            });
+            for (const group of ["more", "insert", "block"]) {
+              for (const item of builder.getGroup(group).group.items) {
+                if (item.key === "link") continue;
+                const id = item.key === "hr" ? "divider" : item.key === "code-block" ? "code" : item.key;
+                item.onRun = (ctx) => {
+                  if (ctx.get(editorViewCtx).composing) return;
+                  if (id === "image" && latest.current.pickImage) return latest.current.pickImage();
+                  runInsertCommand(ctx, id);
+                };
+                if (id === "quote" || id === "code") item.active = ctx => {
+                  const { $from } = ctx.get(editorViewCtx).state.selection;
+                  for (let d = $from.depth; d > 0; d--) {
+                    if ($from.node(d).type.name === (id === "quote" ? "blockquote" : "code_block")) return true;
+                  }
+                  return false;
+                };
+              }
+            }
             for (const item of builder.getGroup("list").group.items) {
               const name =
                 item.key === "bullet-list"
@@ -650,7 +742,18 @@ export default function TextEditor({
             builder.clear();
             for (const group of groups) {
               const next = builder.addGroup(group.key, group.label);
-              for (const item of group.items) next.addItem(item.key, item);
+              for (const item of group.items) {
+                const {onRun} = item;
+                next.addItem(item.key, !onRun ? item : {
+                  ...item,
+                  onRun: ctx => {
+                    if (ctx.get(editorViewCtx).composing) return;
+                    publishStructure.current(false);
+                    onRun(ctx);
+                    publishStructure.current(true);
+                  },
+                });
+              }
             }
           },
           headingOptions: [
@@ -684,11 +787,11 @@ export default function TextEditor({
           blockUploadPlaceholderText: "输入本地图片相对路径",
         },
         [Crepe.Feature.Toolbar]: {
-          boldLabel: "粗体",
-          italicLabel: "斜体",
-          codeLabel: "行内代码",
-          linkLabel: "链接",
-          strikethroughLabel: "删除线",
+          boldLabel: msg("粗体"),
+          italicLabel: msg("斜体"),
+          codeLabel: msg("行内代码"),
+          linkLabel: msg("链接"),
+          strikethroughLabel: msg("删除线"),
         },
       },
     });
@@ -714,6 +817,7 @@ export default function TextEditor({
       });
     });
     crepe.editor.config(configureTrackedTasks);
+    crepe.editor.config(keepImageDescription);
     crepe.editor.use($prose(taskClipboardPlugin));
     // Keep GFM spelling, blank lines and CRLF intact when the only edit is a check.
     const checkedSources = new WeakMap<ProseNode, string>();
@@ -722,6 +826,7 @@ export default function TextEditor({
       const row = scanTrackedTasks(before).find(task => !task.duplicate && task.id === id);
       if (row) checkedSources.set(doc, before.slice(0, row.checkFrom) + (checked ? "x" : " ") + before.slice(row.checkFrom + 1));
     }, onOpenTask ? id => latest.current.onOpenTask?.(id) : undefined)));
+    let lastObject = "";
     crepe.editor.use(safeInlineBreaks);
     crepe.editor.config(configureInlineComments);
     crepe.editor.use(commentBlocks).use(commentBlockSchema).use(commentDeletion);
@@ -730,8 +835,30 @@ export default function TextEditor({
       $prose(
         () =>
           new Plugin({
+            props:{decorations(state){
+              const at=state.selection.$from;
+              if(!at.depth||!surface.closest('[data-focus-writing="true"]'))return DecorationSet.empty;
+              return DecorationSet.create(state.doc,[Decoration.node(at.before(1),at.after(1),{class:"ed-active-block"})]);
+            }},
             view: () => ({
               update(view, previous) {
+                if(ready&&!cancelled&&view.state.selection.$from.depth>0){
+                  if(previous.doc!==view.state.doc && surface.closest('[data-typewriter="true"]')) {
+                    requestAnimationFrame(()=>{
+                      if(!surface.isConnected||view.composing||cancelled)return;
+                      const box=view.coordsAtPos(view.state.selection.head);
+                      surface.scrollTop+=box.top-surface.getBoundingClientRect().top-surface.clientHeight/2;
+                    });
+                  }
+                }
+                if(ready&&!cancelled&&latest.current.onObject) {
+                  const object=currentObject(view.state);
+                  const signature=object?JSON.stringify(object):"";
+                  if(signature!==lastObject){
+                    lastObject=signature;
+                    latest.current.onObject(object);
+                  }
+                }
                 if (ready && !cancelled && view.state.selection.empty !== previous.selection.empty)
                   latest.current.onRange?.(!view.state.selection.empty);
                 if (session && ready && !cancelled) {
@@ -791,11 +918,13 @@ export default function TextEditor({
         );
         readCurrent.current = () => {
           const doc = crepe.editor.action(ctx => ctx.get(editorViewCtx).state.doc);
+          const specific=visualBaselines.current.get(doc);
+          if(specific!==undefined)return specific;
           const checked = checkedSources.get(doc);
           if (checked !== undefined) return checked;
           if (doc.eq(baseline)) return content;
           const next = richAdapter.serialize(crepe.getMarkdown());
-          return next === serializedBaseline ? content : next;
+          return preserveSurroundings(content,serializedBaseline,next);
         };
         ready = true;
         if (cancelled) return crepe.destroy();
@@ -1077,6 +1206,7 @@ export default function TextEditor({
       readCurrent.current = () => content;
       visual.current = null;
       cleanupToolbar();
+      latest.current.onObject?.();
       cancelled = true;
       ready = false;
       void creation
@@ -1102,12 +1232,13 @@ export default function TextEditor({
     if (view) {
       const anchor = Math.min(
         session?.selection ?? view.state.selection.main.head,
-        content.length,
+        toView(content,content.length),
       );
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: content },
         selection: { anchor },
       });
+      sourceText.current=content;
       appliedKey.current = inputKey;
       lastPublished.current = content;
       applying.current = false;
@@ -1128,6 +1259,7 @@ export default function TextEditor({
               .setMeta(restoreBlockIdentity, content)
               .setMeta("addToHistory", false),
           );
+          visualBaselines.current.set(view.state.doc,content);
         });
         appliedKey.current = inputKey;
         lastPublished.current = content;
@@ -1281,10 +1413,11 @@ export default function TextEditor({
               const target = new URL(url, base);
               if (target.origin !== base.origin)
                 throw Error("链接超出文档范围");
-              if (!url.startsWith("#"))
-                latest.current.onOpenDoc?.(
-                  decodeURIComponent(target.pathname.slice(1)),
-                );
+              if (!url.startsWith("#")) {
+                const destination=decodeURIComponent(target.pathname.slice(1)),card=boardCardId(target.hash);
+                if(card) latest.current.onOpenDoc?.(destination,card);
+                else latest.current.onOpenDoc?.(destination);
+              }
             } catch (e) {
               latest.current.onError(String(e));
             }

@@ -11,12 +11,14 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use uuid::Uuid;
+mod pond;
+pub use pond::{activity, PondStatus};
 mod types;
 mod validation;
 pub use types::*;
 pub use validation::validate_snapshot;
 
-const CHARACTERS: [&str; 3] = ["motuan", "yanzhou", "zhiwei"];
+const CHARACTERS: [&str; 4] = ["aji", "motuan", "yanzhou", "zhiwei"];
 const TTL: i64 = 15 * 60;
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -72,6 +74,8 @@ pub fn purge_source(data: &Path, document: &str) -> Result<(), String> {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 struct Data {
+    #[serde(default)]
+    pond: Option<pond::Pond>,
     generation: String,
     revision: u64,
     timezone: String,
@@ -87,6 +91,7 @@ struct Data {
 impl Default for Data {
     fn default() -> Self {
         Self {
+            pond: Some(pond::Pond::default()),
             generation: uuid(),
             revision: 0,
             timezone: "Asia/Shanghai".into(),
@@ -154,13 +159,16 @@ fn open(data: &Path) -> Result<Connection, String> {
     Ok(c)
 }
 fn load(c: &Connection) -> Result<Data, String> {
-    c.query_row("SELECT payload FROM companion_state WHERE id=1", [], |r| {
-        r.get::<_, String>(0)
-    })
-    .optional()
-    .map_err(err)?
-    .map(|s| serde_json::from_str(&s).map_err(err))
-    .unwrap_or_else(|| Ok(Data::default()))
+    let mut data = c
+        .query_row("SELECT payload FROM companion_state WHERE id=1", [], |r| {
+            r.get::<_, String>(0)
+        })
+        .optional()
+        .map_err(err)?
+        .map(|s| serde_json::from_str(&s).map_err(err))
+        .unwrap_or_else(|| Ok(Data::default()))?;
+    pond::migrate(&mut data);
+    Ok(data)
 }
 fn save(c: &Connection, d: &Data) -> Result<(), String> {
     c.execute("INSERT INTO companion_state(id,payload) VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",[serde_json::to_string(d).map_err(err)?]).map_err(err)?;
@@ -219,6 +227,7 @@ fn pending(c: &Connection) -> Result<Vec<Pending>, String> {
 fn snapshot(c: &Connection, d: Data) -> Result<Snapshot, String> {
     let e = eligible(&d, &d.settings.character_id);
     Ok(Snapshot {
+        pond: pond::status(&d),
         generation: d.generation,
         revision: d.revision,
         timezone: d.timezone,
@@ -272,7 +281,7 @@ fn mutate(
 }
 pub fn settings(data: &Path, i: SettingsInput) -> Result<Snapshot, String> {
     mutate(data, &i.context, |_, d| {
-        if !valid_character(&i.character_id) || !["focus", "gentle"].contains(&i.mode.as_str()) {
+        if !pond::available(d, &i.character_id) || !["focus", "gentle"].contains(&i.mode.as_str()) {
             return Err("角色或陪伴模式无效".into());
         }
         if let Some(tz) = i.timezone {
@@ -715,7 +724,7 @@ fn validate_intent(
 }
 pub fn complete_story(data: &Path, i: StoryInput) -> Result<Snapshot, String> {
     mutate(data, &i.context, |_, d| {
-        if !valid_character(&i.character_id) || i.stage > 2 {
+        if !pond::available(d, &i.character_id) || i.stage > 2 {
             return Err("故事不存在".into());
         }
         if !d.settings.enabled {

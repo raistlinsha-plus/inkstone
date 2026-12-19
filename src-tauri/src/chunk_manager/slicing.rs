@@ -57,6 +57,17 @@ impl Layout {
         }
         Ok(())
     }
+    // Heading paths are part of the lexical and embedding input. A removed
+    // heading (or part of it) must not leak through the following pieces.
+    pub(super) fn drop_hidden_headings(&mut self) {
+        let hidden = self.parts.iter().any(|p| p.excluded && p.chunk.text.lines().any(|row| {
+            let line = row.trim();
+            !line.is_empty() && (line.starts_with('#') || p.chunk.heading.contains(line))
+        }));
+        if hidden {
+            for p in &mut self.parts { p.chunk.heading.clear(); }
+        }
+    }
     pub fn edit(&mut self, edits: &[Edit]) -> Result<(), String> {
         for e in edits {
             let i = e.index;
@@ -124,11 +135,15 @@ impl Layout {
             }
         }
         self.strategy = "manual".into();
+        self.drop_hidden_headings();
         self.validate()
     }
 }
 
 pub(super) fn generate(content: &str, path: &str, strategy: &str, max: usize) -> Layout {
+    if let Some((layout,_))=policy::generate(content,strategy,max){
+        return layout;
+    }
     let units = db::local_chunks(content, path, max);
     if matches!(strategy, "auto" | "paragraph") {
         return Layout::from_chunks(strategy, max, units);
@@ -246,9 +261,11 @@ pub(super) fn remap(layout: &Layout, content: &str, path: &str) -> Layout {
         return conflict();
     }
     append(cursor, visible.len(), line, None);
-    Layout {
+    let mut next = Layout {
         strategy: "manual".into(),
         max_chars: layout.max_chars,
         parts: out,
-    }
+    };
+    next.drop_hidden_headings();
+    next
 }

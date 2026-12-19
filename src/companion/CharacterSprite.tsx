@@ -1,3 +1,4 @@
+import AjiSprite from "./AjiSprite";
 import MotuanSprite, { type MotuanMood } from "./MotuanSprite";
 import type { CharacterId } from "./types";
 import "./character-sprites.css";
@@ -161,6 +162,7 @@ export default function CharacterSprite({
   mood,
   animate,
 }: SpriteProps) {
+  if (role === "aji") return <AjiSprite {...{ outfit, mood, animate }} />;
   if (role === "motuan") return <MotuanSprite {...{ outfit, mood, animate }} />;
   const yanzhou = role === "yanzhou";
   const greeting = mood === "happy" || mood === "held";

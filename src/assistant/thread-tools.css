@@ -1,0 +1,106 @@
+::highlight(inkstone-result) {
+  background: #ffda83;
+  color: #392b0d;
+}
+.chat-find-active {
+  background: var(--ui-selected);
+  outline: 1px solid var(--ui-focus);
+}
+.chat-find {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 440px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  box-shadow: 0 4px 18px #152d2414;
+  margin: 0 auto -44px;
+}
+.chat-find input {
+  flex: 1;
+  min-width: 50px;
+  border: none;
+  color: var(--ui-text);
+  padding: 6px;
+  background: transparent;
+}
+.chat-find button,
+.compare-replies .modal-heading button {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 7px;
+  padding: 6px;
+  width: 30px;
+  height: 30px;
+}
+.chat-find button:enabled:hover,
+.compare-replies .modal-heading button:hover {
+  background: var(--ui-hover);
+}
+.chat-find small {
+  color: var(--ui-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.compare-replies {
+  width: min(1080px, 94vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  max-height: 90vh;
+  gap: 12px;
+  padding: 22px;
+}
+.compare-replies p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.compare-replies > p {
+  max-height: 10vh;
+  overflow: auto;
+  color: var(--ui-muted);
+}
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 0;
+}
+.compare-columns section {
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  overflow: auto;
+  padding: 0 16px 14px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.compare-columns header {
+  background: var(--ui-field);
+  color: var(--ui-muted);
+  position: sticky;
+  top: 0;
+  font-size: 12px;
+  padding: 11px 16px;
+  margin: 0 -16px 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.compare-columns table {
+  display: block;
+  overflow-x: auto;
+}
+.compare-replies .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+@media (max-width: 740px) {
+  .compare-columns {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}

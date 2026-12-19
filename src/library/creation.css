@@ -1,0 +1,280 @@
+/* Keep the space switcher and the current folder's actions distinct. */
+.library-picker,
+.library-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.library-picker {
+  margin-bottom: 6px;
+}
+.library-controls .library-actions {
+  margin-bottom: 10px;
+  container-type: inline-size;
+}
+.library-browser :is(.library-picker, .library-actions) > button,
+.library-browser :is(.space-picker-settings, .library-more-tools) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  min-width: 32px;
+  min-height: 34px;
+  background: transparent;
+  color: var(--ui-muted);
+  padding: 5px 8px;
+  white-space: nowrap;
+  font: 500 13px/1.45 var(--font-sans);
+}
+.library-browser
+  :is(.library-picker, .library-actions)
+  > button:is([aria-expanded="true"], :hover:not(:disabled)),
+.library-browser
+  :is(.space-picker-settings, .library-more-tools):is(
+    [aria-expanded="true"],
+    :hover:not(:disabled)
+  ) {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.library-browser .library-picker .space-picker-trigger {
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ui-text);
+}
+.space-picker-trigger svg,
+.lib-floating-menu svg {
+  flex: none;
+  color: var(--ui-muted);
+}
+.space-picker-trigger svg:first-child {
+  color: var(--ui-accent);
+}
+.space-picker-trigger span,
+.lib-space-choices span,
+.lib-fly-title strong {
+  flex: 1;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.library-browser .library-actions .lib-new-trigger {
+  font-weight: 600;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  padding-inline: 12px 10px;
+}
+.library-controls .library-actions .lib-new-trigger {
+  flex: 1;
+}
+.library-browser
+  .library-actions
+  .lib-new-trigger:is([aria-expanded="true"], :hover:not(:disabled)) {
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
+}
+@container (width < 236px) {
+  .library-controls .library-actions > button:not(.lib-new-trigger) span {
+    display: none;
+  }
+}
+.library-title-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.library-title-search > svg,
+.library-title-search > button {
+  position: absolute;
+  color: var(--ui-muted);
+}
+.library-title-search > svg {
+  left: 10px;
+  pointer-events: none;
+}
+.library-title-search > button {
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}
+.library-title-search > button:hover {
+  background: var(--ui-hover);
+}
+.workspace-shell .sidebar .library-title-search .library-search {
+  margin: 0;
+  padding-inline: 32px 30px;
+  min-height: 34px;
+  width: 100%;
+  font-size: 13px;
+  border-color: var(--ui-line);
+  background-color: var(--ui-field);
+}
+
+/* Fixed portal avoids clipping by either the sidebar or the folder list. */
+.lib-floating-menu {
+  position: fixed;
+  z-index: 90;
+  width: min(234px, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  box-shadow:
+    0 8px 28px var(--ui-shadow),
+    0 1px 3px var(--ui-shadow);
+  border-radius: 12px;
+  padding: 6px;
+  font: 500 13px/1.4 var(--font-sans);
+}
+.lib-floating-menu hr {
+  margin: 5px 6px;
+  border: none;
+  border-top: 1px solid var(--ui-line);
+}
+.lib-fly-title {
+  color: var(--ui-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 6px 10px 8px;
+}
+.lib-fly-title strong {
+  font-weight: 550;
+  direction: rtl;
+  text-align: right;
+}
+.lib-floating-menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  min-height: 34px;
+  padding: 6px 10px;
+  color: inherit;
+  background: transparent;
+  border-radius: 7px;
+  border: none;
+  font: inherit;
+}
+.lib-floating-menu button:has(.ce-icon) {
+  padding-inline: 6px;
+}
+.lib-floating-menu button:is(:hover:not(:disabled), :focus-visible) {
+  background: var(--ui-hover);
+}
+.lib-floating-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.lib-floating-menu button[aria-checked="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.lib-space-choices {
+  max-height: min(35vh, 280px);
+  overflow-y: auto;
+}
+.ce-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--ui-accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.ce-icon svg {
+  color: inherit;
+}
+.ce-note {
+  color: var(--ui-code-link);
+}
+.ce-map {
+  color: var(--ui-code-keyword);
+}
+.ce-folder {
+  color: var(--ui-code-value);
+}
+
+.modal.space-name-dialog.create-entry {
+  width: min(416px, 100%);
+}
+.create-entry .ce-header,
+.create-entry .ce-title,
+.create-entry .ce-location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.create-entry .ce-header {
+  margin-bottom: 10px;
+}
+.create-entry .ce-header h2 {
+  flex: 1;
+  margin: 0;
+}
+.ce-header .ce-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.ce-header button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--ui-muted);
+}
+.ce-header button:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.create-entry .ce-title {
+  margin-bottom: 6px;
+}
+.create-entry .ce-title input {
+  flex: 1;
+  min-width: 0;
+}
+.create-entry .ce-location {
+  position: relative;
+}
+.create-entry .ce-location svg {
+  position: absolute;
+  left: 10px;
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.modal.create-entry .ce-location select {
+  width: 100%;
+  padding-inline-start: 32px;
+  text-overflow: ellipsis;
+}
+.modal.create-entry textarea {
+  resize: vertical;
+  min-height: min(24vh, 132px);
+  margin-bottom: 6px;
+}
+@media (forced-colors: active) {
+  .lib-floating-menu button[aria-checked="true"] {
+    border: 1px solid Highlight;
+  }
+  .library-browser .library-actions .lib-new-trigger {
+    border: 1px solid ButtonText;
+  }
+}

@@ -75,6 +75,7 @@ pub struct Context {
 #[derive(Clone, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    pub pond: super::PondStatus,
     pub generation: String,
     pub revision: u64,
     pub timezone: String,

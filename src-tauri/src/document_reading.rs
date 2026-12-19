@@ -596,6 +596,9 @@ fn ambient_topic(
     if grounded { return Ok(false); }
     let doc = Snapshot::load(state, Target::Sidebar(path))?;
     let question = question.to_lowercase();
+    if !chat_parent && crate::evidence_reader::names_schedule(&question, &doc.body) {
+        return Ok(false);
+    }
     // A short name can be split into one-character tokens by the segmenter.
     // Preserve an explicitly named item in a question about its recorded role.
     if facts::mentions_named_record(&question, &doc.body) { return Ok(false); }
@@ -1011,6 +1014,10 @@ impl Snapshot {
             }
         };
         let hash = files::hash(&body);
+        let body = match files::reading_text(&body) {
+            std::borrow::Cow::Borrowed(_) => body,
+            std::borrow::Cow::Owned(visible) => visible,
+        };
         Ok(Self { ws, path, title, id, project, body, hash })
     }
 
@@ -1078,6 +1085,7 @@ impl Snapshot {
                         (h.text, h.start_line, h.end_line),
                     )
                     .metadata;
+                    source.content_hash = Some(self.hash.clone());
                     source.citation = i + 1;
                     source
                 })
@@ -1630,6 +1638,30 @@ fn portion(text: &str, max: usize) -> usize {
     })
 }
 
+// Count sections touched by this turn, including disjoint outline samples.
+// A hit in a section is not a claim that every line of it was read.
+fn outline_coverage(
+    tree: &[Section],
+    hits: &[SearchResult],
+) -> Option<crate::assistant_sources::OutlineCoverage> {
+    let mut reached = 0;
+    let mut total = 0;
+    let mut gaps = Vec::new();
+    for (i, node) in tree.iter().enumerate() {
+        if node.depth == 0 {
+            continue;
+        }
+        total += 1;
+        let next = tree.get(i + 1).map_or(usize::MAX, |node| node.line);
+        if hits.iter().any(|h| h.end_line >= node.line && h.start_line < next) {
+            reached += 1;
+        } else if gaps.len() < 4 {
+            gaps.push(node.line);
+        }
+    }
+    (total > 0).then_some(crate::assistant_sources::OutlineCoverage { reached, total, gaps })
+}
+
 fn window(
     doc: &Snapshot,
     text: &str,
@@ -2004,6 +2036,7 @@ pub(crate) async fn answer(
     } else {
         format!("直接读{range} · {range_name} · 第 {line_start}–{line_end} 行 · 本轮 {sent}/{total} 字")
     });
+    trace.outline = outline_coverage(&tree, &hits);
     trace.reading = Some(ReadingReceipt {
         hash: doc.hash.clone(),
         selection: source_range.clone(),

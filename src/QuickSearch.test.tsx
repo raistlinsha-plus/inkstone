@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import QuickSearch from "./shell/QuickSearch";
+import { searchTasks, searchCreations } from "./space/quickSearch";
 import {
   rememberLocation,
   rememberStartup,
@@ -161,4 +162,30 @@ test("new and returning installs, explicit startup and saved chat selection", ()
   expect(restoreLocation(true).destination).toBe("documents");
   expect(restoreLocation(true).conversation).toBeUndefined();
   expect(searchPinned()).toBe(true);
+});
+
+test("local lookup uses the current space and keeps a query distinct from full search", async () => {
+  const open = vi.fn().mockResolvedValue(true);
+  render(<QuickSearch workspace={workspace} library={library} onClose={vi.fn()} onOpen={open} />);
+  fireEvent.change(screen.getByRole("combobox", {name:"Search in space"}), {target:{value:"b"}});
+  fireEvent.change(screen.getByRole("combobox", {name:"Find a title or passage"}), {target:{value:"A-017"}});
+  fireEvent.click(screen.getByRole("button", {name:"Find text locally"}));
+  await waitFor(() => expect(open).toHaveBeenCalledWith({kind:"lookup",query:"A-017"}, "b"));
+});
+
+test("personal tasks stay global while both media sources use the selected space", async () => {
+  api
+    .mockResolvedValueOnce([{ id: "task" }])
+    .mockResolvedValueOnce([{ createdAt: 2 }])
+    .mockResolvedValueOnce([{ createdAt: 3 }]);
+  expect(await searchTasks()).toEqual([{ id: "task" }]);
+  expect(await searchCreations("b")).toEqual([
+    { kind: "video", createdAt: 3 },
+    { kind: "image", createdAt: 2 },
+  ]);
+  expect(api.mock.calls).toEqual([
+    ["personal_task_list", {}],
+    ["creation_list", { projectId: "b" }],
+    ["video_list", { projectId: "b" }],
+  ]);
 });

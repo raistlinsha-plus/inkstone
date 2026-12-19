@@ -769,7 +769,7 @@ pub fn restore_version(
         if !meta.starts_with(&version) {
             return Err("历史元数据路径越界".into());
         }
-        if fs::metadata(&meta).map_err(err)?.len() > 10 * 1024 * 1024 {
+        if fs::metadata(&meta).map_err(err)?.len() > 6 * files::MAX_FILE + 1024 * 1024 {
             return Err("历史记录超过读取限制".into());
         }
         let bytes = fs::read(meta).map_err(err)?;

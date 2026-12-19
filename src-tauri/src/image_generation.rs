@@ -1,5 +1,6 @@
-//! A generation is an explicit request. The preview remains in the window's
-//! memory until the user selects a destination and asks to save it.
+//! A generation is an explicit request. The ordinary Studio can retain a local
+//! candidate separately from the explicit action of saving it to a space.
+mod chat_image;
 use crate::{files, library, local_credentials, media, models::Provider, providers, AppState};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use rusqlite::{params, OptionalExtension};
@@ -213,6 +214,9 @@ async fn generate_image(
     cancel: &AtomicBool,
     started: impl FnOnce(),
 ) -> Result<String, String> {
+    if chat_image::supported(provider) {
+        return chat_image::run(client, provider, key, prompt, edit, cancel, started).await;
+    }
     let res = if let Some((url, mask)) = edit {
         providers::validate(provider)?;
         #[cfg(feature = "desktop-e2e")]

@@ -1,3 +1,4 @@
+import { workReady } from "../companion/StudyGifts";
 import {
   useEffect,
   useLayoutEffect,
@@ -10,7 +11,11 @@ import { confirm } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import {
+  BookMarked,
   Check,
+  Clapperboard,
+  PanelsTopLeft,
+  RefreshCw,
   ChevronDown,
   ImagePlus,
   LoaderCircle,
@@ -26,6 +31,11 @@ import ImageEditReference, { type Reference } from "./ImageEditReference";
 import ImageRegionEditor from "./ImageRegionEditor";
 import { retainImageSurroundings, selectionMask, type ImageRegion } from "./imageRegion";
 import "./image-generation.css";
+import { DeskTabs, RecentCreations, Recipes, type StudioTab } from "./CreationDesk";
+import VideoStudio from "./VideoStudio";
+import PromptComposition from "./PromptComposition";
+import StudioWorks, { discardWork } from "./StudioWorks";
+import { defaults, emptyClip, readRecipe, saveCandidate, type ImageRecord, type Recipe, type VideoRun } from "./creationFlow";
 
 type Config = { modelReference?: string; baseUrl: string; model: string; useChatKey: boolean };
 type Settings = {
@@ -58,6 +68,8 @@ interface Origin {
   topicScope?: { projectId: string; pageId: string; revision: number };
 }
 interface Version {
+  recipe?: Recipe;
+  persisted?: boolean;
   url: string;
   prompt: string;
   before: Reference | null;
@@ -78,6 +90,8 @@ type ImageDraft = {
 const imageDrafts = new Map<string, ImageDraft>();
 
 interface Props {
+  settingsRevision?: number;
+  onOpenSettings?: () => void;
   conversationId?: string;
   documents?: LibraryDocument[];
   initialReference?: LibraryDocument;
@@ -92,14 +106,15 @@ interface Props {
   projects: LibraryProject[];
   projectId?: string;
   initialFolder?: string;
+  initialRecord?:import("./creationFlow").CreationRecord;
   initialPrompt?: string;
   onRefresh: () => Promise<unknown>;
   onOpen: (doc: LibraryDocument) => void;
 }
 export function ImageGenerationTool({ disabled, onOpen }: {disabled: boolean; onOpen: () => void}) {
   return <button className="image-gen-trigger" type="button" disabled={disabled} onClick={onOpen}
-    aria-label={t("生成图片", "Create image")} title={t("生成图片", "Create image")}>
-    <ImagePlus size={16}/><span className="composer-tool-label">{t("生成图片", "Create image")}</span>
+    aria-label={t("图片与视频", "Image & video")} title={t("图片、视频与创作流程", "Images, videos and workflows")}>
+    <ImagePlus size={16}/><span className="composer-tool-label">{t("图片与视频", "Image & video")}</span>
   </button>;
 }
 
@@ -107,6 +122,7 @@ export default function ImageGeneration({
   projects,
   projectId,
   initialFolder = "",
+  initialRecord,
   initialPrompt = "",
   documents = [],
   initialReference,
@@ -119,6 +135,8 @@ export default function ImageGeneration({
   onAttempt,
   onSaved,
   onRefresh,
+  settingsRevision,
+  onOpenSettings,
   onOpen,
   onClose,
   quitGuard,
@@ -132,7 +150,7 @@ export default function ImageGeneration({
       inlineReference?.noteSource?.target ?? null,
       topicScope?.pageId ?? "",
       topicScope?.revision ?? 0,
-      initialPrompt,
+      initialRecord?.id, initialPrompt,
       startInEditMode,
     ]),
   );
@@ -141,6 +159,28 @@ export default function ImageGeneration({
   const [project, setProject] = useState(
     writable.find((p) => p.id === projectId)?.id ?? writable[0]?.id ?? "",
   );
+  // Keep creative history bound to the originating space even when
+  // exporting an individual candidate to a different destination.
+  const [studioProject] = useState(projectId ?? project);
+  const studio = !taskKey && !topicScope && !inlineReference && !onReplaceOccurrence;
+  const [tab, setTab] = useState<StudioTab>("image");
+  const [activeWork,setActiveWork]=useState("");
+  const [workAsset,setWorkAsset]=useState("");
+  const workDirty=useRef(false);
+  const collect=(id:string)=>{setWorkAsset(id);setTab("works")};
+  async function changeTab(next:StudioTab){
+    if(next===tab)return;
+    if(workDirty.current && !await discardWork())return;
+    setWorkAsset("");
+    setTab(next);
+  }
+  const scrollArea=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{if(scrollArea.current)scrollArea.current.scrollTop=0;},[tab]);
+  const [clip, setClip] = useState(emptyClip);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [run, setRun] = useState<VideoRun|null>(null);
+  const [recipe, setRecipe] = useState<Recipe>(()=>defaults()[0]);
+  const [flow, setFlow] = useState<Recipe>();
   const [folder, setFolder] = useState(initialFolder);
   const [destinations, setDestinations] = useState<string[] | null>(null);
   const [folderError, setFolderError] = useState("");
@@ -221,6 +261,7 @@ export default function ImageGeneration({
       resume: () => minimize(false),
       async confirmExit() {
         await saveFinished.current;
+        if(workDirty.current && !await discardWork())return false;
         if (!active.current && !unsavedPreview.current) return true;
         confirmedRequest = active.current;
         const generating = !!confirmedRequest;
@@ -277,13 +318,13 @@ export default function ImageGeneration({
         setService(value);
         const preferred=mode==="edit" ? value.editConfig ?? value.config : value.config;
         setConfig(preferred);
-        setEditConfig(!preferred.model);
+        setEditConfig(!preferred.model && !onOpenSettings);
       })
       .catch((err) => current && setError(describeError(err)));
     return () => {
       current = false;
     };
-  }, [reload,mode]);
+  }, [reload,mode,settingsRevision]);
   useEffect(
     () => () => {
       const requestId = active.current;
@@ -395,14 +436,17 @@ export default function ImageGeneration({
         }
         if (active.current !== requestId) return;
       }
-      unsavedPreview.current = true;
-      setVersions((old) => [
-        ...old,
-        { url: image, prompt: prompt.trim(), before: input, origin, reviewFullImage,
-          ...(input && region ? {region, rawUrl} : {}) },
-      ]);
+      const result:Version = {
+        url:image, prompt:prompt.trim(), before:input, origin, reviewFullImage, recipe:flow,
+        ...(input && region ? {region,rawUrl} : {}),
+      };
+      if(studio) result.persisted=await saveCandidate(studioProject,result);
+      if (active.current !== requestId) return;
+      unsavedPreview.current ||= !result.persisted;
+      setVersions((old) => [...old,result]);
       setCompareId("");
       setVersionId(requestId);
+      if (studio && result.persisted) workReady({projectId:studioProject,id:requestId,kind:"image"});
       setReceipt(null);
       setPreview(image);
       setPreviewPrompt(prompt.trim());
@@ -450,7 +494,10 @@ export default function ImageGeneration({
     try {
       const colorOnly = !version.colorOnly;
       const url = await retainImageSurroundings(version.before.url, version.rawUrl, {...version.region, colorOnly});
-      setVersions(all => all.map(v => v === version ? {...v, colorOnly, url} : v));
+      const changed = {...version,colorOnly,url};
+      if(studio)changed.persisted=await saveCandidate(studioProject,changed);
+      unsavedPreview.current = !changed.persisted || versions.some(v=>v!==version && !v.receipt && !v.persisted);
+      setVersions(all => all.map(v => v === version ? changed : v));
       setPreview(url);
     } catch {
       setError(t("选区过大或颜色变化不明显，已保留原预览。","The area is too large or the color change is unclear. The previous preview has been kept."));
@@ -481,7 +528,7 @@ export default function ImageGeneration({
         origin: version?.origin,
       });
       unsavedPreview.current = versions.some(
-        (v) => v.origin.requestId !== versionId && !v.receipt,
+        (v) => v.origin.requestId !== versionId && !v.receipt && !v.persisted,
       );
       setVersions((old) =>
         old.map((v) =>
@@ -503,16 +550,17 @@ export default function ImageGeneration({
     }
   }
   useEffect(() => {
-    if (minimized) return;
+    if (minimized || tab!=="image") return;
     if (working === "generate") cancelButton.current?.focus();
     else if (receipt) openButton.current?.focus();
     else if (showingPreview) nameField.current?.focus();
     else promptField.current?.focus();
-  }, [working, showingPreview, receipt, minimized]);
+  }, [working, showingPreview, receipt, minimized, tab]);
 
-  const close = () => {
+  const close = async () => {
     openAfterDiscard.current = null;
-    if (saving.current || recoloring) return;
+    if (saving.current || recoloring || videoBusy) return;
+    if(workDirty.current && !await discardWork())return;
     if (active.current) {
       stopTarget.current = active.current;
       setDecision("stop");
@@ -532,7 +580,62 @@ export default function ImageGeneration({
         reference && !reference.source ? reference.name : missingReference,
     });
   }
+  function startFlow(){
+    setFlow(recipe);
+    setTab("image");
+    setMode(recipe.edit?"edit":"generate");
+    setPrompt(recipe.image);
+    setRegion(null);
+    setRevising(Boolean(preview));
+    setError("");
+  }
+  function animateImage(v:Version){
+    setRun(null);
+    setClip({
+      ...emptyClip, prompt:v.recipe?.video ?? "",
+      duration:v.recipe?.duration ?? emptyClip.duration,
+      size:v.recipe?.size ?? emptyClip.size,
+      image:{url:v.url,name:title||v.prompt,parentRequest:v.origin.requestId}, useImage:true,
+    });
+    setTab("video");
+  }
+  function removeImage(id:string){
+    const remaining=versions.filter(v=>v.origin.requestId!==id);
+    setVersions(remaining);
+    unsavedPreview.current=remaining.some(v=>!v.receipt&&!v.persisted);
+    if (versionId===id) {
+      if(remaining.length)viewVersion(remaining[remaining.length-1]);
+      else {
+        setVersionId("");setPreview("");setPreviewPrompt("");setReceipt(null);setCompareId("");setRevising(false);setFlow(undefined);
+      }
+    }
+  }
+  useEffect(()=>{
+    if (!initialRecord) return;
+    let live=true;
+    if(initialRecord.kind==="video"){setRun(initialRecord);setTab("video");}
+    else void invoke("creation_get",{id:initialRecord.id, projectId:studioProject}).then(data=>{
+      if(live) restoreImage(initialRecord,data);
+    }).catch(e=>{if(live)setError(describeError(e))});
+    return ()=>{live=false};
+  },[initialRecord,studioProject]);
+  function restoreImage(item:ImageRecord,data:unknown){
+    const stored=data as Version;
+    if(!stored || !/^data:image\/(?:png|jpeg|webp);base64,/.test(stored.url) ||
+       stored.prompt!==item.prompt || stored.origin?.requestId!==item.id || stored.origin?.model!==item.model)
+      throw Error(t("记录与候选图不匹配。","The candidate does not match the record."));
+    const known=versions.find(v=>v.origin.requestId===item.id);
+    const result:Version=known??{
+      url:stored.url, origin:stored.origin, prompt:stored.prompt, before:null, persisted:true,
+      recipe:readRecipe(stored.recipe), reviewFullImage:!!stored.reviewFullImage,
+    };
+    if(!known)setVersions(existing=>[...existing,result]);
+    viewVersion(result);
+    setTab("image");
+    return result;
+  }
   function viewVersion(v: Version) {
+    setFlow(v.recipe);
     setCompareId("");
     setVersionId(v.origin.requestId);
     setPreview(v.url);
@@ -602,17 +705,17 @@ export default function ImageGeneration({
       : t("整张参考图与修改要求，选区仅在本机合成", "Full reference and instructions. The selection is composited locally.");
   return createPortal(
     <ModalDialog
-      label={t("生成图片", "Create image")}
-      className={showingPreview ? "image-generation image-generation-result" : "image-generation"}
+      label={studio && tab!=="image" ? t("创作室","Studio") : t("生成图片", "Create image")}
+      className={studio ? "image-generation studio-shell" : showingPreview ? "image-generation image-generation-result" : "image-generation"}
       onClose={close}
-      busy={working === "save" || recoloring}
+      busy={working === "save" || recoloring || videoBusy}
     >
       <header className="image-gen-header">
         <h2>
           <ImagePlus size={21} />
-          {t("生成图片", "Create image")}
+          {studio ? t("创作室","Studio") : t("生成图片", "Create image")}
         </h2>
-        {conversationId && !recoloring && (working === "generate" || (showingPreview && !working)) &&
+        {tab==="image" && conversationId && !recoloring && (working === "generate" || (showingPreview && !working)) &&
           <button type="button" className="image-gen-minimize" onClick={() => minimize(true)}>
             {working ? t("后台生成", "Run in background") : t("暂时收起", "Minimize")}
           </button>}
@@ -621,11 +724,36 @@ export default function ImageGeneration({
           className="image-gen-close"
           aria-label={t("关闭", "Close")}
           onClick={close}
-          disabled={working === "save"}
+          disabled={working === "save" || videoBusy}
         >
           <X size={18} />
         </button>
       </header>
+      {studio&&<DeskTabs tab={tab} change={next=>void changeTab(next)} disabled={!!working || videoBusy || recoloring || loadingReference}/>}
+      <div ref={scrollArea} className={studio?"studio-body":undefined} style={studio?undefined:{display:"contents"}}>
+      {tab==="flow"?<Recipes projectId={studioProject} recipe={recipe} setRecipe={setRecipe} apply={startFlow}/>:
+       tab==="works"?<StudioWorks projectId={studioProject} space={projects.find(p=>p.id===studioProject)?.title??t("本机","This device")}
+        focus={activeWork} add={workAsset} select={setActiveWork} busy={videoBusy} setBusy={setVideoBusy} unsaved={workDirty}
+        onVideo={v=>{setRun(v);setTab("video")}}
+        onImage={(item,data,branch,other)=>{
+          if(other)restoreImage(other.item,other.version);
+          const restored=restoreImage(item,data);
+          if(other)setCompareId(other.item.id);
+          if(branch){
+            setMode("edit");
+            setReference({url:restored.url,name:item.prompt,parentRequest:item.id});
+            setPrompt("");setRevising(true);setRegion(null);setError("");
+          }
+        }}/>:
+       tab==="history"?<RecentCreations projectId={studioProject} space={projects.find(p=>p.id===studioProject)?.title??t("本机","This device")}
+        onOpenImage={restoreImage} onRemoveImage={removeImage} onRemoveVideo={id=>{if(run?.id===id)setRun(null);}} onOpenVideo={v=>{setRun(v);setTab("video");}}/>:
+       tab==="video"?<VideoStudio projectId={studioProject} documents={documents} run={run} setRun={setRun} onCollect={collect}
+        busy={videoBusy} setBusy={setVideoBusy} draft={clip} setDraft={setClip} openHistory={()=>setTab("history")}
+        onOpenSettings={onOpenSettings} settingsRevision={settingsRevision}/>:<>
+      {studio && flow && <div className="studio-service">
+        <small><strong>{flow.name}</strong> · {showingPreview?t("挑选画面","Choose image"):t("准备画面","Prepare image")}</small>
+        <button type="button" disabled={!!working || recoloring} onClick={()=>setFlow(undefined)}>{t("退出流程","Leave workflow")}</button>
+      </div>}
       {working === "generate" && <small className="image-gen-scope">
         {t("已等待 " + elapsed + " 秒 · 正在等待图片服务返回", "Waiting for the image service · " + elapsed + "s")}
       </small>}
@@ -703,6 +831,15 @@ export default function ImageGeneration({
               )}
             />
           </label>
+          {studio && mode === "generate" && (
+            <PromptComposition space={studioProject} prompt={prompt} setPrompt={setPrompt} busy={!!working || recoloring} />
+          )}
+          {studio && onOpenSettings && <div className="studio-service">
+            <small>{config.model?t("在模型设置中切换默认服务。","Change defaults in model settings."):
+              t("添加生图模型，或在下方单独填写。","Add an image model or enter a service below.")}</small>
+            <button type="button" disabled={!!working || recoloring} onClick={onOpenSettings}><Settings2 size={15}/>{t("模型设置","Models")}</button>
+            <button type="button" aria-label={t("刷新模型","Refresh models")} disabled={!!working || recoloring} onClick={()=>setReload(n=>n+1)}><RefreshCw size={15}/></button>
+          </div>}
           {service && (
             <section className="image-gen-settings">
               <button
@@ -714,7 +851,7 @@ export default function ImageGeneration({
               >
                 <Settings2 size={15} />
                 <span>
-                  {config.model || t("设置生图服务", "Set up image service")}
+                  {config.model || t("手动配置生图服务", "Set up image service manually")}
                 </span>
                 <ChevronDown size={14} />
               </button>
@@ -803,8 +940,9 @@ export default function ImageGeneration({
           {service && (
             <small className="image-gen-scope">
               {mode === "edit" ? scopeHint : t("仅发送图片描述", "Only the prompt is sent")}
-              {" · "}{t("生成 1 张，可能计费", "One image, charges may apply")}
-              <br />{config.baseUrl || t("所选服务", "the selected service")}
+              {!studio && <>{" · "}{t("生成 1 张，可能计费", "One image, charges may apply")}</>}
+              {config.baseUrl && <><br />{config.baseUrl}</>}
+              {studio && <><br/>{t("候选图与描述会保存在本机，可在「最近创作」删除。","Images and prompts are stored locally. Remove them in Recent.")}</>}
             </small>
           )}
         </>
@@ -879,6 +1017,17 @@ export default function ImageGeneration({
               t("本机合成选区", "Locally composited selection")}
             {" · "}{t("保存前请放大检查边缘和颜色。","Zoom in to check edges and colors before saving.")}
           </small>}
+          {studio && version && !receipt && <div className="studio-service">
+            <small aria-live="polite">{version.persisted ? t("已留在本机「最近创作」中。","Kept locally in Recent."):
+              t("本机记录未能写入，请在关闭前保存到空间。","Local history could not be saved. Save to a space before closing.")}</small>
+            <button type="button" disabled={!!working||recoloring} onClick={()=>{
+              setRecipe({...defaults()[0],...version.recipe,image:version.prompt,edit:version.origin.mode==="edit",name:version.recipe?.name??t("我的创作","My creation"),video:version.recipe?.video??""});
+              setTab("flow");
+            }}><PanelsTopLeft size={15}/>{t("制作模板","Make template")}</button>
+            {version.persisted&&<button type="button" disabled={!!working||recoloring} onClick={()=>collect(versionId)}>
+              <BookMarked size={15}/>{t("加入作品","Add to work")}
+            </button>}
+          </div>}
           {receipt ? (
             <p role="status" className="image-gen-location">
               <Check size={15} />
@@ -970,6 +1119,15 @@ export default function ImageGeneration({
           v.origin.requestId === versionId ? {...v, reviewFullImage:false} : v))}>{t("采用整图", "Use full image")}</button>
       </div>}
       <footer>
+        {studio && !showingPreview && service && (
+          <small className="studio-submit-scope">
+            <strong title={config.model}>{t("模型 · ", "Model · ")}{config.model || t("未选择", "Not selected")}</strong>
+            {t("生成 1 张，可能计费", "One image, charges may apply")}
+          </small>
+        )}
+        {studio && showingPreview && version && <button type="button" className="studio-animate" disabled={!!working || recoloring || !!version.reviewFullImage} onClick={()=>animateImage(version)}>
+            <Clapperboard size={15}/>{t("让这版动起来","Animate this image")}
+          </button>}
         {showingPreview && (
           <button type="button" disabled={!!working || recoloring || !!version?.reviewFullImage} onClick={editThisVersion}>
             {t("基于这版继续改", "Edit this version")}
@@ -1026,7 +1184,8 @@ export default function ImageGeneration({
                   type="button"
                   disabled={!!working || recoloring}
                   onClick={() => {
-                    setMode(version?.before ? "edit" : "generate");
+                    setMode(version?.origin.mode ?? "generate");
+                    if(version?.origin.mode==="edit" && !version.before)setMissingReference(version.origin.referenceName || t("原参考图","Original reference"));
                     setReference(version?.before ?? null);
                     setRegion(version?.region ?? null);
                     setPrompt(previewPrompt);
@@ -1096,6 +1255,8 @@ export default function ImageGeneration({
           </>
         )}
       </footer>
+      </>}
+      </div>
       {decision &&
         createPortal(
           <ModalDialog

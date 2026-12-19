@@ -39,7 +39,7 @@ afterEach(() => {
   setLanguagePreference("zh-CN");
   localStorage.clear();
 });
-test("first four destinations use short labels, and a pending index keeps its accessible shortcut", () => {
+test("first four destinations use short labels, and index tools stay in space management", () => {
   const p = props();
   render(<SpaceNavigation {...p} onCompanion={undefined} />);
   const buttons = within(screen.getByRole("navigation")).getAllByRole("button");
@@ -49,21 +49,17 @@ test("first four destinations use short labels, and a pending index keeps its ac
     "搜索",
     "任务",
     "日历",
-    "索引",
     "更多",
   ]);
   expect(buttons[0].getAttribute("aria-current")).toBe("page");
-  expect(
-    screen.getByRole("button", { name: "资料索引", description: /有待处理项/ }),
-  ).toBe(buttons[5]);
-  buttons.slice(0, 6).forEach((b) => fireEvent.click(b));
+  expect(screen.queryByRole("button", { name: "资料索引" })).toBeNull();
+  buttons.slice(0, 5).forEach((b) => fireEvent.click(b));
   [
     p.onHome,
     p.onGeneralAsk,
     p.onSearch,
     p.onTasks,
     p.onCalendar,
-    p.onIndex,
   ].forEach((fn) => expect(fn).toHaveBeenCalledOnce());
   expect(ipc).not.toHaveBeenCalled();
 });
@@ -130,16 +126,11 @@ test("English labels and busy states keep search, assistant and document actions
       onCompanion={undefined}
       disabled
       generalDisabled={false}
-      canIndex={false}
       searchOpen
     />,
   );
   expect(
     (screen.getByRole("button", { name: "My documents" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(
-    (screen.getByRole("button", { name: "Source index" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
   expect(
@@ -182,7 +173,7 @@ test("2.0 empty-library layout keeps search and indexing off the main rail and r
       .map((b) => b.textContent),
   ).toEqual(["AI 问答", "文档", "任务", "日历", "更多"]);
   fireEvent.click(trigger());
-  expect(screen.getByRole("menuitem", { name: /资料索引/ })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: /资料索引/ })).toBeNull();
   rememberAiFirst(false);
   rememberSearchPin(true);
   initializeFreshRail();

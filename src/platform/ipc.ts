@@ -85,6 +85,7 @@ export interface Commands {
   >;
   list_files: Command<undefined, FileEntry[]>;
   open_workspace: Command<{ root: string }, Workspace>;
+  reconcile_library: Command<{ projectId: string }, number>;
   open_library: Command<{ projectId: string | null }, Workspace>;
   save_draft: Command<
     {
@@ -123,6 +124,9 @@ export interface Commands {
   }, void>;
   library_trash: Command<{ id: string; restore: boolean }, void>;
   library_rename: Command<{ id: string; title: string }, void>;
+  library_create_project: Command<{ title: string }, import("../library").LibraryProject>;
+  creation_list: Command<{ projectId: string }, import("../assistant/creationFlow").ImageRecord[]>;
+  video_list: Command<{ projectId: string }, import("../assistant/creationFlow").VideoRun[]>;
   library_create_document: Command<
     {
       projectId: string;
@@ -152,7 +156,13 @@ export interface Commands {
   cancel_chat: Command<{ requestId: string }, void>;
   calendar_list: Command<
     { projectId: string },
-    { documents: CalendarDocument[]; warnings: string[] }
+    { documents: CalendarDocument[]; warnings: string[]; personalTasks?: import("../tasks/personal").PersonalRecord[]; deferredIds?: string[] }
+  >;
+  personal_task_list: Command<{reminders?:boolean},import("../tasks/personal").PersonalRecord[]>;
+  personal_task_batch: Command<{changes:{id:string;expectedHash:string;content:string}[]},string[]>;
+  personal_task_save: Command<
+    { id: string; expectedHash: string; content: string },
+    string
   >;
   task_note_append: Command<
     { projectId: string; title: string; taskLine: string },

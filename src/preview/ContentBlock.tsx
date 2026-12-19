@@ -5,6 +5,7 @@ import Mindmap from "./Mindmap";
 import Graph from "./Graph";
 import Chart from "./Chart";
 import ContentBoundary from "./ContentBoundary";
+const FormulaBlock = lazy(()=>import("./FormulaBlock"));
 const CalendarBlock = lazy(() => import("../calendar/CalendarBlock"));
 export interface ContentBlockProps {
   kind: string;
@@ -78,6 +79,12 @@ export default function ContentBlock(props: ContentBlockProps) {
           onError={onError}
           onEditingChange={onEditingChange}
         />
+      </Suspense>
+    );
+  else if (kind === "math")
+    body = (
+      <Suspense fallback={<pre>{source}</pre>}>
+        <FormulaBlock source={source}/>
       </Suspense>
     );
   else if (kind === "chart")

@@ -1,7 +1,7 @@
 import { imageName } from "../library/mediaTypes";
 import type { LibraryView } from "../library";
 import { invoke } from "../platform/ipc";
-import type { Conversation } from "./types";
+import { branchTurns, selectedCandidate, type Conversation } from "./types";
 
 type ReadingSource = { projectId: string; documentId: string; hash: string };
 
@@ -39,4 +39,34 @@ export async function verifyReadingSource(source: ReadingSource, view: LibraryVi
   return !!version && !version.archived && version.hash === hash &&
     version.document.id === documentId && version.document.projectId === projectId &&
     version.document.status === "ready" && !imageName(version.document.path);
+}
+
+// Receipts live on the selected branch. Restore only the newest page of each
+// job and only its original scope. Older versions had no job identifier.
+export function reviewContinuation(conversation: Conversation | null, general: boolean, turnId = conversation?.activeLeafId): { job?: string; local?: boolean; projectId?: string; documentIds?: string[] } | undefined {
+  if (!turnId || !conversation?.activeLeafId || conversation.archived) return;
+  const path = branchTurns(conversation);
+  const position = path.findIndex(turn => turn.id === turnId);
+  if (position < 0) return;
+  const turn = path[position];
+  const selected = turn.candidates.find(item => item.id === turn.selectedCandidateId);
+  const answer = selected?.response;
+  const page = answer?.trace?.inventory;
+  if (!page || answer?.finishReason !== "stop" || selected?.status !== "complete" ||
+      answer.trace?.route !== "local" || answer.trace.reading || answer.memory?.history ||
+      !(page.matches != null ? page.shown < page.matches : page.remaining > 0)) return;
+  const local = page.matches != null;
+  if (conversation.scope && !(local && page.job && !general)) return;
+  if (page.job ? !/^[a-f0-9]{12}$/.test(page.job) ||
+      path.slice(position + 1).some(later => selectedCandidate(later)?.response?.trace?.inventory?.job === page.job)
+    : turnId !== conversation.activeLeafId) return;
+  const cursor = page.job ? { job: page.job, local } : {};
+  const plan = turn.sources;
+  if (!general) return plan?.projectId ? undefined : cursor;
+  const ids = plan?.documentIds;
+  if (!plan?.projectId || plan.attachments?.length || (ids?.length && !(page.job && local)) ||
+      plan.topic || plan.image || answer.sources?.length ||
+      answer.externalSources?.some(item => item.kind !== "document" || item.projectId !== plan.projectId ||
+        (ids?.length && (!item.documentId || !ids.includes(item.documentId))))) return;
+  return { ...cursor, projectId: plan.projectId, ...(ids?.length ? { documentIds: ids } : {}) };
 }

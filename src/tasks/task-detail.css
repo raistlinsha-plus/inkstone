@@ -99,28 +99,6 @@
   outline: 2px solid var(--ui-focus);
   outline-offset: -2px;
 }
-.task-date-control {
-  display: block;
-  position: relative;
-}
-.task-date-hint {
-  position: absolute;
-  inset: 1px 30px 1px 1px;
-  display: flex;
-  align-items: center;
-  padding-inline-start: 9px;
-  background: var(--ui-field);
-  border-radius: 6px;
-  color: var(--ui-placeholder);
-  font: 400 13px/1.4 var(--font-sans);
-  pointer-events: none;
-}
-.task-date-hint::before {
-  content: attr(data-hint);
-}
-.task-date-control:focus-within .task-date-hint {
-  visibility: hidden;
-}
 .task-detail-status {
   display: flex;
   gap: 8px 16px;
@@ -266,4 +244,207 @@
   .task-detail-status {
     gap: 4px 10px;
   }
+}
+.task-detail-plan-note {
+  margin: 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 25px;
+  gap: 6px;
+  color: var(--ui-muted);
+}
+.task-detail-plan-note button {
+  color: var(--ui-accent);
+  border: none;
+  background: transparent;
+  padding: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.task-detail-progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
+  background: var(--ui-surface);
+}
+.task-detail-form .task-detail-progress label {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px;
+  gap: 6px;
+  border-radius: 6px;
+  min-height: 32px;
+  font: 500 13px/1.3 var(--font-sans);
+  color: var(--ui-muted);
+  text-align: center;
+  cursor: pointer;
+}
+.task-detail-progress input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.task-detail-progress label:hover {
+  background: var(--ui-hover);
+}
+.task-detail-progress label:has(input:checked) {
+  color: var(--ui-text);
+  background: var(--ui-field);
+  font-weight: 600;
+  box-shadow: 0 1px 3px var(--ui-shadow);
+}
+.task-detail-progress label[data-state="active"]:has(input:checked) {
+  color: var(--ui-code-link);
+}
+.task-detail-progress label[data-state="done"]:has(input:checked) {
+  color: var(--ui-accent);
+}
+.task-detail-progress label:has(input:focus-visible) {
+  outline: 2px solid var(--ui-focus);
+}
+.task-detail-progress label:has(input:disabled) {
+  opacity: 0.65;
+}
+@container (max-width: 405px) {
+  .task-detail-form .task-detail-progress label {
+    font-size: 12px;
+  }
+  .task-detail-progress svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .task-detail-progress label:has(input:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+.personal-repeat {
+  display: grid;
+  gap: 9px;
+  margin-block: 12px;
+}
+.personal-repeat label,
+.personal-repeat > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.personal-repeat select,
+.personal-repeat input[type="number"] {
+  width: auto;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  height: 30px;
+  color: var(--ui-text);
+  padding-inline: 9px;
+  font: inherit;
+}
+.personal-repeat small {
+  color: var(--ui-muted);
+  line-height: 1.6;
+}
+
+.task-detail-actions.task-discard strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+.task-detail-submit button[data-danger] {
+  color: var(--ui-danger);
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-line));
+}
+.task-detail-submit button[data-danger]:hover:not(:disabled) {
+  background: var(--ui-danger-surface);
+}
+.task-date-advice {
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-surface);
+  line-height: 1.6;
+  padding: 6px 10px;
+  border-radius: 7px;
+  margin-top: 8px;
+  display: block;
+}
+.task-reminder-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 22px;
+  width: min(342px, 70vw);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-field);
+  box-shadow: 0 6px 22px #0002;
+  z-index: 24;
+  padding: 10px;
+  color: var(--ui-text);
+  font-size: 13px;
+}
+body:has([aria-modal="true"]) .task-reminder-toast {
+  display: none;
+}
+.task-reminder-toast strong {
+  display: flex;
+  color: var(--ui-accent);
+  gap: 7px;
+  align-items: center;
+  padding: 2px 6px 8px;
+  border-bottom: 1px solid var(--ui-line);
+  font-weight: 600;
+}
+.task-reminder-toast ul {
+  max-height: min(272px, 35vh);
+  overflow-y: auto;
+  list-style: none;
+  margin: 5px 0 0;
+  padding: 0;
+}
+.task-reminder-toast li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.task-reminder-toast button {
+  background: transparent;
+  min-width: 30px;
+  min-height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 6px;
+  color: var(--ui-muted);
+  border-radius: 6px;
+}
+.task-reminder-toast li > :first-child {
+  display: block;
+  text-align: start;
+  font: inherit;
+  color: var(--ui-text);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-reminder-toast button:is(:hover, :focus-visible) {
+  background: var(--ui-hover);
+}
+.task-reminder-toast small {
+  color: var(--ui-warning-text);
 }

@@ -25,6 +25,8 @@ export interface CalendarData {
   [key: string]: unknown;
 }
 export interface CalendarDocument {
+  personal?: boolean;
+  deferred?: boolean;
   chatTaskIds?: string[];
   taskHash?: string;
   taskRows?: import("./tasks").TrackedTask[];
@@ -307,7 +309,11 @@ export function cloneCalendarSource(source: string) {
   return next;
 }
 export function calendarBlocks(content: string): CalendarContentBlock[] {
-  if (!content.includes("```") && !content.includes("~~~")) return [];
+  if (
+    (!content.includes("```") && !content.includes("~~~")) ||
+    (!/calendar/i.test(content) && !content.includes("&"))
+  )
+    return [];
   const parsed: CalendarContentBlock[] = [];
   const visit = (node: MarkdownNode) => {
     if (node.type === "code" && node.lang?.toLowerCase() === "calendar") {
@@ -387,11 +393,25 @@ export function replaceCalendarBlock(
     : nextSource;
   return content.slice(0, block.from) + replacement + content.slice(block.to);
 }
+// The event list and the save-target selector share one parse. Only
+// participate while this immutable document snapshot is still in use.
+const parsedCalendars = new WeakMap<
+  CalendarDocument,
+  { content: string; blocks: CalendarContentBlock[] }
+>();
+export function documentCalendars(doc: CalendarDocument) {
+  if (doc.personal || doc.deferred) return [];
+  const cached = parsedCalendars.get(doc);
+  if (cached?.content === doc.content) return cached.blocks;
+  const blocks = calendarBlocks(doc.content);
+  parsedCalendars.set(doc, { content: doc.content, blocks });
+  return blocks;
+}
 export function projectEvents(documents: CalendarDocument[]) {
   const events: ProjectEvent[] = [],
     warnings: string[] = [];
   for (const document of documents)
-    for (const block of calendarBlocks(document.content)) {
+    for (const block of documentCalendars(document)) {
       if (!block.data) {
         warnings.push(`${document.title}，第 ${block.line} 行：${block.error}`);
         continue;

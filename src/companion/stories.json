@@ -212,6 +212,71 @@
           "cgId": "motuan.cg.2.v1"
         }
       ]
+    },
+    {
+      "id": "aji",
+      "name": "阿霁",
+      "theme": "雨后的陪伴",
+      "episodes": [
+        {
+          "id": "aji.intro.v1",
+          "stage": 0,
+          "title": "雨停以后",
+          "paragraphs": [
+            "窗外的雨刚停，砚池里还在下。你俯身看时，一颗水珠从一对金色短角间滚落。水面浮出一条小青龙，它用尾尖勾住砚边，朝你眨了眨眼。",
+            "“我叫阿霁。刚才那阵雨，是我练习翻页时不小心带来的。”它用细长的尾巴卷起一枚书签，轻轻放回书脊旁。",
+            "书签上多了一片灰青色的鳞。你还没想好下一行写什么，阿霁已经盘好身子，安安静静地等着。"
+          ],
+          "characterCount": 152,
+          "completion": "read_or_explicit_skip",
+          "choices": [],
+          "mergeNode": null,
+          "cgId": null
+        },
+        {
+          "id": "aji.acquaintance.v1",
+          "stage": 1,
+          "title": "倒过来的屋檐",
+          "paragraphs": [
+            "阿霁一直盯着窗外的屋檐。你把砚台挪近了一点，它才高兴地用尾巴拍了拍水面。",
+            "原来它看的，是倒映在砚池里的屋檐。水一动，檐角便弯成一条小小的船。它在船边游了一圈，偷偷把你的书签也放了进去。",
+            "“这样就不会丢了。”阿霁说。片刻之后，它又认真补了一句：“要是丢了，我也认得回来的路。”"
+          ],
+          "characterCount": 135,
+          "completion": "read_or_explicit_skip",
+          "choices": [],
+          "mergeNode": null,
+          "cgId": "aji.cg.1.v1"
+        },
+        {
+          "id": "aji.together.v1",
+          "stage": 2,
+          "title": "寄给晴天的云",
+          "paragraphs": [
+            "晒在窗边的一张纸上有三枚小小的水印。阿霁正忙着用角尖把它们连在一起，最后一笔向上一挑，成了一朵小云。",
+            "你问它这张纸是寄给谁的。阿霁想了很久，指了指窗外：“寄给下一个晴天吧。让它知道，下过雨的地方也很漂亮。”",
+            "它把云纹纸递给你，又朝砚台和书页各看了一眼，等你为小云找一个落脚的地方。"
+          ],
+          "characterCount": 138,
+          "completion": "read_or_explicit_skip",
+          "choices": [
+            {
+              "id": "aji.c1.a",
+              "label": "放在砚池旁",
+              "result": "阿霁轻轻一吹，云纹便在水面多出一朵，和原来的那朵碰了碰头。",
+              "next": "aji.together.merge.v1"
+            },
+            {
+              "id": "aji.c1.b",
+              "label": "夹进书页里",
+              "result": "下次翻到这一页，阿霁用尾巴勾起纸角。一小片晴空从书页间探了出来。",
+              "next": "aji.together.merge.v1"
+            }
+          ],
+          "mergeNode": "aji.together.merge.v1",
+          "cgId": "aji.cg.2.v1"
+        }
+      ]
     }
   ]
 }

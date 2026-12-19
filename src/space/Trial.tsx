@@ -3,6 +3,8 @@ import { FlaskConical, ShieldCheck } from "lucide-react";
 import { translate as t } from "../i18n";
 import type { Change, SpaceDocument, Strategy } from "./chunkApi";
 import { strategyLabel } from "./state";
+import "./policies.css";
+import { NewDocumentRule } from "./NewDocumentRule";
 
 export default function Trial({
   root,
@@ -28,6 +30,12 @@ export default function Trial({
   );
   const [strategy, setStrategy] = useState<Strategy>("keep");
   const [length, setLength] = useState("1600");
+  const [levels, setLevels] = useState("123456");
+  const [marker, setMarker] = useState("【通知】");
+  const [placement, setPlacement] = useState("next");
+  const [matching, setMatching] = useState("line");
+  const [overlap, setOverlap] = useState("0");
+  const [query, setQuery] = useState("");
   const included = documents.filter((d) => d.included);
   const pending = included.filter((d) => d.keywordState !== "ready");
   // The IPC protocol reserves [] for a space-wide plan. Never use it when
@@ -44,7 +52,14 @@ export default function Trial({
           : included;
   const allowed =
     Number.isInteger(+length) && +length >= 128 && +length <= 12000;
-  const valid = targets.length > 0 && (strategy === "keep" || allowed);
+  const policyValid =
+    (strategy === "keep" || allowed) &&
+    (strategy !== "marker" ||
+      (!!marker.trim() && !/[\x00-\x1F\x7F]/.test(marker))) &&
+    (strategy !== "section" || !!levels) &&
+    (strategy !== "length" ||
+      (+overlap >= 0 && Number.isInteger(+overlap) && +overlap <= +length / 2));
+  const valid = targets.length > 0 && policyValid;
   const single =
     range !== "all" && targets.length === 1 ? targets[0] : undefined;
   const manual =
@@ -52,6 +67,14 @@ export default function Trial({
     (single.excludedCount > 0 ||
       ["manual", "conflict"].includes(single.strategy ?? ""));
   const reset = !!manual && strategy === "auto";
+  const recipe: Strategy =
+    strategy === "section" && levels !== "123456"
+      ? `heading2:${levels}`
+      : strategy === "marker"
+        ? `marker2:${matching}:${placement}:${marker}`
+        : strategy === "length" && +overlap > 0
+          ? `window2:${+overlap}`
+          : strategy;
   const review = () => {
     if (!valid) return;
     onReview({
@@ -60,7 +83,8 @@ export default function Trial({
       request: {
         root,
         paths: range === "all" ? [] : targets.map((d) => d.path),
-        strategy,
+        strategy: recipe,
+        ...(single && query.trim() ? { previewQuery: query.trim() } : {}),
         maxChars: strategy === "keep" ? 1600 : +length,
       },
     });
@@ -129,7 +153,14 @@ export default function Trial({
             onChange={(e) => setStrategy(e.target.value as Strategy)}
           >
             {(
-              ["keep", "auto", "section", "paragraph", "length"] as Strategy[]
+              [
+                "keep",
+                "auto",
+                "section",
+                "marker",
+                "paragraph",
+                "length",
+              ] as Strategy[]
             ).map((v) => (
               <option value={v} key={v}>
                 {strategyLabel(v)}
@@ -142,8 +173,8 @@ export default function Trial({
             {t("沿用每篇文档的已有配置", "Retain each document’s rules")}
             <small>
               {t(
-                "缺少索引时使用自动切分。",
-                "Use automatic splitting for missing indexes.",
+                "首次建索引使用空间默认方案。",
+                "First-time indexing uses the space default.",
               )}
             </small>
           </div>
@@ -165,6 +196,128 @@ export default function Trial({
           </label>
         )}
       </div>
+      {strategy === "auto" && (
+        <div className="sm-field-note">
+          {t(
+            "优先保留标题层级、问答对与围栏代码。短段在同一节内合并，长节按行与长度续切。",
+            "Keeps headings, Q&A and code fences together where possible. Short paragraphs share a section.",
+          )}
+        </div>
+      )}
+      {strategy === "section" && (
+        <fieldset className="sm-levels">
+          <legend>{t("选择分节标题", "Split on heading levels")}</legend>
+          {["1", "2", "3", "4", "5", "6"].map((v) => (
+            <button
+              type="button"
+              key={v}
+              className="sm-btn"
+              aria-pressed={levels.includes(v)}
+              onClick={() =>
+                setLevels(
+                  levels.includes(v)
+                    ? levels.replace(v, "")
+                    : (levels + v).split("").sort().join(""),
+                )
+              }
+            >
+              H{v}
+            </button>
+          ))}
+          <small>
+            {levels
+              ? t(
+                  "保留引言与同名章节，超长部分按长度续切。",
+                  "Intro and duplicate headings are kept. Long sections are split again.",
+                )
+              : t("至少选择一级标题。", "Choose at least one level.")}
+          </small>
+        </fieldset>
+      )}
+      {strategy === "marker" && (
+        <div className="sm-grid">
+          <label>
+            {t("标识符", "Delimiter")}
+            <input
+              type="text"
+              value={marker}
+              maxLength={80}
+              placeholder="【通知】"
+              onChange={(e) => setMarker(e.target.value)}
+            />
+          </label>
+          <label>
+            {t("匹配位置", "Match position")}
+            <select
+              value={matching}
+              onChange={(e) => setMatching(e.target.value)}
+            >
+              <option value="line">{t("独占一行", "Whole line")}</option>
+              <option value="prefix">{t("行首", "Line start")}</option>
+              <option value="literal">{t("文中任意位置", "Anywhere")}</option>
+            </select>
+          </label>
+          <label>
+            {t("标识符归属", "Keep delimiter")}
+            <select
+              value={placement}
+              onChange={(e) => setPlacement(e.target.value)}
+            >
+              <option value="next">
+                {t("下一片开头", "Start of next chunk")}
+              </option>
+              <option value="prev">
+                {t("上一片末尾", "End of previous chunk")}
+              </option>
+              <option value="skip">
+                {t("仅作为边界", "Remove from chunks")}
+              </option>
+            </select>
+          </label>
+          <div className="sm-field-note">
+            {t(
+              "按原文匹配，忽略围栏代码中的标记。零命中保留原策略，另示按段落试切结果。",
+              "Literal match outside fenced code. No matches preserves existing rules and previews paragraphs.",
+            )}
+          </div>
+        </div>
+      )}
+      {strategy === "length" && (
+        <label className="sm-preview-query">
+          {t("重叠字符数", "Overlap in characters")}
+          <input
+            type="number"
+            value={overlap}
+            min={0}
+            max={Math.floor(+length / 2)}
+            onChange={(e) => setOverlap(e.target.value)}
+          />
+          <small>
+            {t(
+              "最多为每片长度的一半。字符数与模型 token 数不同，手动排除前请将重叠设为 0。",
+              "At most half the chunk size, measured in characters, not tokens. Use zero for manual exclusions.",
+            )}
+          </small>
+        </label>
+      )}
+      {single && (
+        <label className="sm-preview-query">
+          {t("对比试搜（可选）", "Compare local matches (optional)")}
+          <input
+            type="search"
+            maxLength={120}
+            placeholder={t("例如，周日几点开门？", "When do the doors open?")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <small>
+            {t(
+              "在本机按原句和相邻字词匹配，查看当前与新方案各自的前 5 项。",
+              "Ranks the top five per layout locally using literal phrases and character pairs.",
+            )}
+          </small>
+        </label>
+      )}
       {range === "one" && single && !single.included && (
         <p className="sm-warning">
           {t(
@@ -201,6 +354,14 @@ export default function Trial({
           {t("当前范围没有待处理的文档。", "No documents in this scope.")}
         </p>
       )}
+      <NewDocumentRule
+        key={root}
+        root={root}
+        strategy={recipe}
+        limit={+length}
+        busy={busy}
+        valid={policyValid}
+      />
       <div className="sm-note">
         <ShieldCheck size={15} />
         {t(

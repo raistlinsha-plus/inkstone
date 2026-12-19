@@ -23,6 +23,8 @@ pub mod attachments;
 pub(crate) mod brief;
 #[path = "assistant_memory.rs"]
 pub mod memory;
+#[path = "assistant_cards.rs"]
+pub mod cards;
 #[path = "office_jobs.rs"]
 pub mod office;
 #[path = "assistant_tasks.rs"]
@@ -219,6 +221,7 @@ pub(crate) fn open(data: &Path) -> Result<Connection, String> {
       CREATE TABLE IF NOT EXISTS candidate_models(candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,model_reference TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS assistant_workspace ON conversations(workspace_id,updated_at);
       CREATE INDEX IF NOT EXISTS assistant_turns ON turns(conversation_id);").map_err(err)?;
+    c.execute_batch(cards::SCHEMA).map_err(err)?;
     let has_mode: bool = c.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('candidates') WHERE name='requested_mode')", [], |r|r.get(0)).map_err(err)?;
     if !has_mode {
         c.execute(
@@ -628,13 +631,20 @@ fn owned_turn(c: &Connection, conversation: &str, turn: &str) -> Result<(), Stri
         Ok(())
     }
 }
+#[cfg(test)]
 pub fn delete(data: &Path, workspace: &str, id: &str, expected: i64) -> Result<(), String> {
+    delete_with_cards(data,workspace,id,expected,false)
+}
+pub fn delete_with_cards(data: &Path, workspace:&str, id:&str, expected:i64, keep:bool) -> Result<(), String> {
     let _permit = maintenance::mutation(data)?;
     let mut c = open(data)?;
     let tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
     revision(&tx, workspace, id, expected)?;
+    if keep {
+        tx.execute("UPDATE personal_memories SET source=NULL,revision=revision+1 WHERE source IN (SELECT id FROM turns WHERE conversation_id=?)",[id]).map_err(err)?;
+    }
     tx.execute("DELETE FROM conversations WHERE id=?", [id])
         .map_err(err)?;
     tx.commit().map_err(err)

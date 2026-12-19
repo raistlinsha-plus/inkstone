@@ -1,3 +1,4 @@
+import type { CreationRecord } from "../assistant/creationFlow";
 import { invoke } from "../platform/ipc";
 
 export type QuickSearchQuery = {
@@ -10,6 +11,7 @@ export interface HistoryHit {
   title: string;
   general: boolean;
   scopeLabel: string;
+  turn?:string; candidate?:string; excerpt?:string;
   updatedAt: string;
 }
 
@@ -19,4 +21,20 @@ export function searchPassages(query: QuickSearchQuery) {
 
 export function searchHistory(query: QuickSearchQuery) {
   return invoke("quick_search_history", query);
+}
+
+export function searchTasks() {
+  return invoke("personal_task_list", {});
+}
+
+export async function searchCreations(projectId: string) {
+  const [images, videos] = await Promise.all([
+    invoke("creation_list", { projectId }),
+    invoke("video_list", { projectId }),
+  ]);
+  const works: CreationRecord[] = [
+    ...(images ?? []).map((v) => ({ ...v, kind: "image" as const })),
+    ...(videos ?? []).map((v) => ({ ...v, kind: "video" as const })),
+  ];
+  return works.sort((a, b) => b.createdAt - a.createdAt);
 }

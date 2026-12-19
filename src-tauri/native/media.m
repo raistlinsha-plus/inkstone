@@ -117,3 +117,29 @@ char *inkstone_decode(const char *source, const char *preview, int recognize) {
   }
 }
 void inkstone_free(char *p) { free(p); }
+
+// A single bounded page, selected by the reader. No temporary images or network requests.
+#import <PDFKit/PDFKit.h>
+#import <AppKit/AppKit.h>
+char *inkstone_read_page(const unsigned char *bytes, size_t length, unsigned page) {
+  @autoreleasepool {
+    @try {
+      PDFDocument *pdf = [[PDFDocument alloc] initWithData:[NSData dataWithBytes:bytes length:length]];
+      if (!pdf || !page || pdf.isLocked || !pdf.allowsCopying || page>pdf.pageCount || pdf.pageCount>2000) return NULL;
+      PDFPage *target=[pdf pageAtIndex:page-1];
+      NSImage *bitmap = [target thumbnailOfSize:NSMakeSize(1800,1800) forBox:kPDFDisplayBoxCropBox];
+      CGImageRef image=[bitmap CGImageForProposedRect:NULL context:nil hints:nil];
+      if (!image) return NULL;
+      NSError *error=nil;
+      NSString *text=recognizeText(image,NO,VNRequestTextRecognitionLevelAccurate,&error);
+      if (!text) text=recognizeText(image,YES,VNRequestTextRecognitionLevelAccurate,&error);
+      if (!text || text.length>100000) return NULL;
+      NSBitmapImageRep *rep=[[NSBitmapImageRep alloc] initWithCGImage:image];
+      NSData *jpeg=[rep representationUsingType:NSBitmapImageFileTypeJPEG properties:@{NSImageCompressionFactor:@.78}];
+      if (!jpeg || jpeg.length>8000000) return NULL;
+      NSData *json=[NSJSONSerialization dataWithJSONObject:@{@"text":text,@"jpeg":[jpeg base64EncodedStringWithOptions:0]} options:0 error:nil];
+      NSString *output=[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+      return output ? strdup(output.UTF8String) : NULL;
+    } @catch(NSException *exception) {return NULL;}
+  }
+}

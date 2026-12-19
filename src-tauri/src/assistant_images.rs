@@ -23,6 +23,7 @@ pub struct ImageSelection {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VisionConsent {
+    pub reference: Option<String>,
     pub document_id: String,
     pub base_url: String,
     pub model: String,
@@ -79,6 +80,20 @@ fn jpeg_preview(document: &Path) -> Result<(String, String), String> {
             base64::engine::general_purpose::STANDARD.encode(bytes)
         ),
     ))
+}
+
+pub fn target(state:&AppState,mut provider:crate::models::Provider, consent:&VisionConsent)->Result<crate::models::Provider,String>{
+    if let Some(reference)=&consent.reference {
+        let catalog=crate::model_catalog::Catalog::current(&state.data_dir,&crate::settings(state)?)?;
+        let service=catalog.vision_service(reference,&consent.base_url,&consent.model)?;
+        provider.base_url=service.address.clone();
+        provider.key_slot=Some(service.credential_slot.clone());
+        provider.enabled=true;
+    } else if !provider.enabled || provider.base_url!=consent.base_url {
+        return Err("模型地址已变化，请重新确认".into());
+    }
+    provider.model=consent.model.trim().to_owned();
+    Ok(provider)
 }
 
 // Both image entry points send the very bytes checked here.

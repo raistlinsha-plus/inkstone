@@ -553,3 +553,50 @@ fn legacy_chapters_remain_unclassified_until_finished() {
     assert_eq!(finished.roles["motuan"].read, vec![0]);
     assert!(!finished.has_revision);
 }
+
+#[test]
+fn pond_old_history_pause_unlock_clear_and_reopen() {
+    let (tmp, _, _) = fixture();
+    let root = tmp.path();
+    let initial = enable(root);
+    let choose = |s: &Snapshot| {
+        settings(
+            root,
+            SettingsInput {
+                context: ctx(s),
+                enabled: true,
+                character_id: "aji".into(),
+                mode: "focus".into(),
+                reduced_motion: true,
+                compact: false,
+                outfit: None,
+                timezone: None,
+            },
+        )
+    };
+    assert!(choose(&initial).is_err());
+    seed(root, 12, 6);
+    let c = open(root).unwrap();
+    let mut d = load(&c).unwrap();
+    d.pond = None;
+    save(&c, &d).unwrap();
+    drop(c);
+    let history = state(root).unwrap();
+    assert_eq!(history.pond.days, 6);
+    activity(root, "pause", Some(ctx(&history))).unwrap();
+    assert_eq!(activity(root, "mark", None).unwrap().days, 6);
+    assert!(activity(root, "resume", Some(ctx(&history))).is_err());
+    activity(root, "resume", Some(ctx(&state(root).unwrap()))).unwrap();
+    assert!(activity(root, "mark", None).unwrap().unlocked);
+    assert_eq!(activity(root, "mark", None).unwrap().days, 7);
+    let selected = choose(&state(root).unwrap()).unwrap();
+    assert!(activity(root, "cloud", Some(ctx(&selected))).unwrap().cloud);
+    activity(root, "clear", Some(ctx(&state(root).unwrap()))).unwrap();
+    let empty = state(root).unwrap();
+    assert_eq!(empty.settings.character_id, "motuan");
+    assert_eq!(empty.days, 6);
+    assert!(!empty.pond.cloud);
+    assert_eq!(empty.pond.days, 0);
+    assert!(!empty.pond.enabled);
+    assert!(choose(&empty).is_err());
+}

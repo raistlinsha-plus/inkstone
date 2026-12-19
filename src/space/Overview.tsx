@@ -50,7 +50,7 @@ export default function Overview({
         {!readOnly && (
           <button className="sm-btn" onClick={onIndex}>
             <Database size={15} />
-            {t("资料索引", "Index tools")}
+            {t("资料与搜索", "Sources and search")}
           </button>
         )}
       </div>

@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, test, expect, vi } from "vitest";
+import { selectCards, usePersonalMemory, type Card } from "./PersonalMemory";
+import { ThreadFind } from "./ThreadTools";
+import { useRef } from "react";
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+afterEach(() => {
+  cleanup();
+  invoke.mockReset();
+});
+const a: Card = {
+  id: "a",
+  revision: 1,
+  global: false,
+  body: "blue-marker",
+  enabled: true,
+  expires: null,
+  updated: "2026-01-01",
+  progress: false,
+  source: null,
+  formatOnly: false,
+};
+const b: Card = {
+  ...a,
+  id: "b",
+  body: "Keep answers concise",
+  global: true,
+  formatOnly: true,
+};
+const c: Card = { ...a, id: "c", progress: true };
+test("recall only includes current, enabled and allowed versions, progress requires explicit choice", () => {
+  const cards = [
+    a,
+    b,
+    c,
+    { ...a, id: "past", expires: "2000-01-01" },
+    { ...a, id: "inactive", enabled: false },
+  ];
+  expect(selectCards(cards, "", false, [], [])).toEqual([a, b]);
+  expect(selectCards(cards, "", true, ["c.1", "a.1"], [])).toEqual([b]);
+  expect(selectCards(cards, "", false, ["c.1"], ["a.1"])).toEqual([c, b]);
+  expect(selectCards(cards, "", false, ["c.0"], [])).toEqual([a, b]);
+});
+function App({
+  conversation,
+  commandSend,
+}: {
+  conversation?: string;
+  commandSend?: boolean;
+}) {
+  const m = usePersonalMemory({
+    active: true,
+    general: true,
+    conversation,
+    commandSend,
+    skip: false,
+    limited: false,
+    question: "",
+    locked: false,
+    provider: { baseUrl: "https://local.invalid", model: "plain" },
+  });
+  return (
+    <>
+      {m.tools}
+      {m.dialog}
+      {m.strip}
+      <output data-testid="sent">{m.refs.map((c) => c.id).join(",")}</output>
+    </>
+  );
+}
+test("first draft assignment keeps unchecked cards out of a send", async () => {
+  invoke.mockResolvedValue({ cards: [a], suggestions: false });
+  const { rerender } = render(<App />);
+  await screen.findByText("blue-marker");
+  fireEvent.click(screen.getByRole("checkbox", { hidden: true }));
+  rerender(<App conversation="new" />);
+  await waitFor(() => expect(screen.getByTestId("sent").textContent).toBe(""));
+});
+test("temporary dialog never creates a conversation, never passes memory and discards on close", async () => {
+  invoke.mockImplementation((cmd) =>
+    Promise.resolve(
+      cmd === "assistant_temporary"
+        ? "synthetic reply"
+        : { cards: [a], suggestions: false },
+    ),
+  );
+  render(<App />);
+  await screen.findByText("blue-marker");
+  fireEvent.click(screen.getByText("临时聊天"));
+  fireEvent.change(screen.getByLabelText("临时问题"), {
+    target: { value: "temporary only" },
+  });
+  fireEvent.click(screen.getByText("发送"));
+  await screen.findByText("synthetic reply");
+  expect(invoke.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "assistant_memories",
+    "assistant_temporary",
+  ]);
+  expect(invoke.mock.calls[1][1]).toMatchObject({
+    question: "temporary only",
+    previous: [],
+  });
+  expect(JSON.stringify(invoke.mock.calls[1][1])).not.toContain("blue-marker");
+  fireEvent.click(screen.getByText("结束并清空"));
+  fireEvent.click(screen.getByText("临时聊天"));
+  expect(screen.queryByText("synthetic reply")).toBeNull();
+});
+test("thread find counts current visible messages and returns to the reading position", async () => {
+  const restore = vi.fn();
+  function Thread() {
+    const node = useRef<HTMLDivElement>(null);
+    return (
+      <div ref={node}>
+        <ThreadFind
+          container={node}
+          conversation="one"
+          pause={() => {}}
+          restore={restore}
+        />
+        <div className="assistant-question">
+          <p>initial</p>
+        </div>
+        <div className="chat-reply">
+          <div className="answer-text">initial again</div>
+        </div>
+        <button>initial hidden</button>
+      </div>
+    );
+  }
+  render(<Thread />);
+  window.dispatchEvent(
+    new CustomEvent("inkstone-find-in-thread", { detail: "one" }),
+  );
+  fireEvent.change(await screen.findByLabelText("查找本次会话"), {
+    target: { value: "initial" },
+  });
+  await screen.findByText("1/2");
+  fireEvent.click(screen.getByLabelText("下一处"));
+  expect(screen.getByText("2/2")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("返回原位置"));
+  expect(restore).toHaveBeenCalledWith(0);
+});
+test("temporary chat respects the composer shortcut, then restores focus", async () => {
+  invoke.mockImplementation((cmd) =>
+    Promise.resolve(cmd === "assistant_temporary" ? "ack" : { cards: [a] }),
+  );
+  render(<App commandSend />);
+  await screen.findByText("blue-marker");
+  fireEvent.click(screen.getByText("临时聊天"));
+  const input = screen.getByLabelText("临时问题");
+  fireEvent.change(input, { target: { value: "hello" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true, metaKey: true });
+  expect(invoke.mock.calls).toHaveLength(1);
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  await screen.findByText("ack");
+  expect(invoke.mock.calls).toHaveLength(2);
+  expect(document.activeElement).toBe(input);
+});

@@ -3,6 +3,8 @@ import { draftSources } from "./DraftEvidence";
 import RevisionDesk from "./RevisionDesk";
 import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
+import { ThreadFind, CompareAnswers } from "./ThreadTools";
+import SpaceReview from "./SpaceReview";
 import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
@@ -18,8 +20,10 @@ import {
   Pencil,
   RotateCcw,
   FilePlus2,
+  BookMarked,
   MoreHorizontal,
 } from "lucide-react";
+import { reviewContinuation } from "./continueReading";
 import Answer from "../Answer";
 import CopyTextButton from "../CopyTextButton";
 import { retrievalLabel, rerankLabel } from "../knowledge/retrievalLabels";
@@ -114,7 +118,8 @@ export function answerRecord(
 export { ConversationHeader } from "./ConversationHeader";
 
 function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
-  if (!record.complete) return;
+  if (!record.complete || record.trace?.inventory && !choices.length) return;
+  if (record.trace?.inventory && choices.length) return { label: translate("本轮原文", "Source text"), missing: false };
   if (record.trace?.route === "history-clarification")
     return { label: translate("选择要继续使用的回答", "Choose an earlier answer"), missing: true };
   if (record.snapshot?.finishReason === "no_evidence")
@@ -169,11 +174,14 @@ export function ConversationTimeline({
   general = false,
   onCopy,
   onTransfer,
+  onClip,
   onCreateTasks,
   onOrganize,
   revisionProvider,
   onIllustrate,
   onContinue,
+  onNextBatch,
+  onSummarizeMatches,
   onVerifyClaim,
   onTestSpaceQuestion,
   rulesProject,
@@ -185,6 +193,7 @@ export function ConversationTimeline({
   onEdit,
   onSelect,
   onBranch,
+  onRemember,memoryCards,
   onError,
 }: {
   conversation: Conversation | null;
@@ -203,6 +212,7 @@ export function ConversationTimeline({
   general?: boolean;
   allowInsert?: boolean;
   onCopy: (answer: AnswerRecord) => void;
+  onClip?: (turn:Turn,candidate:Candidate,text:string,selected:boolean)=>void;
   onTransfer: (kind: "save" | "insert", answer: AnswerRecord) => void;
   onCreateTasks?: (
     turn: Turn,
@@ -214,6 +224,8 @@ export function ConversationTimeline({
   onIllustrate?: (text: string) => void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
+  onNextBatch?:(turnId: string)=>void;
+  onSummarizeMatches?: (excerpts:string[])=>void;
   onVerifyClaim?: (claim: string) => void;
   onTestSpaceQuestion?: (question: string, project: string, originalAnswer: string) => void;
   rulesProject?: string;
@@ -224,10 +236,13 @@ export function ConversationTimeline({
   onEdit: (turn: Turn) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
   onBranch: (turn: Turn) => void;
+  onRemember?:(turn:Turn)=>void;
+  memoryCards?: import("./PersonalMemory").Card[];
   onError: (e: unknown) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null),
     atBottom = useRef(true),
+    lastScroll = useRef(0),
     [unread, setUnread] = useState(false);
   const path = conversation ? branchTurns(conversation) : [];
   useLayoutEffect(() => {
@@ -268,6 +283,10 @@ export function ConversationTimeline({
     };
     const first = choices[0];
     const basis = !active ? answerBasis(record, choices) : undefined;
+    const review = record.trace?.inventory;
+    const initial = review?.job && path.find(item =>
+      selectedCandidate(item)?.response?.trace?.inventory?.job === review.job);
+    const checkProject = turn?.sources?.projectId;
     // Earlier releases stored this boilerplate as the whole answer. A detailed
     // warning already explains the outcome; keep history intact and export the visible reason.
     const useNoticeAsAnswer =
@@ -375,6 +394,7 @@ export function ConversationTimeline({
               {msg("本轮上下文 · 已应用")} {record.memory.preferences.length}{" "}
               {msg("项表达偏好")}
             </p>
+            {record.memory.cards?.map(({id,revision})=><small key={id}>{translate("本轮记忆","Memory")} · {memoryCards?.find(c=>c.id===id&&c.revision===revision)?.body??translate("已变更或不在当前范围","Changed or outside this scope")}</small>)}
             {record.memory.preferences.map((preference) => (
               <small key={preference.id}>
                 {preferenceLabels[preference.key]
@@ -441,8 +461,28 @@ export function ConversationTimeline({
           <summary>{translate("已参考前文","Earlier context")} · {record.trace.historyContext.used} / {record.trace.historyContext.available} {translate("轮","turns")}</summary>
           <p>{translate("当前分支从近到远选取，按原顺序发送。","Recent turns from this branch were sent in conversation order.")} {record.trace.historyContext.characters.toLocaleString()} {translate("字","characters")}{record.trace.historyContext.excerpted ? translate("，较长消息已节选。", ". Longer messages were excerpted.") : ""}</p>
         </details>}
+        {!active && record.trace?.inventory && (
+          <SpaceReview trace={record.trace} disabled={busy || switching || !!conversation?.archived}
+            onCheck={checkProject && reuse?.refine && initial && initial.sources?.projectId === checkProject
+              ? id => {
+                const ids = initial.sources?.documentIds;
+                if (!ids?.length || ids.includes(id)) reuse.refine?.(checkProject, [id], initial.question);
+              } : undefined}
+            onSummarize={onSummarizeMatches && choices.length && record.complete && choices.every(item =>
+                item.text && item.external?.kind === "document" && item.external.projectId === checkProject)
+              ? () => onSummarizeMatches(choices.map(item => (item.title || "") + " · " + item.text)) : undefined}
+            onNext={onNextBatch && turn && candidate?.id === turn.selectedCandidateId && reviewContinuation(conversation, general, turn.id)
+              ? () => onNextBatch(turn.id) : undefined} />
+        )}
         {!active && !!record.trace?.reading?.sentChars && <div className="sr-progress">
           <span>{translate("本轮读取","Read this turn")} {record.trace.reading.sentChars.toLocaleString()} / {record.trace.reading.totalChars.toLocaleString()} {translate("字","characters")}</span>
+          {record.trace.outline && (
+            <span title={record.trace.outline.gaps.length
+              ? translate("本轮未涉及的章节起始行（前四处）", "First four untouched section offsets") + " · " + record.trace.outline.gaps.join(", ")
+              : undefined}>
+              {translate("本轮涉及章节", "Sections touched")} {record.trace.outline.reached}/{record.trace.outline.total}
+            </span>
+          )}
           {record.trace.reading.lines && <span>{translate("原文行号", "Source lines")} {record.trace.reading.lines[0]}–{record.trace.reading.lines[1]}</span>}
           {record.trace.reading.nextHeading && <span>{translate("接着读", "Next passage")} · {record.trace.reading.nextHeading}</span>}
           {record.trace.reading.next!=null && turn?.id===conversation?.activeLeafId && onContinue &&
@@ -544,6 +584,7 @@ export function ConversationTimeline({
           <HistorySources
             key={JSON.stringify([conversation?.id,turn.id,candidate.id])}
             plan={turn.sources}
+            question={!record.trace?.inventory && record.trace?.route === "local" ? turn.question : undefined}
             text={record.text}
             citations={citations}
             disabled={busy || switching || !!conversation?.archived}
@@ -568,8 +609,13 @@ export function ConversationTimeline({
             source={transferable.text}
             hasText={!!transferable.text}
             retryDisabled={busy || switching || conversation?.archived}
+            onInspect={first && choices.some(item => !item.external || item.external.kind === "document")
+              ? button => onOpen(first, choices, button) : undefined}
             onCopy={() => onCopy(transferable)}
             onSave={() => onTransfer("save", transferable)}
+            onClipError={onError}
+            onClip={turn&&candidate&&onClip&&record.complete&&record.text.trim()
+             ? (text,selected)=>onClip(turn,candidate,text,selected):undefined}
             onInsert={
               allowInsert ? () => onTransfer("insert", transferable) : undefined
             }
@@ -641,11 +687,24 @@ export function ConversationTimeline({
       onScroll={() => {
         const el = scroll.current;
         if (el) {
-          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+          const gap=el.scrollHeight-el.scrollTop-el.clientHeight;
+          atBottom.current=gap<=2 || (gap<48 && el.scrollTop>lastScroll.current);
+          lastScroll.current=el.scrollTop;
+          setUnread(!atBottom.current);
           if (conversation) rememberPosition(conversation.id, el.scrollTop, atBottom.current);
         }
       }}
     >
+      <ThreadFind key={conversation?.id} container={scroll} conversation={conversation?.id} revision={conversation?.revision}
+        pause={()=>{atBottom.current=false}} restore={top=>{
+          const el=scroll.current;
+          if(!el) return;
+          el.scrollTop=top;
+          lastScroll.current=el.scrollTop;
+          atBottom.current=el.scrollHeight-el.clientHeight-el.scrollTop<=2;
+          setUnread(!atBottom.current);
+          if(conversation) rememberPosition(conversation.id,el.scrollTop,atBottom.current);
+        }} />
       {path.length > 1 && (
         <p className="assistant-path" aria-label={msg("当前会话分支")}>
           {msg("当前分支 ·")} {path.length}
@@ -667,6 +726,7 @@ export function ConversationTimeline({
               </div>
               <div className="chat-question-actions">
                 <CopyTextButton text={turn.question} label={translate("复制问题", "Copy question")} />
+                {onRemember&&<button type="button" title={translate("记住这条","Remember this")} aria-label={translate("记住这条","Remember this")} disabled={busy||switching} onClick={()=>onRemember(turn)}><BookMarked size={14}/></button>}
                 <button
                   type="button"
                   title={msg("修改问题并分支")}
@@ -722,6 +782,10 @@ export function ConversationTimeline({
                       `当前选择 ${turn.candidates.indexOf(candidate) + 1}/${turn.candidates.length}`,
                       `Selected ${turn.candidates.indexOf(candidate) + 1} of ${turn.candidates.length}`,
                     )}</span>
+                  )}
+                  {turn.candidates.length > 1 && (
+                    <CompareAnswers turn={turn} current={candidate} disabled={busy||switching||!!conversation?.archived}
+                      choose={c=>onSelect(turn,c)} onOpen={onOpen}/>
                   )}
                   {turn.candidates.length > 1 && (
                     <select
@@ -810,7 +874,7 @@ export function ConversationTimeline({
             setUnread(false);
             scroll.current?.scrollTo?.({
               top: scroll.current.scrollHeight,
-              behavior: "smooth",
+              behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?"auto":"smooth",
             });
           }}
         >
@@ -828,7 +892,10 @@ function ReplyActions({
   taskDisabled,
   workbench,
   onCopy,
+  onInspect,
   onSave,
+  onClip,
+  onClipError,
   onOrganize,
   onInsert,
   onRetry,
@@ -844,7 +911,10 @@ function ReplyActions({
   taskDisabled: boolean;
   workbench: boolean;
   onCopy: () => void;
+  onInspect?: (button: HTMLButtonElement) => void;
   onSave: () => void;
+  onClip?: (text:string, selected:boolean)=>void;
+  onClipError: (e:unknown)=>void;
   onOrganize?: () => void;
   onInsert?: () => void;
   onRetry?: () => void;
@@ -898,6 +968,10 @@ function ReplyActions({
         {hasText && (
           <>
             <CopyTextButton text={source} label={translate("复制回答", "Copy answer")} />
+            {onInspect && <button type="button" title={translate("核对原句", "Check sources")}
+              aria-label={translate("核对原句", "Check sources")} onClick={e => onInspect(e.currentTarget)}>
+              <BookOpen size={15} aria-hidden />
+            </button>}
             <button
               type="button"
               aria-label={msg("保存为文档")}
@@ -906,13 +980,31 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
-            {revision}
+            {onClip&&<button type="button" aria-label={translate("摘录到笔记","Clip to note")}
+              title={translate("摘录到笔记 · 可先选中回答中的一段","Clip to note · select a passage first if desired")}
+              onPointerDown={rememberPassage}
+              onKeyDown={e=>{if(e.key==="Enter"||e.key===" ") rememberPassage()}}
+              onClick={e=>{
+                if(e.detail===0)rememberPassage();
+                const selected=passage.current;
+                passage.current={text:""};
+                if(selected.text&&!selected.insideAnswer){onClipError(translate("请选择同一条回答内的文字。","Select text within one answer."));return;}
+                onClip(selected.text.trim()||source,!!selected.text.trim());
+              }}><BookMarked size={16} aria-hidden="true"/></button>}
+            {onInspect && onCreateTask && <button type="button" disabled={taskDisabled}
+              title={translate("记任务", "Create task")} aria-label={translate("记任务", "Create task")}
+              onPointerDown={rememberPassage} onClick={event => {
+                if (event.detail === 0) rememberPassage();
+                onCreateTask(passage.current.insideAnswer ? passage.current.text : "");
+                passage.current = {text:""};
+              }}><ListTodo size={15} aria-hidden /></button>}
+            {!onInspect && revision}
             {onOrganize && (
               <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
                 <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
               </button>
             )}
-            {workbench && onRetry && (
+            {workbench && !onInspect && onRetry && (
               <button
                 type="button"
                 aria-label={msg("重新生成")}
@@ -956,7 +1048,8 @@ function ReplyActions({
                 {msg("插入正文")}
               </button>
             )}
-            {onCreateTask && (
+            {onInspect && revision}
+            {!onInspect && onCreateTask && (
               <button
                 type="button"
                 disabled={taskDisabled}
@@ -965,7 +1058,7 @@ function ReplyActions({
                 {msg("从回答创建任务")}
               </button>
             )}
-            {!workbench && onRetry && (
+            {(!workbench || onInspect) && onRetry && (
               <button
                 type="button"
                 disabled={retryDisabled}

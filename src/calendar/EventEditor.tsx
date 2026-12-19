@@ -1,3 +1,4 @@
+import DateField from "./DateField";
 import { msg } from "../i18n";
 import { Temporal } from "temporal-polyfill";
 import { rememberPlanningForm, type EventEditing } from "./planningSession";
@@ -278,24 +279,28 @@ export default function EventEditor({
       <div className="calendar-form-grid">
         <label>
           {msg("开始")}
-          <input
+          <DateField
             aria-label={msg("事项开始")}
             type={allDay ? "date" : "datetime-local"}
             value={start}
-            onInput={(e) => changeStart(e.currentTarget.value)}
-            onChange={(e) => changeStart(e.target.value)}
+            timeZone={zone}
+            rangeStart={start.slice(0, 10)}
+            rangeEnd={end.slice(0, 10)}
+            onChange={changeStart}
             required
             disabled={waiting}
           />
         </label>
         <label>
           {allDay ? msg("结束日期（含当天）") : msg("结束")}
-          <input
+          <DateField
             aria-label={msg("事项结束")}
             type={allDay ? "date" : "datetime-local"}
             value={end}
-            onInput={(e) => changeEnd(e.currentTarget.value)}
-            onChange={(e) => changeEnd(e.target.value)}
+            timeZone={zone}
+            rangeStart={start.slice(0, 10)}
+            rangeEnd={end.slice(0, 10)}
+            onChange={changeEnd}
             required
             disabled={waiting}
           />

@@ -124,6 +124,34 @@
 .calendar-main-board > :is(.inkstone-week, .inkstone-month) > div {
   min-width: 580px;
 }
+/* The column labels and the scrollable grid are separate in FullCalendar.
+   Draw the rule on the full header, including the time axis and scrollbar. */
+.calendar-main-board [role="table"] > :first-child:has([role="columnheader"]) {
+  border-bottom: 1px solid var(--ui-line);
+  background: color-mix(in srgb, var(--ui-surface) 55%, var(--ui-paper));
+}
+/* Match the body cell borders and reveal the week time-axis divider. */
+.calendar-main-board [role="columnheader"] + [role="columnheader"] {
+  border-inline-start: 1px solid var(--ui-line);
+}
+.calendar-main-board .inkstone-week [role="row"] > :has(+ div > [role="columnheader"]) {
+  border-inline-end-color: var(--ui-line);
+}
+.calendar-main-board [role="columnheader"] > [aria-hidden="true"] > div {
+  margin-block: 8px;
+  gap: 3px;
+  font-weight: 550;
+}
+.calendar-main-board [role="columnheader"][data-date] > [aria-hidden="true"] > div > :last-child {
+  margin: 0;
+  height: 26px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-main-board [role="columnheader"][aria-current="date"] > [aria-hidden="true"] > div > :first-child {
+  color: var(--ui-accent);
+  font-weight: 650;
+}
 /* Month rows adapt to the height left by the toolbar and task queue. */
 .calendar-main-board > .inkstone-month [role="cell"][data-date] {
   cursor: pointer;
@@ -131,6 +159,7 @@
 .calendar-main-board > .inkstone-month [role="cell"][data-date]:hover {
   background-color: color-mix(in srgb, var(--ui-selected) 42%, transparent);
 }
+.calendar-main-board [role="columnheader"][aria-current="date"] > [aria-hidden="true"] > div > :last-child,
 .calendar-main-board > .inkstone-month [aria-current="date"] [role="link"] {
   background: var(--ui-action);
   color: var(--ui-on-action);
@@ -152,17 +181,40 @@
 [role="dialog"][data-date] .calendar-status-done {
   text-decoration: line-through;
 }
-.inkstone-calendar .calendar-task-slot,
-[role="dialog"][data-date] .calendar-task-slot {
+:is(.inkstone-calendar,[role="dialog"][data-date]) .calendar-task-slot {
   font-weight: 600;
+  --fc-monarch-event: var(--ui-action);
+  --fc-monarch-event-contrast: var(--ui-on-action);
+}
+:is(.inkstone-calendar,[role="dialog"][data-date]) .calendar-task-plan {
   --fc-monarch-event: var(--ui-selected);
   --fc-monarch-event-contrast: var(--ui-accent);
 }
-.inkstone-calendar .calendar-task-date,
-[role="dialog"][data-date] .calendar-task-date {
+:is(.inkstone-calendar,[role="dialog"][data-date]) :is(.calendar-task-due,.calendar-task-follow) {
   --fc-monarch-event: var(--ui-warning-surface);
   --fc-monarch-event-contrast: var(--ui-warning-text);
 }
+:is(.inkstone-calendar,[role="dialog"][data-date]) .calendar-task-overdue {
+  --fc-monarch-event: var(--ui-danger-surface);
+  --fc-monarch-event-contrast: var(--ui-danger);
+}
+:is(.inkstone-month,[role="dialog"][data-date]) .calendar-task-marker,
+.inkstone-week .calendar-task-marker:not(.calendar-task-slot),
+.calendar-main-board [aria-haspopup="dialog"] {
+  min-height: 25px;
+}
+.calendar-task-marker:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+.calendar-task-marker .calendar-event-time {
+  justify-self: start;
+  color: var(--fc-monarch-event-contrast);
+  background: var(--fc-monarch-event);
+  border-radius: 5px;
+  padding: 2px 6px;
+}
+.calendar-task-due .calendar-event-time::before { content: "◆ "; }
 .inkstone-calendar .calendar-regular-event,
 [role="dialog"][data-date] .calendar-regular-event {
   --fc-monarch-event: color-mix(in srgb, var(--ui-paper) 83%, #5082a7);

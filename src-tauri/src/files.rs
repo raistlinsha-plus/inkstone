@@ -5,7 +5,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-pub const MAX_FILE: u64 = 2 * 1024 * 1024;
+/// Byte budget for editable UTF-8 documents only. Uploads have independent limits.
+pub const MAX_FILE: u64 = 10 * 1024 * 1024;
 pub fn hash(value: impl AsRef<[u8]>) -> String {
     format!("{:x}", Sha256::digest(value.as_ref()))
 }
@@ -62,10 +63,18 @@ pub fn read_text(path: &Path) -> Result<String, String> {
     if !supported(path) {
         return Err("支持 TXT、Markdown、JSON 和 MMD 文件".into());
     }
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_FILE {
-        return Err("文件超过首版 2 MB 的编辑上限".into());
+    use std::io::Read;
+    let file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let size = file.metadata().map_err(|e| e.to_string())?.len();
+    let too_large = "文件超过 10 MiB 的编辑上限，请先拆分文件";
+    if size > MAX_FILE {
+        return Err(too_large.into());
     }
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::with_capacity(size as usize);
+    file.take(MAX_FILE + 1).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MAX_FILE {
+        return Err(too_large.into());
+    }
     let value = String::from_utf8(bytes).map_err(|_| "文件不是 UTF-8 编码，请先转换编码后打开")?;
     if value.contains('\0') {
         return Err("无法将二进制文件作为文本打开".into());
@@ -289,5 +298,71 @@ mod tests {
         assert_eq!(all.len(), 2);
         assert!(all.iter().all(|d| !d.path.ends_with(".json")));
         assert_eq!(scan(&ws, Some("配置.json")).unwrap().0.len(), 1);
+    }
+}
+
+/// A board's trailing geometry (including pen samples) is never text evidence.
+/// Retain the source's line numbers and keep hashes bound to the original bytes.
+pub(crate) fn reading_text(content: &str) -> std::borrow::Cow<'_, str> {
+    let Some(at) = content
+        .find("\n~~~inkstone-board\n")
+        .or_else(|| content.find("\n~~~inkstone-board\r\n"))
+    else {
+        return content.into();
+    };
+    let layout = &content[at + 1..];
+    let mut lines = layout.split_inclusive('\n');
+    let Some(marker) = lines.next() else {
+        return content.into();
+    };
+    let Some(json) = lines.next() else {
+        return content.into();
+    };
+    let Some(end) = lines.next() else {
+        return content.into();
+    };
+    if end.trim() != "~~~" || !json.starts_with("{\"version\":1,") {
+        return content.into();
+    }
+    let tail = &layout[marker.len() + json.len() + end.len()..];
+    format!("{}\n\n\n\n{}", &content[..at], tail).into()
+}
+#[test]
+fn board_layout_never_becomes_evidence() {
+    let src="# Garden\n\n### Ideas\n> Basil\n\n~~~inkstone-board\n{\"version\":1,\"secret\":\"photo123\"}\n~~~\nTail";
+    let body = reading_text(src);
+    assert!(!body.contains("photo123"));
+    assert!(body.contains("Basil"));
+    assert_eq!(
+        body.lines().position(|s| s == "Tail"),
+        src.lines().position(|s| s == "Tail")
+    );
+    let chunks = crate::db::local_chunks(src, "Garden.board.md", 512);
+    assert!(chunks.iter().any(|c| c.text.contains("Basil")));
+    assert!(!chunks.iter().any(|c| c.text.contains("photo123")));
+}
+
+#[cfg(test)]
+mod long_text_tests {
+    use super::*;
+    #[test]
+    fn editable_utf8_budget_counts_bytes_and_checks_the_tail() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("长文.md");
+        for mib in [2, 8, 10] {
+            for extra in 0..=1 {
+                let size = mib * 1024 * 1024 + extra;
+                let mut data = "x".repeat(size - "尾🌿".len());
+                data.push_str("尾🌿");
+                write_atomic(&path, data.as_bytes()).unwrap();
+                let result = read_text(&path);
+                if size as u64 <= MAX_FILE {
+                    assert_eq!(result.unwrap(), data);
+                } else {
+                    assert!(result.unwrap_err().contains("10 MiB"));
+                    assert_eq!(fs::metadata(&path).unwrap().len(), size as u64);
+                }
+            }
+        }
     }
 }

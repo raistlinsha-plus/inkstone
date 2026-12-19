@@ -215,3 +215,16 @@ fn a_shared_subject_must_be_in_two_distinct_bodies() {
     a.path.clone_from(&b.path);
     assert_eq!(shared_subject(question, &[a, b]), None);
 }
+
+#[test]
+fn scope_exclusion_checks_wording_before_matching_any_title() {
+    for question in [
+        "不要读取《展览通知001》", "请勿 使用 《通告》", "请忽略 《通知》", "请勿：阅读《通知》",
+        "ignore:《通知》", "EXCLUDE《通知》", "don't read ‘A.md’", "跳过 A", "《通知》除外", "不要用第一篇",
+    ] {
+        assert!(excluded(question), "{question}");
+    }
+    for question in ["不要联网，只读《条款》", "不使用常识，参考《资料》", "不要使用网页", "请阅读《展览通知001》"] {
+        assert!(!excluded(question), "{question}");
+    }
+}

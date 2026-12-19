@@ -1,0 +1,320 @@
+/* Formatting and object commands share the 30 px editor rhythm. */
+.document-editor .editor-tools[data-writing-tools="true"] {
+  flex-wrap: nowrap;
+  container-type: inline-size;
+  overflow: visible;
+  gap: 6px;
+  position: relative;
+}
+.document-editor
+  .editor-tools[data-writing-tools="true"]
+  > .formatting-host.milkdown {
+  order: 0;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  overflow: visible;
+}
+.document-editor
+  .editor-tools[data-writing-tools="true"]
+  .formatting-host
+  .top-bar-inner {
+  overflow: visible;
+  gap: var(--editor-control-gap);
+}
+.document-editor .editor-tools .formatting-host details summary,
+.document-editor .editor-tools .ed-context summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.document-editor .editor-tools details summary::-webkit-details-marker {
+  display: none;
+}
+.document-editor .editor-tools .formatting-host details {
+  position: relative;
+}
+.document-editor
+  .editor-tools
+  .formatting-host
+  details
+  .top-bar-heading-dropdown {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 30;
+  min-width: 126px;
+  max-height: min(320px, 48vh);
+  overflow: auto;
+  border-radius: 9px;
+}
+.document-editor
+  .editor-tools
+  .formatting-host
+  details
+  .top-bar-heading-dropdown
+  button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-radius: 6px;
+}
+.document-editor .editor-tools .formatting-host details summary:hover,
+.document-editor .editor-tools details[open] summary {
+  background: var(--ui-hover);
+}
+.document-editor .editor-tools .ed-context {
+  position: relative;
+  flex-shrink: 0;
+}
+.document-editor .editor-tools > button.ed-context,
+.document-editor .editor-tools .ed-context summary {
+  border: 0;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  gap: 5px;
+  height: 30px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  padding: 4px 7px;
+}
+.document-editor .editor-tools .ed-table-menu,
+.document-editor .editor-tools .ed-paste {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 5px);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-radius: 10px;
+  box-shadow: 0 6px 26px var(--ui-shadow);
+  padding: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.document-editor .editor-tools .ed-table-menu {
+  right: 0;
+  width: 254px;
+}
+.document-editor .editor-tools .ed-table-menu > div {
+  display: flex;
+  align-items: center;
+  grid-column: 1/-1;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ui-line);
+}
+.document-editor .editor-tools .ed-table-menu > div span {
+  margin-right: auto;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.document-editor .editor-tools .ed-table-menu button,
+.document-editor .editor-tools .ed-paste button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border-radius: 6px;
+  border: 0;
+  color: inherit;
+  font-size: 12px;
+  height: 32px;
+  padding: 5px 8px;
+}
+.document-editor .editor-tools .ed-table-menu button[aria-pressed="true"],
+.document-editor .editor-tools .ed-paste button:first-of-type {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.document-editor .editor-tools .ed-paste {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  inset-inline: 0;
+  width: fit-content;
+  max-width: 98%;
+  margin-inline: auto;
+}
+.document-editor .editor-tools[data-writing-tools="true"] .insert-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(330px, 90cqw);
+  padding: 7px;
+  gap: 2px;
+  max-height: min(66vh, 500px);
+  overflow: auto;
+}
+.document-editor
+  .editor-tools[data-writing-tools="true"]
+  .insert-menu
+  > button {
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: normal;
+}
+.document-editor .editor-tools .insert-menu > button svg {
+  flex-shrink: 0;
+  color: var(--ui-muted);
+}
+.document-editor .editor-tools .insert-menu > span {
+  grid-column: 1/-1;
+}
+.document-editor
+  .editor-tools[data-writing-tools="true"]
+  .insert-menu
+  > button:focus-visible,
+.document-editor
+  .editor-tools[data-writing-tools="true"]
+  .insert-menu
+  > button:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+@container (max-width: 790px) {
+  .document-editor .editor-tools[data-writing-tools="true"] .toolbar-label {
+    display: none;
+  }
+  .document-editor .editor-tools[data-writing-tools="true"] > button {
+    padding-inline: 5px;
+  }
+}
+@container (max-width: 510px) {
+  .document-editor .editor-tools[data-writing-tools="true"] .ed-table-menu {
+    right: -92px;
+  }
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .insert-control
+    > button {
+    font-size: 0;
+    gap: 0;
+    width: 30px;
+    padding: 4px;
+    justify-content: center;
+  }
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .insert-control
+    > button
+    svg:last-child,
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .ed-context
+    summary
+    svg:last-child {
+    display: none;
+  }
+  .document-editor .editor-tools[data-writing-tools="true"] .history-tools {
+    gap: 0;
+    padding-inline-end: 2px;
+  }
+}
+@container (max-width: 365px) {
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .history-tools
+    button {
+    width: 23px;
+  }
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .formatting-host
+    .top-bar-heading-selector {
+    width: 62px;
+    flex-basis: 62px;
+  }
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .formatting-host
+    .top-bar-heading-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .document-editor
+    .editor-tools[data-writing-tools="true"]
+    .formatting-host
+    .top-bar-chevron {
+    display: none;
+  }
+}
+.modal.ed-image-dialog {
+  width: min(546px, 92vw);
+  max-height: 86vh;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+}
+.ed-image-dialog :is(header, footer, .ed-image-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ed-image-dialog header {
+  justify-content: space-between;
+}
+.ed-image-dialog header h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.ed-image-dialog footer {
+  justify-content: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-line);
+}
+.ed-image-dialog label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.ed-image-dialog label input {
+  width: 100%;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background: var(--ui-field);
+  padding: 8px 10px;
+  font: inherit;
+}
+.ed-image-dialog .ed-image-preview {
+  min-height: 88px;
+  max-height: 33vh;
+  overflow: auto;
+  background: var(--ui-surface);
+  border-radius: 8px;
+}
+.ed-image-dialog .ed-image-preview img {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 32vh;
+}
+.ed-image-dialog .ed-image-preview[data-zoom="true"] img {
+  max-width: none;
+  max-height: none;
+}
+.ed-image-dialog [role="alert"] {
+  font-size: 13px;
+  color: var(--ui-danger);
+  margin: 0;
+}
+.ed-image-dialog .ed-image-actions {
+  flex-wrap: wrap;
+}
+.ed-image-dialog .ed-image-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}

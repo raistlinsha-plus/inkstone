@@ -1,0 +1,224 @@
+/* Shared controls only. The canvas, reading surface and native companion
+   use their own coordinate systems and should never inherit toolbar geometry. */
+:root {
+  --control-round: 8px;
+  --control-hit: 32px;
+  --motion-in: 120ms;
+  --motion-out: 160ms;
+}
+.workspace-shell {
+  --page-title: 600 16px/22px var(--font-sans);
+}
+:root
+  :is(.workspace-shell, .modal)
+  :is(
+    .icon-button,
+    .modal-close,
+    .close-button,
+    .space-picker-settings,
+    .workbench-page-bar button,
+    .library-heading-actions > button,
+    .modal-actions button,
+    .task-tools button,
+    .assistant-toolbar button,
+    .attr-tools button,
+    .attr-tabs button,
+    .attribute-workspace header button
+  ) {
+  border-radius: var(--control-round);
+  transition:
+    background-color var(--motion-out),
+    color var(--motion-out),
+    border-color var(--motion-out);
+}
+:root
+  :is(.workspace-shell, .modal)
+  :is(
+    .icon-button,
+    .modal-close,
+    .close-button,
+    .workbench-page-bar button,
+    .library-heading-actions > button,
+    .modal-actions button,
+    .task-tools button,
+    .assistant-toolbar button,
+    .attr-tools button,
+    .attr-tabs button
+  ):hover:not(:disabled) {
+  transition-duration: var(--motion-in);
+}
+:root
+  :is(.workspace-shell, .modal)
+  :is(.modal-close, .close-button, .space-picker-settings) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-hit);
+  min-height: var(--control-hit);
+  padding: 4px;
+}
+:root
+  :is(.workspace-shell, .modal)
+  :is(button, [role="menuitem"], summary, a[href]):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+  transition: none;
+}
+:root
+  .workspace-shell
+  :is(
+    .calendar-period-buttons,
+    .task-tools,
+    .workbench-page-caption,
+    .calendar-view-tabs,
+    .task-gantt,
+    .attr-grid
+  ) {
+  font-variant-numeric: tabular-nums;
+}
+:root
+  .workspace-shell
+  :is(
+    .library-heading-actions,
+    .task-tools,
+    .calendar-period-buttons,
+    .workbench-page-bar
+  ) {
+  align-items: center;
+}
+:root
+  :is(.workspace-shell, .modal)
+  :is(
+    .modal-actions button,
+    .workbench-page-bar button,
+    .library-heading-actions > button,
+    .assistant-toolbar button
+  )
+  svg {
+  flex: none;
+  vertical-align: middle;
+}
+@media (max-width: 1120px) {
+  .workspace-shell {
+    --page-inset: 12px;
+    --page-title: 600 14px/20px var(--font-sans);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-in: 0ms;
+    --motion-out: 0ms;
+  }
+}
+/* In the integrated sidebar navigation buttons take the entire width. Keep
+   actions in their own fixed track, including the toolbar below the filters. */
+.workspace-shell
+  .task-context
+  .task-navigation
+  .tr-lists
+  :is(.tr-label, .tr-list-item) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px;
+  align-items: center;
+}
+.workspace-shell .task-context .task-navigation .tr-label span {
+  white-space: nowrap;
+}
+.workspace-shell
+  .sidebar
+  .task-navigation
+  .tr-lists
+  :is(.tr-label, .tr-list-item)
+  > button:last-child {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  justify-content: center;
+}
+:root
+  .workspace-shell
+  .workbench-page-bar
+  :is(.mode-switch, .calendar-view-tabs)
+  > button {
+  transition: none;
+  border-radius: 6px;
+}
+:root
+  .workspace-shell
+  .workbench-page-bar
+  :is(.mode-switch, .calendar-view-tabs)
+  > button.active {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+@media (forced-colors: none) {
+  :root
+    .modal:is(.attribute-workspace, .memory-dialog, .tr-dialog)
+    select:not([multiple]) {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-inline-end: 30px;
+    min-height: 34px;
+    background-image: var(--menu-arrow);
+    background-position: right 8px center;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+  }
+}
+:root .attribute-workspace .attr-body summary {
+  min-height: 28px;
+  line-height: 28px;
+}
+:root .attribute-workspace .attr-grid th input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+:root .workspace-shell .assistant-composer-options[open] .memory-tools {
+  border-bottom: 1px solid var(--ui-line);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+:root .workspace-shell .assistant-composer-options[open] .memory-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+:root
+  .workspace-shell
+  .assistant-composer-options[open]
+  .memory-tools
+  button:hover {
+  background: var(--ui-hover);
+}
+.task-workspace .task-card {
+  container: task-card / inline-size;
+}
+@container task-card (max-width:205px) {
+  .task-workspace .task-card footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .task-workspace
+    .task-card
+    footer
+    :is(.task-personal-mark, .task-card-source) {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .task-workspace .task-card footer .tr-actions {
+    justify-self: start;
+  }
+  .task-workspace .task-card footer .task-card-move {
+    justify-self: end;
+  }
+}

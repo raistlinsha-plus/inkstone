@@ -12,6 +12,9 @@ pub struct HistoryHit {
     general: bool,
     scope_label: String,
     updated_at: String,
+    turn: Option<String>,
+    candidate: Option<String>,
+    excerpt: Option<String>,
 }
 
 fn target(state: &AppState, project_id: Option<&str>) -> Result<Workspace, String> {
@@ -102,7 +105,45 @@ fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, 
                 scope_label: row.scope_label,
                 general,
                 updated_at: row.updated_at,
+                turn: None,
+                candidate: None,
+                excerpt: None,
             });
+        }
+    }
+    // Limit matching to the selected answer, never tool receipts, hidden branches or stored context.
+    if !query.trim().is_empty() {
+        let _guard = crate::maintenance::mutation(data)?;
+        let db = assistant::open(data)?;
+        let mut stmt=db.prepare("WITH answers AS (
+          SELECT c.id,c.title,c.scope_label,c.workspace_id,c.updated_at,t.id AS turn,a.id AS candidate,
+          CASE WHEN json_valid(a.response) THEN json_extract(a.response,'$.text') END AS body
+          FROM conversations c JOIN turns t ON t.conversation_id=c.id
+          JOIN candidates a ON a.turn_id=t.id AND a.id=t.selected_candidate_id
+          WHERE c.archived=0 AND c.workspace_id IN (?1,?2))
+          SELECT id,title,scope_label,workspace_id,updated_at,turn,candidate,
+          substr(body,max(1,instr(lower(body),lower(?3))-24),95)
+          FROM answers WHERE instr(lower(body),lower(?3))>0
+          ORDER BY updated_at DESC LIMIT 24").map_err(|e|e.to_string())?;
+        let rows = stmt
+            .query_map(
+                rusqlite::params![local_owner, assistant::GENERAL_OWNER, query.trim()],
+                |r| {
+                    Ok(HistoryHit {
+                        id: r.get(0)?,
+                        title: r.get(1)?,
+                        scope_label: r.get(2)?,
+                        general: r.get::<_, String>(3)? == assistant::GENERAL_OWNER,
+                        updated_at: r.get(4)?,
+                        turn: r.get(5)?,
+                        candidate: r.get(6)?,
+                        excerpt: r.get(7)?,
+                    })
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            hits.push(row.map_err(|e| e.to_string())?);
         }
     }
     hits.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));

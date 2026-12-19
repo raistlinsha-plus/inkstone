@@ -42,7 +42,9 @@ fn page(ws: &Workspace, sources: &Sources, queue: &mut Queue) -> (Vec<IndexDocum
                 }
             };
         bytes += content.len();
-        if bytes > 8 * 1024 * 1024 {
+        // Keep oversized but valid single notes on their own page. A first
+        // document returned to an empty queue page can never make progress.
+        if !docs.is_empty() && bytes > 8 * 1024 * 1024 {
             queue.push_front((path, id));
             break;
         }
@@ -137,6 +139,23 @@ pub async fn clear_space_vectors(state: State<'_, AppState>, root: String) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn one_large_note_cannot_starve_the_next_page(){
+        let dir=tempfile::tempdir().unwrap();
+        let root=dir.path().canonicalize().unwrap();
+        let ws=Workspace{root:root.clone(),db:root.join("test.sqlite3")};
+        let mut sources=Sources::new();
+        for (name,value) in [("a.md","x".repeat(8*1024*1024+1)),("b.md","end".to_owned())]{
+            fs::write(root.join(name),value).unwrap();
+            sources.insert(name.into(),(name.into(),name.into()));
+        }
+        let mut q=pending(&sources,None);
+        for name in ["a.md","b.md"]{
+            let (items,warnings)=page(&ws,&sources,&mut q);
+            assert!(warnings.is_empty());assert_eq!(items.len(),1);assert_eq!(items[0].path,name);
+        }
+        assert!(q.is_empty());
+    }
     #[test]
     fn two_thousand_and_first_document_is_included_without_expanding_scope() {
         let tmp = tempfile::tempdir().unwrap();

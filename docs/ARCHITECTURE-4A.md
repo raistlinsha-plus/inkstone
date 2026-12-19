@@ -1,64 +1,56 @@
-# Inkstone 4A 架构与历版设计
+# Inkstone · 架构阅读指南
 
-## v1.18.1 workbench
+[正式版 v2.21.0（10292）](DELIVERY-v2.21.0.md)
 
-Document questions, drafting and scheduling share the local library. Tasks and Calendar resolve a tracked marker in the current note before opening the source line, including after edits. Missing and duplicated markers are reported when the source opens.
-
-**现行架构 v1.16.0** 覆盖会话与单库取材、办公原件及可编辑副本、会话配图与单处替换，以及文档任务的双向定位。[四个架构视角](ARCHITECTURE-4A.zh-CN.md) · [交付验收](DELIVERY-v1.16.0.md)
-
-**v1.5.0 取证流程。** 资料问答在检索前解析追问，重读当前许可范围内的已引用原文，把可验证的对象和时间带入本轮。候选行按对象及条件筛选后送入回答上下文。文档标识、内容摘要和行号用于引用回跳。[数据流和验收结果](DELIVERY-v1.5.0.md)
-
-v1.4.0 中，图片原件、OCR 和保存的描述分别管理。视觉请求校验预览与服务信息。生图的远程请求与本机保存分开，用户确认目标后将结果作为图片资料写入空间。[稳定版交付](DELIVERY-v1.4.0.md)
-
-## 图片进入对话与资料库
-
-每轮通过空间和文档 ID 解析图片。OCR、描述和像素各有明确用途。像素发送需要核对预览哈希及目的模型。生图经原生端处理，预览留在窗口，用户保存后走资料库现有的图片导入、OCR 和引用流程。
-
-Inkstone 是个人 Mac 上的文档工作台。一个**空间**可以收集多个目录中的文档副本。用户在空间中写作，从问答的引用回到原文，也可以把授权的文档整理成 Wiki。下面从业务、应用、数据和技术四个角度说明这条路径。
-
-1.0 候选版增加本机外部工具入口。桌面端管理独立连接及其空间授权；CLI 以只读方式打开现有资料和关键词索引，读取时再次核对连接、版本与行号。Wiki 用编纂输入追踪派生资料的范围，撤回时在写事务内复查影响快照。[外部读取约定](EXTERNAL-TOOLS.zh-CN.md) · [RC.4 交付与验证](DELIVERY-v1.0.0-rc.4.md)
-
-## 1.2 集成候选
-
-业务上，用户从对话中挑出承诺，选定笔记后保存。应用上，消息、正文、任务清单和日历通过文档与任务 ID 定位到同一行。数据上，标题、勾选和排期存在 Markdown；按内容哈希缓存的 SQLite 任务表可从笔记重建，私有聊天来源和逐回答请求摘要则在会话库版本 5 中保存。技术上，Rust 负责原文校验、文件写入和请求统计，编辑器与本地化界面负责选取和呈现。旧笔记和普通勾选项可继续使用。[集成与迁移设计](design/v1.2-integration.zh-CN.md)
-
-## 任务、日历与 Markdown
-
-任务和日历是两个独立工作区。每个空间用文档 ID 记住快速添加的默认任务笔记，首次确认添加时创建。改名后继续写入原笔记，移入回收站后再次添加会创建替代笔记。任务清单、日历的全天标记与时间块通过同一条 Markdown 任务读写，拖动执行时段只更新开始和结束时间。
-
-## 业务架构
-
-| 用户任务 | 边界和结果 |
+| 视角 | 三阶段的协作方式 |
 | --- | --- |
-| 收集和写作 | 导入为受管理副本，保留来源关联。修改副本保存到空间；原件有变化时由用户比较并决定如何更新。高级外部目录模式直接读写所选目录。 |
-| 编辑与排期 | 正文、源码与分栏使用同一份 Markdown。JSON、Mermaid、脑图、日程和图表通过专用内容块呈现。日历修改写回所属文档。 |
-| 查资料与提问 | 文档侧栏在一篇文档或当前空间内提问。独立问答可以直接对话，也可以使用一个空间、该空间内选定的文档或会话附件。回答保存后仍能核对受管理文档引用。 |
-| 维护 Wiki | 用户为一个空间选择主题、来源与维护策略。整理产生可审阅的页面变更，允许的常规更新可自动生效。高风险变更可以退回或仅发布已核验摘录。 |
-| 书房陪伴 | 三位角色在页边陪读，窄窗收成书签。用户在文档保存成功后预览并确认经历，累积有效经历与使用日后可解锁章节、形象和相册。 |
+| 业务 | 在个人空间记录阅读偏好、整理活动通知、排期并拆解任务。 |
+| 应用 | 问答、文档、任务、同伴共用桌面外壳。属性表负责逐项确认，问答按当前选篇读取。 |
+| 数据 | 记忆按范围和修订过滤。属性以文档 ID 和原文摘要绑定。任务清单引用同一任务，解锁日只在本机记一次。 |
+| 技术 | WebKit 与 React 呈现交互。Rust 复核服务目标、文件和权限。SQLite 事务保存切片与任务树，索引刷新独立于目录显示。 |
 
-## 应用架构
+[历史 v2.12.0（10289）](DELIVERY-v2.12.0.md) · 查原文与核对范围、白板提问、任务提醒、作品迁移、同伴静默。
 
-桌面壳运行 React 工作台。编辑器负责选区、输入与渲染，Rust 负责文件、数据库和服务请求。三条跨模块路径解释了界面状态如何成为持久数据。
+| 视角 | v2.12 的边界 |
+| --- | --- |
+| 业务 | 同一份资料可离线核对或另行授权模型阅读。 |
+| 应用 | 选择器展示范围，命令端再次检查，预览与保存分开。 |
+| 数据 | 盘点进度跟随分支，任务可独立存在，创作按空间分卷另存。 |
+| 技术 | WebKit 和 React 负责焦点、键盘及草稿，Tauri 和 Rust 校验请求及文件。 | [上一版](DELIVERY-v2.11.0.md)
 
-1. **从保存到经历。** 文档会话检查修订并保存。受管理文档的有效修改会产生限时保存凭据。用户打开页边卡片并确认后，同伴模块校验凭据、去重并记录。每天最多两条，同一文档当天一次。取消或确认后可回到原编辑选区。问候、拖动和问答完成动画只改变界面状态。[文档会话](../src/document) · [同伴前端](../src/companion) · [同伴后端](../src-tauri/src/companion)
-2. **从提问到引用。** 问答模块根据本轮范围取得候选。原文 BM25 和可选向量用 RRF（按名次融合）合并；已发布 Wiki 可帮助定位原始片段。可选重排调整优先级。送入生成前检查文档范围、版本、证据和上下文预算。RC.4 可按小问核对引文。用户单独开启模型辅助核对后，Rust 会重新验证返回的原句及当前资料版本。获得授权的网页检索单独排序，只将成功读取的网页摘录纳入证据。历史保存本轮来源快照，原文变更后可以区分当时的摘录与现行文档。[问答编排](../src-tauri/src/assistant_runtime.rs) · [检索](../src-tauri/src/retrieval.rs) · [证据检查](../src-tauri/src/evidence.rs)
-3. **从资料变更到 Wiki 发布。** 整理任务按授权范围读取输入、提出增量变化、保存来源与版本。审阅界面展示基线差异、逐项结论、来源及原句。发布和问答召回分别复核当前授权与原文版本。撤回来源前预览涉及的主题、待审项和历史版本。确认后清除依赖被撤来源的派生记录，保留原始文档。[Wiki 后端](../src-tauri/src/wiki.rs) · [逐项审阅](../src-tauri/src/wiki/claim_review.rs)
+[中文 4A 架构](ARCHITECTURE-4A.zh-CN.md)　[Architecture in English](PUBLIC-ARCHITECTURE.md)　[技术栈与演进](TECH-STACK.md)　[问答技术详解](QA-PIPELINE.zh-CN.md)　[上一正式版 2.0.4](DELIVERY-v2.0.4.md)　[本机版 2.6.1](DELIVERY-v2.6.1.md)
 
-## 数据架构
+## 从使用动作找实现
 
-| 数据与当前 schema | 保存什么 | 恢复依据 |
+| 场景 | 读代码的顺序 | 检查什么 |
 | --- | --- | --- |
-| 空间文件、catalog 4 | UTF-8 正文、附件、历史，以及空间和文档的稳定 ID、相对路径和状态 | 空间文件和目录元数据一起备份 |
-| 检索索引 3、日历缓存 1 | 分块、全文与向量检索数据、日历汇总 | 可从源文档重建。重新生成远程向量可能产生服务费用 |
-| assistant 5 | 会话、草稿、分支、回答候选、引用快照、会话附件与问答偏好 | 随便携备份保存 |
-| Wiki 2 | 空间授权、提案、已发布页面、来源、版本与审阅记录 | 随包含 Wiki 的备份保存 |
-| companion 1 | 角色进度、经历、确认凭据与待处理记录 | 随便携备份保存。停靠边和相对高度另存为 WebView 本机布局偏好 |
-| 应用私有凭据文件 | 按服务用途和完整地址绑定的密钥。旧版钥匙串项可在设置中单独导入 | 当前用户可读写，跨设备时单独配置，文档便携备份排除此文件 |
+| 切换空间后查找个人任务 | [本机任务表](../src-tauri/src/personal_tasks.rs) → [数据适配](../src/tasks/personal.ts) → [任务清单](../src/tasks/TaskList.tsx) | 个人任务共享本机目录库，文档任务按来源空间显示，行序只对当前空间生效 |
+| 在日历改期后核对甘特图 | [日历拖动](../src/calendar/CalendarBoard.tsx) → [计划写回](../src/calendar/ProjectCalendar.tsx) → [甘特图](../src/tasks/TaskTimeline.tsx) | 全天区间结束日回写时减一天。检查来源版本、计划长度、截止和执行时段 |
+| 白板选区导出与画面不一致 | [目标子图](../src/board/board.ts) → [形状和连线](../src/board/geometry.ts) → [导出](../src/board/snapshot.ts) | 核对分组框包含范围、端点侧、连线标签与缺图提示 |
+| 调整甘特日期后核对日历 | [拖动](../src/tasks/TaskTimeline.tsx) → [计划注释](../src/content/tasksPlan.ts) → [日历投影](../src/tasks/project.ts) | 检查起止日期均计入，执行时段、截止与跟进保持独立 |
+| 两份通知写着不同的时间 | [预判范围](../src-tauri/src/document_reading.rs) → [正式提交](../src-tauri/src/assistant_commands.rs) → [按篇选取](../src-tauri/src/candidate_reading/knowledge.rs) | 先只选说明，再加入修订。确认两次读取范围、引用对象与版本 |
+| 摘要漏了长文底部的结论 | [章节与定位](../src-tauri/src/document_reading/passages.rs) → [事实引文](../src-tauri/src/document_fact_reading.rs) → [继续阅读](../src/assistant/continueReading.ts) | 分清取样位置、连续已读区间和原句验证。换分支或改动原文后复试 |
+| 在空间里按编号找记录 | [精确查找](../src-tauri/src/candidate_reading/knowledge.rs) → [查询准备](../src-tauri/src/retrieval.rs) → [融合与索引](../src-tauri/src/db.rs) | 完整编号是否有独立边界，命中片段能否支持结论，涉及几篇文档 |
+| 提交普通问题后一直没有正文 | [对话与网页取材](../src-tauri/src/assistant_runtime.rs) → [会话与候选](../src-tauri/src/assistant.rs) | 对照是否要求实时信息、首个正文片段、结束原因与已保存内容 |
+| 把已核实的回答写成通知 | [改稿面板](../src/assistant/RevisionDesk.tsx) → [分支草稿](../src-tauri/src/answer_revision/drafts.rs) → [文件保存](../src-tauri/src/documents.rs) | 选中回答与草稿的归属、保存前的版本检查和冲突恢复 |
+| 清单行拖进月历 | [项目日历](../src/calendar/ProjectCalendar.tsx) → [任务投影](../src-tauri/src/calendar_tasks.rs) → [保存命令](../src-tauri/src/calendar_commands.rs) | 执行时段和截止日分开看。移动原文后按任务标记重新定位 |
+| 将回答摘录到笔记 | [摘录预览](../src/assistant/NoteClip.tsx) → [追加](../src-tauri/src/assistant_tasks.rs) | 核对文档版本、摘录标记与本机会话映射 |
+| 通过白板提问 | [白板](../src/board/Whiteboard.tsx) → [索引文本](../src/content/indexing.ts) 或 [画面预览](../src/board/BoardDialogs.tsx) | 文本范围、布局排除、图片发送确认与模型地址 |
+| 找回视频任务并插入笔记 | [视频页](../src/assistant/VideoStudio.tsx) → [任务状态](../src-tauri/src/studio.rs) → [附件](../src-tauri/src/studio/video_note.rs) | 检查原任务号，区分本机缓存与笔记内的 MP4 副本 |
+| 从备份找回一篇 | [整库备份](../src-tauri/src/maintenance.rs) → [单篇恢复](../src-tauri/src/maintenance/note.rs) | 核对备份清单、正文与附件。确认同名文档仍然存在 |
 
-便携备份在写入协调下取一致快照并校验。存在 Wiki 库时生成格式 3，否则生成格式 2；恢复预演写入新目录。本机原位升级还会保存升级前快照，供回退使用。[备份实现](../src-tauri/src/maintenance.rs) · [本机升级](LOCAL-INSTALLATION.md)
+## 查一次架构决策的来历
 
-## 技术架构
+| 阶段 | 当时解决的问题 | 原始材料 |
+| --- | --- | --- |
+| 立项至 0.6 | 本地文本和索引怎样协作，中文检索如何验收 | [早期记录](../CHANGELOG.md) · [0.6 问答评测](../evals/v0.6/README.md) · [0.6.6 首发](PUBLIC-RELEASE-v0.6.6.md) |
+| 0.7 至 0.9 | 独立会话如何选择原文和 Wiki，怎样处理问题中的条件 | [当时的架构](ARCHITECTURE-v0.7.md) · [Wiki 对照](../evals/v0.7.2/RESULTS.md) · [留出题](../evals/v0.8.6/README.md) |
+| 1.0 至 1.6 | 引用如何回到原句，清单和图片如何保存，怎样核实多轮取证 | [取证评测](../evals/v1.0/rc5/README.md) · [集成设计](design/v1.2-integration.zh-CN.md) · [连续追问](DELIVERY-v1.5.0.md) · [选区与补读](DELIVERY-v1.6.0.md) |
+| 1.7 至 1.12 | 从问答回到正文，支持专题、并行会话和会议跟进 | [工作台](DELIVERY-v1.7.0.md) · [简报](DELIVERY-v1.8.3.md) · [统一入口](DELIVERY-v1.10.0.md) · [双入口](DELIVERY-v1.12.2.md) |
+| 1.12.3 至 1.18.1 | 办公文档、单空间取材、带来源写作与任务回跳如何落地 | [四阶段交付](DELIVERY-v1.16.0.md) · [后六阶段交付](DELIVERY-v1.18.1.md) |
+| 2.0 至 2.0.4 | 改善普通回答稳定性和操作一致性，核对指定资料的覆盖范围 | [2.0 候选](DELIVERY-v2.0.0.md) · [版本增量](../CHANGELOG.md) · [2.0.4 实测](../evals/v2.0.4/README.md) |
+| 2.1 至 2.4 | 连接问答、笔记、白板和作品，划分可备份的内容与暂存数据 | [Mac 本机交付](DELIVERY-v2.4.0.md) · [技术栈](TECH-STACK.md) |
+| 2.5 至 2.6 | 甘特区间复用原任务，白板文本与选区图像各有取材范围 | [Mac 本机交付](DELIVERY-v2.6.0.md) · [技术栈](TECH-STACK.md) |
+| 2.6.1 | 个人任务独立存储，两类任务共用三态与排期，白板原位输入 | [使用与复核](DELIVERY-v2.6.1.md) · [进度标记](../src/content/taskProgress.ts) |
 
-Tauri 2 在 macOS 系统 WebKit 中运行界面，通过 IPC 将受限命令交给 Rust。SQLite 在应用进程内工作。普通编辑、关键词检索、阅读已保存内容和同伴动作可在本机进行。配置向量、重排、聊天、Wiki 整理或自动联网后，对应操作会将查询或选定内容发给配置的服务。阅读已有 Wiki 与重新调用模型整理是两次不同操作。
-
-同伴只订阅本轮文档问答的状态，显示陪读和就绪动作；这条反馈路径不会发起模型请求。语义检索、模型调用和证据核验各有独立职责，回答准确性仍需结合原文判断。构建版本、外发内容和测试边界见[技术栈](TECH-STACK.md)、[配对评测](../evals/v1.0/rc4/README.md)与[本版交付](DELIVERY-v1.0.0-rc.4.md)。
+复现时把[两篇练习笔记](../examples/v1.18-workbench/README.md)放进空白空间。保留第一次回答、服务记录和引文。只在固定同一题组、入口、模型和检索设置时比较改动前后的差异。

@@ -505,3 +505,19 @@
 .task-form label input { margin-inline-start: 6px; }
 .task-form details summary { cursor: pointer; }
 .task-actions { justify-content: flex-end; padding-top: 8px; }
+
+.planning-focus-hint {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  box-shadow: 0 4px 14px #0002;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}

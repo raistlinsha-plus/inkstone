@@ -2,7 +2,7 @@ import { calendarTemplate, cloneCalendarSource } from "../content/calendar";
 import { chartTemplate } from "../content/chart";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { TextSelection, NodeSelection } from "@milkdown/kit/prose/state";
-export type BlockKind = "json" | "mermaid" | "mindmap" | "calendar" | "chart";
+export type BlockKind = "json" | "mermaid" | "mindmap" | "calendar" | "chart" | "math";
 export const blockTypes: Record<BlockKind, { label: string; source: string }> =
   {
     json: { label: "JSON 数据", source: '{\n  "名称": "新内容"\n}' },
@@ -11,6 +11,7 @@ export const blockTypes: Record<BlockKind, { label: string; source: string }> =
       source: "flowchart LR\n  A[开始] --> B[完成]",
     },
     calendar: { label: "日程日历", source: "" },
+    math: { label: "公式", source: "E = mc^2" },
     chart: { label: "数据图表", source: chartTemplate },
     mindmap: { label: "脑图", source: "# 中心主题\n\n- 分支一\n- 分支二" },
   };

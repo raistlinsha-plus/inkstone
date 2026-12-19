@@ -673,7 +673,8 @@
   margin: 10px 0;
 }
 
-.companion-main-active > :not(.companion-workspace, .error-banner) {
+/* The shared page bar would otherwise reveal controls from the previous document. */
+.main-layout > .main-content.companion-main-active > :not(.companion-workspace, .error-banner) {
   display: none;
 }
 .companion-workspace {
@@ -970,3 +971,45 @@
 .companion-dialog :is(input[type="checkbox"], input[type="radio"]) {
   accent-color: var(--ui-action);
 }
+
+.companion-profile .stage-portrait { flex:none; width:96px; height:96px; }
+.companion-profile .stage-portrait > svg { display:block; width:100%; height:100%; }
+.companion-dialog.companion-workspace-page > header { align-items:center; }
+.companion-dialog > header > button,
+.companion-dialog .companion-stage-list button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:0 11px;
+  height:30px;
+  min-height:30px;
+  align-self:center;
+  flex:none;
+  line-height:1;
+  font-size:13px;
+  border-radius:8px;
+}
+.companion-dialog > header > button svg {display:block;flex:none;}
+.companion-dialog .companion-stage-list button:enabled:hover,
+.companion-dialog > header > button:enabled:hover { background:var(--ui-hover); }
+.companion-workspace-page > nav button:not([aria-current=page]):hover {background:var(--ui-hover);}
+
+.companion-presence,.growth-stats {
+  padding: 14px 16px;
+  background:var(--ui-surface);
+  border:1px solid var(--ui-line);
+  border-radius:12px;
+  font-size:13px;
+}
+.companion-presence .companion-check {margin:10px 0}
+.companion-presence p,.growth-stats p {margin:8px 0;color:var(--ui-muted);line-height:1.65}
+.companion-presence small {margin-inline:8px;color:var(--ui-muted)}
+.companion-profile + .growth-stats {margin:10px 0 12px;padding-block:6px}
+.growth-stats summary {cursor:pointer;color:var(--ui-muted);font-size:13px;line-height:30px}
+.growth-stats summary:hover {color:var(--ui-accent)}
+.companion-dialog .growth-visit,.companion-dialog .companion-presence button {
+  color:var(--ui-accent);font-weight:550;font-size:13px;line-height:18px;
+  border-radius:8px;background:var(--ui-selected);padding:6px 11px;border:0;
+}
+.companion-dialog .growth-visit:hover,.companion-dialog .companion-presence button:enabled:hover{background:var(--ui-hover)}

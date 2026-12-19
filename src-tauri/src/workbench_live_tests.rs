@@ -46,7 +46,7 @@ async fn evaluate(vision: bool) {
             let request=format!("live-workbench-{index}");
             let mut started=assistant::begin_with_sources(data.path(),assistant::GENERAL_OWNER,&c.id,c.revision,q,c.active_leaf_id.as_deref(),None,&request,"keyword",Some(selected.clone()),Some(WebAccess::LocalOnly)).unwrap();
             if let Some((id, hash))=&photo {
-                started.vision_consent = Some(crate::assistant_images::VisionConsent { document_id:id.clone(), preview_hash:hash.clone(),base_url:config.chat.base_url.clone(),model:config.chat.model.clone() });
+                started.vision_consent = Some(crate::assistant_images::VisionConsent { reference:None,document_id:id.clone(), preview_hash:hash.clone(),base_url:config.chat.base_url.clone(),model:config.chat.model.clone() });
             }
             let trace=eval_trace::Trace::new(1,45);
             let result=eval_trace::TRACE.scope(trace.clone(),assistant_runtime::general(None,&state,&started,&request,"keyword",&Default::default())).await;

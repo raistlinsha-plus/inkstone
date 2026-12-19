@@ -52,11 +52,16 @@ export function stateLabel(value: string) {
   return labels[value] ?? value;
 }
 export function strategyLabel(value: string) {
+  if(value.startsWith("marker2:"))return t("按标识符","Delimiter")+" · "+value.split(":").slice(3).join(":");
+  if(value.startsWith("heading2:"))return t("按标题","Headings")+" · "+value.slice(9).split("").map(n=>"H"+n).join(" ");
+  if(value.startsWith("window2:"))return t("固定长度","Fixed length")+" · "+t("重叠","Overlap")+" "+value.slice(8);
   const labels: Record<Strategy | string, string> = {
+    marker:t("按指定标识符","Custom delimiter"),
+    smart2:t("自动切分","Automatic"),
     keep: t("沿用当前策略", "Keep current rules"),
     auto: t("自动切分", "Automatic"),
     paragraph: t("按段落", "Paragraphs"),
-    section: t("按章节", "Sections"),
+    section: t("按标题", "Headings"),
     length: t("按长度", "Fixed length"),
     manual: t("手动调整", "Manual"),
     conflict: t("锚点待修复", "Anchors need review"),

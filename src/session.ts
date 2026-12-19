@@ -1,9 +1,27 @@
 export type EditOrigin = "source" | "visual" | "structure";
 interface Step {
+  start:number;
   before: string;
   after: string;
   origin: EditOrigin;
   time: number;
+}
+// Long notes retain changed spans rather than two entire files per undo step.
+function spliceStep(text:string,step:Step,back:boolean){
+  const value=back ? step.before:step.after;
+  const remove=back?step.after.length:step.before.length;
+  return text.slice(0,step.start)+value+text.slice(step.start+remove);
+}
+function delta(before:string,after:string,origin:EditOrigin,time:number):Step{
+  let start=0,tail=0;
+  if(Math.max(before.length,after.length)>300000){
+    const common=Math.min(before.length,after.length);
+    while(start+4096<=common && before.slice(start,start+4096)===after.slice(start,start+4096))start+=4096;
+    while(start<common&&before[start]===after[start])start++;
+    while(tail+4096<=common-start && before.slice(before.length-tail-4096,before.length-tail)===after.slice(after.length-tail-4096,after.length-tail))tail+=4096;
+    while(tail<common-start&&before[before.length-1-tail]===after[after.length-1-tail])tail++;
+  }
+  return {start,before:before.slice(start,before.length-tail),after:after.slice(start,after.length-tail),origin,time}
 }
 /** One text history across source, visual, JSON and outline views. */
 export class DocumentSession {
@@ -35,10 +53,9 @@ export class DocumentSession {
       last?.origin === origin &&
       now - last.time < 650
     ) {
-      last.after = next;
-      last.time = now;
+      this.steps[this.steps.length-1] = delta(spliceStep(before,last,true),next,origin,now);
     } else {
-      this.steps.push({ before, after: next, origin, time: now });
+      this.steps.push(delta(before,next,origin,now));
     }
     while (
       this.steps.length > 80 ||
@@ -65,13 +82,13 @@ export class DocumentSession {
   }
   undo() {
     if (this.cursor === 0) return false;
-    this.content = this.steps[--this.cursor].before;
+    this.content = spliceStep(this.content,this.steps[--this.cursor],true);
     this.revision++;
     return true;
   }
   redo() {
     if (this.cursor >= this.steps.length) return false;
-    this.content = this.steps[this.cursor++].after;
+    this.content = spliceStep(this.content,this.steps[this.cursor++],false);
     this.revision++;
     return true;
   }

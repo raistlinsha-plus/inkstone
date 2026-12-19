@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import {
   ArrowUp,
   Database,
@@ -18,18 +18,32 @@ export function FirstUseGuide({
   hasDocuments,
   disabled,
   onExample,
+  onQuickNote,
+  onChat,
   onImport,
   onAsk,
 }: {
   hasWorkspace: boolean;
   hasDocuments: boolean;
   disabled: boolean;
+  onQuickNote?: () => void;
+  onChat?: () => void;
   onExample: () => void;
   onImport: () => void;
   onAsk: () => void;
 }) {
   const actions = (
     <div className="first-use-actions">
+      {!hasDocuments && onQuickNote && (
+        <button className="button primary" disabled={disabled} onClick={onQuickNote}>
+          <PenLine size={16} /> {t("先记一笔","Write a note")}
+        </button>
+      )}
+      {!hasDocuments && onChat && (
+        <button className="button" disabled={disabled} onClick={onChat}>
+          <Sparkles size={16} /> {t("开始聊天","Start a chat")}
+        </button>
+      )}
       {hasDocuments && (
         <button
           className="button primary"
@@ -40,7 +54,7 @@ export function FirstUseGuide({
         </button>
       )}
       <button
-        className={hasDocuments ? "button ghost" : "button primary"}
+        className={hasDocuments || onQuickNote ? "button ghost" : "button primary"}
         disabled={disabled}
         onClick={onExample}
       >

@@ -11,6 +11,8 @@ use tauri::Emitter;
 
 #[path = "document_reading.rs"]
 pub(crate) mod reading;
+#[path = "space_inventory.rs"]
+pub(crate) mod inventory;
 
 #[path = "general_prompt.rs"]
 mod general_prompt;
@@ -422,6 +424,8 @@ fn choose_external_context(
 }
 
 fn snippets(question: &str, path: &str, content: &str) -> Vec<(String, usize, usize)> {
+    let readable=files::reading_text(content);
+    let content=readable.as_ref();
     if content.trim().is_empty() {
         return Vec::new();
     }
@@ -761,6 +765,17 @@ pub async fn general(
 ) -> Result<ChatResponse, String> {
     let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
     let standalone = selection.is_empty();
+    let q=&started.grounded_question;
+    if !standalone && crate::candidate_reading::knowledge::excluded(q) && !reading::explicitly_chat(q) {
+        return Ok(reading::blocked(crate::candidate_reading::knowledge::EXCLUSION_NOTICE,None));
+    }
+    if inventory::local_command(q) {
+        let Some(project)=selection.project_id.as_deref().filter(|_|selection.attachments.is_empty() && selection.topic.is_none() && selection.image.is_none()) else {
+            return Ok(reading::blocked("请先选定一个知识空间或其中的文档，再进行本机精确查找。",None));
+        };
+        let ws=documents::library_workspace(&state.data_dir,project)?;
+        return inventory::local_answer(state,app,request,q,Some(started),memory,&ws).await;
+    }
     if memory.reading_mode == Some(assistant::memory::ReadingMode::General)
         && memory.history.is_some()
     {
@@ -773,6 +788,9 @@ pub async fn general(
     }
     if standalone && reading::question_needs_document(&started.grounded_question, started.previous_answer.is_some()) {
         return Ok(reading::blocked("请先在输入框中添加要阅读的文档，再发送这个问题。", None));
+    }
+    if inventory::resume(q) && (selection.project_id.is_none() || !selection.document_ids.is_empty() || !selection.attachments.is_empty() || selection.topic.is_some() || selection.image.is_some()) {
+        return Ok(reading::blocked("请从原盘点的进度卡继续，本轮没有发送资料。",None));
     }
     let without_document = reading::explicitly_chat(&started.grounded_question);
     let one_doc = selection.document_ids.len() == 1
@@ -910,15 +928,27 @@ async fn general_inner(
             .as_ref()
             .filter(|c| {
                 c.document_id == image.document_id
-                    && c.base_url == config.base_url
+                    && (c.reference.is_some() || c.base_url == config.base_url)
                     && !c.model.trim().is_empty()
                     && c.model.len() <= 256
             })
             .ok_or("请重新确认本轮图片和目标模型")?;
-        config.model = consent.model.trim().to_owned();
+        config=crate::assistant_images::target(state,config,consent)?;
     }
     use crate::candidate_reading::knowledge;
     let input_count=selection.document_ids.len()+selection.attachments.len();
+    if let Some(project) = selection.project_id.as_deref().filter(|_| input_count == 0 && image.is_none() && topic.is_none()) {
+        let ws = documents::library_workspace(&state.data_dir, project)?;
+        let input = reading::Request {
+            app, state, question: &started.grounded_question,
+            previous: started.previous_questions.last().map(String::as_str),
+            request_id: request, branch: Some(started), options: memory, config: &config,
+            approval: &approval, owner: &owner, policy, strict,
+        };
+        if let Some(answer) = inventory::answer(input, &ws, &rules, revision).await? {
+            return Ok(answer);
+        }
+    }
     let mut narrowed=selection.clone();
     if input_count>0 && image.is_none() && topic.is_none() {
         let mut docs=Vec::new();
@@ -1764,8 +1794,8 @@ async fn general_inner(
         let citation = external.iter().find(|e| e.metadata.document_id.as_deref() == Some(image.document_id.as_str()))
             .ok_or("本轮上下文已满，请减少资料后重试")?.metadata.citation;
         let consent = started.vision_consent.as_ref().ok_or("图片发送尚未确认")?;
-        let active = crate::settings(state)?.chat;
-        if !active.enabled || active.base_url != consent.base_url {
+        let active = crate::assistant_images::target(state,crate::settings(state)?.chat,consent)?;
+        if !active.enabled || active.base_url != consent.base_url || (consent.reference.is_some() && active.key_slot != config.key_slot) {
             return Err("模型地址已变化，请重新确认".into());
         }
         let bytes = crate::assistant_images::confirmed_pixels(

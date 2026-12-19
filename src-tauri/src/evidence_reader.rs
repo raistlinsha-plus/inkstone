@@ -17,6 +17,7 @@ mod records;
 pub(crate) mod scoped_clause;
 mod semantic;
 use binding::Question;
+pub(crate) use binding::names_schedule;
 
 const MAX_PASSAGES: usize = 8;
 const MAX_CHARS: usize = 4000;
