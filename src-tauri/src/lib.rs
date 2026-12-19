@@ -46,6 +46,8 @@ mod evaluation_v066;
 mod evaluation_v07;
 #[cfg(test)]
 mod evaluation_v086;
+#[cfg(test)]
+mod evaluation_v31;
 mod evidence;
 mod evidence_reader;
 mod export_destination;
