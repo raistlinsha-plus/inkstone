@@ -1405,7 +1405,7 @@ test("saving a conflicted managed note as a copy clears only the copied recovery
     path: "a.md", workspaceRoot: expect.any(String),
     expected: { content: "另存的编辑", baseHash: "hash-a.md" },
   }));
-  expect(calls("library_create_document").at(-1)?.[1]).toMatchObject({ content: "另存的编辑" });
+  expect(calls("library_create_document").at(-1)?.[1]).toMatchObject({ content: "另存的编辑", copyFrom: "a.md" });
 });
 
 test("cancelled date navigation neither reports success nor starts a fallback RAG request", async () => {

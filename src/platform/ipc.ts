@@ -133,6 +133,7 @@ export interface Commands {
       projectId: string;
       title: string;
       content?: string;
+      copyFrom?: string;
       folder?: string;
     },
     LibraryDocument

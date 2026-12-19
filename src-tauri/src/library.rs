@@ -11,6 +11,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 pub mod bundle;
+mod copy;
+pub(crate) use copy::copy_note;
 pub mod lifecycle;
 mod links;
 mod media_assets;
@@ -514,6 +516,19 @@ pub(crate) fn create_with_assets(
     assets: Option<(&Path, &str, crate::media::Duplicates)>,
     folder: &str,
 ) -> Result<(Document, bool), String> {
+    commit_note(data, project, name, content, remembered, assets, folder, None)
+}
+
+fn commit_note(
+    data: &Path,
+    project: &str,
+    name: &str,
+    content: &str,
+    remembered: Option<RememberedNote<'_>>,
+    assets: Option<(&Path, &str, crate::media::Duplicates)>,
+    folder: &str,
+    copied_original: Option<&str>,
+) -> Result<(Document, bool), String> {
     let mut name = title(name)?;
     if Path::new(&name).extension().is_none() {
         name.push_str(".md")
@@ -576,6 +591,9 @@ pub(crate) fn create_with_assets(
                     if let Some(relative) = office::saved_original(dir.parent().ok_or("原件目录无效")?)? {
                         office::remember(dest.parent().unwrap(), &relative)?;
                     }
+                }
+                if let Some(relative) = copied_original {
+                    office::remember(dest.parent().unwrap(), relative)?;
                 }
                 fs::rename(dir, dest.parent().unwrap().join("assets")).map_err(err)?;
             }

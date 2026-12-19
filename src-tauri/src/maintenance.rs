@@ -210,6 +210,7 @@ const STORES: [&str; 3] = ["assistant.sqlite3", "companion.sqlite3", "wiki.sqlit
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_FILE: u64 = 128 * 1024 * 1024;
 const MAX_FILES: usize = 50000;
+const MAX_MANIFEST: u64 = 8 * 1024 * 1024;
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -713,6 +714,9 @@ fn create_backup_with_hook(
             ],
         };
         let raw = serde_json::to_vec_pretty(&manifest).map_err(err)?;
+        if raw.len() as u64 > MAX_MANIFEST {
+            return Err("备份清单超过 8 MiB，无法安全恢复，未生成备份".into());
+        }
         let archive = stage.join("backup.inkstone.zip");
         let mut zip = ZipWriter::new(private_file(&archive)?);
         let options = SimpleFileOptions::default()
@@ -771,7 +775,7 @@ fn read_manifest(zip: &mut ZipArchive<File>) -> Result<(Manifest, Vec<u8>), Stri
     }
     let mut raw = vec![];
     let mut file = zip.by_name("manifest.json").map_err(|_| "缺少备份清单")?;
-    if file.size() > 8 * 1024 * 1024 {
+    if file.size() > MAX_MANIFEST {
         return Err("备份清单过大".into());
     }
     file.read_to_end(&mut raw).map_err(err)?;

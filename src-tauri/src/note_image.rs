@@ -217,10 +217,18 @@ mod tests {
             .unwrap()
             .join(format!("assets/cover-{}.png", files::hash(&bytes)));
         assert_eq!(fs::read(&attachment).unwrap(), bytes);
+        let saved = library::copy_note(data, &project.id, &doc.path, "Copy", &retry.after, "").unwrap();
+        let copied = root.join(&saved.path).parent().unwrap().join("assets")
+            .join(attachment.file_name().unwrap());
+        assert_eq!(fs::read(&copied).unwrap(), bytes);
         let backup = tmp.path().join("export.inkstone.zip");
         maintenance::create_backup(data, &backup).unwrap();
         let restored = tmp.path().join("restored");
         maintenance::restore_backup(&backup, &restored, data).unwrap();
+        fs::remove_file(&attachment).unwrap();
+        assert_eq!(fs::read(&copied).unwrap(), bytes);
+        assert_eq!(fs::read(library::project_root(&restored, &project.id).unwrap()
+            .join(copied.strip_prefix(&root).unwrap())).unwrap(), bytes);
         assert_eq!(
             fs::read(
                 library::project_root(&restored, &project.id)

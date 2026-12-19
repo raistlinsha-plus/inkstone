@@ -2330,6 +2330,7 @@ export default function App() {
             projectId: ws.managedProjectId,
             title: path,
             content: entry?.content ?? copied?.content ?? "",
+            ...(copied ? { copyFrom: copied.path } : {}),
             folder: action === "new" ? (entry?.folder ?? createFolder.current) : undefined,
           });
           committed = !!entry;

@@ -280,21 +280,27 @@ pub async fn library_create_document(
     title: String,
     content: String,
     folder: Option<String>,
+    copy_from: Option<String>,
 ) -> Result<library::Document, String> {
-    let _permit = crate::maintenance::mutation(&state.data_dir)?;
-    let (doc, _) = library::create_with_assets(
-        &state.data_dir,
-        &project_id,
-        &title,
-        &content,
-        None,
-        None,
-        folder.as_deref().unwrap_or(""),
-    )?;
-    if let Ok(ws) = documents::library_workspace(&state.data_dir, &project_id) {
-        let _ = documents::refresh_local(&ws, &state.data_dir, &doc.path, &content);
+    let data = state.data_dir.clone();
+    if copy_from.is_some() && library::project_root(&data, &project_id)? != workspace(&state)?.root {
+        return Err("空间已切换，请返回原空间另存副本".into());
     }
-    Ok(doc)
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = crate::maintenance::mutation(&data)?;
+        let folder = folder.as_deref().unwrap_or("");
+        let doc = if let Some(source) = copy_from {
+            library::copy_note(&data, &project_id, &source, &title, &content, folder)?
+        } else {
+            library::create_with_assets(&data, &project_id, &title, &content, None, None, folder)?.0
+        };
+        if let Ok(ws) = documents::library_workspace(&data, &project_id) {
+            let _ = documents::refresh_local(&ws, &data, &doc.path, &content);
+        }
+        Ok(doc)
+    })
+    .await
+    .map_err(|_| "文档创建中断，请核对文档库".to_string())?
 }
 #[tauri::command]
 pub async fn library_prepare_local_example(
