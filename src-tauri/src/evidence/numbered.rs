@@ -208,8 +208,10 @@ impl<'a> Comparison<'a> {
     }
 }
 
+const SUPERSEDED: [&str; 4] = ["，初稿作废", "，原稿作废", "，旧版作废", "，原记录作废"];
+
 fn revised_value(field: &str, value: &str) -> bool {
-    let value = ["，初稿作废", "，原稿作废", "，旧版作废", "，原记录作废"]
+    let value = SUPERSEDED
         .iter()
         .find_map(|suffix| value.strip_suffix(suffix))
         .unwrap_or(value)
@@ -244,6 +246,11 @@ fn revision(query: &str, id: &str, hits: &mut [SearchResult]) {
     };
     let field = field.trim_end_matches("最终").trim();
     if !field_name(field)
+        || !(field.ends_with('号')
+            || field.ends_with("号码")
+            || field.ends_with("时间")
+            || field.ends_with("时刻")
+            || metric_unit(field).is_some())
         || !matches!(
             ask,
             "成什么" | "为多少" | "成多少" | "后是什么" | "后是多少"
@@ -283,6 +290,9 @@ fn revision(query: &str, id: &str, hits: &mut [SearchResult]) {
                 .any(|(path, hash)| path == &hit.path && hash == &hit.hash))
             && record_codes(&text, field) == [id]
             && !unconfirmed(&hit.heading)
+            // A withdrawal elsewhere in this excerpt can invalidate an otherwise
+            // well-formed correction. Only the explicit old-version notice is safe.
+            && !unconfirmed(&SUPERSEDED.iter().fold(text.clone(), |s,old|s.replace(old,"")))
             && statements(&text).any(|line| {
                 let Some(tail) = line
                     .strip_prefix(id)
@@ -387,6 +397,7 @@ mod tests {
             tail("MS-371 的开营时间最终更正为09:15，待确认。"),
             tail("MS-371 的闭营时间最终更正为09:15。"),
             tail("MS-371 的开营时间最终更正为09:15？"),
+            tail("MS-371 的开营时间最终更正为09:15。此更正现已撤回。"),
             tail(good),
         ];
         hits[2].hash = "other-version".into();
