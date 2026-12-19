@@ -2,6 +2,8 @@
 
 [English](../README.md) · **[下载 3.0.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.0.0.md)
 
+> [3.1 候选版下载](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0-rc.1) · [更新和限制](DELIVERY-v3.1.0-rc.1.md)　**试用 3.1 候选版**　打开「离线练习 · 核对两条通知」，找到周五的更正，把集合安排改为周六 15:30 东门，核对晚饭与交稿日期，再保存带任务的笔记。两份通知均为虚构，练习无需密钥。
+
 用 Markdown 写下周末拍摄计划。收到改期通知后，让 AI 对照两份笔记，点开引文确认时间，再把行程排进日历。写作、画图和安排任务都可以离线完成。
 
 [![砚台 3.0 的本地 Markdown 笔记和 AI 问答](assets/v3/zh.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN)

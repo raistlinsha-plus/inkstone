@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.1.0-rc.1 · Release candidate · 10298
+
+[中文说明](docs/DELIVERY-v3.1.0-rc.1.md) · [Release guide](docs/DELIVERY-v3.1.0-rc.1.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0-rc.1)
+
+- Integrate the three source milestones below. Add an offline retrieval evaluation using 100 synthetic notes and 40 fixed questions. This candidate remains a prerelease.
+
 ## v3.1.0-beta.1 · Source milestone · 10297
 
 - Compare two fictional notices, apply a correction, and save a note with a task offline.

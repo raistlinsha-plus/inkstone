@@ -2,6 +2,8 @@
 
 **[Download 3.0.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)** · [Try the browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.0.0.en.md) · [简体中文](docs/README.zh-CN.md)
 
+> [Download 3.1 RC 1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0-rc.1) · [Changes and limits](docs/DELIVERY-v3.1.0-rc.1.en.md)　**Try the 3.1 release candidate.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put, then save a note with a task. Both notices are fictional. No API key is required.
+
 A local Markdown notebook for your Mac. Write a plan, ask AI what changed across your notes, then follow the citations and put the new dates on your calendar. Bring your own model for AI, or write, map and plan offline.
 
 砚台把本地 Markdown 笔记、AI 问答、脑图、白板和任务日历放在一起。还有两只像素桌宠。[中文介绍](docs/README.zh-CN.md) · [在线体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN)
