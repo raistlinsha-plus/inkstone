@@ -1,5 +1,11 @@
 # Changelog
 
+## v3.0.1 · Source milestone · 10295
+
+- Keep pending edits during document changes, workspace changes and quit. Detect active composition. Discard only drafts owned by the current editing session.
+- Copy managed attachments independently with Save As. Reject oversized backup manifests before writing an unusable archive.
+- Recognize offline property questions in Chinese and English without a configured model.
+
 ## v3.0.0 · Stable · 10294
 
 [中文说明](docs/DELIVERY-v3.0.0.md) · [Release guide](docs/DELIVERY-v3.0.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)
