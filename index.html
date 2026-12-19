@@ -4,22 +4,24 @@
 <meta charset="utf-8">
 <link rel="icon" href="favicon.ico">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="The meeting moved. Did the venue change too? Compare the original lines and plan a follow-up in the Inkstone 2.21 demo. No download or API key required.">
+<meta name="description" content="Write in Markdown and ask AI about your local knowledge base. Explore mind maps, whiteboards, tasks, calendars, desktop pets and creative tools for images and experimental video.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone 2.21 · Local Markdown, AI and tasks for Mac</title>
+<title>Inkstone 2.21 · Local Markdown, AI, mind maps and planning for Mac</title>
 <link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Inkstone 2.21 · Local Markdown, AI and tasks for Mac">
-<meta property="og:description" content="The meeting moved. Did the venue change too? Compare the original lines and plan a follow-up in the Inkstone 2.21 demo. No download or API key required.">
-<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.21.0-share.png">
+<meta property="og:title" content="Inkstone 2.21 · Local Markdown, AI, mind maps and planning for Mac">
+<meta property="og:description" content="Write in Markdown and ask AI about your local knowledge base. Explore mind maps, whiteboards, tasks, calendars, desktop pets and creative tools for images and experimental video.">
+<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Inkstone 2.21 compares two reading group notices with original lines.">
+<meta property="og:image:alt" content="Inkstone brings Markdown, AI, visual planning and desktop pets together on Mac.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone 2.21 · Local Markdown, AI and tasks for Mac">
-<meta name="twitter:description" content="The meeting moved. Did the venue change too? Compare the original lines and plan a follow-up in the Inkstone 2.21 demo. No download or API key required.">
-<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.21.0-share.png">
+<meta name="twitter:title" content="Inkstone 2.21 · Local Markdown, AI, mind maps and planning for Mac">
+<meta name="twitter:description" content="Write in Markdown and ask AI about your local knowledge base. Explore mind maps, whiteboards, tasks, calendars, desktop pets and creative tools for images and experimental video.">
+<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-social.png">
 <style>
 :root{color-scheme:light;--paper:#f8f7f2;--surface:#fffefa;--ink:#192e25;--muted:#495d52;--rule:#d1d9ce;--accent:#1e624a;--soft:#e8f1e9;--warm:#f6eddb;--warn:#654a23;--focus:#994328;--serif:Georgia,"Songti SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}a{color:var(--accent);text-underline-offset:.2em}button{font:inherit;cursor:pointer}button,a{touch-action:manipulation}button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.shell{max-width:1158px;margin:0 auto;padding:0 clamp(17px,4.2vw,52px)}header{border-bottom:1px solid var(--rule)}.top{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px}.wordmark{display:flex;align-items:center;gap:9px;font:700 23px/1 var(--serif);text-decoration:none;color:var(--ink);white-space:nowrap}.wordmark span{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:var(--accent);color:white;font:16px/1 var(--serif)}.navlinks{display:flex;align-items:center;gap:clamp(12px,3vw,24px);font-size:14px}.navlinks button{padding:4px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);min-height:38px}.intro{padding:42px 0 25px;max-width:720px}.eyebrow,.section-label{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:var(--accent);margin:0}.intro h1{font:700 clamp(35px,6vw,64px)/1.03 var(--serif);letter-spacing:-.03em;margin:13px 0 15px}.intro p:last-child{font-size:clamp(16px,2vw,19px);color:var(--muted);margin:0;max-width:650px}.questions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.questions button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:9px 13px;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:9px;text-align:left;font-weight:600;font-size:14px}.questions button[aria-pressed="true"]{background:var(--soft);border-color:#68917c;color:#153d2c}.ordinal{font:600 11px/1 var(--mono);color:var(--accent);min-width:19px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:14px;align-items:stretch}.panel{border:1px solid var(--rule);border-radius:14px;background:var(--surface);min-width:0;overflow:hidden}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 21px;background:#f1f3ec;border-bottom:1px solid var(--rule)}.panel-head h2{font-size:14px;margin:0;font-weight:700}.panel-head span{font-size:12px;color:var(--muted);text-align:end}.answer{padding:22px;min-height:275px}.answer h3{font:700 clamp(23px,4vw,32px)/1.15 var(--serif);margin:0 0 11px}.answer p{margin:0 0 14px;color:var(--muted)}.result-chart{margin:16px 0}.bar-row{display:grid;grid-template-columns:22px 1fr 46px;align-items:center;gap:8px;font-size:13px;margin:7px 0}.bar-row i{height:7px;background:#3b8166;border-radius:9px;display:block}.bar-row:nth-child(2) i{width:66.67%;background:#6b957f}.bar-row strong{font:600 13px/1 var(--mono);text-align:end;margin-right:2px}.citation{border:1px solid #8db3a1;background:var(--soft);color:var(--accent);border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;text-align:left;min-height:44px;max-width:100%}.citation:hover,.questions button:hover{border-color:var(--accent)}.note{background:var(--warm);color:var(--warn)!important;padding:11px 13px;border-radius:7px;font-size:14px;margin:11px 0 17px!important}.source-empty{padding:22px;color:var(--muted);margin:0}.source-meta{padding:14px 18px 9px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 13px;color:var(--muted);font-size:13px}.source-meta strong{color:var(--ink)}.source-meta a{font-size:12px}.source-lines{padding:0;margin:0 0 11px;list-style:none;font:13px/1.55 var(--mono)}.source-lines li{padding:5px 12px 5px 0;display:grid;grid-template-columns:38px 1fr;align-items:baseline;overflow-wrap:anywhere;min-height:30px;border-left:3px solid transparent}.source-lines li mark{background:none;color:inherit}.source-lines li.match{background:var(--soft);border-left-color:#398768}.line-no{text-align:center;user-select:none;color:#526b5e;font-size:11px}.footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:21px 0 29px;padding:18px 0;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}.footer p{margin:0;max-width:620px}.footer a{white-space:normal}.footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}.status{min-height:1.6em;font-size:13px;color:var(--muted);margin:9px 0 0}.visually-hidden{clip-path:inset(50%);width:1px;height:1px;overflow:hidden;position:absolute;white-space:nowrap}[hidden]{display:none!important}
@@ -232,19 +234,106 @@
 #rd-address{width:100%;color:var(--ink);background:var(--paper);border:1px solid var(--rule);padding:8px}
 #rd-copy:hover,.rd-actions a:hover,.rd-path a:hover{color:#0c3826;text-decoration-thickness:2px}
 #rd-use{margin-bottom:10px}
+
+/* A local desk and a keyboard-accessible feature selector. */
+.navlinks a{font-weight:550;text-decoration:none}.navlinks a:hover{text-decoration:underline}
+.workbench-intro{align-items:center;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:clamp(26px,4vw,52px);padding-block:clamp(30px,4vw,52px) clamp(32px,4.6vw,58px)}
+.workbench-intro .intro{padding:0}
+.workbench-intro .intro h1{font-size:clamp(38px,4.62vw,56px);line-height:1.055;letter-spacing:-.045em;margin:17px 0;text-wrap:initial}
+html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1.12}
+.workbench-intro .intro .lead{font-size:clamp(16px,1.55vw,18px);line-height:1.58;max-width:46ch}
+.workbench-intro .intro .platform{margin-top:14px;font-size:13px;line-height:1.5}
+.workbench-intro .intro .mac-preview{background:transparent;padding:0;border:none;margin:9px 0 0}
+.mac-preview a{font-size:13px}.workbench-intro .mac-preview #mac-preview-signing{margin:3px 0 0;color:var(--muted);line-height:1.45}
+.release-actions{gap:14px 20px;margin-top:21px}
+.release-actions a{line-height:1.35;text-decoration:none}
+.release-actions a:hover{text-decoration:underline}.release-actions a.release-button{padding:11px 17px;font-size:15px}
+#features{min-width:0;overflow:hidden;background:var(--surface);border:1px solid #c7d2c5;box-shadow:0 12px 35px -20px #2a48333a,0 3px 6px -4px #485d4220;border-radius:17px;scroll-margin-top:25px}
+#ink-study{width:100%;display:block;background:#f0ebdc;border-bottom:1px solid #c7d2c5}
+#tool-tray{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:13px;gap:3px;border-bottom:1px solid var(--rule)}
+#tool-tray button{border:1px solid transparent;border-radius:9px;min-height:66px;padding:7px 1px;display:flex;gap:6px;flex-direction:column;align-items:center;justify-content:center;background:transparent;color:#3e5448;font-size:13px;font-weight:560;line-height:1.2}
+#tool-tray button svg{flex:none;width:22px;height:22px}
+#tool-tray button:hover{background:#f2f3ed}
+#tool-tray button[aria-pressed="true"]{background:#e1ede4;color:#1e5842;border-color:#9db6a1}
+#tool-tray button:focus-visible{outline-offset:0}
+#tool-detail{padding:18px 24px 19px;min-height:143px}
+#tool-detail h2{font:700 clamp(20px,1.9vw,24px)/1.25 var(--serif);margin:0;letter-spacing:-.025em}
+#tool-detail p{margin:6px 0;color:var(--muted);font-size:15px;line-height:1.45;text-wrap:pretty}
+#tool-detail a{font-weight:620;font-size:13px;display:inline-block}
+.intro-case{border-top:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);gap:clamp(22px,3vw,42px);padding:42px 0;align-items:start}.case-path{padding-top:15px}
+.case-path h2{font:700 clamp(28px,3vw,40px)/1.12 var(--serif);margin:14px 0;letter-spacing:-.025em;text-wrap:balance}
+.case-path p:not(.eyebrow){color:var(--muted);font-size:17px;margin:0 0 14px}
+.case-path nav{display:flex;flex-wrap:wrap;gap:8px 17px;font-size:14px;font-weight:600}
+#features a:hover,.case-path a:hover{color:#12382b;text-decoration-thickness:2px}
+@media(min-width:841px) and (max-width:1020px){#tool-tray{padding:8px;gap:1px}#tool-tray button{font-size:12px}#tool-detail{min-height:167px;padding:15px 18px}}
+@media(max-width:840px){.workbench-intro,.intro-case{grid-template-columns:minmax(0,1fr);gap:24px}.workbench-intro{padding-block:30px}.intro-case{padding-block:26px}.workbench-intro .intro .lead{max-width:none}.workbench-intro .intro h1 br{display:none}.workbench-intro .intro h1{font-size:clamp(37px,6vw,48px);margin:11px 0 13px}.workbench-intro .intro{max-width:100%}.workbench-intro .intro h1{max-width:fit-content}.release-actions{margin-top:15px}.workbench-intro .intro .platform{margin-top:11px}.workbench-intro .intro .mac-preview{margin-top:5px}}
+@media(max-width:620px){.navlinks a[href="#features"]{display:none}.workbench-intro .intro h1 br{display:initial}.workbench-intro{padding-block:25px}.workbench-intro .intro .lead{line-height:1.52}.workbench-intro .intro .mac-preview #mac-preview-signing,.workbench-intro .intro .platform{font-size:12px}.workbench-intro .intro h1{font-size:clamp(30px,9.6vw,43px)}#tool-tray{padding:8px;gap:1px}#tool-tray button{font-size:clamp(11px,2.84vw,13px);min-height:64px}#tool-detail{padding:15px 16px;min-height:169px}#tool-detail p{font-size:14px}.case-path p:not(.eyebrow){font-size:16px}}
+@media(max-width:375px){.workbench-intro .release-actions .release-button{padding:10px 12px;font-size:13px}.navlinks{gap:9px}.navlinks a{font-size:12px}.top{gap:6px}.wordmark{gap:5px;font-size:18px}.navlinks button{font-size:12px;padding-inline:6px}#tool-tray{padding:5px}#tool-tray button{font-size:10.5px}#tool-detail{min-height:178px}}
 </style>
 </head>
 <body>
-<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#reading" data-i="desktopNav">Try the demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
+<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#features" data-i="navTools">Features</a><a href="#reading" data-i="desktopNav">Try the demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
   <section class="workbench-intro" aria-labelledby="workbench-title">
     <div class="intro">
       <p class="eyebrow" data-i="eyebrow">Inkstone v2.21.0 · Markdown for Mac</p>
-      <h1 id="workbench-title" data-i="heading">Two notes.<br>One new date.</h1>
-      <p class="lead" data-i="lead">Compare your Markdown notes, check the original lines and turn loose ends into tasks on your Mac.</p>
+      <h1 id="workbench-title" data-i="heading">Markdown + AI <br>on your Mac.</h1>
+      <p class="lead" data-i="lead">Write and search Markdown on your Mac. Connect your model API to chat and check sources. Explore mind maps, whiteboards, tasks, calendars, desktop pets and image creation.</p>
       <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0" data-i="release">Get the v2.21.0 source release</a><a href="#reading" data-i="tryOld">Try demo ↓</a></div>
       <p class="platform" data-i="platform">Apple Silicon Mac · macOS 13 or later. Windows 11 x64 support is experimental. Only source code is available for testing on Windows.</p>
       <aside class="mac-preview" aria-labelledby="mac-preview-link"><a id="mac-preview-link" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1" aria-describedby="mac-preview-signing" data-i="macPreview">Apple Silicon Mac test DMG · v2.21.0-macos-preview.1</a><p id="mac-preview-signing" data-i="signingNote">This separate test build uses ad hoc signing. It has no Developer ID signature and Apple has not notarized it. Gatekeeper may prevent it from opening.</p></aside>
+    </div>
+    <section id="features" aria-labelledby="tool-title">
+      <svg id="ink-study" viewBox="0 0 540 152" role="img" aria-labelledby="study-name" xmlns="http://www.w3.org/2000/svg">
+        <title id="study-name" data-i="deskArt">Motuan and Aji read by a window.</title>
+        <rect width="540" height="152" fill="#efeadb"/>
+        <path d="M0 0h85L23 128H0zM435 0h105v91l-25 36H373z" fill="#e6dfce"/>
+        <path d="M110 0h318v111H110z" fill="#b69069"/><path d="M116 0h306v105H116z" fill="#d2e1d7"/>
+        <circle cx="350" cy="33" r="19" fill="#fff0bc"/>
+        <path fill="#fbf9e9" d="M128 34h15v-5h10v-4h19v5h14v5h11v4h-69zM240 20h16v-5h15v-4h17v6h15v6h-63zM376 54h11v-4h16v4h13v4h-40z"/>
+        <path fill="#a5bfae" d="M116 84l62-37 32 17 53-36 86 57 73-44v64H116z"/>
+        <path fill="#83a694" d="M116 47l94 47 42-29 30 13 44-29 96 44v12H116z"/>
+        <path fill="#588472" d="M116 72l72 26 35-8 70 15 56-15 73-20v35H116z"/>
+        <path fill="#b69069" d="M187 0h5v108h-5zm158 0h5v108h-5zM99 109h340v7H99z"/>
+        <path fill="#d4b48b" d="M98 107h343v5H98zM0 122h540v30H0z"/><path fill="#b78d65" d="M0 148h540v4H0z"/>
+        <path d="M17 136h45m40 7h46m256-15h22m13 15h93m-308 0h30" stroke="#c49e74" stroke-width="2"/>
+        <g shape-rendering="crispEdges">
+         <path fill="#98724e" d="M44 118h67v10H44z"/><path fill="#477363" d="M48 107h57v11H48z"/><path fill="#be7350" d="M41 98h60v10H41z"/>
+         <path fill="#fff0d1" d="M46 100h55v5H46zm4 10h51v5H50zm-2 10h63v6H48z"/><path fill="#9c462e" d="M86 113h6v17l-3-3-3 3z"/>
+         <path fill="#4c765b" d="M72 97V79H56v-6h-6V61h14v4h6v8h4V58h7v-8h14v11h-6v8H77v12h9v-5h16v8h-6v6H76v7z"/>
+         <path fill="#8b5742" d="M57 80h32v6h-3v12H60V86h-3z"/><path fill="#bc7856" d="M60 81h12v15H62V85h-2z"/>
+         <path fill="#977653" d="M436 113h39v15h-39zM479 115h6v10h-6zM437 128h38v3h-38z"/><path fill="#f9efd8" d="M439 113h34v14h-5v4h-24v-4h-5zm34 2h9v9h-9v-3h6v-4h-6z"/>
+         <path fill="#fffeee" d="M446 107v-7h-3v-8h3v-6h3v8h-3v4h3v9zm13-3v-9h3v-6h-3v-8h4v8h3v7h-4v8z"/>
+         <path fill="#997657" opacity=".6" d="M137 131h107v4H137zm147-1h108v5H284z"/>
+         <g transform="translate(124 21) scale(2.65)"><path fill="#39483e" d="M30 32h4v3h4v-3h2v-5h3v-2h2v8h-2v4h-4v2h-9Z" /><path fill="#2c3932" d="M16 27h15v2h4v7h2v4H12v-4h2v-7h2Z" /><path fill="#536354" d="M17 31h13v6H17zm-4 6h4v3h-4zm17 0h4v3h-4z" /><path
+          fill="#303d35"
+          d="M10 12h3v2h3v2h13v-2h3v-3h4v10h2v7h-2v3h-3v2H14v-2h-4v-4H8v-6h2Z"
+        /><path fill="#586b56" d="M12 16h2v3h-2zm21-1h2v4h-2zM11 26h3v3h-3z" /><path fill="#f2d895" d="M14 23h5v2h-5zm13 0h5v2h-5z"/><path fill="#eadac4" d="M22 26h3v1h-1v1h-1v-1h-1Z"/><path fill="#7e805c" d="M13 34h7v2h6v-2h7v7h-8v2h-4v-2h-8Z"/><path fill="#e7d8ad" d="M14 35h6v2h3v4h-3v-1h-6zm11 2h2v-2h5v5h-5v1h-2z"/></g>
+         <g transform="translate(283 43) scale(2.95)"><path fill="#19373b" d="M8 0h2v1h-2zM19 0h2v1h-2zM7 1h1v1h-1zM10 1h1v1h-1zM18 1h1v1h-1zM21 1h1v1h-1zM7 2h1v1h-1zM10 2h1v1h-1zM13 2h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM6 3h2v1h-2zM10 3h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM17 3h2v1h-2zM21 3h1v1h-1zM6 4h1v1h-1zM10 4h2v1h-2zM15 4h3v1h-3zM21 4h1v1h-1zM24 4h4v1h-4zM2 5h3v1h-3zM7 5h1v1h-1zM10 5h1v1h-1zM15 5h2v1h-2zM20 5h1v1h-1zM22 5h2v1h-2zM27 5h1v1h-1zM2 6h1v1h-1zM5 6h6v1h-6zM16 6h6v1h-6zM26 6h1v1h-1zM3 7h1v1h-1zM25 7h2v1h-2zM4 8h2v1h-2zM24 8h1v1h-1zM27 8h1v1h-1zM5 9h1v1h-1zM26 9h1v1h-1zM5 10h1v1h-1zM8 10h2v1h-2zM16 10h3v1h-3zM25 10h3v1h-3zM5 11h1v1h-1zM7 11h1v1h-1zM10 11h1v1h-1zM15 11h1v1h-1zM18 11h2v1h-2zM27 11h1v1h-1zM5 12h1v1h-1zM7 12h4v1h-4zM15 12h5v1h-5zM26 12h1v1h-1zM4 13h1v1h-1zM7 13h1v1h-1zM10 13h1v1h-1zM15 13h1v1h-1zM18 13h2v1h-2zM25 13h3v1h-3zM4 14h1v1h-1zM8 14h2v1h-2zM16 14h3v1h-3zM27 14h1v1h-1zM32 14h2v1h-2zM4 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM26 15h1v1h-1zM31 15h1v1h-1zM34 15h1v1h-1zM5 16h1v1h-1zM10 16h1v1h-1zM25 16h1v1h-1zM30 16h1v1h-1zM34 16h1v1h-1zM6 17h2v1h-2zM24 17h3v1h-3zM29 17h1v1h-1zM33 17h2v1h-2zM8 18h3v1h-3zM16 18h2v1h-2zM26 18h4v1h-4zM32 18h1v1h-1zM10 19h1v1h-1zM16 19h1v1h-1zM28 19h2v1h-2zM32 19h1v1h-1zM9 20h1v1h-1zM16 20h1v1h-1zM29 20h1v1h-1zM32 20h1v1h-1zM8 21h1v1h-1zM11 21h1v1h-1zM15 21h1v1h-1zM19 21h1v1h-1zM29 21h1v1h-1zM32 21h1v1h-1zM8 22h1v1h-1zM12 22h1v1h-1zM15 22h1v1h-1zM19 22h2v1h-2zM29 22h1v1h-1zM32 22h1v1h-1zM8 23h2v1h-2zM11 23h2v1h-2zM14 23h1v1h-1zM19 23h3v1h-3zM29 23h1v1h-1zM32 23h1v1h-1zM9 24h1v1h-1zM14 24h5v1h-5zM22 24h1v1h-1zM28 24h1v1h-1zM32 24h1v1h-1zM8 25h1v1h-1zM11 25h1v1h-1zM23 25h1v1h-1zM27 25h1v1h-1zM31 25h1v1h-1zM8 26h1v1h-1zM11 26h3v1h-3zM24 26h3v1h-3zM30 26h1v1h-1zM9 27h3v1h-3zM14 27h10v1h-10zM29 27h1v1h-1zM11 28h1v1h-1zM14 28h1v1h-1zM27 28h2v1h-2zM12 29h15v1h-15z"/><path fill="#28545b" d="M14 3h1v1h-1zM14 4h1v1h-1zM11 5h4v1h-4zM6 8h1v1h-1zM25 8h2v1h-2zM24 9h2v1h-2zM24 10h1v1h-1zM24 11h3v1h-3zM24 12h2v1h-2zM24 13h1v1h-1zM25 14h2v1h-2zM24 15h2v1h-2zM23 16h2v1h-2zM22 17h2v1h-2zM22 18h1v1h-1z"/><path fill="#318b81" d="M12 4h1v1h-1zM26 5h1v1h-1zM25 6h1v1h-1zM4 7h1v1h-1zM24 7h1v1h-1zM7 8h1v1h-1zM20 8h4v1h-4zM6 9h1v1h-1zM21 9h3v1h-3zM6 10h1v1h-1zM22 10h2v1h-2zM22 11h2v1h-2zM22 12h2v1h-2zM22 13h2v1h-2zM22 14h3v1h-3zM21 15h3v1h-3zM33 15h1v1h-1zM20 16h3v1h-3zM33 16h1v1h-1zM20 17h2v1h-2zM32 17h1v1h-1zM20 18h2v1h-2zM23 18h1v1h-1zM31 18h1v1h-1zM17 19h1v1h-1zM20 19h2v1h-2zM27 19h1v1h-1zM31 19h1v1h-1zM18 20h3v1h-3zM28 20h1v1h-1zM16 21h3v1h-3zM20 21h1v1h-1zM28 21h1v1h-1zM30 21h2v1h-2zM10 22h2v1h-2zM18 22h1v1h-1zM21 22h1v1h-1zM23 22h3v1h-3zM27 22h2v1h-2zM30 22h2v1h-2zM10 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM22 23h1v1h-1zM24 23h5v1h-5zM31 23h1v1h-1zM25 24h3v1h-3zM31 24h1v1h-1zM24 25h3v1h-3zM30 25h1v1h-1zM29 26h1v1h-1zM27 27h2v1h-2zM25 28h2v1h-2z"/><path fill="#70c7aa" d="M13 3h1v1h-1zM13 4h1v1h-1zM24 5h2v1h-2zM3 6h2v1h-2zM11 6h5v1h-5zM22 6h3v1h-3zM5 7h5v1h-5zM16 7h8v1h-8zM8 8h5v1h-5zM14 8h6v1h-6zM7 9h14v1h-14zM7 10h1v1h-1zM10 10h6v1h-6zM19 10h3v1h-3zM6 11h1v1h-1zM11 11h4v1h-4zM20 11h2v1h-2zM6 12h1v1h-1zM11 12h4v1h-4zM20 12h2v1h-2zM5 13h2v1h-2zM11 13h4v1h-4zM20 13h2v1h-2zM5 14h1v1h-1zM15 14h1v1h-1zM21 14h1v1h-1zM20 15h1v1h-1zM32 15h1v1h-1zM19 16h1v1h-1zM31 16h2v1h-2zM18 17h2v1h-2zM30 17h2v1h-2zM18 18h2v1h-2zM24 18h2v1h-2zM30 18h1v1h-1zM18 19h2v1h-2zM22 19h5v1h-5zM30 19h1v1h-1zM10 20h1v1h-1zM17 20h1v1h-1zM21 20h3v1h-3zM25 20h3v1h-3zM30 20h2v1h-2zM9 21h2v1h-2zM21 21h7v1h-7zM9 22h1v1h-1zM16 22h2v1h-2zM22 22h1v1h-1zM26 22h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM23 23h1v1h-1zM30 23h1v1h-1zM23 24h2v1h-2zM29 24h2v1h-2zM9 25h2v1h-2zM28 25h2v1h-2zM27 26h2v1h-2zM12 27h2v1h-2zM24 27h3v1h-3zM15 28h10v1h-10z"/><path fill="#c0ecd7" d="M10 7h6v1h-6zM13 8h1v1h-1zM10 14h5v1h-5zM5 15h5v1h-5zM11 15h1v1h-1zM13 15h7v1h-7zM6 16h2v1h-2zM11 16h4v1h-4zM17 16h2v1h-2zM8 17h3v1h-3zM14 17h4v1h-4zM11 18h5v1h-5zM11 19h5v1h-5zM11 20h2v1h-2zM15 20h1v1h-1zM24 20h1v1h-1zM12 21h3v1h-3zM13 22h2v1h-2zM13 23h1v1h-1zM10 24h4v1h-4zM19 24h3v1h-3zM12 25h11v1h-11zM14 26h10v1h-10z"/><path fill="#fff5d1" d="M8 1h2v1h-2zM19 1h2v1h-2zM8 2h1v1h-1zM19 2h1v1h-1zM8 3h1v1h-1zM19 3h1v1h-1zM7 4h1v1h-1zM18 4h1v1h-1zM8 11h2v1h-2zM16 11h2v1h-2zM8 16h2v1h-2zM15 16h2v1h-2zM11 17h3v1h-3zM13 20h2v1h-2zM9 26h2v1h-2zM12 28h2v1h-2z"/><path fill="#e8ae5c" d="M9 2h1v1h-1zM20 2h1v1h-1zM9 3h1v1h-1zM20 3h1v1h-1zM8 4h2v1h-2zM19 4h2v1h-2zM8 5h2v1h-2zM17 5h3v1h-3zM8 13h2v1h-2zM16 13h2v1h-2z"/><path fill="#f19879" d="M6 14h2v1h-2zM19 14h2v1h-2z"/></g>
+         <path fill="#ac6142" d="M266 108h14v29l-7-5-7 5z"/><path fill="#f8d482" d="M268 110h10v17h-10z"/>
+        </g>
+      </svg>
+      <div id="tool-tray" role="group" aria-label="Explore features">
+        <button type="button" data-tool="0" aria-controls="tool-detail" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l5 5v13H5V3z M14 3v6h5 M8 12h8 M8 16h6"/></svg><span>Markdown</span></button>
+        <button type="button" data-tool="1" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h2v3l5-3h5a3 3 0 0 0 3-3v-3 M16 2l1.5 4.5L22 8l-4.5 1.5L16 14l-1.5-4.5L10 8l4.5-1.5z M7 14h4"/></svg><span>AI Q&amp;A</span></button>
+        <button type="button" data-tool="2" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h5v5H3z M16 3h5v4h-5z M16 17h5v4h-5z M8 12h2q2 0 2-2V7q0-2 2-2h2 M8 12h2q2 0 2 2v3q0 2 2 2h2"/></svg><span>Mind maps</span></button>
+        <button type="button" data-tool="3" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v16H3z M8 19l-2 3m10-3 2 3 M6 11l3-4 4 6 2-2 3 3"/></svg><span>Whiteboards</span></button>
+        <button type="button" data-tool="4" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 4-5 M12 6h9 M3 13l2 2 4-5 M12 13h9 M4 20h4 M12 20h9"/></svg><span>Tasks</span></button>
+        <button type="button" data-tool="5" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M7 14h1m3 0h1m3 0h1m-9 3h1m3 0h1"/></svg><span>Calendar</span></button>
+        <button type="button" data-tool="6" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V3l5 4a12 12 0 0 1 6 0l5-4v9q1 9-8 9t-8-9z M9 13v1 M15 13v1 M11 17h2"/></svg><span>Desk pets</span></button>
+        <button type="button" data-tool="7" aria-controls="tool-detail" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z M10 8l6 4-6 4z M3 9h3 M3 15h3 M18 9h3 M18 15h3"/></svg><span>Image &amp; video</span></button>
+      </div>
+      <div id="tool-detail" aria-live="polite" aria-atomic="true">
+        <h2 id="tool-title">Markdown editor</h2><p id="tool-body">Write in source mode, edit formatted text or see both side by side. Preview replacements before changing a long note.</p><a href="#draft-demo" id="tool-jump">Try editing a draft ↓</a>
+      </div>
+    </section>
+  </section>
+  <section class="intro-case" aria-labelledby="case-title">
+    <div class="case-path">
+      <p class="eyebrow" data-i="caseEyebrow">INTERACTIVE DEMO</p>
+      <h2 id="case-title" data-i="caseHeading">The book club has a new date.</h2>
+      <p data-i="caseIntro">Choose either notice to check what changed. Add a follow-up for the one detail the update left out.</p>
+      <nav id="case-links" aria-label="More demos"><a href="#qa-demo" data-i="caseQa">Ask your notes</a><a href="#task-demo" data-i="caseTask">Schedule a task</a><a href="#desktop-map" data-i="caseMap">Open a mind map</a></nav>
     </div>
     <section id="reading" aria-labelledby="read-title">
       <div class="qa-top"><span class="qa-kicker" data-i="group">Reading group</span><span data-i="sample">Fictional notes · No API calls</span></div>
@@ -873,10 +962,10 @@ openCase();
 el('language').addEventListener('click',()=>{el('qa-share-address').hidden=true;clearTimeout(copyTimer)});
 
 Object.assign(copy.en,{
-  title:'Inkstone 2.21 · Local Markdown, AI and tasks for Mac',eyebrow:'INKSTONE 2.21.0   /   FOR MAC',
-  heading:'Two notes.<br>One new date.',
-  lead:'Keep Markdown on your Mac. Ask your own model about a project, trace each change to the original line and turn loose ends into tasks.',
-  release:'Get v2.21.0 source',tryOld:'Try two notes ↓',desktopNav:'Try it',
+  title:'Inkstone 2.21 · Local Markdown, AI, mind maps and planning for Mac',eyebrow:'OPEN SOURCE   /   INKSTONE 2.21.0',
+  heading:'Markdown + AI <br>on your Mac.',
+  lead:'Build a local knowledge base from your notes. Connect your model API to chat and check sources. Map ideas, plan your week and make cover art with a pixel pet nearby.',
+  release:'Get v2.21.0 source',tryOld:'Try a demo ↓',desktopNav:'Demos',
   platform:'Apple Silicon · macOS 13+ · Windows builds are experimental and source-only.',
   macPreview:'Mac preview DMG · Apple Silicon ↗',signingNote:'Ad hoc signed. No Developer ID or Apple notarization. macOS may block the first launch.',
   share221:'Share kit',copy221:'Copy link',copied221:'Copied',group:'Reading group   /   RD-017',sample:'Fictional notes · No API calls',q:'Did the venue change too?',old:'First notice',new:'Update',oldTime:'Mar 13 · 09:00',newTime:'Mar 14 · 11:00',store:'Tide Books',unknown:'Venue not stated',
@@ -893,10 +982,10 @@ Object.assign(copy.en,{
   qaFilm:'Watch the 2.0.4 demo (22s)',askResults:'Read the 2.0.4 evaluation',qaDiscuss:'Discuss the 2.0.4 exercise ↗'
 });
 Object.assign(copy['zh-CN'],{
-  title:'砚台 Inkstone 2.21 · Mac 本地笔记、AI 问答与任务',eyebrow:'砚台 INKSTONE 2.21.0   /   MAC 版',
-  heading:'读书会改期了，<br>地点也变了吗？',
-  lead:'在 Mac 上写 Markdown，用自己的模型问一篇笔记或整个空间。点开原句核对变动，把还没定的事记成待办。',
-  release:'获取 v2.21.0 正式版源码',tryOld:'试读两篇笔记 ↓',desktopNav:'互动演示',
+  title:'砚台 Inkstone 2.21 · 本地 Markdown 编辑器、AI 问答、脑图白板与日程管理',eyebrow:'砚台 INKSTONE 2.21.0   /   开源桌面应用',
+  heading:'本地 Markdown<br>与 AI 工作台',
+  lead:'在 Mac 上写笔记，搭建本地知识库。接入自己的模型 API，随时聊天、查证原文。画脑图、排日程、做封面时，还有像素桌宠陪你。',
+  release:'获取 v2.21.0 正式版源码',tryOld:'体验示例 ↓',desktopNav:'互动演示',
   platform:'Apple 芯片 Mac · macOS 13 及以上。Windows 暂时只提供实验性源码。',
   macPreview:'Mac 试用版 DMG · Apple 芯片 ↗',signingNote:'采用临时签名，没有 Developer ID 签名，未经 Apple 公证。macOS 可能阻止首次打开。',
   share221:'分享素材包',copy221:'复制链接',copied221:'已复制',group:'读书会   /   RD-017',sample:'虚构笔记 · 无需密钥',q:'点一份通知，核对原句',old:'首次通知',new:'改期通知',oldTime:'3 月 13 日 09:00',newTime:'3 月 14 日 11:00',store:'潮汐书店',unknown:'未提及地点',
@@ -952,8 +1041,163 @@ el('rd-copy').addEventListener('click',async ()=>{
 });
 el('language').addEventListener('click',()=>{el('rd-address').hidden=true;clearTimeout(readingCopyTimer)});
 
+Object.assign(copy.en,{
+  navTools:'Features',deskArt:'Motuan and Aji reading together by a window.',toolsLabel:'Explore the tools',caseLinks:'More demos',
+  caseEyebrow:'INTERACTIVE DEMO',caseHeading:'The book club has a new date.',caseIntro:'Choose either notice to check what changed. Add a follow-up for the detail the update left out.',caseQa:'Ask your notes',caseTask:'Schedule a task',caseMap:'Open a mind map',
+  overview:'Write in Markdown and ask AI about your local knowledge base. Explore mind maps, whiteboards, tasks, calendars, desktop pets and creative tools for images and experimental video.',
+  tools:[
+  [
+    "Markdown",
+    "Markdown editor",
+    "Write in source mode, edit formatted text or see both side by side. Preview replacements before changing a long note.",
+    "Try editing a draft ↓",
+    "#draft-demo"
+  ],
+  [
+    "AI Q&A",
+    "Ask your local knowledge base",
+    "Chat freely or choose a note or space. Open citations to check the original lines. Save answer preferences or use temporary chat.",
+    "Compare two answers ↓",
+    "#qa-demo"
+  ],
+  [
+    "Mind maps",
+    "Mind maps and outlines",
+    "Turn your headings into a map, or start with a single topic. Drag a branch to a new parent and let Inkstone lay it out.",
+    "Get an editable map ↓",
+    "#desktop-map"
+  ],
+  [
+    "Whiteboards",
+    "A whiteboard for mixed media",
+    "Connect excerpts, photos and sticky notes with labeled arrows. Sketch a route or turn a rough idea into a flowchart.",
+    "Explore the board tools ↗",
+    "2.6.0"
+  ],
+  [
+    "Tasks",
+    "Tasks, boards and Gantt charts",
+    "Break a task into subtasks and add one item to several lists. Move a card on the board or drag a date range on the Gantt chart.",
+    "Try planning a task ↓",
+    "#task-demo"
+  ],
+  [
+    "Calendar",
+    "Make room in your week",
+    "Drag a task onto the calendar to reserve time. Switch between week, month and agenda to see plans alongside due dates.",
+    "Schedule a task ↓",
+    "#task-demo"
+  ],
+  [
+    "Desk pets",
+    "Meet Motuan and Aji",
+    "Read with Motuan the cat. Seven active days unlock Aji the dragon, even if you take breaks. Show a pet on your Mac desktop when you like.",
+    "See how companions work ↗",
+    "2.21.0"
+  ],
+  [
+    "Image & video",
+    "Images and experimental video",
+    "Generate and refine a cover image, then try a short clip with a compatible model. Video is experimental. Provider fees may apply.",
+    "Read the Studio guide ↗",
+    "2.4.0"
+  ]
+]
+});
+Object.assign(copy['zh-CN'],{
+  navTools:'产品功能',deskArt:'墨团和阿霁在小书房窗前读书。',toolsLabel:'选择一项功能查看介绍',caseLinks:'更多演示',
+  caseEyebrow:'互动示例',caseHeading:'读书会改期了。',caseIntro:'点开两份通知，核对时间和地点。把还没确定的事记成待办，再发邀请。',caseQa:'试问笔记',caseTask:'安排任务',caseMap:'打开脑图',
+  overview:'在 Mac 上写 Markdown，用 AI 问自己的本地知识库。通过脑图、白板、任务和日历整理思路与日程，让像素桌宠墨团和阿霁陪你写作、画图，试做实验性视频。',
+  tools:[
+  [
+    "Markdown",
+    "Markdown 编辑器",
+    "源码、正文、分栏随时切换。编辑表格，拖动大纲调整章节，替换前先看预览。单篇文本支持 10 MiB。",
+    "试改一份草稿 ↓",
+    "#draft-demo"
+  ],
+  [
+    "AI 问答",
+    "问自己的本地知识库",
+    "随时聊天，也可以指定一篇文档或整个空间。点引文核对原句，保存回答偏好，或开启临时聊天。",
+    "试试带引文的问答 ↓",
+    "#qa-demo"
+  ],
+  [
+    "脑图",
+    "思维导图与大纲",
+    "从标题大纲查看脑图，或从一个主题开始。拖动分支调整层级，自动布局理清脉络。",
+    "下载可编辑的脑图 ↓",
+    "#desktop-map"
+  ],
+  [
+    "白板",
+    "白板与流程图",
+    "在画布上摆放摘录、照片和便签，用带说明的箭头串起思路。也可以从流程图模板开始。",
+    "查看白板工具 ↗",
+    "2.6.0"
+  ],
+  [
+    "任务",
+    "列表、看板与甘特图",
+    "把任务逐层拆成小事，一件事能放进多个清单。在看板拖动卡片改状态，在甘特图直接拖出日期范围。",
+    "试着安排一件事 ↓",
+    "#task-demo"
+  ],
+  [
+    "日历",
+    "日历与日程",
+    "把待安排的任务拖到日历里。用周历留出时间，在月历和日程清单里检查计划、时段与截止日。",
+    "在周历安排时间 ↓",
+    "#task-demo"
+  ],
+  [
+    "桌宠",
+    "墨团与阿霁",
+    "和书猫墨团一起读写。累计使用七个有效日，不用连续，就能解锁小龙阿霁。在 Mac 上可以让它们来桌面陪你。",
+    "了解角色与解锁方式 ↗",
+    "2.21.0"
+  ],
+  [
+    "图片与视频",
+    "图片创作与实验性视频",
+    "生成封面，选一版继续修改。接入兼容的模型后，还可以试做短片。视频处于实验阶段，服务商可能收费。",
+    "阅读创作指南 ↗",
+    "2.4.0"
+  ]
+]
+});
+let toolIndex=0;
+function showTools(){
+  const items=t('tools');
+  const [,title,body,action,path]=items[toolIndex];
+  el('tool-tray').querySelectorAll('button').forEach((node,i)=>{
+    node.setAttribute('aria-pressed',String(i===toolIndex));
+    node.querySelector('span').textContent=items[i][0];
+  });
+  el('tool-title').textContent=title;
+  el('tool-body').textContent=body;
+  el('tool-jump').textContent=action;
+  el('tool-jump').href=path.startsWith('#')?path:'https://github.com/raistlinsha-plus/inkstone/blob/v2.21.0/docs/DELIVERY-v'+path+(lang==='en'?'.en':'')+'.md';
+}
+el('tool-tray').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-tool]');
+  if(!button)return;
+  toolIndex=Number(button.dataset.tool);
+  showTools();
+});
 function render(){
   drawReading();
+  showTools();
+  el('tool-tray').setAttribute('aria-label',t('toolsLabel'));
+  el('case-links').setAttribute('aria-label',t('caseLinks'));
+  document.querySelector('.navlinks').setAttribute('aria-label',lang==='en'?'Project':'项目导航');
+  for(const name of ['meta[property="og:title"]','meta[name="twitter:title"]'])document.querySelector(name).content=t('title');
+  for(const name of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]'])document.querySelector(name).content=t('overview');
+  document.querySelector('meta[property="og:locale"]').content=lang==='en'?'en_US':'zh_CN';
+  document.querySelector('meta[property="og:locale:alternate"]').content=lang==='en'?'zh_CN':'en_US';
+  document.querySelector('meta[property="og:image:alt"]').content=t('title');
+
   document.documentElement.lang=lang;document.title=t('title');
   document.querySelectorAll('[data-i]').forEach(node=>{if(node.dataset.i==='heading'){const [first,second]=t('heading').split('<br>');node.replaceChildren(first,document.createElement('br'),second);}else node.textContent=t(node.dataset.i)});
   el('language').lang=lang==='en'?'zh-CN':'en';el('language').textContent=lang==='en'?'中文':'English';el('language').setAttribute('aria-label',t('switchLang'));
