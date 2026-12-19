@@ -104,7 +104,8 @@ function PrivateChat({
   commandSend: boolean;
   close: () => void;
 }) {
-  const [history, setHistory] = useState<[string, string][]>([]),
+  type TemporaryReply = { text: string; finishReason: string };
+  const [history, setHistory] = useState<[string, TemporaryReply][]>([]),
     [question, setQuestion] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -139,9 +140,11 @@ function PrivateChat({
     setBusy(true);
     setError("");
     try {
-      const reply = await invoke<string>("assistant_temporary", {
+      const reply = await invoke<TemporaryReply>("assistant_temporary", {
         requestId,
-        previous: history.slice(-8),
+        previous: history.slice(-8)
+          .filter(([,answer]) => answer.finishReason === "stop")
+          .map(([prompt,answer]) => [prompt,answer.text]),
         question,
         model: provider.model,
         address: provider.baseUrl,
@@ -183,8 +186,8 @@ function PrivateChat({
       </div>
       <p>
         {t(
-          "仅发送本次聊天的最近 8 轮和当前问题。不读写长期记忆，不查资料、不联网搜索，不进入最近会话。关闭后清空，服务商仍可能保留请求。",
-          "Only this chat’s last eight turns and your question go to the provider. No memory, sources, web search or chat history. Closing clears this window. Providers may retain requests.",
+          "仅发送本次聊天最近 8 轮中的完整问答和当前问题。不读写长期记忆，不查资料、不联网搜索，不进入最近会话。关闭后清空，服务商仍可能保留请求。",
+          "Only completed exchanges from the last eight turns and your question go to the provider. No memory, sources, web search or chat history. Closing clears this window. Providers may retain requests.",
         )}
       </p>
       <small>
@@ -196,7 +199,12 @@ function PrivateChat({
         {history.map(([q, a], index) => (
           <div key={index}>
             <p>{q}</p>
-            <div>{a}</div>
+            <div>{a.text}</div>
+            {a.finishReason !== "stop" && <small role="status">
+              {a.finishReason === "length"
+                ? t("回答已达长度上限，后续提问不会携带本轮。", "Length limit reached. This exchange will be omitted from follow-ups.")
+                : t("回答未完成，后续提问不会携带本轮。", "Incomplete answer. This exchange will be omitted from follow-ups.")}
+            </small>}
           </div>
         ))}
         {busy && (

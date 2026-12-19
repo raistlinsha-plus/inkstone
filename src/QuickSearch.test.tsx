@@ -210,3 +210,32 @@ test("resume brings back unfinished tasks and pending videos, respecting hide re
     expect(restoreLocation(true).destination).toBe(v);
   }
 });
+test("answer search previews a historical branch without navigating until explicit continuation", async () => {
+  const open = vi.fn().mockResolvedValue(true);
+  api.mockImplementation(async (cmd) => {
+    if (cmd === "quick_search_history") return [{
+      id: "c", title: "Conversation", turn: "side", candidate: "selected", general: false, excerpt: "Excerpt",
+    }];
+    if (cmd === "quick_search_answer") return { question: "Previous question", text: "Entire answer", historical: true };
+    return [];
+  });
+  render(<QuickSearch workspace={workspace} library={library} onOpen={open} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("button", { name: "Chat history" }));
+  const input = screen.getByRole("combobox", { name: "Find a chat or question" });
+  fireEvent.change(input, { target: { value: "answer" } });
+  await screen.findByText("Excerpt");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByText("Entire answer");
+  expect(screen.getByText("Earlier branch")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("quick_search_answer", {
+    projectId: "a", conversation: "c", general: false, turn: "side", candidate: "selected",
+  });
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Back to results"));
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Excerpt"));
+  fireEvent.click(await screen.findByText("Continue from here"));
+  expect(open).toHaveBeenCalledWith({
+    kind: "history", id: "c", general: false, turn: "side", candidate: "selected",
+  }, "a");
+});

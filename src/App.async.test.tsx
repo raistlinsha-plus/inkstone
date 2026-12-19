@@ -3317,6 +3317,32 @@ test("an image follow-up in the chat composer opens its own saved reference befo
   expect(calls("image_generation_preview")).toHaveLength(0);
 });
 
+test("document scope resets after one turn and reuses the restriction only on request", async () => {
+  overrides.set("bootstrap", () => ({
+    settings: {...settings, chat: {...settings.chat, enabled: true, model: "fixture"}},
+    lastWorkspace: null,
+  }));
+  overrides.set("ask_question", () => syntheticAnswer);
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", {name:"问这篇文档"}));
+  const composer = await readyComposer("向当前文档提问");
+  const scope = () => screen.getByRole("combobox", {name:"本轮资料范围"}) as HTMLSelectElement;
+  fireEvent.change(scope(), {target:{value:"grounded"}});
+  fireEvent.change(composer, {target:{value:"据本文总结重点"}});
+  fireEvent.click(screen.getByRole("button", {name:"发送问题"}));
+  await screen.findByText("下一问恢复自动");
+  expect(scope().value).toBe("auto");
+  fireEvent.click(screen.getByRole("button", {name:"沿用只看本文"}));
+  expect(scope().value).toBe("grounded");
+  expect(screen.queryByText("下一问恢复自动")).toBeNull();
+  fireEvent.change(composer, {target:{value:"再说一遍"}});
+  fireEvent.click(screen.getByRole("button", {name:"发送问题"}));
+  await waitFor(() => expect(calls("assistant_ask")[1]?.[1]).toMatchObject({
+    memoryOptions:{readingMode:"grounded"},
+  }));
+});
+
 test.each(["查属性 活动编号", "/property Event ID"])(
   "a space property query skips model setup without credentials: %s", async (question) => {
     overrides.set("ask_question", () => syntheticAnswer);

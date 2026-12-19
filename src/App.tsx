@@ -3073,6 +3073,17 @@ export default function App() {
         : null;
   }
   const assistantScope = currentAssistantScope();
+  const [scopeReset, setScopeReset] = useState<{
+    key: string; conversation: string; leaf: string; path: string; previous: ReadingMode;
+  }>();
+  const reusableScope = scopeReset && scopeReset.key === effective.key &&
+    scopeReset.conversation === assistant.conversation?.id &&
+    scopeReset.leaf === assistant.conversation?.activeLeafId && scopeReset.path === assistantScope &&
+    !generalAsk && !turnRules.reading && !historyBackground && !excerpt &&
+    !draftContext.branch && reading !== scopeReset.previous ? scopeReset.previous : undefined;
+  useEffect(() => {
+    if (scopeReset && !reusableScope) setScopeReset(undefined);
+  }, [scopeReset, reusableScope]);
   const [commandSend,setCommandSend]=useState(()=>{try{return localStorage.getItem("inkstone.chat.submit")==="command"}catch{return false}});
   const personal=usePersonalMemory({
     active:native && panelOpen && panel==="ask" && (generalAsk||!!workspace),
@@ -3692,6 +3703,11 @@ export default function App() {
       if (!options?.retry) {
         setExcerpt(null);
         setOverrides({key: effective.key, mode: turnRules.mode});
+        setScopeReset(!generalAsk && !excerpt && !historyBackground && assistantScope && next.activeLeafId &&
+          turnRules.reading && turnRules.reading !== rules.readingMode
+          ? { key: effective.key, conversation: next.id, leaf: next.activeLeafId,
+              path: assistantScope, previous: turnRules.reading }
+          : undefined);
         clearMemorySelection();
       }
       streamBuffer.current?.clear();
@@ -6138,7 +6154,7 @@ export default function App() {
                     </section>
                   )}
                   {!generalAsk && assistantScope && !excerpt && !historyBackground && (
-                    <TurnScope reading={reading} title={(reading==="auto"&&!question.trim()?t("可用文档 · ","Available · "):t("本文 · ","Note · "))+basename(assistantScope)}
+                    <TurnScope reading={reading} previous={reusableScope} title={(reading==="auto"&&!question.trim()?t("可用文档 · ","Available · "):t("本文 · ","Note · "))+basename(assistantScope)}
                       pending={!!previewInput&&!turnPreview} failed={turnPreview?.failed}
                       chat={reading==="general"||turnPreview?.value==="chat"} disabled={chatBusy||composerLocked}
                       onReading={mode=>setOverrides({...turnRules,reading:mode})}/>

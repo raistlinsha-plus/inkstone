@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import ModalDialog from "../ModalDialog";
 import { useLocale } from "../i18n";
+import { invoke, type Commands } from "../platform/ipc";
 import { isImeEvent } from "../platform/ime";
 import { layout } from "../library/Organization";
 import type { LibraryView } from "../library";
@@ -114,6 +115,10 @@ export default function QuickSearch({
   const [value, setValue] = useState("");
   const [selected, setSelected] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [preview, setPreview] = useState<Commands["quick_search_answer"]["result"] & {
+    target: Extract<SearchDestination, {kind: "history"}>;
+    key: string;
+  }>();
   const [failure, setFailure] = useState("");
   const [result, setResult] = useState<{
     key: string;
@@ -231,7 +236,8 @@ export default function QuickSearch({
         kind: "history",
         id: hit.id,
         general: hit.general,
-        ...(hit.turn ? { turn: hit.turn, candidate: hit.candidate } : {}),
+        // A recent item resumes the live conversation, never a cached leaf.
+        ...(term && hit.turn ? { turn: hit.turn, candidate: hit.candidate } : {}),
       },
     });
   if (tab === "files" && !term) {
@@ -329,10 +335,19 @@ export default function QuickSearch({
         .getElementById(resultsId + "-" + active)
         ?.scrollIntoView?.({ block: "nearest" });
   }, [active, resultsId]);
-  const enter = async (target: SearchDestination) => {
+  const enter = async (target: SearchDestination, resumeHere = false) => {
     if (opening) return;
     setOpening(true);
+    setFailure("");
     try {
+      if (!resumeHere && target.kind === "history" && target.turn && target.candidate) {
+        const answer = await invoke("quick_search_answer", {
+          projectId: project || null, general: target.general,
+          conversation: target.id, turn: target.turn, candidate: target.candidate,
+        });
+        setPreview({ ...answer, target, key });
+        return;
+      }
       if (await onOpen(target, project || null)) onClose();
       else
         setFailure(
@@ -357,6 +372,30 @@ export default function QuickSearch({
       : tab === "works"
         ? t("查找图片或视频", "Find images or video")
         : null;
+  if (preview?.key === key) {
+    const back = () => { setPreview(undefined); setFailure(""); };
+    return (
+      <ModalDialog key="preview" label={t("历史回答预览", "Answer preview")}
+        className="quick-search" onClose={back} busy={opening} returnFocus={returnFocus}>
+        <div className="quick-search-filters">
+          <button type="button" onClick={back} disabled={opening}>{t("返回结果", "Back to results")}</button>
+          <strong>{preview.historical ? t("历史分支", "Earlier branch") : t("当前分支", "Current branch")}</strong>
+          <span>{t("只读预览", "Read-only preview")}</span>
+        </div>
+        <article className="quick-search-answer" tabIndex={0}>
+          <strong>{preview.question}</strong>
+          <p>{preview.text}</p>
+        </article>
+        <div className="quick-search-status" role="status">
+          {failure || t("从这里继续后，追问和默认导出将使用此处的分支。", "Continuing here will use this branch for follow-ups and default exports.")}
+        </div>
+        <button type="button" className="quick-search-full" disabled={opening}
+          onClick={() => void enter(preview.target, true)}>
+          {t("从这里继续", "Continue from here")} <ArrowRight size={15} />
+        </button>
+      </ModalDialog>
+    );
+  }
   return (
     <ModalDialog
       label={t("搜索工作台", "Search workspace")}

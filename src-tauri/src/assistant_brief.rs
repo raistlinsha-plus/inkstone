@@ -225,6 +225,7 @@ pub(super) fn load(
             let body: Option<String> = db
                 .query_row(
                     "SELECT json_extract(response, '$.text') FROM candidates WHERE id=?
+                       AND coalesce(json_extract(response, '$.finishReason'),'stop')='stop'
                        AND coalesce(json_array_length(response, '$.sources'),0)=0
                        AND coalesce(json_array_length(response, '$.externalSources'),0)=0
                        AND json_extract(response, '$.memory.history') IS NULL",
@@ -368,5 +369,35 @@ mod turn_references {
         assert!(w.ordinals.contains("第6轮"));
         assert!(requested_window(&pairs, &[3, 6, 7], &[4], 16000).is_err());
         assert!(requested_window(&pairs, &[3, 6, 7], &[6], 125).is_err());
+    }
+}
+
+
+#[test]
+fn only_finished_direct_answers_can_supply_history_or_a_previous_answer() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE turns(id TEXT, parent_turn_id TEXT, conversation_id TEXT, question TEXT, selected_candidate_id TEXT);
+        CREATE TABLE candidates(id TEXT, turn_id TEXT, status TEXT, response TEXT);
+        CREATE TABLE turn_sources(turn_id TEXT,selection TEXT);
+        INSERT INTO turns VALUES('t',NULL,'c','Question','a');").unwrap();
+    for (reason, status, eligible) in [
+        ("stop", "complete", true),
+        ("length", "complete", false),
+        ("interrupted", "failed", false),
+        ("content_filter", "complete", false),
+        ("unknown", "complete", false),
+    ] {
+        db.execute("DELETE FROM candidates", []).unwrap();
+        let body = serde_json::json!({"text":"Answer","trace":{"route":"direct"},"finishReason":reason});
+        db.execute(
+            "INSERT INTO candidates VALUES('a','t',?1,?2)",
+            params![status, body.to_string()],
+        ).unwrap();
+        for requested in [&[][..], &[1][..]] {
+            let history = load(&db, "c", Some("t"), requested).unwrap();
+            assert_eq!(!history.exchanges.is_empty(), eligible, "{reason}");
+            assert_eq!(history.previous_answer.is_some(), eligible, "{reason}");
+            assert_eq!(!history.requests.is_empty(), eligible, "{reason}");
+        }
     }
 }

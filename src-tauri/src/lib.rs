@@ -3339,6 +3339,7 @@ pub fn run() {
             assistant_commands::assistant_ask,
             workspace_search::quick_search_passages,
             workspace_search::quick_search_history,
+            workspace_search::quick_search_answer,
             space_rules::space_answer_rules,
             space_rules::save_space_answer_rules,
             space_rules::preview_space_retrieval,
