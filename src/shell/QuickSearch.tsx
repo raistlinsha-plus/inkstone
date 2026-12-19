@@ -8,6 +8,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   searchPassages,
   searchHistory,
+  previewAnswer,
+  type HistoryPreview,
   searchTasks,
   searchCreations,
   type HistoryHit,
@@ -22,7 +24,6 @@ import {
 } from "lucide-react";
 import ModalDialog from "../ModalDialog";
 import { useLocale } from "../i18n";
-import { invoke, type Commands } from "../platform/ipc";
 import { isImeEvent } from "../platform/ime";
 import { layout } from "../library/Organization";
 import type { LibraryView } from "../library";
@@ -115,7 +116,7 @@ export default function QuickSearch({
   const [value, setValue] = useState("");
   const [selected, setSelected] = useState(0);
   const [opening, setOpening] = useState(false);
-  const [preview, setPreview] = useState<Commands["quick_search_answer"]["result"] & {
+  const [preview, setPreview] = useState<HistoryPreview & {
     target: Extract<SearchDestination, {kind: "history"}>;
     key: string;
   }>();
@@ -341,7 +342,7 @@ export default function QuickSearch({
     setFailure("");
     try {
       if (!resumeHere && target.kind === "history" && target.turn && target.candidate) {
-        const answer = await invoke("quick_search_answer", {
+        const answer = await previewAnswer({
           projectId: project || null, general: target.general,
           conversation: target.id, turn: target.turn, candidate: target.candidate,
         });
