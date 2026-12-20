@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.1.0 · Stable · 10299
+
+[中文说明](docs/DELIVERY-v3.1.0.md) · [Release guide](docs/DELIVERY-v3.1.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)
+
+- Protect late edits during navigation and quit, copy managed attachments on Save As, and verify managed drafts in portable upgrade backups.
+- Preview historical answers before changing branches. Keep incomplete replies out of direct follow-ups and guard unresolved video orders against duplicate submissions.
+- Compare two fictional notices offline, save a corrected plan with a task, and resume individual notes. Improve evidence selection for numbered comparisons and corrections.
+- Promotes the RC 1 feature set. The Apple Silicon DMG uses an ad hoc signature. Windows remains experimental and source only.
+
 ## v3.1.0-rc.1 · Release candidate · 10298
 
 [中文说明](docs/DELIVERY-v3.1.0-rc.1.md) · [Release guide](docs/DELIVERY-v3.1.0-rc.1.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0-rc.1)

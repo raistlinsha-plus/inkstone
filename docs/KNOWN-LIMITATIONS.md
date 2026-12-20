@@ -1,8 +1,8 @@
 # Known limitations
 
-## v3.1.0-rc.1 · build 10298
+## v3.1.0 · build 10299
 
-- [Apple Silicon prerelease](DELIVERY-v3.1.0-rc.1.en.md) with an ad hoc signature. No Developer ID or Apple notarization. Keep a separate backup and the previous app. Windows remains experimental.
+- [Apple Silicon release](DELIVERY-v3.1.0.en.md) with an ad hoc signature. No Developer ID or Apple notarization. Keep a separate backup and the previous app. Windows remains experimental.
 - Reading positions are local. Attachment copying is limited to 1,024 files and 100 MiB per managed note. Video order matching is local to one space and installation.
 - The offline exercise uses fictional notices. The retrieval report measures evidence selection on synthetic notes. Independent model evaluation and a two-week user trial remain outstanding.
 

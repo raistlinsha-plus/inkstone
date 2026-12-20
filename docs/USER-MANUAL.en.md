@@ -1,8 +1,8 @@
-# Inkstone desktop user guide · v3.1.0-rc.1
+# Inkstone desktop user guide · v3.1.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.1.0-rc.1.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.1.0.en.md)
 
-**Try the 3.1 release candidate.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put, then save a note with a task. Both notices are fictional. No API key is required.
+**Try Inkstone 3.1 offline.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put, then save a note with a task. Both notices are fictional. No API key is required.
 
 Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
 

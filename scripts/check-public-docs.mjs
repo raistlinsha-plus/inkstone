@@ -46,6 +46,8 @@ const currentDocuments = [
   "docs/ROADMAP.zh-CN.md",
   "docs/DELIVERY-v1.5.0.md",
   "docs/DELIVERY-v1.5.0.en.md",
+  "docs/DELIVERY-v3.1.0.md",
+  "docs/DELIVERY-v3.1.0.en.md",
   "docs/DELIVERY-v3.1.0-rc.1.md",
   "docs/DELIVERY-v3.1.0-rc.1.en.md",
   "evals/v3.1-rc/README.md",

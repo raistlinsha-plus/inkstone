@@ -1,5 +1,7 @@
 # Inkstone roadmap
 
+> [Inkstone 3.1](DELIVERY-v3.1.0.en.md) adds offline practice, per-note reading positions, independent attachment copies and history previews. Check broad totals against all relevant records.
+
 > [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
 
 ## Previous release · 2.21.0 (10292)
