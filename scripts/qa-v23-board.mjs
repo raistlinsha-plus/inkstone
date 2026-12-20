@@ -59,7 +59,7 @@ async function verify(width, height, timezoneId, colorScheme) {
   try {
     await page.goto(url.href);
     const button = (name) => page.getByRole("button", { name, exact: true });
-    await button("搜索工作台").click();
+    await button("搜索与继续").click();
     const search = page.getByRole("combobox", { name: "查找标题或原文" });
     await search.waitFor();
     assert.equal(

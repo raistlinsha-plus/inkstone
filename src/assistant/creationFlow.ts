@@ -38,6 +38,7 @@ export interface VideoRun extends ClipOptions {
   status:
     | "rejected"
     | "unknown"
+    | "cleared"
     | "queued"
     | "in_progress"
     | "completed"
@@ -60,6 +61,7 @@ export const runStatus = (run: VideoRun) =>
   ({
     rejected: t("提交被拒绝", "Submission rejected"),
     unknown: t("受理情况未知", "Submission uncertain"),
+    cleared: t("已手动确认未受理", "Manually confirmed absent"),
     queued: t("排队中", "Queued"),
     in_progress: t("正在生成", "Generating"),
     completed: t("待下载", "Ready to download"),

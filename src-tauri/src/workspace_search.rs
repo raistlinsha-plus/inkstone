@@ -94,6 +94,85 @@ pub async fn quick_search_history(
         .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerPreview {
+    question: String,
+    text: String,
+    historical: bool,
+    draft_conflict: bool,
+}
+
+// Preview the exact selected answer in its own space. No conversation load,
+// draft restore, candidate switch or active workspace change is needed.
+#[tauri::command]
+pub async fn quick_search_answer(
+    state: State<'_, AppState>,
+    project_id: Option<String>,
+    general: bool,
+    conversation: String,
+    turn: String,
+    candidate: String,
+) -> Result<AnswerPreview, String> {
+    let ws = target(&state, project_id.as_deref())?;
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let owner = if general {
+            assistant::GENERAL_OWNER.to_owned()
+        } else {
+            assistant::workspace_id(&data, &ws)
+        };
+        let _guard = crate::maintenance::mutation(&data)?;
+        let db = assistant::open(&data)?;
+        answer_preview(&db, &owner, &conversation, &turn, &candidate)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn answer_preview(
+    db: &rusqlite::Connection,
+    owner: &str,
+    conversation: &str,
+    turn: &str,
+    candidate: &str,
+) -> Result<AnswerPreview, String> {
+    let (question, text, historical, leaf, has_text, context) = db.query_row(
+        "WITH RECURSIVE lineage(id) AS (
+            SELECT active_leaf_id FROM conversations WHERE id=?1 AND workspace_id=?2 AND archived=0
+            UNION
+            SELECT t.parent_turn_id FROM turns t JOIN lineage l ON l.id=t.id WHERE t.conversation_id=?1
+         )
+         SELECT t.question, json_extract(a.response,'$.text'),
+                NOT EXISTS(SELECT 1 FROM lineage WHERE id=t.id),
+                c.active_leaf_id, length(trim(c.draft))>0, c.draft_context
+         FROM conversations c JOIN turns t ON t.conversation_id=c.id
+         JOIN candidates a ON a.id=t.selected_candidate_id AND a.turn_id=t.id
+         WHERE c.id=?1 AND c.workspace_id=?2 AND c.archived=0
+           AND t.id=?3 AND a.id=?4 AND json_valid(a.response)",
+        rusqlite::params![conversation, owner, turn, candidate],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, Option<String>>(3)?,
+                r.get::<_, bool>(4)?, r.get::<_, String>(5)?)),
+    ).map_err(|_| "历史回答已变化，请重新搜索。".to_owned())?;
+    // An edited question has its own parent (possibly the root). Ordinary
+    // drafts belong to the live leaf. Do not expose draft contents in search.
+    let context: assistant::DraftContext = serde_json::from_str(&context)
+        .map_err(|_| "无法核对会话草稿，请先打开原会话。".to_owned())?;
+    let draft_conflict = match &context.branch {
+        Some(branch) => branch.parent_turn_id.as_deref() != Some(turn),
+        None => {
+            (has_text || context != assistant::DraftContext::default())
+                && leaf.as_deref() != Some(turn)
+        }
+    };
+    Ok(AnswerPreview {
+        question,
+        text,
+        historical,
+        draft_conflict,
+    })
+}
+
 fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, String> {
     let local_owner = assistant::workspace_id(data, ws);
     let mut hits = vec![];
@@ -147,7 +226,7 @@ fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, 
             }
         }
     }
-    // Limit matching to the selected answer, never tool receipts, hidden branches or stored context.
+    // Search selected answers on every branch. Opening a hit first previews it read-only.
     if !query.trim().is_empty() {
         let _guard = crate::maintenance::mutation(data)?;
         let db = assistant::open(data)?;
@@ -190,6 +269,85 @@ fn history(data: &Path, ws: &Workspace, query: &str) -> Result<Vec<HistoryHit>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preview_preserves_active_parent_and_export_and_checks_ownership() {
+        let data = tempfile::tempdir().unwrap();
+        let owner = assistant::GENERAL_OWNER;
+        let c = assistant::create(data.path(), owner, None, "".into(), None).unwrap();
+        let db = assistant::open(data.path()).unwrap();
+        for (turn, parent) in [
+            ("first", None),
+            ("current", Some("first")),
+            ("other", Some("first")),
+        ] {
+            db.execute(
+                "INSERT INTO turns(id,conversation_id,parent_turn_id,question,created_at,selected_candidate_id)
+                 VALUES(?1,?2,?3,?1,'now',?1)",
+                rusqlite::params![turn, c.id, parent],
+            ).unwrap();
+            db.execute(
+                "INSERT INTO candidates(id,turn_id,request_id,status,created_at,response,process_id)
+                 VALUES(?1,?1,?1,'complete','now',json_object('text',?1),'test')",
+                [turn],
+            ).unwrap();
+        }
+        db.execute(
+            "UPDATE conversations SET active_leaf_id='current' WHERE id=?",
+            [&c.id],
+        )
+        .unwrap();
+        let before = assistant::export(data.path(), owner, &c.id).unwrap();
+        let old = answer_preview(&db, owner, &c.id, "other", "other").unwrap();
+        assert!(old.historical);
+        assert!(!old.draft_conflict);
+        assert_eq!(old.text, "other");
+        assert!(
+            !answer_preview(&db, owner, &c.id, "first", "first")
+                .unwrap()
+                .historical
+        );
+        assert!(answer_preview(&db, owner, &c.id, "other", "current").is_err());
+        assert!(answer_preview(&db, "wrong", &c.id, "other", "other").is_err());
+        let chat = assistant::get(data.path(), owner, &c.id).unwrap();
+        assert_eq!(chat.active_leaf_id.as_deref(), Some("current"));
+        assert_eq!(chat.revision, c.revision);
+        assert_eq!(
+            assistant::export(data.path(), owner, &c.id)
+                .unwrap()
+                .markdown,
+            before.markdown
+        );
+        for (context, blocked_here, blocked_other) in [
+            (serde_json::json!({}), false, true),
+            (
+                serde_json::json!({"branch":{"parentTurnId":"first"}}),
+                true,
+                true,
+            ),
+            (
+                serde_json::json!({"branch":{"parentTurnId":null}}),
+                true,
+                true,
+            ),
+            (
+                serde_json::json!({"branch":{"parentTurnId":"other"}}),
+                true,
+                false,
+            ),
+        ] {
+            db.execute(
+                "UPDATE conversations SET draft='unsent',draft_context=?1 WHERE id=?2",
+                rusqlite::params![context.to_string(), &c.id],
+            )
+            .unwrap();
+            for (turn, blocked) in [("current", blocked_here), ("other", blocked_other)] {
+                let preview = answer_preview(&db, owner, &c.id, turn, turn).unwrap();
+                assert_eq!(preview.draft_conflict, blocked);
+                assert!(!serde_json::to_string(&preview).unwrap().contains("unsent"));
+            }
+        }
+    }
+
     #[test]
     fn selected_space_only_and_edits_invalidate_old_passages() {
         let data = tempfile::tempdir().unwrap();

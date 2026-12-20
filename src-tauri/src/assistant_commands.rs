@@ -542,18 +542,25 @@ pub fn assistant_memories(
     assistant::cards::manage(&state.data_dir,&owner,if general {assistant::GENERAL_OWNER} else {&owner},change)
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemporaryReply {
+    text: String,
+    finish_reason: String,
+}
+
 /// No SQL conversation, lookup, draft, settings write or retrieval. A temporary exchange
 /// exists only in the foreground component until the dialog is dismissed.
 #[tauri::command]
 pub async fn assistant_temporary(
     state: State<'_, AppState>, request_id:String, question:String,
     previous:Vec<(String,String)>, model:String, address:String
-) -> Result<String,String> {
+) -> Result<TemporaryReply,String> {
     temporary(&state,request_id,question,previous,model,address).await
 }
 pub(crate) async fn temporary(
     state:&AppState, request_id:String,question:String,previous:Vec<(String,String)>,model:String,address:String
-)->Result<String,String>{
+)->Result<TemporaryReply,String>{
     if !request_id.starts_with("temp-") || request_id.len()>90 || question.trim().is_empty()
       || question.chars().count()>1500 || previous.len()>8 {
         return Err("临时问题或上下文超出限制".into());
@@ -576,6 +583,6 @@ pub(crate) async fn temporary(
             "你是砚台的临时聊天助手。只依据本次对话和通用知识回答，没有任何资料、工具和其他对话的访问权限。",
             &previous,question.trim(),None,crate::providers::ReplyKind::General,&cancel,None,&request_id
         ).await?;
-        Ok(answer.text)
+        Ok(TemporaryReply { text: answer.text, finish_reason: answer.finish_reason })
     }).await
 }

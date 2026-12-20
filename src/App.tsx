@@ -131,7 +131,9 @@ import {
 import Editor, { type EditorMode, type InsertionTarget } from "./Editor";
 import ImportDialog from "./ImportDialog";
 import {
+  forgetEditorSession,
   readEditorSession,
+  resumeEditorSession,
   saveEditorSession,
   type EditorPosition,
 } from "./document/editorSession";
@@ -157,7 +159,9 @@ import { chatTarget, modelsFor } from "./modelCatalog";
 import SettingsModal from "./SettingsModal";
 import Sources from "./shell/Sources";
 import SpaceNavigation from "./shell/SpaceNavigation";
-import QuickSearch, { type SearchDestination } from "./shell/QuickSearch";
+import { flushSync } from "react-dom";
+import NoticePractice from "./shell/NoticePractice";
+import QuickSearch, { historyDraftWarning, type SearchDestination } from "./shell/QuickSearch";
 import { initializeFreshRail, restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import { officeImportLink } from "./library/officeOriginal";
 import WorkspaceRail from "./shell/WorkspaceRail";
@@ -177,6 +181,16 @@ import type {
 } from "./types";
 
 type OpeningSource = SearchResult & { requireVersion?: true };
+type HistoryOrigin = ClipOrigin & { fromSearch?: true };
+
+// Check the in-memory draft as well as the stored one. Debounced edits may
+// not have reached the database at the time of the read-only preview.
+function guardHistoryDraft(turn: string, leaf: string | null, draft: string, context?: AssistantDraftContext) {
+  const conflict = context?.branch
+    ? context.branch.parentTurnId !== turn
+    : leaf !== turn && (draft.trim() || context?.sources || context?.webAccess === "local-only");
+  if (conflict) throw Error(historyDraftWarning(t));
+}
 type CitationPreview = {
   source: SearchResult;
   choices: SearchResult[];
@@ -241,6 +255,8 @@ export default function App() {
     ...catalog,
     projects: catalog.projects.map(p => p.systemTitle ? { ...p, title: defaultTitle } : p),
   }), [catalog, defaultTitle]);
+  // Async workspace changes may open a note before React renders its catalogue.
+  const sessionDocuments = useRef(libraryView.documents);
   const activeProjects = libraryView.projects.filter((project) => !project.archived);
   const workspace = useMemo(() => {
     if (rawWorkspace?.managedProjectId === "inbox" && rawWorkspace.name === "我的文档" &&
@@ -266,9 +282,11 @@ export default function App() {
   const searchInput = useRef<HTMLInputElement>(null);
   const [quickNote,setQuickNote] = useState(false);
   const [quickSearch, setQuickSearch] = useState(false);
+  const [noticePractice, setNoticePractice] = useState(false);
+  const practiceSpace = activeProjects.find(p => p.id === workspace?.managedProjectId) ?? activeProjects[0];
   const searchOrigin = useRef<HTMLElement | undefined>(undefined);
   const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
-  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:ClipOrigin} | null>(null);
+  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:HistoryOrigin} | null>(null);
   function showQuickSearch() {
     if (!workspaceRef.current || globalThis.document.querySelector('[role="dialog"]')) return;
     const origin = globalThis.document.activeElement;
@@ -746,6 +764,9 @@ export default function App() {
   const workspaceTransition = useRef(false);
   const [workspaceBusy, setWorkspaceBusy] = useState(false);
   const closingRef = useRef(false);
+  const [closing, setClosing] = useState(false);
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const documentMutation = useRef(false);
   const [noteImageEdit,setNoteImageEdit] = useState<{note:LibraryDocument; clicked?:{name:string; start?:number}} | null>(null);
   function editNoteImage(clicked?: {name:string; start?:number}) {
     const current=syncEditor();
@@ -786,7 +807,7 @@ export default function App() {
     saveCurrent,
   } = useDocumentPersistence({
     workspaceRef,
-    libraryMutationBusy: libraryMutationBusy || nameBusy,
+    libraryMutationBusy: libraryMutationBusy || nameBusy || workspaceBusy || documentBusy || closing,
     formatError: displayError,
     onError: fail,
     onSaved(warning) {
@@ -796,11 +817,23 @@ export default function App() {
       if (!warning) void refreshStats();
     },
   });
-  function rememberPosition(selection?: number, scroll?: number) {
-    const ws = workspaceRef.current,
-      current = docRef.current;
-    if (!ws || !current) return;
-    saveEditorSession(ws.root, current.path, mode, { selection, scroll });
+  const positionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(positionTimer.current), []);
+  const sessionDocumentId = useRef<string | undefined>(undefined);
+  function rememberPosition(capture = true) {
+    window.clearTimeout(positionTimer.current);
+    const ws = workspaceRef.current, current = docRef.current;
+    if (!ws || !current || (ws.managedProjectId && !sessionDocumentId.current)) return;
+    let coordinates: EditorPosition | undefined;
+    try {
+      if (capture) coordinates = editorHandle.current?.capturePosition();
+    } catch {
+      // A detached editor may already have been destroyed during navigation.
+    }
+    saveEditorSession(ws.root, current.path, editorModeRef.current, coordinates, {
+      documentId: sessionDocumentId.current,
+      hash: current.content === current.saved && !current.conflict ? current.hash : undefined,
+    });
   }
   const [nameDialog, setNameDialog] = useState<
     "new" | "rename" | "copy" | null
@@ -897,6 +930,7 @@ export default function App() {
     return (
       interaction.current.busy ||
       interaction.current.booting ||
+      documentMutation.current ||
       !!libraryMutation.current ||
       !!calendarWrite.current ||
       !!nameMutation.current ||
@@ -1112,7 +1146,10 @@ export default function App() {
   async function refreshLibraryData() {
     const request = ++libraryRefreshSequence.current;
     const next = await invoke("library_list");
-    if (request === libraryRefreshSequence.current) setLibraryView(next);
+    if (request === libraryRefreshSequence.current) {
+      sessionDocuments.current = next.documents;
+      setLibraryView(next);
+    }
     return next;
   }
   async function refreshFiles() {
@@ -1235,8 +1272,13 @@ export default function App() {
           setStats(ws.stats);
           if (ws.warning) notify(ws.warning);
           const saved = readEditorSession(ws.root);
-          if (saved) await openPath(saved.path, undefined, true, saved);
-          const existing = !!saved || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
+          // A renamed document keeps its ID. Never reopen a replacement at the old path.
+          const resumePath = ws.managedProjectId
+            ? openedLibrary.documents.find(d => d.projectId === ws.managedProjectId && d.status === "ready" &&
+                (saved?.documentId ? d.id === saved.documentId : d.path === saved?.path))?.path
+            : saved?.path;
+          if (resumePath) await openPath(resumePath, undefined, true);
+          const existing = !!resumePath || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
           if (!disposed) {
             if (!existing) initializeFreshRail();
             setPendingWork(restoreLocation(existing));
@@ -1260,7 +1302,7 @@ export default function App() {
   }, [startupAttempt]);
 
   useEffect(() => {
-    rememberPosition();
+    rememberPosition(false);
   }, [mode]);
   useEffect(() => {
     if (!document || !native) return;
@@ -1310,9 +1352,22 @@ export default function App() {
     }, 3500);
     return () => clearInterval(timer);
   }, [document?.path]);
+  function inputReady() {
+    if (!editorHandle.current?.isComposing?.() &&
+        !window.document.querySelector(".app-shell [data-ime-composing]")) return true;
+    notify(t("请先完成输入法选字，再重试。", "Finish composing text, then try again."));
+    return false;
+  }
   const quit = useEffectEvent(async () => {
     if (closingRef.current) return;
+    if (!inputReady() || workspaceTransition.current || documentMutation.current) {
+      if (workspaceTransition.current || documentMutation.current)
+        notify(t("请等待文档或空间切换完成后再退出。", "Wait until the document or workspace finishes switching before quitting."));
+      await invoke("cancel_app_quit").catch(fail);
+      return;
+    }
     closingRef.current = true;
+    setClosing(true);
     try {
       if (briefBusy.current) {
         closingRef.current = false;
@@ -1384,24 +1439,17 @@ export default function App() {
       await Promise.all(stopping.map(run => run.finished));
       await flushRevisions();
       cancelSearch();
-      const ws = workspaceRef.current;
-      const current = docRef.current;
-      if (ws && current && editorHandle.current) {
-        try {
-          const lastPosition = editorHandle.current.capturePosition();
-          if (lastPosition)
-            saveEditorSession(ws.root, current.path, editorModeRef.current, lastPosition);
-        } catch {
-          // The view can already be tearing down. Document and drafts were saved above.
-        }
-      }
+      if (editorHandle.current) rememberPosition();
       for (const guard of imageGuards) await guard?.cancelGeneration();
       await invoke("quit_app");
     } catch (e) {
       closingRef.current = false;
       fail(e);
     } finally {
-      if (!closingRef.current) await invoke("cancel_app_quit").catch(fail);
+      if (!closingRef.current) {
+        setClosing(false);
+        await invoke("cancel_app_quit").catch(fail);
+      }
     }
   });
   useEffect(() => {
@@ -1451,27 +1499,51 @@ export default function App() {
     return () => window.removeEventListener("keydown", handler);
   });
   async function mayLeave() {
-    try {
-      await assistant.flushForNavigation();
-    } catch (e) {
-      fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
-      return false;
-    }
-    try {
-      await saveCurrent();
-      return true;
-    } catch (e) {
+    if (!inputReady()) return false;
+    const root = workspaceRef.current?.root;
+    const original = docRef.current;
+    const current = () => workspaceRef.current?.root === root &&
+      docRef.current?.revision === original?.revision && docRef.current?.path === original?.path;
+    async function saveQuestions() {
       try {
-        await persistDraft();
-      } catch (draftError) {
-        fail(draftError);
+        await assistant.flushForNavigation();
+        return current() && inputReady();
+      } catch (e) {
+        fail(`问答草稿未保存，已保留当前空间：${displayError(e)}`);
         return false;
       }
-      return confirm(`${displayError(e)}。继续切换会保留恢复草稿。`, {
-        title: msg("保留草稿并继续？"),
-        kind: "warning",
-      });
     }
+    if (!(await saveQuestions())) return false;
+    // Reads and saves can be slow. Drain edits made during each await,
+    // stopping if another navigation has already replaced this editor.
+    while (current() && inputReady()) {
+      try {
+        await saveCurrent();
+        // The composer remains editable during the file write. Drain it again,
+        // then read the editor so neither buffer can change behind the other.
+        if (!current() || !inputReady() || !(await saveQuestions())) return false;
+        const live = syncEditor();
+        if (!live || (live.content === live.saved && !live.conflict)) return true;
+      } catch (e) {
+        if (!current() || !inputReady()) return false;
+        const snapshot = syncEditor();
+        try {
+          await persistDraft();
+        } catch (draftError) {
+          fail(draftError);
+          return false;
+        }
+        if (!current() || !inputReady()) return false;
+        if (syncEditor()?.content !== snapshot?.content) continue;
+        if (!(await confirm(`${displayError(e)}。继续切换会保留恢复草稿。`, {
+          title: msg("保留草稿并继续？"),
+          kind: "warning",
+        }))) return false;
+        if (!current() || !inputReady() || !(await saveQuestions())) return false;
+        if (syncEditor()?.content === snapshot?.content) return true;
+      }
+    }
+    return false;
   }
   async function chooseWorkspace() {
     if (!native) {
@@ -1544,20 +1616,24 @@ export default function App() {
       previousEpoch = workspaceEpoch.current;
     if (
       (!committedReopen && !(await mayLeave())) ||
-      (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic())) ||
+      !inputReady() ||
       request !== openSequence.current ||
       previousEpoch !== workspaceEpoch.current ||
       (!committedReopen && navigationBlocked())
     )
       return false;
-    const epoch = ++workspaceEpoch.current;
+    let epoch = previousEpoch;
     rememberPosition();
     workspaceTransition.current = true;
     setWorkspaceBusy(true);
-    cancelSearch();
-    ++calendarLoadSequence.current;
     let entered = false;
     try {
+      if (projectId !== workspaceRef.current?.managedProjectId && !(await mayInterruptTopic()))
+        return false;
+      if (epoch !== workspaceEpoch.current || request !== openSequence.current) return false;
+      epoch = ++workspaceEpoch.current;
+      cancelSearch();
+      ++calendarLoadSequence.current;
       const ws = await invoke("open_library", {
         projectId: projectId ?? null,
       });
@@ -1637,7 +1713,7 @@ export default function App() {
     setWelcome(true);
     revealDocumentPane();
   }
-  async function openSearchDestination(result: SearchDestination, projectId: string | null, origin?:ClipOrigin) {
+  async function openSearchDestination(result: SearchDestination, projectId: string | null, origin?:HistoryOrigin) {
     if (!workspaceRef.current || navigationBlocked()) return false;
     const scopeChanged = !!projectId && workspaceRef.current.managedProjectId !== projectId;
     if (result.kind === "lookup") {
@@ -1664,8 +1740,12 @@ export default function App() {
       return true;
     }
     if (result.kind==="creation") return false;
-    if (result.kind==="history" && result.turn && result.candidate)
-      origin={conversation:result.id,general:result.general,turn:result.turn,candidate:result.candidate};
+    if (result.kind==="history" && result.turn && result.candidate) {
+      const live = assistantRef.current.conversation;
+      if (live?.id === result.id && result.general === generalAsk)
+        guardHistoryDraft(result.turn, live.activeLeafId, questionRef.current, draftContextRef.current);
+      origin={conversation:result.id,general:result.general,turn:result.turn,candidate:result.candidate,fromSearch:true};
+    }
     if (result.kind === "file") {
       if (projectId) {
         const item = libraryView.documents.find(d => d.projectId === projectId && d.path === result.path && d.status === "ready");
@@ -1843,20 +1923,38 @@ export default function App() {
       operation.finish();
     }
   }
+  async function withDocumentLocked(action: () => Promise<void>) {
+    if (navigationBlocked() || !inputReady()) return;
+    documentMutation.current = true;
+    setDocumentBusy(true);
+    ++openSequence.current;
+    try {
+      await action();
+    } finally {
+      documentMutation.current = false;
+      setDocumentBusy(false);
+    }
+  }
   async function trashLibraryDocument(doc: LibraryDocument, restore: boolean) {
     if (navigationBlocked()) return;
     const epoch = workspaceEpoch.current;
-    if (!(await mayLeave())) return;
-    if (epoch !== workspaceEpoch.current || navigationBlocked()) return;
-    await invoke("library_trash", { id: doc.id, restore });
-    if (doc.path === docRef.current?.path && !restore) {
-      setDocument(null);
-      docRef.current = null;
-      setWelcome(true);
-    }
-    await refreshLibrary();
-    await refreshFiles();
-    setIndexDirty(true);
+    if (!(await mayLeave()) || epoch !== workspaceEpoch.current) return;
+    await withDocumentLocked(async () => {
+      await invoke("library_trash", { id: doc.id, restore });
+      const ws = workspaceRef.current;
+      if (!restore && ws?.managedProjectId === doc.projectId)
+        forgetEditorSession(ws.root, doc.path, doc.id);
+      if (!restore && (sessionDocumentId.current === doc.id ||
+          (ws?.managedProjectId === doc.projectId && doc.path === docRef.current?.path))) {
+        sessionDocumentId.current = undefined;
+        setDocument(null);
+        docRef.current = null;
+        setWelcome(true);
+      }
+      await refreshLibrary();
+      await refreshFiles();
+      setIndexDirty(true);
+    });
   }
   useEffect(() => {
     if (!native) return;
@@ -1966,11 +2064,13 @@ export default function App() {
     const request = ++openSequence.current,
       epoch = workspaceEpoch.current;
     const current = () =>
-      request === openSequence.current && epoch === workspaceEpoch.current;
+      request === openSequence.current && epoch === workspaceEpoch.current &&
+      !closingRef.current;
     if (!skipLeave && !(await mayLeave())) return false;
     if (!current() || calendarWrite.current || workspaceTransition.current)
       return false;
     if (!skipLeave) rememberPosition();
+    const requestedPassage = !!target;
     ++calendarLoadSequence.current;
     setCalendarBusy(false);
     try {
@@ -1991,6 +2091,7 @@ export default function App() {
         content = file.draft.content;
         recovered = true;
       }
+      if (!current() || !inputReady()) return false;
       if (!skipLeave && !(await mayLeave())) return false;
       if (!current()) return false;
       const live = docRef.current;
@@ -2030,7 +2131,9 @@ export default function App() {
             msg("当前正文与引用快照无法匹配。打开当前文档时将跳过原引用行号。"),
             { title: msg("引用版本不匹配"), kind: "warning" },
           );
-          if (!openCurrent || !current()) return false;
+          if (!openCurrent || !current() || !inputReady()) return false;
+          if (!skipLeave && !(await mayLeave())) return false;
+          if (!current()) return false;
           target = undefined;
         }
       }
@@ -2063,6 +2166,15 @@ export default function App() {
       setRangeOwner("");
       if (expandedOrigin.current && !citationOpenInFlight.current && !restore) {
         clearDocumentWorkbench();
+      }
+      const ws = workspaceRef.current;
+      const documentId = ws?.managedProjectId
+        ? sessionDocuments.current.find(d => d.projectId === ws.managedProjectId && d.path === path && d.status === "ready")?.id
+        : undefined;
+      sessionDocumentId.current = documentId;
+      const resumable = ws && (!ws.managedProjectId || documentId);
+      if (!restore && !requestedPassage && resumable && !recovered && !file.missing) {
+        restore = resumeEditorSession(ws.root, path, documentId, file.hash);
       }
       setPosition(restore);
       setDocument(next);
@@ -2100,17 +2212,10 @@ export default function App() {
               : "visual");
       beforeSplit.current = documentKind(path) === "markdown" && content.length <= 300000 ? "visual" : "source";
       setMode(nextMode);
-      const ws = workspaceRef.current;
-      if (ws)
-        saveEditorSession(
-          ws.root,
-          path,
-          nextMode,
-          restore ?? {
-            selection: 0,
-            scroll: 0,
-          },
-        );
+      if (resumable)
+        saveEditorSession(ws.root, path, nextMode, restore ?? { selection: 0, scroll: 0 }, {
+          documentId, hash: recovered || file.missing ? undefined : file.hash,
+        });
     } catch (e) {
       if (current() && String(e).includes("32 MiB 的编辑上限") && workspaceRef.current)
         setReader({path, root:workspaceRef.current.root});
@@ -2120,32 +2225,38 @@ export default function App() {
     return true;
   }
   async function restoreOriginal() {
-    const doc = syncEditor();
-    if (!doc) return;
-    try {
+    await withDocumentLocked(async () => {
+      await saveInFlight.current;
+      await draftInFlight.current.catch(() => {});
+      const doc = syncEditor();
+      if (!doc?.missing) return;
+      const workspaceRoot = workspaceRef.current?.root;
       await invoke("create_file", { path: doc.path, content: doc.content });
-      await invoke("discard_draft", { path: doc.path });
+      await invoke("discard_draft", {
+        path: doc.path, workspaceRoot,
+        expected: { content: doc.content, baseHash: doc.hash },
+      });
       await refreshFiles();
-      await openPath(doc.path, undefined, true);
-      notify({ key: "已恢复原位置" });
-    } catch (e) {
-      fail(e);
-    }
+      if (await openPath(doc.path, undefined, true))
+        notify({ key: "已恢复原位置" });
+    }).catch(fail);
   }
   async function reloadDisk() {
-    if (
-      !document ||
-      !(await confirm(msg("放弃当前编辑并载入磁盘版本？"), {
+    await withDocumentLocked(async () => {
+      const doc = syncEditor();
+      if (!doc || !(await confirm(msg("放弃当前编辑并载入磁盘版本？"), {
         title: "载入磁盘版本",
         kind: "warning",
-      }))
-    )
-      return;
-    try {
-      const file = await invoke("read_file", { path: document.path });
+      }))) return;
+      await saveInFlight.current;
+      await draftInFlight.current.catch(() => {});
+      const workspaceRoot = workspaceRef.current?.root;
+      const file = await invoke("read_file", { path: doc.path });
       if (file.missing)
         throw new Error("原文件仍不存在，请恢复原位置或另存为。");
-      await invoke("discard_draft", { path: document.path });
+      if (file.draft) await invoke("discard_draft", {
+        path: doc.path, workspaceRoot, expected: file.draft,
+      });
       const next = {
         path: file.path,
         content: file.content,
@@ -2158,9 +2269,7 @@ export default function App() {
       setDocument(next);
       docRef.current = next;
       setError("");
-    } catch (e) {
-      fail(e);
-    }
+    }).catch(fail);
   }
   async function openBoardCard(path:string,card:string){
     const project=workspaceRef.current?.managedProjectId;
@@ -2330,6 +2439,7 @@ export default function App() {
             projectId: ws.managedProjectId,
             title: path,
             content: entry?.content ?? copied?.content ?? "",
+            ...(copied ? { copyFrom: copied.path } : {}),
             folder: action === "new" ? (entry?.folder ?? createFolder.current) : undefined,
           });
           committed = !!entry;
@@ -2917,7 +3027,7 @@ export default function App() {
     setQuestion(next.draft);
     setAssistantRunError(undefined);
   }
-  async function selectRecentConversation(id: string,origin?:ClipOrigin) {
+  async function selectRecentConversation(id: string,origin?:HistoryOrigin) {
     if (
       assistant.loading ||
       citationOpenInFlight.current ||
@@ -2933,6 +3043,13 @@ export default function App() {
       if (next) activateConversation(next);
       if(next&&origin){
         const turn=next.turns.find(v=>v.id===origin.turn);
+        if (origin.fromSearch) {
+          // Re-check after navigation and draft flush. A stale preview must
+          // never select a different candidate or change a draft's parent.
+          guardHistoryDraft(origin.turn, next.activeLeafId, next.draft, next.draftContext);
+          if (turn?.selectedCandidateId !== origin.candidate)
+            throw Error(t("历史回答已变化，请重新搜索。", "This answer changed. Search again."));
+        }
         if(!turn?.candidates.some(v=>v.id===origin.candidate))throw Error(t("原回答已移除，笔记摘录仍然保留。","The original answer is unavailable. The note still contains your excerpt."));
         if(next.archived)throw Error(t("请先恢复已归档会话。","Restore the archived chat first."));
         if(turn.selectedCandidateId!==origin.candidate)await assistant.select(turn.id,origin.candidate);
@@ -3008,6 +3125,17 @@ export default function App() {
         : null;
   }
   const assistantScope = currentAssistantScope();
+  const [scopeReset, setScopeReset] = useState<{
+    key: string; conversation: string; leaf: string; path: string; previous: ReadingMode;
+  }>();
+  const reusableScope = scopeReset && scopeReset.key === effective.key &&
+    scopeReset.conversation === assistant.conversation?.id &&
+    scopeReset.leaf === assistant.conversation?.activeLeafId && scopeReset.path === assistantScope &&
+    !generalAsk && !turnRules.reading && !historyBackground && !excerpt &&
+    !draftContext.branch && reading !== scopeReset.previous ? scopeReset.previous : undefined;
+  useEffect(() => {
+    if (scopeReset && !reusableScope) setScopeReset(undefined);
+  }, [scopeReset, reusableScope]);
   const [commandSend,setCommandSend]=useState(()=>{try{return localStorage.getItem("inkstone.chat.submit")==="command"}catch{return false}});
   const personal=usePersonalMemory({
     active:native && panelOpen && panel==="ask" && (generalAsk||!!workspace),
@@ -3036,10 +3164,10 @@ export default function App() {
     if (citationOpenInFlight.current || (next && !enableGeneralAsk))
       return false;
     if (generalAsk === next) return true;
-    if (navigationBlocked()) return false;
+    if (navigationBlocked() || !inputReady()) return false;
     try {
       await assistant.flushForNavigation();
-      if (navigationBlocked()) return false;
+      if (navigationBlocked() || !inputReady()) return false;
       restoreDraftContext();
       clearMemorySelection();
       setCitationPreview(undefined);
@@ -3627,6 +3755,11 @@ export default function App() {
       if (!options?.retry) {
         setExcerpt(null);
         setOverrides({key: effective.key, mode: turnRules.mode});
+        setScopeReset(!generalAsk && !excerpt && !historyBackground && assistantScope && next.activeLeafId &&
+          turnRules.reading && turnRules.reading !== rules.readingMode
+          ? { key: effective.key, conversation: next.id, leaf: next.activeLeafId,
+              path: assistantScope, previous: turnRules.reading }
+          : undefined);
         clearMemorySelection();
       }
       streamBuffer.current?.clear();
@@ -4076,6 +4209,7 @@ export default function App() {
       onQuickNote={native ? ()=>setQuickNote(true) : undefined}
       onChat={()=>void switchGeneral(true)}
       onExample={() => void openLocalExample()}
+      onPractice={practiceSpace ? () => setNoticePractice(true) : undefined}
       onImport={() => showImport()}
       onAsk={openAsk}
     />
@@ -4119,7 +4253,8 @@ export default function App() {
     openAsk();
   }
   const composerLocked =
-    assistant.loading || openingConversation || citationOpening;
+    assistant.loading || openingConversation || citationOpening ||
+    closing || workspaceBusy || documentBusy || libraryMutationBusy || nameBusy;
   const [branchChanges, setBranchChanges] = useState(0);
   const continuation = generalAsk && !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
     !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt
@@ -4592,6 +4727,30 @@ export default function App() {
       {assetToEdit && <ImageGeneration onOpenSettings={()=>setSettingsOpen(true)} settingsRevision={settings?.modelCatalog?.revision} projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
+      {noticePractice && practiceSpace && <NoticePractice space={practiceSpace.title} close={() => setNoticePractice(false)}
+        save={async (title, content) => {
+          if (navigationBlocked()) throw Error(t("请等待当前操作完成。", "Wait for the current operation to finish."));
+          libraryProps.onMutationBusy(true);
+          let note: LibraryDocument;
+          try {
+            note = await invoke("library_create_document", { projectId: practiceSpace.id, title, content });
+          } finally {
+            // Let the navigation guard see that this transaction finished, even for a fast IPC response.
+            flushSync(() => libraryProps.onMutationBusy(false));
+          }
+          // Creation has committed. Neither refresh nor navigation can retry it.
+          setNoticePractice(false);
+          notify(t("已保存练习笔记和任务 · ", "Practice note and task saved · ") + note.title);
+          try {
+            if (workspaceRef.current?.managedProjectId === note.projectId) {
+              setIndexDirty(true);
+              await refreshFiles();
+            } else await refreshLibrary();
+            if (!closingRef.current) await openLibraryDocument(note);
+          } catch (e) {
+            fail(t("笔记已保存，请刷新文档列表。", "Note saved. Refresh the document list.") + displayError(e));
+          }
+        }}/>}
       {quickSearch && workspace && <QuickSearch workspace={workspace} library={libraryView} returnFocus={searchOrigin.current}
         onOpen={openSearchDestination} onClose={()=>setQuickSearch(false)} />}
       {quickNote && <QuickNote library={libraryId ?? "default"} projects={activeProjects}
@@ -5326,7 +5485,9 @@ export default function App() {
                   {msg("已恢复未保存草稿，保存后写入原文件。")}
                 </div>
               )}
-              <div className="editor-container" onClick={e => {
+              <div className="editor-container"
+                inert={workspaceBusy || closing || libraryMutationBusy || nameBusy || documentBusy}
+                onClick={e => {
                 if (isPhoto || boardName(document.path) || !workspace?.managedProjectId || !document.content.includes("![") || !(e.target instanceof HTMLImageElement) || e.target.closest("button, a, .ProseMirror, .ed-image-dialog")) return;
                 const name=e.target.alt;
                 const offset=e.target.dataset.noteImageOffset;
@@ -5433,14 +5594,17 @@ export default function App() {
                   onError={fail}
                   position={position}
                   onRange={selected => setRangeOwner(selected ? document.path + ":" + document.revision + ":" + mode : "")}
-                  onPosition={(selection, scroll) => {
-                    // A previous editor reports its final location while it unmounts.
-                    if (
-                      docRef.current?.path === document.path &&
+                  onPosition={() => {
+                    // Coalesce scroll events. A late event from the old editor must
+                    // not overwrite the new document's coordinates.
+                    const active = () => docRef.current?.path === document.path &&
                       docRef.current.revision === document.revision &&
-                      workspaceRef.current?.root === workspace?.root
-                    )
-                      rememberPosition(selection, scroll);
+                      workspaceRef.current?.root === workspace?.root;
+                    if (!active()) return;
+                    window.clearTimeout(positionTimer.current);
+                    positionTimer.current = window.setTimeout(() => {
+                      if (active()) rememberPosition();
+                    }, 300);
                   }}
                   rewriteSelection={workspace?.managedProjectId && openDocumentId && isTaskNote(document.path) ? selection=>{
                     void startBrief({projectId:workspace.managedProjectId!,targetId:openDocumentId,selection,
@@ -5862,6 +6026,7 @@ export default function App() {
                         : undefined,
                       apply: (sources, view) => {
                         ++libraryRefreshSequence.current;
+                        sessionDocuments.current = view.documents;
                         setLibraryView(view);
                         changeDraftContext({ ...draftContextRef.current, sources, webAccess: "local-only" });
                         requestAnimationFrame(() => questionInput.current?.focus());
@@ -6002,6 +6167,16 @@ export default function App() {
                           </small>
                         </div>
                       )}
+                      {generalAsk && !topicScope && !settings?.chat.enabled && practiceSpace && (
+                        <div className="example-searches">
+                          <button disabled={busy || booting} onClick={() => setNoticePractice(true)}>
+                            {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
+                          </button>
+                          {native && <button disabled={busy || booting} onClick={() => setQuickNote(true)}>
+                            {t("先记一笔", "Write a note")}
+                          </button>}
+                        </div>
+                      )}
                       <div className="example-searches">
                         {(topicScope ? [t("概括本专题，并列出依据", "Summarize this topic and cite the evidence"), t("有哪些待确认事项？请附原句", "What remains open? Quote the sources")] : generalAsk
                           ? [
@@ -6071,7 +6246,7 @@ export default function App() {
                     </section>
                   )}
                   {!generalAsk && assistantScope && !excerpt && !historyBackground && (
-                    <TurnScope reading={reading} title={(reading==="auto"&&!question.trim()?t("可用文档 · ","Available · "):t("本文 · ","Note · "))+basename(assistantScope)}
+                    <TurnScope reading={reading} previous={reusableScope} title={(reading==="auto"&&!question.trim()?t("可用文档 · ","Available · "):t("本文 · ","Note · "))+basename(assistantScope)}
                       pending={!!previewInput&&!turnPreview} failed={turnPreview?.failed}
                       chat={reading==="general"||turnPreview?.value==="chat"} disabled={chatBusy||composerLocked}
                       onReading={mode=>setOverrides({...turnRules,reading:mode})}/>

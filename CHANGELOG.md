@@ -1,5 +1,36 @@
 # Changelog
 
+## v3.1.0 · Stable · 10299
+
+[中文说明](docs/DELIVERY-v3.1.0.md) · [Release guide](docs/DELIVERY-v3.1.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)
+
+- Protect late edits during navigation and quit, copy managed attachments on Save As, and verify managed drafts in portable upgrade backups.
+- Preview historical answers before changing branches. Keep incomplete replies out of direct follow-ups and guard unresolved video orders against duplicate submissions.
+- Compare two fictional notices offline, save a corrected plan with a task, and resume individual notes. Improve evidence selection for numbered comparisons and corrections.
+- Promotes the RC 1 feature set. The Apple Silicon DMG uses an ad hoc signature. Windows remains experimental and source only.
+
+## v3.1.0-rc.1 · Release candidate · 10298
+
+[中文说明](docs/DELIVERY-v3.1.0-rc.1.md) · [Release guide](docs/DELIVERY-v3.1.0-rc.1.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0-rc.1)
+
+- Integrate the three source milestones below. Add an offline retrieval evaluation using 100 synthetic notes and 40 fixed questions. This candidate remains a prerelease.
+
+## v3.1.0-beta.1 · Source milestone · 10297
+
+- Compare two fictional notices, apply a correction, and save a note with a task offline.
+- Resume individual notes in each space when the document identity and saved version match. Explicit citation targets take precedence.
+
+## v3.0.2 · Source milestone · 10296
+
+- Preview a matching history turn without changing the active branch. Exclude interrupted answers from follow-up context. Explain when temporary chat resets its scope.
+- Block matching unresolved video orders across restarts and entry points. Manual clearance requires checking the original order. No automatic resubmission.
+
+## v3.0.1 · Source milestone · 10295
+
+- Keep pending edits during document changes, workspace changes and quit. Detect active composition. Discard only drafts owned by the current editing session.
+- Copy managed attachments independently with Save As. Reject oversized backup manifests before writing an unusable archive.
+- Recognize offline property questions in Chinese and English without a configured model.
+
 ## v3.0.0 · Stable · 10294
 
 [中文说明](docs/DELIVERY-v3.0.0.md) · [Release guide](docs/DELIVERY-v3.0.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)

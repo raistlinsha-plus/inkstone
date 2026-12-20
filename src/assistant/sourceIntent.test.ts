@@ -23,3 +23,10 @@ test("refuse indirect requests to disclose a document without falsely matching �
   for (const q of ["不要让模型读取《A》","禁止上传《A》","请勿向模型发送《A》","Do not upload 《A》"]) expect(exclusionHint(q)).toBe(true);
   for (const q of ["不要联网，只读《A》","分别读取《A》和《B》"]) expect(exclusionHint(q)).toBe(false);
 });
+
+test("local property commands include English, empty requests and full-width separators", () => {
+  for (const q of ["查属性 活动编号", "请查属性：活动编号", "/PROPERTY: Event ID", "/property\tEvent ID", "查属性", "/property", "/property:"])
+    expect(localLookup(q)).toBe(true);
+  for (const q of ["介绍查属性功能", "查属性表是什么", "/propertyList"])
+    expect(localLookup(q)).toBe(false);
+});

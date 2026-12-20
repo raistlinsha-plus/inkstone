@@ -1,0 +1,86 @@
+.notice-practice.modal {
+  width: min(590px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+.notice-practice.modal :is(h3, label) {
+  display: block;
+  margin: 18px 0 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.notice-practice.modal p {
+  margin: 8px 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.notice-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(188px, 100%), 1fr));
+  gap: 10px;
+}
+.notice-sources button,
+.notice-practice.modal input {
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--ui-surface);
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  line-height: 1.6;
+}
+.notice-practice.modal input {
+  width: 100%;
+  margin-top: 8px;
+}
+.notice-sources button strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.notice-sources button:hover,
+.notice-sources button[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.notice-sources button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+}
+.notice-practice.modal .notice-revision p {
+  color: inherit;
+  font-size: inherit;
+}
+.notice-revision del {
+  color: var(--ui-muted);
+}
+.notice-revision ins {
+  color: var(--ui-accent);
+  text-underline-offset: 3px;
+}
+
+/* The shared legacy modal defaults to a light paper even in dark mode. */
+.notice-practice.modal {
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+}
+.notice-practice.modal :is(h2, h3, .icon-button),
+.notice-practice.modal .notice-sources button {
+  color: var(--ui-text);
+}
+.notice-practice.modal .button:not(.primary) {
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border-color: var(--ui-control-line);
+}
+.notice-practice.modal .modal-actions {
+  border-color: var(--ui-line);
+}
+.notice-practice.modal .button.primary {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.notice-practice.modal .button.primary:enabled:hover {
+  background: var(--ui-action-hover);
+}

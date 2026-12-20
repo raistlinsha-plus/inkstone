@@ -40,6 +40,7 @@ export function useTurnPreview(input?: ScopeInput) {
 }
 export function TurnScope({
   reading,
+  previous,
   title,
   pending,
   failed,
@@ -48,6 +49,7 @@ export function TurnScope({
   onReading,
 }: {
   reading: ReadingMode;
+  previous?: ReadingMode;
   title: string;
   pending: boolean;
   failed?: boolean;
@@ -69,7 +71,22 @@ export function TurnScope({
       : chat
         ? t("普通聊天 · 不附笔记", "Chat · No note attached")
         : title;
+  const labels = {
+    auto: t("自动", "Auto"),
+    general: t("不带资料", "No notes"),
+    grounded: t("只看本文", "This note only"),
+    mixed: t("本文与常识", "Note + knowledge"),
+  };
   return (
+    <>
+    {previous && (
+      <div className="turn-scope turn-source-summary">
+        <span role="status">{t("下一问恢复", "Next turn resets to ") + labels[reading]}</span>
+        <button type="button" disabled={disabled} onClick={() => onReading(previous)}>
+          {t("沿用", "Use again · ") + labels[previous]}
+        </button>
+      </div>
+    )}
     <div className="turn-scope">
       <span role="status" title={description}>
         <Icon size={14} />
@@ -81,11 +98,10 @@ export function TurnScope({
         value={reading}
         onChange={(event) => onReading(event.target.value as ReadingMode)}
       >
-        <option value="auto">{t("自动", "Auto")}</option>
-        <option value="general">{t("不带资料", "No notes")}</option>
-        <option value="grounded">{t("只看本文", "This note only")}</option>
-        <option value="mixed">{t("本文与常识", "Note + knowledge")}</option>
+        {Object.entries(labels).map(([mode,label]) =>
+          <option key={mode} value={mode}>{label}</option>)}
       </select>
     </div>
+    </>
   );
 }

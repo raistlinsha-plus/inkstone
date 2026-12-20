@@ -1,6 +1,8 @@
-# 在 Mac 上开始使用 Inkstone v3.0.0
+# 在 Mac 上开始使用 Inkstone v3.1.0
 
 使用 macOS 13 或更高版本的 Apple Silicon Mac。正式版发布页提供 DMG 和 SHA-256 校验文件。可选简体中文、英文或跟随系统。Windows 仅提供实验源码。
+
+**第一次使用 3.1**　打开「离线练习 · 核对两条通知」，找到周五的更正，把集合安排改为周六 15:30 东门，核对晚饭与交稿日期，再保存带任务的笔记。两份通知均为虚构，练习无需密钥。
 
 **先试一个不用密钥的功能。** 在同一空间新建两篇 Markdown 笔记，各写一行 `活动编号：RD-017` 并保存。点击空间名，打开「属性表 → 活动通知」，用本地规则提取。点第一篇的编号，选「作为独立实体」并确认。第二篇选刚才的实体，再到「关系」核对两处来源。
 
@@ -8,11 +10,11 @@
 
 **换成自己的模型。** 解压[练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip)，仅将 `zh-CN` 下的两份文档导入同一空白空间。保留 `START-HERE.md` 在空间外。连接模型后，打开活动说明，点「问这篇文档」，再到「AI 问答」添加整个练习空间。两次都问“12 月 18 日来宾几点进哪个厅？”核对引用，看看哪次能读到修订通知。
 
-[English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v3.0.0.md)
+[English quick start](QUICKSTART.en.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [本版发布说明](DELIVERY-v3.1.0.md)
 
 ## 安装 Mac 版
 
-打开正式版发布页，在 **Assets** 下下载 DMG 和同页的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 核对文件。若已安装砚台，先保存工作、备份资料并退出旧版，再打开磁盘映像，把 Inkstone 拖进「应用程序」。安装包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)
+打开[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)，在 **Assets** 下下载 DMG 和同页的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 核对文件。若已安装砚台，先保存工作、备份资料并退出旧版，再打开磁盘映像，把 Inkstone 拖进「应用程序」。安装包适用于 macOS 13 及以上的 Apple Silicon Mac。[Mac 版 DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)
 
 包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
 
@@ -21,13 +23,13 @@
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v3.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.1.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先核对发送范围
 

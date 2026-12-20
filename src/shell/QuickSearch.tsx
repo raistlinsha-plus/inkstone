@@ -1,3 +1,4 @@
+import { clearEditorSessions, positionsEnabled, setPositionsEnabled } from "../document/editorSession";
 import {runStatus} from "../assistant/creationFlow";
 import type { CreationRecord } from "../assistant/creationFlow";
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
@@ -8,6 +9,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   searchPassages,
   searchHistory,
+  previewAnswer,
+  type HistoryPreview,
   searchTasks,
   searchCreations,
   type HistoryHit,
@@ -27,6 +30,11 @@ import { layout } from "../library/Organization";
 import type { LibraryView } from "../library";
 import type { Workspace, SearchResult, FileEntry } from "../types";
 import "./quick-search.css";
+
+export const historyDraftWarning = (t: (zh: string, en: string) => string) => t(
+  "这段会话有另一分支的未发送草稿。请先回到原会话处理草稿，再从这里继续。",
+  "An unsent draft belongs to another branch. Resolve it in the original chat before continuing here.",
+);
 
 export type SearchDestination =
   | { kind: "file"; path: string; passage?: SearchResult }
@@ -81,6 +89,17 @@ export default function QuickSearch({
   const [tab, setTab] = useState<"files" | "history" | "tasks" | "works">(
     "files",
   );
+  const [remember, setRemember] = useState(positionsEnabled);
+  const [positionMessage, setPositionMessage] = useState("");
+  function changePositions(enabled?: boolean) {
+    const ok = enabled === undefined ? clearEditorSessions() : setPositionsEnabled(enabled);
+    setRemember(positionsEnabled());
+    setPositionMessage(!ok
+      ? t("无法更新位置记录，请检查本机存储。", "Could not update positions. Check local storage.")
+      : enabled
+        ? t("已开启位置记录。", "Saving positions is on.")
+        : t("已清除所有空间的阅读位置。", "Reading positions cleared in all spaces."));
+  }
   const pref = "inkstone:recent-hidden";
   const [hideRecent, setHideRecent] = useState(
     () => readLayoutSetting(pref) === "1",
@@ -114,6 +133,10 @@ export default function QuickSearch({
   const [value, setValue] = useState("");
   const [selected, setSelected] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [preview, setPreview] = useState<HistoryPreview & {
+    target: Extract<SearchDestination, {kind: "history"}>;
+    key: string;
+  }>();
   const [failure, setFailure] = useState("");
   const [result, setResult] = useState<{
     key: string;
@@ -231,7 +254,8 @@ export default function QuickSearch({
         kind: "history",
         id: hit.id,
         general: hit.general,
-        ...(hit.turn ? { turn: hit.turn, candidate: hit.candidate } : {}),
+        // A recent item resumes the live conversation, never a cached leaf.
+        ...(term && hit.turn ? { turn: hit.turn, candidate: hit.candidate } : {}),
       },
     });
   if (tab === "files" && !term) {
@@ -329,10 +353,19 @@ export default function QuickSearch({
         .getElementById(resultsId + "-" + active)
         ?.scrollIntoView?.({ block: "nearest" });
   }, [active, resultsId]);
-  const enter = async (target: SearchDestination) => {
+  const enter = async (target: SearchDestination, resumeHere = false) => {
     if (opening) return;
     setOpening(true);
+    setFailure("");
     try {
+      if (!resumeHere && target.kind === "history" && target.turn && target.candidate) {
+        const answer = await previewAnswer({
+          projectId: project || null, general: target.general,
+          conversation: target.id, turn: target.turn, candidate: target.candidate,
+        });
+        setPreview({ ...answer, target, key });
+        return;
+      }
       if (await onOpen(target, project || null)) onClose();
       else
         setFailure(
@@ -357,9 +390,35 @@ export default function QuickSearch({
       : tab === "works"
         ? t("查找图片或视频", "Find images or video")
         : null;
+  if (preview?.key === key) {
+    const back = () => { setPreview(undefined); setFailure(""); };
+    return (
+      <ModalDialog key="preview" label={t("历史回答预览", "Answer preview")}
+        className="quick-search" onClose={back} busy={opening} returnFocus={returnFocus}>
+        <div className="quick-search-filters">
+          <button type="button" onClick={back} disabled={opening}>{t("返回结果", "Back to results")}</button>
+          <strong>{preview.historical ? t("历史分支", "Earlier branch") : t("当前分支", "Current branch")}</strong>
+          <span>{t("只读预览", "Read-only preview")}</span>
+        </div>
+        <article className="quick-search-answer" tabIndex={0}>
+          <strong>{preview.question}</strong>
+          <p>{preview.text}</p>
+        </article>
+        <div className="quick-search-status" role="status">
+          {failure || (preview.draftConflict
+            ? historyDraftWarning(t)
+            : t("从这里继续后，追问和默认导出将使用此处的分支。", "Continuing here will use this branch for follow-ups and default exports."))}
+        </div>
+        <button type="button" className="quick-search-full" disabled={opening || preview.draftConflict}
+          onClick={() => void enter(preview.target, true)}>
+          {t("从这里继续", "Continue from here")} <ArrowRight size={15} />
+        </button>
+      </ModalDialog>
+    );
+  }
   return (
     <ModalDialog
-      label={t("搜索工作台", "Search workspace")}
+      label={t("搜索与继续", "Search & resume")}
       onClose={onClose}
       busy={opening}
       returnFocus={returnFocus}
@@ -491,6 +550,7 @@ export default function QuickSearch({
               tabIndex={-1}
               disabled={opening}
               aria-label={row.group + " · " + row.title}
+              aria-description={row.detail || undefined}
               onPointerMove={() => setSelected(i)}
               onClick={() => void enter(row.target)}
             >
@@ -517,6 +577,21 @@ export default function QuickSearch({
           </div>
         ))}
       </div>
+      {tab === "files" && !term && (
+        <details className="quick-search-privacy">
+          <summary>{t("阅读位置与隐私", "Reading positions and privacy")}</summary>
+          <p>{t(
+            "每个空间在本机保留最近 20 篇的位置和版本信息。关闭会清除所有空间的位置，下次启动不再自动打开文档。最近列表可单独隐藏。",
+            "Keep positions and version details for 20 notes per space on this device. Turning this off clears all positions and stops reopening notes at launch. Hide recent items separately.",
+          )}</p>
+          <label><input type="checkbox" checked={remember} onChange={() => changePositions(!remember)} />
+            {t("记住阅读位置", "Remember reading positions")}</label>
+          <button type="button" className="text-button" onClick={() => changePositions()}>
+            {t("清除所有阅读位置", "Clear all reading positions")}
+          </button>
+          <div role="status">{positionMessage}</div>
+        </details>
+      )}
       <div className="quick-search-status" role="status">
         {tab === "files" && !term && (
           <button

@@ -88,7 +88,7 @@ test("temporary dialog never creates a conversation, never passes memory and dis
   invoke.mockImplementation((cmd) =>
     Promise.resolve(
       cmd === "assistant_temporary"
-        ? "synthetic reply"
+        ? { text: "synthetic reply", finishReason: "stop" }
         : { cards: [a], suggestions: false },
     ),
   );
@@ -150,7 +150,7 @@ test("thread find counts current visible messages and returns to the reading pos
 });
 test("temporary chat respects the composer shortcut, then restores focus", async () => {
   invoke.mockImplementation((cmd) =>
-    Promise.resolve(cmd === "assistant_temporary" ? "ack" : { cards: [a] }),
+    Promise.resolve(cmd === "assistant_temporary" ? { text: "ack", finishReason: "stop" } : { cards: [a] }),
   );
   render(<App commandSend />);
   await screen.findByText("blue-marker");
@@ -191,3 +191,23 @@ test("decision cards require an explicit selection, and correcting one replaces 
     ),
   );
 });
+
+test.each(["length", "interrupted", "content_filter", "unknown"])(
+  "temporary chat displays %s text but sends only complete exchanges", async (reason) => {
+    invoke.mockImplementation(async (cmd, args) => cmd === "assistant_temporary"
+      ? {text: args.question + "-reply", finishReason: args.question === "partial" ? reason : "stop"}
+      : {cards: [a]});
+    render(<App />);
+    await screen.findByText("blue-marker");
+    fireEvent.click(screen.getByText("临时聊天"));
+    for (const question of ["first", "partial", "next"]) {
+      fireEvent.change(screen.getByLabelText("临时问题"), { target: { value: question } });
+      fireEvent.click(screen.getByText("发送"));
+      await screen.findByText(question + "-reply");
+    }
+    expect(screen.getByText(/后续提问不会携带本轮/)).toBeTruthy();
+    expect(invoke.mock.calls.at(-1)?.[1]).toMatchObject({
+      question: "next", previous: [["first", "first-reply"]],
+    });
+  },
+);

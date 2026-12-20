@@ -237,6 +237,8 @@ it("keeps an uncertain submission in history without retrying the charge", async
     }
     if (cmd === "video_list")
       return [{ ...run, id: submitted, status: "unknown" }];
+    if (cmd === "video_confirm_absent")
+      return { ...run, prompt: "Water moves", id: submitted, status: "cleared" };
     return prior(cmd, ...args);
   });
   render(<ImageGeneration {...props} />);
@@ -247,6 +249,12 @@ it("keeps an uncertain submission in history without retrying the charge", async
   await click("确认发送并生成视频");
   await screen.findByText("受理情况未知");
   expect(screen.getByRole("alert").textContent).toContain("未自动重发");
+  expect(screen.queryByText("复用参数")).toBeNull();
+  expect((screen.getByText("标记为未受理") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText(/我已向服务商核实/));
+  await click("标记为未受理");
+  await screen.findByText("已手动确认未受理");
+  expect(calls("video_confirm_absent")).toHaveLength(1);
   await click("复用参数");
   expect((screen.getByLabelText("视频描述") as HTMLTextAreaElement).value).toBe(
     "Water moves",

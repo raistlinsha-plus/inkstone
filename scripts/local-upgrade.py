@@ -14,6 +14,7 @@ import platform
 import plistlib
 import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -279,6 +280,45 @@ def capture_raw(state, receipt):
         raise
 
 
+def rebind_managed_drafts(work, original):
+    """Bind path-keyed drafts to the disposable backup input, never the raw snapshot."""
+    drafts = work / "drafts"
+    catalog = work / "library/catalog.sqlite3"
+    expected = {}
+    if not drafts.is_dir() or not catalog.is_file():
+        return expected
+
+    def key(root, project, path):
+        workspace = root / "library/projects" / project
+        return hashlib.sha256(f"{workspace}:{path}".encode()).hexdigest() + ".json"
+
+    # Read only the cloned catalog. The live app may have moved since capture.
+    db = sqlite3.connect(catalog.as_uri() + "?mode=ro", uri=True)
+    try:
+        for project, path in db.execute("SELECT project,path FROM documents"):
+            src = drafts / key(original, project, path)
+            if not src.is_file():
+                continue
+            require(not src.is_symlink(), "草稿文件异常")
+            dest = drafts / key(work, project, path)
+            require(not dest.exists() and not dest.is_symlink(), "草稿目标已存在")
+            with src.open("rb") as inp, dest.open("xb") as out:
+                shutil.copyfileobj(inp, out)
+            expected["drafts/" + dest.name] = sha256(src)
+    finally:
+        db.close()
+    return expected
+
+
+def verify_managed_drafts(archive, expected):
+    if expected:
+        with ZipFile(archive) as package:
+            for entry, digest in expected.items():
+                require(entry in package.namelist() and
+                        hashlib.sha256(package.read(entry)).hexdigest() == digest,
+                        "便携备份缺少受管草稿或草稿内容不一致")
+
+
 def portable_backup(state, receipt):
     result = state / "backup.json"
     archive = state / "before-update.inkstone.zip"
@@ -296,6 +336,7 @@ def portable_backup(state, receipt):
         work = Path(directory) / "data"
         copy(state / "pre-upgrade/data", work)
         require(fingerprint(work) == receipt["snapshot"]["data"], "便携备份工作副本指纹错误")
+        drafts = rebind_managed_drafts(work, sources()["data"])
         env = dict(os.environ, INKSTONE_LOCAL_OPERATION="backup-closed-snapshot",
                    INKSTONE_LOCAL_SNAPSHOT=str(work), INKSTONE_LOCAL_REPORT_DIR=str(state))
         with (state / "backup.log").open("a", encoding="utf-8") as output:
@@ -304,6 +345,8 @@ def portable_backup(state, receipt):
                            env=env, stdout=output, stderr=subprocess.STDOUT)
             except subprocess.CalledProcessError as error:
                 raise UpgradeError(f"便携备份未通过，日志：{state / 'backup.log'}") from error
+        verify_managed_drafts(archive, drafts)
+        receipt["portable_managed_drafts"] = len(drafts)
     require(read_json(result)["validation"]["valid"] is True, "便携备份验证未通过")
     require(fingerprint(state / "pre-upgrade/data") == receipt["snapshot"]["data"], "原始快照受损")
     receipt["portable_backup_sha256"] = sha256(archive)

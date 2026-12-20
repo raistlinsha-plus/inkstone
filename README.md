@@ -1,6 +1,8 @@
 # Inkstone · Write it down. Ask it later.
 
-**[Download 3.0.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)** · [Try the browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.0.0.en.md) · [简体中文](docs/README.zh-CN.md)
+**[Download 3.1.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)** · [Try the browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.1.0.en.md) · [简体中文](docs/README.zh-CN.md)
+
+> **Try it without an API key.** Open **Offline practice · Compare two notices** in an empty space. Correct a weekend photo shoot plan, save a task and return to your last reading position.
 
 A local Markdown notebook for your Mac. Write a plan, ask AI what changed across your notes, then follow the citations and put the new dates on your calendar. Bring your own model for AI, or write, map and plan offline.
 
@@ -70,7 +72,7 @@ Unlock Aji after seven active days. Leave a bookmark to follow each companion’
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v3.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.1.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -93,7 +95,7 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v3.0.0.en.md) | [交付与验证](docs/DELIVERY-v3.0.0.md) |
+| Release notes and verification | [Release notes](docs/DELIVERY-v3.1.0.en.md) | [交付与验证](docs/DELIVERY-v3.1.0.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
 [Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Q&A internals (中文)](docs/QA-PIPELINE.zh-CN.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)

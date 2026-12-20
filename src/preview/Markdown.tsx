@@ -189,20 +189,31 @@ export default function Markdown({
         (check) => check.status === "conflict",
       );
       const note = hasConflict
-        ? "有结论与来源不一致"
+        ? t("有结论与来源不一致", "A claim conflicts with this source")
         : matching?.length
-          ? "有结论待核对"
+          ? t("有结论待核对", "A claim needs checking")
           : undefined;
       return citation ? (
         <button
           key={`${key}:${i}`}
           type="button"
           className="citation"
-          aria-description={note}
+          aria-label={t(
+            "查看来源 " + (index + 1) + "，" + (citation.title || citation.path),
+            "View source " + (index + 1) + ", " + (citation.title || citation.path),
+          )}
+          aria-description={[
+            citation.startLine > 0 && citation.external?.kind !== "web"
+              ? citation.startLine === citation.endLine
+                ? t("第 " + citation.startLine + " 行", "Line " + citation.startLine)
+                : t("第 " + citation.startLine + " 至 " + citation.endLine + " 行", "Lines " + citation.startLine + " to " + citation.endLine)
+              : undefined,
+            note,
+          ].filter(Boolean).join(" · ") || undefined}
           data-review={
             hasConflict ? "conflict" : note ? "unverified" : undefined
           }
-          title={`查看来源 ${index + 1}：${citation.title || citation.path}${note ? ` · ${note}` : ""}`}
+          title={t("查看来源 " + (index + 1) + "：", "View source " + (index + 1) + " · ") + (citation.title || citation.path) + (note ? " · " + note : "")}
           onClick={(event) => onCitation(citation, event.currentTarget)}
         >
           {index + 1}

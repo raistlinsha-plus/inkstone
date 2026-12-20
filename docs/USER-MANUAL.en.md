@@ -1,6 +1,12 @@
-# Inkstone desktop user guide · v3.0.0
+# Inkstone desktop user guide · v3.1.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.0.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.1.0.en.md)
+
+**Try Inkstone 3.1 offline.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put, then save a note with a task. Both notices are fictional. No API key is required.
+
+Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
+
+Save As copies the managed note’s own attachments. Restore missing files or fix their links first. For an uncertain video submission, check the provider’s order history and charges before marking it as not accepted. Sending a new order still requires confirmation.
 
 **Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. Select a progress card explicitly to resume work. Temporary chat skips long-term memory but still sends your question to the selected provider.
 

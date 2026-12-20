@@ -1,7 +1,12 @@
 // A convenience preview only. Rust independently enforces the allow-list
 // before any provider request, including retries and sidebar questions.
+export function propertyLookup(question: string) {
+  // Keep the same delimiters as Rust property_query, including empty commands.
+  return /^(?:请\s*)?(?:查属性|\/property)(?:[\s:：]|$)/i.test(question.trim());
+}
+
 export function localLookup(question: string) {
-  return /^(?:请\s*)?(?:精确查找|逐字查找|查原文|(?:exact search|grep)(?:[\s:：]|$))|^(?:更多原句|more matches) #/i.test(question.trim());
+  return propertyLookup(question) || /^(?:请\s*)?(?:精确查找|逐字查找|查原文|(?:exact search|grep)(?:[\s:：]|$))|^(?:更多原句|more matches) #/i.test(question.trim());
 }
 
 export function exclusionHint(question: string) {

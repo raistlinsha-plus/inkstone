@@ -98,6 +98,7 @@ export default function VideoStudio({
   const [review, setReview] = useState<
     (Submission & { service: VideoModel }) | null
   >(null);
+  const [verifiedOrder, setVerifiedOrder] = useState<string | null>(null);
   const [autoCheck, setAutoCheck] = useState(false);
   const locked = useRef(false);
   const service =
@@ -174,7 +175,7 @@ export default function VideoStudio({
     }
   }
   async function update(
-    action: "video_check" | "video_download" | "video_export",
+    action: "video_check" | "video_download" | "video_export" | "video_confirm_absent",
   ) {
     if (!run) return;
     await perform(async () => {
@@ -224,8 +225,15 @@ export default function VideoStudio({
         const saved = await invoke<VideoRun[]>("video_list", {
           projectId,
         }).catch(() => []);
-        const uncertain = saved?.find((row) => row.id === payload.requestId);
+        const pending = String(e).match(/VIDEO_PENDING:([a-fA-F0-9-]+)/)?.[1];
+        const uncertain = saved?.find((row) => row.id === (pending ?? payload.requestId));
         if (uncertain) setRun(uncertain);
+        if (pending) {
+          throw Error(t(
+            "相同参数已有未决订单，已阻止重复提交。请先核对原订单或下载成片。",
+            "A matching order is pending. No new request was sent. Check the original order or download the clip.",
+          ));
+        }
         if (uncertain?.status === "rejected") return;
         throw Error(
           systemMessage(String(e)) +
@@ -384,7 +392,20 @@ export default function VideoStudio({
               {t("检查模型设置", "Check model settings")}
             </button>
           )}
-          {!canCheck(run) && (
+          {run.status === "unknown" && (
+            <>
+              <label>
+                <input type="checkbox" disabled={busy} checked={verifiedOrder === run.id}
+                  onChange={(event) => setVerifiedOrder(event.target.checked ? run.id : null)} />
+                {t("我已向服务商核实此单未受理且未扣费", "I verified that the provider did not accept or charge for this order")}
+              </label>
+              <button type="button" disabled={busy || verifiedOrder !== run.id}
+                onClick={() => void update("video_confirm_absent")}>
+                {t("标记为未受理", "Mark as not accepted")}
+              </button>
+            </>
+          )}
+          {!canCheck(run) && run.status !== "unknown" && run.status !== "completed" && (
             <button
               type="button"
               disabled={busy}

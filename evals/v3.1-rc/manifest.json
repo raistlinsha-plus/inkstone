@@ -1,0 +1,6 @@
+{
+  "scope": "Synthetic local lexical retrieval and evidence selection only. Authored development cases. No model or external services.",
+  "files": {
+    "local.json": "81bc3cdc8585474a2edcfd813564a14df516ef1cfb630a7184077dd4a1bba6e2"
+  }
+}

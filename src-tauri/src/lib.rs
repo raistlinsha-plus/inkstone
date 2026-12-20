@@ -46,6 +46,8 @@ mod evaluation_v066;
 mod evaluation_v07;
 #[cfg(test)]
 mod evaluation_v086;
+#[cfg(test)]
+mod evaluation_v31;
 mod evidence;
 mod evidence_reader;
 mod export_destination;
@@ -3247,6 +3249,7 @@ pub fn run() {
             studio::video_models,
             studio::video_create,
             studio::video_check,
+            studio::video_confirm_absent,
             studio::video_list,
             studio::video_download,
             studio::video_preview,
@@ -3339,6 +3342,7 @@ pub fn run() {
             assistant_commands::assistant_ask,
             workspace_search::quick_search_passages,
             workspace_search::quick_search_history,
+            workspace_search::quick_search_answer,
             space_rules::space_answer_rules,
             space_rules::save_space_answer_rules,
             space_rules::preview_space_retrieval,

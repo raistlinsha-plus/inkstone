@@ -97,6 +97,35 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual((self.state / "pre-upgrade/preferences").read_text(), "old preferences")
         self.assertEqual(self.app.stat().st_ino, inode)
 
+    def test_managed_draft_is_rebound_only_on_disposable_input(self):
+        import hashlib
+        import sqlite3
+        from zipfile import ZipFile
+        original = self.source_paths["data"]
+        work = self.state / "disposable"
+        (work / "library").mkdir(parents=True)
+        (work / "drafts").mkdir()
+        with sqlite3.connect(work / "library/catalog.sqlite3") as db:
+            db.execute("CREATE TABLE documents(project TEXT, path TEXT)")
+            db.execute("INSERT INTO documents VALUES('inbox','a.md')")
+        def key(base):
+            return hashlib.sha256(f"{base}/library/projects/inbox:a.md".encode()).hexdigest() + ".json"
+        src = work / "drafts" / key(original)
+        src.write_bytes(b"pending")
+        expected = upgrade.rebind_managed_drafts(work, original)
+        entry = "drafts/" + key(work)
+        self.assertEqual(list(expected), [entry])
+        self.assertEqual((work / entry).read_bytes(), src.read_bytes())
+        self.assertFalse((original / entry).exists())
+        archive = self.state / "drafts.zip"
+        with ZipFile(archive, "w") as z:
+            z.writestr(entry, b"wrong")
+        with self.assertRaises(upgrade.UpgradeError):
+            upgrade.verify_managed_drafts(archive, expected)
+        with ZipFile(archive, "w") as z:
+            z.writestr(entry, b"pending")
+        upgrade.verify_managed_drafts(archive, expected)
+
     def test_install_resumes_after_interruption_at_exchange(self):
         old_exchange = upgrade.exchange
 

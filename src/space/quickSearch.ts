@@ -1,5 +1,5 @@
 import type { CreationRecord } from "../assistant/creationFlow";
-import { invoke } from "../platform/ipc";
+import { invoke, type Commands } from "../platform/ipc";
 
 export type QuickSearchQuery = {
   projectId: string | null;
@@ -21,6 +21,12 @@ export function searchPassages(query: QuickSearchQuery) {
 
 export function searchHistory(query: QuickSearchQuery) {
   return invoke("quick_search_history", query);
+}
+
+export type HistoryPreview = Commands["quick_search_answer"]["result"];
+
+export function previewAnswer(query: Commands["quick_search_answer"]["args"]) {
+  return invoke("quick_search_answer", query);
 }
 
 export function searchTasks() {

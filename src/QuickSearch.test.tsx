@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { readEditorSession, saveEditorSession } from "./document/editorSession";
 import QuickSearch from "./shell/QuickSearch";
 import { searchTasks, searchCreations } from "./space/quickSearch";
 import {
@@ -209,4 +210,71 @@ test("resume brings back unfinished tasks and pending videos, respecting hide re
     rememberStartup(v);
     expect(restoreLocation(true).destination).toBe(v);
   }
+});
+test("answer search previews a historical branch without navigating until explicit continuation", async () => {
+  const open = vi.fn().mockResolvedValue(true);
+  api.mockImplementation(async (cmd) => {
+    if (cmd === "quick_search_history") return [{
+      id: "c", title: "Conversation", turn: "side", candidate: "selected", general: false, excerpt: "Excerpt",
+    }];
+    if (cmd === "quick_search_answer") return { question: "Previous question", text: "Entire answer", historical: true };
+    return [];
+  });
+  render(<QuickSearch workspace={workspace} library={library} onOpen={open} onClose={vi.fn()}/>);
+  fireEvent.click(screen.getByRole("button", { name: "Chat history" }));
+  const input = screen.getByRole("combobox", { name: "Find a chat or question" });
+  fireEvent.change(input, { target: { value: "answer" } });
+  await screen.findByText("Excerpt");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByText("Entire answer");
+  expect(screen.getByText("Earlier branch")).toBeTruthy();
+  expect(api).toHaveBeenCalledWith("quick_search_answer", {
+    projectId: "a", conversation: "c", general: false, turn: "side", candidate: "selected",
+  });
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Back to results"));
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Excerpt"));
+  fireEvent.click(await screen.findByText("Continue from here"));
+  expect(open).toHaveBeenCalledWith({
+    kind: "history", id: "c", general: false, turn: "side", candidate: "selected",
+  }, "a");
+});
+
+test("a stored branch draft keeps the historical preview read-only", async () => {
+  const open = vi.fn();
+  api.mockImplementation(async cmd => {
+    if (cmd === "quick_search_history") return [{
+      id: "chat", title: "Conversation", general: true, turn: "root", candidate: "answer",
+    }];
+    if (cmd === "quick_search_answer") return {
+      question: "Earlier question", text: "Earlier answer", historical: true, draftConflict: true,
+    };
+    return [];
+  });
+  render(<QuickSearch workspace={workspace} library={library} onOpen={open} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:"Chat history"}));
+  const field = screen.getByRole("combobox", {name:"Find a chat or question"});
+  fireEvent.change(field, {target:{value:"Earlier"}});
+  fireEvent.click(await screen.findByRole("option", {name:/Conversation$/}));
+  await screen.findByText(/unsent draft belongs to another branch/);
+  const button = screen.getByRole<HTMLButtonElement>("button", {name:"Continue from here"});
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Back to results"));
+  expect(screen.getByRole<HTMLInputElement>("combobox", {name:"Find a chat or question"}).value).toBe("Earlier");
+});
+
+test("reading position controls clear only session data and can prevent future writes", () => {
+  saveEditorSession("a", "first.md", "source");
+  render(<QuickSearch workspace={workspace} library={library} onOpen={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.click(screen.getByText("Reading positions and privacy"));
+  fireEvent.click(screen.getByRole("button", {name:"Clear all reading positions"}));
+  expect(readEditorSession("a")).toBeUndefined();
+  saveEditorSession("a", "second.md", "source");
+  expect(readEditorSession("a")?.path).toBe("second.md");
+  fireEvent.click(screen.getByRole("checkbox", {name:"Remember reading positions"}));
+  saveEditorSession("a", "third.md", "source");
+  expect(readEditorSession("a")).toBeUndefined();
 });

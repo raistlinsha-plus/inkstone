@@ -49,9 +49,10 @@ export default function Titlebar({
           type="button"
           className="quick-search-trigger"
           aria-haspopup="dialog"
-          aria-label={t("搜索工作台", "Search workspace")}
+          aria-label={t("搜索与继续", "Search & resume")}
+          aria-keyshortcuts={/Mac/i.test(navigator.platform) ? "Meta+Shift+F" : "Control+Shift+F"}
           title={
-            t("搜索工作台", "Search workspace") +
+            t("搜索与继续", "Search & resume") +
             " · " +
             (/Mac/i.test(navigator.platform) ? "⌘⇧F" : "Ctrl+Shift+F")
           }

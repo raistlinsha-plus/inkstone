@@ -228,13 +228,14 @@ export function useAssistant(
       }),
     [serial, install, list, request],
   );
-  const flushDraft = useCallback(async () => {
+  const flushDraftOnce = useCallback(async () => {
+    const epoch = generation.current;
     const run = current.current && runs.current.get(current.current.id);
     if (run) await run.finished;
+    if (epoch !== generation.current) throw Error("空间已变化");
     if (draftTimer.current) clearTimeout(draftTimer.current);
     draftTimer.current = null;
     if (!rootRef.current) return;
-    const epoch = generation.current;
     if (!pendingDraft.current) {
       // Closing after stop must also wait for a candidate's durable finish,
       // even when the composer is empty.
@@ -286,6 +287,15 @@ export function useAssistant(
       throw e;
     }
   }, [serial, install, list, request]);
+  // A slower write may finish after a newer keystroke or source selection.
+  // Explicit flushes must drain those edits before switching owner or quitting.
+  const flushDraft = useCallback(async () => {
+    const epoch = generation.current;
+    do {
+      await flushDraftOnce();
+      if (generation.current !== epoch) throw Error("空间已变化");
+    } while (rootRef.current && pendingDraft.current);
+  }, [flushDraftOnce]);
   const ensureGeneral = useCallback(async () => {
     await flushDraft();
     return serial(async () => {
@@ -310,7 +320,7 @@ export function useAssistant(
       run.scope !== draft.scope ||
       run.owner !== rootRef.current
     ) {
-      await flushDraft();
+      await flushDraftOnce();
       return;
     }
 
@@ -345,17 +355,20 @@ export function useAssistant(
     } else {
       // Begin may not have accepted the request yet, or finish may have won
       // the race. The normal queue will use the conversation's final revision.
-      await flushDraft();
+      await flushDraftOnce();
     }
-  }, [flushDraft, request]);
+  }, [flushDraftOnce, request]);
   const flushForNavigation = useCallback(async () => {
+    const epoch = generation.current;
     if (draftTimer.current) clearTimeout(draftTimer.current);
     await queue.current.catch(() => {});
+    if (epoch !== generation.current) throw Error("空间已变化");
     const run = current.current && runs.current.get(current.current.id);
     if (run) {
       if (pendingDraft.current) await persistDebouncedDraft();
       if (pendingDraft.current) throw Error("请先保存当前会话草稿");
       await run.writes;
+      if (pendingDraft.current) throw Error("请先保存当前会话草稿");
     } else {
       await flushDraft();
     }

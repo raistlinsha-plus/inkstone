@@ -1,6 +1,8 @@
 # 砚台 Inkstone · 写进笔记的事，下次直接问
 
-[English](../README.md) · **[下载 3.0.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.0.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.0.0.md)
+[English](../README.md) · **[下载 3.1.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#qa-demo) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.1.0.md)
+
+> **无需密钥，先练习一次。** 在空白空间打开「离线练习 · 核对两条通知」。根据周五的更正改好周末拍摄计划，把下一步保存为任务。下次重开笔记时，可以回到原来的阅读位置。
 
 用 Markdown 写下周末拍摄计划。收到改期通知后，让 AI 对照两份笔记，点开引文确认时间，再把行程排进日历。写作、画图和安排任务都可以离线完成。
 
@@ -68,7 +70,7 @@
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v3.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.1.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -91,7 +93,7 @@ npm run desktop
 | 入门 | [快速开始](QUICKSTART.md) | [Quickstart](QUICKSTART.en.md) |
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
-| 版本变化与评测 | [交付与验证](DELIVERY-v3.0.0.md) | [Release notes](DELIVERY-v3.0.0.en.md) |
+| 版本变化与评测 | [交付与验证](DELIVERY-v3.1.0.md) | [Release notes](DELIVERY-v3.1.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 
 [架构与代码索引](ARCHITECTURE-4A.md) · [问答技术详解](QA-PIPELINE.zh-CN.md) · [技术栈](TECH-STACK.md) · [已知限制](KNOWN-LIMITATIONS.md) · [分享试用感受](https://github.com/raistlinsha-plus/inkstone/discussions) · [反馈问题](https://github.com/raistlinsha-plus/inkstone/issues) · [参与贡献](../CONTRIBUTING.md)
