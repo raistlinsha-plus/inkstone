@@ -84,3 +84,23 @@
 .notice-practice.modal .button.primary:enabled:hover {
   background: var(--ui-action-hover);
 }
+
+.notice-practice.modal .practice-destination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-block: 12px 4px;
+}
+.notice-practice.modal .practice-destination select {
+  flex: 1 0 145px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 10px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  font: inherit;
+  text-overflow: ellipsis;
+}

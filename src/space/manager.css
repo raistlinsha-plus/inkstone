@@ -639,7 +639,7 @@
     position: static;
   }
 }
-@media (max-width: 740px) {
+@media (max-width: 990px) {
   .sm-cover .sm-nav {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -664,6 +664,14 @@
     content: attr(data-short);
     white-space: nowrap;
   }
+  .sm-cover .sm-nav:has(.sm-tool) {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .sm-cover .sm-nav .sm-launch {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
   .sm-cover .sm-doc-list {
     max-height: 118px;
   }
@@ -678,4 +686,59 @@
   position: sticky;
   top: 0;
   z-index: 1;
+}
+
+/* The sheets have their own backdrop and focus boundary. Keep the original
+   view mounted underneath so closing a sheet restores the user's place. */
+.modal-backdrop.sm-suspended {
+  opacity: 0;
+  pointer-events: none;
+}
+.modal-backdrop.sm-name-cover,
+.sm-sheet-host > .modal-backdrop {
+  z-index: 112;
+}
+.sm-cover .sm-title-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.sm-cover .sm-title-line h2 {
+  min-width: 0;
+}
+.sm-cover .sm-link.sm-rename {
+  padding-inline: 7px;
+  flex: none;
+  gap: 5px;
+}
+.sm-cover .sm-nav .sm-tool:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sm-cover .sm-launch {
+  margin-inline-start: auto;
+  color: var(--ui-muted);
+}
+.sm-cover .sm-nav .sm-tool:hover .sm-launch {
+  color: var(--ui-accent);
+}
+@media (min-width: 991px) {
+  .sm-cover .sm-nav button:not(.sm-tool) + .sm-tool {
+    position: relative;
+    margin-top: 16px;
+  }
+  .sm-cover .sm-nav button:not(.sm-tool) + .sm-tool::before {
+    content: "";
+    position: absolute;
+    inset: -11px 8px auto;
+    border-top: 1px solid var(--ui-line);
+  }
+}
+@media (max-width: 540px) {
+  .sm-cover .sm-link.sm-rename span {
+    display: none;
+  }
+  .sm-cover .sm-nav:has(.sm-tool) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

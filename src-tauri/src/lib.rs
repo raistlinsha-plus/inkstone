@@ -2,6 +2,7 @@ mod app_facts;
 mod answer_validation;
 mod answer_revision;
 mod attributes;
+mod graph;
 mod note_image;
 mod note_tools;
 mod assistant;
@@ -1718,6 +1719,13 @@ async fn search_with_rules(
             Err(_) => warnings.push("Wiki 暂不可用，已继续检索原文".into()),
         }
     }
+    // A scoped search must not even resolve a name from outside its selected document.
+    let graph_revision = if catalogue.is_some() && scope.is_none() && requested_mode != Some("keyword") && draft.is_none() {
+        match graph::recall::enrich(&state.data_dir,&ws,query,&mut results) {
+            Ok(rev)=>rev,
+            Err(_)=>{warnings.push("图谱暂不可用，已继续检索原文".into());None}
+        }
+    } else {None};
     if let Some(documents) = &catalogue {
         results.retain_mut(|r| {
             if let Some((id, title)) = documents.get(&r.path) {
@@ -1763,6 +1771,15 @@ async fn search_with_rules(
             .collect::<Vec<_>>();
         let operation = async {
             let key = read_key(state, "rerank", &reranker.endpoint, cancel).await?;
+            // Keychain access may have waited while a source was withdrawn.
+            if graph_revision.as_ref().is_some_and(|rev| !graph::recall::still_current(&state.data_dir, &ws, rev)) {
+                return Err("图谱或来源已变化，请重新检索".into());
+            }
+            let active = {
+                let conn = db::open(&ws.db)?;
+                results[..count].iter().all(|hit| chunk_manager::active_hit(&conn, hit))
+            };
+            if !active { return Err("候选片段已变化，请重新检索".into()); }
             providers::rerank(
                 &state.client,
                 &reranker,
@@ -1849,6 +1866,9 @@ async fn search_with_rules(
     {
         return Err("项目已切换，已忽略旧检索".into());
     }
+    if graph_revision.as_ref().is_some_and(|rev|!graph::recall::still_current(&state.data_dir,&ws,rev)){
+        return Err("图谱已更新，请重新检索".into())
+    }
     retrieval::finish_ranking(&mut results);
     rules.trim(&mut results);
     let expand_parents = if rules.expand_parents && !(plan.rerank && reranker.strict) {
@@ -1860,6 +1880,7 @@ async fn search_with_rules(
         warnings.push("只找到可能相关的候选，尚无足够直接证据；候选不会自动用于生成答案。".into());
     }
     Ok(SearchResponse {
+        graph_revision,
         results,
         warning: if warnings.is_empty() {
             None
@@ -2039,9 +2060,6 @@ async fn ask_pipeline(
     if let Some(fact) = app_facts::answer(original, options, policy) {
         return Ok(fact);
     }
-    if !config.enabled {
-        return Err("请在模型设置中启用问答服务".into());
-    }
     let requested = if semantic == Some(false) && retrieval_mode.is_none() {
         Some("keyword")
     } else {
@@ -2062,6 +2080,20 @@ async fn ask_pipeline(
         assistant_sources::WebAccess::LocalOnly
     };
     let without_document = reading::explicitly_chat(original);
+    if scope.is_none() && followup_gate.is_none() && !strict && !without_document
+        && options.selection.is_none() && options.history.is_none() && options.cards.is_empty()
+        && policy!=ReadingMode::General && retrieval_mode.as_deref()!=Some("keyword")
+        && !assistant_runtime::scoped_web_requested(original)
+        && !assistant_runtime::inventory::resume(original)
+        && options.branch.as_ref().is_none_or(|b| b.followup_sources.is_none()) {
+        let graph_ws=workspace(state)?;
+        if let Some(mut answer)=graph::recall::direct(&state.data_dir,&graph_ws,original)? {
+            if generation!=chat_runs::generation(state)||cancel.load(Ordering::SeqCst){return Err("已取消图谱问答".into())}
+            if let Some(trace)=&mut answer.trace{space_rules::record(trace,revision)}
+            return Ok(answer)
+        }
+    }
+    if !config.enabled {return Err("请在模型设置中启用问答服务".into());}
     if without_document && reading::conflicting_chat_scope(options, policy) {
         return Ok(reading::clarify_chat_scope());
     }
@@ -2179,6 +2211,8 @@ async fn ask_pipeline(
         }
     );
     let mut found = local?;
+    let graph_current=||found.graph_revision.as_ref().is_none_or(|rev| graph::recall::still_current(&state.data_dir,&context_workspace,rev));
+    if !graph_current(){return Err("图谱已更新，请重新检索".into())}
     if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
@@ -2214,6 +2248,7 @@ async fn ask_pipeline(
     let provider_reviewed = reviewed.stats.is_some_and(|stats| stats.calls > 0);
     let mut trace = assistant_sources::Trace::default();
     trace.steps.extend(reviewed.step);
+    if found.graph_revision.is_some(){trace.steps.push("知识图谱 · 按主体、别名和关系定位原文，与其他候选合并核验".into())}
     space_rules::record(&mut trace,revision);
     trace.steps.push(format!("检索 · {} 候选 · {} 条可用依据 · {} 处原文入选",found.candidate_count,found.evidence_count,sources.len()));
 
@@ -2323,7 +2358,7 @@ async fn ask_pipeline(
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
     let current = generation == chat_runs::generation(state)
-        && sources_current(state, &context_workspace, &sources);
+        && graph_current() && sources_current(state, &context_workspace, &sources);
     if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
@@ -2444,7 +2479,7 @@ async fn ask_pipeline(
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
     let current = generation == chat_runs::generation(state)
-        && sources_current(state, &context_workspace, &sources);
+        && graph_current() && sources_current(state, &context_workspace, &sources);
     if cancel.load(Ordering::SeqCst) {
         if reader_used {
             return Err("已停止生成，已撤回候选核对结果".into());
@@ -3209,6 +3244,11 @@ pub fn run() {
             external_access::grants::external_grant_revoke,
             task_note::task_note_append,
             personal_tasks::personal_task_batch,
+            graph::revision::graph_changes,
+            graph::service::graph_sheet,
+            graph::service::graph_source,
+            graph::service::graph_extract,
+            graph::service::graph_ask,
             attributes::attribute_sheet,
             attributes::attribute_source,
             attributes::attribute_extract,

@@ -1,14 +1,23 @@
 # Inkstone · Write it down. Ask it later.
 
-**[Download 3.1.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)** · [Try the browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.1.0.en.md) · [简体中文](docs/README.zh-CN.md)
+**[Download 3.3.1 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1)** · [Try the interactive demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.3.1.en.md) · [简体中文](docs/README.zh-CN.md)
 
-> **Try it without an API key.** Open **Offline practice · Compare two notices** in an empty space. Correct a weekend photo shoot plan, save a task and return to your last reading position.
+Inkstone is a local Markdown notebook for Mac. Write a plan, extract its budget and follow the people and projects it mentions across notes. Turn an outline into a mind map, sketch on a whiteboard or put the next step on your calendar.
 
-A local Markdown notebook for your Mac. Write a plan, ask AI what changed across your notes, then follow the citations and put the new dates on your calendar. Bring your own model for AI, or write, map and plan offline.
+砚台把 Markdown 笔记、属性提取、知识图谱和带引用的问答放在同一个本地空间。[中文介绍](docs/README.zh-CN.md) · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge)
 
-砚台把本地 Markdown 笔记、AI 问答、脑图、白板和任务日历放在一起。还有两只像素桌宠。[中文介绍](docs/README.zh-CN.md) · [在线体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN)
+## Who employs the project lead?
 
-[![Inkstone 3.0 brings local Markdown notes and AI answers together](docs/assets/v3/en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en)
+Two notes hold the answer. Start in **Manage this space**. Use **Properties** to compare values across notes, then open **Knowledge graph** to trace the relationship. Both exercises work offline without an API key.
+
+| Property extraction | Knowledge graph |
+| --- | --- |
+| [![Check the budget against its original line](docs/assets/v331/properties-en.png)](docs/KNOWLEDGE.en.md) | [![Follow the project lead to their employer](docs/assets/v331/graph-en.png)](docs/KNOWLEDGE.en.md) |
+| Extract the lead and budget with local rules. Check the 1,200 yuan quote before locking it. | Extract relations, verify the two names refer to the same person and save. Each step points back to its source. |
+
+[Try the two-note walkthrough](docs/KNOWLEDGE.en.md) · [Download the sample notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.3.1-knowledge.zip) · [See how retrieval works](docs/PUBLIC-ARCHITECTURE.md)
+
+The screenshots use fictional data. Table values can be mapped individually after review. Using the graph in regular space Q&A is optional. Model-assisted extraction and AI chat can send selected content to your provider.
 
 **Before installing** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. Back up and verify your library before upgrading.
 
@@ -67,12 +76,12 @@ Unlock Aji after seven active days. Leave a bookmark to follow each companion’
 
 **Beyond text** · [Find photos with local OCR](docs/USER-MANUAL.en.md) · [Build a topic Wiki](docs/PRODUCT.en.md) · [Check sources after a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Back up and restore](docs/USER-MANUAL.en.md#back-up-and-recover)
 
-## Try it from source
+## Try the public 3.3.1 source
 
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v3.1.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.3.1 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -95,7 +104,11 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | First steps | [Quickstart](docs/QUICKSTART.en.md) | [快速开始](docs/QUICKSTART.md) |
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
-| Release notes and verification | [Release notes](docs/DELIVERY-v3.1.0.en.md) | [交付与验证](docs/DELIVERY-v3.1.0.md) |
+| Extract and connect notes | [Properties and graph](docs/KNOWLEDGE.en.md) | [属性提取与知识图谱](docs/KNOWLEDGE.md) |
+| 3.3.1 stable | [Install and upgrade](docs/DELIVERY-v3.3.1.en.md) | [安装与升级](docs/DELIVERY-v3.3.1.md) |
+| Local 3.3 templates and review | [Budget and author exercises](docs/DELIVERY-v3.3.0.en.md) | [核对预算与作者](docs/DELIVERY-v3.3.0.md) |
+| Local 3.2 graph and Q&A | [Two-note exercise](docs/DELIVERY-v3.2.0.en.md) | [两篇笔记练习](docs/DELIVERY-v3.2.0.md) |
+| Public 3.1 release and verification | [Release notes](docs/DELIVERY-v3.1.0.en.md) | [交付与验证](docs/DELIVERY-v3.1.0.md) |
 | Future work | [Roadmap](docs/ROADMAP.md) | [路线图](docs/ROADMAP.zh-CN.md) |
 
 [Architecture](docs/PUBLIC-ARCHITECTURE.md) · [Q&A internals (中文)](docs/QA-PIPELINE.zh-CN.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md) · [Share feedback on the walkthrough](https://github.com/raistlinsha-plus/inkstone/discussions) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Contributing](CONTRIBUTING.md)

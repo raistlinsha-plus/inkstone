@@ -258,11 +258,13 @@ test("loads one exact line and detail, opens the source, clears the line when se
     limit: 24,
   });
   // The matching row can render before the detail fetch effect runs.
-  await waitFor(() => expect(ipc).toHaveBeenCalledWith("chunk_page", {
-    root,
-    path: docs[0].path,
-    detail: 1,
-  }));
+  await waitFor(() =>
+    expect(ipc).toHaveBeenCalledWith("chunk_page", {
+      root,
+      path: docs[0].path,
+      detail: 1,
+    }),
+  );
 });
 test("preview freezes a Unicode split, Escape discards it, apply sends only the frozen token and request", async () => {
   const p = props();
@@ -390,7 +392,7 @@ test("checked-only scope stays explicit, and a disabled field cannot broaden a p
   fireEvent.change(screen.getByLabelText("切片方式"), {
     target: { value: "length" },
   });
-  const field = screen.getByRole("spinbutton",{name:/每片字符上限/});
+  const field = screen.getByRole("spinbutton", { name: /每片字符上限/ });
   fireEvent.change(field, { target: { value: "127" } });
   expect((btn("预览更新范围") as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(field, { target: { value: "600" } });
@@ -429,6 +431,13 @@ test("English, read-only mode and keyboard navigation do not expose mutation con
   setLanguagePreference("en");
   render(<SpaceManager {...props()} readOnly />);
   await screen.findByText("Index overview");
+  expect(screen.queryByRole("button", { name: "Answer rules" })).toBeNull();
+  click("Splitting & retrieval");
+  expect(btn("Preview changes")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Retrieval & testing" }),
+  ).toBeNull();
+  click("Overview");
   fireEvent.keyDown(btn("Overview"), { key: "ArrowDown" });
   await screen.findByText("甲😀乙丙丁");
   expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
@@ -611,49 +620,280 @@ test("busy rules stay mounted and never offer discard until saving has finished"
 
 test("a changed trial hit keeps its question and never exposes the old line for editing", async () => {
   const back = vi.fn();
-  render(<SpaceManager {...props()} initialTab="chunks" initialPath={docs[0].path}
-    initialLine={3} hitHash="old-revision" trialQuestion="哪天生效？" onReturnToTrial={back} />);
+  render(
+    <SpaceManager
+      {...props()}
+      initialTab="chunks"
+      initialPath={docs[0].path}
+      initialLine={3}
+      hitHash="old-revision"
+      trialQuestion="哪天生效？"
+      onReturnToTrial={back}
+    />,
+  );
   await screen.findByText(/命中后文档已更新/);
-  expect(screen.queryByRole("button", {name: "拆分"})).toBeNull();
+  expect(screen.queryByRole("button", { name: "拆分" })).toBeNull();
   click("返回试查原问题");
   expect(back).toHaveBeenCalledOnce();
 });
 
 test("a removed trial document does not open an unrelated first document", async () => {
-  render(<SpaceManager {...props()} initialTab="chunks" initialPath="removed.md"
-    initialLine={3} hitHash="v1" trialQuestion="谁负责？" onReturnToTrial={vi.fn()} />);
+  render(
+    <SpaceManager
+      {...props()}
+      initialTab="chunks"
+      initialPath="removed.md"
+      initialLine={3}
+      hitHash="v1"
+      trialQuestion="谁负责？"
+      onReturnToTrial={vi.fn()}
+    />,
+  );
   await screen.findByText(/找不到原命中文档/);
   expect(actions()).not.toContain("chunk_page");
 });
-test("local delimiter trial passes the literal marker, placement and query without applying",async()=>{
+test("local delimiter trial passes the literal marker, placement and query without applying", async () => {
   render(<SpaceManager {...props()} initialTab="chunks" />);
   await screen.findByText("甲😀乙丙丁");
   fireEvent.click(screen.getByText("第二篇"));
   await screen.findByText("第二篇详情");
   click("预览如何切分");
-  fireEvent.change(screen.getByLabelText("切片方式"),{target:{value:"marker"}});
-  fireEvent.change(screen.getByLabelText("标识符"),{target:{value:" "}});
+  fireEvent.change(screen.getByLabelText("切片方式"), {
+    target: { value: "marker" },
+  });
+  fireEvent.change(screen.getByLabelText("标识符"), { target: { value: " " } });
   expect((btn("预览更新范围") as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("标识符"),{target:{value:"【通知】"}});
-  fireEvent.change(screen.getByLabelText(/匹配位置/),{target:{value:"prefix"}});
-  fireEvent.change(screen.getByLabelText(/标识符归属/),{target:{value:"skip"}});
-  fireEvent.change(screen.getByPlaceholderText(/周日几点开门/),{target:{value:"周日几点开门"}});
+  fireEvent.change(screen.getByLabelText("标识符"), {
+    target: { value: "【通知】" },
+  });
+  fireEvent.change(screen.getByLabelText(/匹配位置/), {
+    target: { value: "prefix" },
+  });
+  fireEvent.change(screen.getByLabelText(/标识符归属/), {
+    target: { value: "skip" },
+  });
+  fireEvent.change(screen.getByPlaceholderText(/周日几点开门/), {
+    target: { value: "周日几点开门" },
+  });
   click("预览更新范围");
   await screen.findByText("可复用向量");
-  expect(ipc).toHaveBeenCalledWith("chunk_plan", {request: {root,paths:[docs[1].path],strategy:"marker2:prefix:skip:【通知】",maxChars:1600,previewQuery:"周日几点开门"}});
+  expect(ipc).toHaveBeenCalledWith("chunk_plan", {
+    request: {
+      root,
+      paths: [docs[1].path],
+      strategy: "marker2:prefix:skip:【通知】",
+      maxChars: 1600,
+      previewQuery: "周日几点开门",
+    },
+  });
   expect(actions()).not.toContain("apply_chunk_plan");
 });
 
-test("new document policy is revision checked and does not rebuild existing documents",async()=>{
-  ipc.mockImplementation((cmd:string,args:any)=>cmd==="chunk_defaults"?Promise.resolve(args.choice?{...args.choice,revision:4}:{revision:3,strategy:"keep",maxChars:1600}):mock(cmd,args));
+test("new document policy is revision checked and does not rebuild existing documents", async () => {
+  ipc.mockImplementation((cmd: string, args: any) =>
+    cmd === "chunk_defaults"
+      ? Promise.resolve(
+          args.choice
+            ? { ...args.choice, revision: 4 }
+            : { revision: 3, strategy: "keep", maxChars: 1600 },
+        )
+      : mock(cmd, args),
+  );
   render(<SpaceManager {...props()} initialTab="chunks" />);
   await screen.findByText("甲😀乙丙丁");
   click("预览如何切分");
-  fireEvent.change(screen.getByLabelText("切片方式"),{target:{value:"paragraph"}});
+  fireEvent.change(screen.getByLabelText("切片方式"), {
+    target: { value: "paragraph" },
+  });
   fireEvent.click(screen.getByText("新文档默认切片"));
   await screen.findByText(/由应用决定 · v3/);
   click("将上方方案设为默认");
   await screen.findByText(/按段落 · 1600 字符 · v4/);
-  expect(ipc).toHaveBeenCalledWith("chunk_defaults",{root,choice:{revision:3,strategy:"paragraph",maxChars:1600}});
+  expect(ipc).toHaveBeenCalledWith("chunk_defaults", {
+    root,
+    choice: { revision: 3, strategy: "paragraph", maxChars: 1600 },
+  });
   expect(actions()).not.toContain("apply_chunk_plan");
-})
+});
+
+function withTools() {
+  const library = {
+    view: {
+      projects: [
+        { id: "other", title: "其他空间" },
+        { id: "test", title: "旧空间" },
+      ],
+      documents: ["本地.md", "其他空间.md", "不可选.pdf"].map((title, i) => ({
+        id: String(i),
+        projectId: i === 1 ? "other" : "test",
+        title,
+        path: title,
+        updated: 1,
+        opened: 1,
+        source: "managed" as const,
+        status: "ready" as const,
+      })),
+      pendingImports: [],
+    },
+    onBeforeAction: vi.fn(async () => true),
+    onOpen: vi.fn(),
+    onMutationBusy: vi.fn(),
+    onSpaceRename: vi.fn(),
+    onRefresh: vi.fn(async () => {}),
+  };
+  ipc.mockImplementation(async (command, args) => {
+    if (command === "graph_sheet")
+      return {
+        revision: "1",
+        stale: [],
+        value: {
+          enabled: false,
+          entities: [],
+          facts: [],
+          sources: [],
+          schema: { types: [], fields: [] },
+        },
+      };
+    if (command === "attribute_sheet")
+      return {
+        revision: "1",
+        value: { fields: [], rows: {}, entities: [], relations: [] },
+      };
+    return mock(command, args);
+  });
+  return { ...props(), library };
+}
+
+test("rename selects the current title and cancel returns focus to the pencil", async () => {
+  render(<SpaceManager {...withTools()} />);
+  await screen.findByText("资料概览");
+  const selector = btn("重命名空间");
+  fireEvent.click(selector);
+  const input = screen.getByRole("textbox", {
+    name: "空间名称",
+  }) as HTMLInputElement;
+  expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe(
+    "旧空间",
+  );
+  fireEvent.change(input, { target: { value: " " } });
+  expect((btn("保存名称") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByLabelText("空间名称")).toBeNull();
+  expect(document.activeElement).toBe(selector);
+  expect(actions()).not.toContain("library_rename_project");
+});
+
+test("rename preserves the draft if taken concurrently, then updates the managed project only", async () => {
+  const p = withTools();
+  const rename = vi
+    .fn()
+    .mockRejectedValueOnce("空间名称重复")
+    .mockResolvedValueOnce({});
+  ipc.mockImplementation(async (cmd, args) =>
+    cmd === "library_rename_project" ? rename() : mock(cmd, args),
+  );
+  render(<SpaceManager {...p} />);
+  await screen.findByText("资料概览");
+  click("重命名空间");
+  const input = screen.getByRole("textbox", {
+    name: "空间名称",
+  }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "晚课" } });
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
+  expect(screen.getByRole("alert").textContent).toContain("已有同名空间");
+  expect(input.value).toBe("晚课");
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: "晚课手记" } });
+  fireEvent.submit(input.closest("form")!);
+  await waitFor(() => expect(screen.queryByLabelText("空间名称")).toBeNull());
+  expect(rename).toHaveBeenCalledTimes(2);
+  expect(ipc).toHaveBeenCalledWith("library_rename_project", {
+    id: "test",
+    title: "晚课手记",
+  });
+  expect(p.library.onSpaceRename).toHaveBeenCalledWith("test", "晚课手记");
+  expect(p.library.onRefresh).toHaveBeenCalledOnce();
+  expect(p.onClose).not.toHaveBeenCalled();
+});
+
+test("tool navigation is explicit, scoped to eligible notes and returns to the same page", async () => {
+  const p = withTools();
+  render(<SpaceManager {...p} initialTab="wiki" />);
+  const page = btn("知识专题");
+  fireEvent.keyDown(page, { key: "End" });
+  expect(document.activeElement).toBe(btn("属性表"));
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
+  const graph = btn("知识图谱");
+  expect(document.activeElement).toBe(graph);
+  expect(actions()).not.toContain("graph_sheet");
+  fireEvent.click(graph);
+  await screen.findByText("本地.md");
+  expect(screen.queryByText("其他空间.md")).toBeNull();
+  expect(screen.queryByText("不可选.pdf")).toBeNull();
+  expect(ipc).toHaveBeenCalledWith("graph_sheet", { projectId: "test" });
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(document.activeElement).toBe(graph));
+  expect(page.getAttribute("aria-current")).toBe("page");
+  expect(p.onClose).not.toHaveBeenCalled();
+});
+
+test("sheet navigation honors the rule draft and its saving state", async () => {
+  const p = withTools();
+  const tree = (saving: boolean) => (
+    <SpaceManager
+      {...p}
+      initialTab="answers"
+      answerRules={
+        <div data-rules-dirty="true" data-rules-busy={saving}>
+          草稿
+        </div>
+      }
+    />
+  );
+  const view = render(tree(true));
+  click("属性表");
+  expect(screen.getByText(/正在处理空间规则/)).toBeTruthy();
+  view.rerender(tree(false));
+  click("属性表");
+  click("继续编辑");
+  expect(screen.getByText("草稿")).toBeTruthy();
+  expect(actions()).not.toContain("attribute_sheet");
+  click("属性表");
+  click("放弃更改");
+  await waitFor(() =>
+    expect(ipc).toHaveBeenCalledWith("attribute_sheet", { projectId: "test" }),
+  );
+  fireEvent.keyDown(document, { key: "Escape" });
+  await screen.findByText("资料概览");
+  expect(screen.queryByText("草稿")).toBeNull();
+});
+
+test("unmanaged, archived or read-only spaces cannot launch another space's tools", async () => {
+  const p = withTools();
+  const view = render(<SpaceManager {...p} readOnly />);
+  const controls = () =>
+    screen.queryByRole("button", { name: /^重命名空间$|^知识图谱$|^属性表$/ });
+  expect(controls()).toBeNull();
+  view.rerender(
+    <SpaceManager
+      {...p}
+      workspace={{ ...workspace, managedProjectId: undefined }}
+    />,
+  );
+  expect(controls()).toBeNull();
+  view.rerender(
+    <SpaceManager
+      {...p}
+      library={{
+        ...p.library,
+        view: {
+          ...p.library.view,
+          projects: [{ id: "test", title: "归档", archived: true }],
+        },
+      }}
+    />,
+  );
+  expect(controls()).toBeNull();
+  await screen.findByText("资料概览");
+});

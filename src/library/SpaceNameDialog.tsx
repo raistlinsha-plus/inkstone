@@ -11,6 +11,7 @@ interface Props {
   projects: LibraryProject[];
   project?: LibraryProject;
   returnFocus?: HTMLElement;
+  backdropClassName?: string;
   onBeforeAction?: () => Promise<boolean>;
   onMutationBusy?: (busy: boolean) => void;
   onRefresh: () => Promise<void>;
@@ -22,6 +23,7 @@ export default function SpaceNameDialog({
   projects,
   project,
   returnFocus,
+  backdropClassName,
   onBeforeAction,
   onMutationBusy,
   onRefresh,
@@ -97,6 +99,7 @@ export default function SpaceNameDialog({
     <ModalDialog
       label={heading}
       className="space-name-dialog"
+      backdropClassName={backdropClassName}
       busy={busy}
       returnFocus={returnFocus}
       onClose={onClose}

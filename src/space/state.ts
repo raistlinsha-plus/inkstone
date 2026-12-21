@@ -82,11 +82,20 @@ export function pending(d: SpaceDocument) {
       !["disabled", "ready"].includes(d.vectorState))
   );
 }
+// Stored chunks can outlive the source revision. Only count searchable
+// documents, and never infer current model readiness from storage alone.
+export const isKeywordReady = (d: SpaceDocument) =>
+  d.included && d.chunkCount > 0 && d.keywordState === "ready" && d.strategy !== "conflict";
+export const isCurrentVectorReady = (d: SpaceDocument) =>
+  isKeywordReady(d) && d.vectorState === "ready" && d.vectorCount === d.chunkCount;
 export const isKeywordOnly = (d: SpaceDocument) =>
-  d.chunkCount > 0 && d.vectorCount === 0;
+  isKeywordReady(d) && d.vectorCount === 0;
 export const filters = {
   all: (_: SpaceDocument) => true,
   included: (d: SpaceDocument) => d.included,
+  searchable: isKeywordReady,
+  semantic: isCurrentVectorReady,
+  uncovered: (d: SpaceDocument) => !isKeywordReady(d),
   vectors: (d: SpaceDocument) => d.vectorCount > 0,
   pending,
   keyword: isKeywordOnly,
@@ -100,6 +109,9 @@ export type Filter = keyof typeof filters;
 export const filterOptions = (): Record<Filter, string> => ({
   all: t("全部文档", "All documents"),
   included: t("已纳入", "Included"),
+  searchable: t("关键词可查", "Keyword ready"),
+  semantic: t("当前模型向量可用", "Current vectors ready"),
+  uncovered: t("关键词未覆盖", "Not searchable"),
   vectors: t("已存向量", "Stored vectors"),
   pending: t("待处理", "Needs attention"),
   keyword: t("仅关键词", "Keyword only"),

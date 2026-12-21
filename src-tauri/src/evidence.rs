@@ -823,7 +823,8 @@ pub fn mark(query: &str, results: &mut [SearchResult]) {
             && frame
                 .as_ref()
                 .is_some_and(|scope| !scope.related(r).is_empty());
-        r.evidence = (r.bm25_rank.is_some() || wiki)
+        let graph = r.match_kind == "graph";
+        r.evidence = (r.bm25_rank.is_some() || wiki || graph)
             && has_body
             && year.is_none_or(|year| years(&text).any(|seen| seen == year))
             && day.is_none_or(|day| month_days(&text).any(|seen| seen == day))
@@ -832,6 +833,8 @@ pub fn mark(query: &str, results: &mut [SearchResult]) {
             "wiki"
         } else if framed {
             "scoped-related"
+        } else if graph {
+            "graph"
         } else if r.evidence {
             "keyword"
         } else {

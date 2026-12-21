@@ -28,6 +28,7 @@ import {
   schema,
 } from "./attributeModel";
 import "./attributes.css";
+import { LoadState } from "./graph/LoadState";
 import PropertyQuestions from "./PropertyQuestions";
 
 const kinds = () => ({
@@ -115,12 +116,16 @@ export default function Attributes({
   const read = (d: Doc, preview = false, local = true) =>
     invoke<Source>("attribute_source", { projectId, id: d.id, preview, local });
   const alive = useRef(true);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const [loaded, ready] = useState(false);
+  const [attempt, retry] = useState(0);
   const [checking, setChecking] = useState("");
   const fieldRevision = schema(sheet.fields);
   useEffect(() => {
     alive.current = true;
     let disposed = false;
+    say("");
+    setBusy(true);
     void (async () => {
       try {
         const { revision: r, value: v } = await invoke<Response>(
@@ -130,29 +135,33 @@ export default function Attributes({
         if (disposed) return;
         revision.current = r;
         setSheet(v);
-        search(v.view?.query ?? "");
-        setFilter(v.view?.filter ?? "");
+        // An explicit document selection takes precedence for this visit.
+        // Keep the saved view intact for the next ordinary space visit.
+        search(initial.length ? "" : (v.view?.query ?? ""));
+        setFilter(initial.length ? "" : (v.view?.filter ?? ""));
         order(v.view?.sort ?? "");
         const current: Record<string, string> = {},
           bad: Record<string, string> = {};
         const known = docs.filter((d) => v.rows[d.id]);
         for (const [i, d] of known.entries()) {
+          if (disposed) return;
           if (i % 25 === 0)
             setChecking(
               t("核对来源 ", "Checking ") + (i + 1) + " / " + known.length,
             );
-          if (disposed) return;
           try {
             current[d.id] = (await read(d)).hash;
           } catch (e) {
             bad[d.id] = String(e);
           }
         }
+        if (disposed) return;
         setHashes(current);
         setErrors(bad);
         ready(true);
       } catch (e) {
-        say(String(e));
+        if (!disposed)
+          say(String(e) || t("属性表读取失败", "Properties unavailable"));
       } finally {
         if (!disposed) {
           setChecking("");
@@ -165,7 +174,7 @@ export default function Attributes({
       disposed = true;
       pause.current = true;
     };
-  }, [projectId]);
+  }, [projectId, attempt]);
   async function save(v: Sheet, prior: Sheet | undefined = sheet) {
     const result = await invoke<Response>("attribute_sheet", {
       projectId,
@@ -216,9 +225,12 @@ export default function Attributes({
   const pending = (d: Doc) =>
     !hashes[d.id] ||
     sheet.rows[d.id]?.hash !== hashes[d.id] ||
-    sheet.rows[d.id]?.schema !== fieldRevision;
-  const textOf = (c?: Cell) =>
-    c?.rejected
+    sheet.rows[d.id]?.schema !== fieldRevision ||
+    Object.values(sheet.rows[d.id]?.cells ?? {}).some(
+      (c) => c.hash !== hashes[d.id],
+    );
+  const textOf = (c: Cell | undefined, hash: string) =>
+    !hash || c?.hash !== hash || c.rejected
       ? ""
       : (c?.accepted ?? c?.hits.map((h) => h.value).join("、") ?? "");
   const rows = docs.filter((d) => {
@@ -228,13 +240,18 @@ export default function Attributes({
       (filter === "changed" && !pending(d)) ||
       (filter === "failed" && !errors[d.id]) ||
       (filter === "pending" &&
-        !cells.some((c) => !c.locked && c.hits.length)) ||
+        !cells.some(
+          (c) => c.hash === hashes[d.id] && !c.locked && c.hits.length,
+        )) ||
       (filter === "partial" && !row?.partial)
     )
       return false;
     return (
       !query ||
-      [d.title, ...(errors[d.id] ? [] : cells.map(textOf))]
+      [
+        d.title,
+        ...(errors[d.id] ? [] : cells.map((c) => textOf(c, hashes[d.id]))),
+      ]
         .join(" ")
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase())
@@ -242,8 +259,8 @@ export default function Attributes({
   });
   if (sort)
     rows.sort((a, b) =>
-      textOf(sheet.rows[a.id]?.cells[sort]).localeCompare(
-        textOf(sheet.rows[b.id]?.cells[sort]),
+      textOf(sheet.rows[a.id]?.cells[sort], hashes[a.id]).localeCompare(
+        textOf(sheet.rows[b.id]?.cells[sort], hashes[b.id]),
         undefined,
         { numeric: true },
       ),
@@ -348,22 +365,46 @@ export default function Attributes({
     );
   }
   const cell = point && sheet.rows[point.doc.id]?.cells[point.field.id];
+  const currentLink = cell?.hash === source?.hash ? cell?.entity : undefined;
+  // A rejected read (including document exclusion) invalidates the old
+  // projection too. Do not leave cached values in a tooltip or search index.
+  async function refreshCellSource(doc: Doc, preview = false) {
+    try {
+      const s = await read(doc, preview);
+      if (errors[doc.id])
+        setErrors((prev) => {
+          const fresh = { ...prev };
+          delete fresh[doc.id];
+          return fresh;
+        });
+      if (hashes[doc.id] !== s.hash) {
+        setHashes((h) => ({ ...h, [doc.id]: s.hash }));
+        if (point?.doc.id === doc.id) closeSide();
+      }
+      return s;
+    } catch (error) {
+      setHashes((h) => {
+        const next = { ...h };
+        delete next[doc.id];
+        return next;
+      });
+      setErrors((e) => ({ ...e, [doc.id]: String(error) }));
+      if (point?.doc.id === doc.id) closeSide();
+      if (bulk) setBulk(false);
+      throw error;
+    }
+  }
   function open(p: Point) {
     void guard(async () => {
       closeSide();
-      const s = await read(p.doc, true);
-      setErrors((prev) => {
-        const fresh = { ...prev };
-        delete fresh[p.doc.id];
-        return fresh;
-      });
-      setHashes((h) => ({ ...h, [p.doc.id]: s.hash }));
+      const s = await refreshCellSource(p.doc, true);
       show(s);
       inspect(p);
       const c = sheet.rows[p.doc.id]?.cells[p.field.id];
       fill(
-        c?.accepted ??
-          (p.field.kind === "multi" || c?.hits.length === 1 ? textOf(c) : ""),
+        c?.accepted || p.field.kind === "multi" || c?.hits.length === 1
+          ? textOf(c, s.hash)
+          : "",
       );
     });
   }
@@ -371,11 +412,13 @@ export default function Attributes({
     if (!source || !point) return;
     const { doc, field } = point;
     void guard(async () => {
-      const s = await read(doc);
-      if (s.hash !== source.hash)
+      const s = await refreshCellSource(doc);
+      if (s.hash !== source.hash) {
+        closeSide();
         throw Error(
           t("原文已变化，请重开核对。", "Source changed. Reopen this cell."),
         );
+      }
       const row = sheet.rows[doc.id] ?? {
         cells: {},
         hash: s.hash,
@@ -399,7 +442,8 @@ export default function Attributes({
             ? cell.origin
             : "manual",
         hash: s.hash,
-        hits: accepted || rejected ? found : (cell?.hits ?? []),
+        hits:
+          accepted || rejected ? found : cell?.hash === s.hash ? cell.hits : [],
         accepted,
         locked: !!accepted || rejected,
         entity,
@@ -421,7 +465,13 @@ export default function Attributes({
         ...sheet,
         rows: {
           ...sheet.rows,
-          [doc.id]: { ...row, cells: { ...row.cells, [field.id]: c } },
+          [doc.id]: {
+            ...row,
+            // A locked cell may have survived a scan of newer text. Make a
+            // later "new or changed" scan eligible once that cell is unlocked.
+            schema: !c.locked && cell?.hash !== s.hash ? "" : row.schema,
+            cells: { ...row.cells, [field.id]: c },
+          },
         },
         changes: [log, ...(sheet.changes ?? [])].slice(0, 50),
       });
@@ -432,7 +482,7 @@ export default function Attributes({
     const data: Record<string, string | number>[] = [];
     for (const d of scope) {
       if (!sheet.rows[d.id] || errors[d.id]) continue;
-      const h = (await read(d)).hash;
+      const h = (await refreshCellSource(d)).hash;
       for (const f of sheet.fields) {
         const c = sheet.rows[d.id].cells[f.id];
         if (!countable(c, h)) continue;
@@ -466,7 +516,7 @@ export default function Attributes({
   }
   const active = nodes.find((n) => n.entity === focus) ?? nodes[0],
     neighbors = edges.filter((e) => e.entity === active?.entity);
-  const options = nodes.filter((n) => n.entity !== cell?.entity);
+  const options = nodes.filter((n) => n.entity !== currentLink);
   const blank = () => {
     closeSide();
     edit(newField(""));
@@ -508,11 +558,13 @@ export default function Attributes({
   async function acceptReviewed() {
     const rows = { ...sheet.rows };
     for (const d of new Set(reviewed.map((r) => r.d))) {
-      const s = await read(d, true);
-      if (s.hash !== hashes[d.id] || s.partial)
+      const s = await refreshCellSource(d, true);
+      if (s.hash !== hashes[d.id] || s.partial) {
+        setBulk(false);
         throw Error(
           t("原文已变更，请重新提取。", "Document changed. Extract again."),
         );
+      }
       const lines = s.text.split("\n");
       const cells = { ...rows[d.id].cells };
       for (const { f, c } of reviewed.filter((x) => x.d === d)) {
@@ -527,6 +579,40 @@ export default function Attributes({
     setBulk(false);
     say(t("已确认 ", "Reviewed ") + reviewed.length);
   }
+  if (!loaded) {
+    const label = t("空间属性表", "Space properties");
+    return (
+      <ModalDialog
+        label={label}
+        className="attribute-workspace"
+        onClose={onClose}
+        dismissOnBackdrop={false}
+      >
+        <header>
+          <TableProperties />
+          <strong>{label}</strong>
+          <button
+            key="close"
+            ref={closeButton}
+            type="button"
+            className="attr-end"
+            aria-label={t("关闭", "Close")}
+            onClick={onClose}
+          >
+            <X />
+          </button>
+        </header>
+        <LoadState
+          loading={checking || t("正在加载属性表…", "Loading properties…")}
+          error={message}
+          retry={() => {
+            closeButton.current?.focus();
+            retry((n) => n + 1);
+          }}
+        />
+      </ModalDialog>
+    );
+  }
   const available = loaded && !busy && !preview.length && !remaining.length;
   return (
     <ModalDialog
@@ -537,7 +623,7 @@ export default function Attributes({
       busy={busy && loaded}
       dismissOnBackdrop={false}
     >
-      <header>
+      <header data-workspace-busy={busy || undefined}>
         <div className="attr-tabs">
           {[
             t("属性表", "Properties"),
@@ -558,14 +644,16 @@ export default function Attributes({
                   return;
                 }
                 void guard(async () => {
-                  const checked: Record<string, string> = {};
+                  const checked: Record<string, string> = {},
+                    bad: Record<string, string> = {};
                   for (const d of docs.filter((d) => sheet.rows[d.id])) {
                     try {
                       checked[d.id] = (await read(d)).hash;
-                    } catch {
-                      continue;
+                    } catch (error) {
+                      bad[d.id] = String(error);
                     }
                   }
+                  setErrors(bad);
                   setHashes(checked);
                   askTable(i === 2);
                   explore(true);
@@ -595,6 +683,8 @@ export default function Attributes({
           {t("撤销", "Undo")}
         </button>
         <button
+          key="close"
+          ref={closeButton}
           aria-label={t("关闭", "Close")}
           disabled={busy && loaded}
           onClick={onClose}
@@ -900,15 +990,18 @@ export default function Attributes({
                       {sheet.fields.map((f) => {
                         const c = r?.cells[f.id],
                           stale = c && c.hash !== hashes[d.id],
-                          v = textOf(c);
+                          v = textOf(c, hashes[d.id]),
+                          label =
+                            errors[d.id] ||
+                            (stale ? t("来源已更新", "Source changed") : v);
                         return (
                           <td key={f.id}>
                             <button
                               disabled={!available}
-                              aria-label={[title(d), f.name, errors[d.id] || v]
+                              aria-label={[title(d), f.name, label]
                                 .filter(Boolean)
                                 .join(" · ")}
-                              title={errors[d.id] || v}
+                              title={label}
                               data-state={
                                 errors[d.id] || stale
                                   ? "warn"
@@ -1077,8 +1170,8 @@ export default function Attributes({
             {cell?.hash && source.hash !== cell.hash ? (
               <p>
                 {t(
-                  "原文已更新，旧值仅供核对，请重新提取或手动修正。",
-                  "Source changed. Review the previous value and re-extract or edit.",
+                  "原文已更新。请查看原文后重新填写，或先解锁再提取。",
+                  "Source changed. Check the text and enter a new value or unlock and extract again.",
                 )}
               </p>
             ) : (
@@ -1122,14 +1215,14 @@ export default function Attributes({
               {t("建立关系", "Link entity")}
               <select value={link} onChange={(e) => join(e.target.value)}>
                 <option value="">
-                  {cell?.entity
+                  {currentLink
                     ? t("保持原关联", "Keep current link")
                     : t("仅确认属性", "Confirm value only")}
                 </option>
                 <option value="+">
                   {t("作为独立实体", "As a new entity")}
                 </option>
-                {cell?.entity && (
+                {currentLink && (
                   <option value="-">{t("解除关联", "Unlink")}</option>
                 )}
                 {options.map((n) => (
@@ -1164,7 +1257,7 @@ export default function Attributes({
                     ? crypto.randomUUID()
                     : link === "-"
                       ? undefined
-                      : link || cell?.entity,
+                      : link || currentLink,
                 )
               }
             >
@@ -1216,7 +1309,7 @@ export default function Attributes({
             </button>
             <button
               className="button primary"
-              disabled={busy}
+              disabled={busy || !reviewed.length}
               onClick={() => void guard(acceptReviewed)}
             >
               {t("确认并锁定", "Confirm and lock")}

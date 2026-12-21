@@ -424,7 +424,7 @@ fn catalog_check(path: &Path, schema: i64) -> Result<(), String> {
     if q.query([]).map_err(err)?.next().map_err(err)?.is_some() {
         return Err("备份目录身份关联无效".into());
     }
-    Ok(())
+    crate::graph::validate_snapshot(&c)
 }
 fn valid_store_schema(name: &str, schema: i64) -> bool {
     match name {

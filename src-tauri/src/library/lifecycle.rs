@@ -467,6 +467,7 @@ fn resume(data: &Path, op: &str) -> Result<PurgeResult, String> {
         crate::calendar::purge_document(data, &d.project_id, &d.id)?;
         crate::companion::purge_source(data, &d.id)?;
         crate::wiki::purge_document(data, &d.project_id, &d.id)?;
+        crate::graph::purge_document(data, &d.project_id, &d.id)?;
         crate::meeting_followup::purge_documents(data, &[(d.project_id.clone(), d.id.clone())])?;
         crate::brief::lifecycle::purge_documents(data, &[(d.project_id.clone(), d.id.clone())])?;
         fault("derived")?;

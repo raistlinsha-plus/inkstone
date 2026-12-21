@@ -1,5 +1,27 @@
 # Known limitations
 
+## v3.3.1 · release build 10311
+
+- The [Mac release](DELIVERY-v3.3.1.en.md) requires Apple Silicon and macOS 13 or later. It has an ad hoc signature and no Apple notarization. Keep the previous app and a matching full library backup. Windows is experimental and available as source only.
+- **Properties** processes up to 200 notes per local batch or 10 with AI assistance. Preview the service, fields and text before confirming. AI assistance sends a separate request per note. Partial excerpts, excluded text and edits can leave gaps. A locked value may outlive its source. Check the current line before unlocking, extracting and confirming it again.
+- **Knowledge graph** uses reviewed evidence. Table links do not populate the graph automatically. Check identities, units, effective dates and the scope of any totals. Re-extract edited notes and resolve changes before relying on their facts. Graph model extraction has its own single-note preview.
+- **Ask graph** runs locally and accepts a limited set of question patterns. **Use in space Q&A** starts off. Enabling it and saving lets ordinary Q&A use graph evidence. Even with it off, regular retrieval can still send relevant note passages to the configured service. See [properties, graph and Q&A](KNOWLEDGE.en.md).
+
+## v3.3.0 · historical local build 10310
+
+- [Local Apple Silicon build](DELIVERY-v3.3.0.en.md) with an ad hoc signature and no Apple notarization. The public app at the time was 3.1 and lacked this graph. Keep the previous app and its matching full library backup.
+- Templates add definitions only. An existing field can have different units or identity rules. Check them before extracting. Automatic review carryover requires a unique matching quote and compatible facts. Changed or repeated lines can require new decisions.
+- Confirm relations individually. Use IDs for namesakes and a single effective date for dated totals. A complete total still covers only the records in the graph. Personal judgments and unresolved facts do not count as confirmed values.
+- **Ask graph** stays local and handles a limited set of question patterns. Check follow-up wording before querying. With graph use enabled, regular space Q&A can fall back to note search and send selected passages to the configured service. Model extraction has a separate one-note preview.
+- The [offline comparison](../evals/v3.3/README.md) uses synthetic notes and simulated approval without external models. Evidence coverage cannot establish generated answer accuracy or real-world review effort.
+
+## v3.2.0 · historical local build 10304
+
+- [3.2 was distributed locally](DELIVERY-v3.2.0.en.md). The public 3.1 app at the time lacked the graph. Keep a full library backup before upgrading or rolling back.
+- A graph can hold up to 1,000 sources, 20,000 entities and 100,000 facts within 48 MiB per space. Saved Markdown and TXT notes qualify. Excluded chunks, long lines, excerpts and changed sources can leave gaps.
+- Check namesakes, relation direction, dates and units. Totals cover reviewed graph records only. The [regression](../src-tauri/src/graph/query/tests.rs) simulates approval on known synthetic notes. It cannot establish accuracy on new data.
+- **Ask graph** stays local. Model extraction sends one confirmed preview and its schema. Regular space Q&A can send retrieved text to the configured provider. Disabling graph use leaves the original notes eligible for ordinary search.
+
 ## v3.1.0 · build 10299
 
 - [Apple Silicon release](DELIVERY-v3.1.0.en.md) with an ad hoc signature. No Developer ID or Apple notarization. Keep a separate backup and the previous app. Windows remains experimental.

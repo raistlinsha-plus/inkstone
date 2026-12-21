@@ -2189,6 +2189,15 @@ a {
   align-items: center;
   gap: 6px 8px;
 }
+.library-batch-actions {
+  margin: 0 0 10px;
+  padding: 8px;
+  background: var(--ui-hover);
+  border-radius: 10px;
+}
+.library-batch-actions > .icon-button {
+  margin-inline-start: auto;
+}
 .library-space-tools {
   margin: 0 0 14px;
   padding: 0 0 12px;

@@ -1,4 +1,5 @@
-import Attributes from "./knowledge/Attributes";
+import type { AnswerSourceLink } from "./content/answerSourceLink";
+import SpaceSheet, {eligibleNotes, type Sheet} from "./space/SpaceSheet";
 import { TableProperties } from "lucide-react";
 import TopicSpaceTabs from "./knowledge/TopicSpaceTabs";
 import ImageGeneration from "./assistant/ImageGeneration";
@@ -58,7 +59,7 @@ import {
 } from "lucide-react";
 import SourceReviewDialog from "./SourceReviewDialog";
 import RelinkDialog from "./RelinkDialog";
-import type { LibraryView, LibraryDocument, LibraryProject, ImportTask } from "./library";
+import type { LibraryView, LibraryDocument, ImportTask } from "./library";
 interface Props {
   view: LibraryView;
   projectId: string;
@@ -72,6 +73,7 @@ interface Props {
   selected?: string;
   onProject: (id: string, committed?: boolean) => void;
   onOpen: (doc: LibraryDocument) => void;
+  onGraphSource?: (reference: AnswerSourceLink) => void;
   onNew: (folder?: string, request?: NewDocumentRequest) => void;
   onImport: (task?: ImportTask, folder?: string) => void;
   onSearch?: () => void;
@@ -82,7 +84,6 @@ interface Props {
   onError: (e: unknown) => void;
   onDocumentChanged?: (doc: LibraryDocument) => Promise<void>;
   onMutationBusy?: (busy: boolean) => void;
-  onSpaceRename?: (id: string, title: string) => void;
   pins?: string[];
   onPin?: (id: string, pinned: boolean) => Promise<void>;
   onIndex?: () => void;
@@ -105,6 +106,7 @@ export default function LibraryBrowser({
   selected,
   onProject,
   onOpen,
+  onGraphSource,
   onNew,
   onImport,
   onSearch,
@@ -115,7 +117,6 @@ export default function LibraryBrowser({
   onError,
   onDocumentChanged,
   onMutationBusy,
-  onSpaceRename,
   pins = [],
   onPin,
   onIndex,
@@ -123,8 +124,9 @@ export default function LibraryBrowser({
   onTopics, onManage, onChunks,
   firstUseGuide,
 }: Props) {
+  const [sheet, setSheet] = useState<{id:string; kind:Sheet}>();
   const [topicDocs,setTopicDocs]=useState<string[]>([]);
-  useEffect(()=>setTopicDocs([]),[projectId]);
+  useEffect(()=>{setTopicDocs([]);setSheet(undefined)},[projectId]);
   const [query, setQuery] = useState(""),
     [tab, setTab] = useState<LibraryTab>("all"),
     [menu, setMenu] = useState(""),
@@ -134,7 +136,7 @@ export default function LibraryBrowser({
     document: LibraryDocument;
     tab: "source" | "history";
   } | null>(null);
-  const [naming, setNaming] = useState<"new" | LibraryProject | null>(null);
+  const [naming, setNaming] = useState(false);
   const spaceSelector = useRef<HTMLButtonElement>(null);
   const {
     preferences,
@@ -437,7 +439,11 @@ export default function LibraryBrowser({
     }
     rememberAnchor();
   }, [order]);
-  const [showAttributes,setAttributes]=useState(false);
+  const selectedNotes = useMemo(() => {
+    if (!topicDocs.length || !projectId) return [];
+    const ids = new Set(topicDocs);
+    return eligibleNotes(view.documents, projectId).filter(d => ids.has(d.id)).map(d => d.id);
+  },[view.documents, topicDocs, projectId]);
   const [bundle,setBundle] = useState<{projectId: string; documentId: string|null; title: string}|null>(null);
   const [pages, setPages] = useState<Record<string, {start:number;limit:number}>>({});
   useEffect(() => {
@@ -849,8 +855,10 @@ export default function LibraryBrowser({
           }}
         />
       )}
-      {showAttributes && <Attributes key={projectId} docs={view.documents.filter(d=>d.projectId===projectId && d.status==="ready" && /\.(?:md|txt|markdown)$/i.test(d.path))}
-        projectId={projectId} initial={topicDocs} onOpen={onOpen} onClose={()=>setAttributes(false)} />}
+      {sheet && project && sheet.id === project.id && !project.archived && (
+        <SpaceSheet kind={sheet.kind} project={project} documents={view.documents} initial={selectedNotes}
+          onOpen={onOpen} onGraphSource={onGraphSource} onClose={() => setSheet(undefined)} />
+      )}
       {action === "generate" && (
         <ImageGeneration projects={view.projects} projectId={projectId} initialFolder={destination}
           onRefresh={onRefresh} onOpen={onOpen} onClose={() => setAction("")} />
@@ -977,9 +985,13 @@ export default function LibraryBrowser({
             </p>
           </div>
           <div className="library-heading-actions">
-            {projectId && !project?.archived && <button className="attr-entry" disabled={busy} onClick={()=>setAttributes(true)}><TableProperties size={15}/>{t("属性表","Properties")}</button>}
             {!sidebarVisible && creation}
-            {!sidebarVisible && onManage && (
+            {onManage && !folder && (
+              <button type="button" className="attr-entry" disabled={busy} onClick={onManage}>
+                <Settings2 size={15}/>{t("管理此空间","Manage this space")}
+              </button>
+            )}
+            {onManage && folder && !sidebarVisible && (
               <button type="button" className="space-picker-settings" disabled={busy}
                 title={t("空间管理", "Manage space")} aria-label={t("空间管理", "Manage space")} onClick={onManage}>
                 <Settings2 size={16} />
@@ -1062,25 +1074,22 @@ export default function LibraryBrowser({
               setTab("all");
               onProject(id);
             }}
-            name={setNaming}
+            name={() => setNaming(true)}
             manage={onManage}
             spaces={onSpaces}
-            properties={()=>setAttributes(true)}
           />
         )}
         {naming && (
           <SpaceNameDialog
             projects={view.projects}
-            project={naming === "new" ? undefined : naming}
             returnFocus={spaceSelector.current ?? undefined}
-            onClose={() => setNaming(null)}
+            onClose={() => setNaming(false)}
             onBeforeAction={onBeforeAction}
             onMutationBusy={onMutationBusy}
             onRefresh={onRefresh}
-            onSaved={(id, title) => {
-              setNaming(null);
-              if (naming !== "new") onSpaceRename?.(id, title);
-              else onProject(id, true);
+            onSaved={(id) => {
+              setNaming(false);
+              onProject(id, true);
             }}
           />
         )}
@@ -1175,6 +1184,47 @@ export default function LibraryBrowser({
           )}
         </div>
       </div>
+      {!compact && project && !project.archived && selectedNotes.length > 0 && (
+        <div
+          className="library-heading-actions library-batch-actions"
+          role="group"
+          aria-label={t("处理已选笔记", "Selected note actions")}
+        >
+          <button
+            type="button"
+            className="attr-entry"
+            disabled={busy}
+            onClick={() => setSheet({ id: project.id, kind: "properties" })}
+          >
+            <TableProperties size={15} />
+            {t("提取属性", "Extract properties")} · {selectedNotes.length}
+          </button>
+          <button
+            type="button"
+            className="attr-entry"
+            disabled={busy}
+            onClick={() => setSheet({ id: project.id, kind: "graph" })}
+          >
+            <Network size={15} />
+            {t("提取到图谱", "Extract to graph")} · {selectedNotes.length}
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("清除全部选择", "Clear all selections")}
+            title={t("清除全部选择", "Clear all selections")}
+            onClick={(event) => {
+              const first = event.currentTarget
+                .closest(".library-browser")
+                ?.querySelector<HTMLInputElement>(".topic-select-document:checked");
+              setTopicDocs([]);
+              first?.focus({ preventScroll: true });
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {bundle && bundle.projectId===projectId && <BundleDialog {...bundle} onClose={()=>setBundle(null)}/>}
       {viewWarning && (
         <p role="status" className="library-view-warning">

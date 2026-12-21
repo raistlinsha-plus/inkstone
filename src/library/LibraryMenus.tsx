@@ -15,7 +15,6 @@ import {
   FolderPlus,
   Image as Photo,
   Layers,
-  Pencil,
   Plus,
   Settings2,
   Sparkles,
@@ -166,9 +165,7 @@ export function LibraryMenu({
   );
 }
 
-import {TableProperties} from "lucide-react";
 export function SpacePicker({
-  properties,
   project,
   projects,
   busy,
@@ -183,10 +180,9 @@ export function SpacePicker({
   busy: boolean;
   anchor: RefObject<HTMLButtonElement | null>;
   choose: (id: string) => void;
-  name: (p: LibraryProject | "new") => void;
+  name: () => void;
   manage?: () => void;
   spaces?: () => void;
-  properties?: () => void;
 }) {
   const title = project?.title ?? msg("我的文档");
   return (
@@ -235,25 +231,11 @@ export function SpacePicker({
           type="button"
           role="menuitem"
           tabIndex={-1}
-          onClick={() => name("new")}
+          onClick={name}
         >
           <FolderPlus size={16} />
           {msg("新建空间")}
         </button>
-        {project && !project.archived && (
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            onClick={() => name(project)}
-          >
-            <Pencil size={16} />
-            {msg("重命名空间")}
-          </button>
-        )}
-        {properties && !project?.archived && <button type="button" role="menuitem" tabIndex={-1} onClick={properties}>
-          <TableProperties size={16} />{t("属性表","Properties")}
-        </button>}
         {spaces && (
           <button type="button" role="menuitem" tabIndex={-1} onClick={spaces}>
             <Layers size={16} />

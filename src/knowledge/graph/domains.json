@@ -1,0 +1,195 @@
+[
+  {
+    "types": ["项目", "人物", "决策", "里程碑"],
+    "fields": [
+      {
+        "id": "domain-pid",
+        "from": "项目",
+        "name": "项目编号",
+        "aliases": ["Project ID", "项目代号"],
+        "kind": "text",
+        "to": "",
+        "unit": "",
+        "inverse": "",
+        "hint": "",
+        "many": false,
+        "identity": true
+      },
+      {
+        "id": "domain-budget",
+        "from": "项目",
+        "name": "预算",
+        "aliases": ["Budget", "项目预算"],
+        "kind": "number",
+        "to": "",
+        "unit": "元",
+        "inverse": "",
+        "hint": "",
+        "many": false
+      },
+      {
+        "id": "domain-phase",
+        "from": "项目",
+        "name": "进度",
+        "aliases": ["Progress", "阶段"],
+        "kind": "text",
+        "to": "",
+        "unit": "",
+        "inverse": "",
+        "hint": "",
+        "many": false,
+        "temporal": true
+      },
+      {
+        "id": "domain-decision",
+        "from": "项目",
+        "name": "采纳决策",
+        "aliases": ["Adopted decision"],
+        "kind": "relation",
+        "to": "决策",
+        "unit": "",
+        "inverse": "所属项目",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-milestone",
+        "from": "项目",
+        "name": "里程碑",
+        "aliases": ["Milestone"],
+        "kind": "relation",
+        "to": "里程碑",
+        "unit": "",
+        "inverse": "关联项目",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-due",
+        "from": "里程碑",
+        "name": "截止日期",
+        "aliases": ["Due date"],
+        "kind": "date",
+        "to": "",
+        "unit": "",
+        "inverse": "",
+        "hint": "",
+        "many": false
+      },
+      {
+        "id": "domain-why",
+        "from": "决策",
+        "name": "理由",
+        "aliases": ["Reason", "决策依据"],
+        "kind": "text",
+        "to": "",
+        "unit": "",
+        "inverse": "",
+        "hint": "",
+        "many": false
+      },
+      {
+        "id": "domain-signed",
+        "from": "决策",
+        "name": "批准人",
+        "aliases": ["Approved by"],
+        "kind": "relation",
+        "to": "人物",
+        "unit": "",
+        "inverse": "批准的决策",
+        "hint": "",
+        "many": true
+      }
+    ]
+  },
+  {
+    "types": ["文献", "观点", "人物", "概念"],
+    "fields": [
+      {
+        "id": "domain-ref",
+        "from": "文献",
+        "name": "文献编号",
+        "aliases": ["Reference ID", "文献代号"],
+        "kind": "text",
+        "to": "",
+        "unit": "",
+        "inverse": "",
+        "hint": "",
+        "many": false,
+        "identity": true
+      },
+      {
+        "id": "domain-by",
+        "from": "文献",
+        "name": "作者",
+        "aliases": ["Author"],
+        "kind": "relation",
+        "to": "人物",
+        "unit": "",
+        "inverse": "撰写的文献",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-claim",
+        "from": "文献",
+        "name": "提出观点",
+        "aliases": ["Claim", "论点"],
+        "kind": "relation",
+        "to": "观点",
+        "unit": "",
+        "inverse": "来自文献",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-citations",
+        "from": "文献",
+        "name": "引用文献",
+        "aliases": ["Cites"],
+        "kind": "relation",
+        "to": "文献",
+        "unit": "",
+        "inverse": "被引用于",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-support",
+        "from": "观点",
+        "name": "支持",
+        "aliases": ["Supports"],
+        "kind": "relation",
+        "to": "观点",
+        "unit": "",
+        "inverse": "得到支持",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-oppose",
+        "from": "观点",
+        "name": "反驳",
+        "aliases": ["Challenges"],
+        "kind": "relation",
+        "to": "观点",
+        "unit": "",
+        "inverse": "受到反驳",
+        "hint": "",
+        "many": true
+      },
+      {
+        "id": "domain-concept",
+        "from": "观点",
+        "name": "涉及概念",
+        "aliases": ["Concept"],
+        "kind": "relation",
+        "to": "概念",
+        "unit": "",
+        "inverse": "相关观点",
+        "hint": "",
+        "many": true
+      }
+    ]
+  }
+]

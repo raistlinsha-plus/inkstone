@@ -1,5 +1,9 @@
 # Inkstone product tour
 
+> [Inkstone 3.3.1 for Mac, build 10311](DELIVERY-v3.3.1.en.md) puts rename, Properties and Knowledge graph in **Manage this space**. Switch spaces in the document sidebar, then click the settings button next to the space name.
+>
+> [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
+
 > [Inkstone 3.1](DELIVERY-v3.1.0.en.md) adds offline practice, per-note reading positions, independent attachment copies and history previews. Check broad totals against all relevant records.
 
 > [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
@@ -9,6 +13,16 @@
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
 **[New in 2.21.0](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
+
+## Choose Properties, Knowledge graph or space Q&A
+
+| Question | Where to start | How to check |
+| --- | --- | --- |
+| Do two notices list the same venue? | In **Manage this space → Properties**, choose **Events** and use **Local rules** to extract Event ID and Place. | Check each source line, confirm and lock the fields, and link both IDs to the same entity. In **Ask the table**, group by that link to find conflicting places. |
+| What is the budget of PX-17? | In **Manage this space → Knowledge graph**, add the **Projects & decisions** schema, save and extract locally. | Review the facts, save and use **Ask graph**. Follow the citation to the note. After a budget change, extract and review it again. |
+| Why did the budget change? | Select the space in AI chat. To include reviewed graph evidence, first enable **Use in space Q&A** in the graph and save. | Compare the cited revision with the original plan. Two amounts alone cannot establish the reason for the change. |
+
+Table links do not create graph facts automatically. You can map a verified property in the graph after checking the subject and quote. Local rules and **Ask graph** work offline. Model extraction and regular Q&A may send text to your chosen service. See the [properties and knowledge graph guide](KNOWLEDGE.en.md).
 
 ## Chat, read a note and prepare a meeting
 

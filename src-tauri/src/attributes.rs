@@ -80,14 +80,14 @@ pub(crate) async fn attribute_sheet(
 }
 #[derive(Serialize)]
 pub(crate) struct Source {
-    hash: String,
-    text: String,
-    partial: bool,
-    target: String,
-    model: String,
-    host: String,
+    pub(crate) hash: String,
+    pub(crate) text: String,
+    pub(crate) partial: bool,
+    pub(crate) target: String,
+    pub(crate) model: String,
+    pub(crate) host: String,
 }
-fn read(
+pub(crate) fn read(
     state: &AppState,
     project: &str,
     id: &str,

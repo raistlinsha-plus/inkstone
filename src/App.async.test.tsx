@@ -470,6 +470,53 @@ async function openSampleAndSearch(content = bundledSample) {
   return sample;
 }
 
+test("offline practice follows the selected chat space and saves only to the space explicitly chosen",async () => {
+  await boot();
+  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p2" } });
+  fireEvent.click(screen.getByRole("checkbox", { name: "c.md" }));
+  fireEvent.click(screen.getByRole("button", { name: "完成选择" }));
+  fireEvent.click(screen.getByRole("button",{name:"离线练习 · 核对两条通知"}));
+  const modal = within(await screen.findByRole("dialog", { name: "双通知练习" }));
+  fireEvent.click(modal.getByRole("button", { name: /周五/ }));
+  fireEvent.click(modal.getByRole("button", { name: "应用这处修订" }));
+  const destination = modal.getByRole<HTMLSelectElement>("combobox",{name:"保存到空间"});
+  expect(destination.value).toBe("p2");
+  fireEvent.change(destination,{target:{value:"p1"}});
+  overrides.set("library_create_document",()=>{throw Error("temporary error")});
+  fireEvent.click(modal.getByRole("button", { name: "保存为新笔记并打开" }));
+  await modal.findByRole("alert");
+  expect(destination.value).toBe("p1");
+  expect(calls("library_create_document")).toHaveLength(1);
+  expect(calls("library_create_document")[0][1]).toMatchObject({projectId:"p1"});
+  expect(calls("assistant_ask")).toHaveLength(0);
+});
+
+test("native quit and shortcuts respect an edited practice even when the dialog loses focus", async () => {
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  await readyComposer("向 AI 提问");
+  fireEvent.click(screen.getByRole("button", {name:"离线练习 · 核对两条通知"}));
+  const modal = within(await screen.findByRole("dialog", {name:"双通知练习"}));
+  fireEvent.click(modal.getByRole("button", {name:/周五/}));
+  fireEvent.click(modal.getByRole("button", {name:"应用这处修订"}));
+  const task = modal.getByRole<HTMLInputElement>("textbox");
+  fireEvent.change(task, {target:{value:"联系摄影师"}});
+  expect(fireEvent.keyDown(document.body, {key:"o",metaKey:true})).toBe(true);
+  expect(fireEvent.keyDown(document.body, {key:"s",metaKey:true})).toBe(true);
+  api.confirm.mockResolvedValueOnce(false);
+  await act(async () => { await api.events.get("request-quit")?.({}); });
+  expect(api.confirm.mock.calls.at(-1)?.[0]).toContain("未保存的修改");
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(modal.getByRole<HTMLInputElement>("textbox").value).toBe("联系摄影师");
+  api.confirm.mockResolvedValueOnce(true);
+  await act(async () => { await api.events.get("request-quit")?.({}); });
+  expect(calls("quit_app")).toHaveLength(1);
+});
+
 test("an empty library can check two notices and save one real tracked task without a model", async () => {
   const created = libraryDoc("周末拍摄集合安排.md");
   overrides.set("library_list", () => ({ ...view, documents: disk.has(created.path) ? [created] : [] }));

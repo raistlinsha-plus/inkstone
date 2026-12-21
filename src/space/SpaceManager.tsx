@@ -7,6 +7,10 @@ import {
   Layers3,
   LayoutDashboard,
   MessageSquare,
+  Network,
+  Pencil,
+  TableProperties,
+  ArrowUpRight,
   RefreshCw,
   SlidersHorizontal,
   X,
@@ -28,6 +32,8 @@ import {
   useUpdate,
   type Filter,
 } from "./state";
+import SpaceSheet, { type Sheet, type SpaceLibrary } from "./SpaceSheet";
+import SpaceNameDialog from "../library/SpaceNameDialog";
 import Overview from "./Overview";
 import ChunkBrowser from "./ChunkBrowser";
 import Trial from "./Trial";
@@ -35,9 +41,11 @@ import ReviewChanges from "./ReviewChanges";
 import "./manager.css";
 
 export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki";
-type Destination = { tab: SpaceTab } | { sub: "rules" | "trial" } | "close";
+type Destination =
+  { sheet: Sheet } | { tab: SpaceTab } | { sub: "rules" | "trial" } | "close";
 export interface SpaceManagerProps {
   workspace: Workspace;
+  library?: SpaceLibrary;
   initialTab?: SpaceTab;
   initialPath?: string | null;
   initialLine?: number;
@@ -55,10 +63,19 @@ export interface SpaceManagerProps {
   readOnly?: boolean;
 }
 export default function SpaceManager(props: SpaceManagerProps) {
-  return <Manager key={props.workspace.root} {...props} />;
+  return (
+    <Manager
+      key={JSON.stringify([
+        props.workspace.root,
+        props.workspace.managedProjectId,
+      ])}
+      {...props}
+    />
+  );
 }
 function Manager({
   workspace,
+  library,
   initialTab = "overview",
   initialPath,
   initialLine,
@@ -77,8 +94,31 @@ function Manager({
 }: SpaceManagerProps) {
   const { t } = useLocale();
   const root = workspace.root;
-  const [tab, setTab] = useState<SpaceTab>(initialTab);
-  const [sub, setSub] = useState<"trial" | "rules">("rules");
+  const project = !readOnly
+    ? library?.view.projects.find(
+        (p) => p.id === workspace.managedProjectId && !p.archived,
+      )
+    : undefined;
+  const name = project?.title ?? workspace.name;
+  const [tool, setTool] = useState<"rename" | Sheet>();
+  const rename = useRef<HTMLButtonElement>(null);
+  const active = project && library ? tool : undefined;
+  useEffect(() => {
+    if (!project) setTool(undefined);
+  }, [project?.id]);
+  const actions = [
+    ["graph", Network, t("知识图谱", "Knowledge graph"), t("图谱", "Graph")],
+    [
+      "properties",
+      TableProperties,
+      t("属性表", "Properties"),
+      t("属性", "Fields"),
+    ],
+  ] as const;
+  const [selectedTab, setTab] = useState<SpaceTab>(initialTab);
+  const tab = readOnly && selectedTab === "answers" ? "overview" : selectedTab;
+  const [selectedSub, setSub] = useState<"trial" | "rules">("rules");
+  const sub = readOnly ? "trial" : selectedSub;
   const [path, setPath] = useState(initialPath ?? "");
   const [batch, setBatch] = useState(false);
   const [line, setLine] = useState(initialLine);
@@ -98,7 +138,11 @@ function Manager({
   const busyRules = () =>
     body.current?.querySelector('[data-rules-busy="true"]');
   const navigate = (to: Destination, discard = false) => {
-    if (to !== "close" && ("tab" in to ? tab === to.tab : sub === to.sub))
+    if (
+      to !== "close" &&
+      !("sheet" in to) &&
+      ("tab" in to ? tab === to.tab : sub === to.sub)
+    )
       return true;
     if (busyRules()) {
       setWaiting(true);
@@ -110,7 +154,13 @@ function Manager({
     }
     setWaiting(false);
     if (to === "close") onClose();
-    else if ("tab" in to) setTab(to.tab);
+    else if ("sheet" in to) {
+      // Only unmount an edited rules page after explicit discard. Otherwise
+      // leave the current filters, selection and scroll position intact.
+      if (!project || locks) return false;
+      if (discard) setTab("overview");
+      setTool(to.sheet);
+    } else if ("tab" in to) setTab(to.tab);
     else {
       setBatch(false);
       setSub(to.sub);
@@ -134,13 +184,19 @@ function Manager({
     });
     return () => monitor.disconnect();
   }, [waiting]);
-  const pages = [
-    ["overview", LayoutDashboard, t("概览", "Overview")],
-    ["chunks", Layers3, t("文档与切片", "Documents & chunks")],
-    ["retrieval", SlidersHorizontal, t("切片与检索", "Splitting & retrieval")],
-    ["answers", MessageSquare, t("问答规则", "Answer rules")],
-    ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
-  ] as const;
+  const pages = (
+    [
+      ["overview", LayoutDashboard, t("概览", "Overview")],
+      ["chunks", Layers3, t("文档与切片", "Documents & chunks")],
+      [
+        "retrieval",
+        SlidersHorizontal,
+        t("切片与检索", "Splitting & retrieval"),
+      ],
+      ["answers", MessageSquare, t("问答规则", "Answer rules")],
+      ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
+    ] as const
+  ).filter(([id]) => !readOnly || id !== "answers");
   const labels: Record<SpaceTab, string> = {
     overview: t("概览", "Overview"),
     chunks: t("文档", "Chunks"),
@@ -226,9 +282,11 @@ function Manager({
   );
   return (
     <ModalDialog
-      label={title + " · " + workspace.name}
+      label={title + " · " + name}
       onClose={() => navigate("close")}
-      backdropClassName="sm-cover"
+      backdropClassName={
+        active && active !== "rename" ? "sm-cover sm-suspended" : "sm-cover"
+      }
       className="sm-manager"
     >
       <header className="sm-header">
@@ -241,7 +299,24 @@ function Manager({
                 ? t("本机空间", "Local space")
                 : t("外部目录", "External folder")}
             </small>
-            <h2 title={workspace.name}>{workspace.name}</h2>
+            <div className="sm-title-line">
+              <h2 title={name}>{name}</h2>
+              {project && (
+                <button
+                  type="button"
+                  className="sm-link sm-rename"
+                  disabled={locks}
+                  aria-haspopup="dialog"
+                  ref={rename}
+                  onClick={() => setTool("rename")}
+                  aria-label={t("重命名空间", "Rename space")}
+                  title={t("重命名空间", "Rename space")}
+                >
+                  <Pencil size={14} />
+                  <span>{t("重命名", "Rename")}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
         <div className="sm-row">
@@ -264,8 +339,39 @@ function Manager({
         </div>
       </header>
       <div className="sm-layout" {...imeBoundary}>
-        <nav className="sm-nav" aria-label={title}>
-          {pages.map(([id, Icon, label], i) => (
+        <nav
+          className="sm-nav"
+          aria-label={title}
+          onKeyDown={(e) => {
+            if (isImeEvent(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+            const items = Array.from(
+              e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                "button:enabled",
+              ),
+            );
+            const i = items.indexOf(e.target as HTMLButtonElement);
+            if (i < 0) return;
+            const step =
+              e.key === "ArrowLeft" || e.key === "ArrowUp"
+                ? -1
+                : e.key === "ArrowRight" || e.key === "ArrowDown"
+                  ? 1
+                  : 0;
+            if (!step && e.key !== "Home" && e.key !== "End") return;
+            e.preventDefault();
+            const next =
+              e.key === "Home"
+                ? 0
+                : e.key === "End"
+                  ? items.length - 1
+                  : (i + step + items.length) % items.length;
+            // Arrowing through actions moves focus only. Opening a sheet needs
+            // an explicit click, Enter or Space.
+            if (next >= pages.length || navigate({ tab: pages[next][0] }))
+              items[next].focus();
+          }}
+        >
+          {pages.map(([id, Icon, label]) => (
             <button
               type="button"
               key={id}
@@ -274,32 +380,31 @@ function Manager({
               data-autofocus={tab === id ? "" : undefined}
               aria-current={tab === id ? "page" : undefined}
               onClick={() => navigate({ tab: id })}
-              onKeyDown={(e) => {
-                if (isImeEvent(e)) return;
-                const step =
-                  e.key === "ArrowLeft" || e.key === "ArrowUp"
-                    ? -1
-                    : e.key === "ArrowDown" || e.key === "ArrowRight"
-                      ? 1
-                      : 0;
-                if (!step && e.key !== "Home" && e.key !== "End") return;
-                e.preventDefault();
-                const n =
-                  e.key === "Home"
-                    ? 0
-                    : e.key === "End"
-                      ? pages.length - 1
-                      : (i + step + pages.length) % pages.length;
-                if (navigate({ tab: pages[n][0] }))
-                  (
-                    e.currentTarget.parentElement?.children[n] as HTMLElement
-                  )?.focus();
-              }}
             >
               <Icon size={16} />
               <span>{label}</span>
             </button>
           ))}
+          {project &&
+            actions.map(([id, Icon, label, short]) => (
+              <button
+                className="sm-tool"
+                key={id}
+                type="button"
+                aria-label={label}
+                data-short={short}
+                aria-haspopup="dialog"
+                disabled={locks}
+                onClick={(e) => {
+                  e.currentTarget.focus();
+                  navigate({ sheet: id });
+                }}
+              >
+                <Icon size={16} />
+                <span>{label}</span>
+                <ArrowUpRight size={13} aria-hidden className="sm-launch" />
+              </button>
+            ))}
         </nav>
         <div className="sm-body sm-stack" ref={body}>
           {readOnly && readOnlyNote}
@@ -392,7 +497,7 @@ function Manager({
               )}
             </div>
           )}
-          {tab === "retrieval" && (
+          {tab === "retrieval" && !readOnly && (
             <div
               className="sm-sub"
               role="group"
@@ -522,9 +627,13 @@ function Manager({
                           {d.chunkCount} {t("片", "chunks")} ·{" "}
                           {d.keywordState !== "ready"
                             ? stateLabel(d.keywordState)
-                            : d.vectorCount
-                              ? t("有向量", "Vectors")
-                              : t("仅关键词", "Keyword only")}
+                            : !filters.searchable(d)
+                              ? t("暂无切片", "No chunks")
+                              : filters.semantic(d)
+                                ? t("向量可用", "Vector ready")
+                                : d.vectorCount
+                                  ? t("向量待更新", "Refresh vectors")
+                                  : t("仅关键词", "Keyword only")}
                         </small>
                       </button>
                     </div>
@@ -618,6 +727,49 @@ function Manager({
           )}
         </div>
       </div>
+      {active &&
+        library &&
+        project &&
+        (active === "rename" ? (
+          <SpaceNameDialog
+            projects={library.view.projects}
+            project={project}
+            returnFocus={rename.current ?? undefined}
+            backdropClassName="sm-name-cover"
+            onClose={() => setTool(undefined)}
+            onBeforeAction={library.onBeforeAction}
+            onMutationBusy={library.onMutationBusy}
+            onRefresh={library.onRefresh}
+            onSaved={(id, title) => {
+              library.onSpaceRename(id, title);
+              setTool(undefined);
+            }}
+          />
+        ) : (
+          createPortal(
+            <div className="sm-sheet-host">
+              <SpaceSheet
+                kind={active}
+                project={project}
+                documents={library.view.documents}
+                onClose={() => setTool(undefined)}
+                onOpen={(d) => {
+                  onClose();
+                  library.onOpen(d);
+                }}
+                onGraphSource={
+                  library.onGraphSource
+                    ? (target) => {
+                        onClose();
+                        library.onGraphSource?.(target);
+                      }
+                    : undefined
+                }
+              />
+            </div>,
+            document.body,
+          )
+        ))}
       {leave &&
         createPortal(
           <ModalDialog
@@ -663,7 +815,7 @@ function Manager({
       {change && (
         <ReviewChanges
           change={change}
-          name={workspace.name}
+          name={name}
           documents={docs}
           disabled={readOnly || locks}
           onClose={() => setChange(null)}

@@ -1,8 +1,10 @@
-# How Inkstone works · v2.21.0
+# How Inkstone works
+
+[Release 3.3.1, build 10311](DELIVERY-v3.3.1.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
 
 [2.21.0](DELIVERY-v2.21.0.en.md) opens the local catalog before reconciling documents. Chat rechecks the scope, revision and expiry of selected memory cards before generation. Large notes use segmented previews. Index changes run inside a transaction after review.
 
-Properties bind a field to a document ID and source revision. Users can link confirmed values to shared entities. A local `/property` query checks the selected documents, original lines and current index before citing a value. Task hierarchy and list membership are independent, so list, board and Gantt views can share one task identity.
+[Properties](KNOWLEDGE.en.md) bind a field to a document ID and source revision. Users can link confirmed values to shared entities. A local `/property` query checks the selected documents, original lines and current index before citing a value. Task hierarchy and list membership are independent, so list, board and Gantt views can share one task identity.
 
 [Local Mac build 2.12.0 (10289)](DELIVERY-v2.12.0.en.md) covers source scope, board previews, reminders, studio transfer and silence controls. [Previous build](DELIVERY-v2.11.0.en.md)
 
