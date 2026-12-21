@@ -1,16 +1,18 @@
-# Inkstone desktop user guide · v3.1.0
+# Inkstone desktop user guide · v3.3.1
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Public release notes](DELIVERY-v3.1.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management in 3.3.1 build 10311](#choose-a-space-and-destination) · [3.3.1 release notes](DELIVERY-v3.3.1.en.md)
 
-**Try Inkstone 3.1 offline.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put, then save a note with a task. Both notices are fictional. No API key is required.
+**Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
 
-Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
+**Offline practice since 3.1.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put. Before saving the note and task, check **Save to space**. If the space was archived, choose another destination. Your task stays in the form. Both notices are fictional. No API key is required.
+
+Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Use the arrow keys to pick a search result. Enter opens that item even if more history results arrive. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
 
 Save As copies the managed note’s own attachments. Restore missing files or fix their links first. For an uncertain video submission, check the provider’s order history and charges before marking it as not accepted. Sending a new order still requires confirmation.
 
 **Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. Select a progress card explicitly to resume work. Temporary chat skips long-term memory but still sends your question to the selected provider.
 
-**Trace a value to a note.** Open **Properties** from the space menu. Extract with local rules and review each value. Once indexing finishes, select the space in chat and enter `/property Event ID`. Citations require confirmed values that still match the source. To tune retrieval, compare chunking strategies in space management before applying a change.
+**Trace a value to a note.** Open **Manage this space → Properties**. Extract with local rules and review each value. Once indexing finishes, select the space in chat and enter `/property Event ID`. Citations require confirmed values that still match the source. To tune retrieval, compare chunking strategies in space management before applying a change.
 
 **Break work down.** Choose **Add subtask** to nest a step. A task can belong to several lists under **My lists**. Its status follows it between the list, board and Gantt views.
 
@@ -24,6 +26,8 @@ This guide uses the English interface on Mac. Follow the workshop example to che
 | --- | --- |
 | Try the app offline or connect a model | [First steps](#first-steps) · [Services and privacy](#services-and-privacy) |
 | Organize local files and edit notes and charts | [Import and edit documents](#import-and-edit-documents) · [Mind maps](#edit-a-standalone-mind-map) |
+| Compare a field across notes | [Extract and verify properties](#extract-and-verify-properties) |
+| Review entities and relations across notes | [Knowledge graph](#knowledge-graph) · [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
 | Compare notes, check evidence and ask follow-ups | [Ask about sources](#ask-about-sources) · [Tune space search](#tune-space-search) |
 | Write, revise or prepare a meeting | [Draft and revise](#draft-and-revise-without-sources) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
 | Organize topics, create images or connect tools | [Knowledge topics](#maintain-knowledge-topics) · [Images](#view-and-create-images) · [External tools](#connect-a-local-tool) |
@@ -74,7 +78,15 @@ On Mac, Inkstone stores these keys in `~/Library/Preferences/local.inkstone.desk
 
 ### Choose a space and destination
 
-In **Documents**, choose or create a space. A space can collect notes from different folders. **Import documents** makes copies and saves edits in the space. To edit originals in place, choose **Spaces and files → Open local folder (edit originals)**. Back up external folders separately.
+In the **Documents** sidebar, click the space name to switch spaces, choose **New space** or open **My spaces**.
+
+For an active local space, click **Manage space** beside its name or **Manage this space** on the space home page.
+
+- Choose **Rename** beside the title to change the space name. In a narrow window, look for the pencil icon.
+- Open **Knowledge graph** or **Properties** in the navigation bar. In a narrow window, look for **Graph** or **Fields**. You can use the arrow keys to reach a tool, then press Enter or Space to open it. If loading fails, choose **Retry**. Close the tool to return to space management.
+- To work with just a few notes, select ready Markdown or TXT documents on the space home page. Choose **Extract properties** or **Extract to graph**. The number on each button counts eligible notes. Check the selection before starting extraction.
+
+A space can collect notes from different folders. **Import documents** makes copies and saves edits in the space. To edit originals in place, choose **Spaces and files → Open local folder (edit originals)**. Back up external folders separately.
 
 In **My spaces**, search by name and use a row’s **⋯** menu to pin, rename or archive it. Use the arrow keys and Enter for commands, or Esc to return to the row. Archived spaces are readable. Restore one under **Archived** to edit it. Browse with the breadcrumb and create a document, subfolder or mind map in the chosen folder. Move existing notes from their document menus.
 
@@ -136,11 +148,62 @@ For a completed answer with local citations, choose **Draft from answer**. Selec
 
 Open **AI chat** or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
 
+## Extract and verify properties
+
+1. In an active local space, open **Manage this space → Properties**. For a new table, choose **Events**, **Reading**, **Research** or **Custom property**. With **Events** in English, save `Event ID: RD-017` and `Place: East gate` on separate lines in a Markdown note. Local rules match field labels outside code fences.
+2. Choose **Local rules → Sample 3** for a small batch. Check the count on **Extract** before continuing. To target specific notes, select them on the space home page and choose **Extract properties**. This temporarily ignores the saved search and filters but keeps the sort order. Use the regular **Properties** entry to reopen the saved view.
+3. Open a cell, check its source line and choose **Confirm and lock**. To connect two notices, choose **As a new entity** for the first ID and select the same entity for the second. Inspect both notes under **Relations**. A linked ID in this table does not create graph facts automatically.
+4. Under **Ask the table**, choose **Place** and group by the linked **Event ID**. Filter for **Conflicting** or **Missing** and compare the original lines. In space chat, the local command `/property Event ID` needs current indexed text, a locked extracted value and matching evidence. A manually entered value alone cannot supply that citation.
+
+**After an edit.** Locked cells survive extraction. For **Source changed**, open the current note, check the original line and choose **Unlock** before extracting and confirming it again. Use **New or changed** to find affected notes. Check **Partial** rows for text outside the excerpt. A note with excluded or unverified chunks may be skipped.
+
+**Before sending.** Local rules handle up to 200 notes per batch. **AI assisted → Preview** prepares up to 10. Check the service, model, field definitions and text for each note. Confirming sends separate requests to the configured service and may incur charges. Review the candidates before accepting them.
+
+## Knowledge graph
+
+On the home page of an active local space, open **Manage this space → Knowledge graph**. Use this entry point when following older exercises. Start with the [budget and author exercises](DELIVERY-v3.3.0.en.md). To follow relations across notes, try the [event and duty roster](DELIVERY-v3.2.0.en.md). Both work without a model key.
+
+### Choose what to track
+
+Under **Schema**, preview **Projects & decisions** or **Research & claims**. Choose **Add to schema** and save the graph. Templates add missing definitions. Copy the sample into a note yourself. Check existing fields for compatible types and units. You can also define your own fields.
+
+| Goal | Setting | Example |
+| --- | --- | --- |
+| Recognize different labels | Enter **Field aliases**. Keep names and aliases unique within each type. | Both 项目预算 and Budget can refer to 预算. |
+| Distinguish projects with the same name | Select **Use as identity key** on a single-value text field. For composite keys, all parts must be known. | Project ID PX-17 |
+| Track changes over time | Select **Track by effective date**. Add an Effective date column to a table or prefix the line with the date. | `2026-05-01，进度：试用` |
+| Look up projects by owner | Define a relation and its target type. Check the inverse label and whether multiple values are allowed. | Link a project to a person through its owner. |
+
+**Reuse schema** copies types and field definitions, including extraction hints. Check the hints for private details before sharing. Entities, quotes, facts and decisions about namesakes stay in the original space.
+
+### From notes to reviewed facts
+
+1. **Extract.** In **Sources**, start with one to three saved Markdown or TXT notes and choose **Extract locally**. Notes with excluded or unresolved chunks may be skipped. For a partially failed batch, read the messages and choose **Retry failed notes**. For **Preview model extraction**, select one note. Check the model, service address, excerpt and schema hints before choosing **Send this note**. This sends the previewed text and schema to the service and may incur charges.
+2. **Review.** Open the source title and line number to verify the evidence. Bulk approval covers visible local properties without conflicts. Confirm each relation and model candidate individually. To fill a gap, select an entity in **Explore** and choose **Add fact**. Pick a field, note and source line. Enter the exact value or relation target. **Map a verified property** offers confirmed values matching this revision. Check numbers, units, dates and relation directions. Personal judgments without source support stay out of local answers and totals.
+3. **Resolve namesakes.** Under **Review**, clear the search and choose **Pending** or **All** to see suggestions. Compare sources and IDs side by side. If they match, choose **Same entity**, check the retained name and choose **Confirm link**. Merging preserves review decisions. Resolve conflicts separately. Choose **Different entities** and save to remember a distinct pair, or choose **Decide later** if unsure.
+4. **Resolve conflicts.** Under **Review → Conflicts**, compare the quotes for a single-value field. Choose **Select value**, check how many confirmed alternatives will move to history and how many candidates will be rejected, then choose **Confirm current value**. Leave a conflict pending if unsure. Use **Reopen** to revisit a decision.
+5. **Save.** After a split, rename or alias change, check facts that returned to pending. You can undo changes before saving. Choose **Save graph** before querying.
+
+### Choose the scope
+
+- **Ask graph** searches only the saved graph in this space. Try “What is the budget of PX-17?” Open **Supporting facts** to verify the source. For multiple matches, inspect **Possible matches** and try a full ID, exact date or more specific relation.
+- **Follow up.** With a verified answer for one identified entity, ask about a different field. For a full total with one explicit season, try “What about autumn?” Check the preview before querying, or choose **Edit full question**. For a dated field, write a new question with the date. Copy any questions you want to keep before switching views.
+- **Totals and subtotals.** If your projects have a region field and confirmed regions and budgets, you can ask for a regional total. For dated numbers, specify one effective date. Check included, excluded and unresolved records for duplicates, outstanding corrections and incomplete sources. Even a complete total covers only records in the graph.
+- **Use in space Q&A** starts off. Save the change to allow direct local answers to eligible whole-space questions. Regular Q&A can continue searching notes when the graph lacks evidence. Explicit attribute filters and confirmed relations can supply passages alongside keyword, vector and Wiki results. Evidence checks still apply. Do not rely on direct answers with specific notes, attachments, a selection, restricted follow-up sources, explicit web requests, general chat, keyword-only search or strict reranking. Regular Q&A can send selected passages to your configured service.
+
+### After editing a note
+
+A changed note loses its old evidence in current queries. In **Sources**, extract the note again and inspect **Review source changes**. Check the changed and unverified counts before choosing **Cancel update** or **Add batch to draft**. On save, prior decisions can carry over if the quote is unique and the entity, field and value still match. Review changed facts, save the graph and repeat the question to check the citations.
+
+Removing a source clears its facts and orphaned entities. Recheck names, aliases and relations for shared entities. The original note stays searchable. Keep a full library backup. Markdown exports and schema templates alone cannot restore the graph.
+
 ## Tune space search
 
 If an answer misses a document, choose **Test this question in the space** on the answer, or open **Manage space** beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
 
-1. In **Overview → Index tools**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
+Each card at the top of **Overview** counts documents. Select **Documents**, **Included**, **Keyword ready** or **Vector ready** to see the matching list. If keyword search misses documents, click the number of unsearchable documents to check for skipped files, missing chunks or indexes that need review. **Vector ready** uses the current model. **Vector storage by chunk** counts individual chunks and includes older vectors.
+
+1. In **Overview → Sources and search**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
 2. Test a distinctive phrase. If a note is included but has no chunks, check for extractable text, exclusions and unfinished indexing. Standalone JSON files are skipped by default. Index an individual file as the current document to include it.
 3. Keywords can miss paraphrases. To try hybrid retrieval, configure an embedding model, build vectors for the selected notes and rephrase the question. Inspect the passages and citations. Vector counts alone cannot tell you whether a question has an answer.
 4. Open a matched chunk or go to **Documents & chunks** and compare it with the original. Choose **Merge with next** to reconnect a sentence, split unrelated material or **Exclude from search** for a repetitive contents list. Choose **Return to test question** to compare. Use **Roll back last update** when a record is available.

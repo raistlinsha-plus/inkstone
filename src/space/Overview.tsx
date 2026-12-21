@@ -1,7 +1,8 @@
 import { ArrowRight, Database, FileText, ShieldCheck } from "lucide-react";
 import { translate as t } from "../i18n";
 import type { SpaceSnapshot } from "./chunkApi";
-import { isKeywordOnly, pending, type Filter } from "./state";
+import { filters, filterOptions, type Filter } from "./state";
+import "./overview.css";
 export default function Overview({
   snapshot,
   onFilter,
@@ -19,24 +20,63 @@ export default function Overview({
   onTest: () => void;
   readOnly: boolean;
 }) {
-  const docs = snapshot.documents,
-    included = docs.filter((d) => d.included);
-  const skipped = docs.length - included.length,
-    searchable = included.filter((d) => d.chunkCount > 0);
-  const ready = searchable.filter(
-    (d) => d.keywordState === "ready" && d.strategy !== "conflict",
-  );
-  const semantic = ready.filter(
-    (d) => d.vectorState === "ready" && d.vectorCount > 0,
-  ).length;
-  const fragments = searchable.reduce((n, d) => n + d.chunkCount, 0);
-  const vectors = searchable.reduce((n, d) => n + d.vectorCount, 0);
+  const docs = snapshot.documents;
+  const included = docs.filter(filters.included);
+  const skipped = docs.length - included.length;
+  const empty = included.filter(filters.empty).length;
+  const ready = included.filter(filters.searchable);
+  const semantic = ready.filter(filters.semantic).length;
+  const uncovered = docs.length - ready.length;
+  const unchecked = included.length - empty - ready.length;
+  const fragments = included.reduce((n, d) => n + d.chunkCount, 0);
+  const vectors = included.reduce((n, d) => n + d.vectorCount, 0);
   const excluded = included.reduce((n, d) => n + d.excludedCount, 0);
-  const keywords = searchable.filter(isKeywordOnly);
-  const needs = included.filter(pending);
+  const keywords = docs.filter(filters.keyword);
+  const needs = docs.filter(filters.pending);
   const sample = Array.from(
-    new Set([...needs, ...keywords, ...searchable, ...docs]),
+    new Set([...needs, ...keywords, ...ready, ...docs]),
   ).slice(0, 4);
+  const labels = filterOptions();
+  const gaps = [
+    skipped && t(skipped + " 篇默认跳过", skipped + " skipped"),
+    empty && t(empty + " 篇暂无切片", empty + " without chunks"),
+    unchecked &&
+      t(
+        unchecked + " 篇索引未就绪",
+        unchecked + " with an index that needs review",
+      ),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const metrics = [
+    [
+      "all",
+      t("空间文档", "Documents"),
+      docs.length,
+      t(skipped + " 篇默认跳过", skipped + " skipped"),
+    ],
+    [
+      "included",
+      t("纳入索引", "Included"),
+      included.length,
+      t(
+        included.length - empty + " 篇有切片",
+        included.length - empty + " with chunks",
+      ),
+    ],
+    [
+      "searchable",
+      labels.searchable,
+      ready.length,
+      t(uncovered + " 篇未覆盖", uncovered + " not searchable"),
+    ],
+    [
+      "semantic",
+      t("向量可用", "Vector ready"),
+      semantic,
+      t("按当前模型", "Current model"),
+    ],
+  ] as const;
   return (
     <div className="sm-stack sm-overview">
       <div className="sm-between">
@@ -54,112 +94,25 @@ export default function Overview({
           </button>
         )}
       </div>
-      {docs.length > 0 && (
-        <div className="sm-box sm-between">
-          <div>
-            <strong>
-              {t(
-                `${ready.length} / ${docs.length} 篇可用关键词查找`,
-                `${ready.length} of ${docs.length} notes ready for keyword search`,
-              )}
-            </strong>
-            <small>
-              {semantic
-                ? t(
-                    `其中 ${semantic} 篇已有当前模型的向量。`,
-                    `${semantic} have current embeddings.`,
-                  )
-                : t(
-                    "不配置向量服务也能使用关键词检索。",
-                    "Keyword search works without an embedding service.",
-                  )}
-              {docs.length > ready.length &&
-                t(
-                  ` 另有 ${docs.length - ready.length} 篇暂未覆盖，见下方逐篇状态。`,
-                  ` ${docs.length - ready.length} not covered. Check their status below.`,
-                )}
-            </small>
-          </div>
-          <button className="sm-btn" onClick={onTest}>
-            {t("试问这个空间", "Test a question")}
-            <ArrowRight size={14} />
-          </button>
-        </div>
-      )}
       <div className="sm-metrics">
-        <button
-          aria-label={t(
-            "空间文档 " + docs.length + "，" + skipped + " 篇默认跳过",
-            "Documents " + docs.length + ", " + skipped + " skipped",
-          )}
-          onClick={() => onFilter("all")}
-        >
-          <small>{t("空间文档", "Documents")}</small>
-          <strong>{docs.length.toLocaleString()}</strong>
-          <small>
-            {skipped} {t("篇默认跳过", "skipped")}
-          </small>
-        </button>
-        <button
-          aria-label={t(
-            "纳入索引 " +
-              included.length +
-              "，" +
-              searchable.length +
-              " 篇有切片",
-            "Included " +
-              included.length +
-              ", " +
-              searchable.length +
-              " with chunks",
-          )}
-          onClick={() => onFilter("included")}
-        >
-          <small>{t("纳入索引", "Included")}</small>
-          <strong>{included.length.toLocaleString()}</strong>
-          <small>
-            {searchable.length} {t("篇有切片", "with chunks")}
-          </small>
-        </button>
-        <button
-          aria-label={t(
-            "索引切片 " + fragments + "，" + excluded + " 片另行排除",
-            "Indexed chunks " +
-              fragments +
-              ", " +
-              excluded +
-              " additionally excluded",
-          )}
-          onClick={() => onFilter("all")}
-        >
-          <small>{t("索引切片", "Indexed chunks")}</small>
-          <strong>{fragments.toLocaleString()}</strong>
-          <small>
-            {excluded} {t("片另行排除", "also excluded")}
-          </small>
-        </button>
-        <button
-          aria-label={t(
-            "已存向量 " +
-              vectors +
-              "，" +
-              (searchable.length - keywords.length) +
-              " 篇有向量",
-            "Stored vectors " +
-              vectors +
-              ", " +
-              (searchable.length - keywords.length) +
-              " documents with vectors",
-          )}
-          onClick={() => onFilter("vectors")}
-        >
-          <small>{t("已存向量", "Stored vectors")}</small>
-          <strong>{vectors.toLocaleString()}</strong>
-          <small>
-            {searchable.length - keywords.length}{" "}
-            {t("篇有向量", "with vectors")}
-          </small>
-        </button>
+        {metrics.map(([filter, label, count, detail]) => (
+          <button
+            key={filter}
+            type="button"
+            aria-label={label + " " + count + t("，", ", ") + detail}
+            onClick={() => onFilter(filter)}
+          >
+            <span className="sm-stat-label">
+              <small>{label}</small>
+              <ArrowRight size={13} />
+            </span>
+            <strong>
+              {count.toLocaleString()}
+              <small> {t("篇", count === 1 ? "note" : "notes")}</small>
+            </strong>
+            <small>{detail}</small>
+          </button>
+        ))}
       </div>
       {!docs.length ? (
         <p className="sm-note">
@@ -170,13 +123,80 @@ export default function Overview({
         </p>
       ) : (
         <>
-          <div className="sm-stack sm-box">
+          <div className="sm-between sm-search-summary">
+            <div className="sm-search-detail">
+              {uncovered ? (
+                <>
+                  <button
+                    type="button"
+                    className="sm-link"
+                    onClick={() => onFilter("uncovered")}
+                  >
+                    {t(
+                      uncovered + " 篇未被关键词检索覆盖",
+                      uncovered === 1
+                        ? "1 document not searchable"
+                        : uncovered + " documents not searchable",
+                    )}
+                    <ArrowRight size={14} />
+                  </button>
+                  <small>{gaps}</small>
+                </>
+              ) : (
+                <strong>
+                  {t(
+                    "全部文档均可用关键词查找",
+                    "All documents are searchable by keyword",
+                  )}
+                </strong>
+              )}
+              {ready.length > 0 && !semantic && (
+                <small>
+                  {t(
+                    "无需配置向量服务也能使用关键词检索。",
+                    "Keyword search works without an embedding service.",
+                  )}
+                </small>
+              )}
+            </div>
+            {!readOnly && (
+              <button className="sm-btn" onClick={onTest}>
+                {t("试问这个空间", "Test a question")}
+                <ArrowRight size={14} />
+              </button>
+            )}
+          </div>
+          <section className="sm-stack sm-box sm-chunk-coverage">
             <div className="sm-between">
-              <h4>{t("切片覆盖", "Chunk coverage")}</h4>
+              <h4>{t("切片向量存储", "Vector storage by chunk")}</h4>
               <button className="sm-link" onClick={onRules}>
                 {t("试切与预览", "Preview splitting")}
                 <ArrowRight size={14} />
               </button>
+            </div>
+            <div className="sm-between">
+              <button
+                className="sm-link"
+                aria-label={t(
+                  "索引切片 " + fragments + "，" + excluded + " 片另行排除",
+                  "Indexed chunks " +
+                    fragments +
+                    ", " +
+                    excluded +
+                    " additionally excluded",
+                )}
+                onClick={() => onFilter("included")}
+              >
+                {t("索引切片", "Indexed chunks")}{" "}
+                <b>{fragments.toLocaleString()}</b>
+                <ArrowRight size={14} />
+              </button>
+              <small>
+                {t(
+                  "另行排除 " + excluded + " 片",
+                  excluded + " additionally excluded",
+                )}
+              </small>
             </div>
             <div className="sm-meter" aria-hidden="true">
               <div
@@ -188,22 +208,28 @@ export default function Overview({
               />
             </div>
             <div className="sm-between">
+              <button className="sm-link" onClick={() => onFilter("vectors")}>
+                {t("已存向量", "With stored vectors")}{" "}
+                <b>
+                  {vectors.toLocaleString()} {t("片", "chunks")}
+                </b>
+                <ArrowRight size={14} />
+              </button>
               <span>
-                {t("已存向量", "Stored vectors")}{" "}
-                <b>{vectors.toLocaleString()}</b>
-              </span>
-              <span>
-                {t("仅关键词", "Keyword only")}{" "}
-                <b>{Math.max(0, fragments - vectors).toLocaleString()}</b>
+                {t("未存向量", "Without vectors")}{" "}
+                <b>
+                  {Math.max(0, fragments - vectors).toLocaleString()}{" "}
+                  {t("片", "chunks")}
+                </b>
               </span>
             </div>
             <small>
               {t(
-                "已存数量包含旧模型向量。当前模型能否使用，见逐篇向量状态。",
-                "Stored counts may include old models. Check the vector status of each document for current availability.",
+                "这里按切片统计，含旧模型向量。当前模型可用的文档数见上方「向量可用」。",
+                "These counts include chunks with older vectors. Vector ready counts documents usable with the current model.",
               )}
             </small>
-          </div>
+          </section>
           <div className="sm-shortcuts">
             <button onClick={() => onFilter("pending")}>
               {t("待处理", "Needs attention")} · {needs.length}
@@ -218,8 +244,7 @@ export default function Overview({
               <ArrowRight size={14} />
             </button>
             <button onClick={() => onFilter("empty")}>
-              {t("纳入但无切片", "Included without chunks")} ·{" "}
-              {included.length - searchable.length}
+              {t("纳入但无切片", "Included without chunks")} · {empty}
               <ArrowRight size={14} />
             </button>
           </div>

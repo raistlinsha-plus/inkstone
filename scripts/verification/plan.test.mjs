@@ -27,6 +27,14 @@ test("global, unknown, session, IPC and parser changes expand all gates", () => 
     else assert.deepEqual(s, ids);
   }
 });
+test("embedded graph exercises and schemas run the Rust suite", () => {
+  for (const path of [
+    "examples/knowledge/项目计划.md",
+    "src/knowledge/graph/domains.json",
+  ]) {
+    assert.ok(affected([path]).stages.includes("rust"));
+  }
+});
 test("selected tests never imply a production build passed", () =>
   assert.deepEqual(affected(["src/Editor.test.tsx"]).stages, [
     "toolchain",

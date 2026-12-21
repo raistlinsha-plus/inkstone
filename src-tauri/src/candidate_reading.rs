@@ -839,6 +839,7 @@ pub(crate) async fn scoped_context(
     let same_workspace = || {
         crate::chat_runs::generation(state) == generation
             && crate::workspace(state).is_ok_and(|w| w.root == ws.root)
+            && found.graph_revision.as_ref().is_none_or(|rev| crate::graph::recall::still_current(&state.data_dir, ws, rev))
     };
     check(state, &same_workspace)?;
     let passages = workspace_candidates(state, ws, scope, found, gate)?;

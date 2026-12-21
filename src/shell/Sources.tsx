@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import type { SearchResult } from "../types";
 const basename = (path: string) => path.split("/").at(-1) ?? path;
 export default function Sources({
@@ -30,6 +30,8 @@ export default function Sources({
           >
             {s.evidence === false
               ? msg("待核实候选")
+              : s.matchKind === "graph"
+                ? t("知识图谱 · 原文","Graph · Original")
               : s.matchKind === "reranked"
                 ? msg("关键词 + 重排")
                 : msg("关键词命中")}

@@ -1,0 +1,42 @@
+.modal .sheet-load-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.modal .sheet-load-state > svg {
+  flex: none;
+  margin-top: auto;
+  width: 28px;
+  height: 28px;
+  color: var(--ui-accent);
+}
+.modal .sheet-load-state > :last-child {
+  margin-bottom: auto;
+}
+.modal .sheet-load-state p {
+  max-width: 56ch;
+  margin: 6px 0 0;
+  text-align: center;
+  color: var(--ui-muted);
+}
+.modal .sheet-load-state button {
+  border-color: var(--ui-line);
+  color: var(--ui-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-load-state > svg:has(+ [role="status"]) {
+    animation: sheet-rotate 1.5s linear infinite;
+  }
+}
+@keyframes sheet-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}

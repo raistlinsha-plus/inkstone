@@ -1,5 +1,36 @@
 # Changelog
 
+## v3.3.1 · Stable release · 10311
+
+[管理此空间](docs/USER-MANUAL.zh-CN.md#选空间和保存位置) · [Manage this space](docs/USER-MANUAL.en.md#choose-a-space-and-destination) · [Mac and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · [Release notes](docs/DELIVERY-v3.3.1.en.md) · [中文说明](docs/DELIVERY-v3.3.1.md)
+
+Coming from 3.1? Try [property extraction and graph Q&A](docs/KNOWLEDGE.en.md) with two offline notes. This release includes the 3.2 and 3.3 work below, from schema templates and source review to identity resolution and opt-in retrieval.
+
+- Use the space picker to switch spaces, create one or open **My spaces**. Open **Manage this space** to rename the current space or use **Knowledge graph** and **Properties**. Select notes in the document list for batch extraction.
+- Filter documents by keyword and current vector coverage in **Overview**. Stored vector counts are shown separately by chunk.
+- Retry a failed graph or properties load. Properties now exclude outdated values from search and recheck the source before confirmation. Explicit note selections temporarily bypass a saved filter without replacing that view.
+- Quitting with unsaved graph changes, space rules or a revised exercise now offers a choice to keep editing.
+- Choose where to save the offline exercise. If the space becomes unavailable, the task stays in the form. Keyboard selection in search stays on the chosen result when history arrives.
+
+## v3.3.0 · Local stable · 10310
+
+[中文说明](docs/DELIVERY-v3.3.0.md) · [Local release guide](docs/DELIVERY-v3.3.0.en.md) · [Offline comparison](evals/v3.3/README.md) · No GitHub package for this build.
+
+- **3.2.1 (10305)** lets regular Q&A keep searching when the graph lacks evidence. Check quoted values, corrections, duplicate records and coverage before returning totals.
+- **3.2.2 (10306)** adds side-by-side identity and conflict review. Remember distinct entities, preview changed sources and retry failed extractions.
+- **3.3.0-alpha.1 (10307)** introduces project and research templates, field aliases, composite identity keys and effective dates.
+- **3.3.0-beta.1 (10308)** adds attribute filters, graph follow-ups and retrieval from reviewed relations. Ambiguous matches require clarification.
+- **3.3.0-rc.1 (10309)** covers bilingual graph interactions and offline regression checks ahead of the local stable build.
+
+## v3.2.0 · Local stable · 10304
+
+[中文说明](docs/DELIVERY-v3.2.0.md) · [Local release guide](docs/DELIVERY-v3.2.0.en.md) · No GitHub package for this build.
+
+- Define a schema per space, extract candidates from saved notes and review quoted properties and relations. Model extraction uses a separate one-note preview and confirmation.
+- Ask local questions, follow two relations and check subtotals against included, excluded and unresolved records.
+- Opt into space Q&A to combine reviewed graph evidence with keyword, vector and Wiki results. Recheck changed sources before use.
+- Local milestones include 3.2.0-dev.1 (10300), 3.2.0-alpha.1 (10301), 3.2.0-beta.1 (10302) and 3.2.0-rc.1 (10303).
+
 ## v3.1.0 · Stable · 10299
 
 [中文说明](docs/DELIVERY-v3.1.0.md) · [Release guide](docs/DELIVERY-v3.1.0.en.md) · [Mac and source downloads](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.1.0)

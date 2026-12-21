@@ -282,7 +282,7 @@ export default function App() {
   const searchInput = useRef<HTMLInputElement>(null);
   const [quickNote,setQuickNote] = useState(false);
   const [quickSearch, setQuickSearch] = useState(false);
-  const [noticePractice, setNoticePractice] = useState(false);
+  const [practiceProject, setPracticeProject] = useState<string>();
   const practiceSpace = activeProjects.find(p => p.id === workspace?.managedProjectId) ?? activeProjects[0];
   const searchOrigin = useRef<HTMLElement | undefined>(undefined);
   const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
@@ -1374,6 +1374,22 @@ export default function App() {
         notify(t("请先停止生成或等待简报操作完成，再退出。", "Stop generation or finish the brief update before quitting."));
         return;
       }
+      // Space tools use portals. A native quit skips their normal close handlers.
+      const modal = window.document;
+      if (modal.querySelector('[data-workspace-busy="true"], [data-rules-busy="true"]')) {
+        closingRef.current = false;
+        notify(t("请先完成当前空间操作，再退出。", "Finish the current space operation before quitting."));
+        return;
+      }
+      const unsaved = modal.querySelector('[data-workspace-dirty="true"], [data-rules-dirty="true"]');
+      if (unsaved && !(await confirm(
+        t("还有未保存的修改。退出将丢失这些修改，仍要退出吗？", "Quit and discard the unsaved changes in this window?"),
+        { title: t("未保存的修改", "Unsaved changes"), kind: "warning",
+          okLabel: t("放弃并退出", "Discard and quit"), cancelLabel: t("返回编辑", "Keep editing") },
+      ))) {
+        closingRef.current = false;
+        return;
+      }
       const dirtyPlans = [...planningSessions.current.values()].some(s =>
         s.calendar?.editing?.form.changed || s.calendar?.taskEditor?.form.changed ||
         s.taskDetail?.form.changed || s.task?.title.trim());
@@ -1468,7 +1484,8 @@ export default function App() {
     const handler = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isImeEvent(e)) return;
       if (booting || startupError) return;
-      if ((e.target as Element)?.closest?.('[role="dialog"]')) return;
+      if ((e.target as Element)?.closest?.('[role="dialog"]') ||
+          window.document.querySelector('[aria-modal="true"]')) return;
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         showQuickSearch();
@@ -1986,6 +2003,7 @@ export default function App() {
     onProject: async (id: string, committed = false) => {
       if (await useLibrary(id, undefined, committed)) revealDocumentPane();
     },
+    onGraphSource: (source: AnswerSourceLink) => void openAnswerSource(source).catch(fail),
     onOpen: (d: LibraryDocument) => void openLibraryDocument(d).then(opened=>{if(opened)setWikiOpen(false);}),
     onNew: (folder?: string, request?: NewDocumentRequest) =>
       nameAction("new", folder, request),
@@ -4209,7 +4227,7 @@ export default function App() {
       onQuickNote={native ? ()=>setQuickNote(true) : undefined}
       onChat={()=>void switchGeneral(true)}
       onExample={() => void openLocalExample()}
-      onPractice={practiceSpace ? () => setNoticePractice(true) : undefined}
+      onPractice={practiceSpace ? () => setPracticeProject(workspace?.managedProjectId || practiceSpace.id) : undefined}
       onImport={() => showImport()}
       onAsk={openAsk}
     />
@@ -4727,19 +4745,19 @@ export default function App() {
       {assetToEdit && <ImageGeneration onOpenSettings={()=>setSettingsOpen(true)} settingsRevision={settings?.modelCatalog?.revision} projects={libraryView.projects} documents={libraryView.documents}
         quitGuard={imageQuitGuard} projectId={assetToEdit.projectId} initialReference={assetToEdit}
         onClose={()=>setAssetToEdit(null)} onRefresh={refreshLibrary} onOpen={doc=>void openLibraryDocument(doc)} />}
-      {noticePractice && practiceSpace && <NoticePractice space={practiceSpace.title} close={() => setNoticePractice(false)}
-        save={async (title, content) => {
+      {practiceProject && <NoticePractice spaces={activeProjects} initialProject={practiceProject} close={() => setPracticeProject(undefined)}
+        save={async (projectId, title, content) => {
           if (navigationBlocked()) throw Error(t("请等待当前操作完成。", "Wait for the current operation to finish."));
           libraryProps.onMutationBusy(true);
           let note: LibraryDocument;
           try {
-            note = await invoke("library_create_document", { projectId: practiceSpace.id, title, content });
+            note = await invoke("library_create_document", { projectId, title, content });
           } finally {
             // Let the navigation guard see that this transaction finished, even for a fast IPC response.
             flushSync(() => libraryProps.onMutationBusy(false));
           }
           // Creation has committed. Neither refresh nor navigation can retry it.
-          setNoticePractice(false);
+          setPracticeProject(undefined);
           notify(t("已保存练习笔记和任务 · ", "Practice note and task saved · ") + note.title);
           try {
             if (workspaceRef.current?.managedProjectId === note.projectId) {
@@ -6169,7 +6187,7 @@ export default function App() {
                       )}
                       {generalAsk && !topicScope && !settings?.chat.enabled && practiceSpace && (
                         <div className="example-searches">
-                          <button disabled={busy || booting} onClick={() => setNoticePractice(true)}>
+                          <button disabled={busy || booting} onClick={() => setPracticeProject(selectedProject || workspace?.managedProjectId || practiceSpace.id)}>
                             {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
                           </button>
                           {native && <button disabled={busy || booting} onClick={() => setQuickNote(true)}>
@@ -6565,7 +6583,7 @@ export default function App() {
           }}
         />
       )}
-      {spacePanel && workspace && <SpaceSettings key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
+      {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
         trialQuestion={spacePanel.trialQuery} onReturnToTrial={()=>setSpacePanel(previous=>previous && ({...previous,tab:"retrieval",path:undefined,line:undefined,hash:undefined}))}
         retrievalRules={rulesPane("retrieval")} answerRules={rulesPane("answers")}
         readOnly={!!libraryView.projects.find(p=>p.id===workspace.managedProjectId)?.archived}

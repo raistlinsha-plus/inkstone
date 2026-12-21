@@ -47,38 +47,12 @@ function renderLibrary(
   );
   return { onProject, onError, onMutationBusy };
 }
-test("sidebar rename selects the current title and cancellation returns focus to the space selector", () => {
-  renderLibrary(async () => {});
-  const selector = screen.getByRole("button", { name: "当前空间" });
-  fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "重命名空间" }));
-  const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
-  expect(input.value.slice(input.selectionStart!, input.selectionEnd!)).toBe("旧空间");
-  fireEvent.change(input, { target: { value: " " } });
-  expect((screen.getByRole("button", { name: "保存名称" }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.keyDown(input, { key: "Escape" });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(document.activeElement).toBe(selector);
-  expect(api.invoke.mock.calls.some(([name]) => name === "library_rename_project")).toBe(false);
-});
-
-test("a name taken concurrently leaves the sidebar draft editable and lets the user retry", async () => {
-  const rename = vi.fn().mockRejectedValueOnce("空间名称重复").mockResolvedValueOnce({ id: "s1" });
-  api.invoke.mockImplementation(async name => name === "library_rename_project" ? rename() : {});
+test("the space switcher lists spaces and creation, leaving management to settings", () => {
   renderLibrary(async () => {});
   fireEvent.click(screen.getByRole("button", { name: "当前空间" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "重命名空间" }));
-  const input = screen.getByRole("textbox", { name: "空间名称" }) as HTMLInputElement;
-  fireEvent.change(input, {target:{value:"晚课"}});
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
-  expect(screen.getByRole("alert").textContent).toContain("已有同名空间");
-  expect(input.value).toBe("晚课");
-  expect(document.activeElement).toBe(input);
-  fireEvent.change(input, {target:{value:"晚课手记"}});
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(rename).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("menuitemradio", { name: "旧空间" })).toBeTruthy();
+  expect(screen.getByRole("menuitem", { name: "新建空间" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: /重命名空间|知识图谱|属性表/ })).toBeNull();
 });
 
 test("space creation is single flight and stays guarded until its list refresh completes", async () => {
@@ -149,7 +123,7 @@ test("a failed refresh after a committed space never leaves a repeatable create 
   ).toHaveLength(1);
 });
 
-test("the workbench scopes recent documents, pinning and type views without repeating sidebar controls", async () => {
+function renderHome() {
   const make = (id: string, path: string, projectId = "s1") => ({
     id,
     path,
@@ -160,7 +134,9 @@ test("the workbench scopes recent documents, pinning and type views without repe
     opened: 1,
     status: "ready" as const,
   });
+  const manage = vi.fn();
   const pin = vi.fn().mockResolvedValue(undefined);
+  api.invoke.mockImplementation(async (command) => command === "wiki_topic_overview" ? undefined : {});
   render(
     <LibraryBrowser
       view={{
@@ -178,6 +154,8 @@ test("the workbench scopes recent documents, pinning and type views without repe
       projectId="s1"
       pins={["m"]}
       onPin={pin}
+      onManage={manage}
+      onTopics={vi.fn()}
       busy={false}
       onProject={() => {}}
       onOpen={() => {}}
@@ -189,6 +167,27 @@ test("the workbench scopes recent documents, pinning and type views without repe
       onError={() => {}}
     />,
   );
+  return { manage, pin };
+}
+
+test("home only shows extraction actions for selected text notes and returns focus on clear", async () => {
+  const { manage } = renderHome();
+  fireEvent.click(screen.getByRole("button", { name: "管理此空间" }));
+  expect(manage).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button", { name: /知识图谱|属性表|提取属性|提取到图谱/ })).toBeNull();
+  const note = screen.getByRole<HTMLInputElement>("checkbox", { name: "选择 guide.md" });
+  fireEvent.click(note);
+  fireEvent.click(screen.getByRole("checkbox", { name: "选择 report.json" }));
+  expect(screen.getByRole("button", { name: "提取属性 · 1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "提取到图谱 · 1" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "清除全部选择" }));
+  expect(note.checked).toBe(false);
+  expect(document.activeElement).toBe(note);
+  expect(screen.queryByRole("group", { name: "处理已选笔记" })).toBeNull();
+});
+
+test("the workbench scopes recent documents, pinning and type views without repeating sidebar controls", async () => {
+  const { pin } = renderHome();
   expect(screen.queryByText("other.md")).toBeNull();
   expect(screen.queryByLabelText("文档空间")).toBeNull();
   expect(screen.queryByPlaceholderText("查找文档标题…")).toBeNull();

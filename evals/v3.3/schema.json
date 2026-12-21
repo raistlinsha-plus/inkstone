@@ -1,0 +1,21 @@
+{
+  "types": ["决策", "里程碑", "文献", "观点"],
+  "fields": [
+    { "id": "domain-pid", "from": "项目", "name": "项目编号", "aliases": ["Project ID", "项目代号"], "kind": "text", "identity": true },
+    { "id": "domain-budget", "from": "项目", "name": "预算", "aliases": ["Budget", "项目预算"], "kind": "number", "unit": "元" },
+    { "id": "domain-phase", "from": "项目", "name": "进度", "aliases": ["Progress", "阶段"], "kind": "text", "temporal": true },
+    { "id": "domain-decision", "from": "项目", "name": "采纳决策", "aliases": ["Adopted decision"], "kind": "relation", "to": "决策", "inverse": "所属项目", "many": true },
+    { "id": "domain-milestone", "from": "项目", "name": "里程碑", "aliases": ["Milestone"], "kind": "relation", "to": "里程碑", "inverse": "关联项目", "many": true },
+    { "id": "domain-due", "from": "里程碑", "name": "截止日期", "aliases": ["Due date"], "kind": "date" },
+    { "id": "domain-why", "from": "决策", "name": "理由", "aliases": ["Reason", "决策依据"], "kind": "text" },
+    { "id": "domain-signed", "from": "决策", "name": "批准人", "aliases": ["Approved by"], "kind": "relation", "to": "人物", "inverse": "批准的决策", "many": true },
+    { "id": "domain-ref", "from": "文献", "name": "文献编号", "aliases": ["Reference ID", "文献代号"], "kind": "text", "identity": true },
+    { "id": "domain-by", "from": "文献", "name": "作者", "aliases": ["Author"], "kind": "relation", "to": "人物", "inverse": "撰写的文献", "many": true },
+    { "id": "domain-claim", "from": "文献", "name": "提出观点", "aliases": ["Claim", "论点"], "kind": "relation", "to": "观点", "inverse": "来自文献", "many": true },
+    { "id": "domain-citations", "from": "文献", "name": "引用文献", "aliases": ["Cites"], "kind": "relation", "to": "文献", "inverse": "被引用于", "many": true },
+    { "id": "domain-support", "from": "观点", "name": "支持", "aliases": ["Supports"], "kind": "relation", "to": "观点", "inverse": "得到支持", "many": true },
+    { "id": "domain-oppose", "from": "观点", "name": "反驳", "aliases": ["Challenges"], "kind": "relation", "to": "观点", "inverse": "受到反驳", "many": true },
+    { "id": "domain-concept", "from": "观点", "name": "涉及概念", "aliases": ["Concept"], "kind": "relation", "to": "概念", "inverse": "相关观点", "many": true },
+    { "id": "project-region", "from": "项目", "name": "片区", "kind": "text" }
+  ]
+}

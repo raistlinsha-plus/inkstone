@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { LibraryProject } from "../library";
 import { X } from "lucide-react";
 import { appendTrackedTasks } from "../content/tasks";
 import { useLocale, systemMessage } from "../i18n";
@@ -6,13 +7,22 @@ import ModalDialog from "../ModalDialog";
 import "./notice-practice.css";
 
 type Props = {
-  space: string;
+  spaces: LibraryProject[];
+  initialProject: string;
   close: () => void;
-  save: (title: string, text: string) => Promise<void>;
+  save: (projectId: string, title: string, text: string) => Promise<void>;
 };
 
-export default function NoticePractice({ space, close, save }: Props) {
+export default function NoticePractice({
+  spaces,
+  initialProject,
+  close,
+  save,
+}: Props) {
   const { t } = useLocale();
+  // A catalogue refresh must not redirect a prepared note to another space.
+  const [projectId, setProjectId] = useState(initialProject);
+  const destination = spaces.find((p) => !p.archived && p.id === projectId);
   const [source, setSource] = useState<number>();
   const [revised, setRevised] = useState(false);
   const [task, setTask] = useState(
@@ -33,7 +43,10 @@ export default function NoticePractice({ space, close, save }: Props) {
     "周六 15:30 在东门集合。",
     "Meet at the east gate on Saturday at 15:30.",
   );
-  const unchanged = t("18:00 一起吃晚饭，周一前交稿。", "Dinner at 18:00. Submit photos by Monday.");
+  const unchanged = t(
+    "18:00 一起吃晚饭，周一前交稿。",
+    "Dinner at 18:00. Submit photos by Monday.",
+  );
   const notices = [
     {
       date: t("周二 · 拍摄通知（虚构）", "Tuesday · Shoot (fictional)"),
@@ -46,7 +59,7 @@ export default function NoticePractice({ space, close, save }: Props) {
   ];
   const heading = t("双通知练习", "Compare two notices");
   async function submit() {
-    if (saving.current || !revised || !task.trim()) return;
+    if (saving.current || !revised || !task.trim() || !destination) return;
     saving.current = true;
     setBusy(true);
     setError("");
@@ -61,7 +74,7 @@ export default function NoticePractice({ space, close, save }: Props) {
       const content = appendTrackedTasks(body, [
         { id: crypto.randomUUID(), title: task.trim() },
       ]);
-      await save(title + ".md", content);
+      await save(destination.id, title + ".md", content);
     } catch (e) {
       setError(systemMessage(e instanceof Error ? e.message : String(e)));
       saving.current = false;
@@ -76,7 +89,11 @@ export default function NoticePractice({ space, close, save }: Props) {
       onClose={close}
       dismissOnBackdrop={false}
     >
-      <div className="modal-heading">
+      <div
+        className="modal-heading"
+        data-workspace-dirty={revised || undefined}
+        data-workspace-busy={busy || undefined}
+      >
         <h2>{heading}</h2>
         <button
           className="icon-button"
@@ -165,19 +182,50 @@ export default function NoticePractice({ space, close, save }: Props) {
               }}
             />
           </label>
-          <p>
-            {t(
-              "将在「" + space + "」新建笔记，保留两条通知和任务。不会设置提醒。",
-              "A new note in “" +
-                space +
-                "” will include both notices and the task. No reminders will be set.",
-            )}
-          </p>
+          <label className="practice-destination">
+            <strong>{t("保存到空间", "Save to space")}</strong>
+            <select
+              disabled={busy}
+              value={destination?.id ?? ""}
+              onChange={(e) => {
+                setProjectId(e.target.value);
+                setError("");
+              }}
+            >
+              {!destination && (
+                <option value="" disabled>
+                  {t("请选择空间", "Choose a space")}
+                </option>
+              )}
+              {spaces
+                .filter((p) => !p.archived)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {destination ? (
+            <p>
+              {t(
+                "新笔记将保留两条通知和任务，不设置提醒。",
+                "The new note includes both notices and a task without a reminder.",
+              )}
+            </p>
+          ) : (
+            <p role="alert">
+              {t(
+                "原空间已不可用，请重新选择保存位置。",
+                "This space is unavailable. Choose another destination.",
+              )}
+            </p>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="modal-actions">
             <button
               className="button primary"
-              disabled={busy || !task.trim()}
+              disabled={busy || !task.trim() || !destination}
               onClick={() => void submit()}
             >
               {busy

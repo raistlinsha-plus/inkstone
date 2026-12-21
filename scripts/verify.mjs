@@ -120,6 +120,8 @@ const stages = [
     cwd: join(root, "src-tauri"),
     inputs: [
       "src-tauri/src",
+      "examples/knowledge",
+      "src/knowledge/graph/domains.json",
       "src-tauri/cli",
       "src-tauri/Cargo.toml",
       "src-tauri/Cargo.lock",

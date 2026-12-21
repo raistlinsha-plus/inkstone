@@ -1,0 +1,469 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import {
+  BookOpenCheck,
+  FilePlus2,
+  MessagesSquare,
+  Network,
+  Settings2,
+  Undo2,
+  X,
+} from "lucide-react";
+import { translate as t } from "../../i18n";
+import ModalDialog from "../../ModalDialog";
+import type { AnswerSourceLink } from "../../content/answerSourceLink";
+import type { LibraryDocument as Doc } from "../../library";
+import { type Snapshot, type Graph, conflicts } from "./model";
+import { GraphContext, type Tab } from "./context";
+import Explore from "./Explore";
+import Sources from "./Sources";
+import { Review } from "./Review";
+import { Ask } from "./Ask";
+import SchemaEditor from "./SchemaEditor";
+import "./graph.css";
+import { LoadState } from "./LoadState";
+
+type CloseAction = true | { doc: Doc; reference: AnswerSourceLink };
+export default function GraphPanel({
+  docs,
+  title,
+  projectId,
+  initial,
+  onClose,
+  onOpen,
+  onGraphSource,
+}: {
+  docs: Doc[];
+  title: string;
+  projectId: string;
+  initial: string[];
+  onClose: () => void;
+  onOpen: (doc: Doc) => void;
+  onGraphSource?: (reference: AnswerSourceLink) => void;
+}) {
+  const [saved, setSaved] = useState<Snapshot>(),
+    [draft, setDraft] = useState<Graph>();
+  const [past, remember] = useState<Graph[]>([]),
+    [tab, setTab] = useState<Tab>("explore");
+  const [busy, wait] = useState(true),
+    [message, notify] = useState(""),
+    [error, warn] = useState("");
+  const [prompt, prefill] = useState("");
+  const content = useRef<HTMLFieldSetElement>(null);
+  const [focus, select] = useState(""),
+    [exit, setExit] = useState<CloseAction>(),
+    [selection, choose] = useState(() => new Set(initial));
+  const live = useRef(false),
+    working = useRef(false);
+  function receive(value: Snapshot) {
+    setSaved(value);
+    setDraft(value.value);
+  }
+  const [cancel, setCancel] = useState<() => void>();
+  function run(task: () => Promise<void>, onCancel?: () => void) {
+    if (working.current || !live.current) return;
+    wait(true);
+    setCancel(() => onCancel);
+    working.current = true;
+    warn("");
+    notify("");
+    void task()
+      .catch((e) => {
+        if (live.current) warn(String(e));
+      })
+      .finally(() => {
+        working.current = false;
+        if (live.current) setCancel(undefined);
+        if (live.current) wait(false);
+      });
+  }
+  const [attempt, retry] = useState(0);
+  const load = () => invoke<Snapshot>("graph_sheet", { projectId });
+  useEffect(() => {
+    let ignore = false;
+    warn("");
+    wait(true);
+    live.current = true;
+    void load()
+      .then((result) => {
+        if (ignore) return;
+        receive(result);
+        if (!result.value.entities.length || initial.length) setTab("sources");
+      })
+      .catch((e) => {
+        if (!ignore) warn(String(e) || t("图谱读取失败", "Graph unavailable"));
+      })
+      .finally(() => {
+        if (!ignore) wait(false);
+      });
+    return () => {
+      ignore = true;
+      live.current = false;
+    };
+  }, [projectId, attempt]);
+  const g = draft,
+    dirty = g !== saved?.value;
+  const stale = useMemo(
+    () =>
+      new Set(
+        g?.sources
+          .filter(
+            (s) =>
+              saved?.stale.includes(s.doc) &&
+              saved.value.sources.find((old) => old.doc === s.doc)?.hash ===
+                s.hash,
+          )
+          .map((s) => s.doc),
+      ),
+    [saved, g],
+  );
+  const entities = useMemo(
+    () => new Map(g?.entities.map((e) => [e.id, e])),
+    [g?.entities],
+  );
+  const fields = useMemo(
+    () => new Map(g?.schema.fields.map((f) => [f.id, f])),
+    [g?.schema],
+  );
+  const issues = useMemo(() => (g ? conflicts(g) : new Set<string>()), [g]);
+  const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
+  const count = g?.facts.filter((f) => f.status === "pending").length ?? 0;
+  const tabs = [
+    ["explore", t("主体与关系", "Explore"), Network],
+    ["sources", t("提取资料", "Sources"), FilePlus2],
+    [
+      "review",
+      t("核对", "Review") + (count ? " · " + count : ""),
+      BookOpenCheck,
+    ],
+    ["schema", t("本体定义", "Schema"), Settings2],
+    ["ask", t("问图谱", "Ask graph"), MessagesSquare],
+  ] as const;
+  function go(next: Tab) {
+    warn("");
+    notify("");
+    prefill("");
+    if (content.current) content.current.scrollTop = 0;
+    setTab(next);
+  }
+  function jump(id: string) {
+    select(id);
+    go("explore");
+  }
+  function change(next: Graph, info = "") {
+    if (!g || next === g) return;
+    remember((all) => [...all.slice(-11), g]);
+    setDraft(next);
+    notify(info);
+    warn("");
+  }
+  const close = (target: CloseAction) => {
+    onClose();
+    if (target !== true) {
+      if (onGraphSource) onGraphSource(target.reference);
+      else onOpen(target.doc);
+    }
+  };
+  function leave(target: CloseAction) {
+    if (working.current) return;
+    if (dirty) setExit(target);
+    else close(target);
+  }
+  function save() {
+    if (!g || !saved || !dirty) return;
+    run(async () => {
+      const result = await invoke<Snapshot>("graph_sheet", {
+        projectId,
+        expected: saved.revision,
+        value: g,
+      });
+      if (!live.current) return;
+      receive(result);
+      remember([]);
+      const manual = result.value.facts.filter(
+        (f) => f.status === "note",
+      ).length;
+      notify(
+        manual
+          ? t(
+              "已保存 · " +
+                manual +
+                " 条仅为人工判断，可到核对页查看，不计入图谱答案。",
+              "Saved · " +
+                manual +
+                " personal judgments excluded from graph answers. See Review.",
+            )
+          : t("已保存到当前空间", "Saved to this space"),
+      );
+      if (exit) close(exit);
+    });
+  }
+  const label = t("知识图谱", "Knowledge graph");
+  return (
+    <ModalDialog
+      label={label}
+      onClose={() => (exit ? setExit(undefined) : leave(true))}
+      dismissOnBackdrop={false}
+      className="ink-graph"
+      busy={busy && !!saved}
+    >
+      <header
+        className="kg-head"
+        data-workspace-dirty={dirty || undefined}
+        data-workspace-busy={(busy && !!saved) || undefined}
+      >
+        <Network size={22} />
+        <div>
+          <h2>{label}</h2>
+          <small>{title}</small>
+        </div>
+        {g && (
+          <div
+            className="kg-meta kg-metrics"
+            aria-label={t("图谱概览", "Graph summary")}
+          >
+            <span>
+              {t("主体", "Entities")} <b>{g.entities.length}</b>
+            </span>
+            <span>
+              {t("来源", "Sources")} <b>{g.sources.length}</b>
+            </span>
+            <span>
+              {t("已确认", "Confirmed")}{" "}
+              <b>{g.facts.filter((f) => f.status === "accepted").length}</b>
+            </span>
+            {!!issues.size && (
+              <span className="kg-caution">
+                {t("冲突事实", "Conflicting facts")} <b>{issues.size}</b>
+              </span>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          aria-label={t("关闭图谱", "Close graph")}
+          className="kg-right kg-icon"
+          disabled={busy && !!saved}
+          onClick={() => leave(true)}
+        >
+          <X />
+        </button>
+      </header>
+      {g && saved ? (
+        <GraphContext.Provider
+          value={{
+            projectId,
+            g,
+            entities,
+            fields,
+            dirty,
+            stale,
+            docs: byId,
+            conflicts: issues,
+            revision: saved.revision,
+            notify,
+            run,
+            change,
+            go,
+            jump,
+            askAbout: (value) => {
+              go("ask");
+              prefill(value);
+            },
+            open: (doc, f) =>
+              leave({
+                doc,
+                reference: {
+                  documentId: f.doc,
+                  hash: f.hash,
+                  startLine: f.line,
+                  endLine: f.line,
+                },
+              }),
+            alive: () => live.current,
+          }}
+        >
+          <nav
+            aria-label={t("图谱视图", "Graph views")}
+            className="kg-nav"
+            onKeyDown={(event) => {
+              const nav = event.currentTarget;
+              const buttons = Array.from(
+                nav.querySelectorAll<HTMLButtonElement>("button:enabled"),
+              );
+              const i = buttons.indexOf(event.target as HTMLButtonElement);
+              if (i < 0 || event.ctrlKey || event.altKey || event.metaKey)
+                return;
+              const next =
+                event.key === "ArrowRight"
+                  ? i + 1
+                  : event.key === "ArrowLeft"
+                    ? i - 1
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? buttons.length - 1
+                        : null;
+              if (next === null) return;
+              event.preventDefault();
+              const button = buttons[(next + buttons.length) % buttons.length];
+              button.focus();
+              button.click();
+            }}
+          >
+            {tabs.map(([key, text, Icon]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={tab === key}
+                disabled={busy || !!exit}
+                onClick={() => go(key)}
+              >
+                <Icon />
+                {text}
+              </button>
+            ))}
+          </nav>
+          {stale.size > 0 && (
+            <div className="kg-alert">
+              {t(
+                "来源已变动，相关主体和事实已隐藏。请恢复来源、重新提取或移除。",
+                "Sources changed. Related entities and facts are hidden. Restore, re-extract or remove the sources.",
+              )}{" "}
+              · {stale.size}
+            </div>
+          )}
+          <fieldset
+            ref={content}
+            disabled={busy || !!exit}
+            className="kg-content"
+            aria-label={label}
+          >
+            {tab === "explore" && <Explore key={focus} focus={focus} />}
+            {tab === "review" && <Review />}
+            {tab === "sources" && (
+              <Sources selection={selection} choose={choose} />
+            )}
+            {tab === "schema" && <SchemaEditor />}
+            {tab === "ask" && <Ask initial={prompt} />}
+          </fieldset>
+        </GraphContext.Provider>
+      ) : (
+        <LoadState
+          loading={t("正在加载知识图谱…", "Loading knowledge graph…")}
+          error={error}
+          retry={() => retry((n) => n + 1)}
+        />
+      )}
+      {saved && error && (
+        <div role="alert" className="kg-alert">
+          {error}
+        </div>
+      )}
+      {!saved ? null : exit ? (
+        <div
+          className="kg-foot"
+          role="group"
+          aria-label={t("保留更改", "Keep changes")}
+        >
+          <strong>{t("图谱尚未保存", "Unsaved graph changes")}</strong>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setExit(undefined)}
+          >
+            {t("返回编辑", "Go back")}
+          </button>
+          <button type="button" disabled={busy} onClick={() => close(exit)}>
+            {t("放弃更改", "Discard changes")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            className="kg-primary"
+            onClick={save}
+          >
+            {t("保存并继续", "Save and continue")}
+          </button>
+        </div>
+      ) : (
+        <footer className="kg-foot">
+          <div className="kg-grow" role="status">
+            {message ||
+              (busy
+                ? t("处理中…", "Working…")
+                : dirty
+                  ? t("尚未保存", "Unsaved changes")
+                  : t("仅此空间 · 本地保存", "Local to this space"))}
+          </div>
+          {busy && cancel && (
+            <button
+              type="button"
+              onClick={() => {
+                cancel();
+                setCancel(undefined);
+                notify(t("正在停止…", "Stopping…"));
+              }}
+            >
+              {t("停止提取", "Stop extraction")}
+            </button>
+          )}
+          {g && (
+            <div className="kg-permit">
+              <label className="kg-check">
+                <input
+                  type="checkbox"
+                  checked={g.enabled}
+                  disabled={busy}
+                  onChange={(e) =>
+                    change(
+                      { ...g, enabled: e.target.checked },
+                      t(
+                        "保存后生效。空间问答可使用已核对的原文。",
+                        "Save to apply. Space answers can use verified sources.",
+                      ),
+                    )
+                  }
+                />
+                {t("用于空间问答", "Use in space Q&A")}
+              </label>
+              {g.enabled && (
+                <small>
+                  {t(
+                    "常规问答可能将召回的获准原文发送给所选模型服务。",
+                    "Space Q&A may send retrieved, authorized text to your chosen service.",
+                  )}
+                </small>
+              )}
+            </div>
+          )}
+          {!!past.length && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDraft(past[past.length - 1]);
+                remember(past.slice(0, -1));
+                warn("");
+                notify("");
+              }}
+            >
+              <Undo2 />
+              {t("撤销", "Undo")}
+            </button>
+          )}
+          {g && (
+            <button
+              type="button"
+              disabled={busy || !dirty}
+              className="kg-primary"
+              onClick={save}
+            >
+              {t("保存图谱", "Save graph")}
+            </button>
+          )}
+        </footer>
+      )}
+    </ModalDialog>
+  );
+}

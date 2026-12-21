@@ -1,0 +1,477 @@
+.modal.ink-graph {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 96vw);
+  height: min(810px, 92vh);
+  max-height: 96vh;
+  max-width: 96vw;
+  overflow: auto;
+  padding: 0;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  border-color: var(--ui-line);
+  font: 400 14px/1.55 var(--font-sans);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ink-graph * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.ink-graph svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.modal.ink-graph :is(h2, h3, p, blockquote) {
+  margin: 0;
+  color: inherit;
+  text-align: left;
+}
+.modal.ink-graph h2 {
+  font: 650 19px/1.4 var(--font-sans);
+}
+.modal.ink-graph h3 {
+  font: 600 16px/1.5 var(--font-sans);
+}
+.modal.ink-graph p {
+  font: 400 14px/1.6 var(--font-sans);
+}
+.ink-graph small,
+.ink-graph .kg-meta,
+.ink-graph .kg-foot [role="status"] {
+  font: 400 13px/1.5 var(--font-sans);
+  color: var(--ui-muted);
+}
+.ink-graph :is(.kg-head, .kg-nav, .kg-foot, .kg-line, .kg-doc, .kg-check) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ink-graph .kg-head,
+.ink-graph .kg-nav,
+.ink-graph .kg-foot {
+  padding: 12px 22px;
+  flex: none;
+}
+.ink-graph .kg-head {
+  gap: 12px;
+  padding-block: 16px 10px;
+}
+.ink-graph .kg-head > svg {
+  width: 30px;
+  height: 30px;
+  color: var(--ui-accent);
+  stroke-width: 1.65;
+}
+.ink-graph .kg-head > div {
+  max-width: 48%;
+}
+.ink-graph .kg-head small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ink-graph .kg-nav {
+  border-bottom: 1px solid var(--ui-line);
+  padding-block: 4px 10px;
+  gap: 5px;
+}
+.ink-graph .kg-foot {
+  border-top: 1px solid var(--ui-line);
+  gap: 10px;
+}
+.ink-graph .kg-foot [role="status"] {
+  max-height: 84px;
+  overflow: auto;
+}
+.ink-graph .kg-content {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 130px;
+  min-inline-size: 0;
+}
+.ink-graph .kg-wrap {
+  display: block;
+  margin: 0 auto;
+  padding: 22px clamp(14px, 3vw, 36px);
+  max-width: 1060px;
+}
+.ink-graph .kg-split {
+  display: grid;
+  grid-template-columns: minmax(230px, 33%) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 38px);
+  align-items: start;
+}
+.ink-graph .kg-split + .kg-stack {
+  margin-top: 24px;
+}
+.ink-graph .kg-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 44vh;
+}
+.ink-graph .kg-select {
+  position: sticky;
+  top: 12px;
+}
+.ink-graph .kg-stack,
+.ink-graph .kg-select {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ink-graph .kg-grow {
+  flex: 1 1 130px;
+}
+.ink-graph .kg-right {
+  margin-left: auto;
+}
+.ink-graph .kg-alert {
+  padding: 9px 16px;
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-surface);
+  max-height: 140px;
+  overflow: auto;
+  flex: none;
+}
+.ink-graph .kg-caution {
+  color: var(--ui-warning-text);
+}
+.ink-graph label:not(.kg-check, .kg-doc) {
+  display: grid;
+  gap: 4px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.ink-graph label.kg-check {
+  font-size: 13px;
+  gap: 6px;
+}
+.modal.ink-graph :is(input:not([type="checkbox"]), textarea, select) {
+  max-width: 100%;
+  padding: 7px 10px;
+  min-height: 35px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background: var(--ui-field);
+  font: 400 14px/1.45 var(--font-sans);
+}
+.ink-graph textarea {
+  resize: vertical;
+}
+.ink-graph input[type="checkbox"] {
+  accent-color: var(--ui-action);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex: none;
+}
+.modal.ink-graph button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  color: var(--ui-text);
+  font: 500 13px/1.5 var(--font-sans);
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: left;
+}
+.modal.ink-graph .kg-nav button,
+.modal.ink-graph button.kg-icon,
+.modal.ink-graph button.kg-link,
+.modal.ink-graph button.kg-entry {
+  border-color: transparent;
+  background: transparent;
+}
+.modal.ink-graph button.kg-link {
+  color: var(--ui-accent);
+  padding: 3px 2px;
+  min-height: 27px;
+}
+.modal.ink-graph button.kg-entry,
+.ink-graph .kg-doc,
+.modal.ink-graph button.kg-example {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 9px 12px;
+}
+.ink-graph .kg-doc {
+  flex-wrap: nowrap;
+  cursor: pointer;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.ink-graph .kg-doc small {
+  margin-left: auto;
+  flex: none;
+}
+.ink-graph .kg-doc:has(input:checked) {
+  background: var(--ui-selected);
+}
+.modal.ink-graph button:hover:not(:disabled),
+.ink-graph .kg-doc:hover {
+  background: var(--ui-hover);
+}
+.modal.ink-graph button[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  font-weight: 650;
+}
+.modal.ink-graph button.kg-primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: transparent;
+}
+.modal.ink-graph button.kg-primary:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+.modal.ink-graph button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.ink-graph .kg-paper {
+  padding: 15px 18px;
+  background: var(--ui-surface);
+  border-radius: 12px;
+}
+.ink-graph .kg-answer {
+  white-space: pre-wrap;
+  background: var(--ui-selected);
+  font-size: 15px;
+}
+.ink-graph summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.ink-graph pre {
+  font: 400 13px/1.65 var(--font-sans);
+  white-space: pre-wrap;
+  max-height: 26vh;
+  overflow: auto;
+  background: var(--ui-field);
+  padding: 12px;
+  border-radius: 8px;
+}
+.ink-graph .kg-evidence {
+  display: grid;
+  gap: 7px;
+  padding: 14px 17px;
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-field);
+}
+.modal.ink-graph blockquote {
+  padding: 7px 12px;
+  background: var(--ui-surface);
+  border-inline-start: 3px solid var(--ui-control-line);
+  white-space: pre-wrap;
+  font-size: 14px;
+  max-height: 170px;
+  overflow: auto;
+}
+.ink-graph .kg-map {
+  display: grid;
+  grid-template-columns: minmax(85px, 31%) minmax(0, 1fr);
+  align-items: center;
+  padding: 14px;
+  background: var(--ui-surface);
+  border-radius: 14px;
+}
+.ink-graph .kg-center,
+.modal.ink-graph button.kg-node {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  padding: 11px;
+  text-align: center;
+}
+.ink-graph .kg-center {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.ink-graph .kg-branch {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(76px, 1fr);
+  margin-block: 7px;
+  align-items: center;
+}
+.modal.ink-graph button.kg-edge {
+  background: transparent;
+  color: var(--ui-accent);
+  border: 0;
+  border-bottom: 2px solid var(--ui-control-line);
+  border-radius: 0;
+  flex-wrap: wrap;
+  padding: 4px;
+  font-size: 12px;
+}
+.modal.ink-graph .kg-pending button.kg-edge {
+  border-bottom-style: dashed;
+}
+.modal.ink-graph button.kg-edge:is(:hover, [aria-pressed="true"]) {
+  background: var(--ui-selected);
+}
+@media (max-width: 800px) {
+  .ink-graph .kg-split {
+    grid-template-columns: 1fr;
+  }
+  .ink-graph .kg-select {
+    position: static;
+  }
+  .ink-graph .kg-select .kg-scroll {
+    max-height: 23vh;
+  }
+  .ink-graph .kg-meta {
+    display: none;
+  }
+  .ink-graph .kg-head > div {
+    max-width: 64%;
+  }
+  .ink-graph .kg-head,
+  .ink-graph .kg-nav,
+  .ink-graph .kg-foot {
+    padding-inline: 12px;
+  }
+  .ink-graph .kg-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+  }
+  .modal.ink-graph .kg-nav button {
+    padding-inline: 4px;
+  }
+  .ink-graph .kg-wrap {
+    padding: 14px;
+  }
+  .ink-graph .kg-map {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 10px;
+  }
+}
+@media (max-height: 540px) {
+  .ink-graph .kg-head {
+    padding-block: 6px;
+  }
+  .ink-graph .kg-head small,
+  .ink-graph .kg-meta {
+    display: none;
+  }
+  .ink-graph .kg-nav,
+  .ink-graph .kg-foot {
+    padding-block: 5px;
+  }
+}
+.ink-graph .kg-permit {
+  display: grid;
+  gap: 2px;
+  max-width: min(100%, 380px);
+}
+/* Keep status and keyboard location visible while the fact list scrolls. */
+.ink-graph .kg-head > .kg-metrics {
+  display: flex;
+  gap: 8px 20px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  max-width: 58%;
+  margin-left: auto;
+}
+.ink-graph .kg-metrics b {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 3px;
+  color: var(--ui-text);
+}
+.ink-graph .kg-metrics + .kg-right {
+  margin-left: 6px;
+}
+.modal.ink-graph :is(button, input, summary, textarea, select):focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.modal.ink-graph .kg-nav button {
+  padding: 8px 14px;
+  border-radius: 9px;
+}
+.modal.ink-graph .kg-nav button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--ui-accent);
+}
+.ink-graph .kg-map {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--ui-control-line) 19%, transparent) 0.75px,
+    transparent 0.95px
+  );
+  background-size: 13px 13px;
+  border: 1px solid var(--ui-line);
+}
+.ink-graph .kg-center {
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 34%, transparent);
+}
+.ink-graph .kg-ask {
+  max-width: 905px;
+  gap: 15px;
+}
+.modal.ink-graph .kg-query :is(input:not([type="checkbox"]), button) {
+  min-height: 41px;
+  padding-inline: 14px;
+  border-radius: 10px;
+}
+.ink-graph .kg-answer {
+  border-inline-start: 3px solid var(--ui-accent);
+  line-height: 1.65;
+  gap: 9px;
+}
+.ink-graph .kg-answer > .kg-line:first-child {
+  font-size: 13px;
+  color: var(--ui-accent);
+}
+.ink-graph .kg-answer .kg-line:empty {
+  display: none;
+}
+.ink-graph .kg-unresolved {
+  background: var(--ui-warning-surface);
+  border-color: var(--ui-warning-text);
+}
+.ink-graph .kg-unresolved > .kg-line:first-child {
+  color: var(--ui-warning-text);
+}
+.ink-graph .kg-source-question {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--ui-accent);
+  color: var(--ui-muted);
+}
+.ink-graph .kg-example svg,
+.ink-graph .kg-ask h3 + small svg {
+  color: var(--ui-accent);
+}
+@media (max-width: 800px), (max-height: 540px) {
+  .ink-graph .kg-head > .kg-metrics {
+    display: none;
+  }
+  .ink-graph .kg-metrics + .kg-right {
+    margin-left: auto;
+  }
+  .modal.ink-graph .kg-nav button {
+    padding: 5px;
+  }
+}

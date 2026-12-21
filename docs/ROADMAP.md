@@ -1,16 +1,45 @@
 # Inkstone roadmap
 
-> [Inkstone 3.1](DELIVERY-v3.1.0.en.md) adds offline practice, per-note reading positions, independent attachment copies and history previews. Check broad totals against all relevant records.
+[简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-> [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+**[3.3.1 stable](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · Mac build 10311.** Open **Manage this space** to rename a space, inspect search coverage or open **Properties** and **Knowledge graph**. To extract from a few notes, select them in the document list. You can already map one verified property to a graph field after checking its source.
+
+## Proposed next steps
+
+In the [3.3 offline comparison](../evals/v3.3/README.md), the graph answered 26 of 32 answerable questions in the newer synthetic set with the correct value and all required quotes. Six more showed passages for possible matches and still needed a choice. This gives us a concrete test for clarification. The run used simulated approvals and no answer model.
+
+The versions and checks below are proposals. Dates and scope may change. The focus remains on local libraries. Cloud collaboration is outside this plan.
+
+### 3.3.2 · Resume extraction safely
+
+Show which notes changed, lost access or need review. Save progress per note in each space and recheck access, source revision and field definitions before resuming. Require approval before resending a model request with an unknown outcome.
+
+**Acceptance test.** Interrupt a 100-note local extraction, edit one completed note and revoke access to another. After restart, resume unfinished work, flag the edit and exclude the revoked source. Check for zero duplicate facts and no repeated remote requests without approval.
+
+### 3.4 · Review field mappings and clarify answers
+
+Preview a reusable mapping across selected notes. Show the subject, property, unit and quote for each proposed fact. Route conflicts and stale values to review. When two people share a name, let the user pick a person by source and rerun the original question without merging records.
+
+**Acceptance tests.** Reapplying a mapping must preserve locked values and avoid duplicate facts. For all six known ambiguous questions, test one explicit choice followed by the correct answer with supporting quotes. Cancelling must leave identities unchanged. Track first answers separately from answers after clarification.
+
+### 3.5 · Update affected facts and test unseen questions
+
+Track each fact and relation back to its source lines. Preview the affected records when a note changes. Compare incremental updates against a clean rebuild with the same review decisions. Tune retrieval on development data and freeze a separate test set before scoring.
+
+**Acceptance tests.** After edits and deletions, require the same current facts and citations on both paths. On unseen notes, compare ordinary retrieval, graph-assisted retrieval and local graph answers with fallback. Report evidence coverage, unsupported answers, review time and 95th-percentile latency. Publish first results separately from retests and score model answers only when a model ran.
+
+## Earlier 3.x milestones
+
+- [3.3.0](DELIVERY-v3.3.0.en.md) added domain templates, side-by-side review, change previews and follow-ups.
+- [3.2.0](DELIVERY-v3.2.0.en.md) introduced space-specific graph definitions, extraction, local queries and optional graph assistance for space Q&A.
+- [3.1.0](DELIVERY-v3.1.0.en.md) added offline practice, per-note reading positions, independent attachment copies and history previews.
+- [3.0.0](DELIVERY-v3.0.0.en.md) covered returning to recent work, cross-batch answers, 32 MiB editing, map review, recurring plans and storyboards.
 
 ## Previous release · 2.21.0 (10292)
 
 [Stable source and checksum](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [Installation](QUICKSTART.en.md)
 
 [2.21.0](DELIVERY-v2.21.0.en.md) adds scoped memory, 10 MiB editing, configurable chunking, reviewed properties and relations, nested tasks, overlapping lists and Aji. It includes [source checks and transfer](DELIVERY-v2.12.0.en.md) and [project tools](DELIVERY-v2.11.0.en.md). The separate macOS 13+ preview uses ad hoc signing and lacks Apple notarization.
-
-[简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
 ## Original proposal from 2.6.1 to 3.0
 
@@ -28,7 +57,7 @@ The [December 17 proposal in Chinese](ROADMAP-v3.0.zh-CN.md) prioritizes a fix f
 
 The [four-stage update](DELIVERY-v2.4.0.en.md) connects chat, notes, a whiteboard and a media studio. It also adds a task board and a Mac desktop companion. Video order handling was tested with an isolated service. Live video compatibility remains open.
 
-## Previous stable release · 2.0.4 (10274)
+## Historical release · 2.0.4 (10274)
 
 Inkstone published the [v2.0.4 stable source and checksum](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.0.4) on 13 December 2026. This release improves answers about documents and spaces. It includes the chat, copy, settings and calendar changes from v2.0.1 through v2.0.3. [Try the two-note demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) · [Release scope and limits](DELIVERY-v2.0.4.en.md)
 
@@ -51,7 +80,7 @@ Inkstone published the [v2.0.4 stable source and checksum](https://github.com/ra
 
 ### What remains undecided
 
-The next version, date and feature set are open. There is no committed date for a notarized Mac installer or a Windows installer. The user counts, timelines and acceptance thresholds below belong to earlier proposals.
+The 2.0.4 plan left the next version and its scope open. There is still no committed date for a notarized Mac installer or a Windows installer. The user counts, timelines and acceptance thresholds below belong to earlier proposals.
 
 Use a fictional document you can share when reporting a problem or contributing an independent evaluation. [Contributing](../CONTRIBUTING.md)
 

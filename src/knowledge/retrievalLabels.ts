@@ -13,6 +13,7 @@ const labels = new Map<string, Message>([
 ]);
 
 export const retrievalLabel = (code: string, readingDocument = false) => {
+  if (code === "graph") return t("知识图谱 · 本机核对","Knowledge graph · On device");
   if (code === "mixed" && readingDocument) return t("原文与常识", "Document and general knowledge");
   if (code === "history-clarification") return t("等待选择原回答", "Awaiting an earlier answer");
   if (code === "app-info") return t("本机应用信息", "Application information");

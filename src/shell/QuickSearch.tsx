@@ -131,7 +131,7 @@ export default function QuickSearch({
   }, [project, tab]);
   const [resumable, resume]=useState<{project:string;tasks:PersonalRecord[];works:CreationRecord[];partial:boolean}>();
   const [value, setValue] = useState("");
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<string>();
   const [opening, setOpening] = useState(false);
   const [preview, setPreview] = useState<HistoryPreview & {
     target: Extract<SearchDestination, {kind: "history"}>;
@@ -192,7 +192,7 @@ export default function QuickSearch({
       .slice(0, 12);
   }, [tab, term, project, folders, library.documents, library.projects, workspace.files]);
   useEffect(() => {
-    setSelected(0);
+    setSelected(undefined);
     setFailure("");
     if (
       tab === "tasks" ||
@@ -244,7 +244,7 @@ export default function QuickSearch({
     });
   for (const hit of current?.history || [])
     rows.push({
-      key: hit.id + (hit.turn ?? ""),
+      key: JSON.stringify(["history", hit.id, hit.turn, hit.candidate]),
       title: hit.title,
       detail:
         hit.excerpt ||
@@ -268,7 +268,7 @@ export default function QuickSearch({
         continue;
       recent.push({
         row: {
-          key: d.id,
+          key: "recent:" + d.id,
           title: d.title,
           detail: readablePath(d),
           target: { kind: "file", path: d.path },
@@ -346,7 +346,9 @@ export default function QuickSearch({
       });
       if (rows.length === 100) break;
     }
-  const active = Math.min(selected, rows.length - 1);
+  // Late history results can move an explicitly selected note down the list.
+  // Never let Enter follow its old row number to a different destination.
+  const active = selected === undefined ? (rows.length ? 0 : -1) : rows.findIndex(row => row.key === selected);
   useEffect(() => {
     if (active >= 0)
       document
@@ -460,15 +462,8 @@ export default function QuickSearch({
             if (isImeEvent(e.nativeEvent) || isImeEvent(e)) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              setSelected((i) =>
-                Math.max(
-                  0,
-                  Math.min(
-                    rows.length - 1,
-                    i + (e.key === "ArrowDown" ? 1 : -1),
-                  ),
-                ),
-              );
+              const next = Math.max(0, Math.min(rows.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+              setSelected(rows[next]?.key);
             } else if (e.key === "Enter" && active >= 0) {
               e.preventDefault();
               void enter(rows[active].target);
@@ -551,7 +546,7 @@ export default function QuickSearch({
               disabled={opening}
               aria-label={row.group + " · " + row.title}
               aria-description={row.detail || undefined}
-              onPointerMove={() => setSelected(i)}
+              onPointerMove={() => setSelected(row.key)}
               onClick={() => void enter(row.target)}
             >
               {row.target.kind === "task" ? (

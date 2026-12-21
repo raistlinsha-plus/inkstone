@@ -181,6 +181,8 @@ pub struct SearchResult {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchResponse {
+    #[serde(skip)]
+    pub(crate) graph_revision: Option<String>,
     pub results: Vec<SearchResult>,
     pub warning: Option<String>,
     pub semantic: bool,

@@ -890,13 +890,23 @@ async fn general_inner(
             return Ok(fact);
         }
     }
-    if !config.enabled {
-        return Err("请在模型设置中启用问答服务".into());
-    }
-
     let mode = reading::retrieval_mode(memory, Some(mode), &rules.mode)?.unwrap_or(mode);
     let strict = settings.rerank.strict
         && retrieval::query_plan(Some(mode), mode != "keyword", settings.rerank.enabled)?.rerank;
+    if !strict && mode!="keyword" && selection.document_ids.is_empty() && selection.attachments.is_empty()
+        && selection.image.is_none() && selection.topic.is_none() && started.followup_sources.is_none()
+        && memory.selection.is_none() && memory.history.is_none() && memory.cards.is_empty()
+        && policy!=assistant::memory::ReadingMode::General && !reading::explicitly_chat(&started.grounded_question)
+        && !scoped_web_requested(&started.grounded_question) && !inventory::resume(&started.grounded_question) {
+        if let Some(project)=selection.project_id.as_deref(){
+            let ws=documents::library_workspace(&state.data_dir,project)?;
+            if let Some(mut answer)=crate::graph::recall::direct(&state.data_dir,&ws,&started.grounded_question)?{
+                if let Some(trace)=&mut answer.trace{crate::space_rules::record(trace,revision)}
+                return Ok(answer)
+            }
+        }
+    }
+    if !config.enabled {return Err("请在模型设置中启用问答服务".into());}
     let access = if rules.allow_web && policy != assistant::memory::ReadingMode::Grounded {
         started.web_access
     } else {
@@ -1092,6 +1102,7 @@ async fn general_inner(
     let facets = crate::evidence_reader::split_facets(&retrieval::knowledge_query(question));
     let mut space_candidates = None;
     let mut indexed_context = None;
+    let mut graph_source=None;
     let mut indexed_facets = Vec::new();
     let mut adaptive = joint;
     let mut knowledge_gap = None;
@@ -1152,6 +1163,10 @@ async fn general_inner(
                 )
                 .await? };
                 steps.push(format!("检索 · {} 候选 · {} 条可用依据",found.candidate_count,found.evidence_count));
+                if let Some(rev)=&found.graph_revision {
+                    steps.push("知识图谱 · 已合并关系、别名和原文候选".into());
+                    graph_source=Some((ws.clone(),rev.clone()));
+                }
                 mode_used = found.retrieval_mode.clone();
                 rank_used = found.rerank_status.clone();
                 if let Some(warning) = &found.warning {
@@ -1515,7 +1530,8 @@ async fn general_inner(
             &ranked,
             budget,
             true,
-            || same() && current(data, &started.conversation_id, &evidence),
+            || same() && current(data, &started.conversation_id, &evidence)
+                && graph_source.as_ref().is_none_or(|(ws,rev)|crate::graph::recall::still_current(data,ws,rev)),
         )
         .await?;
         trace.steps.push(reviewed.step);
@@ -1761,6 +1777,7 @@ async fn general_inner(
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
     if ((read_selected || adaptive || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+        || graph_source.as_ref().is_some_and(|(ws,rev)|!crate::graph::recall::still_current(data,ws,rev))
         || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {
@@ -1834,6 +1851,7 @@ async fn general_inner(
         return Err("候选核对的传输设置已变化，已撤回本轮结果".into());
     }
     if ((read_selected || adaptive || indexed_context.is_some()) && crate::chat_runs::generation(state) != generation)
+        || graph_source.as_ref().is_some_and(|(ws,rev)|!crate::graph::recall::still_current(data,ws,rev))
         || indexed_context.as_ref().is_some_and(|(ws,rows)| !crate::sources_current(state,ws,rows))
         || !current(data, &started.conversation_id, &external)
     {

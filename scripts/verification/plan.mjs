@@ -46,6 +46,8 @@ export function affected(paths) {
     else if (/^src-tauri\/src\//.test(path))
       add = ["rust", "frontend", "types"];
     else if (path.startsWith("evals/")) add = ["rust", "docs"];
+    else if (path.startsWith("examples/knowledge/"))
+      add = ["frontend", "types", "rust", "worker", "build", "docs"];
     else if (path.startsWith("examples/"))
       add = ["frontend", "types", "worker", "build", "docs"];
     else if (/^scripts\/sync-project-docs\.mjs$/.test(path)) add = ["docs"];

@@ -1,0 +1,116 @@
+.ink-graph .kg-decision {
+  --kg-tone: var(--ui-accent);
+  --kg-fill: var(--ui-selected);
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--kg-fill) 47%, var(--ui-paper));
+  border: 1px solid color-mix(in srgb, var(--kg-tone) 24%, var(--ui-line));
+  border-radius: 14px;
+}
+.ink-graph .kg-choice {
+  --kg-tone: var(--ui-warning-text);
+  --kg-fill: var(--ui-warning-surface);
+}
+.ink-graph .kg-decision header {
+  position: static;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--kg-tone);
+}
+.ink-graph .kg-sides {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.ink-graph .kg-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+}
+.ink-graph .kg-side strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ink-graph .kg-side[data-chosen="true"] {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 1px var(--ui-accent);
+}
+.ink-graph .kg-side .kg-cite {
+  align-self: flex-start;
+}
+.ink-graph .kg-side .kg-cite + button,
+.ink-graph .kg-side .kg-cite + details {
+  margin-top: auto;
+}
+.ink-graph .kg-side details,
+.ink-graph .kg-distinct {
+  font-size: 13px;
+  max-height: 23vh;
+  overflow: auto;
+}
+.ink-graph .kg-side-row {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.ink-graph .kg-decision header > strong {
+  font-size: 15px;
+}
+.ink-graph .kg-decision header small {
+  font-weight: 500;
+}
+.ink-graph .kg-diff {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.ink-graph .kg-diff span {
+  display: grid;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--ui-surface);
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.ink-graph .kg-diff strong {
+  color: var(--ui-text);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.ink-graph .kg-log {
+  max-height: 25vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ink-graph .kg-log > div + div {
+  margin-top: 12px;
+}
+.ink-graph .kg-log ul {
+  margin: 4px 0;
+  padding-inline-start: 18px;
+}
+.ink-graph .kg-issue {
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--ui-warning-text);
+  background: var(--ui-warning-surface);
+  font-size: 13px;
+  max-height: 24vh;
+  overflow: auto;
+}
+@media (max-width: 660px) {
+  .ink-graph .kg-decision {
+    padding: 10px;
+    gap: 8px;
+  }
+  .ink-graph .kg-sides {
+    grid-template-columns: 1fr;
+  }
+}

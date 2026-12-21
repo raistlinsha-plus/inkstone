@@ -1,0 +1,8 @@
+{
+  "scope": "Synthetic data, simulated review, no providers. The transfer set predates evaluation. The independently written holdout was sealed after the RC application code was frozen.",
+  "files": {
+    "new.json": "22d2d6c725b7c9fcbebe69c6c60526a36237b998756095041407749fa021d7c8",
+    "schema.json": "19fc7540156ca03296daa8034e2b4c0309d29e3b6cf19f023fd200742a7af137",
+    "holdout.json": "ec8b9854734eda5af9491f91cd4004d225facbeb2f87e2541c796a5d7049925e"
+  }
+}

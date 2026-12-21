@@ -278,3 +278,25 @@ test("reading position controls clear only session data and can prevent future w
   saveEditorSession("a", "third.md", "source");
   expect(readEditorSession("a")).toBeUndefined();
 });
+
+test("a delayed history item cannot change the note selected for resume", async () => {
+  let resolve!: (items: unknown[]) => void;
+  const pending = new Promise<unknown[]>(finish => { resolve = finish; });
+  api.mockImplementation(async name => name === "quick_search_history" ? pending : []);
+  const open = vi.fn().mockResolvedValue(true);
+  const recent = [
+    { ...doc("a", "First.md"), opened: 20 },
+    { ...doc("a", "Second.md"), opened: 10 },
+  ];
+  render(<QuickSearch workspace={workspace} library={{ ...library, documents: recent }} onOpen={open} onClose={vi.fn()} />);
+  const field = screen.getByRole("combobox", {name:"Find a title or passage"});
+  fireEvent.keyDown(field, {key:"ArrowDown"});
+  const selected = screen.getByRole("option", {name:"Resume · Second.md"});
+  expect(selected.getAttribute("aria-selected")).toBe("true");
+  await act(async () => resolve([{id:"chat",title:"New conversation",general:true,updatedAt:"2026-12-19T00:00:00Z"}]));
+  await screen.findByRole("option", {name:"Resume · New conversation"});
+  expect(selected.getAttribute("aria-selected")).toBe("true");
+  expect(field.getAttribute("aria-activedescendant")).toBe(selected.id);
+  fireEvent.keyDown(field, {key:"Enter"});
+  await waitFor(() => expect(open).toHaveBeenCalledWith({kind:"file",path:"Second.md"},"a"));
+});

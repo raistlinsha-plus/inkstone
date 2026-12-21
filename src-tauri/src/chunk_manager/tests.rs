@@ -550,6 +550,7 @@ fn half_line_exclusions_survive_retrieval_and_short_passage_fallback_in_external
         warning: None,
         semantic: false,
         evidence_count: 1,
+        graph_revision: None,
         strict_reader_floor: None,
         expand_parents: false,
         expand_slices: false,
