@@ -6,11 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Extract properties from local Markdown notes, connect people and projects in a knowledge graph, and trace AI answers back to the lines that support them.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone 3.3.1 · Markdown, property extraction and knowledge graphs for Mac</title>
+<title>Inkstone 3.5.0 · Markdown, property extraction and knowledge graphs for Mac</title>
 <link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Inkstone 3.3.1 · Markdown, property extraction and knowledge graphs for Mac">
+<meta property="og:title" content="Inkstone 3.5.0 · Markdown, property extraction and knowledge graphs for Mac">
 <meta property="og:description" content="Extract properties from local Markdown notes, connect people and projects in a knowledge graph, and trace AI answers back to the lines that support them.">
 <meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v3/en.png">
 <meta property="og:image:width" content="1360">
@@ -19,7 +19,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone 3.3.1 · Markdown, property extraction and knowledge graphs for Mac">
+<meta name="twitter:title" content="Inkstone 3.5.0 · Markdown, property extraction and knowledge graphs for Mac">
 <meta name="twitter:description" content="Extract properties from local Markdown notes, connect people and projects in a knowledge graph, and trace AI answers back to the lines that support them.">
 <meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v3/en.png">
 <style>
@@ -329,7 +329,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
 #companions a:hover span{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1060px) and (min-width:841px),(max-width:580px){#v3-tray{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:580px){#companions{grid-template-columns:1fr}#v3-tray button{font-size:12px;padding:7px 1px}}
-/* 3.3.1 · property and relationship explorer */
+/* 3.5.0 · property and relationship explorer */
 #knowledge {
   --kg-line:#d4dfd4;
   --kg-tone:#e3efe5;
@@ -425,6 +425,14 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
 .kg-source code {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .kg-source article + article {border-top:1px solid var(--kg-line);padding-top:14px}
 .kg-answer {margin-top:auto;border-top:1px solid var(--kg-line);padding-top:15px;min-height:64px;font-weight:600;color:var(--accent);font-size:15px}
+.kg-revision {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.kg-revision strong {font-weight:600}
+#kg-diff {color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#kg-change {background:var(--kg-pick);color:var(--surface);border:none;border-radius:8px;padding:9px 13px;min-height:40px;font-weight:600}
+#kg-cancel {font:inherit;min-height:40px;border:0;border-radius:6px;background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#kg-cancel:hover {background:var(--kg-tone)}
+#kg-change:hover {text-decoration:underline;text-underline-offset:3px}
+#kg-change:focus-visible {outline-offset:3px;outline:2px solid var(--focus)}
 .kg-footer {margin-top:12px;color:var(--muted);font-size:13px;align-items:baseline}
 .kg-footer p:first-child {text-wrap:balance;max-width:104ch;flex:1 1 360px}
 @media(prefers-reduced-motion:no-preference){
@@ -439,10 +447,11 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
   .kg-workspace{grid-template-columns:minmax(0,1fr)}
   .kg-workspace .kg-source{border-top:1px solid var(--kg-line);border-left:0}
   .kg-footer{display:grid;gap:6px}
-  .kg-answer{order:-1;border:0;border-bottom:1px solid var(--kg-line);padding:0 0 12px;margin:0;min-height:auto}
+  .kg-answer{margin-top:0;min-height:auto}
 }
 @media(max-width:500px){
   #knowledge{margin-top:7px;padding-top:20px}
+  #kg-change {width:100%;min-height:44px}
   #knowledge .kg-intro{font-size:14px;margin-bottom:13px}
   .kg-resources{gap:7px 12px}
   .kg-resources a{font-size:13px}
@@ -484,13 +493,13 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
 <main class="shell">
   <section class="workbench-intro" aria-labelledby="workbench-title">
     <div class="intro">
-      <p class="eyebrow" data-i="eyebrow">INKSTONE 3.3.1</p>
+      <p class="eyebrow" data-i="eyebrow">INKSTONE 3.5.0</p>
       <h1 id="workbench-title" data-i="heading">Write it down.<br>Ask it later.</h1>
-      <p class="lead" data-i="lead">Keep Markdown notes on your Mac. Extract budgets and owners into a table. Link people and projects in a knowledge graph. Connect your AI provider to ask questions and check the cited lines.</p>
-      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1" aria-describedby="mac-preview-signing" data-i="release">Get 3.3.1 for Mac ↗</a><a href="#knowledge" data-i="tryOld">Try the graph ↓</a></div>
-      <p class="platform" data-i="platform">Apple Silicon · macOS 13+ · Experimental Windows source only</p>
+      <p class="lead" data-i="lead">Keep Markdown notes on your Mac. Extract budgets and owners into a table. Ask your graph a question offline. When a note changes, check which facts need your attention.</p>
+      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0" aria-describedby="mac-preview-signing" data-i="release">Get 3.5.0 for Mac ↗</a><a href="#knowledge" data-i="tryOld">Try the graph ↓</a></div>
+      <p class="platform" data-i="platform">Build 10317 · Apple Silicon · macOS 13+ · Windows source only (experimental)</p>
       <p id="mac-preview-signing" data-i="signingNote">Ad hoc signed DMG without Developer ID or Apple notarization. macOS may block first launch. Back up before upgrading.</p>
-      <div class="v3-links"><a id="v3-install" data-i="install" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/QUICKSTART.en.md">Install</a><a id="v3-notes" data-i="notes" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/DELIVERY-v3.3.1.en.md">What's new</a><a href="https://github.com/raistlinsha-plus/inkstone/tree/v3.3.1" data-i="stable">Source code</a></div>
+      <div class="v3-links"><a id="v3-install" data-i="install" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/QUICKSTART.en.md">Install</a><a id="v3-notes" data-i="notes" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/DELIVERY-v3.5.0.en.md">What's new</a><a href="https://github.com/raistlinsha-plus/inkstone/tree/v3.5.0" data-i="stable">Source code</a></div>
     </div>
     <figure class="v3-gallery" id="screens">
       <div id="v3-tray" role="group" aria-label="Screenshots">
@@ -509,11 +518,11 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
     <div class="kg-heading">
       <h2 id="kg-title" data-i="kgTitle">Property extraction &amp; knowledge graph</h2>
       <div class="kg-resources">
-        <a id="kg-guide" data-i="kgGuide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/KNOWLEDGE.en.md">Read the guide ↗</a>
-        <a download data-i="kgZip" href="downloads/inkstone-3.3.1-knowledge.zip">Practice notes (ZIP) ↓</a>
+        <a id="kg-guide" data-i="kgGuide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/KNOWLEDGE.en.md">Read the guide ↗</a>
+        <a download data-i="kgZip" href="downloads/inkstone-3.5.0-knowledge.zip">Practice notes (ZIP) ↓</a>
       </div>
     </div>
-    <p class="kg-intro" data-i="kgIntro">Pick a field or relationship to see the source line. Try the question to connect both notes.</p>
+    <p class="kg-intro" data-i="kgIntro">Select a field to see its source. Try the question or change the budget and review the new line.</p>
     <div class="kg-workspace">
       <div class="kg-results">
         <h3>
@@ -522,7 +531,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
         </h3>
         <div class="kg-fields">
           <button class="kg-field" data-kg="budget" aria-pressed="true" aria-controls="kg-source">
-            <span><small data-i="kgBudget">Budget</small><strong data-i="kgAmount">¥1,200</strong></span>
+            <span><small data-i="kgBudget">Budget</small><strong id="kg-table-budget">¥1,200</strong></span>
             <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20v-7a7 7 0 0 1 7-7h7m-5-5 5 5-5 5"/></svg>
           </button>
           <button class="kg-field" data-kg="owner" aria-pressed="false" aria-controls="kg-source">
@@ -532,7 +541,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
         </div>
         <h3>
           <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-4h14v4"/></svg>
-          <span data-i="kgGraph">Knowledge graph · Reviewed</span>
+          <span id="kg-graph-title">Knowledge graph · Reviewed</span>
         </h3>
         <div class="kg-chain">
           <div class="kg-entity">
@@ -553,7 +562,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
             <small data-i="kgOrgType">Organization</small>
           </div>
         </div>
-        <p class="kg-review" data-i="kgReview">This graph shows a reviewed match. In Review, compare both Xu Qing entries. Choose Same entity and Confirm link only if they refer to the same person. Verify both relationships, then save the graph.</p>
+        <p class="kg-review" id="kg-review-text">This graph shows a reviewed match. In Review, compare both Xu Qing entries. Choose Same entity and Confirm link only if they refer to the same person. Verify both relationships, then save the graph.</p>
         <button class="kg-query" data-kg="ask" aria-pressed="false" aria-controls="kg-source">
           <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V6q0-3 3-3h12q3 0 3 3v9q0 3-3 3H7Z"/><path d="M7 9h10M7 13h6"/></svg>
           <span data-i="kgAsk">Where does the owner of the North Shore Reading Project work?</span>
@@ -570,7 +579,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
           <ol>
             <li><code># 项目：北岸阅读计划</code></li>
             <li data-proof="lead"><code>负责人：许青</code></li>
-            <li class="kg-lit" data-proof="budget"><code>预算：1200元</code></li>
+            <li class="kg-lit" data-proof="budget"><code id="kg-quote">预算：1200元</code></li>
           </ol>
         </article>
         <article lang="zh-CN">
@@ -581,11 +590,17 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
           </ol>
         </article>
         <div id="kg-answer" class="kg-answer" role="status" aria-atomic="true">Line 3 in the project plan sets the budget at ¥1,200.</div>
+        <div class="kg-revision">
+          <strong id="kg-try-edit" data-i="kgTryEdit">Try a source edit</strong>
+          <button type="button" id="kg-cancel" hidden data-i="kgCancel">Undo edit</button>
+          <span id="kg-diff" hidden>¥1,200 → ¥1,500</span>
+          <button type="button" id="kg-change" aria-controls="kg-answer kg-quote" aria-describedby="kg-answer">Set budget to ¥1,500</button>
+        </div>
       </aside>
     </div>
     <div class="kg-footer">
-      <p data-i="kgHow">In “Manage this space”, define fields in Properties and model relationships in Knowledge graph. Each reads the original notes. You can manually map verified properties to the graph one at a time.</p>
-      <p data-i="kgSample">Fixed example · No uploads or API calls</p>
+      <p data-i="kgHow">Try the offline example in Manage this space → Knowledge graph. With your own notes, map locked values in batches and review their sources before saving. The graph and the table keep separate approvals.</p>
+      <p data-i="kgSample">Simulated review · No uploads or model calls</p>
     </div>
   </section>
 
@@ -644,11 +659,11 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
       <p class="eyebrow" data-i="rdDaily">IN THE MAC APP</p>
       <h2 id="rd-use" data-i="use">Keep the evidence close.</h2>
       <p data-i="useBody"></p>
-      <div class="rd-path"><a id="rd-film" href="downloads/inkstone-2.21.0-en.mp4" data-i="film">Watch the walkthrough</a><a id="rd-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v2.21.0/docs/DELIVERY-v2.21.0.en.md" data-i="more221">Read the guide</a><a href="downloads/inkstone-3.3.1-share-kit.zip" download data-i="share221">Share kit</a></div>
+      <div class="rd-path"><a id="rd-film" href="downloads/inkstone-2.21.0-en.mp4" data-i="film">Watch the walkthrough</a><a id="rd-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v2.21.0/docs/DELIVERY-v2.21.0.en.md" data-i="more221">Read the guide</a><a href="downloads/inkstone-3.5.0-share-kit.zip" download data-i="share221">Share kit</a></div>
     </div>
     <a href="downloads/inkstone-2.21.0-en.png" id="rd-shot-link"><img src="downloads/inkstone-2.21.0-en.png" alt="Comparing two notices in the Mac app" id="rd-shot" width="1224" height="504"></a>
   </section>
-  <section class="rd-next" aria-label="Inkstone 3.3.1">
+  <section class="rd-next" aria-label="Inkstone 3.5.0">
     <div><h3 data-i="remember"></h3><p data-i="rememberBody"></p></div>
     <div><h3 data-i="write"></h3><p data-i="writeBody"></p></div>
     <div><h3 data-i="plan"></h3><p data-i="planBody"></p></div>
@@ -718,7 +733,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
         <details><summary data-i="trialMeeting">From two notes to one guest notice</summary><p data-i="meetingNote">Ask the original note about guest arrival, then ask the space about the correction. Check 09:40 against 09:50, write the notice and drag the task into Week view.</p></details>
       <div class="desktop-links">
         <a id="qa-video" href="downloads/inkstone-2.0.4-en.mp4" data-i="qaFilm">Watch the demo (22s)</a>
-        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
+        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
         <a id="current-reports" href="downloads/inkstone-2.0.4-workshop.zip" download data-i="sampleReports">Download the bilingual exercise (.zip)</a>
         <a href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.en.md" id="qa-limits" data-i="askResults">Review release coverage</a>
       </div>
@@ -848,14 +863,14 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
     <a id="map-download" href="downloads/en/reading-night.mmd" download="reading-night.mmd" data-i="mapDownload">Download the editable map (.mmd)</a></div>
     <img id="map-preview" loading="lazy" width="1600" height="950" src="downloads/en/mind-map.png" alt="The sample reading night mind map open in Inkstone">
   </section>
-  <footer class="footer"><p data-i="scope">These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1" data-i="release">Get 3.3.1 for Mac ↗</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions/33" data-i="feedback">Discuss a trial on GitHub</a></nav></footer>
+  <footer class="footer"><p data-i="scope">These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0" data-i="release">Get 3.5.0 for Mac ↗</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions/33" data-i="feedback">Discuss a trial on GitHub</a></nav></footer>
   <noscript><p>This walkthrough needs JavaScript for switching questions and opening citations. <a href="https://github.com/raistlinsha-plus/inkstone">View the source project</a>.</p></noscript>
 </main>
 <script>
 'use strict';
 const copy={
-  en:{repo:'GitHub',eyebrow:'Inkstone v2.0.4 · Local Markdown workspace',heading:'Ask a question.<br>Bring the right note.',lead:'See which notes will be sent before you ask. Check a correction against the original passage, draft a notice and drag the follow-up into your week.',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.',release:'Get the v2.21.0 source release',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',title:'Inkstone v2.0.4 · Ask your Markdown notes on Mac',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
-  'zh-CN':{repo:'GitHub',eyebrow:'砚台 v2.0.4 · 本地 Markdown 工作台',heading:'随手问一句，<br>也能问手边的文档。',lead:'用自己的模型随手问，发送前看清本轮是否附带笔记。查到一份修订，点开引文核对原句，写成通知，再把待办拖进周历。',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会清空示例里的修改和任务。',release:'获取 v2.21.0 正式版源码',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',title:'砚台 Inkstone v2.0.4 · 查证资料、写通知和排任务',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
+  en:{repo:'GitHub',attendance:'Compare attendance',satisfaction:'Which event had higher satisfaction?',answer:'Answer',simulated:'Simulated',source:'Source',markdown:'Fictional Markdown note',sourceHint:'Open the citation to see the lines in the original note.',filename:'reading-activity.md',viewFile:'View full note on GitHub',scope:'These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.',resources:'Desktop resources',product:'Product overview',manual:'User manual',questions:'Choose a question',switchLang:'切换到中文',firstTitle:'Plan A had more attendees.',firstBody:'Plan A recorded 120 attendees and Plan B recorded 80. The difference was 40 people.',sourceFirst:'Open citation · lines 7–10',secondTitle:'The notes do not say.',secondBody:'Attendance is recorded for each event. The notes do not report a satisfaction measure for either plan.',next:'Add survey results before comparing satisfaction.',sourceSecond:'Open citation · line 12',updated:'Selected question: ',revealedFirst:'Lines 7–10 are highlighted in the original note.',revealedSecond:'Line 12 is highlighted in the original note.'},
+  'zh-CN':{repo:'GitHub',attendance:'比较两场活动的参与人数',satisfaction:'哪场活动的满意度更高？',answer:'回答',simulated:'模拟回答',source:'来源',markdown:'虚构的 Markdown 笔记',sourceHint:'点击引用，查看它指向的笔记原文。',filename:'reading-activity.md',viewFile:'在 GitHub 查看完整原文',scope:'浏览器演示使用虚构笔记和预设回答。刷新页面会清空示例里的修改和任务。',resources:'桌面版资源',product:'产品与功能',manual:'操作手册',questions:'选择问题',switchLang:'Switch to English',firstTitle:'甲方案参与人数更多。',firstBody:'甲方案记录了 120 人，乙方案记录了 80 人。两者相差 40 人。',sourceFirst:'打开引用 · 第 7–10 行',secondTitle:'资料没有提供满意度。',secondBody:'笔记记录了两场活动的参与人数，未提供任一方案的满意度结果。',next:'补充满意度调查结果后，再比较两场活动。',sourceSecond:'打开引用 · 第 12 行',updated:'已选择问题：',revealedFirst:'原文第 7–10 行已标记。',revealedSecond:'原文第 12 行已标记。'}
 };
 Object.assign(copy.en, {
   desktopTry: "Try it in the desktop app",
@@ -881,8 +896,6 @@ Object.assign(copy.en, {
   beforeAlt:"Ivory cover with a teal circle in the upper right and a charcoal line in the lower left",
   afterAlt:"Edited ivory cover with a smaller violet circle in the upper right and a charcoal line in the lower left",
 
-  signingNote:'This separate test build uses ad hoc signing. It has no Developer ID signature and Apple has not notarized it. Gatekeeper may prevent it from opening.',
-  platform:'Apple Silicon Mac · macOS 13 or later. Windows 11 x64 support is experimental. Only source code is available for testing on Windows.',
   exercise:'Try the meeting exercise',
   feedback:'Discuss a trial on GitHub',
   tourTitle:'Try a question about the reading group',
@@ -928,8 +941,6 @@ Object.assign(copy['zh-CN'], {
   beforeAlt:"象牙白封面，右上是青绿色圆形，左下有炭灰竖线",
   afterAlt:"改色后的象牙白封面，右上圆形变为紫色且略小，左下仍有炭灰竖线",
 
-  signingNote:'独立测试包中的应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。Gatekeeper 可能会阻止应用打开。',
-  platform:'适用于 Apple 芯片 Mac，需 macOS 13 或更高版本。Windows 11 x64 仍处于实验阶段，仅提供源码供测试。',
   exercise:'试做评审会练习',
   feedback:'到 GitHub 交流试用体验',
   tourTitle:'试问两场读书会的情况',
@@ -1118,10 +1129,6 @@ el('schedule-task').addEventListener('click', () => {
 });
 el('completed').addEventListener('change', renderTask);
 Object.assign(copy.en, {
-  title:'Inkstone v2.0.4 · Ask your Markdown notes on Mac',
-  eyebrow:'Inkstone v2.0.4 · Markdown for Mac',
-  heading:'Two notes.<br>09:40 or 09:50?',
-  lead:'Ask one note, then include the correction. Open a citation to see what changed. In Inkstone, you can use your own model with the Markdown files on your Mac.',
   tryOld:'Try demo ↓', desktopNav:'Try the demo',
   qaFilm:'Watch the demo (22s)',qaDiscuss:'Share a test case ↗',
   qaCopy:'Copy demo link',qaCopied:'Link copied',qaManual:'Select and copy this link',qaDownload:'Get both notes (.zip)',qaKicker:'Try the example',qaFixed:'Fictional notes · Preset answers',
@@ -1147,10 +1154,6 @@ Object.assign(copy.en, {
   qaText:["The paper craft workshop will take place in Pine Hall on 18 December. Guests can enter at 09:40. The workshop starts at 10:00. Volunteers should arrive at 09:15 to set up the tables.\n\nThe previous workshop took place in Cypress Hall. Guests entered at 09:20. This record is for review only.", "The workshop on 18 December has moved from Pine Hall to Bamboo Hall. Guest entry has changed from 09:40 to 09:50. The workshop still starts at 10:00. Volunteers must still arrive at 09:15.\n\nThe closing time is still undecided. We will send an update once the venue confirms it."]
 });
 Object.assign(copy['zh-CN'], {
-  title:'砚台 Inkstone v2.0.4 · 在 Mac 上问自己的 Markdown 笔记',
-  eyebrow:'Inkstone v2.0.4 · Mac 上的笔记',
-  heading:'两份通知，<br>到底几点入场？',
-  lead:'先问一篇笔记，再把修订通知加进来。点开引文，看看哪句话改了时间。用砚台连接自己的模型，就能这样查证 Mac 上的 Markdown 笔记。',
   tryOld:'免安装试用 ↓',desktopNav:'互动演示',
   qaFilm:'看 22 秒演示短片',qaDiscuss:'到讨论区出一道题 ↗',
   qaCopy:'复制演示链接',qaCopied:'链接已复制',qaManual:'请手动复制链接',qaDownload:'下载两篇笔记（ZIP）',qaKicker:'12 月 18 日 · 工作坊',qaFixed:'虚构笔记 · 预设答案',
@@ -1241,7 +1244,7 @@ openCase();
 el('language').addEventListener('click',()=>{el('qa-share-address').hidden=true;clearTimeout(copyTimer)});
 
 Object.assign(copy.en,{
-  title:'Inkstone 3.3.1 · Markdown, property extraction and knowledge graphs for Mac',desktopNav:'Demos',
+  title:'Inkstone 3.5.0 · Markdown, property extraction and knowledge graphs for Mac',desktopNav:'Demos',
   share221:'Share kit',copy221:'Copy link',copied221:'Copied',group:'Reading group   /   RD-017',sample:'Fictional notes · No API calls',q:'Did the venue change too?',old:'First notice',new:'Update',oldTime:'Mar 13 · 09:00',newTime:'Mar 14 · 11:00',store:'Tide Books',unknown:'Venue not stated',
   evidence:'Original lines',files:['Notice.md','Update.md'],
   rdHint:['The first notice names Tide Books. Open the update to check the new date.','The new note confirms March 14 at 11:00. Ask the host about the venue before sending the invitation.'],
@@ -1256,7 +1259,7 @@ Object.assign(copy.en,{
   qaFilm:'Watch the 2.0.4 demo (22s)',askResults:'Read the 2.0.4 evaluation',qaDiscuss:'Discuss the 2.0.4 exercise ↗'
 });
 Object.assign(copy['zh-CN'],{
-  title:'砚台 Inkstone 3.3.1 · 本地 Markdown 笔记、属性提取、知识图谱与 AI 问答',desktopNav:'互动演示',
+  title:'砚台 Inkstone 3.5.0 · 本地 Markdown 笔记、属性提取、知识图谱与 AI 问答',desktopNav:'互动演示',
   share221:'分享素材包',copy221:'复制链接',copied221:'已复制',group:'读书会   /   RD-017',sample:'虚构笔记 · 无需密钥',q:'点一份通知，核对原句',old:'首次通知',new:'改期通知',oldTime:'3 月 13 日 09:00',newTime:'3 月 14 日 11:00',store:'潮汐书店',unknown:'未提及地点',
   evidence:'原文摘录',files:['首次通知.md','改期通知.md'],
   rdHint:['首次通知写明了潮汐书店。再点「改期通知」，看看哪项安排变了。','新时间是 3 月 14 日 11:00。改期通知没有重申地点，发邀请前还得问一句。'],
@@ -1437,31 +1440,31 @@ Object.assign(copy['zh-CN'],{
 ]
 });
 Object.assign(copy.en,{
-  eyebrow:'INKSTONE 3.3.1   /   OPEN SOURCE', heading:'Write it down.<br>Ask it later.',
-  lead:'Keep Markdown notes on your Mac. Extract budgets and owners into a table. Link people and projects in a knowledge graph. Connect your AI provider to ask questions and check the cited lines.',
-  release:'Get 3.3.1 for Mac ↗',tryOld:'Try the graph ↓',
-  platform:'Apple Silicon · macOS 13+ · Experimental Windows source only',
+  eyebrow:'INKSTONE 3.5.0   /   OPEN SOURCE', heading:'Write it down.<br>Ask it later.',
+  lead:'Keep Markdown notes on your Mac. Extract budgets and owners into a table. Ask your graph a question offline. When a note changes, check which facts need your attention.',
+  release:'Get 3.5.0 for Mac ↗',tryOld:'Try the graph ↓',
+  platform:'Build 10317 · Apple Silicon · macOS 13+ · Windows source only (experimental)',
   signingNote:'Ad hoc signed DMG without Developer ID or Apple notarization. macOS may block first launch. Back up before upgrading.',
   install:'Install guide',notes:'What’s new',stable:'Source code',deskArt:'Motuan the cat and Aji the dragon in pixel art',
-  full:'Full size ↗',gallery:'App screenshots',share221:'3.3.1 media kit (ZIP)',film:'Watch the 2.21 demo',more221:'2.21 guide',
+  full:'Full size ↗',gallery:'App screenshots',share221:'3.5.0 media kit (ZIP)',film:'Watch the 2.21 demo',more221:'2.21 guide',
   motuanStory:'Motuan plays by the window',ajiStory:'Aji reads by lamplight',
   slides:{editor:['Markdown','Insert tables, checklists, charts and math in one note.'],qa:['AI chat','Compare two notes and follow each citation back to its source.'],board:['Whiteboard','Connect stops on a trip. Lock a card so it stays put.'],map:['Mind map','See the trip at a glance, from packing to the journey home.'],review:['Outline','Check changed headings before updating a map.'],merge:['Merge','Compare external edits with your draft before saving.']}
 });
 Object.assign(copy['zh-CN'],{
-  eyebrow:'砚台 INKSTONE 3.3.1   /   开源桌面应用',heading:'写进笔记的事，<br>下次直接问。',
-  lead:'在 Mac 上用 Markdown 写笔记。把预算和负责人提取到属性表，用知识图谱串起人物、项目与组织。接入自己的模型，提问后就能点开引文核对原话。',
-  release:'下载 3.3.1 正式版 ↗',tryOld:'体验知识图谱 ↓',
-  platform:'Apple 芯片 Mac · macOS 13+ · Windows 仅提供实验性源码',
+  eyebrow:'砚台 INKSTONE 3.5.0   /   开源桌面应用',heading:'写进笔记的事，<br>下次直接问。',
+  lead:'在 Mac 上用 Markdown 写笔记。把预算和负责人提取到属性表，再用知识图谱离线提问。笔记改过了，看看哪些答案需要重新核对。',
+  release:'下载 3.5.0 正式版 ↗',tryOld:'体验知识图谱 ↓',
+  platform:'构建 10317 · Apple 芯片 Mac · macOS 13+ · Windows 仅提供实验性源码',
   signingNote:'DMG 使用临时签名，未做 Developer ID 签名和 Apple 公证。首次打开可能被系统阻止，升级前请备份。',
   install:'安装指南',notes:'新版亮点',stable:'查看源码',deskArt:'像素书猫墨团与小龙阿霁',
-  full:'查看大图 ↗',gallery:'应用实拍',share221:'3.3.1 分享素材包（ZIP）',film:'观看 2.21 演示',more221:'2.21 使用说明',
+  full:'查看大图 ↗',gallery:'应用实拍',share221:'3.5.0 分享素材包（ZIP）',film:'观看 2.21 演示',more221:'2.21 使用说明',
   motuanStory:'午后，墨团在窗边玩纸团',ajiStory:'傍晚，阿霁在灯下读书',
   slides:{editor:['Markdown','清单、表格、公式、图表，一篇笔记里都能用。'],qa:['AI 问答','两份通知时间不同，点开引文就能核对原话。'],board:['白板','在白板上串起出行路线，锁定不想移走的卡片。'],map:['脑图','出门前、海边散步、回家后，一张脑图看清行程。'],review:['大纲核对','笔记标题有变动，先核对原文，再更新脑图。'],merge:['版本合并','文件在别处改过，逐段比较后再决定保留哪版。']}
 });
 Object.assign(copy.en,{
   kgTitle:'Property extraction & knowledge graph',
   kgGuide:'Read the guide ↗',kgZip:'Practice notes (ZIP) ↓',
-  kgIntro:'Pick a field or relationship to see the source line. Try the question to connect both notes.',
+  kgIntro:'Select a field to see its source. Try the question or change the budget and review the new line.',
   kgProps:'Properties · Project plan',kgBudget:'Budget',kgAmount:'¥1,200',kgOwner:'Owner',kgName:'Xu Qing',
   kgGraph:'Knowledge graph · Reviewed',kgProject:'North Shore Reading Project',kgEmployer:'Employed by',kgOrg:'Egret Society',
   kgProjectType:'Project',kgPersonType:'Person',kgOrgType:'Organization',
@@ -1475,13 +1478,13 @@ Object.assign(copy.en,{
     employer:'The member profile says Xu Qing works at Egret Society.',
     ask:'Egret Society. The project plan names Xu Qing as the owner. The member profile gives the employer.'
   },
-  kgHow:'In “Manage this space”, define fields in Properties and model relationships in Knowledge graph. Each reads the original notes. You can manually map verified properties to the graph one at a time.',
-  kgSample:'Fixed example · No uploads or API calls'
+  kgHow:'Try the offline example in Manage this space → Knowledge graph. With your own notes, map locked values in batches and review their sources before saving. The graph and the table keep separate approvals.',
+  kgSample:'Simulated review · No uploads or model calls'
 });
 Object.assign(copy['zh-CN'],{
   kgTitle:'属性提取与知识图谱',
   kgGuide:'查看操作指南 ↗',kgZip:'下载练习笔记（ZIP）↓',
-  kgIntro:'点选字段或关系，查看对应原句。再试试下方的问题，看看如何连起两篇笔记。',
+  kgIntro:'点字段看原句，试着跨篇提问。也可以改一下预算，看看该复核哪条记录。',
   kgProps:'属性表 · 项目计划',kgBudget:'预算',kgAmount:'1,200 元',kgOwner:'负责人',kgName:'许青',
   kgGraph:'知识图谱 · 已人工核对',kgProject:'北岸阅读计划',kgEmployer:'任职于',kgOrg:'白鹭社',
   kgProjectType:'项目',kgPersonType:'人物',kgOrgType:'组织',
@@ -1495,10 +1498,41 @@ Object.assign(copy['zh-CN'],{
     employer:'《成员资料》显示，许青任职于白鹭社。',
     ask:'白鹭社。《项目计划》写明负责人是许青，《成员资料》写明许青任职于白鹭社。'
   },
-  kgHow:'在「管理此空间」中，用属性表定义字段，用知识图谱定义主体类型和关系。两者分别从原笔记提取信息。已核对的属性可逐条手动映射到图谱，不会自动导入。',
-  kgSample:'固定示例 · 不上传文件 · 不调用模型'
+  kgHow:'打开「管理此空间 → 知识图谱」先试一道离线例题。换用自己的笔记时，可批量映射已锁定的属性，核对出处再存入图谱。图谱和属性表分别确认。',
+  kgSample:'模拟复核 · 不上传文件 · 不调用模型'
 });
-let knowledgeAction='budget';
+Object.assign(copy.en,{
+  kgTryEdit:'Try a source edit', kgCancel:'Undo edit',
+  kgRecheck:'Knowledge graph · Check project again',
+  kgReviewNow:'The project note changed. In Inkstone, choose Review changes → Preview changes. Stage the changes, then verify each flagged line before saving the graph.',
+  kgChangedOwner:'The plan changed. Verify Xu Qing on line 2 again before using this relationship.',
+  kgSteps:['Set budget to ¥1,500','Confirm both and save','Reset example'],
+  kgStale:'Check line 3',
+  kgPending:'Old budget excluded. Check the owner on line 2 and the new amount on line 3.',
+  kgUpdated:'Graph budget updated to ¥1,500. Check the locked table value separately.'
+});
+Object.assign(copy['zh-CN'],{
+  kgTryEdit:'试着改一行', kgCancel:'撤销修改',
+  kgRecheck:'知识图谱 · 项目待复核',
+  kgReviewNow:'《项目计划》有改动。在桌面版点「核对更新 → 预览变化」，看清失效的记录。加入草稿后，核对预算和受影响的关系，再保存图谱。',
+  kgChangedOwner:'项目计划已改动，请先重新核对第 2 行的许青，再使用这条关系。',
+  kgSteps:['预算改为 1,500 元','确认两行并保存','重置示例'],
+  kgStale:'待复核',
+  kgPending:'旧预算已退出图谱答案。请核对第 2 行的负责人和第 3 行的新金额。',
+  kgUpdated:'图谱预算已更新为 1,500 元。锁定的表格值仍需单独核对。'
+});
+let knowledgeAction='budget', budgetStep=0;
+el('kg-cancel').addEventListener('click',()=>{
+  budgetStep=0;
+  knowledgeAction='budget';
+  drawKnowledge();
+  el('kg-change').focus();
+});
+el('kg-change').addEventListener('click',()=>{
+  budgetStep=(budgetStep+1)%3;
+  knowledgeAction='budget';
+  drawKnowledge();
+});
 const proofLines={budget:['budget'],owner:['lead'],lead:['lead'],employer:['employer'],ask:['lead','employer']};
 function drawKnowledge(){
   const section=el('knowledge');
@@ -1506,26 +1540,42 @@ function drawKnowledge(){
     button.setAttribute('aria-pressed',String(button.dataset.kg===knowledgeAction));
   });
   section.querySelector('.kg-chain').classList.toggle('kg-both',knowledgeAction==='ask');
+  const pending=budgetStep===1;
+  const highlighted=pending && knowledgeAction==='budget'?['lead','budget']:proofLines[knowledgeAction];
   section.querySelectorAll('[data-proof]').forEach(line=>{
-    line.classList.toggle('kg-lit',proofLines[knowledgeAction].includes(line.dataset.proof));
+    line.classList.toggle('kg-lit',highlighted.includes(line.dataset.proof));
   });
-  el('kg-answer').textContent=t('kgReplies')[knowledgeAction];
+  el('kg-review-text').textContent=t(pending?'kgReviewNow':'kgReview');
+  el('kg-graph-title').textContent=t(pending?'kgRecheck':'kgGraph');
+  el('kg-try-edit').hidden=pending;
+  el('kg-diff').textContent=lang==='en'?'¥1,200 → ¥1,500':'1200 元 → 1500 元';
+  el('kg-cancel').hidden=!pending;
+  el('kg-change').textContent=t('kgSteps')[budgetStep];
+  el('kg-diff').hidden=!budgetStep;
+  el('kg-quote').textContent=budgetStep?'预算：1500元':'预算：1200元';
+  el('kg-table-budget').textContent=budgetStep?t('kgStale'):t('kgAmount');
+  el('kg-answer').textContent=knowledgeAction==='budget' && budgetStep
+    ? t(budgetStep===1?'kgPending':'kgUpdated')
+    : pending && highlighted.includes('lead') ? t('kgChangedOwner') : t('kgReplies')[knowledgeAction];
 }
 el('knowledge').addEventListener('click',event=>{
   const button=event.target.closest('[data-kg]');
   if(!button)return;
   knowledgeAction=button.dataset.kg;
   drawKnowledge();
+  if (window.matchMedia('(max-width:760px)').matches) {
+    el('kg-source').scrollIntoView({block:'nearest'});
+  }
 });
 
 let slide='editor';
 function renderGallery(){
   const en=lang==='en';
-  const dir='https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/';
+  const dir='https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/';
   const ext=en?'.en.md':'.md';
   el('kg-guide').href=dir+'KNOWLEDGE'+ext;
   el('v3-install').href=dir+'QUICKSTART'+ext;
-  el('v3-notes').href=dir+'DELIVERY-v3.3.1'+ext;
+  el('v3-notes').href=dir+'DELIVERY-v3.5.0'+ext;
   document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]').forEach(m=>m.content='https://raistlinsha-plus.github.io/inkstone/downloads/v3/'+(en?'en':'zh')+'.png');
   el('v3-tray').setAttribute('aria-label',t('gallery'));
   el('v3-tray').querySelectorAll('button').forEach(btn=>{
@@ -1552,7 +1602,7 @@ function showTools(){
   el('tool-title').textContent=title;
   el('tool-body').textContent=body;
   el('tool-jump').textContent=action;
-  el('tool-jump').href=path.startsWith('#')?path:'https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/DELIVERY-v'+path+(lang==='en'?'.en':'')+'.md';
+  el('tool-jump').href=path.startsWith('#')?path:'https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/DELIVERY-v'+path+(lang==='en'?'.en':'')+'.md';
 }
 el('tool-tray').addEventListener('click',event=>{
   const button=event.target.closest('button[data-tool]');
@@ -1582,7 +1632,7 @@ function render(){
   el('resources').setAttribute('aria-label',t('resources'));
   el('workbench-image').setAttribute('aria-label',t('screenshotLabel'));
   el('workbench-preview').alt=t('screenshotAlt');
-  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/USER-MANUAL.'+lang+'.md';
+  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/USER-MANUAL.'+lang+'.md';
   el('qa-limits').href='https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4'+(lang==='en'?'.en':'')+'.md';
   el('current-reports').href='downloads/inkstone-2.0.4-workshop.zip';
   el('meeting-reports').href='downloads/meeting/reports-'+(lang==='en'?'en':'zh-CN')+'.zip';
@@ -1592,8 +1642,8 @@ function render(){
   el('get-pickup').href='downloads/photo-note/pickup.'+lang+'.md';
   el('map-download').href='downloads/'+lang+'/reading-night.mmd';
   el('map-preview').src='downloads/'+lang+'/mind-map.png';el('map-preview').alt=t('mapAlt');
-  el('manual').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/docs/USER-MANUAL.'+lang+'.md';
-  el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.3.1/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
+  el('manual').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/docs/USER-MANUAL.'+lang+'.md';
+  el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.5.0/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
   el('questions').setAttribute('aria-label',t('questions'));
   document.querySelectorAll('.question').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   el('qa-video').href='downloads/inkstone-2.0.4-'+lang+'.mp4';
