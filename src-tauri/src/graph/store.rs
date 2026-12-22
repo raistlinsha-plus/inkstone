@@ -154,21 +154,101 @@ pub(super) fn read(c: &Connection, space: &str) -> Result<(String, Graph), Strin
     Ok((rev, g))
 }
 
+#[cfg(test)]
 pub(super) fn write(
     c: &mut Connection,
     space: &str,
     expected: &str,
     g: &Graph,
 ) -> Result<String, String> {
+    write_checked(c, space, expected, g, None)
+}
+
+pub(super) fn write_checked(
+    c: &mut Connection,
+    space: &str,
+    expected: &str,
+    g: &Graph,
+    mapped_revision: Option<&str>,
+) -> Result<String, String> {
+    write_transaction(c, space, expected, g, mapped_revision, None)
+}
+
+pub(super) fn write_refresh(
+    c: &mut Connection,
+    space: &str,
+    expected: &str,
+    g: &Graph,
+    ids: &[String],
+) -> Result<String, String> {
+    write_transaction(c, space, expected, g, None, Some(ids))
+}
+
+fn insert_facts<'a>(
+    c: &Connection,
+    space: &str,
+    facts: impl IntoIterator<Item = &'a Fact>,
+) -> Result<(), String> {
+    let mut fact = c
+        .prepare("INSERT INTO knowledge_fact_v1 VALUES(?,?,?,?,?,?,?)")
+        .map_err(err)?;
+    for f in facts {
+        fact.execute(params![
+            space,
+            f.id,
+            f.subject,
+            f.predicate,
+            (!f.object.is_empty()).then_some(&f.object),
+            f.doc,
+            serde_json::to_string(f).map_err(err)?
+        ])
+        .map_err(err)?;
+    }
+    Ok(())
+}
+
+fn verify_rows(c: &Connection, space: &str, rev: &str, g: &Graph) -> Result<bool, String> {
+    let (found, graph) = read(c, space)?;
+    Ok(found == rev && graph == *g && patch::indexes_match(c, space, g)?)
+}
+
+fn write_transaction(
+    c: &mut Connection,
+    space: &str,
+    expected: &str,
+    g: &Graph,
+    mapped_revision: Option<&str>,
+    refresh: Option<&[String]>,
+) -> Result<String, String> {
     validate::shape(g)?;
-    let tx = c
+    let mut tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
     create(&tx)?;
+    if let Some(revision) = mapped_revision {
+        mapping::verify_revision(&tx, space, revision)?;
+    }
     if revision(&tx, space)? != expected {
         return Err("图谱已在别处更新，请重新打开并核对更改".into());
     }
     let rev = uuid::Uuid::new_v4().to_string();
+    if let Some(ids) = refresh {
+        let selected: HashSet<&str> = ids.iter().map(String::as_str).collect();
+        let (_, old) = read(&tx, space)?;
+        if patch::eligible(&old, g, &selected) {
+            let mut attempt = tx.savepoint().map_err(err)?;
+            patch::apply(&attempt, space, &rev, g, &selected)?;
+            if verify_rows(&attempt, space, &rev, g)? {
+                attempt.commit().map_err(err)?;
+                tx.commit().map_err(err)?;
+                return Ok(rev);
+            }
+            // Never mix a failed partial write with the complete fallback.
+            // Keep the original revision lock across both paths.
+            attempt.rollback().map_err(err)?;
+            attempt.commit().map_err(err)?;
+        }
+    }
     tx.execute("DELETE FROM knowledge_fact_v1 WHERE project=?", [space])
         .map_err(err)?;
     tx.execute("DELETE FROM knowledge_source_v1 WHERE project=?", [space])
@@ -210,21 +290,10 @@ pub(super) fn write(
                 .execute(params![space, e.id, serde_json::to_string(e).map_err(err)?])
                 .map_err(err)?;
         }
-        let mut fact = tx
-            .prepare("INSERT INTO knowledge_fact_v1 VALUES(?,?,?,?,?,?,?)")
-            .map_err(err)?;
-        for f in &g.facts {
-            fact.execute(params![
-                space,
-                f.id,
-                f.subject,
-                f.predicate,
-                (!f.object.is_empty()).then_some(&f.object),
-                f.doc,
-                serde_json::to_string(f).map_err(err)?
-            ])
-            .map_err(err)?;
-        }
+    }
+    insert_facts(&tx, space, &g.facts)?;
+    if refresh.is_some() && !verify_rows(&tx, space, &rev, g)? {
+        return Err("更新图谱后核验不一致，本批未保存".into());
     }
     tx.commit().map_err(err)?;
     Ok(rev)
@@ -302,3 +371,5 @@ pub(crate) fn purge_document(data: &Path, space: &str, id: &str) -> Result<(), S
     }
     tx.commit().map_err(err)
 }
+
+mod patch;

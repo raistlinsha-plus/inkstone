@@ -1,3 +1,4 @@
+import { KnowledgeSelect } from "../KnowledgeSelect";
 import { useState } from "react";
 import Domains from "./Domains";
 import Template from "./Template";
@@ -254,7 +255,7 @@ export default function SchemaEditor() {
               </label>
               <label>
                 {t("值类型", "Value type")}
-                <select
+                <KnowledgeSelect
                   disabled={locked}
                   value={draft.kind}
                   onChange={(e) =>
@@ -270,7 +271,7 @@ export default function SchemaEditor() {
                       {v}
                     </option>
                   ))}
-                </select>
+                </KnowledgeSelect>
               </label>
               {draft.kind === "number" && (
                 <label>
@@ -287,7 +288,7 @@ export default function SchemaEditor() {
                 <>
                   <label>
                     {t("指向类型", "Target type")}
-                    <select
+                    <KnowledgeSelect
                       disabled={locked}
                       value={draft.to}
                       onChange={(e) => edit({ ...draft, to: e.target.value })}
@@ -298,7 +299,7 @@ export default function SchemaEditor() {
                           {typeName(k)}
                         </option>
                       ))}
-                    </select>
+                    </KnowledgeSelect>
                   </label>
                   <label>
                     {t("反向名称", "Inverse name")}

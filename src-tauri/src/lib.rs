@@ -2,6 +2,7 @@ mod app_facts;
 mod answer_validation;
 mod answer_revision;
 mod attributes;
+mod extraction_session;
 mod graph;
 mod note_image;
 mod note_tools;
@@ -3244,11 +3245,17 @@ pub fn run() {
             external_access::grants::external_grant_revoke,
             task_note::task_note_append,
             personal_tasks::personal_task_batch,
+            graph::practice::graph_practice,
+            graph::refresh::graph_refresh,
             graph::revision::graph_changes,
             graph::service::graph_sheet,
+            graph::mapping::graph_mapping,
             graph::service::graph_source,
             graph::service::graph_extract,
             graph::service::graph_ask,
+            graph::recall::clarify::graph_resolve_chat,
+            graph::recall::citation::graph_check_citation,
+            extraction_session::extraction_session,
             attributes::attribute_sheet,
             attributes::attribute_source,
             attributes::attribute_extract,

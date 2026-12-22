@@ -80,6 +80,7 @@ const stages = [
     args: [
       "--test",
       "scripts/verification/plan.test.mjs",
+      "scripts/verification/release-info.test.mjs",
       "scripts/verification/diagnostics.test.mjs",
       "evals/v0.6.6/budget.test.mjs",
     ],
@@ -181,6 +182,8 @@ const stages = [
       "Inkstone项目",
       "scripts/sync-project-docs.mjs",
       "scripts/check-public-docs.mjs",
+      "scripts/verification/release-info.mjs",
+      "CHANGELOG.md",
       "public-snapshot.json",
     ],
   },

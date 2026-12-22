@@ -1,0 +1,56 @@
+.modal .knowledge-select {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+.modal:is(.ink-graph, .attribute-workspace)
+  .knowledge-select
+  > select:not([multiple]) {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline: 12px 36px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.modal .knowledge-select > svg {
+  position: absolute;
+  pointer-events: none;
+  width: 16px;
+  height: 16px;
+  inset-inline-end: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ui-muted);
+}
+.modal .knowledge-select select:disabled {
+  cursor: default;
+}
+.modal .knowledge-select select:disabled + svg {
+  opacity: 0.55;
+}
+.modal .knowledge-select select:is(:focus-visible, :hover):not(:disabled) {
+  border-color: var(--ui-accent);
+}
+.modal
+  .knowledge-select
+  select:is(:focus-visible, :hover):not(:disabled)
+  + svg {
+  color: var(--ui-accent);
+}
+@media (forced-colors: active) {
+  .modal:is(.ink-graph, .attribute-workspace)
+    .knowledge-select
+    > select:not([multiple]) {
+    appearance: auto;
+    padding-inline-end: 8px;
+  }
+  .modal .knowledge-select > svg {
+    display: none;
+  }
+}

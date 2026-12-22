@@ -96,6 +96,17 @@ fn visible_revision(rev: &str, g: &Graph, data: &HashMap<String, Input>) -> (Str
     }
     (format!("{}-{}", rev, files::hash(&stale.join("\n"))), stale)
 }
+pub(super) fn availability(
+    c: &Connection,
+    ws: &Workspace,
+    space: &str,
+    rev: &str,
+    graph: &Graph,
+) -> Result<(String, Vec<String>), String> {
+    let (data, _) = inputs(c, ws, space, graph)?;
+    Ok(visible_revision(rev, graph, &data))
+}
+
 fn protected(g: &Graph, data: &HashMap<String, Input>) -> HashSet<String> {
     let mut hidden: HashSet<_> = g
         .facts
@@ -241,7 +252,7 @@ fn constrain(g: &mut Graph, data: &HashMap<String, Input>) {
         s.partial |= !s.issues.is_empty();
     }
 }
-fn trim_pairs(g: &mut Graph) {
+pub(super) fn trim_pairs(g: &mut Graph) {
     let ids: HashSet<_> = g.entities.iter().map(|e| &e.id).collect();
     g.schema.separate.retain(|pair| {
         pair.len() == 2 && pair[0] != pair[1] && pair.iter().all(|id| ids.contains(id))
@@ -305,7 +316,17 @@ fn key_headings(g: &Graph, data: &HashMap<String, Input>) -> HashMap<String, (us
     out
 }
 pub(super) fn load(c: &Connection, ws: &Workspace, space: &str) -> Result<Snapshot, String> {
-    let (rev, mut graph) = store::read(c, space)?;
+    project(c, ws, space, store::read(c, space)?)
+}
+
+/// Apply the same authorization, stale-source masking, and evidence validation
+/// to an in-memory refresh preview as to a persisted graph.
+pub(super) fn project(
+    c: &Connection,
+    ws: &Workspace,
+    space: &str,
+    (rev, mut graph): (String, Graph),
+) -> Result<Snapshot, String> {
     let (data, paths) = inputs(c, ws, space, &graph)?;
     let (rev, stale) = visible_revision(&rev, &graph, &data);
     if !stale.is_empty() {
@@ -349,6 +370,7 @@ pub(super) fn snapshot(
     tx.commit().map_err(err)?;
     Ok(Some(snap))
 }
+#[cfg(test)]
 pub(super) fn save(
     c: &mut Connection,
     ws: &Workspace,
@@ -356,8 +378,31 @@ pub(super) fn save(
     expected: &str,
     g: &Graph,
 ) -> Result<String, String> {
+    save_checked(c, ws, space, expected, g, None)
+}
+
+pub(super) fn save_checked(
+    c: &mut Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    g: &Graph,
+    mapped_revision: Option<&str>,
+) -> Result<String, String> {
+    let stored = store::read(c, space)?;
+    let (rev, saved) = checked_changes(c, ws, space, expected, g, stored)?;
+    store::write_checked(c, space, &rev, &saved, mapped_revision)
+}
+
+pub(super) fn checked_changes(
+    c: &Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    g: &Graph,
+    (rev, old): (String, Graph),
+) -> Result<(String, Graph), String> {
     validate::shape(g)?;
-    let (rev, old) = store::read(c, space)?;
     let (prior_data, _) = inputs(c, ws, space, &old)?;
     let (visible, stale) = visible_revision(&rev, &old, &prior_data);
     if expected != visible {
@@ -463,7 +508,7 @@ pub(super) fn save(
         validate::evidence(&active, &data)?;
     }
     trim_pairs(&mut saved);
-    store::write(c, space, &rev, &saved)
+    Ok((rev, saved))
 }
 
 #[tauri::command]
@@ -472,6 +517,8 @@ pub(crate) async fn graph_sheet(
     project_id: String,
     expected: Option<String>,
     value: Option<Graph>,
+    mapped_revision: Option<String>,
+    refresh_ids: Option<Vec<String>>,
 ) -> Result<Value, String> {
     let _permit = crate::maintenance::mutation(&state.data_dir)?;
     let ws = current(&state, &project_id)?;
@@ -481,11 +528,31 @@ pub(crate) async fn graph_sheet(
         }
         let mut c = library::conn(&state.data_dir)?;
         let expected = expected.as_deref().ok_or("图谱缺少原版本")?;
-        save(&mut c, &ws, &project_id, expected, &g)?;
+        if let Some(ids) = refresh_ids {
+            if mapped_revision.is_some() {
+                return Err("请先保存来源更新，再进行属性映射".into());
+            }
+            refresh::save(&state, &mut c, &ws, &project_id, expected, &ids, &g)?;
+        } else {
+            save_checked(
+                &mut c,
+                &ws,
+                &project_id,
+                expected,
+                &g,
+                mapped_revision.as_deref(),
+            )?;
+        }
     }
     let snap = snapshot(&state.data_dir, &ws, &project_id, false)?.ok_or("图谱不可用")?;
     current(&state, &project_id)?;
-    Ok(snap.response())
+    let mut result = snap.response();
+    result["resumable"] = json!(crate::extraction_session::exists(
+        &library::conn(&state.data_dir)?,
+        &project_id,
+        "graph"
+    )?);
+    Ok(result)
 }
 
 pub(super) fn read_input(
@@ -582,6 +649,7 @@ pub(crate) async fn graph_ask(
     project_id: String,
     question: String,
     expected: String,
+    choice: Option<String>,
 ) -> Result<Reply, String> {
     let ws = current(&state, &project_id)?;
     if question.trim().is_empty() || question.chars().count() > 1500 {
@@ -591,19 +659,23 @@ pub(crate) async fn graph_ask(
     if snap.rev != expected {
         return Err("图谱已更新，请重新打开".into());
     }
-    let reply = query::ask(&snap.graph, question.trim()).unwrap_or_else(|| Reply {
-        text: if question.is_ascii() {
-            "No verified match. Specify an entity and field, or use document search."
-        } else {
-            "图谱中没有匹配的已核对依据。请明确主体、字段或关系，或改用文档检索。"
-        }
-        .into(),
-        status: "missing".into(),
-        ..Default::default()
-    });
+    let reply = if let Some(key) = choice {
+        query::clarify(&snap.graph, question.trim(), &key).ok_or("候选对象已变化，请重新查询")?
+    } else {
+        query::ask(&snap.graph, question.trim()).unwrap_or_else(|| Reply {
+            text: if question.is_ascii() {
+                "No verified match. Specify an entity and field, or use document search."
+            } else {
+                "图谱中没有匹配的已核对依据。请明确主体、字段或关系，或改用文档检索。"
+            }
+            .into(),
+            status: "missing".into(),
+            ..Default::default()
+        })
+    };
     current(&state, &project_id)?;
     let check = snapshot(&state.data_dir, &ws, &project_id, false)?.ok_or("图谱不可用")?;
-    if check.rev != expected || check.stale != snap.stale {
+    if check.rev != expected || check.stale != snap.stale || check.paths != snap.paths {
         return Err("来源或图谱已变化，请重新核对".into());
     }
     Ok(reply)

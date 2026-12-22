@@ -5,6 +5,7 @@ import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
 import { ThreadFind, CompareAnswers } from "./ThreadTools";
 import SpaceReview from "./SpaceReview";
+import ChatGraphChoice from "./ChatGraphChoice";
 import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
 import { AnswerFollowup, type RevisionProvider } from "./AnswerFollowup";
@@ -122,6 +123,8 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
   if (record.trace?.inventory && choices.length) return { label: translate("本轮原文", "Source text"), missing: false };
   if (record.trace?.route === "history-clarification")
     return { label: translate("选择要继续使用的回答", "Choose an earlier answer"), missing: true };
+  if (record.trace?.graphRevision)
+    return { label: translate("同名记录待区分", "Choose a matching record"), missing: true };
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
   if(record.trace?.reading && !record.trace.reading.sentChars)return {label:translate("本机原文核对","Local source check"),missing:false};
@@ -168,7 +171,7 @@ export function ConversationTimeline({
   switching = false,
   progress,
   live,
-  onOpen,
+  onOpen: openPreview,
   allowInsert = true,
   workbench = false,
   general = false,
@@ -207,6 +210,7 @@ export function ConversationTimeline({
     source: SearchResult,
     choices: SearchResult[],
     trigger?: HTMLButtonElement,
+    graphProjectId?: string,
   ) => void;
   workbench?: boolean;
   general?: boolean;
@@ -261,6 +265,13 @@ export function ConversationTimeline({
     live?.text,
     conversation?.revision,
   ]);
+  // A saved turn owns its selected space, even after the composer resets.
+  const openForTurn = (turn?: Turn) =>
+    (source: SearchResult, choices: SearchResult[], trigger?: HTMLButtonElement) => {
+      if (general && choices.some((s) => s.matchKind === "graph"))
+        openPreview(source, choices, trigger, turn?.sources?.projectId ?? undefined);
+      else openPreview(source, choices, trigger);
+    };
   const renderAnswer = (
     record: AnswerRecord,
     key: string,
@@ -268,6 +279,7 @@ export function ConversationTimeline({
     turn?: Turn,
     candidate?: Candidate,
   ) => {
+    const onOpen = openForTurn(turn);
     const citations = answerCitations(
       record.sources,
       record.externalSources ?? [],
@@ -504,6 +516,13 @@ export function ConversationTimeline({
             onError={(message) => onError(message)}
           />
         )}
+        {record.trace?.graphRevision && record.complete && !active && !live &&
+          turn && conversation && candidate && conversation.activeLeafId === turn.id &&
+          turn.selectedCandidateId === candidate.id && !conversation.archived && !busy && !switching && (
+            <ChatGraphChoice key={JSON.stringify([root, conversation.id, candidate.id, general])}
+              conversationId={conversation.id} candidateId={candidate.id}
+              general={general} onOpen={onOpen} />
+          )}
         {turn && onRecoverDraft && earlierAnswers.length > 0 && (
           <label className="assistant-recover-draft">
             {translate("把原回答带入草稿", "Bring an answer into the draft")}
@@ -788,7 +807,7 @@ export function ConversationTimeline({
                   )}
                   {turn.candidates.length > 1 && (
                     <CompareAnswers turn={turn} current={candidate} disabled={busy||switching||!!conversation?.archived}
-                      choose={c=>onSelect(turn,c)} onOpen={onOpen}/>
+                      choose={c=>onSelect(turn,c)} onOpen={openForTurn(turn)}/>
                   )}
                   {turn.candidates.length > 1 && (
                     <select

@@ -1,6 +1,17 @@
-# Inkstone desktop user guide · v3.3.1
+# Inkstone desktop user guide · v3.5.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management in 3.3.1 build 10311](#choose-a-space-and-destination) · [3.3.1 release notes](DELIVERY-v3.3.1.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.5.0 walkthrough](DELIVERY-v3.5.0.en.md)
+
+**Version** [3.5.0 stable (10317)](DELIVERY-v3.5.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+
+## Review changed sources
+
+1. Reopen **Manage this space → Knowledge graph** after editing a note. Old evidence is hidden. Save or undo earlier edits first.
+2. Choose **Review changes**, select up to 20 notes, then **Preview changes**. Compare kept, changed, new and retired counts. Paths distinguish duplicate titles.
+3. Stage the selection to review affected lines first. Use **Show all pending** to include earlier work. Restore access to unavailable notes before trying again.
+4. Confirm or reject the evidence. Undo a step or choose **Discard batch** to discard every unsaved change since staging. Save pending work or use **Save and ask** when a question is suggested.
+
+[Try changing a budget](DELIVERY-v3.5.0.en.md)
 
 **Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
 
@@ -159,9 +170,27 @@ Open **AI chat** or ask a question about a managed note. On a completed answer, 
 
 **Before sending.** Local rules handle up to 200 notes per batch. **AI assisted → Preview** prepares up to 10. Check the service, model, field definitions and text for each note. Confirming sends separate requests to the configured service and may incur charges. Review the candidates before accepting them.
 
+### Reuse locked properties in batches in 3.4
+
+1. In **Properties**, select the notes, check the scope and choose **Map to graph**. If the button is missing, verify and lock a current extracted value with a source line. You can also open **Knowledge graph → Map properties**.
+2. **Match by name** looks for a unique graph field for each column. Check the entity type, units, dates and any notice about adding field aliases. Choose **Skip this column** for fields you do not need. **Remember for this space** keeps your choices locally for this space. Check them again if definitions change.
+3. Work through up to 50 notes per batch. Select a row to check its quote and inspect **Excluded** for reasons. Check the selection count before choosing **Add to review**. Existing decisions are preserved. Conflicting, outdated and hand-entered values alone cannot be used. Confirm and save in the graph. This process leaves the table unchanged and keeps namesakes separate.
+
+### Resume an interrupted extraction in 3.4
+
+Return to **Properties** or graph **Sources** in the same space. For an unfinished local batch, check the counts and choose **Resume extraction**. Inkstone checks field definitions, versions and source access. Changed or inaccessible notes are skipped. Retry a single local note directly.
+
+After **Model extraction paused**, **Restore results** recovers completed items only. If delivery is unknown, check the provider’s request history and charges before previewing and confirming another submission. For a version or field mismatch, try restoring the previous settings and choose **Check progress again**. **Clear progress → Confirm clear** discards unsaved results for this batch. Review and save your work after extraction. Progress records cannot replace a backup.
+
 ## Knowledge graph
 
 On the home page of an active local space, open **Manage this space → Knowledge graph**. Use this entry point when following older exercises. Start with the [budget and author exercises](DELIVERY-v3.3.0.en.md). To follow relations across notes, try the [event and duty roster](DELIVERY-v3.2.0.en.md). Both work without a model key.
+
+### Try an answer before adding your own notes in 3.4
+
+- With an empty graph, open **Sources → See an answer with sources**. Try both questions. Find the budget of **1200 元** on line 3 of 项目计划.md. Check both notes for the employer **白鹭社**. The example runs without a key and leaves your space unchanged.
+- Under **Use your own notes**, add missing fields from **Projects & decisions** or **Research & claims**. Select one note and choose **Extract locally**. Confirm one supported fact in **Review**. If there is a suggested question, choose **Save and ask** to run it after saving successfully. For a saved graph, use **Ask this question**. Other pending items remain available.
+- Without a suggestion, save and open **Ask graph**. Give the entity, field and date where needed. Follow the [budget, mapping and namesake exercises](DELIVERY-v3.4.0.en.md) to check the results.
 
 ### Choose what to track
 
@@ -186,7 +215,8 @@ Under **Schema**, preview **Projects & decisions** or **Research & claims**. Cho
 
 ### Choose the scope
 
-- **Ask graph** searches only the saved graph in this space. Try “What is the budget of PX-17?” Open **Supporting facts** to verify the source. For multiple matches, inspect **Possible matches** and try a full ID, exact date or more specific relation.
+- **Ask graph** searches only the saved graph in this space. Try “What is the budget of PX-17?” Open **Supporting facts** to verify the source. For multiple matches, compare the source lines and try a full ID, exact date or more specific relation.
+- **Choose a record for one question in 3.4.** Under **Which record did you mean?**, check the note, line and quote. Select a record and choose **Use for this question**. You can cancel or choose again. Inkstone rechecks versions and permissions and runs the original question again. If evidence is missing, inspect the source. The records stay separate. With graph use enabled, the latest eligible whole-space reply also supports this choice. The preview leaves your saved conversation unchanged.
 - **Follow up.** With a verified answer for one identified entity, ask about a different field. For a full total with one explicit season, try “What about autumn?” Check the preview before querying, or choose **Edit full question**. For a dated field, write a new question with the date. Copy any questions you want to keep before switching views.
 - **Totals and subtotals.** If your projects have a region field and confirmed regions and budgets, you can ask for a regional total. For dated numbers, specify one effective date. Check included, excluded and unresolved records for duplicates, outstanding corrections and incomplete sources. Even a complete total covers only records in the graph.
 - **Use in space Q&A** starts off. Save the change to allow direct local answers to eligible whole-space questions. Regular Q&A can continue searching notes when the graph lacks evidence. Explicit attribute filters and confirmed relations can supply passages alongside keyword, vector and Wiki results. Evidence checks still apply. Do not rely on direct answers with specific notes, attachments, a selection, restricted follow-up sources, explicit web requests, general chat, keyword-only search or strict reranking. Regular Q&A can send selected passages to your configured service.

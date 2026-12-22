@@ -1,6 +1,8 @@
 # How Inkstone works
 
-[Release 3.3.1, build 10311](DELIVERY-v3.3.1.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
+[Source refresh](../src-tauri/src/graph/refresh.rs) previews a bounded set of changed notes against a saved revision. Staging reads them again. Saving revalidates the current selection and reconstructs the allowed baseline. [Partial writes](../src-tauri/src/graph/store/patch.rs) require stable structure, unaffected rows and ordering. The transaction reads the stored graph back and can fall back to full replacement. Unavailable evidence is masked before it reaches the client.
+
+[Release 3.5.0, build 10317](DELIVERY-v3.5.0.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
 
 [2.21.0](DELIVERY-v2.21.0.en.md) opens the local catalog before reconciling documents. Chat rechecks the scope, revision and expiry of selected memory cards before generation. Large notes use segmented previews. Index changes run inside a transaction after review.
 

@@ -2,7 +2,7 @@
 
 [简体中文](DELIVERY-v3.3.0.md) · [Desktop guide](USER-MANUAL.en.md#knowledge-graph) · [3.2 two-note exercise](DELIVERY-v3.2.0.en.md)
 
-**Local v3.3.0 stable, Apple Silicon Mac build 10310.** Historical build. For current instructions see [3.3.1](DELIVERY-v3.3.1.en.md) and [Properties and knowledge graph](KNOWLEDGE.en.md). Open both tools from **Manage this space**.
+**Local v3.3.0 stable, Apple Silicon Mac build 10310.** Historical build. For current instructions see [3.5.0](DELIVERY-v3.5.0.en.md) and [Properties and knowledge graph](KNOWLEDGE.en.md). Open both tools from **Manage this space**.
 
 ## Check a budget
 

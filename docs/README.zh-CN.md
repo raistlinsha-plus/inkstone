@@ -1,23 +1,29 @@
 # 砚台 Inkstone · 写进笔记的事，下次直接问
 
-[English](../README.md) · **[下载 3.3.1 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.3.1.md)
+[English](../README.md) · **[下载 3.5.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.5.0.md)
 
-砚台是一款本地 Markdown 笔记应用。写下项目计划，提取预算和负责人，再从另一篇笔记查到负责人的任职单位。也可以把大纲转成脑图，在白板上排路线，把下一步放进日历。
+**3.5.0 正式版 · Mac 构建 10317**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
+
+砚台是一款本地 Markdown 笔记应用。把多篇计划里的预算、负责人排成表，沿着知识图谱跨篇提问，再点开每条引用核对原文。
 
 ## 北岸阅读计划的负责人任职于哪里？
 
-项目计划里有负责人，成员资料里有任职单位。打开空间首页的「管理此空间」，用两篇笔记试试属性提取和知识图谱。两项练习都能在本机完成，无需密钥。
+在图谱尚为空的空间里，打开「管理此空间 → 知识图谱 → 提取资料」，点「负责人在哪工作？」。《项目计划》写着负责人许青，《成员资料》写着许青任职于白鹭社。用内置笔记即可离线试问，无需配置模型。
 
-| 属性提取 · 把资料排成表 | 知识图谱 · 沿关系查原文 |
+| 提取属性 | 问图谱 |
 | --- | --- |
-| [![在属性表核对预算原句](assets/v331/properties-zh.png)](KNOWLEDGE.md) | [![从项目查到负责人和任职单位](assets/v331/graph-zh.png)](KNOWLEDGE.md) |
-| 用本地规则找出负责人和预算，点开单元格，对照原文的 1200 元再锁定。 | 提取关系，核对两处「许青」确实是同一人，保存后就能查到「白鹭社」，并逐条回看出处。 |
+| [![核对预算原句](assets/v331/properties-zh.png)](KNOWLEDGE.md) | [![跨两篇笔记核对负责人和任职单位](assets/v331/graph-zh.png)](KNOWLEDGE.md) |
+| 核对原句里的 1200 元，锁定后可把多篇笔记中符合条件的值批量映射到图谱，确认后再保存。 | 换用自己的资料时，请先核实两处许青的身份。遇到同名，可以按出处为本次提问选人，两个档案仍各自保留。 |
 
-[照着做一遍](KNOWLEDGE.md) · [下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.3.1-knowledge.zip) · [了解问答如何选取证据](QA-PIPELINE.zh-CN.md)
+## 预算改了，哪些答案还可信？
 
-截图使用虚构资料。属性表中符合条件的已确认值可逐条映射到图谱。「用于空间问答」默认关闭。模型辅助提取与普通问答可能将所选内容发给配置的服务。
+把[两篇笔记练习](KNOWLEDGE.md)中的 **1200 元** 改成 **1500 元**。旧预算会退出图谱答案。点「核对更新 → 预览变化」，核对新原句后保存图谱。属性表里锁定的值仍需单独核对。[在网页里试改一行](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge)。
 
-**安装前请确认**　Apple Silicon Mac，macOS 13 及以上。安装包使用临时签名，未经 Apple 公证，系统可能阻止打开。升级前请备份并校验资料库。
+[![来源更新预览，指出需要核对第 3 行的预算](assets/v350/changes-zh.png)](DELIVERY-v3.5.0.md)
+
+[下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.5.0-knowledge.zip) · [中断后继续提取](DELIVERY-v3.4.0.md) · [问答如何选取证据](QA-PIPELINE.zh-CN.md)
+
+截图均用虚构笔记。「用于空间问答」默认关闭。模型辅助提取与普通问答可能将所选内容发送给配置的服务。
 
 ## 一篇 Markdown，写清整趟行程
 
@@ -74,12 +80,12 @@
 
 **还可以**　[用本机 OCR 找照片](USER-MANUAL.zh-CN.md) · [整理专题 Wiki](PRODUCT.md) · [追溯原文变化](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [备份与恢复](USER-MANUAL.zh-CN.md)
 
-## 从 3.3.1 公开源码开始
+## 从 3.5.0 公开源码开始
 
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v3.3.1 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.5.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -103,9 +109,10 @@ npm run desktop
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
 | 把笔记串起来 | [属性提取与知识图谱](KNOWLEDGE.md) | [Properties and graph](KNOWLEDGE.en.md) |
-| 3.3.1 正式版 | [安装与升级](DELIVERY-v3.3.1.md) | [Install and upgrade](DELIVERY-v3.3.1.en.md) |
-| 3.3 本机模板与核对 | [核对预算与作者](DELIVERY-v3.3.0.md) | [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
-| 3.2 本机图谱与问答 | [两篇笔记练习](DELIVERY-v3.2.0.md) | [Two-note exercise](DELIVERY-v3.2.0.en.md) |
+| 3.5.0 正式版 | [安装与升级](DELIVERY-v3.5.0.md) | [Install and upgrade](DELIVERY-v3.5.0.en.md) |
+| 3.4 离线练习 | [批量映射属性](DELIVERY-v3.4.0.md) | [Map properties in batches](DELIVERY-v3.4.0.en.md) |
+| 3.3 模板与核对 | [核对预算与作者](DELIVERY-v3.3.0.md) | [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
+| 3.2 图谱与问答 | [两篇笔记练习](DELIVERY-v3.2.0.md) | [Two-note exercise](DELIVERY-v3.2.0.en.md) |
 | 3.1 公开版变化与评测 | [交付与验证](DELIVERY-v3.1.0.md) | [Release notes](DELIVERY-v3.1.0.en.md) |
 | 后续计划 | [路线图](ROADMAP.zh-CN.md) | [Roadmap](ROADMAP.md) |
 

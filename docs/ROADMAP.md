@@ -2,31 +2,27 @@
 
 [简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-**[3.3.1 stable](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · Mac build 10311.** Open **Manage this space** to rename a space, inspect search coverage or open **Properties** and **Knowledge graph**. To extract from a few notes, select them in the document list. You can already map one verified property to a graph field after checking its source.
+**[3.5.0 stable](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) · Mac build 10317.** Extraction recovery, property mapping, namesake selection and review of changed sources are available. [Walkthrough](DELIVERY-v3.5.0.en.md) · [Offline evaluation](../evals/v3.5/README.md)
 
 ## Proposed next steps
 
-In the [3.3 offline comparison](../evals/v3.3/README.md), the graph answered 26 of 32 answerable questions in the newer synthetic set with the correct value and all required quotes. Six more showed passages for possible matches and still needed a choice. This gives us a concrete test for clarification. The run used simulated approvals and no answer model.
+These milestones are proposals. Testing will determine timing and acceptance thresholds.
 
-The versions and checks below are proposals. Dates and scope may change. The focus remains on local libraries. Cloud collaboration is outside this plan.
+### 3.5.1 · Measure time and effort
 
-### 3.3.2 · Resume extraction safely
+Measure authorization, reads, traversal, ranking and writes separately. Keep timing summaries in memory by default, excluding questions, content, paths and keys. Compare full and selective writes for 1, 10 and 100 edits in 100 and 1,000 notes, including cold starts and repeated p95. Revalidate access before displaying or saving evidence. Observe at least five first-time users importing two notes, finding a lead, correcting a budget and opening a citation. Track completion, time to first answer, decisions per note and blockers.
 
-Show which notes changed, lost access or need review. Save progress per note in each space and recheck access, source revision and field definitions before resuming. Require approval before resending a model request with an unknown outcome.
+### 3.6 · Show where evidence is used
 
-**Acceptance test.** Interrupt a 100-note local extraction, edit one completed note and revoke access to another. After restart, resume unfinished work, flag the edit and exclude the revoked source. Check for zero duplicate facts and no repeated remote requests without approval.
+Index explicit citations by space, document, revision and anchor. Group affected notes, topics and tasks by source. Preview each suggested update and require a decision before changing content. Preserve task status. Compare local changes with a full rebuild after insertions, edits, renames, deletions, access changes and restoration. Test undo and duplicate handling.
 
-### 3.4 · Review field mappings and clarify answers
+### 3.7 · Arguments and qualified totals
 
-Preview a reusable mapping across selected notes. Show the subject, property, unit and quote for each proposed fact. Route conflicts and stale values to review. When two people share a name, let the user pick a person by source and rerun the original question without merging records.
+Add dated claims with supporting, opposing and qualifying evidence. Show conflicting sources side by side. Distinguish complete totals from subtotals and missing evidence. Improve queries about reasons for decisions. Freeze fresh cases for blind testing, then report ordinary retrieval, fusion, direct answers, clarification and live models separately. Keep defaults unless gains repeat without unauthorized evidence or unsupported answers.
 
-**Acceptance tests.** Reapplying a mapping must preserve locked values and avoid duplicate facts. For all six known ambiguous questions, test one explicit choice followed by the correct answer with supporting quotes. Cancelling must leave identities unchanged. Track first answers separately from answers after clarification.
+### 3.8 · Portable review history
 
-### 3.5 · Update affected facts and test unseen questions
-
-Track each fact and relation back to its source lines. Preview the affected records when a note changes. Compare incremental updates against a clean rebuild with the same review decisions. Tune retrieval on development data and freeze a separate test set before scoring.
-
-**Acceptance tests.** After edits and deletions, require the same current facts and citations on both paths. On unseen notes, compare ordinary retrieval, graph-assisted retrieval and local graph answers with fallback. Report evidence coverage, unsupported answers, review time and 95th-percentile latency. Publish first results separately from retests and score model answers only when a model ran.
+Export versioned definitions, source bindings, decisions and undo history. Rehearse imports in isolation, flag missing or ambiguous sources and compare entities, relationships, citations and permissions before switching. Keep the original library for rollback.
 
 ## Earlier 3.x milestones
 
@@ -35,7 +31,7 @@ Track each fact and relation back to its source lines. Preview the affected reco
 - [3.1.0](DELIVERY-v3.1.0.en.md) added offline practice, per-note reading positions, independent attachment copies and history previews.
 - [3.0.0](DELIVERY-v3.0.0.en.md) covered returning to recent work, cross-batch answers, 32 MiB editing, map review, recurring plans and storyboards.
 
-## Previous release · 2.21.0 (10292)
+## Historical release · 2.21.0 (10292)
 
 [Stable source and checksum](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0) · [Apple Silicon Mac preview](https://github.com/raistlinsha-plus/inkstone/releases/tag/v2.21.0-macos-preview.1) · [Installation](QUICKSTART.en.md)
 

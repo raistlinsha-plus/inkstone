@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { KnowledgeSelect } from "../KnowledgeSelect";
+import { useState, useRef, useEffect } from "react";
+import { ReviewProgress } from "./ReviewProgress";
 import { Conflict, IdentityQueue, SourceLink } from "./Decisions";
 import { translate as t } from "../../i18n";
 import { type Fact, fieldName, factGroup, labels, review } from "./model";
@@ -22,22 +24,30 @@ export function Evidence({
     <article className="kg-evidence">
       <div className="kg-line">
         {number !== undefined && <small>[{number}]</small>}
-        <button
-          type="button"
-          className="kg-link"
-          onClick={() => jump(f.subject)}
-        >
-          {subject?.name}
-        </button>
-        <span>{fieldName(field)}</span>
-        {f.object ? (
+        {g.refresh ? (
+          <strong>{subject?.name}</strong>
+        ) : (
           <button
             type="button"
             className="kg-link"
-            onClick={() => jump(f.object)}
+            onClick={() => jump(f.subject)}
           >
-            {entities.get(f.object)?.name}
+            {subject?.name}
           </button>
+        )}
+        <span>{fieldName(field)}</span>
+        {f.object ? (
+          g.refresh ? (
+            <strong>{entities.get(f.object)?.name}</strong>
+          ) : (
+            <button
+              type="button"
+              className="kg-link"
+              onClick={() => jump(f.object)}
+            >
+              {entities.get(f.object)?.name}
+            </button>
+          )
         ) : (
           <strong>
             {f.value}
@@ -105,10 +115,42 @@ export function Evidence({
     </article>
   );
 }
-export function Review() {
-  const { g, entities, fields, docs, change, conflicts, go } = useGraph();
+export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
+  const [confirmReset, reset] = useState(false);
+  const scope = useRef<HTMLElement>(null);
+  const entered = useRef(false);
+  const prevRemaining = useRef(0);
+  const { g, busy, entities, fields, docs, change, conflicts, go } = useGraph();
+  const [onlyBatch, focusBatch] = useState(Boolean(g.refresh));
+  const active = onlyBatch && g.refresh ? new Set(g.refresh.focus) : null;
+  const remaining = g.facts.filter(
+    (f) => f.status === "pending" && active?.has(f.id),
+  ).length;
+  useEffect(() => {
+    if (!g.refresh || busy || !scope.current) return;
+    const root = scope.current.closest(".ink-graph");
+    const complete = active && remaining === 0;
+    if (
+      !entered.current ||
+      (prevRemaining.current > 0 &&
+        complete &&
+        document.activeElement === document.body)
+    ) {
+      const target = complete
+        ? root?.querySelector<HTMLButtonElement>(
+            ".kg-ready .kg-primary, .kg-foot .kg-primary",
+          )
+        : root?.querySelector<HTMLSelectElement>(".kg-review-tools select");
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView?.({ block: "nearest" });
+      entered.current = true;
+    }
+    prevRemaining.current = remaining;
+  }, [busy, remaining, g.refresh, onlyBatch]);
   const [filter, setFilter] = useState<Fact["status"] | "all" | "conflicts">(
-    g.facts.some((f) => f.status === "pending") ? "pending" : "all",
+    g.refresh || g.facts.some((f) => f.status === "pending")
+      ? "pending"
+      : "all",
   );
   const [text, search] = useState(""),
     [limit, more] = useState(36);
@@ -123,6 +165,7 @@ export function Review() {
   const relevant = new Set<string>();
   const rows = g.facts.filter(
     (f) =>
+      (!active || active.has(f.id)) &&
       (filter === "all" ||
         (filter === "conflicts" && conflicts.has(f.id)) ||
         filter === f.status) &&
@@ -139,26 +182,103 @@ export function Review() {
         .includes(text.trim().toLowerCase()),
   );
   for (const f of rows) if (conflicts.has(f.id)) relevant.add(factGroup(f));
-  if (filter === "pending" && !text.trim())
+  if (!active && filter === "pending" && !text.trim())
     for (const id of groups.keys()) relevant.add(id);
   const showGroups = Array.from(relevant);
   const ordinary = rows.filter((f) => !conflicts.has(f.id));
   const page = ordinary.slice(0, limit);
   // Keep the bulk operation restricted to visible, unambiguous local scalar extractions.
+  const mappedLocal = new Set(g.mappedLocal);
   const eligible = page.filter(
     (f) =>
       f.status === "pending" &&
-      f.method === "local" &&
+      (f.method === "local" ||
+        (f.method === "sheet" && mappedLocal.has(f.id))) &&
       !f.object &&
       !conflicts.has(f.id),
   );
   return (
     <div className="kg-wrap kg-stack">
-      <div className="kg-line">
+      {g.refresh ? (
+        <section ref={scope} className="kg-update-summary kg-review-scope">
+          <div>
+            <strong>
+              {t(
+                "本批更新 · " + g.refresh.ids.length + " 篇",
+                "Current batch · " +
+                  g.refresh.ids.length +
+                  (g.refresh.ids.length === 1 ? " note" : " notes"),
+              )}
+            </strong>
+            <p>
+              {active
+                ? t(
+                    "只显示本批涉及的内容。其余待核对项已保留。",
+                    "Showing affected items. Other pending items are preserved.",
+                  )
+                : t(
+                    "正在查看整个图谱。保存后可继续提取或修改定义。",
+                    "Showing the full graph. Save before extracting or editing the schema.",
+                  )}
+            </p>
+            {!!g.refresh.retired && (
+              <p className="kg-caution">
+                {t("保存后将移除失效记录", "Removed on save")} ·{" "}
+                {g.refresh.retired}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              focusBatch(!onlyBatch);
+              setFilter("pending");
+              search("");
+              more(36);
+            }}
+          >
+            {active
+              ? t("查看全部待核对", "Show all pending")
+              : t("只看本批", "This batch only")}
+          </button>
+          {cancelBatch && (
+            <button
+              className="kg-link"
+              type="button"
+              onClick={() => reset(!confirmReset)}
+            >
+              {confirmReset
+                ? t("保留更改", "Keep changes")
+                : t("撤销本批", "Discard batch")}
+            </button>
+          )}
+          {confirmReset && (
+            <div className="kg-line kg-reset" role="alert">
+              <strong>
+                {t(
+                  "本批开始后所有未保存的更改都将撤销。",
+                  "All unsaved changes since this batch began will be lost.",
+                )}
+              </strong>
+              <button type="button" onClick={cancelBatch}>
+                {t("确认撤销本批", "Confirm discard")}
+              </button>
+            </div>
+          )}
+        </section>
+      ) : (
+        <ReviewProgress />
+      )}
+      {active &&
+        remaining === 0 &&
+        g.facts.some((f) => active.has(f.id) && f.status === "accepted") && (
+          <ReviewProgress />
+        )}
+      <div className="kg-line kg-review-tools">
         <h3>
           {t("逐条核对原文", "Check evidence")} · {rows.length}
         </h3>
-        <select
+        <KnowledgeSelect
           aria-label={t("按状态筛选", "Review status")}
           value={filter}
           onChange={(e) => {
@@ -185,7 +305,7 @@ export function Review() {
                   : labels()[k]}
             </option>
           ))}
-        </select>
+        </KnowledgeSelect>
         <input
           className="kg-grow"
           aria-label={t("查找事实", "Find facts")}
@@ -198,13 +318,13 @@ export function Review() {
           }}
         />
       </div>
-      {(filter === "all" || filter === "pending") && !text.trim() && (
-        <IdentityQueue />
-      )}
+      {!active &&
+        (filter === "all" || filter === "pending") &&
+        !text.trim() && <IdentityQueue />}
       {showGroups.slice(0, limit).map((id) => (
         <Conflict key={id} rows={groups.get(id)!} />
       ))}
-      {eligible.length > 0 && (
+      {eligible.length > (g.refresh ? 1 : 0) && (
         <div className="kg-line kg-paper">
           <small className="kg-grow">
             {t(
@@ -231,19 +351,35 @@ export function Review() {
           {t("显示更多", "Show more")}
         </button>
       )}
-      {!rows.length && !showGroups.length && (
-        <div className="kg-paper">
-          <p>{t("此筛选下没有记录。", "No records in this view.")}</p>
-          <button
-            type="button"
-            onClick={() => go(g.facts.length ? "explore" : "sources")}
-          >
-            {g.facts.length
-              ? t("查看主体", "Explore entities")
-              : t("选择笔记", "Choose notes")}
-          </button>
+      {active && filter === "pending" && !remaining && !text.trim() && (
+        <div className="kg-paper" role="status">
+          {t(
+            "本批已无待核对项。保存图谱后即可继续。",
+            "No pending items in this batch. Save the graph to continue.",
+          )}
         </div>
       )}
+      {!rows.length &&
+        !showGroups.length &&
+        !(
+          filter === "pending" &&
+          !text &&
+          (active || g.facts.some((f) => f.status === "accepted"))
+        ) && (
+          <div className="kg-paper">
+            <p>{t("此筛选下没有记录。", "No records in this view.")}</p>
+            {!g.refresh && (
+              <button
+                type="button"
+                onClick={() => go(g.facts.length ? "explore" : "sources")}
+              >
+                {g.facts.length
+                  ? t("查看主体", "Explore entities")
+                  : t("选择笔记", "Choose notes")}
+              </button>
+            )}
+          </div>
+        )}
     </div>
   );
 }

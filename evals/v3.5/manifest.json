@@ -1,0 +1,8 @@
+{
+  "scope": "Synthetic maritime museum corpus. Only fictional materials. Initial graph acceptance and eight documented identity links are simulated. Frozen before first retrieval run.",
+  "files": {
+    "museum.json": "ed44e45078dcbb9401d0eeb7220ae65849c541c5cc70bf14d4fd070aa0f09083",
+    "events.json": "25a21f5da00e495756a84a27ae07a6be56c32da6a6ac91484730a6313403a6a1",
+    "schema.json": "bbdc39000a80725a840ae21bf0980c97cb82c8cfd7037593c9c0a8cfa118cd4a"
+  }
+}

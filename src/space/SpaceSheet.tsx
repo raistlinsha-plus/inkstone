@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { LibraryDocument, LibraryProject, LibraryView } from "../library";
 import type { AnswerSourceLink } from "../content/answerSourceLink";
 import GraphPanel from "../knowledge/graph/GraphPanel";
@@ -42,17 +43,44 @@ export default function SpaceSheet({
   initial?: string[];
   onClose: () => void;
 }) {
+  const [mapping, openMapping] = useState<{ project: string; ids: string[] }>();
+  const mapped =
+    kind === "properties" && mapping?.project === project.id
+      ? mapping
+      : undefined;
   if (project.archived) return null;
   const docs = eligibleNotes(documents, project.id);
   const props = { docs, projectId: project.id, initial, onOpen, onClose };
-  return kind === "graph" ? (
+  return kind === "graph" || mapped ? (
     <GraphPanel
       key={project.id}
       {...props}
       title={project.title}
-      onGraphSource={onGraphSource}
+      initial={mapped?.ids ?? initial}
+      startMapping={!!mapped}
+      onClose={mapped ? () => openMapping(undefined) : onClose}
+      onOpen={
+        mapped
+          ? (d) => {
+              onClose();
+              onOpen(d);
+            }
+          : onOpen
+      }
+      onGraphSource={
+        mapped && onGraphSource
+          ? (ref) => {
+              onClose();
+              onGraphSource(ref);
+            }
+          : onGraphSource
+      }
     />
   ) : (
-    <Attributes key={project.id} {...props} />
+    <Attributes
+      key={project.id}
+      {...props}
+      onMap={(ids) => openMapping({ project: project.id, ids })}
+    />
   );
 }

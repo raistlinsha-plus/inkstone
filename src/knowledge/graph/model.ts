@@ -46,6 +46,10 @@ export type Source = {
   issues?: string[];
 };
 export type Graph = {
+  // Draft-only guard, stripped before serializing graph data.
+  mappedRevision?: string;
+  mappedLocal?: string[];
+  refresh?: { ids: string[]; focus: string[]; retired: number };
   schema: Schema;
   entities: Entity[];
   facts: Fact[];
@@ -59,7 +63,7 @@ export type Input = Source & {
   model: string;
   host: string;
 };
-export type Snapshot = { revision: string; value: Graph; stale: string[] };
+export type Snapshot = { resumable?: boolean; revision: string; value: Graph; stale: string[] };
 export type Proposal = {
   entities: Entity[];
   facts: Fact[];
@@ -71,6 +75,7 @@ export type Reply = {
   ids: string[];
   status?: string;
   candidates?: string[];
+  choices?: { entityId: string; factId: string; key: string; relevant: boolean }[];
   subject?: string;
   anchor?: string;
   aggregate?: boolean;

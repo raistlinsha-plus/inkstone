@@ -1,8 +1,17 @@
 # 在 Mac 上开始使用 Inkstone
 
-**[下载 3.3.1 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1)** · [发布说明](DELIVERY-v3.3.1.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
+**[下载 3.5.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0)** · [发布说明](DELIVERY-v3.5.0.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
 
-构建 10311 适用于 macOS 13 及以上的 Apple Silicon Mac。DMG 使用临时签名，未经 Apple 公证，升级前请备份资料。Windows 仅提供实验源码。
+构建 10317 适用于 macOS 13 及以上的 Apple Silicon Mac。DMG 使用临时签名，未经 Apple 公证，升级前请备份资料。Windows 仅提供实验源码。
+
+## 离线试问一道图谱题
+
+直接用内置示例，不用导入笔记或配置模型。
+
+1. 打开「文档」，在图谱中还没有事实的本机空间点「管理此空间 → 知识图谱 → 提取资料」。
+2. 点「北岸阅读计划的预算是多少？」，核对《项目计划.md》第 3 行的 **1200 元**。再点「负责人在哪工作？」，查看两处原句如何指向 **白鹭社**。内置虚构示例不写入空间。
+3. 换用自己的笔记时，先本地提取、核对一条，再点「保存并试问」。已有属性表可直接从已锁定的值开始。[跟做完整练习](DELIVERY-v3.4.0.md)，了解批量映射、临时选择同名主体与中断恢复。
+4. 原文变动后，先[比较预算改动前后的原句](KNOWLEDGE.md)，再使用新的答案。
 
 ## 三个无需密钥的练习
 
@@ -20,24 +29,24 @@
 
 **换成自己的模型。** 解压[练习包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip)，仅将 `zh-CN` 下的两份文档导入同一空白空间。保留 `START-HERE.md` 在空间外。连接模型后，打开活动说明，点「问这篇文档」，再到「AI 问答」添加整个练习空间。两次都问“12 月 18 日来宾几点进哪个厅？”核对引用，看看哪次能读到修订通知。
 
-## 安装 3.3.1 正式版 Mac 应用
+## 安装 3.5.0 正式版 Mac 应用
 
-打开[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1)，在 **Assets** 下下载 DMG 和同页的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 核对文件。若已安装砚台，先保存工作、备份资料并退出旧版，再打开磁盘映像，把 Inkstone 拖进「应用程序」。安装包适用于 macOS 13 及以上的 Apple Silicon Mac。
+打开[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0)，在 **Assets** 下下载 `Inkstone-v3.5.0-macos-arm64.dmg` 和同页的 `SHA256SUMS.txt`，在下载目录运行 `shasum -a 256 -c SHA256SUMS.txt` 核对文件。若已安装砚台，先保存工作、备份资料并退出旧版，再打开磁盘映像，把 Inkstone 拖进「应用程序」。安装包适用于 macOS 13 及以上的 Apple Silicon Mac。
 
 包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
 
-## 运行 3.3.1 源码
+## 运行 3.5.0 源码
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v3.3.1 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.5.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
 
 ## 先核对发送范围
 

@@ -62,7 +62,14 @@ record!(Input {
     host: String
 });
 record!(Proposed {entities:Vec<Entity>,facts:Vec<Fact>,issues:Vec<String>});
+record!(GraphChoice {
+    entity_id: String,
+    fact_id: String,
+    relevant: bool,
+    key: String
+});
 record!(Reply {
+    choices: Vec<GraphChoice>,
     text: String,
     ids: Vec<String>,
     status: String,
@@ -193,6 +200,8 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+pub(crate) mod mapping;
+pub(crate) mod refresh;
 pub(crate) mod revision;
 pub(crate) mod service;
 mod store;
@@ -204,6 +213,7 @@ mod tests;
 #[cfg(test)]
 mod eval33;
 mod extract;
+pub(crate) mod practice;
 mod model;
 mod query;
 pub(crate) mod recall;

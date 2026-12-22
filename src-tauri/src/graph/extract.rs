@@ -192,7 +192,7 @@ pub(super) fn decimal(s: &str) -> Option<String> {
     Some(s.replace(',', ""))
 }
 
-fn normalized(field: &Field, raw: &str, year: Option<i32>) -> Option<String> {
+pub(super) fn normalized(field: &Field, raw: &str, year: Option<i32>) -> Option<String> {
     if !clean_atom(raw) || uncertain(raw) {
         return None;
     }

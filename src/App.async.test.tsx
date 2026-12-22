@@ -3754,3 +3754,77 @@ test("a failed quit draft unlocks the same editor and keeps the latest input", a
   expect(editor.closest("[inert]")).toBeNull();
   expect((editor as HTMLTextAreaElement).value).toBe("退出前的未保存文字");
 });
+
+test.each(["direct", "namesake", "revoked", "changed", "wrong-project"])(
+  "standalone graph citations stay in the original turn's space (%s)",
+  async scenario => {
+    enableTestChat();
+    const hash = "a".repeat(64);
+    disk.set("c.md", {
+      ...file("c.md", "# 人物：许青\n任职于：白鹭社"),
+      hash: scenario === "changed" ? "b".repeat(64) : hash,
+    });
+    const source = {
+      id: -2000000, documentId: "c.md", path: "c.md", title: "c.md", matchKind: "graph",
+      heading: "", startLine: 2, endLine: 2, hash, text: "任职于：白鹭社", score: 1, evidence: true,
+    };
+    const answer = {
+      ...syntheticAnswer, scope: null, text: "## 核对图谱\n\n见原文 [1]。",
+      retrievalMode: "graph", sources: [source],
+    };
+    overrides.set("ask_question", () => scenario === "namesake" ? {
+      ...answer, finishReason: "no_evidence", sources: [],
+      trace: { route: "local", steps: [], unread: [], graphRevision: "revision" },
+    } : answer);
+    overrides.set("graph_resolve_chat", ({ choice }) => choice ? { answer } : {
+      choices: [{ key: "pick", name: "许青", kind: "人物", title: "c.md",
+        quote: source.text, line: 2, date: "", relevant: true }],
+    });
+    overrides.set("graph_check_citation", () => scenario !== "revoked");
+    await boot();
+    fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+    const composer = await readyComposer("向 AI 提问");
+    fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), {
+      target: { value: scenario === "wrong-project" ? "p1" : "p2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "使用整个空间" }));
+    fireEvent.click(screen.getByRole("button", { name: "完成选择" }));
+    fireEvent.change(composer, { target: { value: "许青任职于哪里？" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+    await screen.findByRole("heading", { name: "核对图谱" });
+    if (scenario === "namesake") {
+      fireEvent.click(await screen.findByRole("radio", { name: /许青/ }));
+      fireEvent.click(screen.getByRole("button", { name: "仅用于本次查询" }));
+      fireEvent.click(await screen.findByRole("button", { name: /任职于：白鹭社/ }));
+    } else {
+      fireEvent.click(screen.getByTitle(/查看来源 1/));
+    }
+    const preview = await screen.findByRole("complementary", { name: "本轮来源预览" });
+    const open = within(preview).getByRole("button", { name: "打开原文并核对版本" });
+    if (scenario === "wrong-project") {
+      expect((open as HTMLButtonElement).disabled).toBe(true);
+      expect(calls("graph_check_citation")).toHaveLength(0);
+      return;
+    }
+    fireEvent.click(open);
+    await waitFor(() => expect(calls("graph_check_citation")[0]?.[1]).toEqual({
+      citation: { projectId: "p2", documentId: "c.md", path: "c.md", hash, line: 2, quote: source.text },
+    }));
+    if (scenario === "revoked" || scenario === "changed") {
+      await screen.findByText("图谱或原文已变化，请重新提问。");
+      expect(screen.queryByTestId("opened-path")).toBeNull();
+      if (scenario === "revoked") {
+        expect(calls("open_library").some(([, args]) => args.projectId === "p2")).toBe(false);
+        expect(calls("read_file").some(([, args]) => args.path === "c.md")).toBe(false);
+      }
+      return;
+    }
+    expect((await screen.findByTestId("opened-path")).textContent?.trim()).toBe("c.md:2");
+    expect(calls("open_library").at(-1)?.[1]).toEqual({ projectId: "p2" });
+    expect(calls("graph_check_citation")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "返回本轮问答" }));
+    await screen.findByRole("complementary", { name: "本轮来源预览" });
+    expect(calls("ask_question")).toHaveLength(1);
+  },
+);

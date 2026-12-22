@@ -144,6 +144,7 @@ export interface ExternalSource {
   citation: number;
 }
 export interface RetrievalTrace {
+  graphRevision?: string;
   outline?: { reached: number; total: number; gaps: number[] };
   inventory?: {
     job?: string;

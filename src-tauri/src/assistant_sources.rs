@@ -114,6 +114,8 @@ pub struct ExternalSource {
 pub struct Trace {
     pub route: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) graph_revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_context: Option<HistoryContext>,
     pub steps: Vec<String>,
     pub unread: Vec<String>,

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   BookOpenCheck,
+  TableProperties,
   FilePlus2,
   MessagesSquare,
   Network,
@@ -16,11 +17,13 @@ import type { LibraryDocument as Doc } from "../../library";
 import { type Snapshot, type Graph, conflicts } from "./model";
 import { GraphContext, type Tab } from "./context";
 import Explore from "./Explore";
+import BatchMapping from "./BatchMapping";
 import Sources from "./Sources";
 import { Review } from "./Review";
 import { Ask } from "./Ask";
 import SchemaEditor from "./SchemaEditor";
 import "./graph.css";
+import { SourceChanges } from "./SourceChanges";
 import { LoadState } from "./LoadState";
 
 type CloseAction = true | { doc: Doc; reference: AnswerSourceLink };
@@ -29,6 +32,7 @@ export default function GraphPanel({
   title,
   projectId,
   initial,
+  startMapping,
   onClose,
   onOpen,
   onGraphSource,
@@ -37,10 +41,12 @@ export default function GraphPanel({
   title: string;
   projectId: string;
   initial: string[];
+  startMapping?: boolean;
   onClose: () => void;
   onOpen: (doc: Doc) => void;
   onGraphSource?: (reference: AnswerSourceLink) => void;
 }) {
+  const prior = useRef<Tab>("explore");
   const [saved, setSaved] = useState<Snapshot>(),
     [draft, setDraft] = useState<Graph>();
   const [past, remember] = useState<Graph[]>([]),
@@ -49,6 +55,7 @@ export default function GraphPanel({
     [message, notify] = useState(""),
     [error, warn] = useState("");
   const [prompt, prefill] = useState("");
+  const [autoAsk, setAutoAsk] = useState(false);
   const content = useRef<HTMLFieldSetElement>(null);
   const [focus, select] = useState(""),
     [exit, setExit] = useState<CloseAction>(),
@@ -88,7 +95,13 @@ export default function GraphPanel({
       .then((result) => {
         if (ignore) return;
         receive(result);
-        if (!result.value.entities.length || initial.length) setTab("sources");
+        if (startMapping) setTab("mapping");
+        else if (
+          !result.value.entities.length ||
+          initial.length ||
+          result.resumable
+        )
+          setTab("sources");
       })
       .catch((e) => {
         if (!ignore) warn(String(e) || t("图谱读取失败", "Graph unavailable"));
@@ -131,6 +144,7 @@ export default function GraphPanel({
   const tabs = [
     ["explore", t("主体与关系", "Explore"), Network],
     ["sources", t("提取资料", "Sources"), FilePlus2],
+    ["mapping", t("属性映射", "Map properties"), TableProperties],
     [
       "review",
       t("核对", "Review") + (count ? " · " + count : ""),
@@ -140,9 +154,18 @@ export default function GraphPanel({
     ["ask", t("问图谱", "Ask graph"), MessagesSquare],
   ] as const;
   function go(next: Tab) {
+    if (g?.refresh && next !== "review") {
+      notify(t("请先保存或撤销本批更新。", "Save or undo this batch first."));
+      return;
+    }
+    navigate(next);
+  }
+  function navigate(next: Tab) {
+    if (next === "changes") prior.current = tab;
     warn("");
     notify("");
     prefill("");
+    setAutoAsk(false);
     if (content.current) content.current.scrollTop = 0;
     setTab(next);
   }
@@ -169,13 +192,26 @@ export default function GraphPanel({
     if (dirty) setExit(target);
     else close(target);
   }
-  function save() {
+  function askNow(question: string) {
+    if (dirty) save(question);
+    else launch(question);
+  }
+  function launch(question: string) {
+    // A successful save still closes over the earlier refresh draft.
+    navigate("ask");
+    prefill(question);
+    setAutoAsk(true);
+  }
+  function save(question?: string) {
     if (!g || !saved || !dirty) return;
     run(async () => {
+      const { mappedRevision, mappedLocal: _local, refresh, ...value } = g;
       const result = await invoke<Snapshot>("graph_sheet", {
         projectId,
         expected: saved.revision,
-        value: g,
+        value,
+        ...(mappedRevision ? { mappedRevision } : {}),
+        ...(refresh ? { refreshIds: refresh.ids } : {}),
       });
       if (!live.current) return;
       receive(result);
@@ -196,6 +232,7 @@ export default function GraphPanel({
           : t("已保存到当前空间", "Saved to this space"),
       );
       if (exit) close(exit);
+      else if (question) launch(question);
     });
   }
   const label = t("知识图谱", "Knowledge graph");
@@ -257,6 +294,7 @@ export default function GraphPanel({
             entities,
             fields,
             dirty,
+            busy,
             stale,
             docs: byId,
             conflicts: issues,
@@ -266,6 +304,7 @@ export default function GraphPanel({
             change,
             go,
             jump,
+            askNow,
             askAbout: (value) => {
               go("ask");
               prefill(value);
@@ -316,7 +355,7 @@ export default function GraphPanel({
                 key={key}
                 type="button"
                 aria-pressed={tab === key}
-                disabled={busy || !!exit}
+                disabled={busy || !!exit || (!!g.refresh && key !== "review")}
                 onClick={() => go(key)}
               >
                 <Icon />
@@ -324,13 +363,49 @@ export default function GraphPanel({
               </button>
             ))}
           </nav>
-          {stale.size > 0 && (
-            <div className="kg-alert">
-              {t(
-                "来源已变动，相关主体和事实已隐藏。请恢复来源、重新提取或移除。",
-                "Sources changed. Related entities and facts are hidden. Restore, re-extract or remove the sources.",
-              )}{" "}
-              · {stale.size}
+          {stale.size > 0 && !g.refresh && tab !== "changes" && (
+            <div className="kg-line kg-update-banner">
+              <span>
+                {t(
+                  "来源变动 · " + stale.size + " 篇，旧依据已隐藏。",
+                  "Changed sources · " +
+                    stale.size +
+                    ". Old evidence is hidden.",
+                )}{" "}
+                {dirty
+                  ? t("保存或撤销草稿后可核对。", "Save or undo first.")
+                  : null}
+              </span>
+              {Array.from(stale).some((id) => byId.has(id)) ? (
+                <>
+                  <button
+                    className="kg-link"
+                    type="button"
+                    disabled={busy || !!exit}
+                    onClick={() => {
+                      choose(new Set([...stale].filter((id) => byId.has(id))));
+                      go("sources");
+                    }}
+                  >
+                    {t("只选变动的笔记", "Select changed notes")}
+                  </button>
+                  <button
+                    className="kg-primary"
+                    type="button"
+                    disabled={busy || !!exit || dirty}
+                    onClick={() => go("changes")}
+                  >
+                    {t("核对更新", "Review changes")}
+                  </button>
+                </>
+              ) : (
+                <small>
+                  {t(
+                    "请先恢复笔记或检查读取权限。",
+                    "Restore the notes or check access.",
+                  )}
+                </small>
+              )}
             </div>
           )}
           <fieldset
@@ -340,12 +415,28 @@ export default function GraphPanel({
             aria-label={label}
           >
             {tab === "explore" && <Explore key={focus} focus={focus} />}
-            {tab === "review" && <Review />}
-            {tab === "sources" && (
-              <Sources selection={selection} choose={choose} />
+            {tab === "review" && (
+              <Review
+                key={g.refresh ? "batch" : "ordinary"}
+                cancelBatch={() => {
+                  setDraft(saved.value);
+                  remember([]);
+                  navigate("changes");
+                  notify(t("已撤销本批更改", "Batch discarded"));
+                }}
+              />
             )}
+            {tab === "changes" && <SourceChanges back={prior.current} />}
+            {tab === "sources" && (
+              <Sources
+                resumable={!!saved.resumable}
+                selection={selection}
+                choose={choose}
+              />
+            )}
+            {tab === "mapping" && <BatchMapping selection={selection} />}
             {tab === "schema" && <SchemaEditor />}
-            {tab === "ask" && <Ask initial={prompt} />}
+            {tab === "ask" && <Ask initial={prompt} autoAsk={autoAsk} />}
           </fieldset>
         </GraphContext.Provider>
       ) : (
@@ -381,7 +472,7 @@ export default function GraphPanel({
             type="button"
             disabled={busy}
             className="kg-primary"
-            onClick={save}
+            onClick={() => save()}
           >
             {t("保存并继续", "Save and continue")}
           </button>
@@ -414,7 +505,7 @@ export default function GraphPanel({
                 <input
                   type="checkbox"
                   checked={g.enabled}
-                  disabled={busy}
+                  disabled={busy || tab === "changes"}
                   onChange={(e) =>
                     change(
                       { ...g, enabled: e.target.checked },
@@ -457,7 +548,7 @@ export default function GraphPanel({
               type="button"
               disabled={busy || !dirty}
               className="kg-primary"
-              onClick={save}
+              onClick={() => save()}
             >
               {t("保存图谱", "Save graph")}
             </button>

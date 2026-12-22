@@ -1,3 +1,4 @@
+import { KnowledgeSelect } from "../KnowledgeSelect";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { translate as t } from "../../i18n";
@@ -92,6 +93,7 @@ export default function Manual({
     [object, link] = useState("");
   const [hits, present] =
     useState<{ label: string; line: number; value: string }[]>();
+  const [sheetRevision, setSheetRevision] = useState<string>();
   const [method, setMethod] = useState<Fact["method"]>("manual");
   const field = fields.find((f) => f.id === key),
     relation = field?.kind === "relation";
@@ -131,20 +133,41 @@ export default function Manual({
   }
   function properties(input: Input) {
     run(async () => {
-      const { value: sheet } = await invoke<{ value: Sheet }>(
-        "attribute_sheet",
-        { projectId },
-      );
+      const { value: sheet, revision } = await invoke<{
+        value: Sheet;
+        revision: string;
+      }>("attribute_sheet", { projectId });
       if (!alive()) return;
+      if (g.mappedRevision && g.mappedRevision !== revision)
+        throw Error(
+          t(
+            "属性表已变化，请先撤销旧的映射。",
+            "Properties changed. Undo the previous mapping first.",
+          ),
+        );
+      setSheetRevision(revision);
+      if (method === "sheet") {
+        fill("");
+        line(0);
+        setMethod("manual");
+      }
       const row = sheet.rows[input.doc];
       present(
         sheet.fields.flatMap((f) => {
           const c = row?.cells[f.id];
           if (
             !c?.locked ||
-            c.origin === "manual" ||
+            (c.origin !== "local" && c.origin !== "ai") ||
+            row.hash !== input.hash ||
+            input.partial ||
+            c.hits.some(
+              (h) =>
+                h.field !== f.id ||
+                !h.value.trim() ||
+                !body[h.line - 1]?.includes(h.value),
+            ) ||
             !countable(c, input.hash) ||
-            row.partial ||
+            row.partial !== false ||
             c.accepted !== c.hits.map((h) => h.value).join("、")
           )
             return [];
@@ -198,7 +221,7 @@ export default function Manual({
       return;
     }
     change(
-      next,
+      method === "sheet" ? { ...next, mappedRevision: sheetRevision } : next,
       t("已添加候选，请核对来源。", "Candidate added. Check the source."),
     );
     done();
@@ -216,7 +239,7 @@ export default function Manual({
       )}
       <label>
         {t("字段", "Field")}
-        <select
+        <KnowledgeSelect
           value={key}
           onChange={(e) => {
             setKey(e.target.value);
@@ -230,18 +253,18 @@ export default function Manual({
               {fieldName(f)} {f.to ? "→ " + typeName(f.to) : f.unit}
             </option>
           ))}
-        </select>
+        </KnowledgeSelect>
       </label>
       <label>
         {t("选择已保存的来源", "Saved source")}
-        <select value={doc} onChange={(e) => preview(e.target.value)}>
+        <KnowledgeSelect value={doc} onChange={(e) => preview(e.target.value)}>
           <option value="">{t("选择笔记", "Select note")}</option>
           {Array.from(docs.values()).map((d) => (
             <option key={d.id} value={d.id}>
               {d.title}
             </option>
           ))}
-        </select>
+        </KnowledgeSelect>
       </label>
       {lines &&
         field &&
@@ -325,7 +348,7 @@ export default function Manual({
             {relation && (
               <label>
                 {t("关系指向", "Target")}
-                <select
+                <KnowledgeSelect
                   value={object}
                   onChange={(e) => {
                     link(e.target.value);
@@ -340,7 +363,7 @@ export default function Manual({
                       {display(e)}
                     </option>
                   ))}
-                </select>
+                </KnowledgeSelect>
               </label>
             )}
             {!other && (

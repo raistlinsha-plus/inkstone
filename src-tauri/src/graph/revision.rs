@@ -9,6 +9,12 @@ pub(super) struct Delta {
     changed: usize,
     added: usize,
     retired: usize,
+    // Used only to reconnect proven identities during a controlled local
+    // refresh. No IDs or decisions from a previous version go into the diff.
+    #[serde(skip)]
+    pub(super) links: HashMap<String, String>,
+    #[serde(skip)]
+    pub(super) carried: HashSet<String>,
 }
 
 fn label<'a>(map: &'a HashMap<&str, &'a Entity>, id: &str) -> &'a str {
@@ -71,11 +77,8 @@ fn anchors<'a>(
         let value = usable.then_some(f.value.as_str());
         values
             .entry((f.subject.as_str(), f.predicate.as_str()))
-            .and_modify(|v| {
-                if *v != value {
-                    *v = None;
-                }
-            })
+            // Even identical duplicates cannot prove a unique identity line.
+            .and_modify(|v| *v = None)
             .or_insert(value);
     }
     let mut unique = HashMap::new();
@@ -115,7 +118,21 @@ pub(super) fn rebase(old: &Graph, g: &mut Graph, input: &Input) -> Delta {
     // Losing a duplicate row must not let its decision win by iteration order.
     // Multiple predicates citing the very same line are still unambiguous.
     let mut earlier = HashMap::new();
+    let mut claims = HashSet::new();
+    let mut ambiguous = HashSet::new();
     for f in old.facts.iter().filter(|f| f.doc == input.doc) {
+        // Two decisions on the same source line must not be resolved by
+        // whichever row happens to come first in the database.
+        if !claims.insert((
+            &f.quote,
+            &f.predicate,
+            &f.subject,
+            &f.value,
+            &f.object,
+            &f.date,
+        )) {
+            ambiguous.insert((&f.quote, &f.predicate));
+        }
         if earlier
             .insert(&f.quote, f.line)
             .is_some_and(|line| line != f.line)
@@ -158,7 +175,8 @@ pub(super) fn rebase(old: &Graph, g: &mut Graph, input: &Input) -> Delta {
             .push(i);
     }
     for f in old.facts.iter().filter(|f| f.doc == input.doc) {
-        let same = field_unchanged(old, g, &f.predicate);
+        let same =
+            field_unchanged(old, g, &f.predicate) && !ambiguous.contains(&(&f.quote, &f.predicate));
         let line = positions.get(f.quote.as_str()).copied().unwrap_or_default();
         let candidates = previously
             .get(&(f.predicate.as_str(), label(&before, &f.subject)))
@@ -181,6 +199,14 @@ pub(super) fn rebase(old: &Graph, g: &mut Graph, input: &Input) -> Delta {
             if !matched.insert(i) {
                 delta.retired += 1;
                 continue;
+            }
+            delta.carried.insert(n.id.clone());
+            if f.status == "accepted" {
+                for (from, to) in [(&n.subject, &f.subject), (&n.object, &f.object)] {
+                    if !to.is_empty() && before[to.as_str()].aliases.is_empty() {
+                        delta.links.insert(from.clone(), to.clone());
+                    }
+                }
             }
             if n.status == "pending" && f.status != "pending" {
                 replacements.push((i, f.status.clone()));
@@ -214,6 +240,12 @@ pub(super) fn rebase(old: &Graph, g: &mut Graph, input: &Input) -> Delta {
                     missing.insert(id.clone(), before[id.as_str()].clone());
                 }
             }
+            delta.carried.insert(f.id.clone());
+            for id in [&f.subject, &f.object] {
+                if !id.is_empty() && f.status == "accepted" {
+                    delta.links.insert(id.clone(), id.clone());
+                }
+            }
             attach.push(Fact {
                 hash: input.hash.clone(),
                 line,
@@ -241,7 +273,9 @@ pub(super) fn rebase(old: &Graph, g: &mut Graph, input: &Input) -> Delta {
     for (i, status) in replacements {
         g.facts[i].status = status;
     }
-    g.entities.extend(missing.into_values());
+    let mut restored: Vec<_> = missing.into_values().collect();
+    restored.sort_by(|a, b| a.id.cmp(&b.id));
+    g.entities.extend(restored);
     g.facts.extend(attach);
     delta
 }
@@ -329,6 +363,10 @@ mod tests {
             (body.replace("PX-17", "PX-18"), "pending"),
             (body.replace("东岸", "南岸"), "pending"),
             (body.replace("地区：东岸", ""), "pending"),
+            (
+                body.replace("地区：东岸", "地区：东岸\n地区：东岸"),
+                "pending",
+            ),
             (
                 body.replace("地区：东岸", "地区：东岸\n地区：南岸"),
                 "pending",

@@ -836,3 +836,94 @@ fn empty_intersection_should_still_search_documents() {
     assert!(r.ids.is_empty() && !r.text.contains("0人次"));
     assert_eq!(ask(&g, SUM).unwrap().status, "full");
 }
+
+#[test]
+fn workplace_questions_need_the_typed_employer_and_both_links() {
+    let mut g = keyed_project();
+    for q in [
+        "远航计划的负责人在哪家单位工作？",
+        "请帮我查一下 P-001 的牵头人在哪个单位任职？",
+        "麻烦查一下远航计划负责人在哪家单位上班。",
+    ] {
+        let r = ask(&g, q).unwrap_or_else(|| panic!("{q}"));
+        assert_eq!(r.status, "full");
+        assert!(r.text.ends_with("石桥公司"));
+        assert!(r.ids.contains(&"owner".into()) && r.ids.contains(&"employer".into()));
+    }
+    let q = "远航计划的负责人在哪家单位工作？";
+    for index in [0, 1] {
+        g.facts[index].status = "pending".into();
+        assert!(ask(&g, q).is_none_or(|r| r.status != "full" && !r.text.contains("石桥公司")));
+        g.facts[index].status = "accepted".into();
+    }
+    g.facts.remove(1);
+    assert!(ask(&g, q).is_none_or(|r| r.status != "full" && !r.text.contains("石桥公司")));
+}
+
+#[test]
+fn conversational_language_cannot_swallow_conditions_or_guess_a_namesake() {
+    let mut g = project();
+    for q in [
+        "张三不在哪家单位工作？",
+        "张三可能在哪家单位工作？",
+        "张三在哪里工作？",
+        "张三在哪家单位工作的哪个部门？",
+        "请帮我查一下远航计划负责人在哪家单位工作，电话是多少？",
+        "张三不再在哪家单位任职？",
+        "石桥公司在哪家单位工作？",
+        "远航计划的负责人在哪家单位工作？请用英文说明。",
+        "张三在哪家单位工作，哪天？",
+    ] {
+        assert!(ask(&g, q).is_none(), "{q}");
+    }
+    let q = "张三在哪家单位工作？";
+    let r = ask(&g, q).unwrap();
+    assert_eq!(r.ids, vec!["employer"]);
+    g.entities.push(Entity {
+        id: "b".into(),
+        ..g.entities[1].clone()
+    });
+    g.facts.push(Fact {
+        id: "b-job".into(),
+        subject: "b".into(),
+        ..g.facts[1].clone()
+    });
+    let r = ask(&g, q).unwrap();
+    assert_eq!(r.status, "ambiguous");
+    assert!(r.ids.is_empty());
+    assert_eq!(r.choices.len(), 2);
+    assert!(clarify(&g, q, "unrelated").is_none());
+    g.schema
+        .fields
+        .iter_mut()
+        .find(|f| f.id == "employer")
+        .unwrap()
+        .name = "实习于".into();
+    assert!(ask(&g, q).is_none());
+}
+
+#[test]
+fn polite_queries_preserve_ids_and_date_phrases_require_date_fields() {
+    let mut g = keyed_project();
+    add(&mut g, "guide", GUIDE);
+    assert!(ask(&g, "请帮我查一下远航计划的预算。")
+        .unwrap()
+        .text
+        .ends_with("2.45元"));
+    assert!(ask(&g, "请帮我查一下 P-001A 的预算。").is_none());
+    for q in [
+        "YH-0505 活动日期是哪天？",
+        "请查一下 YH-0505 的活动日期是几月几日？",
+    ] {
+        let r = ask(&g, q).unwrap_or_else(|| panic!("{q}"));
+        assert_eq!(r.status, "full");
+        assert!(r.text.ends_with("2026-04-08"));
+    }
+    for q in [
+        "YH-0505 活动日期推迟到哪天？",
+        "YH-0505 的主持人代号是哪天？",
+        "不要帮我查一下远航计划的预算。",
+    ] {
+        assert!(ask(&g, q).is_none(), "{q}");
+    }
+}

@@ -1,0 +1,31 @@
+.ink-resume {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-selected);
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ink-resume > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.ink-resume > svg {
+  color: var(--ui-accent);
+}
+.ink-resume small {
+  display: block;
+  color: var(--ui-muted);
+}
+.attribute-workspace > .ink-resume {
+  border-radius: 0;
+  max-height: 24vh;
+  overflow: auto;
+}

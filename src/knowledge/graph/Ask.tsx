@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChooseSubject, type SubjectOption } from "./ChooseSubject";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowUpRight,
@@ -15,10 +16,26 @@ import { useGraph } from "./context";
 import { Evidence } from "./Review";
 import { followUp } from "./follow";
 
-type Turn = { q: string; reply: Reply; revision: string };
-export function Ask({ initial }: { initial: string }) {
-  const { g, entities, fields, projectId, revision, dirty, run, alive, go } =
-    useGraph();
+type Turn = { q: string; reply: Reply; revision: string; chosen?: string };
+export function Ask({
+  initial,
+  autoAsk = false,
+}: {
+  initial: string;
+  autoAsk?: boolean;
+}) {
+  const {
+    g,
+    docs,
+    entities,
+    fields,
+    projectId,
+    revision,
+    dirty,
+    run,
+    alive,
+    go,
+  } = useGraph();
   const input = useRef<HTMLInputElement>(null);
   const [q, fill] = useState(initial),
     [turns, remember] = useState<Turn[]>([]),
@@ -59,6 +76,26 @@ export function Ask({ initial }: { initial: string }) {
     );
   const matched = new Map(g.facts.map((row) => [row.id, row]));
   const ambiguous = result?.status === "ambiguous";
+  const subjects: SubjectOption[] = (result?.choices ?? []).flatMap(
+    (option) => {
+      const entity = entities.get(option.entityId);
+      const row = matched.get(option.factId);
+      const doc = row && docs.get(row.doc);
+      if (!entity || !row || !doc) return [];
+      return [
+        {
+          key: option.key,
+          name: entity.name,
+          kind: entity.kind,
+          relevant: option.relevant,
+          date: row.date,
+          quote: row.quote,
+          title: doc.title,
+          line: row.line,
+        },
+      ];
+    },
+  );
   const rows = (ambiguous ? result?.candidates : result?.ids) ?? [];
   const labels: Record<string, string> = {
     full: t("已找到依据", "Verified sources"),
@@ -81,13 +118,18 @@ export function Ask({ initial }: { initial: string }) {
     write(value);
     more(30);
   }
-  function ask() {
+  function ask(chosen?: SubjectOption) {
     if (!question || dirty) return;
     run(async () => {
       const reply = await invoke<Reply>("graph_ask", {
         projectId,
         question,
         expected: revision,
+        ...(chosen && { choice: chosen.key }),
+      }).catch((error) => {
+        // Don't keep showing potentially stale comparison lines on retry.
+        if (alive()) remember([]);
+        throw error;
       });
       if (!alive()) return;
       more(30);
@@ -95,10 +137,38 @@ export function Ask({ initial }: { initial: string }) {
       fill(question);
       remember([
         ...(base ? turns.slice(-4) : []),
-        { q: question, reply, revision },
+        { q: question, reply, revision, chosen: chosen?.title },
       ]);
     });
   }
+  // Save-and-ask can finish in the same tick as mounting this tab. Wait for
+  // the parent to release its save lock. StrictMode cancels its first timer.
+  useEffect(() => {
+    if (!autoAsk || dirty || !initial.trim()) return;
+    const timer = window.setTimeout(() => ask(), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const evidence = (
+    <>
+      {!!rows.length && (
+        <strong>
+          {ambiguous
+            ? t("待区分的原句", "Possible matches")
+            : t("核对依据", "Supporting facts")}{" "}
+          · {rows.length}
+        </strong>
+      )}
+      {rows.slice(0, limit).map((id, i) => {
+        const fact = matched.get(id);
+        return fact ? <Evidence key={id} f={fact} number={i + 1} /> : null;
+      })}
+      {rows.length > limit && (
+        <button type="button" onClick={() => more(limit + 30)}>
+          {t("更多依据", "More evidence")}
+        </button>
+      )}
+    </>
+  );
   return (
     <div className="kg-wrap kg-stack kg-ask">
       <div className="kg-line">
@@ -219,87 +289,117 @@ export function Ask({ initial }: { initial: string }) {
         </div>
       ) : result ? (
         <div className="kg-stack">
-          <div
-            className={
-              "kg-stack kg-paper kg-answer" + (ok ? "" : " kg-unresolved")
-            }
-            role="status"
-          >
-            <div className="kg-line">
-              {ok ? <CircleCheck /> : <BadgeHelp />}
-              <strong>
-                {labels[result.status ?? ""] ?? t("图谱结果", "Graph result")}
-              </strong>
-              {turns.length > 1 && (
-                <button
-                  type="button"
-                  className="kg-link kg-right"
-                  onClick={() => {
-                    remember(turns.slice(0, -1));
-                    write(turns[turns.length - 2].q);
-                    more(30);
-                  }}
-                >
-                  <Undo2 />
-                  {t("上一问", "Previous question")}
-                </button>
-              )}
-            </div>
-            <div>{result.text}</div>
-            <div className="kg-line">
-              {ok &&
-                result.ids.length > 0 &&
-                (result.anchor ||
-                  (result.aggregate &&
-                    /春季|夏季|秋季|冬季|\b(spring|summer|fall|winter|autumn)\b/i.test(
-                      q,
-                    ))) && (
+          {(!subjects.length || turns.length > 1) && (
+            <div
+              className={
+                "kg-stack kg-paper kg-answer" + (ok ? "" : " kg-unresolved")
+              }
+              role="status"
+            >
+              <div className="kg-line">
+                {ok ? <CircleCheck /> : <BadgeHelp />}
+                <strong>
+                  {labels[result.status ?? ""] ?? t("图谱结果", "Graph result")}
+                </strong>
+                {turns.length > 1 && (
                   <button
+                    type="button"
+                    className="kg-link kg-right"
                     onClick={() => {
-                      follow(true);
-                      write("");
+                      remember(turns.slice(0, -1));
+                      write(turns[turns.length - 2].q);
+                      more(30);
                     }}
                   >
-                    <CornerDownRight />
-                    {t("继续追问", "Follow up")}
+                    <Undo2 />
+                    {t("上一问", "Previous question")}
                   </button>
                 )}
-              {result.status === "clarify" && (
-                <button
-                  onClick={() => {
-                    input.current?.focus();
-                    input.current?.select();
-                  }}
-                >
-                  {t("修改问题", "Edit question")}
-                </button>
+              </div>
+              {turn?.chosen && (
+                <div className="kg-line">
+                  <small>
+                    {t("本次选自", "Selected for this question")} ·{" "}
+                    {turn.chosen}
+                  </small>
+                  <button
+                    type="button"
+                    className="kg-link"
+                    onClick={() => ask()}
+                  >
+                    {t("重新选择", "Choose again")}
+                  </button>
+                </div>
               )}
-              {!ok && result.status && result.status !== "clarify" && (
-                <button onClick={() => go(review ? "review" : "sources")}>
-                  {review
-                    ? t("前往核对", "Go to review")
-                    : t("补充资料", "Add sources")}
+              <div>{result.text}</div>
+              <div className="kg-line">
+                {ok &&
+                  result.ids.length > 0 &&
+                  (result.anchor ||
+                    (result.aggregate &&
+                      /春季|夏季|秋季|冬季|\b(spring|summer|fall|winter|autumn)\b/i.test(
+                        q,
+                      ))) && (
+                    <button
+                      onClick={() => {
+                        follow(true);
+                        write("");
+                      }}
+                    >
+                      <CornerDownRight />
+                      {t("继续追问", "Follow up")}
+                    </button>
+                  )}
+                {result.status === "clarify" && (
+                  <button
+                    onClick={() => {
+                      input.current?.focus();
+                      input.current?.select();
+                    }}
+                  >
+                    {t("修改问题", "Edit question")}
+                  </button>
+                )}
+                {!ok &&
+                  !subjects.length &&
+                  result.status &&
+                  result.status !== "clarify" && (
+                    <button onClick={() => go(review ? "review" : "sources")}>
+                      {review
+                        ? t("前往核对", "Go to review")
+                        : t("补充资料", "Add sources")}
+                      <ArrowUpRight />
+                    </button>
+                  )}
+              </div>
+            </div>
+          )}
+          {ambiguous && subjects.length > 0 && (
+            <ChooseSubject
+              key={revision + q}
+              choices={subjects}
+              confirm={ask}
+              cancel={() => reset(q)}
+            />
+          )}
+          {ambiguous && subjects.length ? (
+            <details className="kg-once-more">
+              <summary>
+                {t(
+                  "查看所有原句或核对同名对象",
+                  "Inspect sources or review matching records",
+                )}
+              </summary>
+              <div className="kg-stack">
+                {evidence}
+                <button type="button" onClick={() => go("review")}>
+                  {t("前往核对", "Go to review")}
                   <ArrowUpRight />
                 </button>
-              )}
-            </div>
-          </div>
-          {!!rows.length && (
-            <strong>
-              {ambiguous
-                ? t("待区分的原句", "Possible matches")
-                : t("核对依据", "Supporting facts")}{" "}
-              · {rows.length}
-            </strong>
-          )}
-          {rows.slice(0, limit).map((id, i) => {
-            const fact = matched.get(id);
-            return fact ? <Evidence key={id} f={fact} number={i + 1} /> : null;
-          })}
-          {rows.length > limit && (
-            <button type="button" onClick={() => more(limit + 30)}>
-              {t("更多依据", "More evidence")}
-            </button>
+              </div>
+            </details>
+          ) : (
+            evidence
           )}
         </div>
       ) : (

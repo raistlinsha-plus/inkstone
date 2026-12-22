@@ -180,7 +180,15 @@ import type {
   Workspace,
 } from "./types";
 
-type OpeningSource = SearchResult & { requireVersion?: true };
+type OpeningSource = SearchResult & { requireVersion?: true; graphProjectId?: string };
+
+async function currentGraphCitation(projectId: string, source: SearchResult) {
+  if (!source.documentId || source.startLine !== source.endLine) return false;
+  return invoke("graph_check_citation", { citation: {
+    projectId, documentId: source.documentId, path: source.path,
+    hash: source.hash, line: source.startLine, quote: source.text,
+  }}).catch(() => false);
+}
 type HistoryOrigin = ClipOrigin & { fromSearch?: true };
 
 // Check the in-memory draft as well as the stored one. Debounced edits may
@@ -192,6 +200,7 @@ function guardHistoryDraft(turn: string, leaf: string | null, draft: string, con
   if (conflict) throw Error(historyDraftWarning(t));
 }
 type CitationPreview = {
+  graphProjectId?: string;
   source: SearchResult;
   choices: SearchResult[];
   trigger?: HTMLButtonElement;
@@ -2131,6 +2140,18 @@ export default function App() {
         };
         content = file.content;
         recovered = false;
+      }
+      if (target?.graphProjectId) {
+        // Space switching and draft prompts can outlive the initial check.
+        const valid = target.graphProjectId === workspaceRef.current?.managedProjectId &&
+          target.path === path && !file.missing && target.hash === file.hash &&
+          content === file.content && target.endLine <= content.split("\n").length &&
+          await currentGraphCitation(target.graphProjectId, target);
+        if (!current() || !inputReady()) return false;
+        if (!valid) {
+          notify(t("图谱或原文已变化，请重新提问。", "The graph or source changed. Ask again."));
+          return false;
+        }
       }
       if (
         target &&
@@ -4410,6 +4431,15 @@ export default function App() {
   );
   const citedSource = citationPreview?.source;
   const externalCitation = citedSource?.external;
+  // Native graph answers use ordinary source rows, even in standalone chat.
+  // Never interpret these project-relative paths in the incidental workspace.
+  const graphCitation = generalAsk && !externalCitation && citedSource?.matchKind === "graph";
+  const graphProjectId = citationPreview?.graphProjectId;
+  const graphDocument = graphCitation && graphProjectId &&
+    libraryView.projects.some((p) => p.id === graphProjectId && !p.archived)
+    ? libraryView.documents.find((doc) => doc.projectId === graphProjectId &&
+        doc.id === citedSource?.documentId && doc.path === citedSource?.path && doc.status === "ready")
+    : undefined;
   const citedDocument =
     externalCitation?.kind === "document"
       ? libraryView.documents.find(
@@ -4502,7 +4532,19 @@ export default function App() {
           ? { root: workspace.root, path: visibleDocument.path, mode, position: originPosition }
           : undefined
       );
-      const opened = externalCitation
+      let opened: boolean | undefined;
+      if (graphCitation) {
+        const epoch = workspaceEpoch.current;
+        const sequence = openSequence.current;
+        if (!graphDocument || !graphProjectId ||
+            !(await currentGraphCitation(graphProjectId, citedSource))) {
+          notify(t("图谱或原文已变化，请重新提问。", "The graph or source changed. Ask again."));
+          return;
+        }
+        if (epoch !== workspaceEpoch.current || sequence !== openSequence.current || navigationBlocked()) return;
+        opened = await openLibraryDocument(graphDocument,
+          { ...citedSource, graphProjectId, requireVersion: true }, workbenchOpen);
+      } else opened = externalCitation
         ? citedDocument &&
           citedTarget &&
           (await openLibraryDocument(
@@ -4567,7 +4609,7 @@ export default function App() {
         <EvidencePreview
           source={citedSource}
           busy={chatBusy || citationOpening}
-          unavailable={Boolean(
+          unavailable={graphCitation ? !graphDocument : Boolean(
             citedSource.documentId &&
             workspace?.managedProjectId &&
             !libraryView.documents.some(
@@ -6010,7 +6052,7 @@ export default function App() {
                         : null
                     }
                     workbench={workbenchOpen}
-                    onOpen={(source, choices, trigger) => {
+                    onOpen={(source, choices, trigger, graphProjectId) => {
                       if (citationOpenInFlight.current) return;
                       const selected =
                         choices.find((choice) =>
@@ -6019,6 +6061,7 @@ export default function App() {
                             : choice === source,
                         ) ?? source;
                       setCitationPreview({
+                        graphProjectId,
                         source: selected,
                         choices,
                         trigger,

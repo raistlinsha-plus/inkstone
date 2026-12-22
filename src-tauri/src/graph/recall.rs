@@ -26,6 +26,8 @@ fn item(s: &service::Snapshot, f: &Fact, n: usize) -> Option<SearchResult> {
         match_kind: "graph".into(),
     })
 }
+pub(crate) mod citation;
+pub(crate) mod clarify;
 mod rank;
 use rank::ranked;
 
@@ -162,6 +164,7 @@ fn response(s: &service::Snapshot, question: &str, reply: Reply) -> Result<ChatR
     }
     let mut trace = crate::assistant_sources::Trace {
         route: "local".into(),
+        graph_revision: (!reply.choices.is_empty()).then(|| stamp(s)),
         ..Default::default()
     };
     trace.steps.push(format!(

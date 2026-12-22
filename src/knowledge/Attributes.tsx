@@ -1,3 +1,4 @@
+import { KnowledgeSelect } from "./KnowledgeSelect";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -28,6 +29,10 @@ import {
   schema,
 } from "./attributeModel";
 import "./attributes.css";
+import ExtractionResume, {
+  useExtractionSession,
+  type Continuation,
+} from "./ExtractionResume";
 import { LoadState } from "./graph/LoadState";
 import PropertyQuestions from "./PropertyQuestions";
 
@@ -68,7 +73,7 @@ function templates() {
     ],
   ];
 }
-type Response = { revision: string; value: Sheet };
+type Response = { revision: string; value: Sheet; resumable?: boolean };
 type Item = { doc: Doc; source: Source };
 type Point = { doc: Doc; field: Field };
 const title = (d: Doc) => d.title.replace(/\.(markdown|md|txt)$/i, "");
@@ -79,12 +84,14 @@ export default function Attributes({
   onClose,
   onOpen,
   initial,
+  onMap,
 }: {
   docs: Doc[];
   projectId: string;
   onClose: () => void;
   onOpen: (d: Doc) => void;
   initial: string[];
+  onMap?: (ids: string[]) => void;
 }) {
   const [sheet, setSheet] = useState<Sheet>(empty),
     revision = useRef(""),
@@ -109,7 +116,7 @@ export default function Attributes({
     [focus, center] = useState(""),
     [link, join] = useState("");
   const [preview, confirm] = useState<Item[]>([]),
-    [remaining, resume] = useState<Item[]>([]),
+    [resumable, setResumable] = useState(false),
     [progress, report] = useState(""),
     pause = useRef(false),
     [ai, model] = useState(false);
@@ -121,6 +128,13 @@ export default function Attributes({
   const [attempt, retry] = useState(0);
   const [checking, setChecking] = useState("");
   const fieldRevision = schema(sheet.fields);
+  const session = useExtractionSession(
+    projectId,
+    "properties",
+    sheet.fields,
+    revision.current,
+    resumable,
+  );
   useEffect(() => {
     alive.current = true;
     let disposed = false;
@@ -128,13 +142,15 @@ export default function Attributes({
     setBusy(true);
     void (async () => {
       try {
-        const { revision: r, value: v } = await invoke<Response>(
-          "attribute_sheet",
-          { projectId },
-        );
+        const {
+          revision: r,
+          value: v,
+          resumable,
+        } = await invoke<Response>("attribute_sheet", { projectId });
         if (disposed) return;
         revision.current = r;
         setSheet(v);
+        setResumable(!!resumable);
         // An explicit document selection takes precedence for this visit.
         // Keep the saved view intact for the next ordinary space visit.
         search(initial.length ? "" : (v.view?.query ?? ""));
@@ -270,6 +286,11 @@ export default function Attributes({
   function start(sample: boolean) {
     void guard(async () => {
       closeSide();
+      const count = sample ? 3 : max;
+      if (!ai) {
+        await run(scope.slice(0, count));
+        return;
+      }
       const batch: Item[] = [];
       const failed = { ...errors },
         latest = { ...hashes };
@@ -315,54 +336,97 @@ export default function Attributes({
         say(t("已停止准备，可重新选择范围。", "Stopped before extraction."));
         return;
       }
-      if (ai) confirm(batch);
-      else await run(batch, failed);
+      confirm(batch);
     });
   }
-  async function run(items: Item[], initialErrors = errors) {
+  async function run(queue: Doc[], previous?: Continuation, prepared?: Item[]) {
+    if (!queue.length) return;
     const next = { ...sheet, rows: { ...sheet.rows } },
-      failed = { ...initialErrors };
+      failed = { ...errors },
+      latest = { ...hashes };
     let ok = 0;
     pause.current = false;
     confirm([]);
-    resume([]);
-    for (const [i, { doc, source: s }] of items.entries()) {
-      if (!alive.current || pause.current) {
-        resume(items.slice(i));
-        break;
-      }
-      report(i + 1 + " / " + items.length + " · " + title(doc));
-      try {
-        if (!ai && i % 10 === 0)
-          await new Promise((resolve) => setTimeout(resolve, 0));
-        const fields = sheet.fields.filter(
-          (f) => !sheet.rows[doc.id]?.cells[f.id]?.locked,
-        );
-        const hits =
-          ai && fields.length
-            ? await invoke<Hit[]>("attribute_extract", {
-                projectId,
-                id: doc.id,
-                hash: s.hash,
-                target: s.target,
-                fields,
-              })
-            : undefined;
-        next.rows[doc.id] = extract(sheet.fields, s, sheet.rows[doc.id], hits);
+    closeSide();
+    const remote = !!prepared;
+    const token =
+      previous?.token ??
+      (await session.begin(
+        queue.map((d) => d.id),
+        remote,
+      ));
+    let done = false;
+    try {
+      for (const [i, doc] of queue.entries()) {
+        if (!alive.current || pause.current) break;
+        report(i + 1 + " / " + queue.length + " · " + title(doc));
+        let candidate: Sheet["rows"][string], hash: string;
+        try {
+          const s = prepared?.[i].source ?? (await read(doc, true, true));
+          if (!alive.current || pause.current) break;
+          hash = s.hash;
+          latest[doc.id] = s.hash;
+          delete failed[doc.id];
+          if (!s.text.trim())
+            throw Error(t("没有可提取的文字", "No text available"));
+          if (previous?.ready.has(doc.id)) {
+            candidate = await session.reuse(token, doc.id, s.hash);
+          } else {
+            if (previous?.remote) continue;
+            const fields = sheet.fields.filter(
+              (f) => !sheet.rows[doc.id]?.cells[f.id]?.locked,
+            );
+            let hits: Hit[] | undefined;
+            if (remote) {
+              await session.step(token, doc.id, s.hash);
+              if (!alive.current || pause.current) break;
+              if (fields.length)
+                hits = await invoke<Hit[]>("attribute_extract", {
+                  projectId,
+                  id: doc.id,
+                  hash: s.hash,
+                  target: s.target,
+                  fields,
+                });
+            }
+            candidate = extract(sheet.fields, s, sheet.rows[doc.id], hits);
+          }
+        } catch (e) {
+          failed[doc.id] = String(e);
+          delete latest[doc.id];
+          if (remote) throw e;
+          continue;
+        }
+        if (!previous?.ready.has(doc.id))
+          await session.step(token, doc.id, hash, candidate);
+        next.rows[doc.id] = candidate;
         ok++;
-        delete failed[doc.id];
-      } catch (e) {
-        failed[doc.id] = String(e);
+      }
+      if (!alive.current) return;
+      if (pause.current) {
+        say(
+          token
+            ? t("进度已保留，可稍后继续。", "Progress saved. Resume later.")
+            : t("已暂停，请重新提取。", "Paused. Try extracting again."),
+        );
+        return;
+      }
+      if (ok) await save(next);
+      await session.clear(token);
+      done = true;
+      say(
+        t("已提取 ", "Processed ") +
+          ok +
+          t(" 篇 · 需检查 ", " · Check ") +
+          Object.keys(failed).length,
+      );
+    } finally {
+      if (alive.current) {
+        setErrors(failed);
+        setHashes(latest);
+        if (token && !done) await session.refresh();
       }
     }
-    if (ok) await save(next);
-    setErrors(failed);
-    say(
-      t("已提取 ", "Processed ") +
-        ok +
-        t(" 篇 · 需检查 ", " · Check ") +
-        Object.keys(failed).length,
-    );
   }
   const cell = point && sheet.rows[point.doc.id]?.cells[point.field.id];
   const currentLink = cell?.hash === source?.hash ? cell?.entity : undefined;
@@ -613,7 +677,17 @@ export default function Attributes({
       </ModalDialog>
     );
   }
-  const available = loaded && !busy && !preview.length && !remaining.length;
+  const available = loaded && !busy && !preview.length && !session.blocked;
+  const canMap =
+    !!onMap &&
+    scope.some((d) =>
+      sheet.fields.some((f) => {
+        const cell = sheet.rows[d.id]?.cells[f.id];
+        return (
+          !!cell?.locked && !!cell.hits.length && countable(cell, hashes[d.id])
+        );
+      }),
+    );
   return (
     <ModalDialog
       label={t("空间属性表", "Space properties")}
@@ -692,6 +766,26 @@ export default function Attributes({
           <X />
         </button>
       </header>
+      {!preview.length && !graph && (
+        <ExtractionResume
+          session={session}
+          busy={busy}
+          discard={(token) => void guard(() => session.clear(token))}
+          onResume={(previous) =>
+            void guard(async () => {
+              const byId = new Map(docs.map((d) => [d.id, d]));
+              const batch = previous.ids.flatMap((id) =>
+                byId.has(id) ? [byId.get(id)!] : [],
+              );
+              if (!batch.length) {
+                await session.refresh();
+                return;
+              }
+              await run(batch, previous);
+            })
+          }
+        />
+      )}
       {!preview.length && !graph && sheet.fields.length > 0 && (
         <div className="attr-tools">
           <input
@@ -700,7 +794,7 @@ export default function Attributes({
             value={query}
             onChange={(e) => search(e.target.value)}
           />
-          <select
+          <KnowledgeSelect
             aria-label={t("筛选", "Filter")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -710,7 +804,7 @@ export default function Attributes({
             <option value="pending">{t("待核对", "For review")}</option>
             <option value="partial">{t("未读完", "Partial")}</option>
             <option value="failed">{t("未能处理", "Failed")}</option>
-          </select>
+          </KnowledgeSelect>
           <button
             disabled={!available}
             onClick={() =>
@@ -726,7 +820,7 @@ export default function Attributes({
             <Plus />
             {t("属性", "Property")}
           </button>
-          <select
+          <KnowledgeSelect
             disabled={!available}
             value={ai ? "ai" : "local"}
             aria-label={t("提取方式", "Extraction method")}
@@ -734,7 +828,7 @@ export default function Attributes({
           >
             <option value="local">{t("本地规则", "Local rules")}</option>
             <option value="ai">{t("模型辅助", "AI assisted")}</option>
-          </select>
+          </KnowledgeSelect>
           <button
             disabled={!available || !scope.length}
             onClick={() => start(true)}
@@ -798,7 +892,15 @@ export default function Attributes({
                     (x) => x.source.target === preview[0].source.target,
                   )
                 }
-                onClick={() => void guard(() => run(preview))}
+                onClick={() =>
+                  void guard(() =>
+                    run(
+                      preview.map((i) => i.doc),
+                      undefined,
+                      preview,
+                    ),
+                  )
+                }
               >
                 {t("确认发送", "Send")}
               </button>
@@ -824,7 +926,7 @@ export default function Attributes({
               </p>
             ) : (
               <>
-                <select
+                <KnowledgeSelect
                   aria-label={t("定位实体", "Find entity")}
                   value={active.entity}
                   onChange={(e) => center(e.target.value)}
@@ -835,7 +937,7 @@ export default function Attributes({
                       {title(docs.find((d) => d.id === n.doc)!)}
                     </option>
                   ))}
-                </select>
+                </KnowledgeSelect>
                 <h3>
                   {active.value} · {neighbors.length} {t("处来源", "sources")}
                 </h3>
@@ -1070,7 +1172,7 @@ export default function Attributes({
             </label>
             <label>
               {t("类型", "Type")}
-              <select
+              <KnowledgeSelect
                 value={field.kind}
                 disabled={sheet.fields.some((f) => f.id === field.id)}
                 onChange={(e) =>
@@ -1082,7 +1184,7 @@ export default function Attributes({
                     {v}
                   </option>
                 ))}
-              </select>
+              </KnowledgeSelect>
             </label>
             {field.kind === "select" && (
               <label>
@@ -1213,7 +1315,7 @@ export default function Attributes({
             )}
             <label>
               {t("建立关系", "Link entity")}
-              <select value={link} onChange={(e) => join(e.target.value)}>
+              <KnowledgeSelect value={link} onChange={(e) => join(e.target.value)}>
                 <option value="">
                   {currentLink
                     ? t("保持原关联", "Keep current link")
@@ -1231,7 +1333,7 @@ export default function Attributes({
                     {title(docs.find((d) => d.id === n.doc)!)}
                   </option>
                 ))}
-              </select>
+              </KnowledgeSelect>
             </label>
             {link && link !== "+" && link !== "-" && (
               <p>
@@ -1346,15 +1448,14 @@ export default function Attributes({
                 {t("批量核对", "Review matches")} · {reviewed.length}
               </button>
             )}
-            {!!remaining.length && (
-              <>
-                <button onClick={() => void guard(() => run(remaining))}>
-                  {t("继续", "Resume")} · {remaining.length}
-                </button>
-                <button onClick={() => resume([])}>
-                  {t("取消剩余", "Cancel rest")}
-                </button>
-              </>
+            {canMap && !graph && !preview.length && (
+              <button
+                disabled={!available}
+                onClick={() => onMap?.(scope.map((d) => d.id))}
+              >
+                <Network />
+                {t("映射到图谱", "Map to graph")}
+              </button>
             )}
             {!preview.length && !!sheet.fields.length && (
               <>
