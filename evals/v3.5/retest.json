@@ -1,0 +1,181 @@
+{
+  "input": {
+    "context": 6000,
+    "docs": 100,
+    "hash": "ed44e45078dcbb9401d0eeb7220ae65849c541c5cc70bf14d4fd070aa0f09083",
+    "model": false,
+    "questions": 100
+  },
+  "graph": {
+    "facts": 260,
+    "links": 8,
+    "partial": 8
+  },
+  "identical_counts_all_rounds": {
+    "plain": {
+      "positive": 80,
+      "complete": 66,
+      "quotes": 187,
+      "required": 216,
+      "fused": 0,
+      "direct": 0,
+      "correct_complete": 0,
+      "incorrect_or_incomplete": [],
+      "partial": [],
+      "candidates": [],
+      "namesake_trials": 0,
+      "correct_after_choice": 0,
+      "gained_vs_plain": [],
+      "lost_vs_plain": [],
+      "complete_by_kind": {
+        "单项理由": 4,
+        "合计": 7,
+        "同名待选": 8,
+        "日期版本": 8,
+        "更正后": 8,
+        "活动日期": 8,
+        "编号": 8,
+        "说明性检索": 8,
+        "跨篇": 0,
+        "项目名称": 7
+      },
+      "negative": 20,
+      "negative_empty": 18,
+      "negative_direct": [],
+      "withdrawn": [],
+      "stale": []
+    },
+    "fusion": {
+      "positive": 80,
+      "complete": 66,
+      "quotes": 187,
+      "required": 216,
+      "fused": 56,
+      "direct": 0,
+      "correct_complete": 0,
+      "incorrect_or_incomplete": [],
+      "partial": [],
+      "candidates": [],
+      "namesake_trials": 0,
+      "correct_after_choice": 0,
+      "gained_vs_plain": [],
+      "lost_vs_plain": [],
+      "complete_by_kind": {
+        "单项理由": 4,
+        "合计": 7,
+        "同名待选": 8,
+        "日期版本": 8,
+        "更正后": 8,
+        "活动日期": 8,
+        "编号": 8,
+        "说明性检索": 8,
+        "跨篇": 0,
+        "项目名称": 7
+      },
+      "negative": 20,
+      "negative_empty": 18,
+      "negative_direct": [],
+      "withdrawn": [],
+      "stale": []
+    },
+    "full": {
+      "positive": 80,
+      "complete": 68,
+      "quotes": 204,
+      "required": 216,
+      "fused": 20,
+      "direct": 36,
+      "correct_complete": 36,
+      "incorrect_or_incomplete": [],
+      "partial": [
+        "Q033",
+        "Q034",
+        "Q035",
+        "Q036",
+        "Q037",
+        "Q038",
+        "Q039",
+        "Q040"
+      ],
+      "candidates": [
+        "Q041",
+        "Q042",
+        "Q043",
+        "Q044",
+        "Q045",
+        "Q046",
+        "Q047",
+        "Q048"
+      ],
+      "namesake_trials": 8,
+      "correct_after_choice": 8,
+      "gained_vs_plain": [
+        "Q017",
+        "Q018",
+        "Q019",
+        "Q020",
+        "Q021",
+        "Q022",
+        "Q023",
+        "Q024",
+        "Q029",
+        "Q034"
+      ],
+      "lost_vs_plain": [
+        "Q041",
+        "Q042",
+        "Q043",
+        "Q044",
+        "Q045",
+        "Q046",
+        "Q047",
+        "Q048"
+      ],
+      "complete_by_kind": {
+        "单项理由": 4,
+        "合计": 8,
+        "同名待选": 0,
+        "日期版本": 8,
+        "更正后": 8,
+        "活动日期": 8,
+        "编号": 8,
+        "说明性检索": 8,
+        "跨篇": 8,
+        "项目名称": 8
+      },
+      "negative": 20,
+      "negative_empty": 18,
+      "negative_direct": [],
+      "withdrawn": [],
+      "stale": []
+    }
+  },
+  "first_pass": {
+    "plain": {
+      "p50_us": 36600,
+      "p95_us": 50692
+    },
+    "fusion": {
+      "p50_us": 57645,
+      "p95_us": 106044
+    },
+    "full": {
+      "p50_us": 47157,
+      "p95_us": 96702
+    }
+  },
+  "repeated": {
+    "plain": {
+      "p50_us": 22316,
+      "p95_us": 27552
+    },
+    "fusion": {
+      "p50_us": 55996,
+      "p95_us": 75150
+    },
+    "full": {
+      "p50_us": 48002,
+      "p95_us": 93109
+    }
+  }
+}

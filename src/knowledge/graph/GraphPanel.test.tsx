@@ -131,6 +131,8 @@ function mock(graph: Graph = empty) {
       }
       return { ...state };
     }
+    if (name === "extraction_session")
+      return args.request.action === "begin" ? "task-1" : null;
     if (name === "graph_source") return input;
     if (name === "graph_extract") {
       expect(args.hash).toBe(input.hash);
@@ -925,4 +927,310 @@ test("a slow initial graph read may be dismissed with Escape", () => {
   const { onClose } = setup();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(onClose).toHaveBeenCalledOnce();
+});
+
+test("resuming a batch reuses the checked note, scans only pending notes and leaves all facts pending", async () => {
+  const saved = mock();
+  const next = { ...note, id: "next", title: "下篇.md" };
+  const previous = vi.mocked(invoke).getMockImplementation()!;
+  const cached = { ...p, facts: [scalar] };
+  vi.mocked(invoke).mockImplementation(async (name, args: any) => {
+    if (name === "graph_sheet") return { ...saved, resumable: true };
+    if (name === "extraction_session") {
+      switch (args.request.action) {
+        case "review":
+          return {
+            token: "t",
+            remote: false,
+            conflict: false,
+            hidden: 1,
+            items: [
+              { id: "doc1", state: "ready" },
+              { id: "next", state: "pending" },
+              { id: "old", state: "changed" },
+            ],
+          };
+        case "reuse":
+          expect(args.request.doc).toBe("doc1");
+          return cached;
+        case "step":
+          expect(args.request.doc).toBe("next");
+          return null;
+        case "clear":
+          return null;
+      }
+    }
+    if (name === "graph_source" && args.id === next.id)
+      return { ...input, doc: "next" };
+    if (name === "graph_extract")
+      return { ...p, facts: [{ ...edge, doc: "next" }] };
+    return previous(name, args);
+  });
+  setup([], [note, next]);
+  await screen.findByText(/可恢复 1/);
+  click("继续提取");
+  await screen.findByText(/逐条核对原文/);
+  const calls = vi
+    .mocked(invoke)
+    .mock.calls.filter(([cmd]) => cmd === "graph_extract");
+  expect(calls).toEqual([
+    ["graph_extract", expect.objectContaining({ local: true, id: "next" })],
+  ]);
+  expect(saved.value.facts).toEqual([]);
+  expect(button(/核对 · 2/)).toBeTruthy();
+});
+
+test("an isolated sample answer opens without extracting or saving any workspace content", async () => {
+  mock();
+  setup([], []);
+  await screen.findByText("先看一条有出处的答案");
+  vi.mocked(invoke).mockResolvedValueOnce({
+    answer: "预算为 1200 元。",
+    evidence: [{ title: "项目计划.md", line: 3, quote: "预算：1200元" }],
+  });
+  click(/北岸阅读计划的预算是多少/);
+  await screen.findByText("预算为 1200 元。");
+  expect(screen.getByText("预算：1200元")).toBeTruthy();
+  expect(vi.mocked(invoke).mock.calls.map(([cmd]) => cmd)).toEqual([
+    "graph_sheet",
+    "graph_practice",
+  ]);
+  expect(vi.mocked(invoke)).toHaveBeenLastCalledWith("graph_practice", {
+    employer: false,
+  });
+  expect(button("保存图谱").disabled).toBe(true);
+});
+
+test("starter fields go straight into local extraction, then one save and query on the new revision", async () => {
+  const state = mock();
+  setup(["doc1"]);
+  await screen.findByText("先看一条有出处的答案");
+  click(/项目与决策/);
+  expect(state.revision).toBe("1");
+  click(/本地提取/);
+  await screen.findByText(/逐条核对原文/);
+  expect(
+    (
+      vi
+        .mocked(invoke)
+        .mock.calls.find(([cmd]) => cmd === "graph_extract")?.[1] as any
+    ).schema.fields.some((f: any) => f.name === "预算"),
+  ).toBe(true);
+  expect(screen.queryByText("保存并试问")).toBeNull();
+  fireEvent.click(screen.getAllByRole("button", { name: "确认" })[0]);
+  click("保存并试问");
+  await screen.findByText("负责人为许青。");
+  expect(state.value.facts.find((f) => f.id === scalar.id)?.status).toBe(
+    "pending",
+  );
+  expect(state.value.enabled).toBe(false);
+  expect(state.revision).toBe("2");
+  expect(
+    vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "graph_ask"),
+  ).toHaveLength(1);
+  expect(vi.mocked(invoke)).toHaveBeenCalledWith(
+    "graph_ask",
+    expect.objectContaining({ expected: "2", question: "砚台的负责人是谁？" }),
+  );
+});
+
+test("a failed save never launches a query or loses the review", async () => {
+  mock();
+  setup(["doc1"]);
+  await screen.findByText("选择本空间的笔记");
+  click(/本地提取/);
+  await screen.findByText(/逐条核对原文/);
+  fireEvent.click(screen.getAllByRole("button", { name: "确认" })[0]);
+  vi.mocked(invoke).mockRejectedValueOnce("来源已更新");
+  click("保存并试问");
+  await screen.findByText("来源已更新");
+  expect(
+    vi.mocked(invoke).mock.calls.some(([cmd]) => cmd === "graph_ask"),
+  ).toBe(false);
+  expect(button("保存图谱").disabled).toBe(false);
+});
+
+test("a paused extraction survives switching graph tabs and clearing requires confirmation", async () => {
+  const saved = mock();
+  const previous = vi.mocked(invoke).getMockImplementation()!;
+  const second = { ...note, id: "second-note", title: "下一篇.md" };
+  let resume: ((value: typeof input) => void) | undefined;
+  const actions: string[] = [];
+  vi.mocked(invoke).mockImplementation((name, args: any) => {
+    if (name === "extraction_session") {
+      const request = args.request;
+      actions.push(request.action);
+      if (request.action === "begin") return Promise.resolve("checkpoint");
+      if (request.action === "review")
+        return Promise.resolve({
+          token: "checkpoint",
+          hidden: 0,
+          remote: false,
+          conflict: false,
+          items: [
+            { id: note.id, state: "ready" },
+            { id: second.id, state: "pending" },
+          ],
+        });
+      return Promise.resolve(null);
+    }
+    if (name === "graph_source" && args.id === second.id)
+      return new Promise((resolve) => {
+        resume = resolve;
+      });
+    return previous(name, args);
+  });
+  setup([note.id, second.id], [note, second]);
+  await screen.findByText("选择本空间的笔记");
+  click(/本地提取/);
+  await waitFor(() => expect(resume).toBeDefined());
+  click("停止提取");
+  await act(async () => resume!({ ...input, doc: second.id }));
+  await screen.findByText(/可恢复 1/);
+  click("主体与关系");
+  fireEvent.click(screen.getAllByRole("button", { name: "提取资料" })[0]);
+  await screen.findByText("继续提取");
+  click("清除进度");
+  click("确认清除");
+  await waitFor(() => expect(screen.queryByText("继续提取")).toBeNull());
+  expect(actions).toEqual(["begin", "step", "review", "review", "clear"]);
+  expect(saved.value.facts).toEqual([]);
+});
+
+function refreshFixture(total = 1) {
+  const docs = Array.from({ length: total }, (_, i) => ({
+    ...note,
+    id: "doc" + (i + 1),
+    title: "试验" + (i + 1) + ".md",
+  }));
+  const stale = docs.map((d) => d.id);
+  const state = {
+    hash: "v2",
+    revoked: false,
+    retired: 0,
+    related: [] as string[],
+  };
+  const old = {
+    ...empty,
+    sources: stale.map((doc) => ({ doc, hash: "v1", partial: false })),
+    entities: [subject, person],
+    facts: [{ ...edge, doc: "other" }],
+  };
+  const commit = vi.fn();
+  vi.mocked(invoke).mockImplementation(async (cmd, args: any) => {
+    if (cmd === "graph_sheet") {
+      if (args.value) commit(args);
+      return {
+        value: args.value ?? old,
+        revision: args.value ? "r2" : "r1",
+        stale: args.value ? [] : stale,
+      };
+    }
+    if (cmd === "graph_refresh") {
+      const { hash, revoked, retired, related } = state;
+      return {
+        value: {
+          ...old,
+          sources: [{ doc: note.id, hash, partial: false }],
+          facts: [...old.facts, { ...scalar, hash }],
+        },
+        unavailable: revoked ? [note.id] : [],
+        related,
+        changes: revoked
+          ? []
+          : [
+              {
+                doc: note.id,
+                hash,
+                kept: 1,
+                changed: 1,
+                added: 0,
+                retired,
+                pending: [scalar.id],
+                partial: false,
+              },
+            ],
+      };
+    }
+    if (cmd === "graph_ask")
+      return { status: "full", text: "砚台 → 进度 → 试用", ids: [scalar.id] };
+    throw Error("Unexpected command " + cmd);
+  });
+  setup([], docs);
+  return { state, commit };
+}
+async function previewChanged() {
+  fireEvent.click(await screen.findByRole("button", { name: "核对更新" }));
+  click("预览变化");
+  await screen.findByRole("button", { name: "加入草稿并核对" });
+}
+test("refresh previews do not write and only new evidence needs decisions before save and ask", async () => {
+  const { commit } = refreshFixture();
+  await previewChanged();
+  expect(commit).not.toHaveBeenCalled();
+  expect(screen.queryByText(scalar.quote)).toBeNull();
+  click("加入草稿并核对");
+  await screen.findByText(scalar.quote);
+  expect(screen.queryByText(edge.quote)).toBeNull();
+  expect(button("本体定义").disabled).toBe(true);
+  click("查看全部待核对");
+  expect(screen.getByText(edge.quote)).toBeTruthy();
+  click("只看本批");
+  click("确认");
+  click("保存并试问");
+  await screen.findByText("砚台 → 进度 → 试用");
+  expect(commit).toHaveBeenCalledTimes(1);
+  const saved = commit.mock.calls[0][0];
+  expect(saved.refreshIds).toEqual([note.id]);
+  expect(saved.expected).toBe("r1");
+  expect(saved.value.refresh).toBeUndefined();
+  expect(saved.value.facts.map((f: Fact) => f.status)).toEqual([
+    "pending",
+    "accepted",
+  ]);
+});
+test("refresh catches a second edit, then revoked access without staging a stale snapshot", async () => {
+  const { state, commit } = refreshFixture();
+  await previewChanged();
+  state.hash = "v3";
+  click("加入草稿并核对");
+  await screen.findByText(/来源又有变化/);
+  expect(button("保存图谱").disabled).toBe(true);
+  state.revoked = true;
+  click("加入草稿并核对");
+  await screen.findByText(/无法完整读取/);
+  expect(screen.queryByText(scalar.quote)).toBeNull();
+  expect(screen.queryByText(/加入草稿并核对/)).toBeNull();
+  expect(commit).not.toHaveBeenCalled();
+});
+test("refresh links related records and allows a whole batch to be discarded after more than 12 edits", async () => {
+  const { state, commit } = refreshFixture();
+  state.related = [edge.id];
+  state.retired = 1;
+  await previewChanged();
+  expect(screen.getByText(/含其他笔记/)).toBeTruthy();
+  click("加入草稿并核对");
+  await screen.findByText(edge.quote);
+  const permit = screen.getByRole("checkbox", { name: "用于空间问答" });
+  for (let i = 0; i < 14; i++) fireEvent.click(permit);
+  click("撤销本批");
+  click("确认撤销本批");
+  expect(button("保存图谱").disabled).toBe(true);
+  expect(button("预览变化").disabled).toBe(false);
+  expect(commit).not.toHaveBeenCalled();
+});
+test("refresh caps each request at twenty documents and changing scope resets preview", async () => {
+  refreshFixture(21);
+  await previewChanged();
+  expect(vi.mocked(invoke)).toHaveBeenCalledWith("graph_refresh", {
+    projectId: "A",
+    expected: "r1",
+    ids: Array.from({ length: 20 }, (_, i) => "doc" + (i + 1)),
+  });
+  expect(
+    (screen.getByLabelText("试验21.md") as HTMLInputElement).disabled,
+  ).toBe(true);
+  click("清空选择");
+  expect(button("预览变化").disabled).toBe(true);
+  expect(screen.queryByText("加入草稿并核对")).toBeNull();
 });

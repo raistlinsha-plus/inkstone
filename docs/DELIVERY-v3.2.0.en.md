@@ -2,7 +2,7 @@
 
 [简体中文](DELIVERY-v3.2.0.md) · [Desktop guide](USER-MANUAL.en.md#knowledge-graph) · [Previous public release](DELIVERY-v3.1.0.en.md)
 
-**v3.2.0 stable, Mac build 10304, local distribution only.** Historical build. For current instructions see [3.3.1](DELIVERY-v3.3.1.en.md) and [Properties and knowledge graph](KNOWLEDGE.en.md). Open both tools from **Manage this space**.
+**v3.2.0 stable, Mac build 10304, local distribution only.** Historical build. For current instructions see [3.5.0](DELIVERY-v3.5.0.en.md) and [Properties and knowledge graph](KNOWLEDGE.en.md). Open both tools from **Manage this space**.
 
 ## Who was on duty during the tour?
 

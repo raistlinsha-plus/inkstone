@@ -1,0 +1,326 @@
+//! Read-only source refresh. Rebuild just the selected stale documents in
+//! memory. Persist through the normal validated transaction after review.
+//! Never return the stored (unmasked) graph, previous quotes, or model data.
+use super::*;
+
+const RETRY: &str = "资料、权限或图谱已变化，请重新打开图谱后核对";
+
+#[derive(Serialize)]
+struct Change {
+    doc: String,
+    hash: String,
+    partial: bool,
+    pending: Vec<String>,
+    #[serde(flatten)]
+    delta: revision::Delta,
+}
+
+#[derive(Serialize)]
+pub(crate) struct Preview {
+    value: Graph,
+    changes: Vec<Change>,
+    unavailable: Vec<String>,
+    related: Vec<String>,
+}
+
+struct Prepared {
+    preview: Preview,
+    baseline: (String, Graph),
+    expected: String,
+}
+
+struct Scan {
+    source: Source,
+    graph: Graph,
+    delta: revision::Delta,
+}
+
+/// Use the schema alone. In particular, room lookups must not consult names
+/// from another stale source. Only proven, previously reviewed links can
+/// reconnect the rescanned document to the graph.
+fn scan(old: &Graph, input: &Input) -> Option<Scan> {
+    // A unique line/key in a truncated excerpt need not be unique in the
+    // full document. Leave that source intact for a manual extraction.
+    if input.partial {
+        return None;
+    }
+    let mut graph = Graph {
+        schema: Schema {
+            types: old.schema.types.clone(),
+            fields: old.schema.fields.clone(),
+            separate: vec![],
+        },
+        ..Default::default()
+    };
+    let proposal = extract::local(&graph, input);
+    if proposal.facts.len() > 1000 {
+        return None;
+    }
+    graph.entities = proposal.entities;
+    graph.facts = proposal.facts;
+    let delta = revision::rebase(old, &mut graph, input);
+    let source = Source {
+        doc: input.doc.clone(),
+        hash: input.hash.clone(),
+        partial: graph.facts.is_empty() || !proposal.issues.is_empty(),
+        issues: proposal.issues,
+    };
+    Some(Scan {
+        source,
+        graph,
+        delta,
+    })
+}
+
+fn rebuild(
+    mut old: Graph,
+    scans: Vec<Scan>,
+) -> Result<(Graph, Vec<Change>, HashSet<String>), String> {
+    let selected: HashSet<_> = scans.iter().map(|s| s.source.doc.clone()).collect();
+    let mut detached = HashSet::new();
+    old.facts.retain(|f| {
+        if !selected.contains(&f.doc) {
+            return true;
+        }
+        detached.insert(f.subject.clone());
+        if !f.object.is_empty() {
+            detached.insert(f.object.clone());
+        }
+        false
+    });
+    // Preserve the identity behind a confirmed cross-document link only
+    // when both typed endpoints and their keys survived a unique quote.
+    for scan in &scans {
+        for id in scan.delta.links.values() {
+            detached.remove(id);
+        }
+    }
+    let related = old
+        .facts
+        .iter()
+        .filter(|f| {
+            matches!(f.status.as_str(), "accepted" | "history")
+                && (detached.contains(&f.subject) || detached.contains(&f.object))
+        })
+        .map(|f| f.id.clone())
+        .collect();
+    service::detach(&mut old, &detached);
+    let mut used: HashSet<_> = old.entities.iter().map(|e| e.id.clone()).collect();
+    let mut changes = Vec::new();
+    for Scan {
+        source,
+        mut graph,
+        mut delta,
+    } in scans
+    {
+        let slot = old
+            .sources
+            .iter_mut()
+            .find(|s| s.doc == source.doc)
+            .ok_or(RETRY)?;
+        *slot = source.clone();
+        let mut links = std::mem::take(&mut delta.links);
+        for mut entity in graph.entities {
+            if links.contains_key(&entity.id) {
+                continue;
+            }
+            let id = entity.id.clone();
+            // Restoring an earlier file revision can repeat a deterministic
+            // ID. A collision alone never establishes shared identity.
+            while !used.insert(entity.id.clone()) {
+                entity.id = files::hash(format!(
+                    "refresh\0{}\0{}\0{}",
+                    source.doc, source.hash, entity.id
+                ));
+            }
+            links.insert(id, entity.id.clone());
+            old.entities.push(entity);
+        }
+        let mut pending = vec![];
+        for f in &mut graph.facts {
+            f.subject = links.get(&f.subject).ok_or(RETRY)?.clone();
+            if !f.object.is_empty() {
+                f.object = links.get(&f.object).ok_or(RETRY)?.clone();
+            }
+            if f.status == "pending" && !delta.carried.contains(&f.id) {
+                pending.push(f.id.clone());
+            }
+        }
+        changes.push(Change {
+            doc: source.doc,
+            hash: source.hash,
+            partial: source.partial,
+            pending,
+            delta,
+        });
+        old.facts.append(&mut graph.facts);
+    }
+    service::trim_pairs(&mut old);
+    validate::shape(&old)?;
+    Ok((old, changes, related))
+}
+
+fn prepare(
+    state: &AppState,
+    c: &mut Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    ids: &[String],
+) -> Result<Prepared, String> {
+    if ids.is_empty() || ids.len() > 20 || ids.iter().collect::<HashSet<_>>().len() != ids.len() {
+        return Err("一次可核对 1 至 20 篇变更资料，请勿重复选择".into());
+    }
+    service::current(state, space)?;
+    let tx = c.transaction().map_err(err)?;
+    let (rev, old) = store::read(&tx, space)?;
+    let (visible, mut stale) = service::availability(&tx, ws, space, &rev, &old)?;
+    tx.commit().map_err(err)?;
+    if visible != expected || ids.iter().any(|id| !stale.contains(id)) {
+        return Err(RETRY.into());
+    }
+    let mut scans = vec![];
+    let mut unavailable = vec![];
+    for id in ids {
+        let result = service::read_input(state, space, id, true)
+            .ok()
+            .filter(|input| {
+                old.sources
+                    .iter()
+                    .any(|s| s.doc == *id && s.hash != input.hash)
+            })
+            .and_then(|input| scan(&old, &input));
+        if let Some(result) = result {
+            scans.push(result);
+            stale.retain(|doc| doc != id);
+        } else {
+            unavailable.push(id.clone());
+        }
+    }
+    let (graph, mut changes, related) = rebuild(old, scans)?;
+    // Read *all* authorizations again, including selected sources that
+    // would still have the same stale bit under the persisted revision.
+    let checked = service::project(c, ws, space, (rev.clone(), graph.clone()))?;
+    service::current(state, space)?;
+    if checked.stale != stale || store::revision(c, space)? != rev {
+        return Err(RETRY.into());
+    }
+    let visible: HashSet<_> = checked.graph.facts.iter().map(|f| &f.id).collect();
+    for change in &mut changes {
+        change.pending.retain(|id| visible.contains(id));
+    }
+    let related = checked
+        .graph
+        .facts
+        .iter()
+        .filter(|f| related.contains(&f.id))
+        .map(|f| f.id.clone())
+        .collect();
+    Ok(Prepared {
+        preview: Preview {
+            value: checked.graph,
+            changes,
+            unavailable,
+            related,
+        },
+        baseline: (rev, graph),
+        expected: checked.rev,
+    })
+}
+
+#[tauri::command]
+pub(crate) async fn graph_refresh(
+    state: tauri::State<'_, AppState>,
+    project_id: String,
+    expected: String,
+    ids: Vec<String>,
+) -> Result<Preview, String> {
+    let ws = service::current(&state, &project_id)?;
+    let mut c = library::conn(&state.data_dir)?;
+    Ok(prepare(&state, &mut c, &ws, &project_id, &expected, &ids)?.preview)
+}
+
+/// Recompute the baseline from the actual source and the saved decisions.
+/// Never trust preview entity IDs, old hashes or stale flags supplied by UI.
+pub(super) fn save(
+    state: &AppState,
+    c: &mut Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    ids: &[String],
+    g: &Graph,
+) -> Result<String, String> {
+    let prepared = prepare(state, c, ws, space, expected, ids)?;
+    let base = &prepared.preview.value;
+    if !prepared.preview.unavailable.is_empty()
+        || g.sources != base.sources
+        || g.schema.types != base.schema.types
+        || g.schema.fields != base.schema.fields
+    {
+        return Err(RETRY.into());
+    }
+    // Reviews can change status and resolve identities, but cannot splice
+    // other facts into this batch or silently drop facts from other sources.
+    let facts: HashMap<_, _> = base.facts.iter().map(|f| (&f.id, f)).collect();
+    if g.facts.len() != facts.len()
+        || g.facts.iter().any(|f| {
+            facts.get(&f.id).is_none_or(|b| {
+                f.doc != b.doc
+                    || f.hash != b.hash
+                    || f.line != b.line
+                    || f.quote != b.quote
+                    || f.value != b.value
+                    || f.predicate != b.predicate
+                    || f.date != b.date
+                    || f.method != b.method
+            })
+        })
+    {
+        return Err(RETRY.into());
+    }
+    // Validation appends masked records back to the visible draft. If the
+    // user left visible ordering unchanged, restore hidden rows to their
+    // exact baseline positions as well, including between review batches.
+    let same_order = base.entities == g.entities
+        && base
+            .facts
+            .iter()
+            .map(|f| &f.id)
+            .eq(g.facts.iter().map(|f| &f.id));
+    let hidden = prepared.baseline.1.facts.len() != g.facts.len()
+        || prepared.baseline.1.entities.len() != g.entities.len();
+    let order = (same_order && hidden).then(|| {
+        let graph = &prepared.baseline.1;
+        let entities: HashMap<_, _> = graph
+            .entities
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.id.clone(), i))
+            .collect();
+        let facts: HashMap<_, _> = graph
+            .facts
+            .iter()
+            .enumerate()
+            .map(|(i, f)| (f.id.clone(), i))
+            .collect();
+        (entities, facts)
+    });
+    let (rev, mut saved) =
+        service::checked_changes(c, ws, space, &prepared.expected, g, prepared.baseline)?;
+    if let Some((entities, facts)) = order {
+        saved
+            .entities
+            .sort_by_key(|e| entities.get(&e.id).copied().unwrap_or(usize::MAX));
+        saved
+            .facts
+            .sort_by_key(|f| facts.get(&f.id).copied().unwrap_or(usize::MAX));
+    }
+    store::write_refresh(c, space, &rev, &saved, ids)
+}
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod cost;

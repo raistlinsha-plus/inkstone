@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.5.0 · Stable release · 10317
+
+[Download for Mac and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) · [中文操作指南](docs/DELIVERY-v3.5.0.md) · [Walkthrough](docs/DELIVERY-v3.5.0.en.md)
+
+- Review up to 20 changed notes locally, preview retained and retired evidence, and focus on the new decisions. Recheck sources when staging and saving. Eligible updates touch only changed rows, with a verified full-write fallback.
+- Includes the 3.4 offline exercise, recovery for interrupted extraction, verified property mapping, source-aware namesake choices and a direct route from review to a cited answer.
+- Adds a [frozen 100-question offline evaluation](evals/v3.5/README.md) and checks version and download consistency across bilingual release surfaces.
+
+## v3.4.0 · Local stable · 10316
+
+[中文操作指南](docs/DELIVERY-v3.4.0.md) · [Walkthrough](docs/DELIVERY-v3.4.0.en.md)
+
+- **3.3.2 (10312)** resumes interrupted extraction by space, checks source access again and requires explicit consent before another model request.
+- **3.4 Alpha (10313)** adds a read-only two-note exercise, batch mapping of verified properties and a suggested question after review.
+- **Beta (10314)** lets you select a namesake for one question without merging identities.
+- **RC (10315)** rechecks citations when opening a note, keeps table columns readable and aligns filters across themes.
+- **3.4.0 (10316)** packages the local Mac app and bilingual guides. There was no separate public installer for this milestone.
+
 ## v3.3.1 · Stable release · 10311
 
 [管理此空间](docs/USER-MANUAL.zh-CN.md#选空间和保存位置) · [Manage this space](docs/USER-MANUAL.en.md#choose-a-space-and-destination) · [Mac and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · [Release notes](docs/DELIVERY-v3.3.1.en.md) · [中文说明](docs/DELIVERY-v3.3.1.md)
@@ -14,7 +32,7 @@ Coming from 3.1? Try [property extraction and graph Q&A](docs/KNOWLEDGE.en.md) w
 
 ## v3.3.0 · Local stable · 10310
 
-[中文说明](docs/DELIVERY-v3.3.0.md) · [Local release guide](docs/DELIVERY-v3.3.0.en.md) · [Offline comparison](evals/v3.3/README.md) · No GitHub package for this build.
+[中文说明](docs/DELIVERY-v3.3.0.md) · [Local release guide](docs/DELIVERY-v3.3.0.en.md) · [Offline comparison](evals/v3.3/README.md) · This local milestone shipped with [3.3.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) and is included in [3.5.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0).
 
 - **3.2.1 (10305)** lets regular Q&A keep searching when the graph lacks evidence. Check quoted values, corrections, duplicate records and coverage before returning totals.
 - **3.2.2 (10306)** adds side-by-side identity and conflict review. Remember distinct entities, preview changed sources and retry failed extractions.
@@ -24,7 +42,7 @@ Coming from 3.1? Try [property extraction and graph Q&A](docs/KNOWLEDGE.en.md) w
 
 ## v3.2.0 · Local stable · 10304
 
-[中文说明](docs/DELIVERY-v3.2.0.md) · [Local release guide](docs/DELIVERY-v3.2.0.en.md) · No GitHub package for this build.
+[中文说明](docs/DELIVERY-v3.2.0.md) · [Local release guide](docs/DELIVERY-v3.2.0.en.md) · This local milestone shipped with [3.3.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) and is included in [3.5.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0).
 
 - Define a schema per space, extract candidates from saved notes and review quoted properties and relations. Model extraction uses a separate one-note preview and confirmation.
 - Ask local questions, follow two relations and check subtotals against included, excluded and unresolved records.

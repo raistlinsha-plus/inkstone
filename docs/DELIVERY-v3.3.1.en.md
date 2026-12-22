@@ -2,6 +2,8 @@
 
 [Downloads and checksums](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · [简体中文](DELIVERY-v3.3.1.md) · [Browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Two-note walkthrough](KNOWLEDGE.en.md)
 
+Historical release. For the current Mac download and upgrade instructions, see [3.5.0](DELIVERY-v3.5.0.en.md).
+
 ## Coming from 3.1
 
 - **Compare extracted properties.** Select notes in the document list, choose **Extract properties**, run local rules and review a cell against its source before locking it. Search skips stale values. Confirmation rechecks the source. A temporary selection preserves your saved view.

@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-> [Inkstone 3.3.1 for Mac, build 10311](DELIVERY-v3.3.1.en.md) puts rename, Properties and Knowledge graph in **Manage this space**. Switch spaces in the document sidebar, then click the settings button next to the space name.
+> [Inkstone 3.5.0 for Mac, build 10317](DELIVERY-v3.5.0.en.md) lets you preview changes to graph sources and check revised facts. Open **Manage this space** to try a built-in question offline, map verified properties in batches or resume an interrupted extraction.
 >
 > [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
 
@@ -12,17 +12,17 @@
 
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
-**[New in 2.21.0](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
+**[Chat preferences, tasks and companions](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
 
 ## Choose Properties, Knowledge graph or space Q&A
 
 | Question | Where to start | How to check |
 | --- | --- | --- |
 | Do two notices list the same venue? | In **Manage this space → Properties**, choose **Events** and use **Local rules** to extract Event ID and Place. | Check each source line, confirm and lock the fields, and link both IDs to the same entity. In **Ask the table**, group by that link to find conflicting places. |
-| What is the budget of PX-17? | In **Manage this space → Knowledge graph**, add the **Projects & decisions** schema, save and extract locally. | Review the facts, save and use **Ask graph**. Follow the citation to the note. After a budget change, extract and review it again. |
+| What is the budget of PX-17? | In **Manage this space → Knowledge graph**, add the **Projects & decisions** schema, save and extract locally. | Review the facts, save and use **Ask graph**. Follow the citation to the note. Preview changes after an edit. Verify the new budget and save. |
 | Why did the budget change? | Select the space in AI chat. To include reviewed graph evidence, first enable **Use in space Q&A** in the graph and save. | Compare the cited revision with the original plan. Two amounts alone cannot establish the reason for the change. |
 
-Table links do not create graph facts automatically. You can map a verified property in the graph after checking the subject and quote. Local rules and **Ask graph** work offline. Model extraction and regular Q&A may send text to your chosen service. See the [properties and knowledge graph guide](KNOWLEDGE.en.md).
+Table links do not create graph facts automatically. Map eligible locked values in batches. Verify the subject and quote before confirming and saving. Local rules and **Ask graph** work offline. Model extraction and regular Q&A may send text to your chosen service. See the [properties and knowledge graph guide](KNOWLEDGE.en.md).
 
 ## Chat, read a note and prepare a meeting
 
@@ -87,4 +87,4 @@ A managed space holds copies, so importing notes from different locations preser
 
 Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-The stable GitHub release provides source code and checksums. The separate Apple Silicon Mac test DMG uses ad hoc signing and has not been notarized by Apple. macOS may block first launch. Windows 11 x64 remains an engineering candidate. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+The [3.5.0 release](DELIVERY-v3.5.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)

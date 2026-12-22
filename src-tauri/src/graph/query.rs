@@ -389,6 +389,19 @@ pub(super) fn seeds(g: &Graph, q: &str) -> Vec<String> {
 /// Deliberately defer unsupported writing, compound or interpretive questions
 /// to the ordinary retrieval and answer path.
 pub(super) fn ask(g: &Graph, q: &str) -> Option<Reply> {
+    evaluate(g, q, None)
+}
+
+// A choice is scoped to one exact question and the offered set of initial
+// subjects. Do not filter the graph: conflicts, pending facts, duplicate events
+// and every intermediate hop must still be evaluated on the full projection.
+pub(super) fn clarify(g: &Graph, q: &str, key: &str) -> Option<Reply> {
+    let offered = ask(g, q)?;
+    let choice = offered.choices.iter().find(|c| c.key == key)?;
+    evaluate(g, q, Some(&choice.entity_id))
+}
+
+fn evaluate(g: &Graph, q: &str, selected: Option<&str>) -> Option<Reply> {
     if g.facts.is_empty() || q.len() > 1536 {
         return None;
     }
@@ -541,7 +554,7 @@ pub(super) fn ask(g: &Graph, q: &str) -> Option<Reply> {
     ) {
         return numbers::compare(&db, q, &roots);
     }
-    path::answer(&db, q, &roots)
+    path::answer(&db, q, &roots, selected)
 }
 
 pub(super) fn valid_number(s: &str, field: &Field) -> bool {

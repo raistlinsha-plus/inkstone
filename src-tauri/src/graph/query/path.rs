@@ -141,6 +141,30 @@ fn inverse_alias(f: &Field) -> &'static [&'static str] {
     }
 }
 
+// These are complete questions about an employer. Do not infer a workplace
+// address from an organization or treat an inverse membership as employment.
+fn workplace_phrases(step: Step<'_>) -> &'static [&'static str] {
+    let f = step.f;
+    if !step.inverse
+        && f.id == "employer"
+        && f.kind == "relation"
+        && f.name == "任职于"
+        && f.from == "人物"
+        && f.to == "组织"
+    {
+        &[
+            "在哪家单位工作",
+            "在哪个单位工作",
+            "在哪家单位任职",
+            "在哪个单位任职",
+            "在哪家单位上班",
+            "在哪个单位上班",
+        ]
+    } else {
+        &[]
+    }
+}
+
 fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (usize, usize))>, ()> {
     let mut matches = Vec::new();
     for field in &db.g.schema.fields {
@@ -154,6 +178,10 @@ fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (us
             let step = Step { f: field, inverse };
             let synonyms = if inverse {
                 inverse_alias(field)
+            } else if field.kind == "date" && locate(q, &field.name).is_some() {
+                // In “活动日期是几月几日”, the field and interrogative
+                // are equally long. Keep the actual field as the step.
+                &[]
             } else {
                 words(field)
             };
@@ -166,6 +194,7 @@ fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (us
                         .map(String::as_str),
                 )
                 .chain(synonyms.iter().copied())
+                .chain(workplace_phrases(step).iter().copied())
                 .filter_map(|name| locate(q, name))
                 .max_by_key(|(a, b)| b - a);
             if let Some(hit) = hit {
@@ -233,6 +262,14 @@ fn qualifiers(
     path: &[Step],
     mut rest: String,
 ) -> Option<(bool, Option<String>)> {
+    // Strip at most one request prefix, only after identifying the subject
+    // and predicates. Keep negation, extra conditions and trailing requests.
+    for prefix in ["请帮我查一下", "帮我查一下", "麻烦查一下", "请查一下"] {
+        if rest.starts_with(prefix) {
+            rest.replace_range(..prefix.len(), " ");
+            break;
+        }
+    }
     let history = HISTORY.iter().any(|s| terms::consume(&mut rest, s));
     if history && path.len() != 1 {
         return None;
@@ -251,6 +288,9 @@ fn qualifiers(
                 terms::consume(&mut rest, &format!("多少{}", field.unit));
             }
             terms::strip(&mut rest, &["多少人", "多少", "几人"]);
+        } else if field.kind == "date" {
+            // E.g. the date field was already consumed in “活动日期是哪天”.
+            terms::strip(&mut rest, &["哪一天", "哪天", "几月几日"]);
         } else if field.identity {
             terms::consume(&mut rest, "多少");
         }
@@ -402,7 +442,12 @@ fn resolve<'a>(
     Ok(matches)
 }
 
-pub(super) fn answer<'a>(db: &Index<'a>, q: &str, roots: &[Root<'a>]) -> Option<Reply> {
+pub(super) fn answer<'a>(
+    db: &Index<'a>,
+    q: &str,
+    roots: &[Root<'a>],
+    selected: Option<&str>,
+) -> Option<Reply> {
     if roots.len() > 64 {
         return None;
     }
@@ -455,6 +500,12 @@ pub(super) fn answer<'a>(db: &Index<'a>, q: &str, roots: &[Root<'a>]) -> Option<
             }
         }
     }
+    if let Some(entity) = selected {
+        options.retain(|(root, ..)| root.entity.id == entity);
+        if options.len() != 1 {
+            return None;
+        }
+    }
     if options.len() > 1 {
         // Show reviewed originals for comparison, never a selected value or a
         // chain stitched across namesakes. Do not truncate one subject in a tie.
@@ -465,13 +516,33 @@ pub(super) fn answer<'a>(db: &Index<'a>, q: &str, roots: &[Root<'a>]) -> Option<
                 let first = path[0];
                 let e = root.entity;
                 db.identity(e, &mut candidates);
+                let mut relevant = None;
                 for row in db.rows(&e.id, first.inverse) {
                     if row.predicate == first.f.id
                         && row.status == if history { "history" } else { "accepted" }
                         && date.as_ref().is_none_or(|d| *d == row.date)
                     {
                         candidates.add(row);
+                        relevant.get_or_insert(*row);
                     }
+                }
+                // A namesake may only be mentioned as the target of another
+                // relation. Offer its context without making that line evidence
+                // for the requested property.
+                let context = relevant.or_else(|| {
+                    db.rows(&e.id, false)
+                        .iter()
+                        .chain(db.rows(&e.id, true))
+                        .copied()
+                        .find(|f| f.status == "accepted")
+                });
+                if let Some(f) = context {
+                    reply.choices.push(crate::graph::GraphChoice {
+                        entity_id: e.id.clone(),
+                        fact_id: f.id.clone(),
+                        relevant: relevant.is_some(),
+                        key: crate::files::hash(format!("{q}\0{}\0{}", e.id, f.id)),
+                    });
                 }
             }
             if !candidates.ids.is_empty() && candidates.ids.len() <= 32 {
@@ -481,6 +552,12 @@ pub(super) fn answer<'a>(db: &Index<'a>, q: &str, roots: &[Root<'a>]) -> Option<
                     " Compare these possible matches. No entity has been selected.",
                 ));
             }
+        }
+        if !reply.choices.is_empty() {
+            reply.text = db.tr(
+                "找到同名记录。请对照出处，选择这次要查的对象。",
+                "Several matches found. Compare their sources and choose one for this question.",
+            ).into();
         }
         return Some(reply);
     }
@@ -605,6 +682,11 @@ pub(super) fn answer<'a>(db: &Index<'a>, q: &str, roots: &[Root<'a>]) -> Option<
     let mut reply = ev.outcome(lines.join("\n"), status);
     // Limit the next question to a unique, explicit identifier. Never base
     // the next subject on the last object visited, or on an inferred title.
+    if selected.is_some() && status == "full" {
+        // Include the selected subject's heading as evidence without creating
+        // a persistent anchor for a later question.
+        reply.subject = e.id.clone();
+    }
     if status == "full" && roots.len() == 1 && !history {
         let anchor = if db.key_hit(e, q) == Some(root.range) {
             db.key(e)?

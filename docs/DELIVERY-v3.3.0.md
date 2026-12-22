@@ -2,7 +2,7 @@
 
 [English](DELIVERY-v3.3.0.en.md) · [操作手册](USER-MANUAL.zh-CN.md#知识图谱) · [3.2 跨篇值班练习](DELIVERY-v3.2.0.md)
 
-**v3.3.0 本机正式版，Apple Silicon Mac 构建 10310。** 本页记录历史版本。[3.3.1 正式版](DELIVERY-v3.3.1.md)请从「管理此空间」打开[属性表和知识图谱](KNOWLEDGE.md)。
+**v3.3.0 本机正式版，Apple Silicon Mac 构建 10310。** 本页记录历史版本。[3.5.0 正式版](DELIVERY-v3.5.0.md)请从「管理此空间」打开[属性表和知识图谱](KNOWLEDGE.md)。
 
 ## 第一次用，先核对一笔预算
 

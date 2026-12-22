@@ -1,3 +1,4 @@
+import { KnowledgeSelect } from "../KnowledgeSelect";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -76,7 +77,7 @@ function EditEntity({ entity, done }: { entity?: Entity; done: () => void }) {
       </h3>
       <label>
         {t("主体类型", "Entity type")}
-        <select
+        <KnowledgeSelect
           disabled={!!entity}
           value={kind}
           onChange={(e) => pick(e.target.value)}
@@ -86,7 +87,7 @@ function EditEntity({ entity, done }: { entity?: Entity; done: () => void }) {
               {typeName(k)}
             </option>
           ))}
-        </select>
+        </KnowledgeSelect>
       </label>
       <label>
         {t("主体名称", "Entity name")}
@@ -285,7 +286,7 @@ function Resolve({ e, done }: { e: Entity; done: () => void }) {
         <>
           <label>
             {t("将当前主体并入", "Merge current entity into")}
-            <select
+            <KnowledgeSelect
               value={id}
               onChange={(ev) => {
                 setId(ev.target.value);
@@ -302,7 +303,7 @@ function Resolve({ e, done }: { e: Entity; done: () => void }) {
                     {display(v)}
                   </option>
                 ))}
-            </select>
+            </KnowledgeSelect>
           </label>
           {target && (
             <>
@@ -495,7 +496,7 @@ export default function Explore({ focus }: { focus: string }) {
             show(60);
           }}
         />
-        <select
+        <KnowledgeSelect
           aria-label={t("按类型筛选", "Filter by type")}
           value={filter}
           onChange={(ev) => {
@@ -510,7 +511,7 @@ export default function Explore({ focus }: { focus: string }) {
               {typeName(k)}
             </option>
           ))}
-        </select>
+        </KnowledgeSelect>
         <div className="kg-scroll">
           {list.slice(0, limit).map((v) => (
             <button

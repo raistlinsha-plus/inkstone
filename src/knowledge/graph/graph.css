@@ -354,7 +354,7 @@
   }
   .ink-graph .kg-nav {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .modal.ink-graph .kg-nav button {
     padding-inline: 4px;
@@ -473,5 +473,52 @@
   }
   .modal.ink-graph .kg-nav button {
     padding: 5px;
+  }
+}
+
+/* Six equal targets avoid a solitary second-row tab at intermediate widths. */
+@media (min-width: 740px) and (max-width: 919px) {
+  .ink-graph .kg-nav {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .modal.ink-graph .kg-nav button {
+    padding-inline: 4px;
+  }
+  .modal.ink-graph .kg-nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 739px) {
+  .modal.ink-graph .kg-nav button {
+    min-height: 34px;
+  }
+  .ink-graph .kg-choose-sources .kg-scroll {
+    max-height: min(22vh, 155px);
+  }
+}
+@media (max-width: 468px) {
+  .modal.ink-graph .kg-nav button svg {
+    display: none;
+  }
+}
+.ink-graph .kg-review-tools {
+  gap: 10px;
+}
+.ink-graph .kg-review-tools .knowledge-select {
+  flex: none;
+  min-width: 112px;
+}
+.ink-graph .kg-review-tools input[type="search"] {
+  min-height: 36px;
+  line-height: 20px;
+}
+.ink-graph .kg-review-tools input[type="search"]::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+@media (max-width: 550px) {
+  .ink-graph .kg-review-tools h3 {
+    flex-basis: 100%;
   }
 }

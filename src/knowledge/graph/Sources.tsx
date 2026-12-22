@@ -18,6 +18,11 @@ import {
   type Proposal,
 } from "./model";
 import { useGraph } from "./context";
+import QuickStart from "./QuickStart";
+import ExtractionResume, {
+  useExtractionSession,
+  type Continuation,
+} from "../ExtractionResume";
 
 type ChangeSummary = {
   kept: number;
@@ -35,8 +40,10 @@ type Incoming = {
 export default function Sources({
   selection,
   choose,
+  resumable = false,
 }: {
   selection: Set<string>;
+  resumable?: boolean;
   choose: (s: Set<string>) => void;
 }) {
   const {
@@ -71,6 +78,13 @@ export default function Sources({
   const tooMany =
     new Set([...map.keys(), ...items.map((d) => d.id)]).size > 1000;
   const schema = { types: g.schema.types, fields: g.schema.fields };
+  const session = useExtractionSession(
+    projectId,
+    "graph",
+    schema,
+    revision,
+    resumable,
+  );
   const shown = incoming?.base === g ? incoming : undefined;
   const problems = g.sources.filter(
     (s) => !stale.has(s.doc) && s.issues?.length,
@@ -129,17 +143,26 @@ export default function Sources({
     )
       go("review");
   }
-  function extract(queue: Doc[]) {
+  function extract(queue: Doc[], previous?: Continuation) {
     run(
       async () => {
         const failed: string[] = [],
           remaining = new Set<string>(),
           diffs: Diff[] = [];
         let model = g;
+        let completed = false;
         stop.current = false;
         show(undefined);
         showReport([]);
         previewChanges(undefined);
+        const token =
+          previous?.token ??
+          (queue.length > 1
+            ? await session.begin(
+                queue.map((d) => d.id),
+                false,
+              )
+            : "");
         try {
           for (const [i, d] of queue.entries()) {
             if (!alive()) return;
@@ -148,7 +171,11 @@ export default function Sources({
             try {
               const input = await read(d, true);
               if (!alive() || stop.current) break;
-              const p = await scan(input, true);
+              const reused = previous?.ready.has(d.id);
+              if (previous?.remote && !reused) continue;
+              const p = reused
+                ? await session.reuse<Proposal>(token, d.id, input.hash)
+                : await scan(input, true);
               if (!alive() || stop.current) break;
               const proposal = { ...p, partial: p.partial || !p.facts.length };
               const diff = await compare(input, proposal);
@@ -161,7 +188,15 @@ export default function Sources({
                       "No match. Marked incomplete.",
                     ),
                 );
-              model = combine(model, input, proposal, true);
+              const combined = combine(
+                model,
+                input,
+                proposal,
+                !previous?.remote,
+              );
+              if (!reused)
+                await session.step(token, d.id, input.hash, proposal);
+              model = combined;
               if (diff) diffs.push(diff);
             } catch (e) {
               remaining.add(d.id);
@@ -171,13 +206,17 @@ export default function Sources({
           if (!alive()) return;
           if (stop.current) {
             notify(
-              t(
-                "已停止。本批次未写入，可直接重试。",
-                "Stopped. No changes from this batch. Retry when ready.",
-              ),
+              token
+                ? t("已暂停，可在此继续。", "Paused. Resume here.")
+                : t(
+                    "已停止。本批次未写入，可直接重试。",
+                    "Stopped. No changes from this batch. Retry when ready.",
+                  ),
             );
             return;
           }
+          await session.clear(token);
+          completed = true;
           showReport(failed);
           preserve(remaining);
           const next = { model, base: g, diffs, remaining };
@@ -191,7 +230,10 @@ export default function Sources({
             );
           else stage(next);
         } finally {
-          if (alive()) setProgress("");
+          if (alive()) {
+            if (token && !completed) await session.refresh();
+            setProgress("");
+          }
         }
       },
       () => {
@@ -202,7 +244,18 @@ export default function Sources({
   function send(input: Input) {
     show(undefined);
     run(async () => {
-      const p = await scan(input, false);
+      const token = await session.begin([input.doc], true);
+      let p: Proposal;
+      try {
+        await session.step(token, input.doc, input.hash);
+        p = await scan(input, false);
+        await session.step(token, input.doc, input.hash, p);
+        if (!alive()) return;
+        await session.clear(token);
+      } catch (e) {
+        if (alive()) await session.refresh();
+        throw e;
+      }
       if (!alive()) return;
       if (!p.facts.length) {
         notify(
@@ -223,7 +276,19 @@ export default function Sources({
   }
   return (
     <div className="kg-wrap">
-      <div className="kg-split">
+      <ExtractionResume
+        session={session}
+        busy={!!progress}
+        discard={(token) => run(() => session.clear(token))}
+        onResume={(previous) => {
+          const queue = previous.ids.flatMap((id) =>
+            docs.has(id) ? [docs.get(id)!] : [],
+          );
+          if (queue.length) extract(queue, previous);
+          else run(() => session.refresh());
+        }}
+      />
+      <div className="kg-split kg-choose-sources">
         <section className="kg-select">
           <div className="kg-line">
             <h3>{t("选择本空间的笔记", "Choose notes in this space")}</h3>
@@ -231,90 +296,91 @@ export default function Sources({
               {t("已选", "Selected")} {items.length} / {list.length}
             </small>
           </div>
-          {!list.length && (
-            <p>
-              {t(
-                "请先在本空间保存或导入 Markdown、TXT 笔记。",
-                "Save or import Markdown or TXT notes in this space first.",
-              )}
-            </p>
-          )}
-          <input
-            type="search"
-            aria-label={t("筛选来源", "Filter notes")}
-            placeholder={t("按标题筛选", "Filter by title")}
-            value={filter}
-            onChange={(e) => {
-              search(e.target.value);
-              more(60);
-            }}
-          />
-          <div className="kg-line">
-            <button
-              type="button"
-              disabled={!!shown}
-              onClick={() =>
-                choose(new Set(filtered.slice(0, 3).map((d) => d.id)))
-              }
-            >
-              {t("试前三篇", "Try first three")}
-            </button>
-            <button
-              type="button"
-              disabled={!!shown}
-              onClick={() => choose(new Set(filtered.map((d) => d.id)))}
-            >
-              {t("全选匹配项", "Select matches")}
-            </button>
-            <button
-              type="button"
-              disabled={!items.length || !!shown}
-              onClick={() => choose(new Set())}
-            >
-              {t("取消全选", "Clear")}
-            </button>
-          </div>
-          <div className="kg-scroll">
-            {filtered.slice(0, limit).map((d) => (
-              <label key={d.id} className="kg-doc">
-                <input
-                  type="checkbox"
-                  checked={selection.has(d.id)}
-                  disabled={!!shown}
-                  onChange={(e) => {
-                    const next = new Set(selection);
-                    if (e.target.checked) next.add(d.id);
-                    else next.delete(d.id);
-                    choose(next);
-                  }}
-                />
-                <span>{d.title}</span>
-                {map.has(d.id) && (
+          {list.length > 0 && (
+            <>
+              <input
+                type="search"
+                aria-label={t("筛选来源", "Filter notes")}
+                placeholder={t("按标题筛选", "Filter by title")}
+                value={filter}
+                onChange={(e) => {
+                  search(e.target.value);
+                  more(60);
+                }}
+              />
+              <div className="kg-line">
+                <button
+                  type="button"
+                  disabled={!!shown || !filtered.length}
+                  onClick={() =>
+                    choose(new Set(filtered.slice(0, 3).map((d) => d.id)))
+                  }
+                >
+                  {t("试选", "Try") +
+                    " " +
+                    Math.min(3, filtered.length) +
+                    t(" 篇", "")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!!shown || !filtered.length}
+                  onClick={() => choose(new Set(filtered.map((d) => d.id)))}
+                >
+                  {t("全选匹配项", "Select matches")}
+                </button>
+                <button
+                  type="button"
+                  disabled={!items.length || !!shown}
+                  onClick={() => choose(new Set())}
+                >
+                  {t("取消全选", "Clear")}
+                </button>
+              </div>
+              <div className="kg-scroll">
+                {!filtered.length && (
                   <small>
-                    {stale.has(d.id)
-                      ? t("已变更", "Changed")
-                      : map.get(d.id)?.partial
-                        ? t("部分", "Partial")
-                        : t("已提取", "Extracted")}
+                    {t(
+                      "没有匹配的笔记，换个标题试试。",
+                      "No matches. Try another title.",
+                    )}
                   </small>
                 )}
-              </label>
-            ))}
-            {filtered.length > limit && (
-              <button type="button" onClick={() => more(limit + 60)}>
-                {t("更多笔记", "More notes")}
-              </button>
-            )}
-          </div>
+                {filtered.slice(0, limit).map((d) => (
+                  <label key={d.id} className="kg-doc">
+                    <input
+                      type="checkbox"
+                      checked={selection.has(d.id)}
+                      disabled={!!shown}
+                      onChange={(e) => {
+                        const next = new Set(selection);
+                        if (e.target.checked) next.add(d.id);
+                        else next.delete(d.id);
+                        choose(next);
+                      }}
+                    />
+                    <span>{d.title}</span>
+                    {map.has(d.id) && (
+                      <small>
+                        {stale.has(d.id)
+                          ? t("已变更", "Changed")
+                          : map.get(d.id)?.partial
+                            ? t("部分", "Partial")
+                            : t("已提取", "Extracted")}
+                      </small>
+                    )}
+                  </label>
+                ))}
+                {filtered.length > limit && (
+                  <button type="button" onClick={() => more(limit + 60)}>
+                    {t("更多笔记", "More notes")}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </section>
         <section className="kg-stack">
-          <h3>{t("先在本机试提取", "Start with local extraction")}</h3>
-          <p>
-            {t(
-              "识别标题、字段、编号和明确关系。只处理已保存的文字，候选需核对。原文有改动时，先预览差异再决定是否更新。",
-              "Read headings, fields, IDs and explicit relationships in saved text. Review candidates. Preview changes before updating revised notes.",
-            )}
-          </p>
+          <QuickStart />
           {tooMany && (
             <div className="kg-alert">
               {t(
@@ -327,7 +393,7 @@ export default function Sources({
             <button
               type="button"
               className="kg-primary"
-              disabled={!items.length || tooMany || !!shown}
+              disabled={!items.length || tooMany || !!shown || session.blocked}
               onClick={() => extract(items)}
             >
               <ScanText />
@@ -335,7 +401,9 @@ export default function Sources({
             </button>
             <button
               type="button"
-              disabled={items.length !== 1 || tooMany || !!shown}
+              disabled={
+                items.length !== 1 || tooMany || !!shown || session.blocked
+              }
               onClick={() =>
                 run(async () => {
                   show(undefined);
@@ -522,20 +590,6 @@ export default function Sources({
                   "Select one note to preview. Nothing is sent until you confirm.",
                 )}
               </small>
-              <details className="kg-paper" open={!g.entities.length}>
-                <summary>
-                  {t("可识别的笔记示例", "Example note format")}
-                </summary>
-                <pre>
-                  {t(
-                    "# 项目：砚台\n负责人：许青\n\n# 活动：春季导览\n活动编号：YH-0505\n登记人数：33人\n活动日期：2026-04-08",
-                    "# Project: Atlas\nOwner: Anna\n\n# Event: Spring tour\nEvent ID: YH-0505\nRegistrations: 33\nEvent date: 2026-04-08",
-                  )}
-                </pre>
-                <button type="button" onClick={() => go("schema")}>
-                  {t("查看本体定义", "See schema")}
-                </button>
-              </details>
             </>
           )}
         </section>

@@ -1,0 +1,46 @@
+{
+  "types": [
+    "决策"
+  ],
+  "fields": [
+    {
+      "id": "catalog-num",
+      "name": "项目编号",
+      "kind": "text",
+      "identity": true,
+      "from": "项目"
+    },
+    {
+      "id": "allowance",
+      "name": "预算",
+      "kind": "number",
+      "unit": "元",
+      "aliases": [
+        "项目预算"
+      ],
+      "from": "项目"
+    },
+    {
+      "id": "stage",
+      "name": "进度",
+      "kind": "text",
+      "temporal": true,
+      "from": "项目"
+    },
+    {
+      "id": "district",
+      "name": "片区",
+      "kind": "text",
+      "from": "项目"
+    },
+    {
+      "id": "why",
+      "name": "理由",
+      "kind": "text",
+      "aliases": [
+        "决策依据"
+      ],
+      "from": "决策"
+    }
+  ]
+}

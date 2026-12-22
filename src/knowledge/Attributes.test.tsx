@@ -231,3 +231,82 @@ test("a revoked read during confirmation removes stale text and leaves the sheet
   expect(screen.queryByText("旧负责人")).toBeNull();
   expect(state.writes).toBe(0);
 });
+
+test("restoring model candidates excludes uncertain sends, newly inaccessible notes and stale rows", async () => {
+  const state = fixture();
+  state.value.rows = {};
+  const second = { ...doc, id: "second", title: "另一篇.md" };
+  const previous = vi.mocked(invoke).getMockImplementation()!;
+  const item = {
+    hash: "new",
+    schema: schema(fields),
+    partial: false,
+    cells: {
+      lead: {
+        hash: "new",
+        origin: "ai",
+        hits: [{ value: "新负责人", field: "lead", line: 1 }],
+      },
+    },
+  };
+  vi.mocked(invoke).mockImplementation(async (name, args: any) => {
+    if (name === "extraction_session") {
+      if (args.request.action === "review")
+        return {
+          token: "task",
+          remote: true,
+          hidden: 1,
+          conflict: false,
+          items: [
+            { id: "doc", state: "ready" },
+            { id: "second", state: "unknown" },
+            { id: "third", state: "changed" },
+          ],
+        };
+      if (args.request.action === "reuse") {
+        expect(args.request.doc).toBe("doc");
+        return item;
+      }
+      if (args.request.action === "clear") return null;
+      throw Error("unexpected send");
+    }
+    if (name === "attribute_sheet" && !args.value)
+      return { value: state.value, revision: "1", resumable: true };
+    return previous(name, args);
+  });
+  render(
+    <Attributes
+      docs={[doc, second]}
+      projectId="A"
+      initial={[]}
+      onOpen={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  await screen.findByText(/发送结果未知 1/);
+  click("恢复已完成项");
+  await screen.findByText("新负责人");
+  expect(state.value.rows).toEqual({ doc: item });
+  expect(
+    vi.mocked(invoke).mock.calls.some(([name]) => name === "attribute_extract"),
+  ).toBe(false);
+  expect(screen.queryByText("恢复已完成项")).toBeNull();
+});
+test("the map shortcut only passes the selected scope with current, confirmed evidence", async () => {
+  const state = fixture();
+  state.hash = "old";
+  const onMap = vi.fn();
+  render(
+    <Attributes
+      docs={[doc, { ...doc, id: "second", title: "第二篇.md" }]}
+      projectId="A"
+      initial={["doc"]}
+      onOpen={vi.fn()}
+      onClose={vi.fn()}
+      onMap={onMap}
+    />,
+  );
+  await screen.findByText("旧负责人");
+  click("映射到图谱");
+  expect(onMap).toHaveBeenCalledWith(["doc"]);
+});

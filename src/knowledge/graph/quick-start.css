@@ -1,0 +1,82 @@
+.ink-graph .kg-try,
+.ink-graph .kg-ready {
+  display: grid;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 26%, var(--ui-line));
+  border-radius: 12px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-paper));
+}
+.ink-graph .kg-try svg,
+.ink-graph .kg-ready svg {
+  color: var(--ui-accent);
+}
+.ink-graph .kg-try button[aria-pressed="true"] {
+  color: var(--ui-accent);
+  border-color: var(--ui-accent);
+}
+.ink-graph .kg-sample {
+  display: grid;
+  gap: 7px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 10px;
+}
+.ink-graph .kg-sample > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.ink-graph .kg-sample button {
+  justify-self: start;
+}
+.ink-graph .kg-helper {
+  gap: 8px;
+}
+.ink-graph .kg-helper summary {
+  cursor: pointer;
+  color: var(--ui-accent);
+  font-weight: 550;
+}
+.ink-graph .kg-helper pre {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  background: var(--ui-paper);
+  padding: 8px 12px;
+  border-inline-start: 3px solid var(--ui-accent);
+  color: var(--ui-text);
+  font: inherit;
+}
+.ink-graph .kg-shortcuts button:disabled {
+  opacity: 1;
+  color: var(--ui-muted);
+  background: transparent;
+}
+.ink-graph .kg-ready .kg-line {
+  justify-content: space-between;
+}
+.ink-graph .kg-ready .kg-primary svg {
+  color: inherit;
+}
+.ink-graph .kg-ready .kg-line > div {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+}
+.ink-graph .kg-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.ink-graph .kg-progress strong {
+  color: var(--ui-accent);
+}
+.ink-graph .kg-progress progress {
+  flex: 1 1 70px;
+  height: 6px;
+  max-width: 156px;
+  accent-color: var(--ui-accent);
+}

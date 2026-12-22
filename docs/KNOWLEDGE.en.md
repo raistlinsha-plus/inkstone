@@ -1,6 +1,6 @@
 # Who employs the project lead?
 
-[简体中文](KNOWLEDGE.md) · [Browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Download both notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.3.1-knowledge.zip) · [Install or upgrade](DELIVERY-v3.3.1.en.md)
+[简体中文](KNOWLEDGE.md) · [Browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Download both notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.5.0-knowledge.zip) · [Install or upgrade](DELIVERY-v3.5.0.en.md)
 
 The budget is on one line of the project plan. To find the lead’s employer, you need a name in the plan and a matching person in a second note. Try both lookups offline with two fictional notes. No model key is needed.
 
@@ -39,7 +39,13 @@ Open **Manage this space** on the space home page. You can do either exercise in
 
 ![Properties table with the budget highlighted next to the original line](assets/v331/properties-en.png)
 
-Table links stay in the table. You can explicitly map individual confirmed values to graph fields when the source still matches. In this example, extract from the notes directly and skip that mapping step.
+## Reuse the table in the graph
+
+Choose **Map to graph** from Properties or **Knowledge graph → Map properties**. Add **Projects & decisions** if needed, then choose **Match by name**. Select the budget row and compare the project, currency, quote and line number. Check the other rows or deselect them. Choose **Add to review**, confirm the supported facts in **Review**, then **Save graph**. Mapping uses up to 50 notes per preview and leaves the original table intact. [Batch mapping and exclusions](DELIVERY-v3.4.0.en.md)
+
+![Batch mapping preview showing entity, field, value and the original line](assets/v350/map-en.png)
+
+If you map all three fields, skip the first two steps below. If you prefer to extract from the original notes, start at step 1 instead.
 
 ## Follow a relationship across notes
 
@@ -50,7 +56,13 @@ Table links stay in the table. You can explicitly map individual confirmed value
 
 ![A saved graph query with the lead and employer as two supporting facts](assets/v331/graph-en.png)
 
-Both screenshots show the desktop interface with sample data. The browser demo uses preset results. An [offline test](../src-tauri/src/graph/tests.rs) reads these files and checks the direct answer before and after identity review, including both citations.
+The screenshots show the desktop interface with sample data. The browser demo uses preset results. An [offline test](../src-tauri/src/graph/tests.rs) reads these files and checks the direct answer before and after identity review, including both citations.
+
+## What if the budget changes?
+
+Edit line 3 of 项目计划.md to `预算：1500元` and save the note. Reopen the graph. The old budget no longer qualifies for a graph answer. Choose **Review changes**, select the plan and choose **Preview changes**. Inspect the counts, then choose **Stage and review**. Compare the budget with line 3 and verify any flagged links. This project has no ID, so the unchanged owner line may also need review. Save the graph, then repeat the question. The result should cite **1500元**. A locked table cell needs its own check. [Review changed sources](DELIVERY-v3.5.0.en.md)
+
+If multiple people share a name, choose the source for this question when prompted. This choice leaves both records separate. Linking two notes still requires identity review.
 
 ## If an answer is missing
 
@@ -59,4 +71,4 @@ Both screenshots show the desktop interface with sample data. The browser demo u
 - **Space Q&A.** **Use in space Q&A** starts off. Enable it and save to allow local answers for eligible whole-space questions. Reviewed relations can also help retrieve passages. Regular Q&A can keep searching when graph evidence falls short. A note, selection or attachment may restrict the scope.
 - **Privacy.** Local rules and **Ask graph** work offline. Review the text, field definitions and destination before model-assisted extraction. Regular Q&A may also send content to your configured service and incur charges.
 
-[User manual](USER-MANUAL.en.md#knowledge-graph) · [Project IDs and effective dates](DELIVERY-v3.3.0.en.md) · [Offline evaluation](../evals/v3.3/README.md) · [Proposed roadmap](ROADMAP.md)
+[User manual](USER-MANUAL.en.md#knowledge-graph) · [Project IDs and effective dates](DELIVERY-v3.3.0.en.md) · [Offline evaluation](../evals/v3.5/README.md) · [Proposed roadmap](ROADMAP.md)

@@ -20,6 +20,15 @@ fn space(state: &AppState, id: &str) -> Result<Workspace, String> {
     }
     Ok(ws)
 }
+pub(crate) fn read_sheet(c: &Connection, project: &str) -> Result<String, String> {
+    let key = format!("inkstone.attributes.v1:{project}");
+    c.query_row("SELECT value FROM preferences WHERE key=?", [&key], |r| {
+        r.get::<_, String>(0)
+    })
+    .optional()
+    .map_err(error)
+    .map(|s| s.unwrap_or_else(|| r#"{"fields":[],"rows":{}}"#.to_owned()))
+}
 fn sheet(
     c: &mut Connection,
     project: &str,
@@ -30,13 +39,7 @@ fn sheet(
     let tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(error)?;
-    let mut encoded = tx
-        .query_row("SELECT value FROM preferences WHERE key=?", [&key], |r| {
-            r.get::<_, String>(0)
-        })
-        .optional()
-        .map_err(error)?
-        .unwrap_or_else(|| r#"{"fields":[],"rows":{}}"#.to_string());
+    let mut encoded = read_sheet(&tx, project)?;
     if let Some(v) = value {
         if expected != Some(files::hash(&encoded)) {
             return Err("属性表已在别处修改，请关闭后重开".into());
@@ -71,12 +74,10 @@ pub(crate) async fn attribute_sheet(
     if value.is_some() && crate::organization::is_archived(&state.data_dir, &project_id)? {
         return Err("归档空间只读".into());
     }
-    sheet(
-        &mut library::conn(&state.data_dir)?,
-        &project_id,
-        expected,
-        value,
-    )
+    let mut c = library::conn(&state.data_dir)?;
+    let mut result = sheet(&mut c, &project_id, expected, value)?;
+    result["resumable"] = json!(crate::extraction_session::exists(&c, &project_id, "properties")?);
+    Ok(result)
 }
 #[derive(Serialize)]
 pub(crate) struct Source {

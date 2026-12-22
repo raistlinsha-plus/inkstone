@@ -56,6 +56,10 @@ export interface Commands {
   library_recovery_report: Command<undefined, RecoveryReport>;
   workspace_set_pin: Command<{ id: string; pinned: boolean }, void>;
   library_list: Command<undefined, LibraryView>;
+  graph_check_citation: Command<
+    { citation: { projectId: string; documentId: string; path: string; hash: string; line: number; quote: string } },
+    boolean
+  >;
   library_answer_source: Command<
     { documentId: string },
     { document: LibraryDocument; archived: boolean; hash: string; lines: number } | null

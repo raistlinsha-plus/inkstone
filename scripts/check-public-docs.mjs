@@ -2,6 +2,7 @@ import { readFile, lstat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
+import { checkReleaseInfo } from "./verification/release-info.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 if (args.some((arg) => arg !== "--integrity") || args.length > 1)
@@ -30,6 +31,7 @@ for (const [path, hash] of Object.entries(manifest.files)) {
         path,
     );
 }
+checkReleaseInfo(root);
 const currentDocuments = [
   "README.md",
   "CHANGELOG.md",
@@ -48,6 +50,11 @@ const currentDocuments = [
   "docs/DELIVERY-v1.5.0.en.md",
   "docs/KNOWLEDGE.md",
   "docs/KNOWLEDGE.en.md",
+  "docs/DELIVERY-v3.5.0.md",
+  "docs/DELIVERY-v3.5.0.en.md",
+  "evals/v3.5/README.md",
+  "docs/DELIVERY-v3.4.0.md",
+  "docs/DELIVERY-v3.4.0.en.md",
   "docs/DELIVERY-v3.3.1.md",
   "docs/DELIVERY-v3.3.1.en.md",
   "docs/DELIVERY-v3.3.0.md",

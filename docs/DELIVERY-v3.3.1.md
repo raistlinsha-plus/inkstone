@@ -2,6 +2,8 @@
 
 [下载与校验文件](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.3.1) · [English](DELIVERY-v3.3.1.en.md) · [免安装演示](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [两篇笔记教程](KNOWLEDGE.md)
 
+本页记录历史版本。当前 Mac 下载与升级说明见 [3.5.0 正式版](DELIVERY-v3.5.0.md)。
+
 ## 从 3.1 升级，可以先试这三件事
 
 - **对照属性表。** 从文档列表勾选几篇笔记，点「提取属性」。用本地规则提取，点单元格对照原文再锁定。过期值退出搜索，确认前会重新检查来源。临时选篇保留原来的筛选视图。

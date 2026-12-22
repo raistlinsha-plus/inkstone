@@ -1,0 +1,140 @@
+.ink-graph .kg-map-rules {
+  border-block: 1px solid var(--ui-line);
+  padding: 10px 0;
+}
+.ink-graph .kg-map-rules > .kg-stack {
+  padding-top: 10px;
+  max-height: 245px;
+  overflow: auto;
+}
+.ink-graph .kg-map-rule {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(110px, 30%) 1fr;
+  gap: 6px 12px;
+}
+.ink-graph .kg-map-rule small {
+  grid-column: 2;
+}
+.ink-graph .kg-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ink-graph .kg-map-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 5px 0;
+  background: var(--ui-paper);
+}
+.ink-graph .kg-map-proof,
+.ink-graph .kg-map-list {
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+  background: var(--ui-field);
+  overflow: hidden;
+}
+.ink-graph .kg-map-proof {
+  position: sticky;
+  top: 58px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 15px;
+}
+.modal.ink-graph .kg-map-proof blockquote {
+  padding: 10px 12px;
+  border-left: 3px solid var(--ui-accent);
+  color: var(--ui-text);
+  background: var(--ui-selected);
+  white-space: pre-wrap;
+}
+.ink-graph .kg-map-proof strong,
+.ink-graph .kg-map-cell small {
+  display: block;
+}
+.ink-graph .kg-map-row {
+  padding: 0 10px 0 12px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+}
+.ink-graph .kg-map-row.selected {
+  box-shadow: inset 3px 0 var(--ui-action);
+  background: var(--ui-selected);
+}
+.ink-graph .kg-map-item {
+  border-top: 1px solid var(--ui-line);
+}
+.ink-graph .kg-map-head {
+  font-size: 13px;
+  color: var(--ui-muted);
+  background: var(--ui-surface);
+}
+.modal.ink-graph .kg-map-list .kg-map-cell,
+.ink-graph .kg-map-head > div {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  align-items: center;
+  width: 100%;
+  gap: 9px;
+  border: none;
+  padding: 9px 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+}
+.modal.ink-graph .kg-map-list .kg-map-cell:hover {
+  background: var(--ui-hover);
+}
+.ink-graph .kg-map-cell span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ink-graph .kg-map-cell .ready {
+  color: var(--ui-accent);
+}
+.ink-graph .kg-map-inline {
+  display: none;
+}
+@media (max-width: 920px) {
+  .ink-graph .kg-map-layout {
+    display: block;
+  }
+  .ink-graph .kg-map-layout > .kg-map-proof {
+    display: none;
+  }
+  .ink-graph .kg-map-inline {
+    display: block;
+  }
+  .ink-graph .kg-map-inline .kg-map-proof {
+    border: none;
+    border-radius: 0;
+    border-top: 1px solid var(--ui-line);
+    background: var(--ui-paper);
+  }
+}
+@media (max-width: 590px) {
+  .ink-graph .kg-map-head span:not(:first-child) {
+    display: none;
+  }
+  .ink-graph .kg-map-head > div {
+    display: block;
+  }
+  .modal.ink-graph .kg-map-list .kg-map-cell {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 10px;
+  }
+  .ink-graph .kg-map-rule {
+    grid-template-columns: 1fr;
+  }
+  .ink-graph .kg-map-rule small {
+    grid-column: 1;
+  }
+  .ink-graph .kg-map-actions {
+    position: static;
+  }
+}
