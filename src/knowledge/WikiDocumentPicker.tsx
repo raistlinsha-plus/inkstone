@@ -81,7 +81,7 @@ export default function WikiDocumentPicker({
   }, [selectedOnly]);
 
   const selected = new Set(selectedIds);
-  const existing = new Set(mode === "topic" ? authorized : []);
+  const existing = new Set(mode === "office" ? [] : authorized);
   const used = new Set([...existing, ...selected]);
   const remaining = Math.max(0, limit - used.size);
   const query = filter.trim().toLocaleLowerCase();
@@ -211,8 +211,8 @@ export default function WikiDocumentPicker({
           <small className="source-picker-limit">
             {mode === "topic"
               ? t(
-                  `还可新增授权 ${remaining} 篇，可继续选择已授权资料。`,
-                  `You can authorize ${remaining} more documents. Already authorized documents remain available.`,
+                  `还可保留 ${remaining} 篇新出处，可继续选择已有资料。`,
+                  `You can retain ${remaining} more citation sources. Existing sources remain available.`,
                 )
               : t(
                   "已选满 5 篇，移除一篇后可继续选择。",
@@ -256,8 +256,8 @@ export default function WikiDocumentPicker({
                     folder,
                     mode === "topic"
                       ? existing.has(doc.id)
-                        ? t("已授权", "Authorized")
-                        : t("新增授权", "New authorization")
+                        ? t("已有出处", "Existing citation")
+                        : t("新增出处", "New citation")
                       : "",
                   ]
                     .filter(Boolean)

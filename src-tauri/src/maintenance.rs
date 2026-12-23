@@ -430,7 +430,7 @@ fn valid_store_schema(name: &str, schema: i64) -> bool {
     match name {
         "assistant.sqlite3" => (1..=crate::assistant::SCHEMA).contains(&schema),
         "companion.sqlite3" => schema == 1,
-        "wiki.sqlite3" => (1..=2).contains(&schema),
+        "wiki.sqlite3" => (1..=3).contains(&schema),
         _ => false,
     }
 }

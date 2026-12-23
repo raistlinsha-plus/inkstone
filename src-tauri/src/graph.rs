@@ -14,7 +14,20 @@ macro_rules! record {
         pub(crate) struct $name { $(pub $key: $value,)* }
     }
 }
-record!(Schema {types:Vec<String>,fields:Vec<Field>,separate:Vec<Vec<String>>});
+record!(Binding {
+    field: String,
+    target: String,
+    digest: String
+});
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct Schema {
+    pub types: Vec<String>,
+    pub fields: Vec<Field>,
+    pub separate: Vec<Vec<String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bindings: Vec<Binding>,
+}
 record!(Field {
     id: String,
     name: String,
@@ -200,6 +213,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+mod linked;
 pub(crate) mod mapping;
 pub(crate) mod refresh;
 pub(crate) mod revision;
@@ -213,7 +227,7 @@ mod tests;
 #[cfg(test)]
 mod eval33;
 mod extract;
-pub(crate) mod practice;
 mod model;
+pub(crate) mod practice;
 mod query;
 pub(crate) mod recall;

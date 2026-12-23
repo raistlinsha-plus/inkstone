@@ -12,7 +12,7 @@ import type { ComponentProps } from "react";
 import ModalDialog from "../ModalDialog";
 import { TopicConclusionReview, selectionKey, type ConclusionChange } from "./TopicConclusionReview";
 import Markdown from "../preview/Markdown";
-import WikiDocumentPicker from "./WikiDocumentPicker";
+import WikiMaintenance from "./WikiMaintenance";
 
 import {
   WikiClaimEvidence,
@@ -22,7 +22,10 @@ import {
   type WikiRef,
 } from "./WikiClaimEvidence";
 
-interface WikiPolicy {
+export interface WikiPolicy {
+  providerFingerprint?: string;
+  autoDraft?: boolean;
+  maintenanceIds?: string[] | null;
   revision: number;
   enabled: boolean;
   paused: boolean;
@@ -86,6 +89,8 @@ interface WikiReviewComparison {
   sources: { title: string; status: "added" | "updated" | "removed" }[];
 }
 interface WikiStatus {
+  observedRecipient?: string;
+  remainingCalls?: number;
   policy: WikiPolicy;
   pages: WikiSummary[];
   changes: WikiChange[];
@@ -162,7 +167,7 @@ function InlineWiki({className,label,children}:ComponentProps<typeof ModalDialog
 export default function WikiPanel({
   projectId,
   workspaceRoot,
-  inline=false, initialSources, initialPageId, initialChangeId, provider, onAskTopic,
+  initialHints, suggestedTitle, settingsOnly=false, onManage, onReview, reviewRequest, onSaved, inline=false, initialSources, initialPageId, initialChangeId, provider, onAskTopic,
   view,
   onClose,
   onImport,
@@ -171,8 +176,15 @@ export default function WikiPanel({
 }: {
   projectId: string;
   workspaceRoot: string;
+  settingsOnly?: boolean;
+  onManage?: () => void;
+  onReview?: () => void;
+  reviewRequest?: number;
+  onSaved?: () => void;
   inline?: boolean;
   initialSources?: string[];
+  initialHints?: import("./answerTopic").TopicHint[];
+  suggestedTitle?: string;
   initialPageId?: string;
   initialChangeId?: string;
   provider?: {baseUrl:string;model:string};
@@ -221,7 +233,7 @@ export default function WikiPanel({
   const [error, setError] = useState("");
   const [reviewNotice, setReviewNotice] = useState("");
   const [readingId, setReadingId] = useState<string>();
-  const [documentFilter, setDocumentFilter] = useState("");
+  const [savedNotice,setSavedNotice]=useState(false);
   const latestPage = useRef(0);
   const latestStatus = useRef(0);
   const requestedReviewFocus = useRef<string>(undefined);
@@ -229,7 +241,7 @@ export default function WikiPanel({
   const dirty = useRef(false);
   const [exitPrompt, setExitPrompt] = useState(false);
   const removalWarning = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (removalImpact) removalWarning.current?.focus();
   }, [removalImpact]);
   function requestClose() {
@@ -349,6 +361,18 @@ export default function WikiPanel({
     }
   }, [page, baseline, view.documents, refresh]);
 
+  useEffect(() => {
+    if (settingsOnly) return;
+    const saved = (event:Event) => {
+      if ((event as CustomEvent).detail===projectId) void refresh(true).catch(reason=>setError(String(reason)));
+    };
+    window.addEventListener("inkstone-wiki-saved",saved);
+    return () => window.removeEventListener("inkstone-wiki-saved",saved);
+  },[projectId,settingsOnly,refresh]);
+
+  useEffect(() => {
+    if (reviewRequest) setTab("changes");
+  }, [reviewRequest]);
   const openedInitialPage = useRef<string>(undefined);
   useEffect(() => {
     if (!status || !initialPageId || openedInitialPage.current === initialPageId) return;
@@ -374,11 +398,14 @@ export default function WikiPanel({
   }
 
   function patch(value: Partial<WikiPolicy>) {
+    setSavedNotice(false);
     if (!policy) return;
     const next = { ...policy, ...value };
     const saved = status?.policy;
     dirty.current = !saved || next.enabled !== saved.enabled || next.topic !== saved.topic
       || next.paused !== saved.paused || next.automatic !== saved.automatic
+      || !!next.autoDraft !== !!saved.autoDraft
+      || JSON.stringify([...(next.maintenanceIds ?? [])].sort()) !== JSON.stringify([...(saved.maintenanceIds ?? [])].sort())
       || next.documentIds.length !== saved.documentIds.length || !next.documentIds.every(id => saved.documentIds.includes(id));
     setRemovalImpact(undefined);
     setPolicy(next);
@@ -404,6 +431,12 @@ export default function WikiPanel({
         input: {
           expectedRevision,
           ...settings,
+          projectId,
+          observedRecipient: status?.observedRecipient??"",
+          autoDraft: !!policy.autoDraft,
+          maintenanceIds: policy.maintenanceIds??[],
+          recipient: provider?.baseUrl??"",
+          model: provider?.model??"",
           removalToken: removalImpact?.token,
         },
       });
@@ -416,6 +449,12 @@ export default function WikiPanel({
       }
       if (next) applyStatus(next, true);
       else await refresh(true);
+      if (settingsOnly) {
+        setSavedNotice(true);
+        window.dispatchEvent(new CustomEvent("inkstone-wiki-saved",{detail:projectId}));
+        onSaved?.();
+        return;
+      }
       if (closeAfterSave) onClose();
       else setTab("pages");
     });
@@ -628,7 +667,7 @@ export default function WikiPanel({
     !!comparison && comparison.baseRevision !== currentRevision;
   const firstWiki = status && !status.pages.length;
   const scopeReady =
-    status?.policy.enabled && !!status.policy.documentIds.length;
+    status?.policy.enabled && !!status.policy.maintenanceIds?.length;
   const filter = search.trim().toLocaleLowerCase();
   const matchingPages = (status?.pages ?? []).filter(
     (item) =>
@@ -679,7 +718,7 @@ export default function WikiPanel({
       try {
         const next = await invoke<WikiStatus>("wiki_create_topic", {
           projectId, ...input, runId, expectedRevision: status.policy.revision,
-          recipient: provider.baseUrl, model: provider.model,
+          recipient: provider.baseUrl, model: provider.model, observedRecipient: status.observedRecipient??"",
         });
         const proposal = next.changes.find(c => c.status === "pending" && c.title === input.title);
         if (proposal) clearSubmittedDraft(key, snapshot);
@@ -714,6 +753,61 @@ export default function WikiPanel({
     setTab("changes");
     void inspect(item.pageId, item);
   }
+  const editor = policy && status && (
+    <div className="wiki-policy wm-editor" data-rules-dirty={dirty.current} data-rules-busy={!!busy}>
+      <WikiMaintenance policy={policy} saved={status.policy} docs={docs} provider={provider}
+         patch={patch} busy={!!busy} remaining={status.remainingCalls}
+         changedProvider={!!status.policy.providerFingerprint && status.observedRecipient !== status.policy.providerFingerprint} />
+          {removingDocuments && (
+            <p className="panel-warning" role="status" ref={removalWarning} tabIndex={-1} id="wiki-removal-warning">
+              {removalImpact
+                ? translate(
+                    `确认后将清除 ${removalImpact.pages} 个主题、${removalImpact.revisions} 个已发布版本及 ${removalImpact.pending} 个待审改动。相关变更历史也将清除。`,
+                    `Topics to clear: ${removalImpact.pages}. Published revisions: ${removalImpact.revisions}. Pending changes: ${removalImpact.pending}. Their change history will also be cleared. `,
+                  )
+                : msg("移出资料会清除依赖它的 Wiki 内容。保存前可查看影响范围。")}
+              {msg("原始文档会保留，可用剩余资料重新整理。")}
+            </p>
+          )}
+          <div className="modal-actions wiki-policy-footer" data-removing={removingDocuments || undefined}>
+            <span role="status">{savedNotice ? translate("设置已保存","Settings saved") : dirty.current ? translate("尚未保存","Unsaved changes") : translate("仅此空间","This space only")}</span>
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => void run("刷新中", () => refresh(true))}
+            >
+              {msg("重新载入配置")}
+            </button>
+            <button
+              type="button"
+              className={removalImpact ? "wiki-danger" : "primary"}
+              aria-describedby={removingDocuments ? "wiki-removal-warning" : undefined}
+              disabled={
+                !!busy ||
+                (policy.enabled &&
+                  (!policy.topic.trim() || !policy.documentIds.length))
+              }
+              onClick={() => void save()}
+            >
+              {removingDocuments
+                ? removalImpact
+                  ? msg("确认保存并清除")
+                  : msg("查看清除范围")
+                : msg("保存范围与维护")}
+            </button>
+          </div>
+        </div>
+      );
+
+  if(settingsOnly) return <>
+    {error && <p className="panel-warning" role="alert">{error}</p>}
+    {!status && !error && <p role="status">{msg("正在读取 Wiki…")}</p>}
+    {status && <div className="wm-row">
+      <p>{translate(`${status.pages.length} 个已发布专题 · ${pendingCount} 项待审阅`, `${status.pages.length} published topics · ${pendingCount} pending`)}</p>
+      {onReview && pendingCount > 0 && <button className="sm-btn" type="button" onClick={onReview}>{translate("查看待审稿", "Review drafts")}</button>}
+    </div>}
+    {editor}
+  </>;
   return (<>
     <Container
       label={inline?translate("知识专题","Knowledge topics"):msg("知识 Wiki")}
@@ -737,9 +831,16 @@ export default function WikiPanel({
         </button>
       </div>
       {inline && !creating && <button className="topic-new" onClick={()=>{setCreateTarget(undefined);setCreating(true);}} disabled={!!busy}>{translate("选择文档创建专题","Create a topic from documents")}</button>}
+      {inline && creating && status && (status.policy.paused || (!status.policy.enabled && status.policy.revision>0) || (status.policy.providerFingerprint && status.policy.providerFingerprint!==status.observedRecipient)) && (
+        <div className="wiki-next-step">
+          <span>{translate("请先核对专题启用状态、暂停设置和模型接收方。","Check whether topics are enabled or paused and verify the model destination.")}</span>
+          {onManage&&<button type="button" className="button small" onClick={onManage}>{translate("空间设置","Space settings")}</button>}
+        </div>
+      )}
       {inline && creating && status && <TopicCreator docs={docs} projectId={projectId} workspaceRoot={workspaceRoot}
+        initialHints={initialHints} suggestedTitle={suggestedTitle}
         initial={initialSources??[]} topics={status.pages} initialTarget={createTarget} authorized={status.policy.documentIds}
-        automatic={status.policy.automatic} provider={provider} busy={!!busy || isRunning}
+        automatic={!!status.policy.maintenanceIds?.length} maintenanceIds={status.policy.maintenanceIds??[]} provider={provider} busy={!!busy || isRunning}
         progress={isRunning ? <div className="topic-progress">
           <p role="status">{topicRequest.current
             ? translate(`正在根据 ${sourceCount} 篇资料生成待审稿…`,`Preparing a draft from ${sourceCount} documents…`)
@@ -770,9 +871,9 @@ export default function WikiPanel({
           type="button"
           aria-pressed={tab === "policy"}
           disabled={!!busy && !isRunning}
-          onClick={() => setTab("policy")}
+          onClick={() => onManage ? onManage() : setTab("policy")}
         >
-          {msg("资料范围")}
+          {onManage ? translate("空间设置","Space settings") : msg("资料范围")}
         </button>
         <span className="wiki-toolbar-divider" />
         {isRunning ? (
@@ -815,7 +916,7 @@ export default function WikiPanel({
         <div className="wiki-overview">
           <span>
             {status.policy.enabled
-              ? translate(`已授权 ${status.policy.documentIds.length} 篇资料`, `Authorized sources: ${status.policy.documentIds.length}`)
+              ? translate(`保留出处 ${status.policy.documentIds.length} 篇 · 全文取材 ${status.policy.maintenanceIds?.length??0} 篇`, `Citation sources: ${status.policy.documentIds.length} · Full-text access: ${status.policy.maintenanceIds?.length??0}`)
               : msg("尚未启用整理")}
           </span>
           {status.policy.enabled && status.policy.paused && (
@@ -905,12 +1006,12 @@ export default function WikiPanel({
             </>
           ) : !scopeReady ? (
             <>
-              <p>{msg("选择当前空间中允许整理的文档。")}</p>
+              <p>{translate("从文档选段即可创建专题。要批量整理或定期更新，请先选择全文取材范围。","Create a topic from excerpts, or choose full-text sources for batch processing and updates.")}</p>
               <button
                 className="button small"
                 type="button"
                 disabled={!!busy}
-                onClick={() => setTab("policy")}
+                onClick={() => onManage ? onManage() : setTab("policy")}
               >
                 {msg("选择整理范围")}
               </button>
@@ -918,106 +1019,14 @@ export default function WikiPanel({
           ) : (
             <p>
               {status?.policy.paused
-                ? msg("可在「资料范围」中继续整理。")
+                ? translate("可在空间设置中继续整理。","Resume in Space settings.")
                 : msg("资料范围已保存。整理完成后，可核对候选正文和原文。")}
             </p>
           )}
         </section>
       )}
       {!reviewing && coverageDetails}
-      {tab === "policy" && policy && (
-        <div className="wiki-policy">
-          <label>
-            <input
-              type="checkbox"
-              checked={policy.enabled}
-              disabled={!!busy}
-              onChange={(e) => patch({ enabled: e.target.checked })}
-            />
-            {msg("启用当前空间的 Wiki")}
-          </label>
-          <label>
-            {msg("关注主题")}
-            <input
-              maxLength={120}
-              value={policy.topic}
-              onChange={(e) => patch({ topic: e.target.value })}
-              disabled={!!busy}
-            />
-          </label>
-          <label>
-            {msg("维护方式")}
-            <select
-              value={
-                policy.paused ? "paused" : policy.automatic ? "auto" : "review"
-              }
-              disabled={!!busy}
-              onChange={(e) =>
-                patch({
-                  paused: e.target.value === "paused",
-                  ...(e.target.value !== "paused"
-                    ? { automatic: e.target.value === "auto" }
-                    : {}),
-                })
-              }
-            >
-              <option value="review">{msg("发布前全部审阅")}</option>
-              <option value="auto">{msg("自动发布符合规则的常规变更")}</option>
-              <option value="paused">{msg("暂停整理")}</option>
-            </select>
-          </label>
-          <p className="muted">
-            {translate("整理时会把所选资料提交给配置的聊天模型。", "Organizing sends the selected materials to your configured chat model.")}
-            {dirty.current && msg(" 请先保存更改再整理。")}
-          </p>
-          <WikiDocumentPicker
-            documents={docs}
-            selectedIds={policy.documentIds}
-            filter={documentFilter}
-            onFilter={setDocumentFilter}
-            onChange={(documentIds) => patch({ documentIds })}
-            busy={!!busy}
-          />
-          {removingDocuments && (
-            <p className="panel-warning" role="status" ref={removalWarning} tabIndex={-1} id="wiki-removal-warning">
-              {removalImpact
-                ? translate(
-                    `确认后将清除 ${removalImpact.pages} 个主题、${removalImpact.revisions} 个已发布版本及 ${removalImpact.pending} 个待审改动。相关变更历史也将清除。`,
-                    `Topics to clear: ${removalImpact.pages}. Published revisions: ${removalImpact.revisions}. Pending changes: ${removalImpact.pending}. Their change history will also be cleared. `,
-                  )
-                : msg("移出资料会清除依赖它的 Wiki 内容。保存前可查看影响范围。")}
-              {msg("原始文档会保留，可用剩余资料重新整理。")}
-            </p>
-          )}
-          <div className="modal-actions wiki-policy-footer" data-removing={removingDocuments || undefined}>
-            <span role="status">{translate(`已选 ${policy.documentIds.length} 篇`, `${policy.documentIds.length} selected`)}</span>
-            <button
-              type="button"
-              disabled={!!busy}
-              onClick={() => void run("刷新中", () => refresh(true))}
-            >
-              {msg("重新载入配置")}
-            </button>
-            <button
-              type="button"
-              className={removalImpact ? "wiki-danger" : "primary"}
-              aria-describedby={removingDocuments ? "wiki-removal-warning" : undefined}
-              disabled={
-                !!busy ||
-                (policy.enabled &&
-                  (!policy.topic.trim() || !policy.documentIds.length))
-              }
-              onClick={() => void save()}
-            >
-              {removingDocuments
-                ? removalImpact
-                  ? msg("确认保存并清除")
-                  : msg("查看清除范围")
-                : msg("保存范围与维护")}
-            </button>
-          </div>
-        </div>
-      )}
+      {tab === "policy" && editor}
       {tab === "pages" && status && (
         <div className="wiki-columns">
           <div className="wiki-list">

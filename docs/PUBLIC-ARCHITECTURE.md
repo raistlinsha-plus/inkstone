@@ -2,7 +2,7 @@
 
 [Source refresh](../src-tauri/src/graph/refresh.rs) previews a bounded set of changed notes against a saved revision. Staging reads them again. Saving revalidates the current selection and reconstructs the allowed baseline. [Partial writes](../src-tauri/src/graph/store/patch.rs) require stable structure, unaffected rows and ordering. The transaction reads the stored graph back and can fall back to full replacement. Unavailable evidence is masked before it reaches the client.
 
-[Release 3.5.0, build 10317](DELIVERY-v3.5.0.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
+[Release 3.6.0, build 10322](DELIVERY-v3.6.0.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
 
 [2.21.0](DELIVERY-v2.21.0.en.md) opens the local catalog before reconciling documents. Chat rechecks the scope, revision and expiry of selected memory cards before generation. Large notes use segmented previews. Index changes run inside a transaction after review.
 
@@ -21,6 +21,10 @@ For [local Mac build 2.4.0](DELIVERY-v2.4.0.en.md), whiteboards keep searchable 
 Inkstone runs as a Tauri desktop app on Apple Silicon Macs. A **space** groups managed copies of documents imported from one or more folders. The Markdown and text files remain readable outside the app. SQLite holds the catalog, search index and feature-specific stores. Users can write, search by keyword, read published Wiki pages and use their study companion locally. They can configure providers for model-assisted tasks.
 
 [中文 4A 架构](ARCHITECTURE-4A.md) · [技术栈与锁定版本](TECH-STACK.md)
+
+## 3.6.0 · 按需查找与复核
+
+[操作指南](DELIVERY-v3.6.0.md)。本机查询由 local_lookup.rs 识别特定问法，在允许的索引范围查找短项目笔记，按需补查成员资料。受限来源、冲突或不完整值不能作为确定答案。图谱字段对应由 graph/linked.rs 再核验，属性表和图谱共用目录库事务。专题保留核验出处，后台全文取材另行授权。source_impacts.rs 只读检查已保存版本和明确引用。
 
 ## Why two questions about the same event can have different answers
 

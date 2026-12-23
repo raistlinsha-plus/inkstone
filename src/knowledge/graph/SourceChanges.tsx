@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowLeft, ArrowRight, FileText, RefreshCw } from "lucide-react";
 import { translate as t } from "../../i18n";
-import { fieldName, type Graph } from "./model";
+import { fieldName, type Graph, type LinkedUpdate } from "./model";
 import { useGraph, type Tab } from "./context";
 import "./source-changes.css";
+import SourceImpacts from "../../space/SourceImpacts";
 
 type Delta = {
   doc: string;
@@ -16,7 +17,12 @@ type Delta = {
   partial: boolean;
   pending: string[];
 };
-type Changes = { changes: Delta[]; related: string[]; unavailable: string[] };
+type Changes = {
+  linked?: LinkedUpdate;
+  changes: Delta[];
+  related: string[];
+  unavailable: string[];
+};
 type Preview = Changes & { value: Graph };
 type Details = Changes & {
   lines: Map<string, { line: number; predicate: string }>;
@@ -31,14 +37,20 @@ const affected = (result: Changes) =>
   );
 // A preview contains only counts and identifiers. Do not retain the returned
 // graph until the user asks to stage it and the sources have been checked again.
-function summary({ changes, related, unavailable, value }: Preview): Details {
+function summary({
+  changes,
+  related,
+  unavailable,
+  value,
+  linked,
+}: Preview): Details {
   const pending = new Set(changes.flatMap((c) => c.pending));
   const lines = new Map(
     value.facts
       .filter((f) => pending.has(f.id))
       .map(({ id, line, predicate }) => [id, { line, predicate }]),
   );
-  return { changes, related: related ?? [], unavailable, lines };
+  return { changes, related: related ?? [], unavailable, lines, linked };
 }
 function signature(data: Changes) {
   return JSON.stringify([
@@ -54,9 +66,16 @@ function signature(data: Changes) {
     ]),
     [...data.related].sort(),
     data.unavailable,
+    data.linked,
   ]);
 }
-export function SourceChanges({ back }: { back: Tab }) {
+export function SourceChanges({
+  back,
+  initialSource,
+}: {
+  back: Tab;
+  initialSource?: string;
+}) {
   const {
     stale,
     fields,
@@ -77,7 +96,11 @@ export function SourceChanges({ back }: { back: Tab }) {
     const name = docs.get(id)!.title;
     counts.set(name, 1 + (counts.get(name) ?? 0));
   }
-  const [selected, select] = useState(() => ids.slice(0, cap));
+  const [selected, select] = useState(() =>
+    initialSource && ids.includes(initialSource)
+      ? [initialSource]
+      : ids.slice(0, cap),
+  );
   const [preview, show] = useState<Details>();
   const [recheck, changed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -127,7 +150,10 @@ export function SourceChanges({ back }: { back: Tab }) {
         ...response.value,
         refresh: {
           ids: data.changes.map((d) => d.doc),
-          focus: affected(data),
+          focus: Array.from(
+            new Set([...affected(data), ...(data.linked?.ids ?? [])]),
+          ),
+          ...(data.linked ? { linkable: data.linked } : {}),
           retired,
         },
       });
@@ -273,6 +299,12 @@ export function SourceChanges({ back }: { back: Tab }) {
           })}
         </div>
       </div>
+      <SourceImpacts
+        projectId={projectId}
+        documents={[...docs.values()]}
+        selected={selected}
+        paused={!!busy}
+      />
       {recheck && (
         <p role="alert" className="kg-caution">
           {t(
@@ -294,6 +326,12 @@ export function SourceChanges({ back }: { back: Tab }) {
                       )
                     : t("没有新增的待核对项", "No new decisions needed")}
                 </strong>
+                {!!preview.linked?.ids.length && (
+                  <p className="kg-linked-tip">
+                    {t("可同时更新属性表", "Can also update Properties")} ·{" "}
+                    {preview.linked.ids.length}
+                  </p>
+                )}
                 {!!preview.related.length && (
                   <p>
                     {t(

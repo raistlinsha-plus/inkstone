@@ -1,6 +1,6 @@
 use super::{
-    active, error, inputs_current, publish_checked, read_document, source_current, status, store,
-    reading, Content, InputVersion, Original, Policy, Section, Status, MAX_REFS, MAX_SECTIONS,
+    active, error, inputs_current, publish_checked, read_document, reading, source_current, status,
+    store, Content, InputVersion, Original, Policy, Section, Status, MAX_REFS, MAX_SECTIONS,
 };
 use crate::{
     files,
@@ -200,6 +200,7 @@ use crate::library;
 
 #[derive(Clone, Copy)]
 pub(super) struct TopicInput<'a> {
+    pub consent: Option<(i64, &'a str)>,
     pub title: &'a str,
     pub ids: &'a [String],
     pub ranges: Option<&'a [reading::Choice]>,
@@ -276,7 +277,10 @@ fn prepare(
 }
 
 pub(super) fn topic_budget(provider: &Provider) -> usize {
-    provider.context_chars.min(24_000).saturating_sub(SYSTEM.chars().count() + 600)
+    provider
+        .context_chars
+        .min(24_000)
+        .saturating_sub(SYSTEM.chars().count() + 600)
 }
 
 fn prepare_selected(
@@ -295,15 +299,40 @@ fn prepare_selected(
         };
     }
     let db = store::read(data)?;
-    let policy = store::policy(&db, space)?;
-    if !policy.enabled || policy.paused || (automatic && !policy.automatic) {
+    let mut policy = store::policy(&db, space)?;
+    if let Some(topic) = selection {
+        if let Some((revision, recipient)) = topic.consent {
+            if automatic
+                || topic.ranges.is_none()
+                || revision != policy.revision
+                || recipient != super::recipient_fingerprint(provider)
+            {
+                return Err("本次授权已变化，请重新核对节选与模型".into());
+            }
+            if policy.revision == 0 {
+                policy.enabled = true;
+                policy.topic = topic.title.into();
+                policy.provider_fingerprint = recipient.into();
+                policy.maintenance_ids = Some(Vec::new());
+            }
+            for id in topic.ids {
+                if !policy.document_ids.contains(id) {
+                    policy.document_ids.push(id.clone());
+                }
+            }
+            if policy.document_ids.len() > super::MAX_AUTHORIZED_DOCUMENTS {
+                return Err("空间核验资料数量已达上限".into());
+            }
+        }
+    }
+    if !policy.enabled || policy.paused || (automatic && !policy.automatic && !policy.auto_draft) {
         return if automatic {
             Ok(None)
         } else {
             Err("Wiki 未启用或已暂停".into())
         };
     }
-    if !provider.enabled || providers::fingerprint(provider) != policy.provider_fingerprint {
+    if !provider.enabled || super::recipient_fingerprint(provider) != policy.provider_fingerprint {
         return if automatic {
             Ok(None)
         } else {
@@ -326,7 +355,18 @@ fn prepare_selected(
     let mut pending = Vec::new();
     let mut retry = None;
     let catalog = crate::library::conn(data)?;
-    let selected = selection.map(|s| s.ids).unwrap_or(&policy.document_ids);
+    // Background updates AND manual batch retries must never consume a
+    // one-time document merely because we retained its citation.
+    let selected = selection
+        .map(|s| s.ids)
+        .unwrap_or_else(|| policy.maintenance_ids.as_deref().unwrap_or_default());
+    if selected.is_empty() {
+        return if automatic {
+            Ok(None)
+        } else {
+            Err("请在空间设置中选择可整篇取材的资料，或仅用本次选段创建专题".into())
+        };
+    }
     if selection.is_some() && selected.len() > input_budget / 180 {
         return Err("所选资料超过本次上下文预算，请减少文档或增加上下文".into());
     }
@@ -706,11 +746,13 @@ fn still_authorized(
     }
     let policy = store::policy(&store::read(&state.data_dir)?, space)?;
     let current = crate::settings(state)?.chat;
-    if !policy.enabled
+    if (!policy.enabled && policy.revision != 0)
         || policy.paused
         || policy.revision != expected.revision
+        || crate::organization::is_archived(&state.data_dir, space)?
         || !current.enabled
-        || providers::fingerprint(&current) != policy.provider_fingerprint
+        || super::recipient_fingerprint(&current) != expected.provider_fingerprint
+        || (policy.revision > 0 && policy.provider_fingerprint != expected.provider_fingerprint)
     {
         return Err("Wiki 整理已暂停或授权发生变化".into());
     }
@@ -741,6 +783,34 @@ fn record_coverage(
         store::mark_coverage(db, space, id, fingerprint, "partial")?;
     }
     Ok((omitted, partial))
+}
+
+// Check after asynchronous credential resolution, before spending the daily
+// allowance or sending any material, and once more before publishing the result.
+fn verify_inputs(data: &Path, ws: &Workspace, space: &str, plan: &Plan) -> Result<(), String> {
+    for input in &plan.input {
+        let (doc, text) = read_document(data, ws, space, &input.document.id)?;
+        if doc.path != input.document.path
+            || doc.title != input.document.title
+            || files::hash(&text) != input.hash
+        {
+            return Err("整理期间原文已变化，请重新核对后重试".into());
+        }
+    }
+    Ok(())
+}
+
+fn review_amount(text: &str) -> bool {
+    text.chars().any(char::is_numeric)
+        || text.contains([
+            '元', '¥', '￥', '$', '€', '£', '圆', '萬', '億', '万', '亿', '佰', '仟', '拾',
+        ])
+        || [
+            "预算", "金額", "金额", "经费", "費用", "费用", "报价", "支出", "收入", "额度", "上限",
+            "下限",
+        ]
+        .iter()
+        .any(|w| text.contains(w))
 }
 
 fn persist_output(
@@ -787,18 +857,22 @@ fn persist_output(
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(error)?;
-    let policy = store::policy(&tx, space)?;
+    let mut policy = store::policy(&tx, space)?;
     if policy.revision != plan.policy.revision {
         return Err("Wiki 授权已发生变化".into());
     }
-    for input in &plan.input {
-        let (doc, text) = read_document(&state.data_dir, ws, space, &input.document.id)?;
-        if doc.path != input.document.path
-            || doc.title != input.document.title
-            || files::hash(&text) != input.hash
-        {
-            return Err("整理期间原文已变化，未提交结果，请重试".into());
+    verify_inputs(&state.data_dir, ws, space, plan)?;
+    if plan.reading_request.is_some()
+        && (policy.revision == 0 || policy.document_ids != plan.policy.document_ids)
+    {
+        // Store verification sources and the first draft in one transaction.
+        // Full-document grants and publication mode are never copied from the request.
+        if policy.maintenance_ids != plan.policy.maintenance_ids && policy.revision > 0 {
+            return Err("专题维护范围已变化，请重试".into());
         }
+        policy = plan.policy.clone();
+        policy.revision = policy.revision.checked_add(1).ok_or("授权版本已达上限")?;
+        store::save_policy(&tx, space, &policy)?;
     }
     let affected = proposed
         .iter()
@@ -878,7 +952,12 @@ fn persist_output(
         if let Some(staged) = pending_change {
             store::supersede(&tx, space, &staged.id)?;
         }
-        let risky = risky || !content.summary_issues().is_empty();
+        // Never auto-publish an amount, date, numeric claim or changed figure.
+        let risky = risky
+            || !content.summary_issues().is_empty()
+            || content
+                .originals()
+                .any(|source| review_amount(&source.quote));
         let automatic =
             plan.requested_title.is_none() && policy.automatic && affected <= 5 && !risky;
         let change = store::Change {
@@ -980,11 +1059,12 @@ pub(super) async fn run(
             let _permit = crate::maintenance::mutation(&state.data_dir)?;
             let mut db = store::write(&state.data_dir)?;
             let tx = db.transaction_with_behavior(TransactionBehavior::Immediate).map_err(error)?;
+            if store::policy(&tx, space)?.revision != plan.policy.revision
+                || job.cancelled.load(Ordering::SeqCst) {
+                return Err("专题授权或整理状态已变化".into());
+            }
+            verify_inputs(&state.data_dir, ws, space, &plan)?;
             if let (Some(request), Some(topic)) = (&plan.reading_request, selection) {
-                if store::policy(&tx, space)?.revision != plan.policy.revision
-                    || job.cancelled.load(Ordering::SeqCst) {
-                    return Err("专题授权或整理状态已变化".into());
-                }
                 let ranges = topic.ranges.ok_or("请先核对节选")?;
                 for choice in ranges {
                     let (doc, text) = read_document(&state.data_dir, ws, space, &choice.document_id)?;
@@ -996,6 +1076,7 @@ pub(super) async fn run(
             store::reserve_call(&tx, space)?;
             tx.commit().map_err(error)?;
         }
+        still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
         let output = tokio::time::timeout(
             Duration::from_secs(45),
             providers::complete_json(
@@ -1096,14 +1177,204 @@ mod tests {
             revision: 1,
             enabled: true,
             automatic: true,
+            auto_draft: false,
+            maintenance_ids: Some(vec![doc.id.clone()]),
             paused: false,
             topic: "财务".into(),
             document_ids: vec![doc.id.clone()],
-            provider_fingerprint: providers::fingerprint(&provider),
+            provider_fingerprint: super::super::recipient_fingerprint(&provider),
         };
         let conn = store::write(data.path()).unwrap();
         store::save_policy(&conn, &space, &policy).unwrap();
         (data, ws, space, provider, doc)
+    }
+
+    fn model_response(line: usize) -> serde_json::Value {
+        serde_json::json!({"pages":[{
+            "title":"出差规则","sections":[{"heading":"出差规则","refs":[{
+                "source":1,"startLine":line,"endLine":line
+            }]}]
+        }]})
+    }
+
+    #[test]
+    fn legacy_maintenance_never_infers_full_text_from_verification_sources() {
+        let (dir, ws, space, provider, doc) = fixture();
+        let db = store::write(dir.path()).unwrap();
+        db.execute_batch("UPDATE policies SET payload=json_remove(payload,'$.maintenanceIds','$.autoDraft'); PRAGMA user_version=2;").unwrap();
+        drop(db);
+        let db = store::read(dir.path()).unwrap();
+        let policy = store::policy(&db, &space).unwrap();
+        assert!(policy.enabled && policy.automatic && policy.maintenance_ids.is_none());
+        assert_eq!(policy.document_ids, [doc.id]);
+        assert_eq!(
+            db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
+                .unwrap(),
+            3
+        );
+        assert!(prepare(dir.path(), &ws, &space, &provider, true)
+            .unwrap()
+            .is_none());
+        assert!(prepare(dir.path(), &ws, &space, &provider, false).is_err());
+        assert_eq!(store::remaining_calls(&db, &space).unwrap(), 6);
+    }
+
+    #[test]
+    fn account_change_cannot_use_a_previous_full_text_grant() {
+        let (dir, ws, space, mut provider, _) = fixture();
+        provider.key_slot = Some("different-account".into());
+        assert!(prepare(dir.path(), &ws, &space, &provider, true)
+            .unwrap()
+            .is_none());
+        assert!(prepare(dir.path(), &ws, &space, &provider, false).is_err());
+    }
+
+    #[test]
+    fn selected_excerpt_only_grants_verification_when_draft_commits() {
+        for first in [true, false] {
+            let (dir, ws, space, provider, original) = fixture();
+            let data = dir.path();
+            let db = store::write(data).unwrap();
+            if first {
+                db.execute("DELETE FROM policies", []).unwrap();
+            }
+            let version = if first { 0 } else { 1 };
+            let doc = library::create_document(
+                data,
+                &space,
+                "仅选段.md",
+                "## 首段\n机密备注。\n## 尾段\n出差规则",
+            )
+            .unwrap();
+            let ids = [doc.id.clone()];
+            let ranges = reading::preview(
+                data,
+                &ws,
+                &space,
+                "出差规则",
+                &ids,
+                None,
+                &[],
+                topic_budget(&provider),
+            )
+            .unwrap()
+            .last_sections();
+            let recipient = super::super::recipient_fingerprint(&provider);
+            let selected = TopicInput {
+                title: "出差规则",
+                ids: &ids,
+                ranges: Some(&ranges),
+                target: None,
+                consent: Some((version, &recipient)),
+            };
+            let run = |choice| prepare_selected(data, &ws, &space, &provider, false, Some(choice));
+            assert!(run(TopicInput {
+                consent: Some((version + 1, &recipient)),
+                ..selected
+            })
+            .is_err());
+            assert!(run(TopicInput {
+                consent: Some((version, "other-model")),
+                ..selected
+            })
+            .is_err());
+            let plan = run(selected).unwrap().unwrap();
+            assert!(!plan.prompt.contains("机密备注"));
+            assert!(plan.prompt.contains("出差规则"));
+            let runtime =
+                live_eval::state(data, &ws, provider.clone(), Default::default()).unwrap();
+            let job = Job::start(data, &space).unwrap();
+            let write = |response| persist_output(&runtime, &ws, &space, &plan, response, &job, 0);
+            let request = plan.reading_request.as_ref().unwrap();
+            reading::begin(&db, &space, request, selected.title, None, &ranges).unwrap();
+            assert!(write(model_response(2)).is_err());
+            job.cancelled.store(true, Ordering::SeqCst);
+            assert!(write(model_response(4)).is_err());
+            job.cancelled.store(false, Ordering::SeqCst);
+            assert_eq!(store::policy(&db, &space).unwrap().revision, version);
+            assert!(!store::policy(&db, &space)
+                .unwrap()
+                .document_ids
+                .contains(&doc.id));
+            db.execute_batch("CREATE TRIGGER interrupt BEFORE INSERT ON changes BEGIN SELECT RAISE(ABORT,'fixture failure'); END;").unwrap();
+            assert!(write(model_response(4)).is_err());
+            assert_eq!(store::policy(&db, &space).unwrap().revision, version);
+            db.execute_batch("DROP TRIGGER interrupt").unwrap();
+            write(model_response(4)).unwrap();
+            assert_eq!(store::pending_count(&db, &space).unwrap(), 1);
+            let policy = store::policy(&db, &space).unwrap();
+            assert!(policy.document_ids.contains(&doc.id));
+            assert_eq!(policy.revision, version + 1);
+            let approved = policy.maintenance_ids.unwrap();
+            assert!(!approved.contains(&doc.id));
+            if first {
+                assert!(approved.is_empty());
+                assert!(prepare(data, &ws, &space, &provider, false).is_err());
+            } else {
+                assert_eq!(approved, [original.id]);
+                for automatic in [true, false] {
+                    let next = prepare(data, &ws, &space, &provider, automatic)
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(next.input.len(), 1);
+                    assert!(!next.prompt.contains("仅选段"));
+                    assert!(!next.prompt.contains("机密备注"));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn background_drafts_never_publish_and_paused_or_changed_access_discards_late_results() {
+        for (draft, line, expected_pending) in [(true, 1, 1), (false, 1, 0), (false, 2, 1)] {
+            let (dir, ws, space, provider, _) = fixture();
+            let data = dir.path();
+            let db = store::write(data).unwrap();
+            let mut policy = store::policy(&db, &space).unwrap();
+            policy.auto_draft = draft;
+            policy.automatic = !draft;
+            store::save_policy(&db, &space, &policy).unwrap();
+            let runtime =
+                live_eval::state(data, &ws, provider.clone(), Default::default()).unwrap();
+            let job = Job::start(data, &space).unwrap();
+            let plan = prepare(data, &ws, &space, &provider, true)
+                .unwrap()
+                .unwrap();
+            let write =
+                || persist_output(&runtime, &ws, &space, &plan, model_response(line), &job, 0);
+            policy.paused = true;
+            policy.revision += 1;
+            store::save_policy(&db, &space, &policy).unwrap();
+            assert!(prepare(data, &ws, &space, &provider, true)
+                .unwrap()
+                .is_none());
+            assert!(write().is_err());
+            assert_eq!(store::pending_count(&db, &space).unwrap(), 0);
+            assert!(store::pages(&db, &space).unwrap().is_empty());
+            policy.paused = false;
+            store::save_policy(&db, &space, &policy).unwrap();
+            assert!(write().is_err());
+            let fresh = prepare(data, &ws, &space, &provider, true)
+                .unwrap()
+                .unwrap();
+            persist_output(&runtime, &ws, &space, &fresh, model_response(line), &job, 0).unwrap();
+            assert_eq!(store::pending_count(&db, &space).unwrap(), expected_pending);
+            assert_eq!(
+                store::pages(&db, &space).unwrap().len(),
+                (1 - expected_pending) as usize
+            );
+            policy.maintenance_ids = Some(Vec::new());
+            policy.revision += 1;
+            store::save_policy(&db, &space, &policy).unwrap();
+            assert!(prepare(data, &ws, &space, &provider, true)
+                .unwrap()
+                .is_none());
+            assert_eq!(store::pending_count(&db, &space).unwrap(), expected_pending);
+            assert_eq!(
+                store::pages(&db, &space).unwrap().len(),
+                (1 - expected_pending) as usize
+            );
+        }
     }
 
     fn model_page(summary: &str, source: usize, end_line: usize) -> ModelPage {
@@ -1169,6 +1440,7 @@ mod tests {
             };
             let ranges = inspect(&[]).last_sections();
             let selection = TopicInput {
+                consent: None,
                 title: "验收",
                 ids: &ids,
                 target: None,
@@ -1233,7 +1505,9 @@ mod tests {
             assert_eq!(reopened["remaining"], 5);
             assert!(active_run(data, &space).is_none());
             std::fs::write(&path, "新版本尚无结论。").unwrap();
-            assert!(prepare_selected(data, &ws, &space, &provider, false, Some(selection)).is_err());
+            assert!(
+                prepare_selected(data, &ws, &space, &provider, false, Some(selection)).is_err()
+            );
             let changed = serde_json::to_value(inspect(&ranges)).unwrap();
             let source = &changed["documents"][0];
             assert_eq!(source["stale"], true);
@@ -1255,15 +1529,32 @@ mod tests {
         std::fs::write(ws.root.join(&doc.path), &body).unwrap();
         let ids = [doc.id.clone()];
         let ranges = reading::preview(
-            data, &ws, &space, "验收", &ids, None, &[], topic_budget(&provider)
-        ).unwrap().last_sections();
-        let selection = TopicInput { title: "验收", ids: &ids, target: None, ranges: Some(&ranges) };
-        let plan = prepare_selected(data, &ws, &space, &provider, false, Some(selection)).unwrap().unwrap();
+            data,
+            &ws,
+            &space,
+            "验收",
+            &ids,
+            None,
+            &[],
+            topic_budget(&provider),
+        )
+        .unwrap()
+        .last_sections();
+        let selection = TopicInput {
+            consent: None,
+            title: "验收",
+            ids: &ids,
+            target: None,
+            ranges: Some(&ranges),
+        };
+        let plan = prepare_selected(data, &ws, &space, &provider, false, Some(selection))
+            .unwrap()
+            .unwrap();
         assert!(plan.prompt.contains(tail));
         assert!(!plan.prompt.contains("未选段落") && !plan.prompt.contains("绝不发送"));
         assert!(plan.input[0].partial);
         let mut invented = model_page("", 1, 2);
-        invented.sections[0].refs[0].start_line=1;
+        invented.sections[0].refs[0].start_line = 1;
         assert!(build_content(invented, &plan.input).is_err());
         let content = build_content(model_page("", 1, 2), &plan.input).unwrap();
         let original = content.originals().next().unwrap();
@@ -1271,38 +1562,93 @@ mod tests {
         assert_eq!(original.start_char, Some(3601));
         let mut bad = original.clone();
         bad.start_char = Some(3600);
-        assert!(!super::super::verified_original(data,&ws,&space,&plan.policy,&bad));
+        assert!(!super::super::verified_original(
+            data,
+            &ws,
+            &space,
+            &plan.policy,
+            &bad
+        ));
         let db = store::write(data).unwrap();
         let c = change("tail", "topic-tail", 0, &plan.policy, content);
-        reading::begin(&db,&space,"request","验收",None,&ranges).unwrap();
-        reading::responded(&db,&space,"request").unwrap();
-        reading::cited(&db,&space,"request","topic-tail",&c.content).unwrap();
+        reading::begin(&db, &space, "request", "验收", None, &ranges).unwrap();
+        reading::responded(&db, &space, "request").unwrap();
+        reading::cited(&db, &space, "request", "topic-tail", &c.content).unwrap();
         store::save_change(&db, &space, &c).unwrap();
         publish_checked(&db, data, &ws, &space, &plan.policy, &c).unwrap();
         drop(db);
-        let target = TopicScope { page_id:"topic-tail".into(), revision:1 };
-        let (_, refs) = super::super::topic_evidence(data,&space,&target).unwrap();
+        let target = TopicScope {
+            page_id: "topic-tail".into(),
+            revision: 1,
+        };
+        let (_, refs) = super::super::topic_evidence(data, &space, &target).unwrap();
         assert_eq!(refs[0].quote, tail);
-        let preview = reading::preview(data,&ws,&space,"验收",&ids,Some(&target),&ranges,topic_budget(&provider)).unwrap();
+        let preview = reading::preview(
+            data,
+            &ws,
+            &space,
+            "验收",
+            &ids,
+            Some(&target),
+            &ranges,
+            topic_budget(&provider),
+        )
+        .unwrap();
         let result = serde_json::to_value(preview).unwrap();
         let source = &result["documents"][0];
-        assert_eq!(source["text"],tail);
-        assert_eq!(source["sent"][0]["startChar"],3601);
-        assert_eq!(source["cited"][0]["endChar"],3600 + tail.chars().count());
-        assert_eq!(source["unread"][1]["endChar"],3600);
+        assert_eq!(source["text"], tail);
+        assert_eq!(source["sent"][0]["startChar"], 3601);
+        assert_eq!(source["cited"][0]["endChar"], 3600 + tail.chars().count());
+        assert_eq!(source["unread"][1]["endChar"], 3600);
         super::super::validate_snapshot(&data.join("wiki.sqlite3")).unwrap();
         std::fs::write(ws.root.join(&doc.path), "不同内容").unwrap();
-        assert!(prepare_selected(data,&ws,&space,&provider,false,Some(selection)).is_err());
-        assert!(super::super::topic_evidence(data,&space,&target).is_err());
-        let updated = reading::preview(data,&ws,&space,"验收",&ids,Some(&target),&ranges,topic_budget(&provider)).unwrap();
+        assert!(prepare_selected(data, &ws, &space, &provider, false, Some(selection)).is_err());
+        assert!(super::super::topic_evidence(data, &space, &target).is_err());
+        let updated = reading::preview(
+            data,
+            &ws,
+            &space,
+            "验收",
+            &ids,
+            Some(&target),
+            &ranges,
+            topic_budget(&provider),
+        )
+        .unwrap();
         let updated = serde_json::to_value(updated).unwrap();
-        assert_eq!(updated["documents"][0]["stale"],true);
-        assert_eq!(updated["documents"][0]["sent"],serde_json::json!([]));
+        assert_eq!(updated["documents"][0]["stale"], true);
+        assert_eq!(updated["documents"][0]["sent"], serde_json::json!([]));
         assert!(!updated.to_string().contains(tail));
-        store::purge_document(data,&space,&doc.id).unwrap();
+        store::purge_document(data, &space, &doc.id).unwrap();
         let db = store::read(data).unwrap();
-        let count:i64=db.query_row("SELECT count(*) FROM topic_reading", [], |r| r.get(0)).unwrap();
-        assert_eq!(count,0);
+        let count: i64 = db
+            .query_row("SELECT count(*) FROM topic_reading", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn automatic_inputs_are_rechecked_before_dispatch() {
+        for trashed in [false, true] {
+            let (data, ws, space, provider, doc) = fixture();
+            let plan = prepare(data.path(), &ws, &space, &provider, true)
+                .unwrap()
+                .unwrap();
+            verify_inputs(data.path(), &ws, &space, &plan).unwrap();
+            if trashed {
+                library::trash(data.path(), &doc.id, false).unwrap();
+            } else {
+                std::fs::write(ws.root.join(&doc.path), "来源变化").unwrap();
+            }
+            assert!(verify_inputs(data.path(), &ws, &space, &plan).is_err());
+            assert_eq!(
+                store::remaining_calls(&store::read(data.path()).unwrap(), &space).unwrap(),
+                6
+            );
+        }
+        assert!(review_amount("预算三百万"));
+        assert!(review_amount("叁仟圆整"));
+        assert!(!review_amount("工作地点调整至海边。"));
     }
 
     #[test]
@@ -1449,6 +1795,7 @@ mod tests {
         policy
             .document_ids
             .extend([omitted.id.clone(), partial.id.clone()]);
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::save_policy(&conn, &space, &policy).unwrap();
         let plan = prepare(data.path(), &ws, &space, &provider, false)
             .unwrap()
@@ -1543,6 +1890,7 @@ mod tests {
         let conn = store::write(data.path()).unwrap();
         let mut policy = store::policy(&conn, &space).unwrap();
         policy.document_ids.push(other.id.clone());
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::save_policy(&conn, &space, &policy).unwrap();
         let plan = prepare(data.path(), &ws, &space, &provider, false)
             .unwrap()
@@ -1714,6 +2062,7 @@ mod tests {
         let conn = store::write(data.path()).unwrap();
         let mut policy = store::policy(&conn, &space).unwrap();
         policy.document_ids.push(supplemental.id.clone());
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::save_policy(&conn, &space, &policy).unwrap();
         let old = prepare(data.path(), &ws, &space, &provider, false)
             .unwrap()
@@ -1785,6 +2134,7 @@ mod tests {
         policy.document_ids.push(unrelated.id.clone());
         store::save_policy(&db, &space, &policy).unwrap();
         let req = TopicInput {
+            consent: None,
             title: "项目交付",
             ids: &ids,
             ranges: None,
@@ -1803,14 +2153,17 @@ mod tests {
             revision: 1,
         };
         let lookup = || super::super::topic_evidence(data, &space, &scope);
-        let target = library::create_document(data, &space, "待更新简报.md", "住宿规则待确认。").unwrap();
+        let target =
+            library::create_document(data, &space, "待更新简报.md", "住宿规则待确认。").unwrap();
         let brief = || crate::brief::check_topic_in_brief(data, &space, &target.id, &scope);
         assert!(brief().is_err(), "unpublished pages are not evidence");
         assert!(lookup().is_err()); // draft is not a publication
         publish_checked(&db, data, &ws, &space, &policy, &change).unwrap();
         assert_eq!(brief().unwrap(), vec!["住宿上限为 500 元。"]);
-        assert!(crate::brief::check_topic_in_brief(data, &space, &first.id, &scope).is_err(),
-            "self-reference is not independent evidence");
+        assert!(
+            crate::brief::check_topic_in_brief(data, &space, &first.id, &scope).is_err(),
+            "self-reference is not independent evidence"
+        );
         let (_, refs) = lookup().unwrap();
         assert!(refs.iter().all(|r| r.document_id == first.id));
         assert!(refs
@@ -2000,6 +2353,7 @@ mod tests {
         let db = store::write(data).unwrap();
         let mut policy = store::policy(&db, &space).unwrap();
         policy.document_ids.push(handoff.id.clone());
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::save_policy(&db, &space, &policy).unwrap();
         let initial = prepare(data, &ws, &space, &provider, false)
             .unwrap()
@@ -2105,6 +2459,7 @@ mod tests {
         assert!(row["claim"].as_str().unwrap().contains("60 分钟"));
         // The same scoped policy and purge used by wiki_set_policy().
         policy.document_ids.retain(|id| id != &handoff.id);
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::purge_derived(&db, &space, &[handoff.id.as_str()]).unwrap();
         store::save_policy(&db, &space, &policy).unwrap();
         assert!(
@@ -2133,6 +2488,7 @@ mod tests {
         let mut conn = store::write(data.path()).unwrap();
         let mut policy = store::policy(&conn, &space).unwrap();
         policy.document_ids.push(weekend.id.clone());
+        policy.maintenance_ids = Some(policy.document_ids.clone());
         store::save_policy(&conn, &space, &policy).unwrap();
         let plan = prepare(data.path(), &ws, &space, &provider, false)
             .unwrap()

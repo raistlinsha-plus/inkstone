@@ -30,6 +30,8 @@ export default function Sources({
           >
             {s.evidence === false
               ? msg("待核实候选")
+              : s.matchKind === "local-lookup"
+                ? t("本机查找 · 原文","Local lookup · Original")
               : s.matchKind === "graph"
                 ? t("知识图谱 · 原文","Graph · Original")
               : s.matchKind === "reranked"

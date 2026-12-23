@@ -10,7 +10,11 @@ fn unique<'a>(values: impl Iterator<Item = &'a str>) -> bool {
         .all(|v| short(v) && seen.insert(v.trim().to_lowercase()))
 }
 pub(super) fn schema(s: &Schema) -> Result<(), String> {
-    if s.types.len() > 128
+    if s.bindings.len() > 40
+        || !unique(s.bindings.iter().map(|b| b.field.as_str()))
+        || !unique(s.bindings.iter().map(|b| b.target.as_str()))
+        || s.bindings.iter().any(|b| !short(&b.digest))
+        || s.types.len() > 128
         || s.fields.len() > 512
         || !unique(s.types.iter().map(String::as_str))
         || !unique(s.fields.iter().map(|f| f.id.as_str()))

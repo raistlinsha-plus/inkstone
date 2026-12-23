@@ -21,7 +21,7 @@ enum KeySource {
     Environment,
 }
 
-fn state(
+pub(super) fn state(
     data: &Path,
     ws: &Workspace,
     chat: Provider,
@@ -340,9 +340,10 @@ async fn run_wiki(
         revision: 1,
         enabled: true,
         automatic: false,
+        maintenance_ids: Some(vec![manual.id.clone(), notice.id.clone()]),
         topic: "蓝港演练工单初次响应规则，整理冲突和原文出处".into(),
         document_ids: vec![manual.id.clone(), notice.id.clone()],
-        provider_fingerprint: providers::fingerprint(&provider),
+        provider_fingerprint: super::super::recipient_fingerprint(&provider),
         ..Default::default()
     };
     store::save_policy(&store::write(data.path())?, &space, &policy)?;
@@ -570,8 +571,9 @@ async fn live_published_topic_and_scoped_answer() {
         revision: 1,
         enabled: true,
         document_ids: docs.to_vec(),
+        maintenance_ids: Some(docs.to_vec()),
         topic: "月湾试点".into(),
-        provider_fingerprint: providers::fingerprint(&config.chat),
+        provider_fingerprint: super::super::recipient_fingerprint(&config.chat),
         ..Default::default()
     };
     let db = store::write(temp.path()).unwrap();
@@ -583,7 +585,7 @@ async fn live_published_topic_and_scoped_answer() {
     let compile_trace = Trace::new(1, 90);
     let chat_trace = Trace::new(1, 90);
     let result:Result<Value,String>=evaluation_v086::CREDENTIAL_DIRECTORY.scope(evaluation_v086::saved_credential_directory().unwrap(),async {
-        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{title:"月湾试点交付与风险",ids:&docs,target:None,ranges:selection.as_deref()}), None)).await?;
+        TRACE.scope(compile_trace.clone(),run(None,&state,&ws,&space,gen,false,Some(TopicInput{consent: None,title:"月湾试点交付与风险",ids:&docs,target:None,ranges:selection.as_deref()}), None)).await?;
         let pending=store::changes(&db,&space)?.into_iter().find(|c|c.status=="pending").ok_or("缺少审阅草案")?;
         let action=if pending.content.summary_issues().is_empty(){"publish"}else{"publish-excerpts"};
         super::super::apply_review(&db,temp.path(),&ws,&space,&pending.id,action)?;

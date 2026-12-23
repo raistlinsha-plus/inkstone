@@ -1,8 +1,14 @@
 # Get started with Inkstone on Mac
 
-**[Download 3.5.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0)** · [Release notes](DELIVERY-v3.5.0.en.md) · [Desktop guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 3.6.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0)** · [Release notes](DELIVERY-v3.6.0.en.md) · [Desktop guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
-Build 10317 runs on Apple Silicon with macOS 13 or later. The DMG is ad hoc signed and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
+Build 10322 runs on Apple Silicon with macOS 13 or later. The DMG is ad hoc signed and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
+
+## Ask your own notes first
+
+[Try two short notes](DELIVERY-v3.6.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+
+Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
 ## Try a question offline
 
@@ -29,24 +35,24 @@ None of these exercises needs an API key. [Compare properties, graph queries and
 
 **Use your own model.** Unzip the [exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) and import just the two notes in `en` into a new space. Keep the answer key in `START-HERE.md` outside the space. After connecting a model, open Announcement and choose **Ask about this document**. Next, attach the space in **AI chat**. Ask both times, “Where and when should guests arrive on 18 December?” Open each citation to see when the correction becomes available.
 
-## Install Inkstone 3.5.0 for Mac
+## Install Inkstone 3.6.0 for Mac
 
-Open the [3.5.0 release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) and download `Inkstone-v3.5.0-macos-arm64.dmg` and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, save your work, back up your library and quit the old app before replacing it. Open the disk image and drag Inkstone into Applications. This package is for macOS 13 or later on Apple Silicon.
+Open the [3.6.0 release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0) and download `Inkstone-v3.6.0-macos-arm64.dmg` and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, save your work, back up your library and quit the old app before replacing it. Open the disk image and drag Inkstone into Applications. This package is for macOS 13 or later on Apple Silicon.
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
-## Run the 3.5.0 source
+## Run the 3.6.0 source
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v3.5.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.6.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0)
 
 ## Check the scope of a question
 

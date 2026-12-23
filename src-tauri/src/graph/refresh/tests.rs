@@ -515,3 +515,241 @@ fn stale_sql_edge_indexes_are_detected_even_when_payloads_match() {
         .unwrap();
     assert_eq!(corrupt, 0);
 }
+
+fn link_fixture() -> Fixture {
+    let mut s = Fixture::new();
+    let snap = s.load();
+    let mut graph = snap.graph;
+    let f = graph
+        .facts
+        .iter()
+        .find(|f| f.predicate == "budget")
+        .unwrap();
+    let doc = &s.docs[0].0;
+    let sheet = json!({"fields":[{"name":"预算","id":"p","kind":"number","options":"","hint":""}],
+    "rows":{(doc):{"hash":f.hash,"partial":false,"schema":r#"[["p","number","",""]]"#,
+    "cells":{"p":{"hash":f.hash,"origin":"local","locked":true,"accepted":"1200元",
+    "hits":[{"field":"p","line":4,"value":"1200元"}]}}}}});
+    let approval = linked::binding("inbox", &sheet, &graph.schema, "p", "budget").unwrap();
+    graph.schema.bindings.push(approval);
+    s.c.execute(
+        "insert into preferences(key,value) values('inkstone.attributes.v1:inbox',?)",
+        [sheet.to_string()],
+    )
+    .unwrap();
+    linked::verify_mapping(
+        &s.state,
+        &s.c,
+        "inbox",
+        Some(&files::hash(sheet.to_string())),
+        &graph,
+        &[],
+    )
+    .unwrap();
+    service::save(&mut s.c, &s.ws, "inbox", &snap.rev, &graph).unwrap();
+    s
+}
+
+fn read_props(s: &Fixture) -> serde_json::Value {
+    serde_json::from_str(&crate::attributes::read_sheet(&s.c, "inbox").unwrap()).unwrap()
+}
+
+fn commit_pair(s: &mut Fixture, p: &Preview) -> Result<String, String> {
+    let mut g = p.value.clone();
+    let expected = s.load().rev;
+    let ids = s.ids(&[0]);
+    g.facts
+        .iter_mut()
+        .find(|f| f.predicate == "budget")
+        .unwrap()
+        .status = "accepted".into();
+    save_linked(
+        &s.state,
+        &mut s.c,
+        &s.ws,
+        "inbox",
+        &expected,
+        &ids,
+        &g,
+        p.linked.as_ref(),
+    )
+}
+
+#[test]
+fn linked_budget_one_review_and_undo_hides_restored_old_values() {
+    let mut s = link_fixture();
+    let before = read_props(&s);
+    s.write(0, &format!("\n{}", PLAN.replace("1200元", "1500 元")));
+    let p = s.prepare(&[0]).preview;
+    assert!(p.linked.is_some());
+    assert_eq!(read_props(&s), before);
+    let rev = commit_pair(&mut s, &p).unwrap();
+    let after = read_props(&s);
+    let cell = &after["rows"][&s.docs[0].0]["cells"]["p"];
+    assert_eq!(cell["accepted"], "1500 元");
+    assert_eq!(cell["hits"][0]["line"], 5);
+    assert_eq!(cell["hash"], s.load().graph.sources[0].hash);
+    assert!(s
+        .load()
+        .graph
+        .facts
+        .iter()
+        .any(|f| f.predicate == "budget" && f.value == "1500" && f.status == "accepted"));
+    assert!(linked::undo(&s.state, &mut s.c, "other", &rev).is_err());
+    assert!(linked::undo(&s.state, &mut s.c, "inbox", "wrong-revision").is_err());
+    linked::undo(&s.state, &mut s.c, "inbox", &rev).unwrap();
+    assert_eq!(read_props(&s), before);
+    assert_eq!(s.load().stale, s.ids(&[0]));
+    assert!(!s.load().graph.facts.iter().any(|f| f.predicate == "budget"));
+    assert!(linked::undo(&s.state, &mut s.c, "inbox", &rev).is_err());
+
+    s.write(2, "# 人物：刘露\n任职于：白鹭社");
+    let p = s.prepare(&[0]).preview;
+    let raw = commit_pair(&mut s, &p).unwrap();
+    let projected = s.load();
+    assert_ne!(projected.rev, raw);
+    assert_eq!(projected.stale, s.ids(&[2]));
+    assert!(linked::undo(&s.state, &mut s.c, "inbox", &raw).is_err());
+    linked::undo(&s.state, &mut s.c, "inbox", &projected.rev).unwrap();
+    assert_eq!(s.load().stale, s.ids(&[0, 2]));
+    assert_eq!(read_props(&s), before);
+}
+
+#[test]
+fn linked_budget_rechecks_scope_identity_unit_conflicts_and_status() {
+    let mut s = link_fixture();
+    let next = PLAN.replace("1200", "1500");
+    for raw in [
+        next.replace("P-007", "P-008"),
+        next.replace("1500元", "1500美元"),
+        next.replace("项目编号：P-007\n", ""),
+        format!("{next}\n预算：1700元"),
+        format!("{next}\n预算：1500元"),
+        next.replace("北岸", "南岸"),
+        next.replace("1500元", "暂定1500元"),
+    ] {
+        s.write(0, &raw);
+        assert!(s.prepare(&[0]).preview.linked.is_none(), "{raw}");
+    }
+    s.write(0, &next);
+    let p = s.prepare(&[0]).preview;
+    assert!(p.linked.is_some());
+    let expected = s.load().rev;
+    let ids = s.ids(&[0]);
+    assert!(save_linked(
+        &s.state,
+        &mut s.c,
+        &s.ws,
+        "inbox",
+        &expected,
+        &ids,
+        &p.value,
+        p.linked.as_ref()
+    )
+    .is_err());
+    let before = read_props(&s);
+    for origin in ["ai", "manual"] {
+        let mut sheet = before.clone();
+        sheet["rows"][&s.docs[0].0]["cells"]["p"]["origin"] = json!(origin);
+        s.c.execute(
+            "UPDATE preferences SET value=? WHERE key='inkstone.attributes.v1:inbox'",
+            [sheet.to_string()],
+        )
+        .unwrap();
+        assert!(s.prepare(&[0]).preview.linked.is_none());
+    }
+    let mut edited = before.clone();
+    edited["fields"][0]["hint"] = json!("改为税后金额");
+    s.c.execute(
+        "UPDATE preferences SET value=? WHERE key='inkstone.attributes.v1:inbox'",
+        [edited.to_string()],
+    )
+    .unwrap();
+    assert!(s.prepare(&[0]).preview.linked.is_none());
+}
+
+#[test]
+fn linked_budget_concurrency_and_failure_are_atomic() {
+    let mut s = link_fixture();
+    let before = read_props(&s);
+    let old = store::read(&s.c, "inbox").unwrap();
+    s.write(0, &PLAN.replace("1200", "1500"));
+    let p = s.prepare(&[0]).preview;
+    assert!(p.linked.is_some());
+    let mut newer = before.clone();
+    newer["changes"] = json!(["another edit"]);
+    s.c.execute(
+        "UPDATE preferences SET value=? WHERE key='inkstone.attributes.v1:inbox'",
+        [newer.to_string()],
+    )
+    .unwrap();
+    assert!(commit_pair(&mut s, &p).is_err());
+    assert_eq!(store::read(&s.c, "inbox").unwrap(), old);
+    assert_eq!(read_props(&s), newer);
+    let p = s.prepare(&[0]).preview;
+    s.c.execute_batch("CREATE TEMP TRIGGER linked_abort BEFORE INSERT ON knowledge_fact_v1 BEGIN SELECT RAISE(ABORT,'simulated graph I/O failure'); END;").unwrap();
+    assert!(commit_pair(&mut s, &p).is_err());
+    assert_eq!(store::read(&s.c, "inbox").unwrap(), old);
+    assert_eq!(read_props(&s), newer);
+    s.c.execute_batch("DROP TRIGGER linked_abort").unwrap();
+    s.write(0, &PLAN.replace("1200", "1600"));
+    assert!(commit_pair(&mut s, &p).is_err());
+    assert_eq!(read_props(&s), newer);
+}
+
+#[test]
+fn linked_budget_mapping_requires_current_sheet_and_same_entity() {
+    let mut s = link_fixture();
+    let snap = s.load();
+    let mut g = snap.graph;
+    let sheet = read_props(&s);
+    let rev = files::hash(sheet.to_string());
+    let i = g
+        .facts
+        .iter()
+        .position(|f| f.predicate == "budget")
+        .unwrap();
+    let mut fact = g.facts.remove(i);
+    service::save(&mut s.c, &s.ws, "inbox", &snap.rev, &g).unwrap();
+    fact.method = "sheet".into();
+    let reused = vec![fact.id.clone()];
+    g.facts.push(fact);
+    let check = |g: &Graph, rev: &str| {
+        linked::verify_mapping(&s.state, &s.c, "inbox", Some(rev), g, &reused)
+    };
+    check(&g, &rev).unwrap();
+    assert!(check(&g, "unrelated").is_err());
+    let mut changed = g.clone();
+    changed.facts.last_mut().unwrap().subject = "another-project".into();
+    assert!(check(&changed, &rev).is_err());
+    let mut changed = g.clone();
+    changed.schema.bindings.clear();
+    assert!(check(&changed, &rev).is_err());
+    g.schema
+        .fields
+        .iter_mut()
+        .find(|f| f.id == "budget")
+        .unwrap()
+        .unit = "万元".into();
+    assert!(check(&g, &rev).is_err());
+}
+
+#[test]
+fn linked_budget_only_mapping_recovers_missing_identity_only_from_exact_old_source() {
+    let mut s = link_fixture();
+    let snap = s.load();
+    let mut graph = snap.graph;
+    graph.facts.retain(|f| f.predicate != "pid");
+    graph
+        .facts
+        .iter_mut()
+        .find(|f| f.predicate == "budget")
+        .unwrap()
+        .method = "sheet".into();
+    service::save(&mut s.c, &s.ws, "inbox", &snap.rev, &graph).unwrap();
+    let text = PLAN.replace("1200", "1500");
+    s.write(0, &text);
+    assert!(s.prepare(&[0]).preview.linked.is_some());
+    s.write(0, &text.replace("P-007", "P-008"));
+    assert!(s.prepare(&[0]).preview.linked.is_none());
+}

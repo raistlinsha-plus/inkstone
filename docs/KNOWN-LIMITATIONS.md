@@ -1,9 +1,12 @@
 # Known limitations
 
-## v3.5.0 · Mac build 10317
+## v3.6.0 · Mac build 10322
 
-The [3.5.0 release](DELIVERY-v3.5.0.en.md) requires Apple Silicon and macOS 13 or later. The DMG is ad hoc signed without Apple notarization. Windows support is experimental and source only. Keep the previous app and a matching full library backup. Markdown exports, schema templates and extraction progress cannot restore all graph facts and review decisions.
+The [3.6.0 release](DELIVERY-v3.6.0.en.md) requires Apple Silicon and macOS 13 or later. The DMG is ad hoc signed without Apple notarization. Windows support is experimental and source only. Keep the previous app and a matching full library backup. Markdown exports, schema templates and extraction progress cannot restore all graph facts and review decisions.
 
+- **Local lookup.** Specific question patterns, short labelled project notes and current indexed text only. Complex questions still need general retrieval or a model. One-time identity choices do not persist links.
+- **Topic upgrades.** Review ongoing full-document permissions. To downgrade, restore the old app with its matching pre-upgrade library.
+- **Impact review.** Version changes indicate possible work. Unversioned references and later edits that invalidate a write receipt may be absent. Linked undo requires the current graph session and matching revisions within ten minutes.
 - **Changed sources.** Preview up to 20 edited graph sources at once. Local rules can miss model-generated or custom facts. A review can carry over only when a unique quote, field meaning and endpoint identities still match. Missing IDs can require a new decision. Review lost values and cross-note links before saving. Inaccessible, truncated or unreadable notes, overlong lines and notes exceeding 1,000 facts can be skipped. Saving rechecks permissions, versions and evidence. When the graph structure, ordering and unrelated facts are unchanged, the transaction can replace just the affected source facts. Other cases use a full save. A failed comparison rolls back the partial write and retries a full save. Verify locked table cells separately. [Practice with a changed budget](KNOWLEDGE.en.md)
 - **Offline example.** A graph with no facts offers two built-in questions over fictional notes. Their shared identity has already been verified for this exercise. Results do not measure answer quality on real notes or models. Suggested questions require suitable reviewed facts. If there is no suggestion, save and try **Ask graph** with an explicit entity and field.
 - **Mapping.** Preview up to 50 notes per batch. Only locked extracted values that can be matched to the current source are eligible. Check exclusions, aliases, dates and units. There is no automatic unit conversion, identity merge or approval. Adding to review still requires confirmation and a graph save. Remembered mappings are local to the space and may need rechecking after a field changes.

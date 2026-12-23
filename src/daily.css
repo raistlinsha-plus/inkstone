@@ -228,6 +228,16 @@
 .workspace-shell .titlebar{position:relative}
 .workspace-shell .titlebar .app-version{white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:1080px){.workspace-shell .titlebar .titlebar-center{max-width:20vw}}
+/* A long prerelease badge and the translated actions both need their full
+   widths. At compact sizes center the ellipsized space in the gap they leave. */
+@media (max-width: 880px) {
+  .workspace-shell .titlebar .titlebar-center {
+    position: static;
+    transform: none;
+    max-width: none;
+    padding-inline: 8px;
+  }
+}
 :root :is(.workspace-shell,.modal) :is(.quick-search-trigger,.studio-nav button,.reel-tools button,.quick-search-filters button,.quick-search-results button,.modal-heading button.icon-button) {
   border-radius:var(--control-round);
   transition:background-color var(--motion-in) ease,color var(--motion-in) ease;

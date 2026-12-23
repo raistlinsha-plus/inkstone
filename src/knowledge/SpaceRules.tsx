@@ -36,6 +36,7 @@ export interface Rules {
   limit: number;
   perDocument: number;
   wiki: boolean;
+  localLookup?: boolean;
   expandParents: boolean;
   deduplicate: boolean;
   minScore: number | null;
@@ -57,6 +58,7 @@ export const defaults: Rules = {
   limit: 12,
   perDocument: 12,
   wiki: true,
+  localLookup: true,
   expandParents: true,
   deduplicate: true,
   minScore: null,
@@ -527,6 +529,20 @@ export function SpaceRulesPanel({
                 )}
               </small>
             </label>
+            <label className="sr-check">
+              <input
+                type="checkbox"
+                checked={draft.localLookup !== false}
+                onChange={(e) => patch({ localLookup: e.target.checked })}
+              />
+              {t("在本机查找跨篇关系和比较项目", "Look up links and compare projects locally")}
+            </label>
+            <small className="sr-wide">
+              {t(
+                "在本轮范围内按编号补查一次原文，或生成临时比较表。不会建立图谱或增加模型调用。",
+                "Check one more source by ID or compare projects within this scope. No saved graph or extra model call.",
+              )}
+            </small>
             <label className="sr-check">
               <input
                 type="checkbox"

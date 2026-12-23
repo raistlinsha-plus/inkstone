@@ -1,8 +1,14 @@
-# Inkstone desktop user guide · v3.5.0
+# Inkstone desktop user guide · v3.6.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.5.0 walkthrough](DELIVERY-v3.5.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.6.0 walkthrough](DELIVERY-v3.6.0.en.md)
 
-**Version** [3.5.0 stable (10317)](DELIVERY-v3.5.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+**Version** [3.6.0 stable (10322)](DELIVERY-v3.6.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+
+## Ask your own notes first
+
+[Try two short notes](DELIVERY-v3.6.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+
+Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
 ## Review changed sources
 
@@ -11,7 +17,7 @@
 3. Stage the selection to review affected lines first. Use **Show all pending** to include earlier work. Restore access to unavailable notes before trying again.
 4. Confirm or reject the evidence. Undo a step or choose **Discard batch** to discard every unsaved change since staging. Save pending work or use **Save and ask** when a question is suggested.
 
-[Try changing a budget](DELIVERY-v3.5.0.en.md)
+[Try changing a budget](DELIVERY-v3.6.0.en.md)
 
 **Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
 
@@ -303,14 +309,14 @@ For a recurring question, collect sources into a topic, prepare a draft and publ
 
 In a note, choose **Create a topic**, select a new or existing topic and its sources, then **Review excerpts**. Jump to **Start** or **End**, choose a section or use **Set range**. For a long single line you can select up to 1,200 characters at a time. Line and character numbers start at 1 and include both endpoints. **Preview range** lets you check for complete sentences. Inspect the text excluded from this request.
 
-Switching excerpts is local. Choose **Confirm sources and prepare draft** to send the selected material to your configured provider. With automatic maintenance enabled, newly authorized documents also become available in full to later maintenance runs. Compare with the previous publication before publishing. The new draft replaces the published topic and does not automatically merge its earlier citations.
+Switching excerpts is local. Choose **Confirm sources and prepare draft** to send the selected material to your configured provider. A manual excerpt does not grant future full-document access. Existing ongoing grants are unchanged. Compare with the previous publication before publishing. The new draft replaces the published topic and does not automatically merge its earlier citations.
 
 The reading record covers manual runs for this topic and source version. Use **Select unsent text** to inspect gaps before starting another run. A source change invalidates the old progress. If delivery is unconfirmed, sending again may incur another charge.
 
 ### Manage space-wide permissions and review
 
-1. Open **Documents → Knowledge topics → Sources**. Choose **Enable Wiki for this space**, enter the topics of interest and select source documents. Select or clear all matches after filtering. Other selections are kept. Check the count and consider **Review all changes before publishing**.
-2. Choose **Save scope and maintenance**, then **Compile selected sources**. The configured chat model receives text from the authorized documents.
+1. Open **Manage this space → Knowledge topics**. Review the topic and provider. Choose **On demand**, **Prepare drafts** or **Publish routine updates**. Select the documents allowed for ongoing full-text processing separately.
+2. Save the scope and maintenance settings. Read topics or review drafts in Documents. You can also start a draft from an eligible citation on an answer. Check the excerpt before confirming.
 3. Open **Pending review** and select a change. Compare it with the earlier publication and check each document, line and excerpt. For conflicting values, check dates and scope. A claim supported by one note applies only within that note’s context.
 4. Choose **Publish changes** after checking. For weak evidence, use **Publish source excerpts only** where available or reject and compile again. Published topics link to sources. Line numbers on old excerpts refer to earlier versions.
 5. When a source changes, compare previous citations with current lines. To revoke a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. Related history is also cleared. The original note stays in the space. Compile again from the remaining sources.

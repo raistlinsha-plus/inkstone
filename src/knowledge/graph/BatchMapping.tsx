@@ -10,10 +10,17 @@ import {
 } from "lucide-react";
 import { translate as t } from "../../i18n";
 import type { Field as Property, Sheet } from "../attributeModel";
-import { fieldName, typeName, type Graph, type Field } from "./model";
+import {
+  fieldName,
+  typeName,
+  type Binding,
+  type Graph,
+  type Field,
+} from "./model";
 import { useGraph } from "./context";
 import {
   classify,
+  authorized,
   named,
   remember,
   restored,
@@ -178,6 +185,13 @@ export default function BatchMapping({
             }),
         );
         const rules = await restored(projectId, fields, g.schema);
+        for (const b of g.schema.bindings ?? []) {
+          if (
+            fields.some((p) => p.id === b.field) &&
+            g.schema.fields.some((f) => f.id === b.target)
+          )
+            rules.set(b.field, b.target);
+        }
         if (live) {
           expand(!rules.size);
           set({ fields, ids, rev: revision, rules });
@@ -222,6 +236,56 @@ export default function BatchMapping({
           {t("刷新", "Refresh")}
         </button>
       </div>
+      {conf && !!g.schema.bindings?.length && (
+        <div className="kg-link-list">
+          {g.schema.bindings.map((b) => (
+            <div className="kg-line" key={b.field}>
+              <strong className="kg-grow">
+                {t("允许复用", "Reuse allowed")} ·{" "}
+                {fields.find((p) => p.id === b.field)?.name ||
+                  t("已移除的列", "Removed column")}{" "}
+                →{" "}
+                {targets.find((f) => f.id === b.target)
+                  ? label(targets.find((f) => f.id === b.target)!)
+                  : t("已移除的字段", "Removed field")}
+              </strong>
+              <button
+                type="button"
+                onClick={() => {
+                  const restored = new Set(
+                    g.reused?.filter((id) =>
+                      g.facts.some(
+                        (f) => f.id === id && f.predicate === b.target,
+                      ),
+                    ),
+                  );
+                  change(
+                    {
+                      ...g,
+                      schema: {
+                        ...g.schema,
+                        bindings: g.schema.bindings?.filter((v) => v !== b),
+                      },
+                      facts: g.facts.map((f) =>
+                        restored.has(f.id) && f.status === "accepted"
+                          ? { ...f, status: "pending" }
+                          : f,
+                      ),
+                      reused: g.reused?.filter((id) => !restored.has(id)),
+                    },
+                    t(
+                      "保存后停止复用。以前已保存的核对记录会保留。",
+                      "Save to stop reuse. Saved reviews will be kept.",
+                    ),
+                  );
+                }}
+              >
+                {t("停止复用", "Stop reuse")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {error ? (
         <p role="alert">{error}</p>
       ) : !conf ? (
@@ -554,10 +618,24 @@ function Rows({
         go("review");
         change(
           draft,
-          t(
-            "已加入待核对 · " + pending.length + " 条。确认后请保存图谱。",
-            pending.length + " added to Review. Confirm, then save the graph.",
-          ),
+          reusable
+            ? t(
+                "沿用 " +
+                  reusable +
+                  " 条，另有 " +
+                  (pending.length - reusable) +
+                  " 条待核对。请保存图谱。",
+                "Reused " +
+                  reusable +
+                  " · " +
+                  (pending.length - reusable) +
+                  " to review. Save the graph.",
+              )
+            : t(
+                "已加入待核对 · " + pending.length + " 条。确认后请保存图谱。",
+                pending.length +
+                  " added to Review. Confirm, then save the graph.",
+              ),
         );
       } catch (e) {
         if (!alive() || epoch.current !== at) return;
@@ -623,18 +701,110 @@ function Rows({
           </>
         ) : (
           <small>
-            {t(
-              "属性值已锁定，原句核对通过。加入后还需确认并保存图谱。",
-              "Locked value matches the source. Review and save after adding it.",
-            )}
+            {authorized(g.schema, row)
+              ? t(
+                  "编号和原句已核实。加入后保存即可，无需重复确认。",
+                  "ID and source verified. Add and save without reviewing twice.",
+                )
+              : row.binding &&
+                  g.schema.bindings?.some(
+                    (b) => b.digest === row.binding?.digest,
+                  )
+                ? t(
+                    "未找到唯一编号或明确的本地单值，仍需核对。",
+                    "A unique ID or single local value is missing. Review required.",
+                  )
+                : t(
+                    "属性值已锁定，原句核对通过。加入后还需确认并保存图谱。",
+                    "Locked value matches the source. Review and save after adding it.",
+                  )}
           </small>
         )}
       </aside>
     );
   }
   const hidden = rows.length - ok.length;
+  const reusable = ok.filter(
+    (r) => authorized(g.schema, r) && selected.has(r.fact!.id),
+  ).length;
+  const offers = new Map<string, Binding>();
+  for (const r of rows) {
+    if (
+      r.binding &&
+      r.local &&
+      (!r.reason || r.reason === "duplicate") &&
+      !g.schema.bindings?.some((b) => b.digest === r.binding!.digest)
+    )
+      offers.set(r.field, r.binding);
+  }
+  function approve(b: Binding) {
+    if (g.mappedRevision && c.rev !== g.mappedRevision) {
+      fail(
+        t(
+          "属性表已变化，请撤销旧映射再重试。",
+          "Properties changed. Undo the earlier mapping first.",
+        ),
+      );
+      return;
+    }
+    const schema = withAliases(
+      g.schema,
+      c.fields,
+      new Map([[b.field, b.target]]),
+    );
+    change(
+      {
+        ...g,
+        mappedRevision: c.rev,
+        schema: { ...schema, bindings: [...(schema.bindings ?? []), b] },
+      },
+      t(
+        "已允许复用，保存图谱后对本空间生效。",
+        "Reuse approved. Save the graph to apply in this space.",
+      ),
+    );
+  }
   return (
     <>
+      {!!offers.size && (
+        <details className="kg-link-list" open={offers.size <= 2}>
+          <summary>
+            {t("减少重复核对", "Avoid repeat reviews")} · {offers.size}
+          </summary>
+          <small>
+            {t(
+              "仅复用本机提取、已锁定且有唯一编号与原句的单值。原文改值时仍由你确认。",
+              "Only locked local values with unique IDs and matching quotes qualify. Changed values still need review.",
+            )}
+          </small>
+          {Array.from(offers.values()).map((b) => {
+            const blocked = g.schema.bindings?.some(
+              (other) => other.field === b.field || other.target === b.target,
+            );
+            const field = fields.get(b.target);
+            return (
+              <div key={b.field} className="kg-line">
+                <strong className="kg-grow">
+                  {c.fields.find((p) => p.id === b.field)?.name} →{" "}
+                  {field && label(field)}
+                </strong>
+                {blocked ? (
+                  <small>
+                    {t(
+                      "定义已变或已有对应，先停止旧复用。",
+                      "Definition changed or already linked. Stop the previous link first.",
+                    )}
+                  </small>
+                ) : (
+                  <button type="button" onClick={() => approve(b)}>
+                    {t("允许复用此列", "Allow column reuse")}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </details>
+      )}
       <div className="kg-line kg-map-actions">
         {(
           [
@@ -680,7 +850,12 @@ function Rows({
             disabled={!selected.size}
             onClick={queue}
           >
-            {t("加入待核对", "Add to review")} · {selected.size}
+            {reusable === selected.size && reusable > 0
+              ? t("沿用已核对值", "Reuse confirmed values")
+              : reusable
+                ? t("加入并复用", "Add and reuse")
+                : t("加入待核对", "Add to review")}{" "}
+            · {selected.size}
             <ArrowRight />
           </button>
         )}
@@ -762,7 +937,11 @@ function Rows({
                       }
                     >
                       {!r.reason ? <Check /> : <CircleAlert />}
-                      {r.reason ? reasons[r.reason]?.[0] : t("可加入", "Ready")}
+                      {r.reason
+                        ? reasons[r.reason]?.[0]
+                        : authorized(g.schema, r)
+                          ? t("可复用", "Reusable")
+                          : t("可加入", "Ready")}
                     </span>
                   </button>
                 </div>

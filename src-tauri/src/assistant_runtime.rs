@@ -14,6 +14,9 @@ pub(crate) mod reading;
 #[path = "space_inventory.rs"]
 pub(crate) mod inventory;
 
+#[path = "local_lookup.rs"]
+pub(crate) mod local_lookup;
+
 #[path = "general_prompt.rs"]
 mod general_prompt;
 #[path = "nearest.rs"]
@@ -904,6 +907,26 @@ async fn general_inner(
                 if let Some(trace)=&mut answer.trace{crate::space_rules::record(trace,revision)}
                 return Ok(answer)
             }
+        }
+    }
+    if rules.local_lookup && !strict && mode != "keyword"
+        && selection.attachments.is_empty() && selection.image.is_none() && selection.topic.is_none()
+        && started.followup_sources.is_none() && memory.selection.is_none() && memory.history.is_none()
+        && memory.cards.is_empty() && policy != assistant::memory::ReadingMode::General
+        && !reading::explicitly_chat(&started.grounded_question)
+        && !scoped_web_requested(&started.grounded_question)
+        && local_lookup::requested(&started.grounded_question) {
+        if let Some(project) = selection.project_id.as_deref() {
+            let ws = documents::library_workspace(&state.data_dir, project)?;
+            if let Some(answer) = local_lookup::answer(
+                state, &ws, &started.grounded_question, &rules, revision, Some(selection),
+            )? {
+                if generation != crate::chat_runs::generation(state) || crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
+                    return Err("已取消本机查找".into())
+                }
+                return Ok(answer)
+            }
+            if !config.enabled { return Ok(local_lookup::missing(&started.grounded_question)); }
         }
     }
     if !config.enabled {return Err("请在模型设置中启用问答服务".into());}

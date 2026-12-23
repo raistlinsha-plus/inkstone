@@ -21,6 +21,7 @@ pub(crate) struct Preview {
     changes: Vec<Change>,
     unavailable: Vec<String>,
     related: Vec<String>,
+    linked: Option<linked::Updates>,
 }
 
 struct Prepared {
@@ -49,6 +50,7 @@ fn scan(old: &Graph, input: &Input) -> Option<Scan> {
             types: old.schema.types.clone(),
             fields: old.schema.fields.clone(),
             separate: vec![],
+            bindings: vec![],
         },
         ..Default::default()
     };
@@ -197,6 +199,16 @@ fn prepare(
             unavailable.push(id.clone());
         }
     }
+    let linked = linked::updates(
+        state,
+        c,
+        space,
+        &old,
+        scans
+            .iter()
+            .filter(|s| !s.source.partial)
+            .map(|s| (&s.source.doc, &s.graph)),
+    )?;
     let (graph, mut changes, related) = rebuild(old, scans)?;
     // Read *all* authorizations again, including selected sources that
     // would still have the same stale bit under the persisted revision.
@@ -218,6 +230,7 @@ fn prepare(
         .collect();
     Ok(Prepared {
         preview: Preview {
+            linked: linked.and_then(|l| l.visible(&visible)),
             value: checked.graph,
             changes,
             unavailable,
@@ -242,6 +255,7 @@ pub(crate) async fn graph_refresh(
 
 /// Recompute the baseline from the actual source and the saved decisions.
 /// Never trust preview entity IDs, old hashes or stale flags supplied by UI.
+#[cfg(test)]
 pub(super) fn save(
     state: &AppState,
     c: &mut Connection,
@@ -251,12 +265,27 @@ pub(super) fn save(
     ids: &[String],
     g: &Graph,
 ) -> Result<String, String> {
+    save_linked(state, c, ws, space, expected, ids, g, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn save_linked(
+    state: &AppState,
+    c: &mut Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    ids: &[String],
+    g: &Graph,
+    requested: Option<&linked::Updates>,
+) -> Result<String, String> {
     let prepared = prepare(state, c, ws, space, expected, ids)?;
     let base = &prepared.preview.value;
     if !prepared.preview.unavailable.is_empty()
         || g.sources != base.sources
         || g.schema.types != base.schema.types
         || g.schema.fields != base.schema.fields
+        || g.schema.bindings != base.schema.bindings
     {
         return Err(RETRY.into());
     }
@@ -266,7 +295,8 @@ pub(super) fn save(
     if g.facts.len() != facts.len()
         || g.facts.iter().any(|f| {
             facts.get(&f.id).is_none_or(|b| {
-                f.doc != b.doc
+                (f.subject != b.subject && requested.is_some_and(|r| r.ids.contains(&f.id)))
+                    || f.doc != b.doc
                     || f.hash != b.hash
                     || f.line != b.line
                     || f.quote != b.quote
@@ -306,6 +336,7 @@ pub(super) fn save(
             .collect();
         (entities, facts)
     });
+    let linkable = prepared.preview.linked;
     let (rev, mut saved) =
         service::checked_changes(c, ws, space, &prepared.expected, g, prepared.baseline)?;
     if let Some((entities, facts)) = order {
@@ -316,7 +347,11 @@ pub(super) fn save(
             .facts
             .sort_by_key(|f| facts.get(&f.id).copied().unwrap_or(usize::MAX));
     }
-    store::write_refresh(c, space, &rev, &saved, ids)
+    if let Some(request) = requested {
+        linked::commit(state, c, space, &rev, &saved, ids, request, linkable)
+    } else {
+        store::write_refresh(c, space, &rev, &saved, ids)
+    }
 }
 
 #[cfg(test)]

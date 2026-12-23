@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.6.0 · Stable release · 10322
+
+[Download for Mac and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0) · [中文操作指南](docs/DELIVERY-v3.6.0.md) · [Walkthrough](docs/DELIVERY-v3.6.0.en.md)
+
+- **3.5.1 · 10318** moves topic maintenance into space settings. Keep reading and reviewing in Documents.
+- **3.6 Alpha · 10319** looks up supported project relationships and compares short indexed notes locally. Check both citations and clarify a person for one question only.
+- **3.6 Beta · 10320** separates one-time excerpts, ongoing access and publication. Reuse approved property mappings and review affected notes, topics and tasks by source.
+- **3.6 RC · 10321** checks restricted scopes, stale sources, linked undo and narrow-window flows. Keep the old app and a matching full backup before the topic database upgrade.
+- **3.6.0 · 10322** combines these stages in one release for Apple Silicon and source users.
+
 ## v3.5.0 · Stable release · 10317
 
 [Download for Mac and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) · [中文操作指南](docs/DELIVERY-v3.5.0.md) · [Walkthrough](docs/DELIVERY-v3.5.0.en.md)

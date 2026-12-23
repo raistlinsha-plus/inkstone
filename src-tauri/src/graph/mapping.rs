@@ -6,8 +6,8 @@ use serde_json::Value;
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Rule {
-    field: String,
-    target: String,
+    pub(super) field: String,
+    pub(super) target: String,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -20,9 +20,24 @@ pub(crate) struct Preview {
     line: usize,
     quote: String,
     local: bool,
+    binding: Option<Binding>,
+    reusable: bool,
     fact: Option<Fact>,
     subject: Option<Entity>,
     object: Option<Entity>,
+}
+
+impl Preview {
+    pub(super) fn matches(&self, f: &Fact) -> bool {
+        self.local
+            && self.reason.is_empty()
+            && self.reusable
+            && self.fact.as_ref().is_some_and(|v| {
+                let mut expected = v.clone();
+                expected.status = "accepted".into();
+                &expected == f
+            })
+    }
 }
 
 fn excluded(doc: &str, rule: &Rule, reason: &'static str) -> Preview {
@@ -34,7 +49,7 @@ fn excluded(doc: &str, rule: &Rule, reason: &'static str) -> Preview {
     }
 }
 
-fn locked_hits<'a>(cell: &'a Value, field: &str) -> Option<&'a Vec<Value>> {
+pub(super) fn locked_hits<'a>(cell: &'a Value, field: &str) -> Option<&'a Vec<Value>> {
     if cell["locked"] != true
         || cell["rejected"] == true
         || !matches!(cell["origin"].as_str(), Some("local" | "ai"))
@@ -58,9 +73,10 @@ fn locked_hits<'a>(cell: &'a Value, field: &str) -> Option<&'a Vec<Value>> {
 
 // Reuse the graph grammar and stable document/section IDs. A fact can be
 // suggested only if both readers independently agree on its value and line.
-fn rows(g: &Graph, input: &Input, row: &Value, rules: &[Rule]) -> Vec<Preview> {
+pub(super) fn rows(g: &Graph, input: &Input, row: &Value, rules: &[Rule]) -> Vec<Preview> {
     let mut results = vec![];
     let mut parsed = None;
+    let mut complete = false;
     let lines: Vec<_> = input.text.lines().collect();
     for rule in rules {
         let cell = &row["cells"][&rule.field];
@@ -94,6 +110,7 @@ fn rows(g: &Graph, input: &Input, row: &Value, rules: &[Rule]) -> Vec<Preview> {
         };
         let proposal = parsed.get_or_insert_with(|| {
             let scanned = extract::local(g, input);
+            complete = scanned.issues.is_empty();
             Graph {
                 schema: g.schema.clone(),
                 entities: scanned.entities,
@@ -154,6 +171,11 @@ fn rows(g: &Graph, input: &Input, row: &Value, rules: &[Rule]) -> Vec<Preview> {
                     preview.subject = entity(&fact.subject).cloned();
                     preview.object = entity(&fact.object).cloned();
                     preview.local = cell["origin"] == "local";
+                    preview.reusable = complete
+                        && preview.local
+                        && hits.len() == 1
+                        && linked::anchor(proposal, &fact, true).is_some()
+                        && linked::single(proposal, &fact, input);
                     preview.fact = Some(fact);
                     preview.reason = "";
                 } else if field.temporal || field.id == "duty" {
@@ -240,7 +262,22 @@ pub(crate) async fn graph_mapping(
         }
         match service::read_input(&state, &project_id, &id, true) {
             Ok(input) => {
-                let found = rows(&draft, &input, row, &rules);
+                let mut found = rows(&draft, &input, row, &rules);
+                for p in &mut found {
+                    if let Some(f) = p.fact.as_ref() {
+                        p.binding = linked::binding(
+                            &project_id,
+                            &sheet,
+                            &draft.schema,
+                            &p.field,
+                            &f.predicate,
+                        );
+                        p.reusable &= p
+                            .binding
+                            .as_ref()
+                            .is_some_and(|b| linked::cell_matches(&sheet, b, f));
+                    }
+                }
                 if !found.is_empty() {
                     shown.push((id, input.hash));
                     output.extend(found);

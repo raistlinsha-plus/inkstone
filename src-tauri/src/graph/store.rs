@@ -171,7 +171,7 @@ pub(super) fn write_checked(
     g: &Graph,
     mapped_revision: Option<&str>,
 ) -> Result<String, String> {
-    write_transaction(c, space, expected, g, mapped_revision, None)
+    write_transaction(c, space, expected, g, mapped_revision, None, None)
 }
 
 pub(super) fn write_refresh(
@@ -181,7 +181,7 @@ pub(super) fn write_refresh(
     g: &Graph,
     ids: &[String],
 ) -> Result<String, String> {
-    write_transaction(c, space, expected, g, None, Some(ids))
+    write_transaction(c, space, expected, g, None, Some(ids), None)
 }
 
 fn insert_facts<'a>(
@@ -212,13 +212,14 @@ fn verify_rows(c: &Connection, space: &str, rev: &str, g: &Graph) -> Result<bool
     Ok(found == rev && graph == *g && patch::indexes_match(c, space, g)?)
 }
 
-fn write_transaction(
+pub(super) fn write_transaction(
     c: &mut Connection,
     space: &str,
     expected: &str,
     g: &Graph,
     mapped_revision: Option<&str>,
     refresh: Option<&[String]>,
+    linked_sheet: Option<(&str, &str)>,
 ) -> Result<String, String> {
     validate::shape(g)?;
     let mut tx = c
@@ -231,6 +232,26 @@ fn write_transaction(
     if revision(&tx, space)? != expected {
         return Err("图谱已在别处更新，请重新打开并核对更改".into());
     }
+    if let Some((before, after)) = linked_sheet {
+        mapping::verify_revision(&tx, space, before)?;
+        if after.len() > 32 * 1024 * 1024
+            || tx
+                .execute(
+                    "UPDATE preferences SET value=? WHERE key=?",
+                    params![after, format!("inkstone.attributes.v1:{space}")],
+                )
+                .map_err(err)?
+                != 1
+        {
+            return Err("属性表无法更新，本批未保存。Could not update properties.".into());
+        }
+    }
+    let check_sheet = |tx: &Connection| -> Result<(), String> {
+        if let Some((_, after)) = linked_sheet {
+            mapping::verify_revision(tx, space, &files::hash(after))?;
+        }
+        Ok(())
+    };
     let rev = uuid::Uuid::new_v4().to_string();
     if let Some(ids) = refresh {
         let selected: HashSet<&str> = ids.iter().map(String::as_str).collect();
@@ -240,6 +261,7 @@ fn write_transaction(
             patch::apply(&attempt, space, &rev, g, &selected)?;
             if verify_rows(&attempt, space, &rev, g)? {
                 attempt.commit().map_err(err)?;
+                check_sheet(&tx)?;
                 tx.commit().map_err(err)?;
                 return Ok(rev);
             }
@@ -295,6 +317,7 @@ fn write_transaction(
     if refresh.is_some() && !verify_rows(&tx, space, &rev, g)? {
         return Err("更新图谱后核验不一致，本批未保存".into());
     }
+    check_sheet(&tx)?;
     tx.commit().map_err(err)?;
     Ok(rev)
 }

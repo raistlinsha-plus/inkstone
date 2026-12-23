@@ -5,6 +5,7 @@ import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
 import { ThreadFind, CompareAnswers } from "./ThreadTools";
 import SpaceReview from "./SpaceReview";
+import LocalIdentity from "./LocalIdentity";
 import ChatGraphChoice from "./ChatGraphChoice";
 import { capturePassage, type PassageSelection } from "./passageSelection";
 import { dismissOnOutside } from "../platform/menu";
@@ -127,6 +128,10 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
     return { label: translate("同名记录待区分", "Choose a matching record"), missing: true };
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
+  if (record.snapshot?.retrievalMode === "local-link")
+    return { label: translate("本轮关联 · 未写入图谱", "One-time link · Not saved to graph"), missing: false };
+  if (record.snapshot?.retrievalMode === "local-compare")
+    return { label: translate("临时比较表 · 本机整理", "One-time comparison · On device"), missing: false };
   if(record.trace?.reading && !record.trace.reading.sentChars)return {label:translate("本机原文核对","Local source check"),missing:false};
   if (record.trace?.reading) {
     const reading = record.trace.reading;
@@ -180,6 +185,7 @@ export function ConversationTimeline({
   onClip,
   onCreateTasks,
   onOrganize,
+  prepareTopic,
   revisionProvider,
   onIllustrate,
   onContinue,
@@ -223,6 +229,7 @@ export function ConversationTimeline({
     candidate: Candidate | null,
     selection: string,
   ) => void;
+  prepareTopic?: (turn: Turn, choices:SearchResult[]) => (()=>void) | undefined;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
   onIllustrate?: (text: string) => void;
@@ -323,6 +330,10 @@ export function ConversationTimeline({
     const transferable = useNoticeAsAnswer
       ? { ...record, text: notice }
       : record;
+    const lookup = record.snapshot?.retrievalMode;
+    const linked = lookup === "local-link" && record.snapshot?.finishReason === "stop";
+    const compare = lookup === "local-compare" && record.complete;
+    const pathStart = linked ? record.text.indexOf("\n\n") : -1;
     const earlierAnswers = turn && onRecoverDraft && record.trace?.route === "history-clarification"
       ? path.slice(0, path.findIndex(item => item.id === turn.id)).map((item, index) => ({
           item, index, reply: selectedCandidate(item)?.response,
@@ -433,6 +444,7 @@ export function ConversationTimeline({
         className="chat-reply"
         data-unverified={basis?.missing || undefined}
         data-notice-only={useNoticeAsAnswer || undefined}
+        data-comparison={compare || undefined}
       >
         {basis && (
           <div
@@ -454,7 +466,9 @@ export function ConversationTimeline({
             {first && (
               <button
                 type="button"
-                title={msg("查看本轮提供给模型的资料")}
+                title={lookup?.startsWith("local-")
+                  ? translate("查看本机查到的原文", "View original passages")
+                  : msg("查看本轮提供给模型的资料")}
                 onClick={(event) => onOpen(first, choices, event.currentTarget)}
               >
                 {msg("本轮依据 ·")} {choices.length}
@@ -505,7 +519,7 @@ export function ConversationTimeline({
         </div>}
         {record.text && !useNoticeAsAnswer && (
           <Answer
-            text={record.text}
+            text={pathStart > 0 ? record.text.slice(0, pathStart) : record.text}
             sources={record.sources}
             externalSources={record.externalSources}
             citationChecks={record.citationChecks}
@@ -515,6 +529,37 @@ export function ConversationTimeline({
             viewKey={key}
             onError={(message) => onError(message)}
           />
+        )}
+        {pathStart > 0 && (
+          <details className="lookup-path">
+            <summary>{translate("如何关联", "How these notes connect")}</summary>
+            <Answer
+              text={record.text.slice(pathStart + 2)}
+              sources={record.sources}
+              externalSources={record.externalSources}
+              onOpen={(source, trigger) => onOpen(source, choices, trigger)}
+              viewKey={key + "-path"}
+            />
+          </details>
+        )}
+        {lookup === "local-choice" && record.complete && !active && !live && turn && conversation &&
+          candidate && conversation.activeLeafId === turn.id && turn.selectedCandidateId === candidate.id &&
+          !conversation.archived && !busy && !switching && choices.length > 1 && (
+            <LocalIdentity key={JSON.stringify([root, conversation.id, candidate.id, general])}
+              conversationId={conversation.id} candidateId={candidate.id} general={!!general}
+              rows={choices} onOpen={onOpen} />
+          )}
+        {lookup === "local-missing" && !active && onModelSettings && (
+          <button type="button" className="lookup-save" onClick={() => onModelSettings()}>
+            {msg("连接问答模型")}
+          </button>
+        )}
+        {compare && !active && !conversation?.archived && (
+          <button type="button" className="lookup-save" disabled={busy || switching}
+            onClick={() => onTransfer("save", transferable)}>
+            <FilePlus2 size={15} aria-hidden="true" />
+            {translate("把比较表存为笔记", "Save comparison as a note")}
+          </button>
         )}
         {record.trace?.graphRevision && record.complete && !active && !live &&
           turn && conversation && candidate && conversation.activeLeafId === turn.id &&
@@ -641,6 +686,8 @@ export function ConversationTimeline({
             onInsert={
               allowInsert ? () => onTransfer("insert", transferable) : undefined
             }
+            onTopic={prepareTopic && turn && candidate?.status==="complete" && record.snapshot?.finishReason==="stop"
+              && choices.length && !record.trace?.graphRevision && !conversation?.archived ? prepareTopic(turn,choices) : undefined}
             onOrganize={onOrganize && turn && candidate?.status === "complete" && record.text
               ? () => onOrganize(turn, candidate, transferable) : undefined}
             revision={
@@ -919,6 +966,7 @@ function ReplyActions({
   onClip,
   onClipError,
   onOrganize,
+  onTopic,
   onInsert,
   onRetry,
   onCreateTask,
@@ -938,6 +986,7 @@ function ReplyActions({
   onClip?: (text:string, selected:boolean)=>void;
   onClipError: (e:unknown)=>void;
   onOrganize?: () => void;
+  onTopic?: () => void;
   onInsert?: () => void;
   onRetry?: () => void;
   onCreateTask?: (selection: string) => void;
@@ -1064,6 +1113,9 @@ function ReplyActions({
                 {translate("复制 Markdown 与来源", "Copy Markdown with sources")}
               </button>
             )}
+            {hasText && onTopic && <button type="button" disabled={taskDisabled} onClick={()=>choose(onTopic)}>
+              {translate("用回答来源创建专题","Create topic from answer sources")}
+            </button>}
             {hasText && followup(() => passage.current)}
             {hasText && onInsert && (
               <button type="button" onClick={() => choose(onInsert)}>

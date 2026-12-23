@@ -116,6 +116,7 @@ pub(crate) async fn wiki_create_topic(
     expected_revision: i64,
     target: Option<TopicScope>,
     recipient: String,
+    observed_recipient: String,
     model: String,
 ) -> Result<Status, String> {
     let (ws, space) = active(&state)?;
@@ -136,7 +137,7 @@ pub(crate) async fn wiki_create_topic(
         return Err("请确认当前空间、专题名称和来源文档".into());
     }
     let provider = crate::settings(&state)?.chat;
-    if !provider.enabled || provider.base_url != recipient || provider.model != model {
+    if !provider.enabled || provider.base_url != recipient || provider.model != model || observed_recipient != recipient_fingerprint(&provider) {
         return Err("问答模型或服务地址已变化，请重新核对".into());
     }
     let run_id = run_id
@@ -151,12 +152,12 @@ pub(crate) async fn wiki_create_topic(
         let tx = db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(error)?;
-        let mut policy = store::policy(&tx, &space)?;
+        let policy = store::policy(&tx, &space)?;
         if policy.revision != expected_revision
             || policy.paused
             || (policy.revision > 0 && !policy.enabled)
             || (policy.enabled
-                && policy.provider_fingerprint != crate::providers::fingerprint(&provider))
+                && policy.provider_fingerprint != recipient_fingerprint(&provider))
         {
             return Err("维护已暂停或授权已变化，请先在资料范围核对设置".into());
         }
@@ -170,7 +171,7 @@ pub(crate) async fn wiki_create_topic(
         if !matches_target || store::pending_title(&tx, &space, &key)?.is_some() {
             return Err("空间已有同名专题或草案，请调整名称".into());
         }
-        let before = policy.document_ids.len();
+
         let budget = compile::topic_budget(&provider) / document_ids.len();
         for (id, range) in document_ids.iter().zip(&ranges) {
             let (doc, text) = read_document(&state.data_dir, &ws, &space, id)?;
@@ -178,24 +179,12 @@ pub(crate) async fn wiki_create_topic(
             if text.trim().is_empty() {
                 return Err("所选资料没有可整理的文本".into());
             }
-            if !policy.document_ids.contains(id) {
-                policy.document_ids.push(id.clone());
-            }
         }
-        if policy.document_ids.len() > MAX_AUTHORIZED_DOCUMENTS {
-            return Err("空间授权文档数量已达上限".into());
-        }
-        if !policy.enabled || before != policy.document_ids.len() {
-            if !policy.enabled {
-                policy.topic = title.to_string();
-                policy.enabled = true;
-                policy.provider_fingerprint = crate::providers::fingerprint(&provider);
-            }
-            policy.revision = policy.revision.checked_add(1).ok_or("授权版本已达上限")?;
-            store::save_policy(&tx, &space, &policy)?;
-        }
+        // Do not grant ongoing access, or change the verification list, until
+        // the draft itself is safely recorded.
         tx.commit().map_err(error)?;
     }
+    let recipient_id = recipient_fingerprint(&provider);
     compile::run(
         Some(&app),
         &state,
@@ -204,6 +193,7 @@ pub(crate) async fn wiki_create_topic(
         generation,
         false,
         Some(compile::TopicInput {
+            consent: Some((expected_revision, &recipient_id)),
             title,
             ids: &document_ids,
             target: target.as_ref(),
@@ -269,12 +259,21 @@ pub(crate) fn wiki_topic_reading(
     document_ids: Vec<String>,
     target: Option<TopicScope>,
     ranges: Option<Vec<reading::Choice>>,
+    hints: Option<Vec<reading::Hint>>,
 ) -> Result<reading::Preview, String> {
     let (ws, space) = active(&state)?;
     if space != project_id || crate::organization::is_archived(&state.data_dir, &space)? {
         return Err("请先回到当前文档空间 / Return to the active space".into());
     }
     let provider = crate::settings(&state)?.chat;
+    let ranges = if let Some(hints) = hints {
+        if target.is_some() || ranges.is_some() {
+            return Err("请重新核对资料节选".into());
+        }
+        reading::answer_ranges(&state.data_dir, &ws, &space, &document_ids, hints)?
+    } else {
+        ranges.unwrap_or_default()
+    };
     reading::preview(
         &state.data_dir,
         &ws,
@@ -282,7 +281,7 @@ pub(crate) fn wiki_topic_reading(
         title.trim(),
         &document_ids,
         target.as_ref(),
-        ranges.as_deref().unwrap_or_default(),
+        &ranges,
         compile::topic_budget(&provider),
     )
 }

@@ -1,6 +1,6 @@
 # 砚台 · 产品与功能总览
 
-> [3.5.0 正式版 · Mac 构建 10317](DELIVERY-v3.5.0.md) 支持预览图谱来源变化，复核有改动的事实。在「管理此空间」中可以先离线试问，批量映射已锁定的属性，或继续中断的提取。
+> [3.6.0 正式版 · Mac 构建 10322](DELIVERY-v3.6.0.md) 支持直接查询两篇项目资料、临时比较预算，在空间内管理知识专题，复用已核对属性并检查原文变更的影响。
 >
 > [3.3 的项目与研究模板](DELIVERY-v3.3.0.md)支持按编号查资料、核对同名对象，并在笔记更新后预览需要复核的事实。
 
@@ -89,4 +89,4 @@
 
 编辑、离线示例、关键词检索和同伴故事可以先于模型配置使用。生成真实回答、整理 Wiki、构建向量和调用重排时，相应的服务商会收到该任务所需的问题、正文片段或候选证据。启用网页搜索后会向 Brave 提交经过校验的公开查询。模型密钥保存在 Inkstone 的本地私有配置中，日常使用无需登录钥匙串授权。旧密钥可在设置中按服务导入。除 Markdown、TXT、JSON 和 MMD 外，可导入 HEIC、HEIF、JPEG、PNG、WebP 和 GIF。图片文字由 macOS 在本机识别，可用于检索与问答。需要描述画面时，可在图片页主动将预览发送给已配置的视觉模型，再保存描述。PDF 支持及其他规划见[路线图](ROADMAP.zh-CN.md)与[已知限制](KNOWN-LIMITATIONS.md)。[模型与隐私](../SECURITY.md)
 
-[3.5.0 正式版](DELIVERY-v3.5.0.md)提供源码、Apple Silicon Mac 安装包和校验文件。安装包采用临时签名，未经 Apple 公证，macOS 可能阻止首次打开。Windows 仅提供实验性源码。[安装方式与首次练习](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [技术栈](TECH-STACK.md) · [路线图](ROADMAP.zh-CN.md)
+[3.6.0 正式版](DELIVERY-v3.6.0.md)提供源码、Apple Silicon Mac 安装包和校验文件。安装包采用临时签名，未经 Apple 公证，macOS 可能阻止首次打开。Windows 仅提供实验性源码。[安装方式与首次练习](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [技术栈](TECH-STACK.md) · [路线图](ROADMAP.zh-CN.md)

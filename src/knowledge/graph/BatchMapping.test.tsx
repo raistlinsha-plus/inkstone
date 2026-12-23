@@ -164,7 +164,7 @@ test("aliases are explicit, suggestions are unique and saved rules are space- an
     col.name,
   );
 });
-function setup(changeOnSecond = false) {
+function setup(changeOnSecond = false, linkable = false) {
   const docs: LibraryDocument[] = ["a", "b"].map((id) => ({
     id,
     title: id + ".md",
@@ -192,7 +192,15 @@ function setup(changeOnSecond = false) {
     if (cmd === "graph_mapping") {
       calls.push(args.docs);
       if (changeOnSecond && calls.length === 2) throw Error("属性表已更新");
-      return args.docs.map((id: string) => row(id));
+      return args.docs.map((id: string) => ({
+        ...row(id),
+        ...(linkable
+          ? {
+              binding: { field: "spend", target: "amount", digest: "key" },
+              reusable: true,
+            }
+          : {}),
+      }));
     }
     throw Error("Unexpected " + cmd);
   });
@@ -318,4 +326,40 @@ test("a delayed result for a previous selection cannot replace a new preview, ev
   await act(async () => pending[2]([row("b")]));
   expect(stageBatch).not.toHaveBeenCalled();
   expect(screen.queryByRole("button", { name: /加入待核对/ })).toBeNull();
+});
+
+test("an approved local single value is queued once with native reuse verification", async () => {
+  const { saved } = setup(false, true);
+  fireEvent.click(await screen.findByRole("button", { name: "允许复用此列" }));
+  expect(saved()).toBeUndefined();
+  fireEvent.click(await screen.findByRole("button", { name: /沿用已核对值/ }));
+  await screen.findByText(/沿用 1 条/);
+  fireEvent.click(screen.getByRole("button", { name: "保存图谱" }));
+  await waitFor(() => expect(saved()).toBeTruthy());
+  expect(saved().reused).toEqual(["fa"]);
+  expect(saved().mappedRevision).toBe("props");
+  expect(saved().value.facts[0].status).toBe("accepted");
+  expect(saved().value.schema.bindings).toEqual([
+    { field: "spend", target: "amount", digest: "key" },
+  ]);
+  expect(saved().value.reused).toBeUndefined();
+});
+
+test("revoked, AI and changed definitions keep the existing review path", () => {
+  const binding = { field: "spend", target: "amount", digest: "key" };
+  const schema = { ...demo.schema, bindings: [binding] };
+  for (const candidate of [
+    { ...row("a"), reusable: false, binding },
+    { ...row("a"), reusable: true, local: false, binding },
+    { ...row("a"), reusable: true, binding: { ...binding, digest: "other" } },
+    { ...row("a"), reusable: true, binding, object: row("a").subject },
+  ]) {
+    expect(stage(demo, [candidate], schema, "r").facts[0].status).toBe(
+      "pending",
+    );
+  }
+  expect(
+    stage(demo, [{ ...row("a"), reusable: true, binding }], demo.schema, "r")
+      .facts[0].status,
+  ).toBe("pending");
 });

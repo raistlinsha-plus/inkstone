@@ -52,6 +52,7 @@ import { retrievalLabel, rerankLabel } from "./knowledge/retrievalLabels";
 import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOptions";
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
 import WikiPanel from "./knowledge/WikiPanel";
+import {answerTopicHints, type TopicHint} from "./knowledge/answerTopic";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { confirm, open } from "@tauri-apps/plugin-dialog";
@@ -423,7 +424,7 @@ export default function App() {
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
   const [rulesEpoch,setRulesEpoch] = useState(0);
-  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
+  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;fromTopics?:boolean;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
   const spaceData = useSpaceRules(isTauri(),workspace?.root,undefined,rulesEpoch);
   const selectedProject = generalAsk ? draftContext.sources?.projectId : undefined;
   const selectedData = useSpaceRules(isTauri() && !!selectedProject,undefined,selectedProject??undefined,rulesEpoch);
@@ -506,7 +507,7 @@ export default function App() {
   const citationBack = useRef<HTMLButtonElement>(null);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
-  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[];pageId?:string;changeId?:string}>();
+  const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[];pageId?:string;changeId?:string;hints?:TopicHint[];title?:string;reviewRequest?:number}>();
   const [pendingTopic,setPendingTopic]=useState<
     {projectId:string;topic:{pageId:string;revision:number}} | {projectId:string; lookup:string}
   >();
@@ -3580,7 +3581,16 @@ export default function App() {
     if (!settings.chat.enabled && !localSearch) {
       const canUseAppFacts = (reading === "auto" || reading === "general") && !excerpt && !historyBackground &&
         await invoke("local_version_question", {question: prompt}).catch(() => false);
-      if (!canUseAppFacts) {
+      const eligibleLookup = rules.localLookup !== false && retrievalMode !== "keyword" &&
+        reading !== "general" && !excerpt && !historyBackground &&
+        (generalAsk
+          ? plan?.projectId && !plan.attachments?.length && !plan.image && !plan.topic
+          : workspace?.managedProjectId && !currentAssistantScope());
+      const canLookUp = !canUseAppFacts && eligibleLookup &&
+        await invoke("local_lookup_question", {question: prompt}).catch(() => false);
+      if (canLookUp && (!options?.retry && (prompt !== questionRef.current ||
+        liveScopeStamp.current !== scopeStamp) || chatInFlight.current)) return;
+      if (!canUseAppFacts && !canLookUp) {
         openFirstUseModelSettings();
         return;
       }
@@ -5139,6 +5149,9 @@ export default function App() {
         <div className="topic-host" hidden={!wikiOpen || workbenchOpen || companionOpen || calendarOpen}>
         <WikiPanel
           key={topicSession.key}
+          onManage={()=>setSpacePanel({tab:"wiki",fromTopics:true})}
+          reviewRequest={topicSession.reviewRequest}
+          initialHints={topicSession.hints} suggestedTitle={topicSession.title}
           inline initialSources={topicSession.ids} initialPageId={topicSession.pageId} initialChangeId={topicSession.changeId}
           provider={settings?.chat.enabled?settings.chat:undefined}
           onAskTopic={(pageId,revision)=>{void askTopic(pageId,revision);}}
@@ -6130,6 +6143,22 @@ export default function App() {
                        setClip({conversation:assistant.conversation.id,turn:turn.id,candidate:candidate.id,general:generalAsk,
                          project:generalAsk?undefined:workspace?.managedProjectId??undefined,text,selected});
                     }:undefined}
+                    prepareTopic={workspace?.managedProjectId ? (turn, choices) => {
+                      const projectId = workspace.managedProjectId;
+                      if(!projectId || turn.sources?.topic || turn.sources?.image
+                        || (generalAsk || turn.sources?.projectId) && turn.sources?.projectId!==projectId) return;
+                      const permitted = turn.sources?.documentIds;
+                      const hints = answerTopicHints(projectId,libraryView,choices)
+                        .filter(h=>!permitted?.length || permitted.includes(h.documentId));
+                      if (!hints.length) return;
+                      return () => void (async()=>{
+                        if (navigationBlocked() || !(await leaveGeneralForDocument())
+                          || projectId !== workspaceRef.current?.managedProjectId) return;
+                        setTopicSession({key:Date.now(),projectId,hints,ids:hints.map(h=>h.documentId),
+                          title: Array.from(turn.question.trim().replace(/\s+/g," ")).slice(0,80).join("")});
+                        setWikiOpen(true);setPlanningView(null);setCompanionOpen(false);setPanelOpen(false);
+                      })().catch(fail);
+                    } : undefined}
                     onOrganize={generalAsk || workspace?.managedProjectId ? (turn, candidate, record) => {
                       if (!assistant.conversation || navigationBlocked()) return;
                       setChatTask({
@@ -6628,12 +6657,23 @@ export default function App() {
       )}
       {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
         trialQuestion={spacePanel.trialQuery} onReturnToTrial={()=>setSpacePanel(previous=>previous && ({...previous,tab:"retrieval",path:undefined,line:undefined,hash:undefined}))}
+        wikiProvider={settings?.chat.enabled?settings.chat:undefined}
+        onWikiSaved={spacePanel.fromTopics?()=>setSpacePanel(undefined):undefined}
         retrievalRules={rulesPane("retrieval")} answerRules={rulesPane("answers")}
         readOnly={!!libraryView.projects.find(p=>p.id===workspace.managedProjectId)?.archived}
         busy={busy} onClose={()=>setSpacePanel(undefined)} onOpenDocument={openFromManager}
         onChanged={()=>{void refreshStats();void refreshIndexSnapshot()}}
         onIndex={()=>{setSpacePanel(undefined);setIndexOpen(true)}}
-        onWiki={()=>{setSpacePanel(undefined);requestAnimationFrame(()=>openTopics())}}/>}
+        onWiki={(review)=>{
+          setSpacePanel(undefined);
+          requestAnimationFrame(()=>{
+            if (!wikiOpen) openTopics();
+            if (review) {
+              const reviewRequest=Date.now();
+              setTopicSession(prev=>prev && {...prev,reviewRequest});
+            }
+          });
+        }}/>}
       {indexOpen && (
         <ModalDialog
           label={msg("资料索引管理")}

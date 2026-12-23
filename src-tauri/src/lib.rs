@@ -2,6 +2,7 @@ mod app_facts;
 mod answer_validation;
 mod answer_revision;
 mod attributes;
+mod source_impacts;
 mod extraction_session;
 mod graph;
 mod note_image;
@@ -2093,6 +2094,17 @@ async fn ask_pipeline(
             if let Some(trace)=&mut answer.trace{space_rules::record(trace,revision)}
             return Ok(answer)
         }
+        if rules.local_lookup && assistant_runtime::local_lookup::requested(original) {
+            if let Some(answer) = assistant_runtime::local_lookup::answer(
+                state, &graph_ws, original, &rules, revision, None,
+            )? {
+                if generation != chat_runs::generation(state) || cancel.load(Ordering::SeqCst) {
+                    return Err("已取消本机查找".into())
+                }
+                return Ok(answer)
+            }
+            if !config.enabled { return Ok(assistant_runtime::local_lookup::missing(original)); }
+        }
     }
     if !config.enabled {return Err("请在模型设置中启用问答服务".into());}
     if without_document && reading::conflicting_chat_scope(options, policy) {
@@ -3250,6 +3262,7 @@ pub fn run() {
             graph::revision::graph_changes,
             graph::service::graph_sheet,
             graph::mapping::graph_mapping,
+            source_impacts::source_impacts,
             graph::service::graph_source,
             graph::service::graph_extract,
             graph::service::graph_ask,
@@ -3384,6 +3397,8 @@ pub fn run() {
             assistant_commands::assistant_export,
             assistant_commands::assistant_select_candidate,
             app_facts::local_version_question,
+            assistant_runtime::local_lookup::local_lookup_question,
+            assistant_runtime::local_lookup::choice::local_lookup_choose,
             assistant_runtime::reading::question_needs_document,
             assistant_runtime::reading::preview_question_scope,
             assistant_commands::assistant_ask,
