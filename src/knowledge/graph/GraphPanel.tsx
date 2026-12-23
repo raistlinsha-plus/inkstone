@@ -33,6 +33,7 @@ export default function GraphPanel({
   projectId,
   initial,
   startMapping,
+  reviewSource,
   onClose,
   onOpen,
   onGraphSource,
@@ -42,6 +43,7 @@ export default function GraphPanel({
   projectId: string;
   initial: string[];
   startMapping?: boolean;
+  reviewSource?: string;
   onClose: () => void;
   onOpen: (doc: Doc) => void;
   onGraphSource?: (reference: AnswerSourceLink) => void;
@@ -56,6 +58,15 @@ export default function GraphPanel({
     [error, warn] = useState("");
   const [prompt, prefill] = useState("");
   const [autoAsk, setAutoAsk] = useState(false);
+  const [allowUndo, setAllowUndo] = useState(false);
+  useEffect(() => {
+    if (!allowUndo) return;
+    const timer = window.setTimeout(() => {
+      setAllowUndo(false);
+      notify("");
+    }, 600000);
+    return () => window.clearTimeout(timer);
+  }, [allowUndo, saved?.revision]);
   const content = useRef<HTMLFieldSetElement>(null);
   const [focus, select] = useState(""),
     [exit, setExit] = useState<CloseAction>(),
@@ -95,7 +106,9 @@ export default function GraphPanel({
       .then((result) => {
         if (ignore) return;
         receive(result);
-        if (startMapping) setTab("mapping");
+        if (reviewSource && result.stale.includes(reviewSource))
+          setTab("changes");
+        else if (startMapping) setTab("mapping");
         else if (
           !result.value.entities.length ||
           initial.length ||
@@ -202,34 +215,82 @@ export default function GraphPanel({
     prefill(question);
     setAutoAsk(true);
   }
+  const accepted = useMemo(
+    () =>
+      new Set(
+        g?.refresh?.sync?.length || g?.reused?.length
+          ? g?.facts.filter((f) => f.status === "accepted").map((f) => f.id)
+          : [],
+      ),
+    [g],
+  );
+  const sync = g?.refresh?.sync?.filter((id) => accepted.has(id)) ?? [];
+  function undoUpdate() {
+    if (!saved || dirty) return;
+    run(async () => {
+      const result = await invoke<Snapshot>("graph_sheet", {
+        projectId,
+        expected: saved.revision,
+        undoLinked: true,
+      });
+      if (!live.current) return;
+      setAllowUndo(false);
+      receive(result);
+      remember([]);
+      navigate("changes");
+      notify(
+        t(
+          "已撤销整批联动，过期依据仍不可用于问答。",
+          "Batch undone. Outdated evidence remains excluded.",
+        ),
+      );
+    });
+  }
   function save(question?: string) {
     if (!g || !saved || !dirty) return;
     run(async () => {
-      const { mappedRevision, mappedLocal: _local, refresh, ...value } = g;
+      const {
+        mappedRevision,
+        mappedLocal: _local,
+        reused,
+        refresh,
+        ...value
+      } = g;
+      const retained = reused?.filter((id) => accepted.has(id));
       const result = await invoke<Snapshot>("graph_sheet", {
         projectId,
         expected: saved.revision,
         value,
         ...(mappedRevision ? { mappedRevision } : {}),
         ...(refresh ? { refreshIds: refresh.ids } : {}),
+        ...(retained?.length ? { reused: retained } : {}),
+        ...(sync.length && refresh?.linkable
+          ? { linkedUpdate: { revision: refresh.linkable.revision, ids: sync } }
+          : {}),
       });
       if (!live.current) return;
       receive(result);
       remember([]);
+      setAllowUndo(sync.length > 0);
       const manual = result.value.facts.filter(
         (f) => f.status === "note",
       ).length;
       notify(
-        manual
+        sync.length
           ? t(
-              "已保存 · " +
-                manual +
-                " 条仅为人工判断，可到核对页查看，不计入图谱答案。",
-              "Saved · " +
-                manual +
-                " personal judgments excluded from graph answers. See Review.",
+              "已更新图谱和属性表 · 10 分钟内可撤销整批更改",
+              "Both updated · Undo this batch within 10 min",
             )
-          : t("已保存到当前空间", "Saved to this space"),
+          : manual
+            ? t(
+                "已保存 · " +
+                  manual +
+                  " 条仅为人工判断，可到核对页查看，不计入图谱答案。",
+                "Saved · " +
+                  manual +
+                  " personal judgments excluded from graph answers. See Review.",
+              )
+            : t("已保存到当前空间", "Saved to this space"),
       );
       if (exit) close(exit);
       else if (question) launch(question);
@@ -426,7 +487,12 @@ export default function GraphPanel({
                 }}
               />
             )}
-            {tab === "changes" && <SourceChanges back={prior.current} />}
+            {tab === "changes" && (
+              <SourceChanges
+                back={prior.current}
+                initialSource={reviewSource}
+              />
+            )}
             {tab === "sources" && (
               <Sources
                 resumable={!!saved.resumable}
@@ -528,6 +594,12 @@ export default function GraphPanel({
               )}
             </div>
           )}
+          {allowUndo && !dirty && (
+            <button type="button" disabled={busy} onClick={undoUpdate}>
+              <Undo2 />
+              {t("撤销联动", "Undo batch")}
+            </button>
+          )}
           {!!past.length && (
             <button
               type="button"
@@ -550,7 +622,9 @@ export default function GraphPanel({
               className="kg-primary"
               onClick={() => save()}
             >
-              {t("保存图谱", "Save graph")}
+              {sync.length
+                ? t("保存图谱和属性表", "Save both")
+                : t("保存图谱", "Save graph")}
             </button>
           )}
         </footer>

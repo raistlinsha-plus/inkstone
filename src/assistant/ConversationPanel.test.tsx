@@ -434,3 +434,37 @@ test.each([
     setLanguagePreference("zh-CN");
   }
 });
+
+test("a one-off relation keeps both clickable sources with the original answer", () => {
+  const externalSources = ["项目计划", "成员资料"].map((label, i) => ({
+    id: "n" + i, kind: "document" as const, label, citation: i + 1,
+  }));
+  const onOpen = timeline({
+    retrievalMode: "local-link", text: "许青在白鹭社任职 [2]。\n\n北岸 [1] → 许青 → 白鹭社 [2]",
+    finishReason: "stop", warning: null, sources: [], externalSources,
+  });
+  expect(screen.getByText("本轮关联 · 未写入图谱")).toBeTruthy();
+  const summary = screen.getByText("如何关联");
+  fireEvent.click(summary);
+  const panel = summary.closest("details")!;
+  expect(panel.open).toBe(true);
+  const refs = within(panel).getAllByRole("button");
+  expect(refs.length).toBe(2);
+  fireEvent.click(refs[0]);
+  expect(onOpen.mock.calls[0][0].external.label).toBe("项目计划");
+  fireEvent.click(refs[1]);
+  expect(onOpen.mock.calls[1][0].external.label).toBe("成员资料");
+});
+
+test("temporary comparison retains citations in each row and exposes an explicit save action", () => {
+  const onOpen = timeline({
+    retrievalMode: "local-compare",
+    text: "| 项目 | 预算 |\n| --- | --- |\n| 北岸 [1] | 1200 元 [1] |\n| 海港 [2] | 未查到 [2] |",
+    finishReason: "stop", sources: [], warning: null,
+    externalSources: ["项目一","项目二"].map((label,i)=>({id:"n"+i,label,kind:"document" as const,citation:i+1})),
+  });
+  const rows=within(screen.getByRole("table")).getAllByRole("row");
+  fireEvent.click(within(rows[2]).getAllByRole("button")[1]);
+  expect(onOpen.mock.calls[0][0].external.label).toBe("项目二");
+  expect(screen.getByRole("button",{name:"把比较表存为笔记"})).toBeTruthy();
+});

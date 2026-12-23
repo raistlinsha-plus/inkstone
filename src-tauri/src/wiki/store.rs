@@ -8,7 +8,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-const SCHEMA: i64 = 2;
+const SCHEMA: i64 = 3;
 const MAX_PAYLOAD: usize = 300_000;
 const MAX_PAGES: i64 = 200;
 
@@ -49,7 +49,7 @@ pub(super) fn read(data: &Path) -> Result<Connection, String> {
         return Err("尚未建立 Wiki".into());
     }
     let c = read_at(&path(data))?;
-    if version(&c)? == 1 {
+    if matches!(version(&c)?, 1 | 2) {
         drop(c);
         upgrade_legacy(data)?;
         return read_at(&path(data));
@@ -75,6 +75,10 @@ pub(super) fn write(data: &Path) -> Result<Connection, String> {
         .map_err(error)?;
     match version(&tx)? {
         SCHEMA => (),
+        // v2 stored the local citation list and consent for maintenance together.
+        // Keep policies and all content intact. A v2 client must not reopen
+        // a v3 library and submit sources reserved for local verification.
+        2 => tx.pragma_update(None, "user_version", SCHEMA).map_err(error)?,
         1 => {
             // Older revisions record citations only. No part of the generated payload can
             // reliably be attributed to the inputs it read, including titles and aliases.
@@ -87,7 +91,7 @@ pub(super) fn write(data: &Path) -> Result<Connection, String> {
                 DELETE FROM processed;
                 UPDATE jobs SET status='idle',message='旧版 Wiki 未记录完整来源，已移除旧生成内容。授权范围仍保留，可重新整理。';
                 INSERT OR IGNORE INTO jobs SELECT space,'idle','旧版 Wiki 未记录完整来源，已移除旧生成内容。授权范围仍保留，可重新整理。' FROM policies;
-                PRAGMA user_version=2;
+                PRAGMA user_version=3;
             ").map_err(error)?;
         }
         0 => {
@@ -101,7 +105,7 @@ pub(super) fn write(data: &Path) -> Result<Connection, String> {
                 CREATE TABLE IF NOT EXISTS jobs(space TEXT PRIMARY KEY,status TEXT NOT NULL,message TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS calls(space TEXT NOT NULL, day INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(space,day));
                 CREATE VIRTUAL TABLE IF NOT EXISTS page_search USING fts5(space UNINDEXED,page UNINDEXED,title,summary,sections);
-                PRAGMA user_version=2;
+                PRAGMA user_version=3;
             ").map_err(error)?;
         }
         _ => return Err("Wiki 存储版本不受支持".into()),
@@ -111,7 +115,7 @@ pub(super) fn write(data: &Path) -> Result<Connection, String> {
 }
 
 pub(crate) fn upgrade_legacy(data: &Path) -> Result<(), String> {
-    if exists(data)? && version(&read_at(&path(data))?)? == 1 {
+    if exists(data)? && matches!(version(&read_at(&path(data))?)?, 1 | 2) {
         write(data)?;
     }
     Ok(())
@@ -467,6 +471,15 @@ pub(super) fn record_job(
     Ok(())
 }
 
+pub(super) fn remaining_calls(c: &Connection, space: &str) -> Result<i64, String> {
+    let used: i64 = c.query_row(
+        "SELECT count FROM calls WHERE space=? AND day=?",
+        params![space, now() / 86400],
+        |r| r.get(0),
+    ).optional().map_err(error)?.unwrap_or_default();
+    Ok((6 - used).clamp(0, 6))
+}
+
 pub(super) fn reserve_call(c: &Connection, space: &str) -> Result<(), String> {
     let day = now() / 86_400;
     let changed = c.execute("INSERT INTO calls VALUES(?,?,1) ON CONFLICT(space,day) DO UPDATE SET count=count+1 WHERE count<6", params![space,day]).map_err(error)?;
@@ -635,6 +648,9 @@ pub(crate) fn purge_document(data: &Path, space: &str, doc: &str) -> Result<(), 
     let mut policy = policy(&tx, space)?;
     if policy.document_ids.iter().any(|id| id == doc) {
         policy.document_ids.retain(|id| id != doc);
+        if let Some(approved) = &mut policy.maintenance_ids {
+            approved.retain(|id| id != doc);
+        }
         policy.revision = policy
             .revision
             .checked_add(1)
@@ -700,6 +716,9 @@ pub(crate) fn validate_snapshot(file: &Path) -> Result<(), String> {
         if policy.revision < 1
             || policy.topic.chars().count() > 120
             || policy.document_ids.len() > MAX_AUTHORIZED_DOCUMENTS
+            || (policy.auto_draft && policy.automatic)
+            || policy.maintenance_ids.as_ref().is_some_and(|ids|
+                ids.len() > policy.document_ids.len() || ids.iter().any(|id| !policy.document_ids.contains(id)))
             || (policy.enabled && (policy.topic.is_empty() || policy.document_ids.is_empty()))
         {
             return Err("Wiki 备份的授权范围无效".into());
@@ -738,7 +757,7 @@ pub(crate) fn validate_snapshot(file: &Path) -> Result<(), String> {
                 return Err("Wiki 备份的来源范围无效".into());
             }
         }
-        if schema == SCHEMA {
+        if schema >= 2 {
             if content.inputs.is_empty()
                 || content.inputs.len() > MAX_AUTHORIZED_DOCUMENTS
                 || content

@@ -172,3 +172,17 @@ test("inspecting a hit preserves the tested question and its exact source revisi
   expect(inspect).toHaveBeenCalledWith(hit,"哪天生效？");
   expect(props.onTest).not.toHaveBeenCalled();
 });
+
+test("an old scope can turn off one-time local comparisons without changing Wiki recall", async () => {
+  const rules = { ...defaults, localLookup: false };
+  call.mockResolvedValueOnce({ revision: 1, previous: defaults, rules });
+  render(<SpaceRulesPanel {...props} section="retrieval"
+    snapshot={{...snapshot,rules:{...defaults,localLookup:undefined}}} />);
+  const control = screen.getByRole("checkbox",{name:"在本机查找跨篇关系和比较项目"});
+  expect((control as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(control);
+  fireEvent.click(screen.getByText("保存规则"));
+  await waitFor(() => expect(call).toHaveBeenCalledWith("save_space_answer_rules",{
+    root:"/one", revision:0, rules,
+  }));
+});

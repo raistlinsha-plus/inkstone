@@ -17,10 +17,13 @@ export default function TopicCreator({
   projectId,
   workspaceRoot,
   initial,
+  initialHints,
+  suggestedTitle,
   topics,
   initialTarget,
   authorized,
   automatic,
+  maintenanceIds = [],
   provider,
   busy,
   onSubmit,
@@ -31,6 +34,8 @@ export default function TopicCreator({
   projectId: string;
   workspaceRoot: string;
   initial: string[];
+  initialHints?: import("./answerTopic").TopicHint[];
+  suggestedTitle?: string;
   topics: {
     id: string;
     title: string;
@@ -40,6 +45,7 @@ export default function TopicCreator({
   initialTarget?: string;
   authorized: string[];
   automatic: boolean;
+  maintenanceIds?: string[];
   provider?: { baseUrl: string; model: string };
   busy: boolean;
   progress?: ReactNode;
@@ -65,7 +71,14 @@ export default function TopicCreator({
     const topic = topics.find((item) => item.id === id);
     const ids = [...new Set([...initial, ...(topic?.sourceIds ?? [])])];
     return {
-      title: topic?.title ?? "",
+      title:
+        topic?.title ??
+        suggestedTitle ??
+        (ids.length === 1
+          ? (docs.find((d) => d.id === ids[0])?.title ?? "")
+              .replace(/\.md$/i, "")
+              .slice(0, 120)
+          : ""),
       ids,
       revision: topic?.revision,
       authorizedIds: ids.filter((source) => authorized.includes(source)),
@@ -159,11 +172,16 @@ export default function TopicCreator({
           ])}
           projectId={projectId}
           request={request}
+          hints={
+            !restored && !target
+              ? initialHints?.filter((h) => ids.includes(h.documentId))
+              : undefined
+          }
           initial={draft.ranges}
           provider={provider}
           busy={busy}
           progress={progress}
-          automatic={automatic}
+          automatic={automatic && ids.some((id) => maintenanceIds.includes(id))}
           back={() => setReview(false)}
           submit={(ranges) => onSubmit({ ...request, ranges })}
           save={(ranges) => edit({ ranges })}
@@ -174,6 +192,14 @@ export default function TopicCreator({
   return (
     <section className="topic-compose">
       <h3>{t("整理为专题", "Create a topic")}</h3>
+      {initialHints && !target && !restored && (
+        <p>
+          {t(
+            "已选本空间的回答来源，每篇预选第一处引用。可修改专题名称和节选，确认前不会向模型发送资料。",
+            "The first cited passage per document is preselected from this space. Edit the title and excerpts before sending.",
+          )}
+        </p>
+      )}
       {(!!targetId || !!topics.length) && (
         <label>
           {t("整理目标", "Destination")}
@@ -301,13 +327,16 @@ export default function TopicCreator({
       </fieldset>
       <small>
         {t(
-          `本次选择 ${ids.length} 篇，其中新增授权 ${newCount} 篇`,
-          `Selected ${ids.length} documents, including ${newCount} new authorizations`,
+          `本次选择 ${ids.length} 篇，新增本地核验出处 ${newCount} 篇`,
+          `Selected ${ids.length} documents, including ${newCount} new local citation sources`,
         )}
       </small>
       {provider ? (
         <p>
-          {t("本次所选资料将发送至", "Selected sources will be sent to")}{" "}
+          {t(
+            "仅将核对的节选和文档标题发送至",
+            "Only reviewed excerpts and document titles will be sent to",
+          )}{" "}
           {provider.baseUrl} · {provider.model}
         </p>
       ) : (
@@ -318,11 +347,11 @@ export default function TopicCreator({
           )}
         </p>
       )}
-      {automatic && (
+      {automatic && ids.some((id) => maintenanceIds.includes(id)) && (
         <p>
           {t(
-            "本空间已启用自动维护，新增授权资料也会进入维护范围。",
-            "Automatic maintenance is enabled and includes newly authorized sources.",
+            "部分资料已允许全文取材。本次选段不会更改授权，可在空间设置中调整。",
+            "Some sources already allow full-text use. This request leaves existing access unchanged. Manage it in Space settings.",
           )}
         </p>
       )}

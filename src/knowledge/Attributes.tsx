@@ -310,7 +310,8 @@ export default function Attributes({
           if (
             filter === "changed" &&
             source.hash === sheet.rows[d.id]?.hash &&
-            sheet.rows[d.id]?.schema === fieldRevision
+            sheet.rows[d.id]?.schema === fieldRevision &&
+            Object.values(sheet.rows[d.id].cells).every((c) => c.locked || c.hash === source.hash)
           )
             continue;
           if (!source.text.trim())

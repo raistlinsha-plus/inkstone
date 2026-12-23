@@ -218,3 +218,93 @@
 
 .assistant-rule-comparison { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; }
 .assistant-rule-comparison p, .sr-original-answer { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
+
+/* Keep one-off results readable in the narrow document sidebar too. */
+.chat-reply .lookup-path {
+  margin-block: 8px;
+  border-inline-start: 2px solid var(--ui-line);
+  padding-inline-start: 10px;
+}
+.chat-reply .lookup-path summary,
+.chat-reply .lookup-save {
+  color: var(--ui-link, var(--ui-text));
+  line-height: 1.5;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px;
+  width: fit-content;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chat-reply .lookup-path summary:hover,
+.chat-reply .lookup-save:hover:enabled {
+  background: var(--ui-hover);
+}
+.chat-reply .lookup-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  border: 1px solid var(--ui-line);
+}
+.chat-reply[data-comparison] .preview-table {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 8px;
+}
+.chat-reply[data-comparison] .preview-table :is(th, td) {
+  min-inline-size: 8em;
+  text-align: start;
+  vertical-align: top;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  border-color: var(--ui-line);
+}
+.chat-reply[data-comparison] .preview-table :is(th, td):first-child {
+  min-inline-size: 10em;
+}
+.chat-reply[data-comparison] .preview-table th {
+  white-space: nowrap;
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.chat-reply .lookup-choice {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0,1fr);
+  margin-block: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--ui-hover);
+  color: var(--ui-text);
+  font-size: 14px;
+}
+.lookup-choice > div:first-of-type {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem),1fr));
+}
+.lookup-choice > div:first-of-type > button {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0,1fr);
+  gap: 3px;
+  text-align: start;
+  padding: 8px 10px;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.lookup-choice > div:first-of-type > button:is(:hover, [aria-pressed=true]) {
+  border-color: var(--ui-accent);
+  box-shadow: inset 3px 0 var(--ui-accent);
+}
+.lookup-choice small {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.lookup-choice [aria-live]:empty { display: none; }

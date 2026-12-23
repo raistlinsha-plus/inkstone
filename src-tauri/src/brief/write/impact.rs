@@ -173,6 +173,99 @@ fn journal(data: &Path) -> Result<Option<rusqlite::Connection>, String> {
     Ok(Some(db))
 }
 
+/// Invert accepted brief edits for space-level change review. Retired edits,
+/// stale targets and private topic history must never be resolved by title.
+pub(crate) fn dependencies(
+    data: &Path,
+    project: &str,
+    hashes: &HashMap<String, String>,
+) -> Result<HashSet<(String, String, bool)>, String> {
+    let mut out = HashSet::new();
+    let Some(db) = journal(data)? else {
+        return Ok(out);
+    };
+    let mut stmt = db
+        .prepare(
+            "SELECT w.entry, j.job FROM brief_writes w JOIN brief_jobs j ON j.id=w.job
+        WHERE j.project=? AND json_extract(w.entry,'$.receipt.status')='applied'
+        AND json_extract(w.entry,'$.pending') IS NULL",
+        )
+        .map_err(crate::brief::err)?;
+    let mut rows = stmt.query([project]).map_err(crate::brief::err)?;
+    let mut publications = HashMap::new();
+    while let Some(row) = rows.next().map_err(crate::brief::err)? {
+        let entry: Entry =
+            serde_json::from_str(&row.get::<_, String>(0).map_err(crate::brief::err)?)
+                .map_err(crate::brief::err)?;
+        let target = &entry.receipt.document_id;
+        if entry.project != project || hashes.get(target) != Some(&entry.applied_hash) {
+            continue;
+        }
+        let task = match entry.receipt.kind.as_str() {
+            "tasks" => true,
+            "note" => false,
+            _ => continue,
+        };
+        let job: Job = serde_json::from_str(&row.get::<_, String>(1).map_err(crate::brief::err)?)
+            .map_err(crate::brief::err)?;
+        if job.id != entry.receipt.job_id
+            || job.project_id != project
+            || job.target_id != entry.target
+            || job.stale_sources
+            || job.status != "review"
+            || !hashes.contains_key(&entry.target)
+            || (!task && &entry.target != target)
+        {
+            continue;
+        }
+        let originals = if let Some(t) = job.topic.as_ref() {
+            let publication = publications
+                .entry((t.page_id.clone(), t.revision))
+                .or_insert_with(|| {
+                    impact_publication(data, project, t).map(|(_, _, _, sources)| sources)
+                });
+            let Some(sources) = publication.as_ref() else {
+                continue;
+            };
+            if !sources
+                .iter()
+                .all(|source| hashes.contains_key(&source.document_id))
+            {
+                continue;
+            }
+            Some(sources)
+        } else {
+            None
+        };
+        for patch in entry.receipt.changes {
+            if let Some(s) = job
+                .suggestions
+                .iter()
+                .find(|s| s.paragraph_id == patch.paragraph_id)
+            {
+                for e in &s.evidence {
+                    if originals.is_some_and(|sources| {
+                        !sources.iter().any(|r| {
+                            r.document_id == e.document_id
+                                && r.hash == e.hash
+                                && r.start_line <= e.start_line
+                                && e.end_line <= r.end_line
+                        })
+                    }) {
+                        continue;
+                    }
+                    if original_report(&job, e).is_some()
+                        && hashes.get(&e.document_id).is_some_and(|h| h != &e.hash)
+                    {
+                        out.insert((e.document_id.clone(), target.clone(), task));
+                    }
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 fn applied(data: &Path, project: &str, target: &str) -> Result<Vec<(Entry, Job)>, String> {
     let Some(db) = journal(data)? else {
         return Ok(vec![]);

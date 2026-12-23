@@ -86,6 +86,7 @@ const status = {
     automatic: false,
     topic: "凭条",
     documentIds: ["manual"],
+    maintenanceIds: ["manual"],
   },
   pages: [] as (typeof page)[],
   changes: [change],
@@ -677,6 +678,7 @@ test("selects a whole space and clears only matching sources through the removal
         policy: {
           ...saved.policy,
           documentIds: args.input.documentIds,
+          maintenanceIds: args.input.maintenanceIds,
           revision: saved.policy.revision + 1,
         },
       };
@@ -687,6 +689,7 @@ test("selects a whole space and clears only matching sources through the removal
 
   const panel = openPanel(vi.fn(), catalog);
   fireEvent.click(await panel.findByRole("button", { name: "资料范围" }));
+  fireEvent.click(panel.getByText(/允许全文取材/));
   const all = panel.getByRole("checkbox", {
     name: /全选 269/,
   }) as HTMLInputElement;
@@ -701,6 +704,7 @@ test("selects a whole space and clears only matching sources through the removal
     ]),
   );
   fireEvent.click(panel.getByRole("button", { name: "资料范围" }));
+  fireEvent.click(panel.getByText(/允许全文取材/));
   const filter = panel.getByRole("searchbox", { name: "筛选资料" });
   fireEvent.change(filter, { target: { value: "缺失" } });
   expect(
@@ -717,7 +721,10 @@ test("selects a whole space and clears only matching sources through the removal
   fireEvent.click(matches);
   fireEvent.click(panel.getByRole("checkbox", { name: "专题1.md" }));
   expect(matches.indeterminate).toBe(true);
-
+  expect(panel.queryByRole("button", { name: "查看清除范围" })).toBeNull();
+  fireEvent.click(panel.getByRole("button", {name:"管理出处与清理"}));
+  const retainedSources = within(document.querySelector<HTMLElement>(".wm-retain")!);
+  fireEvent.click(retainedSources.getByRole("checkbox", {name:"专题1.md"}));
   fireEvent.click(panel.getByRole("button", { name: "查看清除范围" }));
   const retained = [
     "manual",
@@ -750,7 +757,8 @@ test("clear selection can revoke a previously selected document that is no longe
   });
   const panel = openPanel(vi.fn(), { ...view, documents: [] });
   fireEvent.click(await panel.findByRole("button", { name: "资料范围" }));
-  fireEvent.click(panel.getByRole("button", { name: "清除已选" }));
+  fireEvent.click(panel.getByRole("button", {name:"管理出处与清理"}));
+  fireEvent.click(within(document.querySelector<HTMLElement>(".wm-retain")!).getByRole("button", { name: "清除已选" }));
   fireEvent.click(panel.getByRole("checkbox", { name: "启用当前空间的 Wiki" }));
   fireEvent.click(panel.getByRole("button", { name: "查看清除范围" }));
   expect(
@@ -804,10 +812,11 @@ test("English source revocation shows affected counts and requires explicit conf
       throw Error(command);
     });
     render(<WikiPanel projectId="space" workspaceRoot={root} view={view} onOpenSource={vi.fn()} onImport={vi.fn()} onClose={vi.fn()}/>);
-    expect(await screen.findByText("Authorized sources: 1")).toBeTruthy();
+    expect(await screen.findByText("Citation sources: 1 · Full-text access: 1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", {name:"Sources"}));
     fireEvent.click(screen.getByRole("checkbox", {name:"Enable Wiki for this space"}));
-    fireEvent.click(screen.getByRole("checkbox", {name:"手册.md"}));
+    fireEvent.click(screen.getByRole("button", {name:"Manage citation history"}));
+    fireEvent.click(within(document.querySelector<HTMLElement>(".wm-retain")!).getByRole("checkbox", {name:"手册.md"}));
     fireEvent.keyDown(document, {key:"Escape"});
     fireEvent.click(within(screen.getByRole("dialog", {name:"Save Wiki changes?"})).getByRole("button", {name:"Review items to clear"}));
     const warning = await screen.findByText(/Topics to clear: 1. Published revisions: 3. Pending changes: 2/);
@@ -1024,4 +1033,48 @@ test("document review shortcut opens its pending proposal and submits just the c
   fireEvent.click(group.getByRole("button",{name:/发布所选结论/}));
   await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("wiki_review",{input:{id:"change",action:"publish-selected",keys:["replace"]}}));
   await waitFor(()=>expect(api.invoke).toHaveBeenCalledWith("wiki_read",{pageId:page.id,changeId:"later"}));
+});
+
+test("space maintenance keeps legacy references local until explicit selection, and can pause draft mode", async () => {
+  api.listen.mockResolvedValue(() => {});
+  api.invoke.mockImplementation(async (command) => {
+    if (command === "wiki_status" || command === "wiki_set_policy")
+      return {
+        ...status,
+        observedRecipient: "slot",
+        policy: { ...status.policy, automatic: true, maintenanceIds: null },
+      };
+    throw Error(command);
+  });
+  render(
+    <WikiPanel
+      settingsOnly
+      projectId="space"
+      workspaceRoot={root}
+      view={view}
+      provider={{ baseUrl: "https://fixture.invalid", model: "fixture" }}
+      onClose={vi.fn()}
+      onImport={vi.fn()}
+      onOpenSource={vi.fn()}
+    />,
+  );
+  await screen.findByText(/旧版无法区分/);
+  const doc = screen.getByRole("checkbox", { name: /手册.md/ });
+  expect((doc as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(screen.getByText("自动起草"));
+  fireEvent.click(doc);
+  fireEvent.click(screen.getByRole("checkbox", { name: "暂停维护" }));
+  fireEvent.click(screen.getByRole("button", { name: "保存范围与维护" }));
+  await waitFor(() => expect(api.invoke).toHaveBeenCalledWith("wiki_set_policy", {
+    input: expect.objectContaining({
+      documentIds: ["manual"],
+      maintenanceIds: ["manual"],
+      automatic: false,
+      autoDraft: true,
+      paused: true,
+      observedRecipient: "slot",
+      projectId: "space",
+    }),
+  }));
+  expect(api.invoke.mock.calls.some(([name]) => name === "wiki_removal_impact")).toBe(false);
 });

@@ -512,6 +512,7 @@ pub(super) fn checked_changes(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn graph_sheet(
     state: tauri::State<'_, AppState>,
     project_id: String,
@@ -519,10 +520,23 @@ pub(crate) async fn graph_sheet(
     value: Option<Graph>,
     mapped_revision: Option<String>,
     refresh_ids: Option<Vec<String>>,
+    linked_update: Option<linked::Updates>,
+    reused: Option<Vec<String>>,
+    undo_linked: Option<bool>,
 ) -> Result<Value, String> {
     let _permit = crate::maintenance::mutation(&state.data_dir)?;
     let ws = current(&state, &project_id)?;
-    if let Some(g) = value {
+    if undo_linked == Some(true) {
+        if value.is_some() || crate::organization::is_archived(&state.data_dir, &project_id)? {
+            return Err("当前空间不可撤销。Cannot undo in this space.".into());
+        }
+        linked::undo(
+            &state,
+            &mut library::conn(&state.data_dir)?,
+            &project_id,
+            expected.as_deref().ok_or("图谱缺少原版本")?,
+        )?;
+    } else if let Some(g) = value {
         if crate::organization::is_archived(&state.data_dir, &project_id)? {
             return Err("已归档空间只读".into());
         }
@@ -532,8 +546,25 @@ pub(crate) async fn graph_sheet(
             if mapped_revision.is_some() {
                 return Err("请先保存来源更新，再进行属性映射".into());
             }
-            refresh::save(&state, &mut c, &ws, &project_id, expected, &ids, &g)?;
+            refresh::save_linked(
+                &state,
+                &mut c,
+                &ws,
+                &project_id,
+                expected,
+                &ids,
+                &g,
+                linked_update.as_ref(),
+            )?;
         } else {
+            linked::verify_mapping(
+                &state,
+                &c,
+                &project_id,
+                mapped_revision.as_deref(),
+                &g,
+                reused.as_deref().unwrap_or_default(),
+            )?;
             save_checked(
                 &mut c,
                 &ws,

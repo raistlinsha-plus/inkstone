@@ -165,13 +165,18 @@ function mock(graph: Graph = empty) {
   });
   return state;
 }
-function setup(initial: string[] = [], docs: LibraryDocument[] = [note]) {
+function setup(
+  initial: string[] = [],
+  docs: LibraryDocument[] = [note],
+  reviewSource?: string,
+) {
   const onClose = vi.fn(),
     onOpen = vi.fn();
   const view = render(
     <GraphPanel
       docs={docs}
       title="Demo"
+      reviewSource={reviewSource}
       projectId="A"
       initial={initial}
       onClose={onClose}
@@ -1097,7 +1102,7 @@ test("a paused extraction survives switching graph tabs and clearing requires co
   expect(saved.value.facts).toEqual([]);
 });
 
-function refreshFixture(total = 1) {
+function refreshFixture(total = 1, source?: string) {
   const docs = Array.from({ length: total }, (_, i) => ({
     ...note,
     id: "doc" + (i + 1),
@@ -1108,6 +1113,7 @@ function refreshFixture(total = 1) {
     hash: "v2",
     revoked: false,
     retired: 0,
+    linked: false,
     related: [] as string[],
   };
   const old = {
@@ -1134,6 +1140,9 @@ function refreshFixture(total = 1) {
           sources: [{ doc: note.id, hash, partial: false }],
           facts: [...old.facts, { ...scalar, hash }],
         },
+        ...(state.linked
+          ? { linked: { revision: "props", ids: [scalar.id] } }
+          : {}),
         unavailable: revoked ? [note.id] : [],
         related,
         changes: revoked
@@ -1156,7 +1165,7 @@ function refreshFixture(total = 1) {
       return { status: "full", text: "砚台 → 进度 → 试用", ids: [scalar.id] };
     throw Error("Unexpected command " + cmd);
   });
-  setup([], docs);
+  setup([], docs, source);
   return { state, commit };
 }
 async function previewChanged() {
@@ -1233,4 +1242,47 @@ test("refresh caps each request at twenty documents and changing scope resets pr
   click("清空选择");
   expect(button("预览变化").disabled).toBe(true);
   expect(screen.queryByText("加入草稿并核对")).toBeNull();
+});
+
+test("source deep link stages just its selected note and linked save can be undone", async () => {
+  const { state, commit } = refreshFixture(3, note.id);
+  state.linked = true;
+  fireEvent.click(await screen.findByRole("button", { name: "预览变化" }));
+  expect(vi.mocked(invoke)).toHaveBeenCalledWith("graph_refresh", {
+    projectId: "A",
+    expected: "r1",
+    ids: [note.id],
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "加入草稿并核对" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", { name: "确认并更新两处" }),
+  );
+  expect(commit).not.toHaveBeenCalled();
+  click("保存图谱和属性表");
+  const undo = await screen.findByRole("button", { name: "撤销联动" });
+  expect(commit.mock.calls[0][0].linkedUpdate).toEqual({
+    revision: "props",
+    ids: [scalar.id],
+  });
+  fireEvent.click(undo);
+  await waitFor(() =>
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith("graph_sheet", {
+      projectId: "A",
+      expected: "r2",
+      undoLinked: true,
+    }),
+  );
+});
+
+test("graph-only review of a linked value leaves properties untouched", async () => {
+  const { state, commit } = refreshFixture();
+  state.linked = true;
+  await previewChanged();
+  click("加入草稿并核对");
+  fireEvent.click(await screen.findByRole("button", { name: "仅图谱" }));
+  click("保存图谱");
+  await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+  expect(commit.mock.calls[0][0].linkedUpdate).toBeUndefined();
 });

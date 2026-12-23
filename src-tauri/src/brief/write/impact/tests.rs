@@ -108,6 +108,17 @@ fn direct_and_published_moved_numeric_negative_and_same_name() {
             report(data, &j, &text);
             let rows = impacts(data, &j);
             assert_eq!(rows.len(), 1, "topic={topic}, case={case}");
+            let hashes = HashMap::from([
+                (
+                    j.target_id.clone(),
+                    read_note(data, &j.project_id, &j.target_id).unwrap().hash,
+                ),
+                (j.reports[0].document_id.clone(), files::hash(&text)),
+            ]);
+            assert!(dependencies(data, &j.project_id, &hashes)
+                .unwrap()
+                .contains(&(j.reports[0].document_id.clone(), j.target_id.clone(), false)));
+            assert!(dependencies(data, "other", &hashes).unwrap().is_empty());
             let row = &rows[0];
             let reverse = related(data, &j.project_id, &j.reports[0].document_id).unwrap();
             assert_eq!(reverse.len(), 1);

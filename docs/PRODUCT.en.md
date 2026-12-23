@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-> [Inkstone 3.5.0 for Mac, build 10317](DELIVERY-v3.5.0.en.md) lets you preview changes to graph sources and check revised facts. Open **Manage this space** to try a built-in question offline, map verified properties in batches or resume an interrupted extraction.
+> [Inkstone 3.6.0 for Mac, build 10322](DELIVERY-v3.6.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
 >
 > [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
 
@@ -87,4 +87,4 @@ A managed space holds copies, so importing notes from different locations preser
 
 Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-The [3.5.0 release](DELIVERY-v3.5.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+The [3.6.0 release](DELIVERY-v3.6.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)

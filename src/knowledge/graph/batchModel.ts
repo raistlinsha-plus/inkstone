@@ -3,6 +3,7 @@ import type { Field as Property } from "../attributeModel";
 import {
   factGroup,
   isLive,
+  type Binding,
   type Entity,
   type Field,
   type Graph,
@@ -18,6 +19,8 @@ export type Preview = {
   value: string;
   quote: string;
   local: boolean;
+  reusable?: boolean;
+  binding?: Binding;
   fact: Fact | null;
   subject: Entity | null;
   object: Entity | null;
@@ -225,6 +228,23 @@ export function classify(
       : r,
   );
 }
+export function authorized(schema: Schema, row: Preview) {
+  return (
+    !!row.reusable &&
+    !!row.local &&
+    !!row.binding &&
+    !!row.fact &&
+    !row.reason &&
+    !row.object &&
+    schema.bindings?.some(
+      (b) =>
+        b.field === row.field &&
+        b.target === row.fact!.predicate &&
+        b.digest === row.binding!.digest,
+    )
+  );
+}
+
 export function stage(
   g: Graph,
   selected: Preview[],
@@ -242,6 +262,7 @@ export function stage(
   const sources = new Map(g.sources.map((s) => [s.doc, s]));
   const facts = [...g.facts];
   const mappedLocal = [...(g.mappedLocal ?? [])];
+  const reused = [...(g.reused ?? [])];
   for (const r of classify(g, new Set(), selected)) {
     if (r.reason || !r.fact || !r.subject) continue;
     for (const e of [r.subject, r.object])
@@ -250,7 +271,13 @@ export function stage(
     if (!sources.has(r.doc))
       sources.set(r.doc, { doc: r.doc, hash: r.fact.hash, partial: true });
     if (r.local) mappedLocal.push(r.fact.id);
-    facts.push({ ...r.fact, status: "pending", method: "sheet" });
+    const apply = authorized(schema, r);
+    if (apply) reused.push(r.fact.id);
+    facts.push({
+      ...r.fact,
+      status: apply ? "accepted" : "pending",
+      method: "sheet",
+    });
   }
   if (facts.length === g.facts.length) return g;
   if (sources.size > 1000 || entities.size > 20000 || facts.length > 100000)
@@ -265,6 +292,7 @@ export function stage(
     schema,
     mappedRevision,
     mappedLocal,
+    ...(reused.length ? { reused } : {}),
     sources: [...sources.values()],
     entities: [...entities.values()],
     facts,

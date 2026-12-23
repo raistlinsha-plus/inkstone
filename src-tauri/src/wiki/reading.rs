@@ -2,7 +2,7 @@
 //! inclusive Unicode scalar positions. No excerpts are copied into the ledger.
 use super::{error, read_source_document, store, Original};
 use crate::{assistant_sources::TopicScope, files, library, models::Workspace};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::Path};
 
@@ -51,6 +51,40 @@ pub(crate) struct Choice {
     revision: String,
     #[serde(flatten)]
     pub(super) range: Span,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all="camelCase")]
+pub(crate) struct Hint {
+    document_id: String,
+    hash: String,
+    start_line: usize,
+    end_line: usize,
+}
+
+pub(super) fn answer_ranges(
+    data: &Path, ws: &Workspace, space:&str, ids:&[String], hints:Vec<Hint>,
+) -> Result<Vec<Choice>,String> {
+    if ids.len() > super::MAX_AUTHORIZED_DOCUMENTS || hints.len() > ids.len() {
+        return Err("请核对引用的资料范围".into());
+    }
+    let catalog=library::conn(data)?;
+    let mut selected=Vec::new();
+    for hint in hints {
+        if !ids.contains(&hint.document_id) {
+            return Err("请核对引用的资料范围".into());
+        }
+        let (doc,text)=read_source_document(&catalog, ws, space,&hint.document_id)?;
+        if files::hash(&text)!=hint.hash {
+            return Err("引用的原文已变化，请重新选择节选 / Source changed. Reset and review excerpts.".into());
+        }
+        selected.push(Choice{
+            document_id:hint.document_id,
+            revision:version(&doc,&hint.hash),
+            range:Span::lines(hint.start_line,hint.end_line)
+        });
+    }
+    Ok(selected)
 }
 
 #[derive(Serialize)]
@@ -512,16 +546,7 @@ pub(super) fn preview(
     let mut remaining = 6;
     let mut authorized = Vec::new();
     if let Some(db) = &db {
-        let used: i64 = db
-            .query_row(
-                "SELECT count FROM calls WHERE space=? AND day=?",
-                params![space, store::now() / 86400],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(error)?
-            .unwrap_or(0);
-        remaining = (6 - used).clamp(0, 6);
+        remaining = store::remaining_calls(db, space)?;
         authorized = store::policy(db, space)?.document_ids;
         if let Some(t) = target {
             if store::current_revision(db, space, &t.page_id)? != t.revision {
@@ -698,6 +723,25 @@ mod tests {
             }
         )
         .is_empty());
+    }
+
+    #[test]
+    fn answer_sources_preselect_only_the_current_cited_lines() {
+        let tmp=tempfile::tempdir().unwrap();
+        let data=tmp.path();
+        let space=library::create_project(data,"资料").unwrap().id;
+        let ws=Workspace{root:library::project_root(data,&space).unwrap(),db:data.join("index.sqlite3")};
+        let text="项目资料\n预算：1500 元\n个人备注";
+        let doc=library::create_document(data,&space,"计划.md",text).unwrap();
+        let ids=[doc.id.clone()];
+        let hints=||vec![Hint{document_id:doc.id.clone(),hash:files::hash(text),start_line:2,end_line:2}];
+        let ranges=answer_ranges(data,&ws,&space,&ids,hints()).unwrap();
+        let page=preview(data,&ws,&space,"预算",&ids,None,&ranges,4096).unwrap();
+        assert_eq!(page.documents[0].text,"预算：1500 元");
+        assert!(answer_ranges(data,&ws,&space,&["other".to_string()],hints()).is_err());
+        std::fs::write(ws.root.join(&doc.path),"项目资料\n预算：1600 元").unwrap();
+        assert!(answer_ranges(data,&ws,&space,&ids,hints()).is_err());
+        assert!(!store::exists(data).unwrap());
     }
 
     #[test]

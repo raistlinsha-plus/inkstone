@@ -35,14 +35,21 @@ import {
 import SpaceSheet, { type Sheet, type SpaceLibrary } from "./SpaceSheet";
 import SpaceNameDialog from "../library/SpaceNameDialog";
 import Overview from "./Overview";
+import SourceImpacts from "./SourceImpacts";
 import ChunkBrowser from "./ChunkBrowser";
 import Trial from "./Trial";
 import ReviewChanges from "./ReviewChanges";
+import WikiPanel from "../knowledge/WikiPanel";
 import "./manager.css";
 
 export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki";
 type Destination =
-  { sheet: Sheet } | { tab: SpaceTab } | { sub: "rules" | "trial" } | "close";
+  | { sheet: Sheet }
+  | { tab: SpaceTab }
+  | { sub: "rules" | "trial" }
+  | "close"
+  | "topics"
+  | "review";
 export interface SpaceManagerProps {
   workspace: Workspace;
   library?: SpaceLibrary;
@@ -55,7 +62,9 @@ export interface SpaceManagerProps {
   retrievalRules: ReactNode;
   answerRules: ReactNode;
   onClose: () => void;
-  onWiki: () => void;
+  onWiki: (review?: boolean) => void;
+  wikiProvider?: { baseUrl: string; model: string };
+  onWikiSaved?: () => void;
   onIndex: () => void;
   onChanged?: () => void;
   onOpenDocument?: (path: string, line: number) => void;
@@ -86,6 +95,8 @@ function Manager({
   answerRules,
   onClose,
   onWiki,
+  wikiProvider,
+  onWikiSaved,
   onIndex,
   onChanged,
   onOpenDocument,
@@ -101,6 +112,7 @@ function Manager({
     : undefined;
   const name = project?.title ?? workspace.name;
   const [tool, setTool] = useState<"rename" | Sheet>();
+  const [reviewSource, setReviewSource] = useState<string>();
   const rename = useRef<HTMLButtonElement>(null);
   const active = project && library ? tool : undefined;
   useEffect(() => {
@@ -139,7 +151,7 @@ function Manager({
     body.current?.querySelector('[data-rules-busy="true"]');
   const navigate = (to: Destination, discard = false) => {
     if (
-      to !== "close" &&
+      typeof to !== "string" &&
       !("sheet" in to) &&
       ("tab" in to ? tab === to.tab : sub === to.sub)
     )
@@ -154,6 +166,8 @@ function Manager({
     }
     setWaiting(false);
     if (to === "close") onClose();
+    else if (to === "topics") onWiki();
+    else if (to === "review") onWiki(true);
     else if ("sheet" in to) {
       // Only unmount an edited rules page after explicit discard. Otherwise
       // leave the current filters, selection and scroll position intact.
@@ -533,6 +547,25 @@ function Manager({
                 </button>
               </div>
             ))}
+          {tab === "overview" && project && library && (
+            <SourceImpacts
+              key={project.id}
+              projectId={project.id}
+              documents={library.view.documents}
+              paused={!!active || locks}
+              onOpen={(doc) => {
+                onClose();
+                library.onOpen(doc);
+              }}
+              onReview={(id, kind) => {
+                if (kind === "wiki") {
+                  onWiki();
+                  return;
+                }
+                if (navigate({ sheet: kind })) setReviewSource(id);
+              }}
+            />
+          )}
           {tab === "overview" && snapshot && (
             <Overview
               snapshot={snapshot}
@@ -689,38 +722,48 @@ function Manager({
             <div className="sm-injected">{answerRules}</div>
           )}
           {tab === "wiki" && (
-            <div className="sm-stack">
-              <div>
-                <h3>{t("知识专题", "Knowledge topics")}</h3>
-                <p>
-                  {t(
-                    "从文档区阅读已发布专题，核对来源变化，审阅草稿或管理维护授权。",
-                    "Open topics under Documents to read published material, review drafts and changes, or manage permissions.",
-                  )}
-                </p>
-              </div>
-              <div className="sm-box sm-stack">
-                <h4>{t("专题资料范围", "Topic scope")}</h4>
-                <p>
-                  {t(
-                    "专题问答仅使用已发布、仍然有效的核验原句。切片与检索设置不会扩大专题授权。",
-                    "Topic answers use only verified, still-valid passages in published topics. Retrieval settings do not expand access.",
-                  )}
-                </p>
-                <p>
-                  {t(
-                    "手动选段和后续整篇自动维护分别授权。更新索引不会自动发布专题。",
-                    "Selecting passages and enabling ongoing full-document maintenance are separate permissions. Index updates do not publish topics.",
-                  )}
-                </p>
-              </div>
-              {!readOnly && (
-                <div className="sm-row">
-                  <button className="sm-btn sm-primary" onClick={onWiki}>
+            <div className="sm-stack wm-settings">
+              <div className="sm-between">
+                <h3>
+                  {t("知识专题 · LLM Wiki", "Knowledge topics · LLM Wiki")}
+                </h3>
+                {!readOnly && (
+                  <button className="sm-btn" onClick={() => navigate("topics")}>
                     <BookOpen size={15} />
                     {t("打开知识专题", "Open knowledge topics")}
                     <ChevronRight size={14} />
                   </button>
+                )}
+              </div>
+              {project && library && !readOnly ? (
+                <WikiPanel
+                  key={project.id}
+                  projectId={project.id}
+                  view={library.view}
+                  workspaceRoot={workspace.root}
+                  settingsOnly
+                  onReview={() => navigate("review")}
+                  provider={wikiProvider}
+                  onSaved={onWikiSaved}
+                  onClose={onClose}
+                  onOpenSource={() => {}}
+                  onImport={() => {}}
+                />
+              ) : (
+                <div className="sm-box sm-stack">
+                  <h4>{t("专题资料范围", "Topic scope")}</h4>
+                  <p>
+                    {t(
+                      "专题问答仅使用已发布、仍然有效的核验原句。切片与检索设置不会扩大专题授权。",
+                      "Topic answers use only verified, still-valid passages in published topics. Retrieval settings do not expand access.",
+                    )}
+                  </p>
+                  <p>
+                    {t(
+                      "手动选段和后续整篇自动维护分别授权。更新索引不会自动发布专题。",
+                      "Selecting passages and enabling ongoing full-document maintenance are separate permissions. Index updates do not publish topics.",
+                    )}
+                  </p>
                 </div>
               )}
             </div>
@@ -752,7 +795,16 @@ function Manager({
                 kind={active}
                 project={project}
                 documents={library.view.documents}
-                onClose={() => setTool(undefined)}
+                reviewSource={active === "graph" ? reviewSource : undefined}
+                initial={
+                  active === "properties" && reviewSource
+                    ? [reviewSource]
+                    : undefined
+                }
+                onClose={() => {
+                  setReviewSource(undefined);
+                  setTool(undefined);
+                }}
                 onOpen={(d) => {
                   onClose();
                   library.onOpen(d);
@@ -773,20 +825,33 @@ function Manager({
       {leave &&
         createPortal(
           <ModalDialog
-            label={t("放弃未保存的规则？", "Discard unsaved rules?")}
+            label={
+              tab === "wiki"
+                ? t("离开专题设置？", "Leave topic settings?")
+                : t("放弃未保存的规则？", "Discard unsaved rules?")
+            }
             className="sm-review sm-discard"
             backdropClassName="sm-cover sm-review-cover"
             onClose={() => setLeave(null)}
           >
             <header className="sm-header">
-              <h2>{t("放弃未保存的规则？", "Discard unsaved rules?")}</h2>
+              <h2>
+                {tab === "wiki"
+                  ? t("离开专题设置？", "Leave topic settings?")
+                  : t("放弃未保存的规则？", "Discard unsaved rules?")}
+              </h2>
             </header>
             <div className="sm-body sm-stack">
               <p>
-                {t(
-                  "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
-                  "Leaving will discard this draft. Saved settings will stay unchanged.",
-                )}
+                {tab === "wiki"
+                  ? t(
+                      "资料范围或维护方式尚未保存。",
+                      "Changes to topic access or maintenance are not saved.",
+                    )
+                  : t(
+                      "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
+                      "Leaving will discard this draft. Saved settings will stay unchanged.",
+                    )}
               </p>
             </div>
             <footer className="sm-footer">
@@ -798,6 +863,28 @@ function Manager({
               >
                 {t("继续编辑", "Keep editing")}
               </button>
+              {tab === "wiki" && (
+                <button
+                  type="button"
+                  className="sm-btn"
+                  onClick={() => {
+                    setLeave(null);
+                    requestAnimationFrame(() => {
+                      const save =
+                        body.current?.querySelector<HTMLButtonElement>(
+                          ".wiki-policy-footer .primary",
+                        );
+                      if (save && !save.disabled) save.click();
+                      else
+                        body.current
+                          ?.querySelector<HTMLElement>(".wm-editor input")
+                          ?.focus();
+                    });
+                  }}
+                >
+                  {t("返回并保存设置", "Review and save settings")}
+                </button>
+              )}
               <button
                 type="button"
                 className="sm-btn sm-destructive"

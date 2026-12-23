@@ -18,8 +18,17 @@ export function Evidence({
   const { entities, fields, g, change, conflicts, jump, go } = useGraph();
   const subject = entities.get(f.subject),
     field = fields.get(f.predicate);
-  const mark = (status: Fact["status"]) =>
-    change(review(g, new Set([f.id]), status));
+  const canSync = g.refresh?.linkable?.ids.includes(f.id);
+  const mark = (status: Fact["status"], sync = false) => {
+    const next = review(g, new Set([f.id]), status);
+    if (canSync && next.refresh) {
+      const ids = new Set(next.refresh.sync);
+      if (sync) ids.add(f.id);
+      else ids.delete(f.id);
+      next.refresh = { ...next.refresh, sync: [...ids] };
+    }
+    change(next);
+  };
   return (
     <article className="kg-evidence">
       <div className="kg-line">
@@ -85,13 +94,22 @@ export function Evidence({
         {actions && !conflicts.has(f.id) && (
           <>
             <div className="kg-grow" />
-            {f.status === "pending" && (
+            {canSync && f.status === "pending" && (
               <button
                 type="button"
                 className="kg-primary"
+                onClick={() => mark("accepted", true)}
+              >
+                {t("确认并更新两处", "Confirm for both")}
+              </button>
+            )}
+            {f.status === "pending" && (
+              <button
+                type="button"
+                className={canSync ? "" : "kg-primary"}
                 onClick={() => mark("accepted")}
               >
-                {t("确认", "Confirm")}
+                {canSync ? t("仅图谱", "Graph only") : t("确认", "Confirm")}
               </button>
             )}
             {f.status === "accepted" && (
@@ -187,6 +205,10 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
   const showGroups = Array.from(relevant);
   const ordinary = rows.filter((f) => !conflicts.has(f.id));
   const page = ordinary.slice(0, limit);
+  const linkable = new Set(g.refresh?.linkable?.ids);
+  const linkedChoices = linkable.size
+    ? g.facts.filter((f) => f.status === "accepted" && linkable.has(f.id))
+    : [];
   // Keep the bulk operation restricted to visible, unambiguous local scalar extractions.
   const mappedLocal = new Set(g.mappedLocal);
   const eligible = page.filter(
@@ -268,6 +290,42 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
         </section>
       ) : (
         <ReviewProgress />
+      )}
+      {linkable.size > 0 && (
+        <div className="kg-linked-tip">
+          <strong>
+            {t("同步到属性表", "Sync to Properties")} · {linkable.size}
+          </strong>
+          <small>
+            {linkedChoices.length
+              ? t(
+                  "只更新选中的锁定值。保存前可以取消。",
+                  "Only selected locked values will change. Uncheck before saving to skip.",
+                )
+              : t(
+                  "选择「确认并更新两处」，保存时一起更新属性表中的锁定值。",
+                  "Choose “Confirm for both” to update the locked value when you save.",
+                )}
+          </small>
+          {linkedChoices.map((f) => (
+            <label key={f.id} className="kg-check">
+              <input
+                type="checkbox"
+                checked={!!g.refresh!.sync?.includes(f.id)}
+                onChange={(e) => {
+                  const ids = new Set(g.refresh!.sync);
+                  if (e.target.checked) ids.add(f.id);
+                  else ids.delete(f.id);
+                  change({
+                    ...g,
+                    refresh: { ...g.refresh!, sync: [...ids] },
+                  });
+                }}
+              />
+              {docs.get(f.doc)?.title} · {f.quote}
+            </label>
+          ))}
+        </div>
       )}
       {active &&
         remaining === 0 &&

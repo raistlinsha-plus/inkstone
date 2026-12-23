@@ -33,6 +33,7 @@ export default function SpaceSheet({
   documents,
   kind,
   initial = [],
+  reviewSource,
   onOpen,
   onGraphSource,
   onClose,
@@ -41,6 +42,7 @@ export default function SpaceSheet({
   documents: LibraryDocument[];
   kind: Sheet;
   initial?: string[];
+  reviewSource?: string;
   onClose: () => void;
 }) {
   const [mapping, openMapping] = useState<{ project: string; ids: string[] }>();
@@ -58,6 +60,7 @@ export default function SpaceSheet({
       title={project.title}
       initial={mapped?.ids ?? initial}
       startMapping={!!mapped}
+      reviewSource={reviewSource}
       onClose={mapped ? () => openMapping(undefined) : onClose}
       onOpen={
         mapped

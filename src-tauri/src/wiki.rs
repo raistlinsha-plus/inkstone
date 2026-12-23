@@ -1,5 +1,6 @@
 //! Space-local, versioned Wiki. The answer pipeline only receives checked original text.
 mod claim_review;
+pub(crate) mod affected;
 mod compile;
 #[cfg(test)]
 pub(crate) use compile::live_eval::run_batch_wiki;
@@ -33,6 +34,16 @@ const MAX_AUTHORIZED_DOCUMENTS: usize = 1_000;
 const MAX_SECTIONS: usize = 12;
 const MAX_REFS: usize = 48;
 
+// A different credential slot can represent another account even when both
+// services use the same address and model. No secret is fetched or stored.
+fn recipient_fingerprint(provider: &crate::models::Provider) -> String {
+    let base = crate::providers::fingerprint(provider);
+    match &provider.key_slot {
+        Some(slot) => files::hash(format!("{base}|{slot}")),
+        None => base,
+    }
+}
+
 fn error(e: impl std::fmt::Display) -> String {
     format!("Wiki：{e}")
 }
@@ -54,6 +65,10 @@ struct Policy {
     enabled: bool,
     paused: bool,
     automatic: bool,
+    auto_draft: bool,
+    // None denotes a pre-3.6 policy. Its document list also included one-time
+    // excerpts, so never treat it as consent for whole-document processing.
+    maintenance_ids: Option<Vec<String>>,
     topic: String,
     document_ids: Vec<String>,
     provider_fingerprint: String,
@@ -62,6 +77,12 @@ struct Policy {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PolicyInput {
+    project_id: String,
+    recipient: String,
+    observed_recipient: String,
+    model: String,
+    auto_draft: bool,
+    maintenance_ids: Vec<String>,
     expected_revision: i64,
     removal_token: Option<String>,
     enabled: bool,
@@ -226,6 +247,8 @@ struct Job {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Status {
+    observed_recipient: String,
+    remaining_calls: i64,
     policy: Policy,
     pages: Vec<PageSummary>,
     changes: Vec<ChangeSummary>,
@@ -405,6 +428,8 @@ fn status(data: &Path, ws: &Workspace, space: &str) -> Result<Status, String> {
     };
     if !store::exists(data)? {
         return Ok(Status {
+            observed_recipient: String::new(),
+            remaining_calls: 6,
             policy: Policy::default(),
             pages: vec![],
             changes: vec![],
@@ -545,6 +570,8 @@ fn status(data: &Path, ws: &Workspace, space: &str) -> Result<Status, String> {
         .unwrap_or_else(idle)
     };
     Ok(Status {
+        observed_recipient: policy.provider_fingerprint.clone(),
+        remaining_calls: store::remaining_calls(&db, space)?,
         policy,
         pages,
         changes,
@@ -571,6 +598,11 @@ pub(crate) async fn wiki_compile(
         let change = store::change(&tx, &space, &id)?;
         if change.status != "rejected" || !policy.enabled || policy.paused {
             return Err("只能在启用 Wiki 时重新整理已拒绝的改动".into());
+        }
+        if !change.content.inputs.iter().all(|input| {
+            policy.maintenance_ids.as_ref().is_some_and(|ids| ids.contains(&input.document_id))
+        }) {
+            return Err("请从选段重新整理，或先在空间设置中允许全文取材".into());
         }
         allow_change_retry(&tx, &space, &policy, &change)?;
         tx.commit().map_err(error)?;
@@ -601,11 +633,12 @@ pub(crate) fn wiki_status(state: State<'_, AppState>) -> Result<Status, String> 
     let (ws, space) = active(&state)?;
     let mut view = status(&state.data_dir, &ws, &space)?;
     let chat = crate::settings(&state)?.chat;
+    view.observed_recipient = recipient_fingerprint(&chat);
     if view.policy.enabled
         && !view.policy.paused
         && view.job.status != "running"
         && (!chat.enabled
-            || view.policy.provider_fingerprint != crate::providers::fingerprint(&chat))
+            || view.policy.provider_fingerprint != recipient_fingerprint(&chat))
     {
         view.job = Job {
             run_id: None,
@@ -653,9 +686,20 @@ pub(crate) fn wiki_set_policy(
     input: PolicyInput,
 ) -> Result<Status, String> {
     let (ws, space) = active(&state)?;
+    if input.project_id != space || crate::organization::is_archived(&state.data_dir, &space)? {
+        return Err("空间已切换或只读，请重新核对".into());
+    }
     let mut ids = input.document_ids;
     ids.sort();
     ids.dedup();
+    let mut maintenance_ids = input.maintenance_ids;
+    maintenance_ids.sort();
+    maintenance_ids.dedup();
+    if maintenance_ids.iter().any(|id| ids.binary_search(id).is_err())
+        || (input.auto_draft && input.automatic)
+    {
+        return Err("请重新核对维护方式与全文授权".into());
+    }
     let topic = input.topic.trim();
     if ids.len() > MAX_AUTHORIZED_DOCUMENTS
         || topic.chars().count() > 120
@@ -677,7 +721,9 @@ pub(crate) fn wiki_set_policy(
         return Err("Wiki 设置已变化，请刷新后重试".into());
     }
     let authorized: HashSet<_> = previous.document_ids.iter().collect();
-    let mut additions = ids.iter().filter(|id| !authorized.contains(id)).peekable();
+    let approved = previous.maintenance_ids.as_deref().unwrap_or_default();
+    let mut additions = ids.iter().filter(|id| !authorized.contains(id) ||
+        (maintenance_ids.binary_search(id).is_ok() && !approved.contains(id))).peekable();
     if additions.peek().is_some() {
         let catalog = library::conn(&state.data_dir)?;
         for id in additions {
@@ -688,7 +734,10 @@ pub(crate) fn wiki_set_policy(
         }
     }
     let chat = crate::settings(&state)?.chat;
-    let fingerprint = crate::providers::fingerprint(&chat);
+    let fingerprint = recipient_fingerprint(&chat);
+    if input.enabled && !input.paused && (chat.base_url != input.recipient || chat.model != input.model || input.observed_recipient != fingerprint) {
+        return Err("模型已变化，请重新确认接收方".into());
+    }
     if input.enabled && !input.paused && !chat.enabled {
         return Err("请先启用问答模型，再授权 Wiki 整理".into());
     }
@@ -700,6 +749,8 @@ pub(crate) fn wiki_set_policy(
         enabled: input.enabled,
         paused: input.paused,
         automatic: input.automatic,
+        auto_draft: input.auto_draft,
+        maintenance_ids: Some(maintenance_ids),
         topic: topic.into(),
         document_ids: ids,
         provider_fingerprint: fingerprint,
@@ -716,9 +767,11 @@ pub(crate) fn wiki_set_policy(
     tx.commit().map_err(error)?;
     drop(_permit);
     compile::cancel(&state.data_dir, &space);
-    if policy.enabled && policy.automatic && !policy.paused {
-        schedule(app);
+    if policy.enabled && (policy.automatic || policy.auto_draft) && !policy.paused {
+        schedule(app.clone());
     }
+    use tauri::Emitter;
+    let _ = app.emit("wiki-change", ws.root.to_string_lossy().as_ref());
     status(&state.data_dir, &ws, &space)
 }
 

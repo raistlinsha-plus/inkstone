@@ -2,27 +2,16 @@
 
 [简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-**[3.5.0 stable](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.5.0) · Mac build 10317.** Extraction recovery, property mapping, namesake selection and review of changed sources are available. [Walkthrough](DELIVERY-v3.5.0.en.md) · [Offline evaluation](../evals/v3.5/README.md)
+**[3.6.0 stable](DELIVERY-v3.6.0.en.md) · Mac build 10322** · Ask first, review changes and reuse verified work.
 
 ## Proposed next steps
 
-These milestones are proposals. Testing will determine timing and acceptance thresholds.
+- **3.6.1 · Measure effort.** Test new and existing spaces, permission removal and recovery. Compare retrieval, a second lookup, topics and graphs on held-out questions. Separate human decisions, latency and model costs. Recheck Windows WebView2 after installation and relaunch.
+- **3.7 · Decision records.** Turn a selected discussion into a draft with evidence for, against and qualifying each claim. Keep author, date, applicability and manual edits. Start with missing reasons and incomplete totals.
+- **3.8 · Portability.** Rehearse importing fields, identities, citations, topic versions and decisions into a separate library. Compare source identities and digests. Do not carry over credentials or ongoing provider grants. Retain the previous library.
+- **4.0 · From question to work.** Test a unified assistant for capturing, asking, creating and acting. Preview reading scope, costs and edits. Offer optional, correctable and expiring memories scoped to a space.
 
-### 3.5.1 · Measure time and effort
-
-Measure authorization, reads, traversal, ranking and writes separately. Keep timing summaries in memory by default, excluding questions, content, paths and keys. Compare full and selective writes for 1, 10 and 100 edits in 100 and 1,000 notes, including cold starts and repeated p95. Revalidate access before displaying or saving evidence. Observe at least five first-time users importing two notes, finding a lead, correcting a budget and opening a citation. Track completion, time to first answer, decisions per note and blockers.
-
-### 3.6 · Show where evidence is used
-
-Index explicit citations by space, document, revision and anchor. Group affected notes, topics and tasks by source. Preview each suggested update and require a decision before changing content. Preserve task status. Compare local changes with a full rebuild after insertions, edits, renames, deletions, access changes and restoration. Test undo and duplicate handling.
-
-### 3.7 · Arguments and qualified totals
-
-Add dated claims with supporting, opposing and qualifying evidence. Show conflicting sources side by side. Distinguish complete totals from subtotals and missing evidence. Improve queries about reasons for decisions. Freeze fresh cases for blind testing, then report ordinary retrieval, fusion, direct answers, clarification and live models separately. Keep defaults unless gains repeat without unauthorized evidence or unsupported answers.
-
-### 3.8 · Portable review history
-
-Export versioned definitions, source bindings, decisions and undo history. Rehearse imports in isolation, flag missing or ambiguous sources and compare entities, relationships, citations and permissions before switching. Keep the original library for rollback.
+Pilot targets include halving repeated decisions and reducing active review time by 30%. Count setup, maintenance and unfinished tasks. These are proposals, not measured user results.
 
 ## Earlier 3.x milestones
 

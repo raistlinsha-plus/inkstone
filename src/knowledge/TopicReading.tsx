@@ -321,6 +321,7 @@ export default function TopicReading({
   projectId,
   request,
   initial,
+  hints,
   provider,
   busy,
   automatic,
@@ -332,6 +333,7 @@ export default function TopicReading({
   projectId: string;
   request: Omit<TopicRequest, "ranges">;
   initial?: TopicRange[];
+  hints?: import("./answerTopic").TopicHint[];
   provider: { baseUrl: string; model: string };
   busy: boolean;
   automatic: boolean;
@@ -349,7 +351,7 @@ export default function TopicReading({
   const pending = useRef(false);
   const submitted = useRef(false);
   const last = useRef(initial);
-  async function refresh(ranges?: TopicRange[]) {
+  async function refresh(ranges?: TopicRange[], suggested?: typeof hints) {
     const requestId = ++run.current;
     setLoading(true);
     setError("");
@@ -357,6 +359,7 @@ export default function TopicReading({
       const info = await invoke<Preview>("wiki_topic_reading", {
         projectId,
         ...request,
+        ...(suggested?.length ? { hints: suggested } : {}),
         ranges,
       });
       if (requestId !== run.current) return;
@@ -390,7 +393,7 @@ export default function TopicReading({
   }
   useEffect(() => {
     title.current?.focus();
-    void refresh(initial);
+    void refresh(initial, initial?.length ? undefined : hints);
     return () => {
       run.current++;
     };
@@ -478,11 +481,17 @@ export default function TopicReading({
               )}
             </span>
           )}
+          <span>
+            {t(
+              "本次只发送上方节选、标题与行号。保留本机核验出处，不新增全文授权。",
+              "Only the excerpts above, titles and line numbers are shared. Local citations are retained without granting full-text access.",
+            )}
+          </span>
           {automatic && (
             <span>
               {t(
-                "自动维护已开启。新增授权的完整文档也将纳入后续维护范围。",
-                "Automatic maintenance includes entire newly authorized documents in future runs.",
+                "已允许全文取材的资料不受影响。可在空间设置中调整。",
+                "Existing full-text access is unchanged. Manage it in Space settings.",
               )}
             </span>
           )}

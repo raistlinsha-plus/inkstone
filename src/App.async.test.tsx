@@ -1993,14 +1993,16 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
     await screen.findByRole("region", { name: "知识专题" }),
   );
   fireEvent.click(await panel.findByRole("button", { name: "选择整理范围" }));
-  fireEvent.click(panel.getByRole("checkbox", { name: "启用当前空间的 Wiki" }));
-  fireEvent.change(panel.getByRole("textbox", { name: "关注主题" }), {
+  const settings = within(await screen.findByRole("dialog", {name:/管理此空间/}));
+  await settings.findByRole("checkbox", {name:"启用当前空间的 Wiki"});
+  fireEvent.click(settings.getByRole("checkbox", { name: "启用当前空间的 Wiki" }));
+  fireEvent.change(settings.getByRole("textbox", { name: "关注主题" }), {
     target: { value: "首用样例" },
   });
-  fireEvent.click(panel.getByRole("checkbox", { name: "a.md" }));
-  fireEvent.click(panel.getByRole("checkbox", { name: "b.md" }));
-  fireEvent.click(panel.getByRole("button", { name: "保存范围与维护" }));
-  const organize = panel.getByRole("button", {
+  fireEvent.click(settings.getByRole("checkbox", { name: "a.md" }));
+  fireEvent.click(settings.getByRole("checkbox", { name: "b.md" }));
+  fireEvent.click(settings.getByRole("button", { name: "保存范围与维护" }));
+  const organize = await panel.findByRole("button", {
     name: "整理所选资料",
   }) as HTMLButtonElement;
   await waitFor(() => expect(organize.disabled).toBe(false));
@@ -2053,15 +2055,18 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
   const reopened = within(
     await screen.findByRole("region", { name: "知识专题" }),
   );
-  fireEvent.click(reopened.getByRole("button", { name: "资料范围" }));
-  fireEvent.click(await reopened.findByRole("checkbox", { name: "b.md" }));
+  fireEvent.click(reopened.getByRole("button", { name: "空间设置" }));
+  const manager=within(await screen.findByRole("dialog", {name:/管理此空间/}));
+  fireEvent.click(await manager.findByRole("button", {name:"管理出处与清理"}));
+  const citations=within(document.querySelector<HTMLElement>(".wm-retain")!);
+  fireEvent.click(await citations.findByRole("checkbox", { name: "b.md" }));
   const saves = calls("wiki_set_policy").length;
-  fireEvent.click(reopened.getByRole("button", { name: "查看清除范围" }));
+  fireEvent.click(manager.getByRole("button", { name: "查看清除范围" }));
   expect(
-    await reopened.findByText(/1 个主题、2 个已发布版本及 0 个待审改动/),
+    await manager.findByText(/1 个主题、2 个已发布版本及 0 个待审改动/),
   ).toBeTruthy();
   expect(calls("wiki_set_policy")).toHaveLength(saves);
-  fireEvent.click(reopened.getByRole("button", { name: "确认保存并清除" }));
+  fireEvent.click(manager.getByRole("button", { name: "确认保存并清除" }));
   await waitFor(() =>
     expect(calls("wiki_set_policy").at(-1)?.[1].input.documentIds).toEqual([
       "a.md",

@@ -42,6 +42,11 @@ export interface Commands {
   companion_state: Command<undefined, CompanionSnapshot>;
   preview_question_scope: Command<import("../assistant/TurnScope").ScopeInput, "chat"|"document">;
   question_needs_document: Command<{question:string;hasHistory:boolean},boolean>;
+  local_lookup_choose: Command<
+    { conversationId: string; candidateId: string; general: boolean; index: number },
+    ChatResponse
+  >;
+  local_lookup_question: Command<{question:string},boolean>;
   local_version_question: Command<{question:string},boolean>;
   wiki_active_run: Command<{ projectId: string }, string | null>;
   wiki_cancel: Command<{ projectId: string; runId: string }, void>;

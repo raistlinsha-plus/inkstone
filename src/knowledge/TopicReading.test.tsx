@@ -90,7 +90,12 @@ function mount() {
     />,
   );
   const field = screen.getByLabelText("专题名称") as HTMLInputElement;
-  if (!field.value) fireEvent.change(field, { target: { value: "评审" } });
+  if (!readDraft(draftKey("/synthetic", "p"))) {
+    expect(field.value).toBe("周报");
+    fireEvent.change(field, { target: { value: "评审" } });
+  } else {
+    expect(field.value).toBe("评审");
+  }
   fireEvent.click(button("核对节选"));
   return { ...rendered, submit };
 }
