@@ -237,219 +237,223 @@ export function DecisionDialog({
           <X size={17} />
         </button>
       </header>
-      <fieldset className="ink-decisions" disabled={saving}>
-        <small>
-          {t(
-            "仅此空间 · 手动保存 · 不发送给模型",
-            "This space only · Manual save · Never sent to a model",
-          )}
-        </small>
-        <p>{seed.question}</p>
-        {seed.answer && !comparison && (
-          <DiscussionPicker
-            current={{
-              question: seed.question,
-              answer: seed.answer,
-              askedAt: seed.askedAt ?? "",
-              answeredAt: seed.answeredAt ?? "",
-            }}
-            previous={seed.earlier}
-            fields={draft}
-            labels={sections()}
-            append={(key, value) => update({ [key]: value })}
-          />
-        )}
-        <label>
-          {comparison
-            ? t("比较名称", "Comparison name")
-            : t("我的决定", "My decision")}
-          <textarea
-            data-autofocus
-            rows={2}
-            maxLength={4000}
-            value={draft.decision}
-            placeholder={t(
-              "用自己的话写下选择",
-              "Describe your choice in your own words",
-            )}
-            onChange={(e) => update({ decision: e.target.value })}
-          />
-        </label>
-        {!comparison &&
-          Object.entries(sections()).map(([k, label]) => (
-            <label key={k}>
-              {label}
-              <textarea
-                rows={2}
-                maxLength={4000}
-                value={draft[k as keyof ReturnType<typeof sections>]}
-                onChange={(e) => update({ [k]: e.target.value })}
-              />
-            </label>
-          ))}
-        {comparison ? (
+      <div className="ink-decision-scroll" aria-busy={saving}>
+        <fieldset className="ink-decisions" disabled={saving}>
           <small>
             {t(
-              "仅按下列资料重算，合计仅限此范围。原快照与新结果分别保存。",
-              "Totals cover only the sources below. The previous snapshot and new result are saved separately.",
+              "仅此空间 · 手动保存 · 不发送给模型",
+              "This space only · Manual save · Never sent to a model",
             )}
           </small>
-        ) : (
-          refs.length > 0 &&
-          !previous && (
+          <p>{seed.question}</p>
+          {seed.answer && !comparison && (
+            <DiscussionPicker
+              current={{
+                question: seed.question,
+                answer: seed.answer,
+                askedAt: seed.askedAt ?? "",
+                answeredAt: seed.answeredAt ?? "",
+              }}
+              previous={seed.earlier}
+              fields={draft}
+              labels={sections()}
+              append={(key, value) => update({ [key]: value })}
+            />
+          )}
+          <label>
+            {comparison
+              ? t("比较名称", "Comparison name")
+              : t("我的决定", "My decision")}
+            <textarea
+              data-autofocus
+              rows={2}
+              maxLength={4000}
+              value={draft.decision}
+              placeholder={t(
+                "用自己的话写下选择",
+                "Describe your choice in your own words",
+              )}
+              onChange={(e) => update({ decision: e.target.value })}
+            />
+          </label>
+          {!comparison &&
+            Object.entries(sections()).map(([k, label]) => (
+              <label key={k}>
+                {label}
+                <textarea
+                  rows={2}
+                  maxLength={4000}
+                  value={draft[k as keyof ReturnType<typeof sections>]}
+                  onChange={(e) => update({ [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          {comparison ? (
             <small>
               {t(
-                "每篇资料只保留首段可用引用。",
-                "Only the first available citation from each document is kept.",
+                "仅按下列资料重算，合计仅限此范围。原快照与新结果分别保存。",
+                "Totals cover only the sources below. The previous snapshot and new result are saved separately.",
               )}
             </small>
-          )
-        )}
-        {refs.map((r, i) => (
-          <div key={i} className="ink-ref">
-            <header>
-              <strong>{r.title || t("来源不可用", "Unavailable")}</strong>
-              {!comparison && (
-                <button
-                  onClick={() => {
-                    omit(
-                      remove.includes(i)
-                        ? remove.filter((n) => n !== i)
-                        : [...remove, i],
-                    );
-                    edit(true);
-                  }}
-                >
-                  {remove.includes(i)
-                    ? t("撤销移除", "Undo removal")
-                    : t("移除", "Remove")}
-                </button>
-              )}
-            </header>
-            {!remove.includes(i) && (
-              <>
-                <small>
-                  {status(r)}
-                  {r.current &&
-                    ` · L${r.current.startLine}–${r.current.endLine}`}
-                </small>
-                {r.status === "changed" && (
-                  <>
-                    <p>{t("原依据", "Previous evidence")}</p>
-                    <blockquote>{r.previous}</blockquote>
-                    <p>
-                      {t(
-                        "当前行附近，请核对是否对应",
-                        "Current lines. Verify that they still correspond.",
-                      )}
-                    </p>
-                  </>
+          ) : (
+            refs.length > 0 &&
+            !previous && (
+              <small>
+                {t(
+                  "每篇资料只保留首段可用引用。",
+                  "Only the first available citation from each document is kept.",
                 )}
-                {r.quote && <blockquote>{r.quote}</blockquote>}
-                {!comparison && r.current && (
-                  <div className="ink-roles">
-                    {Object.entries(labels()).map(([role, label]) => (
-                      <button
-                        key={role}
-                        aria-pressed={draft.anchors[i]?.role === role}
-                        onClick={() =>
-                          update({
-                            anchors: draft.anchors.map((a, j) =>
-                              j === i
-                                ? { ...a, role: role as Anchor["role"] }
-                                : a,
-                            ),
-                          })
-                        }
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+              </small>
+            )
+          )}
+          {refs.map((r, i) => (
+            <div key={i} className="ink-ref">
+              <header>
+                <strong>{r.title || t("来源不可用", "Unavailable")}</strong>
+                {!comparison && (
+                  <button
+                    onClick={() => {
+                      omit(
+                        remove.includes(i)
+                          ? remove.filter((n) => n !== i)
+                          : [...remove, i],
+                      );
+                      edit(true);
+                    }}
+                  >
+                    {remove.includes(i)
+                      ? t("撤销移除", "Undo removal")
+                      : t("移除", "Remove")}
+                  </button>
                 )}
-              </>
-            )}
-          </div>
-        ))}
-        {error && <p role="alert">{error}</p>}
-        {!previous &&
-          draft.anchors.length > 0 &&
-          !refs.length &&
-          !comparison &&
-          !saving && (
-            <button
-              onClick={() => {
-                update({ anchors: [] });
-                fail("");
-              }}
-            >
-              {t(
-                "仅保留个人决定，移除所有引用",
-                "Remove references and keep a personal decision only",
+              </header>
+              {!remove.includes(i) && (
+                <>
+                  <small>
+                    {status(r)}
+                    {r.current &&
+                      ` · L${r.current.startLine}–${r.current.endLine}`}
+                  </small>
+                  {r.status === "changed" && (
+                    <>
+                      <p>{t("原依据", "Previous evidence")}</p>
+                      <blockquote>{r.previous}</blockquote>
+                      <p>
+                        {t(
+                          "当前行附近，请核对是否对应",
+                          "Current lines. Verify that they still correspond.",
+                        )}
+                      </p>
+                    </>
+                  )}
+                  {r.quote && <blockquote>{r.quote}</blockquote>}
+                  {!comparison && r.current && (
+                    <div className="ink-roles">
+                      {Object.entries(labels()).map(([role, label]) => (
+                        <button
+                          key={role}
+                          aria-pressed={draft.anchors[i]?.role === role}
+                          onClick={() =>
+                            update({
+                              anchors: draft.anchors.map((a, j) =>
+                                j === i
+                                  ? { ...a, role: role as Anchor["role"] }
+                                  : a,
+                              ),
+                            })
+                          }
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
-            </button>
-          )}
-        {comparison && previous && (
-          <>
-            <details>
-              <summary>{t("上次结果", "Previous result")}</summary>
-              <pre>{previous.snapshot}</pre>
-            </details>
-            <button
-              disabled={missing || saving || discard}
-              onClick={() => save(true)}
-            >
-              {t("按当前原文重算", "Recalculate with current sources")}
-            </button>
-          </>
-        )}
-        {preview?.snapshot && <pre>{preview.snapshot}</pre>}
-        <label className="ink-confirm">
-          <input
-            type="checkbox"
-            checked={draft.tracking}
-            onChange={(e) => update({ tracking: e.target.checked, expires: 0 })}
-          />
-          {t(
-            "在本空间回顾时优先提示来源变化",
-            "Prioritize changes when reviewing this space",
-          )}
-        </label>
-        {draft.tracking && (
-          <div className="ink-roles">
-            {[7, 30, 0].map((n) => (
+            </div>
+          ))}
+          {error && <p role="alert">{error}</p>}
+          {!previous &&
+            draft.anchors.length > 0 &&
+            !refs.length &&
+            !comparison &&
+            !saving && (
               <button
-                key={n}
-                aria-pressed={
-                  n
-                    ? Math.ceil((draft.expires - Date.now()) / 86400000) === n
-                    : !draft.expires
-                }
-                onClick={() =>
-                  update({ expires: n ? Date.now() + n * 86400000 : 0 })
-                }
+                onClick={() => {
+                  update({ anchors: [] });
+                  fail("");
+                }}
               >
-                {n ? n + " " + t("天", "days") : t("不限期", "No expiry")}
+                {t(
+                  "仅保留个人决定，移除所有引用",
+                  "Remove references and keep a personal decision only",
+                )}
               </button>
-            ))}
-          </div>
-        )}
-        {needsReview && (
+            )}
+          {comparison && previous && (
+            <>
+              <details>
+                <summary>{t("上次结果", "Previous result")}</summary>
+                <pre>{previous.snapshot}</pre>
+              </details>
+              <button
+                disabled={missing || saving || discard}
+                onClick={() => save(true)}
+              >
+                {t("按当前原文重算", "Recalculate with current sources")}
+              </button>
+            </>
+          )}
+          {preview?.snapshot && <pre>{preview.snapshot}</pre>}
           <label className="ink-confirm">
             <input
               type="checkbox"
-              checked={approved}
-              disabled={comparison && !preview}
-              onChange={(e) => approve(e.target.checked)}
+              checked={draft.tracking}
+              onChange={(e) =>
+                update({ tracking: e.target.checked, expires: 0 })
+              }
             />
             {t(
-              "已核对来源变化，使用当前版本",
-              "I reviewed the changes and accept the current version",
+              "在本空间回顾时优先提示来源变化",
+              "Prioritize changes when reviewing this space",
             )}
           </label>
-        )}
-        {saving && <small role="status">{t("正在核对…", "Checking…")}</small>}
-      </fieldset>
+          {draft.tracking && (
+            <div className="ink-roles">
+              {[7, 30, 0].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={
+                    n
+                      ? Math.ceil((draft.expires - Date.now()) / 86400000) === n
+                      : !draft.expires
+                  }
+                  onClick={() =>
+                    update({ expires: n ? Date.now() + n * 86400000 : 0 })
+                  }
+                >
+                  {n ? n + " " + t("天", "days") : t("不限期", "No expiry")}
+                </button>
+              ))}
+            </div>
+          )}
+          {needsReview && (
+            <label className="ink-confirm">
+              <input
+                type="checkbox"
+                checked={approved}
+                disabled={comparison && !preview}
+                onChange={(e) => approve(e.target.checked)}
+              />
+              {t(
+                "已核对来源变化，使用当前版本",
+                "I reviewed the changes and accept the current version",
+              )}
+            </label>
+          )}
+          {saving && <small role="status">{t("正在核对…", "Checking…")}</small>}
+        </fieldset>
+      </div>
       <footer>
         {discard ? (
           <>
