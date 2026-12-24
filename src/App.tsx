@@ -52,6 +52,7 @@ import { retrievalLabel, rerankLabel } from "./knowledge/retrievalLabels";
 import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOptions";
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
 import WikiPanel from "./knowledge/WikiPanel";
+import {priorDiscussion} from "./knowledge/decisionDiscussion";
 import {DecisionDialog,type Seed as DecisionSeed} from "./knowledge/Decisions";
 import {answerTopicHints, type TopicHint} from "./knowledge/answerTopic";
 import { listen } from "@tauri-apps/api/event";
@@ -6158,7 +6159,9 @@ export default function App() {
                         const hints=answerTopicHints(project,libraryView,choices).filter(h=>!allowed?.length||allowed.includes(h.documentId)).slice(0,12);
                         const comparison=record.snapshot?.retrievalMode==="local-compare";
                         if(comparison && hints.length!==choices.length){notify(t("请核对来源范围","Check the source scope"));return}
-                        setDecisionSeed({project,question:turn.question.slice(0,1500),answer:record.text,hints,comparison});
+                        setDecisionSeed({project,question:Array.from(turn.question).slice(0,1500).join(""),answer:record.text,hints,comparison,
+                          askedAt:turn.createdAt,answeredAt:record.snapshot?.createdAt,
+                          earlier:comparison?[]:priorDiscussion(assistant.conversation,turn,project,generalAsk)});
                       }
                     } : undefined}
                     prepareTopic={workspace?.managedProjectId ? (turn, choices) => {

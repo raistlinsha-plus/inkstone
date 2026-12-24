@@ -152,3 +152,41 @@
   color: var(--ui-text);
   font-size: 17px;
 }
+
+.ink-decisions .ink-discussion label {
+  margin: 12px 0;
+  min-width: 0;
+}
+.ink-discussion select,
+.ink-decisions input[type="text"] {
+  box-sizing: border-box;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background-color: var(--ui-surface);
+  padding: 8px 12px;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.ink-discussion .ink-excerpt {
+  border-top: 1px solid var(--ui-line);
+  padding: 12px 0;
+}
+.ink-discussion .ink-excerpt p {
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.ink-decision-note {
+  margin-block: 10px;
+  min-width: 0;
+}
+.ink-decision-note label {
+  margin-bottom: 10px;
+}
+.ink-decision-note textarea[readonly] {
+  font-family: var(--font-mono, monospace);
+  font-weight: 400;
+}

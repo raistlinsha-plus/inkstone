@@ -1,6 +1,6 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**当前公开版为 [3.7.0 正式版（10323）](DELIVERY-v3.7.0.md)。** [领域模板](../src/knowledge/graph/domains.json)供图谱面板和原生回归测试共用。显式保存后，空间本体、主体、来源与事实写入本地 SQLite 目录库。[变更核对](../src-tauri/src/graph/revision.rs)重新定位原句，核验主体与字段，再判断能否沿用裁决。[离线配对评测](../evals/v3.3/README.md)分别检查普通检索、图谱融合和允许本机直答的问答路径。
+**当前公开版为 [3.7.0 正式版（10324）](DELIVERY-v3.7.0.md)。** [领域模板](../src/knowledge/graph/domains.json)供图谱面板和原生回归测试共用。显式保存后，空间本体、主体、来源与事实写入本地 SQLite 目录库。[变更核对](../src-tauri/src/graph/revision.rs)重新定位原句，核验主体与字段，再判断能否沿用裁决。[离线配对评测](../evals/v3.3/README.md)分别检查普通检索、图谱融合和允许本机直答的问答路径。
 
 **上一公开版为 [v3.3.1（10311）](DELIVERY-v3.3.1.md)。** 从 v2.0.0 到 v2.0.4，`package-lock.json` 与 `src-tauri/Cargo.lock` 里变化的只有 Inkstone 自身的版本号。这期间的问答、日历和设置变化来自应用代码。排查这几版的行为差异，可直接从后文的改动模块入手。
 

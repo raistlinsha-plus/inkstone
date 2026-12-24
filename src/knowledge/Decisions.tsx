@@ -6,6 +6,9 @@ import ModalDialog from "../ModalDialog";
 import CopyTextButton from "../CopyTextButton";
 import { translate as t, systemMessage } from "../i18n";
 import type { TopicHint } from "./answerTopic";
+import { DiscussionPicker } from "./DiscussionPicker";
+import type { Discussion } from "./decisionDiscussion";
+import { DecisionNote } from "./DecisionNote";
 import "./decisions.css";
 
 type Anchor = TopicHint & { role: "support" | "against" | "context" };
@@ -41,6 +44,9 @@ export type Seed = {
   question: string;
   answer: string;
   hints: TopicHint[];
+  earlier?: Discussion[];
+  askedAt?: string;
+  answeredAt?: string;
   comparison: boolean;
 };
 const labels = () => ({
@@ -240,33 +246,18 @@ export function DecisionDialog({
         </small>
         <p>{seed.question}</p>
         {seed.answer && !comparison && (
-          <details>
-            <summary>
-              {t(
-                "查看回答，选择要保留的内容",
-                "Review the answer and choose what to keep",
-              )}
-            </summary>
-            {seed.answer
-              .split(/\n\s*\n/)
-              .filter(Boolean)
-              .slice(0, 20)
-              .map((s, i) => (
-                <div className="ink-ref" key={i}>
-                  <p>{s}</p>
-                  <button
-                    disabled={draft.reason.length + s.length + 2 > 4000}
-                    onClick={() =>
-                      update({
-                        reason: [draft.reason, s].filter(Boolean).join("\n\n"),
-                      })
-                    }
-                  >
-                    {t("补充到理由", "Add to rationale")}
-                  </button>
-                </div>
-              ))}
-          </details>
+          <DiscussionPicker
+            current={{
+              question: seed.question,
+              answer: seed.answer,
+              askedAt: seed.askedAt ?? "",
+              answeredAt: seed.answeredAt ?? "",
+            }}
+            previous={seed.earlier}
+            fields={draft}
+            labels={sections()}
+            append={(key, value) => update({ [key]: value })}
+          />
         )}
         <label>
           {comparison
@@ -575,7 +566,9 @@ function Fold({ label, children }: { label: ReactNode; children: ReactNode }) {
 export function Decisions({
   project,
   open,
+  onCreated,
 }: {
+  onCreated?: () => Promise<void>;
   project: string;
   open?: (p: string, line: number) => void;
 }) {
@@ -687,6 +680,7 @@ export function Decisions({
           }
         >
           <Review entry={e} open={open} />
+          <DecisionNote entry={e} project={project} onCreated={onCreated} />
           <header>
             <button disabled={busy} onClick={() => edit(e)}>
               {e.draft.comparison

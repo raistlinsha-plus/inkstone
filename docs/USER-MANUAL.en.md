@@ -2,7 +2,7 @@
 
 [简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.7.0 walkthrough](DELIVERY-v3.7.0.en.md)
 
-**Version** [3.7.0 stable (10323)](DELIVERY-v3.7.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+**Version** [3.7.0 stable (10324)](DELIVERY-v3.7.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
 
 **Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
 

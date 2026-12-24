@@ -1,9 +1,9 @@
 # Changelog
 
-## v3.7.0 · Stable release · 10323
+## v3.7.0 · Stable release · 10324
 
 - Reuse verified graph identities across title formats and employer questions. Compare yuan and ten-thousand-yuan amounts consistently. Follow explicit identifiers to another original within the permitted scope.
-- Record a decision with supporting and opposing sources. Inspect changes, retain history and rerun a saved comparison on the same notes.
+- Record a decision with supporting and opposing sources. Select attributed conversation excerpts and preview a separate Markdown note. Inspect changes, retain history and rerun a saved comparison on the same notes.
 - Explore branching choices, priorities, comparisons, layers and steps in Markdown answers. Edit inline and display math in notes.
 - Add Traditional Chinese, Japanese, Korean, Spanish, French and German interface options. Review [localization scope](src/locales/README.md).
 - Includes the 3.6.1 and 3.6.2 work in one stable release. [Guide](docs/DELIVERY-v3.7.0.en.md) · [中文](docs/DELIVERY-v3.7.0.md) · [Retrieval evaluation](evals/v3.7/RESULTS.md)

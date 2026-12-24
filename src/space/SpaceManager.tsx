@@ -550,7 +550,7 @@ function Manager({
                 </button>
               </div>
             ))}
-          {tab==="decisions" && project && <Decisions key={project.id} project={project.id} open={onOpenDocument}/>}
+          {tab==="decisions" && project && <Decisions key={project.id} project={project.id} open={onOpenDocument} onCreated={library?.onRefresh}/>}
           {tab === "overview" && project && library && (
             <SourceImpacts
               key={project.id}

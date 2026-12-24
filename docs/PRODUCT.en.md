@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-> [Inkstone 3.7.0 for Mac, build 10323](DELIVERY-v3.7.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
+> [Inkstone 3.7.0 for Mac, build 10324](DELIVERY-v3.7.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
 >
 > [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
 

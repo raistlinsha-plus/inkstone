@@ -2,7 +2,7 @@
 
 **[下载 3.7.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [发布说明](DELIVERY-v3.7.0.md) · [用户操作手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
 
-构建 10323 适用于 macOS 13 及以上的 Apple Silicon Mac。DMG 使用临时签名，未经 Apple 公证，升级前请备份资料。Windows 仅提供实验源码。
+构建 10324 适用于 macOS 13 及以上的 Apple Silicon Mac。DMG 使用临时签名，未经 Apple 公证，升级前请备份资料。Windows 仅提供实验源码。
 
 **3.7 快速体验**　试写 `$E=mc^2$`。问「用分支表对比两条阅读路线」，点卡片预览。问答中的更多操作可以记录决定。管理此空间 → 决定与比较可按原句回顾，重新比较 2 至 5 篇已保存的项目资料。详情见[操作示例](DELIVERY-v3.7.0.md)。
 

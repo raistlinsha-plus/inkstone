@@ -2,7 +2,7 @@
 
 [简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-**[3.7.0 stable](DELIVERY-v3.7.0.en.md) · Mac build 10323** · Ask first, review changes and reuse verified work.
+**[3.7.0 stable](DELIVERY-v3.7.0.en.md) · Mac build 10324** · Ask first, review changes and reuse verified work.
 
 ## Proposed next steps
 

@@ -2,7 +2,7 @@
 
 [English](../README.md) · **[下载 3.7.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.7.0.md)
 
-**3.7.0 正式版 · Mac 构建 10323**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
+**3.7.0 正式版 · Mac 构建 10324**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
 
 砚台是一款本地 Markdown 笔记应用。把多篇计划里的预算、负责人排成表，沿着知识图谱跨篇提问，再点开每条引用核对原文。
 

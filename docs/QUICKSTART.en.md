@@ -2,7 +2,7 @@
 
 **[Download 3.7.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [Release notes](DELIVERY-v3.7.0.en.md) · [Desktop guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
-Build 10323 runs on Apple Silicon with macOS 13 or later. The DMG is ad hoc signed and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
+Build 10324 runs on Apple Silicon with macOS 13 or later. The DMG is ad hoc signed and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
 
 **Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
 

@@ -1,4 +1,4 @@
-# Inkstone 3.7.0 · Stable · Mac build 10323
+# Inkstone 3.7.0 · Stable · Mac build 10324
 
 [Get the Mac app and source](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0) · [中文](DELIVERY-v3.7.0.md) · [Installation](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md)
 
@@ -8,7 +8,7 @@ This single release includes the 3.6.1 identity and amount checks, 3.6.2 scoped 
 
 ## Record a decision
 
-Use **Record a decision** in the menu under a completed answer in your managed space. Add relevant paragraphs to your rationale. Write your own conclusion and list objections and open questions. Check available passages and label each one as supporting, opposing or background evidence. Tracking is optional.
+Use **Record a decision** in the menu under a completed answer in your managed space. Choose excerpts from this exchange or eligible earlier turns on the same branch. Add a passage to your rationale, objections or open questions. Speaker labels and timestamps distinguish chat excerpts from source evidence. Write your own conclusion and list objections and open questions. Check available passages and label each one as supporting, opposing or background evidence. Tracking is optional. To make the latest valid decision searchable as a note, choose **Save as a note** in the space, preview the filename and Markdown, then confirm. The new copy survives changes or deletion of the original decision.
 
 Open **Manage this space → Decisions and comparisons**. Search your questions and reasons. Check changes against the original quotes and save a revision. Open history, copy Markdown or explicitly delete all versions. Entries stay local and do not feed the answer model automatically. Text you copied into your notes remains there even if you later remove its original source.
 

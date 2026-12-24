@@ -1,6 +1,6 @@
 # Known limitations
 
-## v3.7.0 · Mac build 10323
+## v3.7.0 · Mac build 10324
 
 The [3.7.0 release](DELIVERY-v3.7.0.en.md) requires Apple Silicon and macOS 13 or later. The DMG is ad hoc signed without Apple notarization. Windows support is experimental and source only. Keep the previous app and a matching full library backup. Markdown exports, schema templates and extraction progress cannot restore all graph facts and review decisions.
 

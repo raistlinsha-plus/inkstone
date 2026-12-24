@@ -2,7 +2,7 @@
 
 **[Download 3.7.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [Try the interactive demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.7.0.en.md) · [简体中文](docs/README.zh-CN.md)
 
-**Stable 3.7.0 · Mac build 10323** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. [Back up before upgrading](docs/USER-MANUAL.en.md#back-up-and-recover).
+**Stable 3.7.0 · Mac build 10324** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. [Back up before upgrading](docs/USER-MANUAL.en.md#back-up-and-recover).
 
 Inkstone is a local Markdown notebook for Mac. Write a plan, pull budgets and owners into a table and ask questions across notes. Open each citation to see the words behind the answer.
 
