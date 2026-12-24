@@ -186,6 +186,7 @@ export function ConversationTimeline({
   onCreateTasks,
   onOrganize,
   prepareTopic,
+  prepareDecision,
   revisionProvider,
   onIllustrate,
   onContinue,
@@ -229,6 +230,7 @@ export function ConversationTimeline({
     candidate: Candidate | null,
     selection: string,
   ) => void;
+  prepareDecision?: (turn:Turn, choices:SearchResult[], record:AnswerRecord) => (()=>void)|undefined;
   prepareTopic?: (turn: Turn, choices:SearchResult[]) => (()=>void) | undefined;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
@@ -331,6 +333,8 @@ export function ConversationTimeline({
       ? { ...record, text: notice }
       : record;
     const lookup = record.snapshot?.retrievalMode;
+    const saveDecision = prepareDecision && !active && turn && candidate?.status==="complete" && record.complete && record.snapshot?.finishReason==="stop" && !conversation?.archived
+      ? prepareDecision(turn,choices,record) : undefined;
     const linked = lookup === "local-link" && record.snapshot?.finishReason === "stop";
     const compare = lookup === "local-compare" && record.complete;
     const pathStart = linked ? record.text.indexOf("\n\n") : -1;
@@ -519,6 +523,8 @@ export function ConversationTimeline({
         </div>}
         {record.text && !useNoticeAsAnswer && (
           <Answer
+            startTable={compare}
+            visualQuestion={!active && record.complete && record.snapshot?.finishReason==="stop" && !record.citationChecks?.length && !record.rejectedCharts.length ? record.question:undefined}
             text={pathStart > 0 ? record.text.slice(0, pathStart) : record.text}
             sources={record.sources}
             externalSources={record.externalSources}
@@ -554,6 +560,8 @@ export function ConversationTimeline({
             {msg("连接问答模型")}
           </button>
         )}
+        {compare && saveDecision && choices.length>=2 && choices.length<=5 &&
+          <button type="button" className="lookup-save" disabled={busy||switching} onClick={saveDecision}>{translate("保存比较条件","Save comparison")}</button>}
         {compare && !active && !conversation?.archived && (
           <button type="button" className="lookup-save" disabled={busy || switching}
             onClick={() => onTransfer("save", transferable)}>
@@ -686,6 +694,7 @@ export function ConversationTimeline({
             onInsert={
               allowInsert ? () => onTransfer("insert", transferable) : undefined
             }
+            onDecision={!compare ? saveDecision : undefined}
             onTopic={prepareTopic && turn && candidate?.status==="complete" && record.snapshot?.finishReason==="stop"
               && choices.length && !record.trace?.graphRevision && !conversation?.archived ? prepareTopic(turn,choices) : undefined}
             onOrganize={onOrganize && turn && candidate?.status === "complete" && record.text
@@ -967,6 +976,7 @@ function ReplyActions({
   onClipError,
   onOrganize,
   onTopic,
+  onDecision,
   onInsert,
   onRetry,
   onCreateTask,
@@ -986,6 +996,7 @@ function ReplyActions({
   onClip?: (text:string, selected:boolean)=>void;
   onClipError: (e:unknown)=>void;
   onOrganize?: () => void;
+  onDecision?: () => void;
   onTopic?: () => void;
   onInsert?: () => void;
   onRetry?: () => void;
@@ -1113,6 +1124,9 @@ function ReplyActions({
                 {translate("复制 Markdown 与来源", "Copy Markdown with sources")}
               </button>
             )}
+            {hasText && onDecision && <button type="button" disabled={taskDisabled} onClick={()=>choose(onDecision)}>
+              {translate("记下这次决定","Record a decision")}
+            </button>}
             {hasText && onTopic && <button type="button" disabled={taskDisabled} onClick={()=>choose(onTopic)}>
               {translate("用回答来源创建专题","Create topic from answer sources")}
             </button>}

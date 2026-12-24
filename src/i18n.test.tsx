@@ -4,6 +4,10 @@ import { afterEach, expect, test, vi } from "vitest";
 import Titlebar from "./shell/Titlebar";
 import {
   documentCount,
+  languageNames,
+  localized,
+  systemMessage,
+  translate,
   initializeLocale,
   msg,
   resolveLanguage,
@@ -20,6 +24,8 @@ import StoryReader, { storyBookmark } from "./companion/StoryReader";
 import type { CharacterId } from "./companion/types";
 import { defaultRerankProvider, type Settings } from "./types";
 import SettingsModal from "./SettingsModal";
+import english from "./locales/en.json";
+import labels from "./locales/ui.json";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -54,12 +60,18 @@ test("selects the first supported script, retaining a locale override across res
     "en-GB",
     "zh-CN",
   ]);
-  expect(resolveLanguage("system", ["ja", "zh-SG"])).toBe("zh-CN");
-  expect(resolveLanguage("system", ["zh-Hant", "en-AU"])).toBe("en");
-  expect(resolveLanguage("system", ["x---", "es-MX"])).toBe("en");
+  expect(resolveLanguage("system", ["ja", "zh-SG"])).toBe("ja");
+  expect(resolveLanguage("system", ["zh-Hant", "en-AU"])).toBe("zh-TW");
+  expect(resolveLanguage("system", ["x---", "es-MX"])).toBe("es");
+  expect(resolveLanguage("system", ["zh-HK"])).toBe("zh-TW");
+  expect(resolveLanguage("system", ["zh-Hans-TW"])).toBe("zh-CN");
+  expect(resolveLanguage("system", ["it", "de-AT"])).toBe("de");
+  expect(resolveLanguage("system", ["fr-CA"])).toBe("fr");
+  expect(resolveLanguage("system", ["ko-KR"])).toBe("ko");
+  expect(resolveLanguage("system", ["fi", "it"])).toBe("en");
   expect(resolveLanguage("zh-CN", ["en"])).toBe("zh-CN");
   let stop = initializeLocale();
-  expect(document.documentElement.lang).toBe("en");
+  expect(document.documentElement.lang).toBe("zh-TW");
   expect(localStorage.getItem("inkstone:language")).toBe("system");
   setLanguagePreference("zh-CN");
   stop();
@@ -228,4 +240,178 @@ test("all-day dates stay in their floating date range across DST and independent
   expect(calendarMonthLabel("2026-11-01", undefined, "en-GB")).toBe(
     "November 2026",
   );
+});
+
+const addedLanguages = [
+  [
+    "zh-TW",
+    "模型設定",
+    "模型名稱",
+    "知識圖譜",
+    "行內公式",
+    "2 篇文件",
+    "第 27 行",
+  ],
+  [
+    "ja",
+    "モデル設定",
+    "モデル名",
+    "知識グラフ",
+    "行内数式",
+    "文書 2 件",
+    "27 行目",
+  ],
+  [
+    "ko",
+    "모델 설정",
+    "모델 이름",
+    "지식 그래프",
+    "인라인 수식",
+    "문서 2개",
+    "27행",
+  ],
+  [
+    "es",
+    "Configuración de modelos",
+    "Nombre del modelo",
+    "Grafo de conocimiento",
+    "Fórmula en línea",
+    "2 documentos",
+    "Línea 27",
+  ],
+  [
+    "fr",
+    "Paramètres des modèles",
+    "Nom du modèle",
+    "Graphe de connaissances",
+    "Formule en ligne",
+    "2 documents",
+    "Ligne 27",
+  ],
+  [
+    "de",
+    "Modelleinstellungen",
+    "Modellname",
+    "Wissensgraph",
+    "Inline-Formel",
+    "2 Dokumente",
+    "Zeile 27",
+  ],
+] as const;
+
+test.each(addedLanguages)(
+  "keeps drafts, user text and saved settings in %s",
+  (code, title, model, graph, math, docs, line) => {
+    const ui = render(
+      <SettingsModal value={settings} onClose={vi.fn()} onSave={vi.fn()} />,
+    );
+    const field = ui.getByLabelText("模型名称") as HTMLInputElement;
+    const selector = ui.getByLabelText("语言 / Language") as HTMLSelectElement;
+    expect(selector.options).toHaveLength(
+      Object.keys(languageNames).length + 1,
+    );
+    fireEvent.change(field, { target: { value: "我的文档 · 关闭" } });
+    fireEvent.change(selector, { target: { value: code } });
+    expect(ui.getByRole("dialog", { name: title })).toBeTruthy();
+    expect(ui.getByLabelText(model)).toBe(field);
+    expect(field.value).toBe("我的文档 · 关闭");
+    expect(translate("知识图谱", "Knowledge graph")).toBe(graph);
+    expect(translate("行内公式", "Inline formula")).toBe(math);
+    expect(translate("第 27 行", "Line 27")).toBe(line);
+    expect(documentCount(2)).toBe(docs);
+    expect(systemMessage("模型服务返回 HTTP 429")).toContain("HTTP 429");
+    expect(systemMessage("model: 模型服务返回 HTTP 429")).toBe(
+      "model: 模型服务返回 HTTP 429",
+    );
+    expect(translate("关闭", "关闭")).toBe("关闭");
+    expect(msg("输入“删除”以确认")).toContain("删除");
+    expect(msg("输入删除以确认")).toContain("删除");
+    expect(document.documentElement.lang).toBe(code);
+    expect(localStorage.getItem("inkstone:language")).toBe(code);
+    ui.unmount();
+    const stop = initializeLocale();
+    expect(document.documentElement.lang).toBe(code);
+    stop();
+    expect(invoke).not.toHaveBeenCalled();
+  },
+);
+
+test("catalog has complete columns and preserves original numeric placeholders", () => {
+  const invalid = Object.entries(labels).filter(([key, row]) => {
+    const tokens = (s: string) => (s.match(/\{\d+\}/g) ?? []).sort().join();
+    return (
+      row.length !== addedLanguages.length ||
+      row.some(
+        (text) =>
+          !text.trim() ||
+          /<(?:unk|0x[A-Fa-f0-9]+|\/?s)>|\uFFFD/.test(text) ||
+          tokens(key.split("\t")[0]) !== tokens(text),
+      )
+    );
+  });
+  expect(invalid.slice(0, 4)).toEqual([]);
+  const missing = Object.entries(english).filter(
+    ([zh, en]) => zh !== en && !Object.hasOwn(labels, zh),
+  );
+  expect(missing).toEqual([]);
+  expect(localized("de", "constructor", "value")).toBe("value");
+});
+
+test("storage and language-change events keep a manual language independent of the OS", () => {
+  const lang = vi
+    .spyOn(navigator, "languages", "get")
+    .mockReturnValue(["es-MX"]);
+  const stop = initializeLocale();
+  localStorage.setItem("inkstone:language", "ko");
+  window.dispatchEvent(
+    new StorageEvent("storage", { key: "inkstone:language" }),
+  );
+  expect(document.documentElement.lang).toBe("ko");
+  lang.mockReturnValue(["de-DE"]);
+  window.dispatchEvent(new Event("languagechange"));
+  expect(document.documentElement.lang).toBe("ko");
+  setLanguagePreference("system");
+  expect(document.documentElement.lang).toBe("de");
+  stop();
+});
+
+test.each(addedLanguages)(
+  "preserves shortcuts, example syntax and cited text in %s",
+  (code) => {
+    const sample =
+      "# Project: North Shore\nOwner: Anna\nBudget: 1200元\n\n# Event: Spring tour\nEvent ID: YH-0505\nRegistrations: 33";
+    expect(
+      localized(
+        code,
+        "# 项目：北岸阅读计划\n负责人：许青\n预算：1200元\n\n# 活动：春季导览\n活动编号：YH-0505\n登记人数：33人",
+        sample,
+      ),
+    ).toBe(sample);
+    expect(localized(code, "保存 ⌘S", "Save ⌘S")).toContain("⌘S");
+    expect(localized(code, "撤销 · ⌘Z", "Undo · ⌘Z")).toContain("⌘Z");
+    expect(localized(code, "查看 $0 所在周", "View week of $0")).toContain(
+      "$0",
+    );
+    expect(
+      localized(code, "第 2 行 · 第 12–31 字", "Line 2 · chars 12–31"),
+    ).toContain("12–31");
+    const quote = "已完成 · 第 2 行 · 第 12–31 字";
+    expect(localized(code, quote, quote)).toBe(quote);
+    expect(localized(code, "决定与比较", "Decisions and comparisons")).not.toBe(
+      "Decisions and comparisons",
+    );
+  },
+);
+
+test("traditional stories preserve episode identifiers, paragraph anchors and choices", () => {
+  for (const role of ["motuan", "zhiwei", "yanzhou"] as const) {
+    const tw = seasonEpisodes(role, "zh-TW");
+    for (const [i, ep] of seasonEpisodes(role, "zh-CN").entries()) {
+      expect(tw[i].id).toBe(ep.id);
+      expect(tw[i].paragraphs.length).toBe(ep.paragraphs.length);
+      expect(tw[i].choices.map((c) => [c.id, c.next])).toEqual(
+        ep.choices.map((c) => [c.id, c.next]),
+      );
+    }
+  }
 });

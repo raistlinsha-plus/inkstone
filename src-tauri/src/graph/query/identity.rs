@@ -14,6 +14,9 @@ fn labels(db: &Index<'_>, e: &Entity) -> HashSet<String> {
         .chain(&e.aliases)
         .map(|v| key(v))
         .collect();
+    if let Some((title, _)) = db.inline_project(e) {
+        names.insert(key(title));
+    }
     if e.kind == "活动" {
         // A managed register title includes its branch, year, season and ID.
         // A separately entered row may only name the event itself.
@@ -37,9 +40,20 @@ fn value(db: &Index<'_>, e: &Entity, p: &str) -> Option<String> {
     db.one(&e.id, p).map(|f| terms::identity(p, &f.value))
 }
 
-fn overlaps(db: &Index<'_>, a: &Entity, b: &Entity) -> bool {
-    if let (Some(x), Some(y)) = (db.key(a), db.key(b)) {
-        if x.iter().zip(y).any(|(a, b)| key(&a.value) != key(&b.value)) {
+fn parts<'a>(db: &Index<'a>, e: &'a Entity) -> Option<Vec<String>> {
+    if db.mismatched_project(e) {
+        return None;
+    }
+    if let Some(facts) = db.key(e) {
+        return Some(facts.iter().map(|f| key(&f.value)).collect());
+    }
+    let (_, id) = db.inline_project(e)?;
+    Some(vec![key(id)])
+}
+
+fn overlaps<'a>(db: &Index<'a>, a: &'a Entity, b: &'a Entity) -> bool {
+    if let (Some(x), Some(y)) = (parts(db, a), parts(db, b)) {
+        if x != y {
             return false;
         }
     }
@@ -89,9 +103,8 @@ pub(super) fn uncertain<'a>(db: &Index<'a>, kind: &str) -> HashSet<&'a str> {
             .iter()
             .filter(|e| e.kind == kind && db.active(&e.id))
     {
-        if configured {
-            if let Some(parts) = db.key(e) {
-                let k = parts.iter().map(|f| key(&f.value)).collect::<Vec<_>>();
+        if configured || db.inline_project(e).is_some() {
+            if let Some(k) = parts(db, e) {
                 if let Some(previous) = keys.insert(k, e.id.as_str()) {
                     pending.extend([previous, e.id.as_str()]);
                 }

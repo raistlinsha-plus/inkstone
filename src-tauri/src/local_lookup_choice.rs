@@ -76,9 +76,7 @@ pub(super) fn choose(
     };
     let ws = documents::library_workspace(data, project)?;
     let snap = crate::space_rules::settings_snapshot(data, &format!("managed:{project}"))?;
-    if snap.rules.mode == "keyword"
-        || !matches!(request(&turn.question), Some(Request::Employer(_)))
-    {
+    if snap.rules.mode == "keyword" || !matches!(request(&turn.question), Some(Request::Link(_))) {
         return Err(CHANGED.into());
     }
     let answer = compute(

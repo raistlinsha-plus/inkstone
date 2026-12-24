@@ -85,6 +85,12 @@ pub(super) fn anchor(g: &Graph, f: &Fact, proposal: bool) -> Option<(String, Vec
             }
             return None;
         };
+        if k.id == "domain-pid"
+            && super::notation::project(e)
+                .is_some_and(|(_, code)| !a.value.eq_ignore_ascii_case(code))
+        {
+            return None;
+        }
         if keys.next().is_some()
             || !(a.status == "accepted" || proposal && a.method == "local" && a.status == "pending")
             || !matches!(a.method.as_str(), "local" | "sheet")
@@ -117,14 +123,9 @@ pub(super) fn anchor(g: &Graph, f: &Fact, proposal: bool) -> Option<(String, Vec
     Some((e.name.clone(), parts))
 }
 fn heading_code(name: &str) -> Option<&str> {
-    let raw = name.strip_suffix([')', '）'])?;
-    let (_, id) = raw.rsplit_once(['(', '（'])?;
-    (id.len() <= 48
-        && id.contains('-')
-        && id.chars().any(|c| c.is_ascii_alphabetic())
-        && id.chars().any(|c| c.is_ascii_digit())
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-    .then_some(id)
+    super::notation::identity(name)?
+        .1
+        .filter(|id| id.contains('-'))
 }
 
 pub(super) fn single(g: &Graph, f: &Fact, input: &Input) -> bool {
@@ -277,7 +278,7 @@ fn next_value<'a>(g: &Graph, sheet: &Value, b: &Binding, f: &'a Fact) -> Option<
     let field = g.schema.fields.iter().find(|p| p.id == b.target)?;
     let value = raw_value(sheet, b, f)?;
     (extract::normalized(field, value, None).as_deref() == Some(f.value.as_str())
-        && (field.kind != "number" || value.ends_with(&field.unit)))
+        && (field.kind != "number" || super::notation::explicit(value, &field.unit)))
     .then_some(value)
 }
 

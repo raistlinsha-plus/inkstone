@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 // incompatible units, thousands separators, missing values or a guessed zero.
 const SCALE: i128 = 1_000_000;
 pub(super) fn amount(s: &str, f: &Field) -> Option<i128> {
+    if f.unit == "元" && crate::graph::notation::explicit(s, "元") {
+        return crate::graph::notation::fen(s)?.checked_mul(10_000);
+    }
     let raw = s.trim().strip_suffix(&f.unit).unwrap_or(s).trim();
     let unsigned = raw.strip_prefix(['-', '+']).unwrap_or(raw);
     let (whole, part) = unsigned.split_once('.').unwrap_or((unsigned, ""));

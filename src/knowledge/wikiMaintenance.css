@@ -175,3 +175,28 @@
     margin-top: 1px;
   }
 }
+.wm-editor .wm-preview {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+}
+.wm-editor .wm-preview ul {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 18px;
+  margin: 0;
+}
+.wm-editor .wm-preview li::marker {
+  color: var(--ui-accent);
+}
+.wm-editor .wm-preview small {
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+.wm-editor .wm-preview strong {
+  color: var(--ui-accent);
+}

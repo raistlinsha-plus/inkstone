@@ -6,6 +6,8 @@ import { answerCitations } from "./assistant/sourceDisplay";
 
 export default function Answer({
   text,
+  visualQuestion,
+  startTable,
   sources,
   onOpen,
   externalSources = [],
@@ -16,6 +18,8 @@ export default function Answer({
   onError,
 }: {
   text: string;
+  visualQuestion?:string;
+  startTable?:boolean;
   sources: SearchResult[];
   externalSources?: ExternalSource[];
   citationChecks?: CitationCheck[];
@@ -29,6 +33,7 @@ export default function Answer({
     <div className="answer-text">
       <Markdown
         source={text}
+        visualQuestion={visualQuestion} startTable={startTable}
         path=""
         readOnly
         mapPassages={!pending && !sources.length && !externalSources.length}

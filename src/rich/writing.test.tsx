@@ -180,11 +180,11 @@ if (process.env.INKSTONE_EDITOR_STRESS === "1") {
   }, 90000);
 }
 
-test("MathML equations use one fenced math command and survive undo", async () => {
+test("MathML equations use one display math command and survive undo", async () => {
   const { editor, getByRole, container } = await open("");
   fireEvent.click(getByRole("button", { name: "插入" }));
-  fireEvent.click(getByRole("menuitem", { name: "公式" }));
-  expect(editor.getContent()).toContain("E = mc^2");
+  fireEvent.click(getByRole("menuitem", { name: "独立公式" }));
+  expect(editor.getContent()).toContain("$$\nE = mc^2\n$$");
   await waitFor(() =>
     expect(container.querySelector("math msup")).toBeTruthy(),
   );
@@ -206,4 +206,48 @@ test("web paste waits for a decision, then inserts one formatted undo step", asy
   expect(editor.getContent()).toContain("## 本地");
   act(() => editor.undo());
   expect(editor.getContent()).toBe("");
+});
+
+test("inline and display formulas retain TeX, original delimiters and CRLF after an edit and undo", async () => {
+  const original = "能量 $E=mc^2$，分式 \\(\\frac{1}{n}\\)\r\n\r\n$$\r\n\\sum_{i=1}^n i\r\n$$\r\n";
+  const { editor, container, getByRole, onError } = await open(original);
+  expect(editor.getContent()).toBe(original);
+  expect(container.querySelectorAll(".ProseMirror math")).toHaveLength(3);
+  expect(container.querySelector(".ProseMirror mfrac")).toBeTruthy();
+  const inline = getByRole("button", { name: /编辑公式 · E/ });
+  fireEvent.click(inline);
+  const latex = getByRole("textbox", { name: "LaTeX" });
+  fireEvent.change(latex, { target: { value: "\\frac{" } });
+  expect(getByRole("button", {name:"应用"}).hasAttribute("disabled")).toBe(true);
+  expect(editor.getContent()).toBe(original);
+  fireEvent.change(latex, { target: { value: "E=mc^{2}" } });
+  fireEvent.click(getByRole("button", {name:"应用"}));
+  expect(editor.getContent()).toBe(original.replace("mc^2","mc^{2}"));
+  act(() => editor.undo());
+  expect(editor.getContent()).toBe(original);
+  expect(onError).not.toHaveBeenCalled();
+});
+
+test("visual and source insertion wrap just the selected text", async () => {
+  for(const mode of ["visual","split"] as const) {
+    const { editor, getByRole, container, unmount } = await open("值 x^2。",mode);
+    act(() => editor.restorePosition({selection:5, anchor:2, scroll:0, visual:{anchor:3,head:6}}));
+    fireEvent.click(getByRole("button",{name:"插入"}));
+    fireEvent.click(getByRole("menuitem",{name:"行内公式"}));
+    expect(editor.getContent().trim()).toBe("值 $x^2$。");
+    await waitFor(()=>expect(container.querySelector("math msup")).toBeTruthy());
+    act(() => editor.undo());
+    expect(editor.getContent()).toBe("值 x^2。");
+    unmount();
+  }
+});
+
+test("formula rendering keeps malformed input, disallows active content, and retains old fenced math", async () => {
+  const original = "值 $\\invalid{$，$\\href{javascript:alert(1)}{x}$ 与 $\\includegraphics{https://example.org/pic.png}$\n\n~~~math\n\\frac{1}{2}\n~~~";
+  const { container, editor } = await open(original, "split");
+  await waitFor(()=>expect(container.querySelector("math mfrac")).toBeTruthy());
+  const preview = container.querySelector(".markdown-preview")!;
+  expect(preview.querySelector("img, a, script, [href]")).toBeNull();
+  expect(preview.querySelector(".note-formula[data-invalid]")?.textContent).toBe("$\\invalid{$");
+  expect(editor.getContent()).toBe(original);
 });

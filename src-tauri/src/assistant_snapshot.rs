@@ -159,6 +159,7 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
             }
         }
     }
+    crate::decisions::validate_snapshot(&c)?;
     crate::brief::lifecycle::validate_snapshot(&c)?;
     crate::answer_revision::drafts::validate_snapshot(&c)?;
     if version >= 5 {

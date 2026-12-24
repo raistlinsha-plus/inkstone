@@ -1,29 +1,37 @@
 # Inkstone · Write it down. Ask it later.
 
-**[Download 3.6.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0)** · [Try the interactive demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.6.0.en.md) · [简体中文](docs/README.zh-CN.md)
+**[Download 3.7.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [Try the interactive demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.7.0.en.md) · [简体中文](docs/README.zh-CN.md)
 
-**Stable 3.6.0 · Mac build 10322** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. [Back up before upgrading](docs/USER-MANUAL.en.md#back-up-and-recover).
+**Stable 3.7.0 · Mac build 10323** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. [Back up before upgrading](docs/USER-MANUAL.en.md#back-up-and-recover).
 
 Inkstone is a local Markdown notebook for Mac. Write a plan, pull budgets and owners into a table and ask questions across notes. Open each citation to see the words behind the answer.
 
 砚台把 Markdown 笔记、属性提取、知识图谱和带引用的问答放在同一个本地空间。[中文介绍](docs/README.zh-CN.md) · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge)
 
+## Keep the reasoning behind a decision
+
+Ask for two reading-day routes. Try a different combination in the answer card or switch back to the original table. Use **Record a decision** under the answer to keep your choice, the alternatives and the lines that informed it. In **Manage this space → Decisions and comparisons**, check what changed and save a new version.
+
+[![Choose one option at each stage of a reading day](docs/assets/v370/branches-en.gif)](docs/DELIVERY-v3.7.0.en.md)
+
+Write inline and display math in Markdown. Choose from eight interface languages, including 繁體中文, 日本語, 한국어, Español, Français and Deutsch. [3.7 walkthrough](docs/DELIVERY-v3.7.0.en.md) · [Six retrieval strategies compared](evals/v3.7/RESULTS.md)
+
 ## Ask two notes where a project lead works
 
-Save the project plan and a member profile with the same employee ID. Ask where the lead works. Inkstone checks both notes and links to the original lines. For supported short notes this works locally, even in a new space without a graph. [Try the two-note walkthrough](docs/DELIVERY-v3.6.0.en.md).
+Save the project plan and a member profile with the same employee ID. Ask where the lead works. Inkstone checks both notes and links to the original lines. For supported short notes this works locally, even in a new space without a graph. [Try the two-note walkthrough](docs/DELIVERY-v3.7.0.en.md).
 
-[![Compare project budgets locally and check the citations](docs/assets/v360/lookup-compare-en.png)](docs/DELIVERY-v3.6.0.en.md)
+[![Compare project budgets locally and check the citations](docs/assets/v360/lookup-compare-en.png)](docs/DELIVERY-v3.7.0.en.md)
 
 ## Keep the facts you will use again
 
 | Properties and graph | Knowledge topics (LLM Wiki) |
 | --- | --- |
-| [![Approve a verified property mapping](docs/assets/v360/mapping-en.png)](docs/KNOWLEDGE.en.md) | [![Choose when the space prepares topic drafts](docs/assets/v360/wiki-en.png)](docs/DELIVERY-v3.6.0.en.md) |
+| [![Approve a verified property mapping](docs/assets/v360/mapping-en.png)](docs/KNOWLEDGE.en.md) | [![Choose when the space prepares topic drafts](docs/assets/v360/wiki-en.png)](docs/DELIVERY-v3.7.0.en.md) |
 | Extract values and lock the ones you checked. Approve reuse for matching fields with stable identities. When a budget changes, eligible cells and graph facts can be updated together. | Choose **Manage this space → Knowledge topics**. Prepare a draft on demand or allow selected notes to keep it up to date. Check the provider and scope before sending. |
 
 **Changed the plan?** Open **Check impact** on the space overview to find versioned references in notes, tasks, topics, tables and the graph. Handwritten text and task status stay intact.
 
-[Practice files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.6.0-knowledge.zip) · [Graph exercise](docs/KNOWLEDGE.en.md) · [How retrieval works](docs/PUBLIC-ARCHITECTURE.md)
+[Practice files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.7.0-knowledge.zip) · [Graph exercise](docs/KNOWLEDGE.en.md) · [How retrieval works](docs/PUBLIC-ARCHITECTURE.md)
 
 Screenshots use fictional data. Model extraction, topic preparation and general chat can send selected content to your configured provider.
 
@@ -82,12 +90,12 @@ Unlock Aji after seven active days. Leave a bookmark to follow each companion’
 
 **Beyond text** · [Find photos with local OCR](docs/USER-MANUAL.en.md) · [Build a topic Wiki](docs/PRODUCT.en.md) · [Check sources after a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Back up and restore](docs/USER-MANUAL.en.md#back-up-and-recover)
 
-## Try the public 3.6.0 source
+## Try the public 3.7.0 source
 
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v3.6.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.7.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -111,7 +119,7 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
 | Extract and connect notes | [Properties and graph](docs/KNOWLEDGE.en.md) | [属性提取与知识图谱](docs/KNOWLEDGE.md) |
-| 3.6.0 stable | [Install and upgrade](docs/DELIVERY-v3.6.0.en.md) | [安装与升级](docs/DELIVERY-v3.6.0.md) |
+| 3.7.0 stable | [Install and upgrade](docs/DELIVERY-v3.7.0.en.md) | [安装与升级](docs/DELIVERY-v3.7.0.md) |
 | 3.4 offline practice | [Map properties in batches](docs/DELIVERY-v3.4.0.en.md) | [批量映射属性](docs/DELIVERY-v3.4.0.md) |
 | 3.3 templates and review | [Budget and author exercises](docs/DELIVERY-v3.3.0.en.md) | [核对预算与作者](docs/DELIVERY-v3.3.0.md) |
 | 3.2 graph and Q&A | [Two-note exercise](docs/DELIVERY-v3.2.0.en.md) | [两篇笔记练习](docs/DELIVERY-v3.2.0.md) |

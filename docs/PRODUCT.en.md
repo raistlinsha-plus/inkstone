@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-> [Inkstone 3.6.0 for Mac, build 10322](DELIVERY-v3.6.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
+> [Inkstone 3.7.0 for Mac, build 10323](DELIVERY-v3.7.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
 >
 > [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
 
@@ -13,6 +13,8 @@
 **Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
 
 **[Chat preferences, tasks and companions](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
+
+**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
 
 ## Choose Properties, Knowledge graph or space Q&A
 
@@ -87,4 +89,4 @@ A managed space holds copies, so importing notes from different locations preser
 
 Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-The [3.6.0 release](DELIVERY-v3.6.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+The [3.7.0 release](DELIVERY-v3.7.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)

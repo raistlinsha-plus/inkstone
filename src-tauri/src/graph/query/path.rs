@@ -59,8 +59,19 @@ pub(super) fn roots<'a>(db: &Index<'a>, q: &str) -> Vec<Root<'a>> {
             .chain(e.aliases.iter())
             .filter_map(|s| locate(q, s))
             .max_by_key(|(a, b)| b - a);
+        if let Some((title, code)) = db.inline_project(e) {
+            for part in [title, code] {
+                if let Some(hit) = locate(q, part) {
+                    if best.is_none_or(|(a, b)| b - a < hit.1 - hit.0) {
+                        best = Some(hit);
+                    }
+                }
+            }
+        }
         if let Some(hit) = db.key_hit(e, q) {
-            best = Some(hit);
+            if db.inline_project(e).is_none() || best.is_none_or(|(a, b)| b - a < hit.1 - hit.0) {
+                best = Some(hit);
+            }
         }
         if e.kind == "活动" {
             if !event_scope(db, q, e) {
@@ -159,13 +170,23 @@ fn workplace_phrases(step: Step<'_>) -> &'static [&'static str] {
             "在哪个单位任职",
             "在哪家单位上班",
             "在哪个单位上班",
+            "工作单位是什么",
+            "工作单位是哪里",
+            "任职于哪家单位",
         ]
     } else {
         &[]
     }
 }
 
-fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (usize, usize))>, ()> {
+const WORKPLACE: &[&str] = &["在哪里工作", "在哪工作"];
+
+fn step<'a>(
+    db: &Index<'a>,
+    kind: &str,
+    q: &str,
+    owner_chain: bool,
+) -> Result<Option<(Step<'a>, (usize, usize))>, ()> {
     let mut matches = Vec::new();
     for field in &db.g.schema.fields {
         for inverse in [false, true] {
@@ -195,6 +216,12 @@ fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (us
                 )
                 .chain(synonyms.iter().copied())
                 .chain(workplace_phrases(step).iter().copied())
+                .chain(
+                    WORKPLACE
+                        .iter()
+                        .copied()
+                        .filter(|_| owner_chain && !workplace_phrases(step).is_empty()),
+                )
                 .filter_map(|name| locate(q, name))
                 .max_by_key(|(a, b)| b - a);
             if let Some(hit) = hit {
@@ -219,7 +246,7 @@ fn step<'a>(db: &Index<'a>, kind: &str, q: &str) -> Result<Option<(Step<'a>, (us
 }
 
 fn plan<'a>(db: &Index<'a>, kind: &str, q: &mut String) -> Result<Vec<Step<'a>>, ()> {
-    let Some((first, (a, b))) = step(db, kind, q)? else {
+    let Some((first, (a, b))) = step(db, kind, q, false)? else {
         if kind == "活动"
             && (terms::consume(q, "值班人")
                 || terms::consume(q, "值班")
@@ -242,9 +269,11 @@ fn plan<'a>(db: &Index<'a>, kind: &str, q: &mut String) -> Result<Vec<Step<'a>>,
     q.replace_range(a..b, " ");
     let mut path = vec![first];
     if first.f.kind == "relation" {
-        if let Some((second, (c, d))) = step(db, first.target(), q)? {
+        let owner_chain =
+            kind == "项目" && !first.inverse && first.f.id == "owner" && first.target() == "人物";
+        if let Some((second, (c, d))) = step(db, first.target(), q, owner_chain)? {
             q.replace_range(c..d, " ");
-            if second.f.kind == "relation" && step(db, second.target(), q)?.is_some() {
+            if second.f.kind == "relation" && step(db, second.target(), q, false)?.is_some() {
                 return Err(());
             }
             path.push(second);
@@ -564,6 +593,15 @@ pub(super) fn answer<'a>(
     let (root, path, history, mut date) = options.pop()?;
     let e = root.entity;
     let mut ev = Evidence::default();
+    if db.mismatched_project(e) {
+        return Some(ev.outcome(
+            db.tr(
+                "项目标题与编号记录不一致，请先核对项目编号。",
+                "Review the project ID. The title and ID record do not agree.",
+            ),
+            "conflict",
+        ));
+    }
     let event = e.kind == "活动";
     db.identity(e, &mut ev);
     if !history
@@ -608,7 +646,35 @@ pub(super) fn answer<'a>(
     for (i, s) in path.iter().enumerate() {
         let mut next = Vec::new();
         for (subject, prefix, effective_day) in branches {
-            let role = if s.inverse {
+            let work_question = i == 1 && s.f.id == "employer" && !s.inverse && has(q, WORKPLACE);
+            if work_question
+                && db.rows(subject, false).iter().any(|row| {
+                    row.status != "history"
+                        && db.fields.get(row.predicate.as_str()).is_some_and(|f| {
+                            matches!(
+                                f.name.as_str(),
+                                "工作地点"
+                                    | "工作地址"
+                                    | "办公地点"
+                                    | "办公地址"
+                                    | "上班地点"
+                                    | "Work location"
+                                    | "Office address"
+                            )
+                        })
+                })
+            {
+                return Some(ev.outcome(
+                    db.tr(
+                        "要查任职单位，还是办公地点？",
+                        "Do you mean the employer or the office location?",
+                    ),
+                    "clarify",
+                ));
+            }
+            let role = if work_question {
+                db.tr("任职单位", "Employer")
+            } else if s.inverse {
                 s.label()
             } else {
                 label(s.f, db.en)
@@ -694,6 +760,8 @@ pub(super) fn answer<'a>(
                 .map(|f| f.value.as_str())
                 .collect::<Vec<_>>()
                 .join(" ")
+        } else if let Some((_, code)) = db.inline_project(e) {
+            code.to_owned()
         } else {
             std::iter::once(&e.name)
                 .chain(e.aliases.iter())

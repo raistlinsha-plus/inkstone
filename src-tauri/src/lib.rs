@@ -15,6 +15,7 @@ mod assistant_runtime;
 mod assistant_sources;
 mod assistant_images;
 mod brief;
+mod decisions;
 mod calendar;
 mod personal_tasks;
 mod calendar_commands;
@@ -3436,6 +3437,7 @@ pub fn run() {
             assistant::office::office_jobs,
             assistant::office::office_plan,
             brief::brief_document,
+            decisions::decision_list, decisions::decision_save, decisions::decision_forget,
             brief::lifecycle::brief_purged_documents,
             brief::brief_plan,
             brief::brief_generate,

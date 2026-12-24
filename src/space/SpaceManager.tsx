@@ -1,7 +1,8 @@
+import { Decisions } from "../knowledge/Decisions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  BookOpen,
+  BookOpen, BookOpenCheck,
   ChevronRight,
   FlaskConical,
   Layers3,
@@ -42,7 +43,7 @@ import ReviewChanges from "./ReviewChanges";
 import WikiPanel from "../knowledge/WikiPanel";
 import "./manager.css";
 
-export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki";
+export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki" | "decisions";
 type Destination =
   | { sheet: Sheet }
   | { tab: SpaceTab }
@@ -209,14 +210,16 @@ function Manager({
       ],
       ["answers", MessageSquare, t("问答规则", "Answer rules")],
       ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
+      ["decisions", BookOpenCheck, t("决定与比较","Decisions and comparisons")],
     ] as const
-  ).filter(([id]) => !readOnly || id !== "answers");
+  ).filter(([id]) => id==="decisions" ? !!project : !readOnly || id !== "answers");
   const labels: Record<SpaceTab, string> = {
     overview: t("概览", "Overview"),
     chunks: t("文档", "Chunks"),
     retrieval: t("检索", "Search"),
     answers: t("问答", "Answers"),
     wiki: t("专题", "Topics"),
+    decisions: t("决定与比较","Decisions and comparisons"),
   };
   const data = useRead(JSON.stringify([root, version]), chunkApi.status);
   const snapshot = data?.value;
@@ -547,6 +550,7 @@ function Manager({
                 </button>
               </div>
             ))}
+          {tab==="decisions" && project && <Decisions key={project.id} project={project.id} open={onOpenDocument}/>}
           {tab === "overview" && project && library && (
             <SourceImpacts
               key={project.id}

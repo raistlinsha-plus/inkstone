@@ -2,7 +2,7 @@ import { ExcerptPicker } from "./ExcerptPicker";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowRight, Check, FileText, Library } from "lucide-react";
-import { useLocale } from "../i18n";
+import { isChinese, useLocale } from "../i18n";
 import { layout } from "../library/Organization";
 import type { LibraryDocument } from "../library";
 import WikiDocumentPicker from "../knowledge/WikiDocumentPicker";
@@ -661,7 +661,7 @@ export default function BriefPreparation({
           className="primary"
           disabled={busy || !canPlan}
           onClick={() =>
-            onPlan({ ...draft, projectId, english: language === "en" }, key)
+            onPlan({ ...draft, projectId, english: !isChinese(language) }, key)
           }
         >
           {t("发送前核对", "Preview request")}

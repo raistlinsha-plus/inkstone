@@ -1,4 +1,4 @@
-import { msg, systemMessage, useLocale } from "./i18n";
+import { isLanguage, languageNames, msg, systemMessage, useLocale } from "./i18n";
 import { isImeEvent } from "./platform/ime";
 import { getAppearance, setAppearance } from "./platform/appearance";
 import { useState, useRef, useEffect } from "react";
@@ -255,11 +255,12 @@ export default function SettingsModal({
           {t("语言 / Language", "Language / 语言")}
           <select value={preference} onChange={(event) => {
             const next = event.target.value;
-            if (next === "system" || next === "zh-CN" || next === "en") setPreference(next);
+            if (next === "system" || isLanguage(next)) setPreference(next);
           }}>
             <option value="system">{t("跟随系统", "Use system language")}</option>
-            <option value="zh-CN">{"简体中文"}</option>
-            <option value="en">English</option>
+            {Object.entries(languageNames).map(([code, name]) => (
+              <option key={code} lang={code} value={code}>{name}</option>
+            ))}
           </select>
         </label>
         <small>{msg("即时生效")}</small>
@@ -350,12 +351,11 @@ export default function SettingsModal({
         <label className="enable-row">
           <span>
             <Server size={17} />
-            {msg("启用")}{t("", " ")}
             {tab === "embedding"
-              ? msg("语义检索")
+              ? t("启用语义检索", "Enable semantic search")
               : tab === "chat"
-                ? msg("资料问答")
-                : msg("相关性重排")}
+                ? t("启用资料问答", "Enable chat with sources")
+                : t("启用相关性重排", "Enable reranking")}
           </span>
           <input
             type="checkbox"

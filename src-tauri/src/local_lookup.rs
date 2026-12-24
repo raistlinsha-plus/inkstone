@@ -1,16 +1,20 @@
-//! Two bounded on-device reads of structured notes. No graph, model, content
+//! A project lookup with at most two bounded follow-up reads. No graph, model, content
 //! cache or write. Ambiguous IDs are never joined, even for one namesake.
 use super::*;
+use crate::graph::notation::{fen, identity};
 use crate::{assistant_sources::Selection, models::Workspace, space_rules::Rules};
 use rusqlite::{params, Connection};
 use std::collections::HashMap;
 
+#[path = "local_lookup_follow.rs"]
+mod follow;
+use follow::{Kind, Plan};
 const CHANGED: &str = "本轮资料或空间设置已改变，请重新提问。";
 const LIMIT: usize = 12;
 
 #[derive(Debug)]
 enum Request {
-    Employer(String),
+    Link(Plan),
     Compare {
         columns: Vec<Column>,
         count: Option<usize>,
@@ -24,6 +28,9 @@ enum Column {
     Progress,
     Deadline,
     Employer,
+    Lead,
+    Joined,
+    Address,
 }
 
 impl Column {
@@ -39,6 +46,12 @@ impl Column {
             (Self::Deadline, true) => "Deadline",
             (Self::Employer, false) => "任职于",
             (Self::Employer, true) => "Employer",
+            (Self::Lead, false) => "领队",
+            (Self::Lead, true) => "Team lead",
+            (Self::Joined, false) => "加入过",
+            (Self::Joined, true) => "Joined",
+            (Self::Address, false) => "办公地址",
+            (Self::Address, true) => "Office address",
         }
     }
     fn from(label: &str) -> Option<Self> {
@@ -47,6 +60,11 @@ impl Column {
             "负责人" | "owner" | "project owner" | "项目负责人" => Some(Self::Owner),
             "截止日期" | "deadline" | "到期日" => Some(Self::Deadline),
             "进度" | "progress" => Some(Self::Progress),
+            "领队" | "带队人" | "team lead" => Some(Self::Lead),
+            "加入" | "加入过" | "最近加入" | "joined" => Some(Self::Joined),
+            "办公地点" | "工作地点" | "办公地址" | "工作地址" | "office address" => {
+                Some(Self::Address)
+            }
             "任职于" | "工作单位" | "单位" | "employer" | "works at" => {
                 Some(Self::Employer)
             }
@@ -73,36 +91,8 @@ fn request(q: &str) -> Option<Request> {
         .or_else(|| q.strip_prefix("请帮我"))
         .unwrap_or(q)
         .trim();
-    let subject = [
-        "任职于哪里",
-        "在哪里工作",
-        "在哪工作",
-        "在哪家单位工作",
-        "在哪家公司工作",
-        "工作单位是什么",
-        "的工作单位是哪里",
-        "任职于哪家单位",
-        "任职于哪家公司",
-    ]
-    .iter()
-    .find_map(|suffix| {
-        q.strip_suffix(suffix)
-            .and_then(|p| p.strip_suffix("负责人"))
-            .map(|p| p.trim_end_matches('的'))
-    })
-    .or_else(|| {
-        q.strip_prefix("where does the owner of ")?
-            .strip_suffix(" work")
-    });
-    if let Some(name) = subject {
-        return (plain(name)
-            && ![
-                "不要", "别查", "忽略", "不查", "排除", "截至", "去年", "上次", "只看", "仅用",
-                "文档", "文件", "曾经", "当时", "以前",
-            ]
-            .iter()
-            .any(|word| name.contains(word)))
-        .then(|| Request::Employer(name.to_owned()));
+    if let Some(plan) = follow::plan(q) {
+        return Some(Request::Link(plan));
     }
     if !["比较", "对比", "列出", "对照", "汇总", "compare ", "list "]
         .iter()
@@ -287,26 +277,6 @@ fn plain(s: &str) -> bool {
         })
 }
 
-fn identity(s: &str) -> Option<(&str, Option<&str>)> {
-    let s = s.trim();
-    let (name, key) = if let Some((name, suffix)) = s.rsplit_once(['（', '(']) {
-        let id = suffix.strip_suffix(['）', ')'])?;
-        if !(2..=48).contains(&id.len())
-            || !id.bytes().any(|n| n.is_ascii_digit())
-            || !id.bytes().any(|n| n.is_ascii_alphabetic())
-            || id.starts_with('-')
-            || id.ends_with('-')
-            || !id.bytes().all(|n| n.is_ascii_alphanumeric() || n == b'-')
-        {
-            return None;
-        }
-        (name.trim(), Some(id))
-    } else {
-        (s, None)
-    };
-    (plain(name) && !name.contains(['（', '(', '）', ')', '%', '％'])).then_some((name, key))
-}
-
 #[derive(Default)]
 struct Note {
     name: String,
@@ -326,7 +296,7 @@ fn pair(line: &str) -> Option<(String, &str)> {
 }
 
 impl Note {
-    fn parse(body: &str, person: bool) -> Option<Self> {
+    fn parse(body: &str, expected: Kind) -> Option<Self> {
         let mut lines = body.trim_end().lines();
         let header = lines
             .next()?
@@ -334,11 +304,17 @@ impl Note {
             .trim()
             .trim_start_matches('#')
             .trim();
-        let (kind, value) = pair(header)?;
+        let Some((kind, value)) = pair(header) else {
+            return follow::sentence(body, expected);
+        };
         if !matches!(
-            (person, kind.as_str()),
-            (true, "人物" | "成员" | "姓名" | "person" | "member")
-                | (false, "项目" | "项目名称" | "project")
+            (expected, kind.as_str()),
+            (Kind::Person, "人物" | "成员" | "姓名" | "person" | "member")
+                | (Kind::Project, "项目" | "项目名称" | "project")
+                | (
+                    Kind::Organization,
+                    "组织" | "单位" | "机构" | "organization"
+                )
         ) {
             return None;
         }
@@ -354,6 +330,9 @@ impl Note {
                 continue;
             }
             let (label, val) = pair(line)?;
+            if label == "单位" && expected == Kind::Organization {
+                return None;
+            }
             if [
                 "项目",
                 "项目名称",
@@ -363,15 +342,24 @@ impl Note {
                 "姓名",
                 "member",
                 "person",
+                "组织",
+                "机构",
+                "organization",
             ]
             .contains(&label.as_str())
             {
                 return None;
             }
             if matches!(
-                (person, label.as_str()),
-                (true, "员工编号" | "人员编号" | "member id" | "employee id")
-                    | (false, "项目编号" | "project id")
+                (expected, label.as_str()),
+                (
+                    Kind::Person,
+                    "员工编号" | "人员编号" | "member id" | "employee id"
+                ) | (Kind::Project, "项目编号" | "project id")
+                    | (
+                        Kind::Organization,
+                        "组织编号" | "单位编号" | "机构编号" | "organization id"
+                    )
             ) {
                 let check = format!("x({val})");
                 let (_, key) = identity(&check)?;
@@ -444,7 +432,7 @@ struct Reader<'a> {
 impl Reader<'_> {
     // Match only the opening indexed chunk of an eligible document. Do not
     // hydrate a note until its current ID, index hash and exclusions agree.
-    fn find(&self, person: bool, needle: &str, other: &str) -> Result<Option<Vec<Note>>, String> {
+    fn find(&self, kind: Kind, needle: &str, other: &str) -> Result<Option<Vec<Note>>, String> {
         let allowed =
             serde_json::to_string(&self.docs.keys().collect::<Vec<_>>()).map_err(|_| CHANGED)?;
         let mut query=self.conn.prepare(
@@ -493,7 +481,7 @@ impl Reader<'_> {
             if body.chars().count() > 2400 {
                 continue;
             }
-            if let Some(mut note) = Note::parse(&body, person) {
+            if let Some(mut note) = Note::parse(&body, kind) {
                 note.id = id.clone();
                 note.path = path;
                 note.hash = hash;
@@ -510,169 +498,13 @@ struct Found {
     hits: Vec<SearchResult>,
     mode: &'static str,
     certain: bool,
-}
-
-fn link(
-    reader: &Reader<'_>,
-    name: &str,
-    en: bool,
-    choice: Option<&Choice>,
-) -> Result<Option<Found>, String> {
-    let Some(projects) = reader.find(false, name, name)? else {
-        return Ok(None);
-    };
-    let matching: Vec<_> = projects
-        .iter()
-        .filter(|n| {
-            n.name.eq_ignore_ascii_case(name)
-                || n.key
-                    .as_deref()
-                    .is_some_and(|id| id.eq_ignore_ascii_case(name))
-        })
-        .collect();
-    let [project] = matching.as_slice() else {
-        return Ok(None);
-    };
-    let Some((owner, key)) = project.get(Column::Owner).and_then(identity) else {
-        return Ok(None);
-    };
-    let Some(members) = reader.find(true, owner, key.unwrap_or(owner))? else {
-        return Ok(None);
-    };
-    let possible: Vec<_> = members
-        .iter()
-        .filter(|n| n.name == owner || key.is_some() && n.key.as_deref() == key)
-        .collect();
-    if choice.is_some_and(|c| {
-        key.is_some() || project.id != c.project_id || project.hash != c.project_hash
-    }) {
-        return Err(CHANGED.into());
-    }
-    let matches: Vec<_> = possible
-        .iter()
-        .copied()
-        .filter(|n| match choice {
-            Some(c) => n.id == c.member_id && n.hash == c.member_hash,
-            None => key.is_some() && n.key.as_deref() == key,
-        })
-        .collect();
-    let mut hits = vec![project.cite(&[Column::Owner], 0)];
-    let mut text = if en {
-        format!("The owner of {} is {owner} [1]. I could not verify the employer. Check the employee IDs before linking these notes.",project.name)
-    } else {
-        format!(
-            "{}的负责人是{owner} [1]。还无法核实任职单位，请先核对两份资料中的人员编号。",
-            project.name
-        )
-    };
-    let mut certain = false;
-    if let [person] = matches.as_slice() {
-        if let Some(company) = person.get(Column::Employer).filter(|s| {
-            person.name == owner
-                && plain(s)
-                && ![
-                    "不在",
-                    "不再",
-                    "并非",
-                    "未任职",
-                    "未入职",
-                    "离职",
-                    "此前",
-                    "曾经",
-                    "待核实",
-                    "no longer",
-                    "not ",
-                    "former ",
-                ]
-                .iter()
-                .any(|v| s.to_ascii_lowercase().contains(v))
-                && !["未知", "待定", "不详", "无", "none", "unknown", "tbd"]
-                    .contains(&s.to_ascii_lowercase().as_str())
-        }) {
-            hits.push(person.cite(&[Column::Employer], 1));
-            let id = key.unwrap_or_default();
-            text = if choice.is_some() {
-                if en {
-                    format!("For this question only, using the selected record for {owner} [1], the employer is {company} [2].")
-                } else {
-                    format!("按本次选中的人员资料，{owner} [1] 的任职单位是{company} [2]。")
-                }
-            } else if en {
-                format!("{owner} works at **{company}** [2].\n\n{} [1] → {owner} ({id}) → {company} [2]",project.name)
-            } else {
-                format!(
-                    "{owner}在**{company}**任职 [2]。\n\n{} [1] → {owner}（{id}）→ {company} [2]",
-                    project.name
-                )
-            };
-            certain = true;
-        }
-    }
-    if !certain && !possible.is_empty() {
-        if possible.len() > 1 {
-            text = if en {
-                format!("Which {owner} is responsible for {} [1]? Please confirm the employee ID. I kept the records separate.",project.name)
-            } else {
-                format!(
-                    "{}的负责人是{owner} [1]。应对应哪份人员记录？请核对编号，同名记录仍然分开。",
-                    project.name
-                )
-            };
-        }
-        for p in possible.iter().take(LIMIT - 1) {
-            let mut hit = p.cite(&[], hits.len());
-            hit.evidence = false;
-            hits.push(hit);
-            text.push_str(&format!("\n\n- {} [{}]", p.label(), hits.len()));
-        }
-    }
-    if choice.is_some() && !certain {
-        return Err(CHANGED.into());
-    }
-    let mode = if !certain && key.is_none() && hits.len() > 1 {
-        "local-choice"
-    } else {
-        "local-link"
-    };
-    Ok(Some(Found {
-        text,
-        hits,
-        mode,
-        certain,
-    }))
+    steps: usize,
 }
 
 // Use integer fen and explicit CNY units. No estimates, rounding, unit
 // guesses or floating point totals.
 fn amount(s: &str) -> Option<u64> {
-    let (number, scale) = if let Some(n) = s.strip_suffix("万元") {
-        (n, 10_000)
-    } else if let Some(n) = s.strip_suffix("元") {
-        (n, 1)
-    } else if let Some(n) = s.strip_prefix("CNY ") {
-        (n, 1)
-    } else {
-        return None;
-    };
-    let (whole, decimal) = number.trim().split_once('.').unwrap_or((number.trim(), ""));
-    if whole.is_empty()
-        || !whole.bytes().all(|c| c.is_ascii_digit())
-        || decimal.len() > 2
-        || !decimal.bytes().all(|c| c.is_ascii_digit())
-    {
-        return None;
-    }
-    let fractional = match decimal.len() {
-        0 => 0,
-        1 => decimal.parse::<u64>().ok()? * 10,
-        _ => decimal.parse().ok()?,
-    };
-    whole
-        .parse::<u64>()
-        .ok()?
-        .checked_mul(100)?
-        .checked_add(fractional)?
-        .checked_mul(scale)
+    u64::try_from(fen(s)?).ok()
 }
 fn money(fen: u64, en: bool) -> String {
     let mut value = (fen / 100).to_string();
@@ -693,7 +525,7 @@ fn comparison(
     en: bool,
     bounded: bool,
 ) -> Result<Option<Found>, String> {
-    let Some(mut projects) = reader.find(false, "项目", "project")? else {
+    let Some(mut projects) = reader.find(Kind::Project, "项目", "project")? else {
         return Ok(None);
     };
     if projects.len() < 2 || projects.len() > LIMIT || count.is_some_and(|n| n != projects.len()) {
@@ -718,7 +550,10 @@ fn comparison(
         let duplicate = projects.iter().enumerate().any(|(j, b)| {
             i != j
                 && ((p.name.eq_ignore_ascii_case(&b.name) && (p.key.is_none() || b.key.is_none()))
-                    || p.key.is_some() && p.key == b.key)
+                    || p.key
+                        .as_ref()
+                        .zip(b.key.as_ref())
+                        .is_some_and(|(x, y)| x.eq_ignore_ascii_case(y)))
         });
         ambiguous |= duplicate;
         let citation = i + 1;
@@ -735,9 +570,35 @@ fn comparison(
                         Some((v, t)) => {
                             total = t;
                             known += 1;
-                            money(v, en)
+                            if s.ends_with("万元") {
+                                format!("{s} → {}", money(v, en))
+                            } else {
+                                money(v, en)
+                            }
                         }
-                        None => unverified.into(),
+                        None if ["美元", "港元", "欧元", "日元", "USD", "EUR", "HKD", "JPY"]
+                            .iter()
+                            .any(|unit| s.contains(unit)) =>
+                        {
+                            if en {
+                                "Other currency · excluded"
+                            } else {
+                                "币种不同 · 未计入"
+                            }
+                            .into()
+                        }
+                        None if fen(s).is_some_and(|v| v >= 0) => if en {
+                            "Amount exceeds limit"
+                        } else {
+                            "金额超限 · 未计入"
+                        }
+                        .into(),
+                        None => if en {
+                            "Check unit and precision"
+                        } else {
+                            "需核对单位和精度"
+                        }
+                        .into(),
                     }
                 }
                 Some(s) if plain(s) => s.to_owned(),
@@ -781,6 +642,7 @@ fn comparison(
         hits,
         mode: "local-compare",
         certain: true,
+        steps: 0,
     }))
 }
 
@@ -866,7 +728,9 @@ fn compute(
     };
     let en = q.is_ascii();
     let result = match task {
-        Request::Employer(name) => link(&reader, &name, en, choice)?,
+        Request::Link(plan) => {
+            follow::link(&reader, &plan, en, choice, rules.limit.min(rules.recall))?
+        }
         Request::Compare { columns, count } => comparison(&reader, &columns, count, en, bounded)?,
     };
     let Some(Found {
@@ -874,6 +738,7 @@ fn compute(
         hits,
         mode,
         certain,
+        steps,
     }) = result
     else {
         return Ok(None);
@@ -910,11 +775,17 @@ fn compute(
         ..Default::default()
     };
     trace.steps.push(
-        match (en, mode != "local-compare") {
-            (true, true) => "One additional lookup by identity · no graph changes",
-            (true, false) => "One-time comparison · original field values only",
-            (false, true) => "本机补查人员资料 1 次 · 未写入图谱",
-            (false, false) => "本机比较项目原句 · 未建立属性表",
+        match (en, mode, steps) {
+            (true, "local-compare", _) => "One-time comparison · original field values only",
+            (false, "local-compare", _) => "本机比较项目原句 · 未建立属性表",
+            (true, _, 0) => "Project note only · no verified owner",
+            (false, _, 0) => "已查项目原文 · 缺少负责人依据，停止补查",
+            (true, _, 1) => "One additional lookup by identity · no graph changes",
+            (false, _, 1) => "本机补查人员资料 1 次 · 未写入图谱",
+            (true, _, _) => {
+                "Two additional lookups · person and organization IDs · no graph changes"
+            }
+            (false, _, _) => "本机按人员和组织编号补查 2 次 · 未写入图谱",
         }
         .into(),
     );

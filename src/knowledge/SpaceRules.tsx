@@ -539,8 +539,8 @@ export function SpaceRulesPanel({
             </label>
             <small className="sr-wide">
               {t(
-                "在本轮范围内按编号补查一次原文，或生成临时比较表。不会建立图谱或增加模型调用。",
-                "Check one more source by ID or compare projects within this scope. No saved graph or extra model call.",
+                "在本轮范围内按编号最多补查两次原文，或生成临时比较表。不会建立图谱或增加模型调用。",
+                "Check up to two more sources by ID or compare projects within this scope. No saved graph or extra model call.",
               )}
             </small>
             <label className="sr-check">

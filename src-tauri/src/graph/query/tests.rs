@@ -927,3 +927,99 @@ fn polite_queries_preserve_ids_and_date_phrases_require_date_fields() {
         assert!(ask(&g, q).is_none(), "{q}");
     }
 }
+
+#[test]
+fn reviewed_project_titles_and_employer_wording_do_not_force_another_choice() {
+    for inline in [false, true] {
+        let mut g = keyed_project();
+        g.schema.fields.last_mut().unwrap().name = "项目编号".into();
+        if inline {
+            g.entities[0].name = "猫咪相册整理（P-001）".into();
+            g.facts.pop();
+        } else {
+            g.entities[0].name = "猫咪相册整理".into();
+        }
+        let mut namesake = g.entities[1].clone();
+        namesake.id = "other".into();
+        g.entities.push(namesake);
+        g.facts.push(Fact {
+            subject: "other".into(),
+            id: "other-job".into(),
+            ..g.facts[1].clone()
+        });
+        for name in ["猫咪相册整理", "P-001"] {
+            for term in ["任职于哪里", "在哪里工作", "在哪家单位工作"] {
+                let q = format!("{name}的负责人{term}？");
+                let r = ask(&g, &q).unwrap_or_else(|| panic!("{q}"));
+                assert_eq!(r.status, "full", "{q}");
+                assert!(r.ids.contains(&"owner".into()) && r.ids.contains(&"employer".into()));
+                assert!(!r.ids.contains(&"other-job".into()));
+                assert!(r.text.ends_with("石桥公司"));
+                if term == "在哪里工作" {
+                    assert!(r.text.contains("任职单位"));
+                }
+                assert_eq!(seeds(&g, &q), vec!["p"]);
+            }
+        }
+        for q in [
+            "请帮我整理猫咪相册整理的负责人在哪里工作？",
+            "猫咪相册整理的负责人在哪里工作，地址呢？",
+            "P-001A 的负责人在哪里工作？",
+            "猫咪相册整理的负责人在哪里工作过？",
+        ] {
+            assert!(ask(&g, q).is_none(), "{q}");
+        }
+        let q = "猫咪相册整理的负责人在哪里工作？";
+        g.facts[1].status = "pending".into();
+        assert_ne!(ask(&g, q).unwrap().status, "full");
+        g.facts[1].status = "accepted".into();
+        g.schema.fields.push(Field {
+            id: "office".into(),
+            name: "办公地点".into(),
+            kind: "text".into(),
+            from: "人物".into(),
+            ..Default::default()
+        });
+        g.facts.push(Fact {
+            subject: "a".into(),
+            id: "office-a".into(),
+            predicate: "office".into(),
+            value: "北区".into(),
+            ..g.facts[2].clone()
+        });
+        let r = ask(&g, q).unwrap();
+        assert_eq!(r.status, "clarify");
+        assert!(r.choices.is_empty() && !r.text.contains("石桥公司"));
+    }
+}
+
+#[test]
+fn project_header_ids_are_read_only_and_conflicts_are_not_counted() {
+    let mut g = keyed_project();
+    g.schema.fields.last_mut().unwrap().name = "项目编号".into();
+    g.entities[0].name = "远航计划（P-002）".into();
+    for name in ["远航计划", "P-002", "P-001"] {
+        let q = format!("{name}的负责人在哪里工作？");
+        assert_eq!(ask(&g, &q).unwrap().status, "conflict");
+        assert!(seeds(&g, &q).is_empty());
+    }
+    let total = "项目预算合计多少？";
+    assert_ne!(ask(&g, total).unwrap().status, "full");
+    g.facts.pop();
+    let r = ask(&g, total).unwrap();
+    assert_eq!(r.status, "full", "{}", r.text);
+    assert!(r.text.contains("2.45元"));
+    g.entities.push(Entity {
+        id: "dup".into(),
+        name: "另一个计划（P-002）".into(),
+        kind: "项目".into(),
+        ..Default::default()
+    });
+    g.facts.push(Fact {
+        id: "dup-budget".into(),
+        subject: "dup".into(),
+        ..g.facts[2].clone()
+    });
+    assert_ne!(ask(&g, total).unwrap().status, "full");
+    assert_eq!(ask(&g, "P-002的预算是多少？").unwrap().status, "ambiguous");
+}

@@ -1,6 +1,6 @@
 import { PondJourney, PondSettings } from "./PondView";
 import { pondChange, type PondAction } from "./pond";
-import { msg, useLocale, type Message } from "../i18n";
+import { isChinese, msg, useLocale, type Message } from "../i18n";
 import {
   useCallback,
   useEffect,
@@ -1552,7 +1552,7 @@ export default function CompanionDock({
                 >
                   {selected === "aji"
                     ? t("选择阿霁", "Choose Aji")
-                    : language === "en"
+                    : !isChinese(language)
                       ? `Meet ${characterProfiles()[selected].name}`
                       : `与${characterProfiles()[selected].name}相遇`}
                 </button>

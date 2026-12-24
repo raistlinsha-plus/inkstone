@@ -1078,3 +1078,25 @@ test("space maintenance keeps legacy references local until explicit selection, 
   }));
   expect(api.invoke.mock.calls.some(([name]) => name === "wiki_removal_impact")).toBe(false);
 });
+
+test("batch preview follows changed grants, excludes citation-only notes, and reflects pause before saving", async () => {
+  api.listen.mockResolvedValue(() => {});
+  const docs = Array.from({length:8},(_,i)=>({...view.documents[0],id:"n"+i,title:"资料"+i+".md"}));
+  api.invoke.mockImplementation(async (command)=>{
+    if(command!=="wiki_status") throw Error(command);
+    return {...status, observedRecipient:"slot", remainingCalls:3,
+      policy:{...status.policy,documentIds:docs.map(d=>d.id), maintenanceIds:docs.slice(0,7).map(d=>d.id),autoDraft:true},
+      coverage:docs.map((d,i)=>({documentId:d.id,status:i===0?"unavailable":"pending",title:d.title})),
+    };
+  });
+  render(<WikiPanel settingsOnly projectId="space" workspaceRoot={root} view={{...view,documents:docs}}
+    provider={{baseUrl:"https://fixture.invalid",model:"fixture"}} onClose={vi.fn()} onImport={vi.fn()} onOpenSource={vi.fn()}/>);
+  const panel=within(await screen.findByRole("group",{name:"下次整理范围"}));
+  expect(panel.getAllByRole("listitem").map(n=>n.textContent)).toEqual(docs.slice(1,6).map(d=>d.title));
+  fireEvent.click(screen.getByRole("checkbox",{name:/资料1.md/}));
+  expect(panel.getAllByRole("listitem").map(n=>n.textContent)).toEqual(docs.slice(2,7).map(d=>d.title));
+  fireEvent.click(screen.getByRole("checkbox",{name:"暂停维护"}));
+  expect(panel.queryAllByRole("listitem")).toHaveLength(0);
+  expect(panel.getByText(/原有自动维护授权仍有效/)).toBeTruthy();
+  expect(api.invoke.mock.calls.every(([cmd])=>cmd==="wiki_status")).toBe(true);
+});

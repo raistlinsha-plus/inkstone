@@ -92,6 +92,15 @@
 .space-nav-menu button:focus-visible {
   outline-offset: -2px;
 }
+/* Keep captions legible without overlapping the document pane. Compact
+   layouts retain icon-only buttons and the existing keyboard hints. */
+@media (min-height: 591px) and (min-width: 961px) {
+  :root:is(:lang(ja), :lang(fr), :lang(de)) .workspace-shell .workspace-rail:has(.space-nav) {
+    --rail-button-size: 66px;
+    width: 76px;
+    min-width: 76px;
+  }
+}
 @media (max-height: 590px), (max-width: 960px) {
   .workspace-shell .workspace-rail:has(.space-nav) {
     --rail-button-size: 35px;

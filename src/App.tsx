@@ -52,6 +52,7 @@ import { retrievalLabel, rerankLabel } from "./knowledge/retrievalLabels";
 import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOptions";
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
 import WikiPanel from "./knowledge/WikiPanel";
+import {DecisionDialog,type Seed as DecisionSeed} from "./knowledge/Decisions";
 import {answerTopicHints, type TopicHint} from "./knowledge/answerTopic";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -655,6 +656,8 @@ export default function App() {
     target?: InsertionTarget;
     general?: boolean;
   }>(null);
+  const [decisionSeed,setDecisionSeed]=useState<DecisionSeed>();
+  useEffect(()=>setDecisionSeed(undefined),[workspace?.root]);
   const [clip,setClip]=useState<Clip>();
   const [answerTitle, setAnswerTitle] = useState("");
   const [answerProject, setAnswerProject] = useState("");
@@ -4744,6 +4747,9 @@ export default function App() {
           if(content!==disk)requestAnimationFrame(()=>{if(docRef.current===next)void saveCurrent().catch(fail)});
         }}
       />}
+      {decisionSeed&&decisionSeed.project===workspace?.managedProjectId&&<DecisionDialog seed={decisionSeed} close={()=>setDecisionSeed(undefined)} done={()=>{
+        setDecisionSeed(undefined);notify(t("已保存到空间设置中的「决定与比较」","Saved to Decisions and comparisons in space settings"))
+      }}/>}
       {clip&&<NoteClip clip={clip} close={()=>setClip(undefined)} created={async project=>{
         await refreshLibrary();
         if(project===workspaceRef.current?.managedProjectId){setIndexDirty(true);await refreshFiles();}
@@ -6143,6 +6149,18 @@ export default function App() {
                        setClip({conversation:assistant.conversation.id,turn:turn.id,candidate:candidate.id,general:generalAsk,
                          project:generalAsk?undefined:workspace?.managedProjectId??undefined,text,selected});
                     }:undefined}
+                    prepareDecision={workspace?.managedProjectId ? (turn,choices,record) => {
+                      const project=workspace.managedProjectId;
+                      if (!project || ((generalAsk || turn.sources?.projectId) && turn.sources?.projectId!==project) || turn.sources?.image || turn.sources?.attachments?.length) return;
+                      return () => {
+                        if (navigationBlocked() || workspaceRef.current?.managedProjectId!==project) return;
+                        const allowed=turn.sources?.documentIds;
+                        const hints=answerTopicHints(project,libraryView,choices).filter(h=>!allowed?.length||allowed.includes(h.documentId)).slice(0,12);
+                        const comparison=record.snapshot?.retrievalMode==="local-compare";
+                        if(comparison && hints.length!==choices.length){notify(t("请核对来源范围","Check the source scope"));return}
+                        setDecisionSeed({project,question:turn.question.slice(0,1500),answer:record.text,hints,comparison});
+                      }
+                    } : undefined}
                     prepareTopic={workspace?.managedProjectId ? (turn, choices) => {
                       const projectId = workspace.managedProjectId;
                       if(!projectId || turn.sources?.topic || turn.sources?.image

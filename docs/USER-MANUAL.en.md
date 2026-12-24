@@ -1,12 +1,14 @@
-# Inkstone desktop user guide · v3.6.0
+# Inkstone desktop user guide · v3.7.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.6.0 walkthrough](DELIVERY-v3.6.0.en.md)
+[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.7.0 walkthrough](DELIVERY-v3.7.0.en.md)
 
-**Version** [3.6.0 stable (10322)](DELIVERY-v3.6.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+**Version** [3.7.0 stable (10323)](DELIVERY-v3.7.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+
+**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
 
 ## Ask your own notes first
 
-[Try two short notes](DELIVERY-v3.6.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+[Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
 
 Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
@@ -17,7 +19,7 @@ Choose **Manage this space → Knowledge topics** for draft preparation. After a
 3. Stage the selection to review affected lines first. Use **Show all pending** to include earlier work. Restore access to unavailable notes before trying again.
 4. Confirm or reject the evidence. Undo a step or choose **Discard batch** to discard every unsaved change since staging. Save pending work or use **Save and ask** when a question is suggested.
 
-[Try changing a budget](DELIVERY-v3.6.0.en.md)
+[Try changing a budget](DELIVERY-v3.7.0.en.md)
 
 **Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
 

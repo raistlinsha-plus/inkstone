@@ -1,6 +1,6 @@
-# 砚台 Inkstone 3.6.0 的 4A 架构
+# 砚台 Inkstone 3.7.0 的 4A 架构
 
-[正式版 v3.6.0（10322）](DELIVERY-v3.6.0.md) · [早期版本 2.21.0](DELIVERY-v2.21.0.md)
+[正式版 v3.7.0（10323）](DELIVERY-v3.7.0.md) · [早期版本 2.21.0](DELIVERY-v2.21.0.md)
 
 知识图谱与属性表由空间管理进入。属性映射只复用有原句支持的锁定值，关系和身份仍需核对。笔记更新后的流程由本机预览、用户决定、事务内复核三步组成。召回时再检查来源与查询范围。见[问答链路](QA-PIPELINE.zh-CN.md)和[本机评测](../evals/v3.5/README.md)。
 
@@ -133,3 +133,8 @@ React 在系统 WebView 内显示界面。Markdown 和 JSON 的结构化切片�
 ---
 
 [架构与代码索引](ARCHITECTURE-4A.md) · [技术栈](TECH-STACK.md) · [两篇笔记练习](../examples/v1.18-workbench/README.md) · [分组实测](../evals/v2.0.4/README.md)
+
+
+### 3.7 实现说明
+
+`local_lookup_follow.rs` 在同一授权范围内按编号进行有限补查。`decisions.rs` 使用本机 SQLite、版本号和原文摘要保存个人决定。旧版本是历史记录。`answerVisual.ts` 从 Markdown 语法树读取表格与步骤，组件只接收有限的文本与引用编号。公式在本机通过 KaTeX 输出 MathML。

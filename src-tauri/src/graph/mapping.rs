@@ -141,7 +141,7 @@ pub(super) fn rows(g: &Graph, input: &Input, row: &Value, rules: &[Rule]) -> Vec
             let normalized = extract::normalized(field, value.trim(), None);
             if numeric
                 && (normalized.is_none()
-                    || (!count && !value.trim().ends_with(&field.unit))
+                    || (!count && !super::notation::explicit(value, &field.unit))
                     || !validate::number_in(quote, normalized.as_deref().unwrap_or(""), field))
             {
                 preview.reason = "unit";
@@ -405,10 +405,30 @@ mod tests {
     }
 
     #[test]
+    fn mapped_budget_keeps_the_original_quote_and_exact_yuan() {
+        for (raw, expected) in [
+            ("0.075万元", "750"),
+            ("0.08 万元", "800"),
+            ("CNY 3.50", "3.5"),
+        ] {
+            let (g, mut input, rules, mut row) = example();
+            input.text = input.text.replace("1200元", raw);
+            row["cells"]["c3"]["hits"][0]["value"] = json!(raw);
+            row["cells"]["c3"]["accepted"] = json!(raw);
+            let result = rows(&g, &input, &row, &rules);
+            let r = &result[1];
+            assert_eq!(r.reason, "", "{r:?}");
+            let fact = r.fact.as_ref().unwrap();
+            assert_eq!(fact.value, expected);
+            assert_eq!(fact.quote, format!("预算：{raw}"));
+        }
+    }
+
+    #[test]
     fn unit_date_and_anchor_are_mandatory() {
         let (g, mut input, rules, mut row) = example();
-        input.text = "无标识正文\n负责人：许青\n预算：1200万元\n启动日：2026年2月30日".into();
-        for (field, val) in [("c3", "1200万元"), ("c4", "2026年2月30日")] {
+        input.text = "无标识正文\n负责人：许青\n预算：1200万美元\n启动日：2026年2月30日".into();
+        for (field, val) in [("c3", "1200万美元"), ("c4", "2026年2月30日")] {
             row["cells"][field]["hits"][0]["value"] = json!(val);
             row["cells"][field]["accepted"] = json!(val);
         }

@@ -1053,6 +1053,10 @@ pub(super) async fn run(
         if plan.input.is_empty() {
             return persist_output(state, ws, space, &plan, serde_json::json!({"pages": []}), &job, generation);
         }
+        // Re-check a queued plan before opening credentials. A provider lookup
+        // may itself suspend, so this does not replace the checks below.
+        still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
+        verify_inputs(&state.data_dir, ws, space, &plan)?;
         let key = crate::model_catalog::chat_key(state, &provider, &job.cancelled).await?;
         still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
         {
@@ -1076,6 +1080,7 @@ pub(super) async fn run(
             store::reserve_call(&tx, space)?;
             tx.commit().map_err(error)?;
         }
+        verify_inputs(&state.data_dir, ws, space, &plan)?;
         still_authorized(state, ws, space, generation, &plan.policy, &job.cancelled)?;
         let output = tokio::time::timeout(
             Duration::from_secs(45),

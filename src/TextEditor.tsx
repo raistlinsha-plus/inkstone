@@ -53,6 +53,8 @@ import { trackSourceSelection, scanTrackedTasks, readTaskMarker } from "./conten
 import { configureTrackedTasks, taskClipboardPlugin } from "./rich/trackedTasks";
 import { taskRowsPlugin } from "./rich/taskRows";
 import { commentBlockSchema, commentBlocks, commentDeletion, configureInlineComments } from "./rich/comments";
+import { formulaInput, formulaParser, formulaSchema, formulaView, type FormulaEdit } from "./rich/formulas";
+import FormulaDialog from "./rich/FormulaDialog";
 import { safeInlineBreaks } from "./rich/breaks";
 import {
   commandIcon,
@@ -175,6 +177,8 @@ export default function TextEditor({
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const visual = useRef<Crepe | null>(null);
+  const [formulaEdit, setFormulaEdit] = useState<FormulaEdit>();
+  useEffect(() => { setFormulaEdit(undefined); }, [mode, viewKey]);
   const [readyVersion, setReadyVersion] = useState(0);
   const latest = useRef({
     content,
@@ -830,6 +834,8 @@ export default function TextEditor({
     }, onOpenTask ? id => latest.current.onOpenTask?.(id) : undefined)));
     let lastObject = "";
     crepe.editor.use(safeInlineBreaks);
+    crepe.editor.use(formulaParser).use(formulaSchema).use(formulaInput)
+      .use(formulaView(setFormulaEdit, (structure) => publishStructure.current(structure)));
     crepe.editor.config(configureInlineComments);
     crepe.editor.use(commentBlocks).use(commentBlockSchema).use(commentDeletion);
     crepe.editor.use($prose(() => identityPlugin(viewKey, content)));
@@ -1336,6 +1342,8 @@ export default function TextEditor({
     }
   }, [line, mode, readyVersion]);
   return (
+    <>
+    {formulaEdit && <FormulaDialog edit={formulaEdit} close={() => setFormulaEdit(undefined)} />}
     <div
       className={`editor-surface ${mode}`}
       ref={root}
@@ -1427,5 +1435,6 @@ export default function TextEditor({
         }
       }}
     />
+    </>
   );
 }

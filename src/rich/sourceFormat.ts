@@ -13,6 +13,24 @@ export function sourceFormat(
   to: number,
 ) {
   const selection = input.slice(from, to);
+  if (id === "math" || id === "inline-math") {
+    const display = id === "math";
+    const body = selection || "E = mc^2";
+    const before = display
+      ? (from && input[from - 1] !== "\n" ? "\n\n" : "") + "$$\n"
+      : "$";
+    const after = display
+      ? "\n$$" + (to < input.length && input[to] !== "\n" ? "\n\n" : "")
+      : "$";
+    const anchor = from + before.length;
+    return {
+      from,
+      to,
+      insert: before + body + after,
+      anchor,
+      head: anchor + body.length,
+    };
+  }
   const mark = delimiters[id];
   if (mark) {
     const wrapped =

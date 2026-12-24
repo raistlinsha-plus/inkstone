@@ -562,7 +562,9 @@ export default function GraphPanel({
                 notify(t("正在停止…", "Stopping…"));
               }}
             >
-              {t("停止提取", "Stop extraction")}
+              {tab === "changes"
+                ? t("停止预览", "Stop preview")
+                : t("停止提取", "Stop extraction")}
             </button>
           )}
           {g && (

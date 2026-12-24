@@ -270,17 +270,19 @@ fn key_headings(g: &Graph, data: &HashMap<String, Input>) -> HashMap<String, (us
         .map(|p| &p.id)
         .collect();
     let mut out = HashMap::new();
-    if keys.is_empty() {
-        return out;
-    }
     let entities: HashMap<_, _> = g.entities.iter().map(|e| (&e.id, e)).collect();
     let mut positions: HashMap<_, Vec<_>> = HashMap::new();
-    for f in g
-        .facts
-        .iter()
-        .filter(|f| f.status == "accepted" && keys.contains(&f.predicate))
-    {
+    for f in g.facts.iter().filter(|f| {
+        f.status == "accepted"
+            && (keys.contains(&f.predicate)
+                || entities
+                    .get(&f.subject)
+                    .is_some_and(|e| notation::project(e).is_some()))
+    }) {
         positions.entry((&f.doc, f.line)).or_default().push(f);
+    }
+    if positions.is_empty() {
+        return out;
     }
     for (doc, input) in data {
         let mut heading = None;

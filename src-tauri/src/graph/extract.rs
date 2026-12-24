@@ -198,6 +198,13 @@ pub(super) fn normalized(field: &Field, raw: &str, year: Option<i32>) -> Option<
     }
     match field.kind.as_str() {
         "number" => {
+            if field.unit == "元" && super::notation::explicit(raw, "元") {
+                let n = super::notation::fen(raw)?;
+                // Keep the spelling of existing yuan facts and their stable IDs.
+                if raw.ends_with("万元") || raw.starts_with("CNY ") {
+                    return Some(super::notation::yuan(n));
+                }
+            }
             let count = matches!(field.id.as_str(), "registered" | "capacity");
             let raw = if count && field.unit == "人" {
                 raw.strip_suffix("人次").unwrap_or(raw)
@@ -347,7 +354,7 @@ impl<'a> Draft<'a> {
                 || (self.method == "local"
                     && !field.unit.is_empty()
                     && !matches!(field.id.as_str(), "registered" | "capacity")
-                    && !raw.trim_end().ends_with(&field.unit)))
+                    && !super::notation::explicit(raw, &field.unit)))
         {
             return false;
         }

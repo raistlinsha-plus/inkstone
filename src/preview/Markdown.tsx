@@ -1,3 +1,7 @@
+import {Card} from "../assistant/AnswerVisuals";
+import {answerVisuals} from "../assistant/answerVisual";
+import { lazy, Suspense } from "react";
+import { formulaParts } from "../content/formulas";
 import { boardCardId } from "../board/outline";
 import { msg, translate as t } from "../i18n";
 import {
@@ -34,6 +38,8 @@ import {
   type AnswerSourceLink,
 } from "../content/answerSourceLink";
 import { contentBlockIdentities } from "./blockIdentity";
+
+const FormulaBlock = lazy(() => import("./FormulaBlock"));
 
 type ReadNode = MarkdownNode & {
   start?: number | null;
@@ -106,6 +112,8 @@ function slug(text: string) {
 }
 export default function Markdown({
   source,
+  visualQuestion,
+  startTable,
   path,
   onApply,
   onLocate,
@@ -124,6 +132,8 @@ export default function Markdown({
   rejectedCharts,
 }: {
   source: string;
+  visualQuestion?:string;
+  startTable?:boolean;
   path: string;
   onApply?: (base: string, next: string) => void;
   onLocate?: (line: number) => void;
@@ -142,6 +152,8 @@ export default function Markdown({
   rejectedCharts?: number[];
 }) {
   const ast = useMemo(() => parseMarkdown(source), [source]);
+  const visuals = useMemo(() => readOnly && !pending && visualQuestion
+    ? answerVisuals(visualQuestion,source,ast) : [], [visualQuestion,readOnly,pending,source,ast]);
   const taskRows = useMemo(() => new Map(scanTrackedTasks(source, ast).map(row => [row.line, row])), [source, ast]);
   const blocks = useMemo(() => codeBlocks(source, ast), [source, ast]);
   const identities = useMemo(
@@ -294,6 +306,15 @@ export default function Markdown({
     switch (node.type) {
       case "root":
         return <div key={key}>{children()}</div>;
+      case "inkFormula": {
+        const raw = node.value ?? "";
+        const { body, display } = formulaParts(raw);
+        return (
+          <Suspense key={key} fallback={raw}>
+            <FormulaBlock source={body} display={display} raw={raw} />
+          </Suspense>
+        );
+      }
       case "text": {
         const content = text(node.value ?? "", key, allowCitations);
         return mapPassages
@@ -624,7 +645,15 @@ export default function Markdown({
       className={`markdown-preview${readOnly ? " markdown-reading" : ""}`}
       aria-label={label}
     >
-      {render(ast, "root")}
+      {visuals.length ? <div>{ast.children?.map((node,i)=>{
+        const v=visuals.find(candidate=>candidate.offset===node.position.start.offset);
+        const original=render(node,`root:${i}`);
+        if(!v)return original;
+        return <Card startTable={startTable} key={viewKey+"-"+v.offset+v.source} original={original} v={v}
+          citations={citations?.map(Boolean)??[]} open={(index,trigger)=>{
+            const item=citations?.[index]; if(item)onCitation?.(item,trigger);
+          }}/>;
+      })}</div> : render(ast, "root")}
     </article>
   );
 }
