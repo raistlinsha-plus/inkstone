@@ -22,9 +22,9 @@ export default function Titlebar({
       <div className="traffic-space" data-tauri-drag-region />
       <div className="titlebar-sidebar-control">{sidebarToggle}</div>
       <span className="titlebar-name" data-tauri-drag-region>
-        {language === "zh-CN" && (
+        {(language === "zh-CN" || language === "zh-TW") && (
           <>
-            砚台 <span>/</span>{" "}
+            {language === "zh-TW" ? "硯臺" : "砚台"} <span>/</span>{" "}
           </>
         )}
         Inkstone

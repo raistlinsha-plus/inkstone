@@ -173,6 +173,9 @@ pub(super) fn number_in(q: &str, value: &str, field: &Field) -> bool {
         .strip_suffix(&field.unit)
         .unwrap_or(value)
         .trim();
+    if field.unit == "元" && super::notation::converted_in(q, n) {
+        return true;
+    }
     if number_literal(q, n, field) {
         return true;
     }
@@ -301,6 +304,24 @@ fn numeric_values_must_preserve_sign_scale_and_units() {
         assert!(!number_in(bad, "30", &p), "{bad}");
     }
     assert!(number_in("预算为 30.75 元。", "30.75", &p));
+    for (quote, value) in [
+        ("预算 0.075 万元。", "750"),
+        ("1,200万元", "12000000"),
+        ("CNY 35.5", "35.5"),
+    ] {
+        assert!(number_in(quote, value, &p), "{quote}");
+    }
+    for bad in [
+        "0.075万元/人",
+        "-0.075万元",
+        "1.075万元",
+        "1,0.075万元",
+        "0.075万美元",
+        "USD 750",
+        "CNY 750.01",
+    ] {
+        assert!(!number_in(bad, "750", &p), "{bad}");
+    }
     p.id = "registered".into();
     p.unit = "人".into();
     for good in ["人数：30 人。", "人数：30人次", "| 30 |"] {
@@ -335,6 +356,22 @@ pub(super) fn supported(g: &Graph, f: &Fact, input: &Input) -> bool {
             if let Some(e) = object {
                 names(e, token)
             } else if field.kind == "number" {
+                if field.unit == "元"
+                    && (token.ends_with("万元")
+                        || token.starts_with("cny")
+                        || token.starts_with("CNY "))
+                {
+                    // tight() removed spaces and case. Recheck the original line
+                    // as well, so binding to a normalized token cannot forge CNY.
+                    let literal = if let Some(n) = token.strip_prefix("cny") {
+                        format!("CNY {n}")
+                    } else {
+                        token.into()
+                    };
+                    return super::notation::fen(&literal).is_some_and(|n| {
+                        super::notation::fen(&format!("{}元", f.value)) == Some(n)
+                    }) && number_in(&f.quote, &f.value, field);
+                }
                 let raw = if field.unit == "人"
                     && matches!(field.id.as_str(), "registered" | "capacity")
                 {

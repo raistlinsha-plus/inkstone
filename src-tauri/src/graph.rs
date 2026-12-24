@@ -215,6 +215,7 @@ fn err(e: impl std::fmt::Display) -> String {
 
 mod linked;
 pub(crate) mod mapping;
+pub(crate) mod notation;
 pub(crate) mod refresh;
 pub(crate) mod revision;
 pub(crate) mod service;
@@ -231,3 +232,6 @@ mod model;
 pub(crate) mod practice;
 mod query;
 pub(crate) mod recall;
+
+#[cfg(test)]
+mod eval37;

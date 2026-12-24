@@ -225,18 +225,23 @@ fn comparison_skips_conflicts_and_mixed_units() {
     f.add("丙.md", "项目：夏日计划\n预算：1200 美元");
     let r = f.query("比较各项目的预算").unwrap();
     assert!(!r.text.contains("已知小计 ·"));
-    assert!(r.text.contains("需核对"));
+    assert!(r.text.contains("需核对") && r.text.contains("币种不同"));
     for num in [
         "大约100元",
         "-33元",
         "USD 20",
-        "1.0002万元",
+        "1.0002001万元",
+        "1.001元",
+        "1.元",
         "1200美元",
         "18446744073709551615元",
     ] {
         assert_eq!(amount(num), None, "{num}");
     }
     assert_eq!(amount("0.01元"), Some(1));
+    assert_eq!(amount("1.0002万元"), Some(1_000_200));
+    assert_eq!(amount("0.075万元"), Some(75_000));
+    assert_eq!(amount("1,200元"), Some(120_000));
     assert_eq!(amount("CNY 3.5"), Some(350));
 }
 
@@ -452,3 +457,165 @@ async fn saved_space_opt_out_and_keyword_only_prevent_local_join_in_production()
 
 #[path = "local_lookup_bench.rs"]
 mod bench;
+
+#[tokio::test]
+async fn natural_questions_use_only_the_role_and_relation_supported_by_the_notes() {
+    let f = Fixture::new();
+    f.add("计划.md", "# 项目：岸边摄影（A-01）\n负责人：小云（U-17）");
+    f.add("人物.md", "# 人物：小云（U-17）\n任职于：北岸摄影社");
+    let q = "岸边摄影是谁带队的？这个人在哪个摄影组织？";
+    let r = f.scoped(q, vec![]).await.unwrap();
+    assert_eq!(r.retrieval_mode, "local-link");
+    assert_eq!(r.external_sources.len(), 2);
+    assert!(r.text.contains("未单列领队") && r.text.contains("北岸摄影社"));
+    assert!(r.model.is_empty());
+    let f = Fixture::new();
+    f.add("项目.md", "# 社区读书会\n这次小云（U-17）是领队。");
+    f.add("人物.md", "# 人物介绍\n小云（U-17）最近加入北岸摄影社。");
+    let joined = f
+        .query("社区读书会由谁带队？这个人加入了哪个组织？")
+        .unwrap();
+    assert_eq!(joined.finish_reason, "stop");
+    assert!(joined.text.contains("加入过北岸摄影社") && !joined.text.contains("任职于"));
+    for q in [
+        "社区读书会的领队在哪里工作？",
+        "社区读书会谁带队？她在哪个组织？",
+    ] {
+        let r = f.query(q).unwrap();
+        assert_eq!(r.finish_reason, "no_evidence");
+        assert!(
+            r.text.contains("加入过") && r.text.contains("不能证明") && !r.text.contains("任职于")
+        );
+    }
+    let f = Fixture::new();
+    f.add(
+        "项目.md",
+        "# 社区读书会\n这次小云是领队，摄影社的证件编号 U-17，计划晚上集合。",
+    );
+    f.add("人物.md", "# 人物介绍\n小云（U-17）最近加入北岸摄影社。");
+    let r = f.query("社区读书会的负责人在哪里工作？").unwrap();
+    assert_eq!(r.finish_reason, "no_evidence");
+    assert_eq!(r.sources.len(), 1);
+    assert!(r.text.contains("领队") && !r.text.contains("北岸摄影社"));
+}
+
+#[tokio::test]
+async fn a_second_lookup_requires_an_explicit_organization_id_and_current_allowed_source() {
+    let f = Fixture::new();
+    let p = f.add("计划.md", PROJECT);
+    let m = f.add("人员.md", &PERSON.replace("白鹭社", "白鹭社（O-18）"));
+    let office = "# 组织：白鹭社\n组织编号：O-18\n办公地址：北岸路5号";
+    let o = f.add("组织.md", office);
+    f.add("无关.md", "# 组织：白鹭社（O-19）\n办公地址：错误地址");
+    let q = "北岸阅读计划的负责人所在单位的办公地址是什么？";
+    let r = f.query(q).unwrap();
+    assert_eq!(r.finish_reason, "stop");
+    assert_eq!(r.sources.len(), 3);
+    assert!(r
+        .trace
+        .unwrap()
+        .steps
+        .iter()
+        .any(|s| s.contains("补查 2 次")));
+    assert!(r.text.contains("北岸路5号") && !r.text.contains("错误地址"));
+    let s = f.scoped(q, vec![p.id, m.id]).await.unwrap();
+    assert_eq!(s.finish_reason, "no_evidence");
+    assert_eq!(s.external_sources.len(), 2);
+    assert!(!s.text.contains("北岸路5号"));
+    let limited = answer(
+        &f.state,
+        &f.ws,
+        q,
+        &Rules {
+            limit: 2,
+            ..Default::default()
+        },
+        0,
+        None,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(limited.finish_reason, "no_evidence");
+    assert!(!limited.text.contains("北岸路5号"));
+    assert!(limited
+        .trace
+        .unwrap()
+        .steps
+        .iter()
+        .any(|s| s.contains("1 次")));
+    exclude(&f, &o, office);
+    assert!(!f.query(q).unwrap().text.contains("北岸路5号"));
+}
+
+#[test]
+fn organization_lookup_stops_before_ambiguous_stale_or_unidentified_sources() {
+    let q = "北岸阅读计划的负责人是谁？他所在单位的办公地址是什么？";
+    for condition in ["ambiguous", "stale", "unidentified", "wrong_name"] {
+        let f = Fixture::new();
+        f.add("计划.md", PROJECT);
+        f.add(
+            "成员.md",
+            &PERSON.replace(
+                "白鹭社",
+                if condition == "unidentified" {
+                    "白鹭社"
+                } else {
+                    "白鹭社（O-18）"
+                },
+            ),
+        );
+        let org = f.add(
+            "甲.md",
+            &format!(
+                "# 组织：{}（O-18）\n办公地点：北岸路5号",
+                if condition == "wrong_name" {
+                    "他社"
+                } else {
+                    "白鹭社"
+                }
+            ),
+        );
+        if condition == "ambiguous" {
+            f.add("乙.md", "# 组织：乙社（O-18）\n办公地址：南岸路2号");
+        }
+        if condition == "stale" {
+            std::fs::write(
+                f.ws.root.join(&org.path),
+                "# 组织：白鹭社（O-18）\n办公地点：新地址",
+            )
+            .unwrap();
+        }
+        let r = f.query(q).unwrap();
+        assert_eq!(r.finish_reason, "no_evidence", "{condition}");
+        assert!(
+            !r.text.contains("北岸路5号")
+                && !r.text.contains("南岸路2号")
+                && !r.text.contains("新地址")
+        );
+        assert_eq!(r.sources.len(), 2);
+    }
+}
+
+#[test]
+fn bounded_reader_respects_qualifiers_and_does_not_infer_an_address() {
+    for q in [
+        "仅用项目甲谁负责？这个人在哪里工作？",
+        "北岸阅读计划由谁带队，他以前在哪里工作？",
+        "北岸阅读计划负责人是谁？小王在哪个组织？",
+        "北岸阅读计划负责人是谁？这个人在哪个组织？请联系他。",
+        "北岸阅读计划的负责人在哪里工作和居住？",
+    ] {
+        assert!(!requested(q), "{q}");
+    }
+    let f = Fixture::new();
+    f.add("甲.md", PROJECT);
+    f.add("乙.md", &format!("{PERSON}\n办公地点：街角"));
+    let r = f.query(Q).unwrap();
+    assert_eq!(r.finish_reason, "no_evidence");
+    assert!(r.text.contains("任职单位") && !r.text.contains("白鹭社") && !r.text.contains("街角"));
+    assert!(f
+        .query("北岸阅读计划的负责人任职于哪里？")
+        .unwrap()
+        .text
+        .contains("白鹭社"));
+}

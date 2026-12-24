@@ -1,3 +1,4 @@
+import { remarkFormulas } from "./formulas";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -17,7 +18,7 @@ export interface MarkdownNode {
   url?: string;
   alt?: string;
 }
-const parser = unified().use(remarkParse).use(remarkGfm);
+const parser = unified().use(remarkParse).use(remarkGfm).use(remarkFormulas);
 export const parseMarkdown = (source: string) =>
   parser.parse(source) as unknown as MarkdownNode;
 export function textOf(node: MarkdownNode): string {

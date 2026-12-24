@@ -29,10 +29,13 @@ function inlineLeaves(block: MarkdownNode, node: Node, source: string) {
         from: part.position.start.offset + at,
         to: part.position.start.offset + at + value.length,
       });
-    } else if (part.type === "html" && isHtmlComment(part.value)) {
-      // An invisible inline atom still occupies one ProseMirror position.
+    } else if (
+      part.type === "inkFormula" ||
+      (part.type === "html" && isHtmlComment(part.value))
+    ) {
+      // A formula or invisible comment occupies one ProseMirror position.
       leaves.push({
-        value: "",
+        value: part.type === "inkFormula" ? (part.value ?? "") : "",
         size: 1,
         from: part.position.start.offset,
         to: part.position.end.offset,
@@ -131,7 +134,10 @@ export function visualFromSource(doc: Node, offset: number, source: string) {
           local +
           (offset === leaf.to
             ? leaf.size
-            : Math.max(0, Math.min(leaf.value.length, offset - leaf.from)))
+            : Math.max(
+                0,
+                Math.min(leaf.size, leaf.value.length, offset - leaf.from),
+              ))
         );
       local += leaf.size;
     }

@@ -23,7 +23,8 @@ type Changes = {
   related: string[];
   unavailable: string[];
 };
-type Preview = Changes & { value: Graph };
+type Preview = Changes &
+  ({ value: Graph } | { lines: [string, number, string][] });
 type Details = Changes & {
   lines: Map<string, { line: number; predicate: string }>;
 };
@@ -37,19 +38,17 @@ const affected = (result: Changes) =>
   );
 // A preview contains only counts and identifiers. Do not retain the returned
 // graph until the user asks to stage it and the sources have been checked again.
-function summary({
-  changes,
-  related,
-  unavailable,
-  value,
-  linked,
-}: Preview): Details {
+function summary(response: Preview): Details {
+  const { changes, related, unavailable, linked } = response;
   const pending = new Set(changes.flatMap((c) => c.pending));
-  const lines = new Map(
-    value.facts
-      .filter((f) => pending.has(f.id))
-      .map(({ id, line, predicate }) => [id, { line, predicate }]),
-  );
+  const lines = new Map<string, { line: number; predicate: string }>();
+  if ("lines" in response) {
+    for (const [id, line, predicate] of response.lines)
+      lines.set(id, { line, predicate });
+  } else {
+    for (const { id, line, predicate } of response.value.facts)
+      if (pending.has(id)) lines.set(id, { line, predicate });
+  }
   return { changes, related: related ?? [], unavailable, lines, linked };
 }
 function signature(data: Changes) {
@@ -119,46 +118,80 @@ export function SourceChanges({
   const retired = preview?.changes.reduce((n, c) => n + c.retired, 0) ?? 0;
   function check(stage: boolean) {
     if (dirty || !selected.length || selected.length > cap) return;
-    run(async () => {
-      let response: Preview;
-      try {
-        response = await invoke<Preview>("graph_refresh", {
+    const previewId = crypto.randomUUID();
+    let cancelled = false;
+    run(
+      async () => {
+        notify(
+          stage
+            ? t("正在复查原文…", "Rechecking sources…")
+            : t("正在比较变化…", "Comparing changes…"),
+        );
+        let response: Preview;
+        try {
+          response = await invoke<Preview>("graph_refresh", {
+            projectId,
+            expected: revision,
+            ids: selected,
+            previewId,
+            summaryOnly: !stage,
+          });
+        } catch (error) {
+          if (cancelled) return;
+          if (alive()) {
+            show(undefined);
+            changed(false);
+          }
+          throw error;
+        } finally {
+          if (alive())
+            notify(
+              cancelled
+                ? t(
+                    "预览已停止，未写入更改。",
+                    "Preview stopped. No changes saved.",
+                  )
+                : "",
+            );
+        }
+        if (!alive() || cancelled) return;
+        const data = summary(response);
+        if (
+          !stage ||
+          !("value" in response) ||
+          !preview ||
+          !data.changes.length ||
+          signature(preview) !== signature(data)
+        ) {
+          show(data);
+          changed(stage);
+          return;
+        }
+        change({
+          ...response.value,
+          refresh: {
+            ids: data.changes.map((d) => d.doc),
+            focus: Array.from(
+              new Set([...affected(data), ...(data.linked?.ids ?? [])]),
+            ),
+            ...(data.linked ? { linkable: data.linked } : {}),
+            retired,
+          },
+        });
+        go("review");
+      },
+      () => {
+        cancelled = true;
+        // Discard late replies even if the preview finished before cancellation arrived.
+        void invoke("graph_refresh", {
           projectId,
           expected: revision,
-          ids: selected,
-        });
-      } catch (error) {
-        if (alive()) {
-          show(undefined);
-          changed(false);
-        }
-        throw error;
-      }
-      if (!alive()) return;
-      const data = summary(response);
-      if (
-        !stage ||
-        !preview ||
-        !data.changes.length ||
-        signature(preview) !== signature(data)
-      ) {
-        show(data);
-        changed(stage);
-        return;
-      }
-      change({
-        ...response.value,
-        refresh: {
-          ids: data.changes.map((d) => d.doc),
-          focus: Array.from(
-            new Set([...affected(data), ...(data.linked?.ids ?? [])]),
-          ),
-          ...(data.linked ? { linkable: data.linked } : {}),
-          retired,
-        },
-      });
-      go("review");
-    });
+          ids: [],
+          previewId,
+          cancel: true,
+        }).catch(() => {});
+      },
+    );
   }
   function adjust(ids: string[]) {
     select(ids);

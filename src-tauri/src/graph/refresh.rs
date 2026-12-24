@@ -2,11 +2,54 @@
 //! memory. Persist through the normal validated transaction after review.
 //! Never return the stored (unmasked) graph, previous quotes, or model data.
 use super::*;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, LazyLock, Mutex,
+};
+use uuid::Uuid;
+
+static RUNS: LazyLock<Mutex<HashMap<Uuid, Arc<AtomicBool>>>> = LazyLock::new(Default::default);
+
+struct PreviewRun {
+    id: Uuid,
+    cancelled: Arc<AtomicBool>,
+}
+impl PreviewRun {
+    fn begin(id: Uuid) -> Result<Self, String> {
+        let mut runs = RUNS.lock().map_err(err)?;
+        if runs.len() >= 8 || runs.contains_key(&id) {
+            return Err(RETRY.into());
+        }
+        let cancelled = Arc::new(AtomicBool::new(false));
+        runs.insert(id, cancelled.clone());
+        Ok(Self { id, cancelled })
+    }
+    fn stop(id: Uuid) -> Result<(), String> {
+        if let Some(flag) = RUNS.lock().map_err(err)?.get(&id) {
+            flag.store(true, Ordering::Release);
+        }
+        Ok(())
+    }
+    fn check(&self) -> Result<(), String> {
+        if self.cancelled.load(Ordering::Acquire) {
+            Err("已停止预览".into())
+        } else {
+            Ok(())
+        }
+    }
+}
+impl Drop for PreviewRun {
+    fn drop(&mut self) {
+        if let Ok(mut runs) = RUNS.lock() {
+            runs.remove(&self.id);
+        }
+    }
+}
 
 const RETRY: &str = "资料、权限或图谱已变化，请重新打开图谱后核对";
 
 #[derive(Serialize)]
-struct Change {
+pub(crate) struct Change {
     doc: String,
     hash: String,
     partial: bool,
@@ -22,6 +65,42 @@ pub(crate) struct Preview {
     unavailable: Vec<String>,
     related: Vec<String>,
     linked: Option<linked::Updates>,
+}
+
+// A preview needs counts and positions only. Keep private text and the
+// full graph in Rust until the user explicitly stages a rechecked batch.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(crate) enum PreviewResult {
+    Staged(Box<Preview>),
+    Summary {
+        changes: Vec<Change>,
+        unavailable: Vec<String>,
+        related: Vec<String>,
+        linked: Option<linked::Updates>,
+        lines: Vec<(String, usize, String)>,
+    },
+    Cancelled,
+}
+
+impl Preview {
+    fn summarize(self) -> PreviewResult {
+        let wanted: HashSet<_> = self.changes.iter().flat_map(|c| c.pending.iter()).collect();
+        let lines = self
+            .value
+            .facts
+            .into_iter()
+            .filter(|f| wanted.contains(&f.id))
+            .map(|f| (f.id, f.line, f.predicate))
+            .collect();
+        PreviewResult::Summary {
+            changes: self.changes,
+            unavailable: self.unavailable,
+            related: self.related,
+            linked: self.linked,
+            lines,
+        }
+    }
 }
 
 struct Prepared {
@@ -170,12 +249,27 @@ fn prepare(
     expected: &str,
     ids: &[String],
 ) -> Result<Prepared, String> {
+    prepare_checked(state, c, ws, space, expected, ids, None)
+}
+
+fn prepare_checked(
+    state: &AppState,
+    c: &mut Connection,
+    ws: &Workspace,
+    space: &str,
+    expected: &str,
+    ids: &[String],
+    run: Option<&PreviewRun>,
+) -> Result<Prepared, String> {
+    let check = || run.map_or(Ok(()), PreviewRun::check);
+    check()?;
     if ids.is_empty() || ids.len() > 20 || ids.iter().collect::<HashSet<_>>().len() != ids.len() {
         return Err("一次可核对 1 至 20 篇变更资料，请勿重复选择".into());
     }
     service::current(state, space)?;
     let tx = c.transaction().map_err(err)?;
     let (rev, old) = store::read(&tx, space)?;
+    check()?;
     let (visible, mut stale) = service::availability(&tx, ws, space, &rev, &old)?;
     tx.commit().map_err(err)?;
     if visible != expected || ids.iter().any(|id| !stale.contains(id)) {
@@ -184,6 +278,7 @@ fn prepare(
     let mut scans = vec![];
     let mut unavailable = vec![];
     for id in ids {
+        check()?;
         let result = service::read_input(state, space, id, true)
             .ok()
             .filter(|input| {
@@ -199,6 +294,7 @@ fn prepare(
             unavailable.push(id.clone());
         }
     }
+    check()?;
     let linked = linked::updates(
         state,
         c,
@@ -209,7 +305,9 @@ fn prepare(
             .filter(|s| !s.source.partial)
             .map(|s| (&s.source.doc, &s.graph)),
     )?;
+    check()?;
     let (graph, mut changes, related) = rebuild(old, scans)?;
+    check()?;
     // Read *all* authorizations again, including selected sources that
     // would still have the same stale bit under the persisted revision.
     let checked = service::project(c, ws, space, (rev.clone(), graph.clone()))?;
@@ -217,6 +315,7 @@ fn prepare(
     if checked.stale != stale || store::revision(c, space)? != rev {
         return Err(RETRY.into());
     }
+    check()?;
     let visible: HashSet<_> = checked.graph.facts.iter().map(|f| &f.id).collect();
     for change in &mut changes {
         change.pending.retain(|id| visible.contains(id));
@@ -243,14 +342,49 @@ fn prepare(
 
 #[tauri::command]
 pub(crate) async fn graph_refresh(
-    state: tauri::State<'_, AppState>,
+    app: tauri::AppHandle,
     project_id: String,
     expected: String,
     ids: Vec<String>,
-) -> Result<Preview, String> {
-    let ws = service::current(&state, &project_id)?;
-    let mut c = library::conn(&state.data_dir)?;
-    Ok(prepare(&state, &mut c, &ws, &project_id, &expected, &ids)?.preview)
+    preview_id: Option<String>,
+    summary_only: Option<bool>,
+    cancel: Option<bool>,
+) -> Result<PreviewResult, String> {
+    use tauri::Manager;
+    let id = preview_id
+        .as_deref()
+        .map(Uuid::parse_str)
+        .transpose()
+        .map_err(err)?
+        .unwrap_or_else(Uuid::new_v4);
+    if cancel == Some(true) {
+        PreviewRun::stop(id)?;
+        return Ok(PreviewResult::Cancelled);
+    }
+    let run = PreviewRun::begin(id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let ws = service::current(&state, &project_id)?;
+        let mut c = library::conn(&state.data_dir)?;
+        let preview = prepare_checked(
+            &state,
+            &mut c,
+            &ws,
+            &project_id,
+            &expected,
+            &ids,
+            Some(&run),
+        )?
+        .preview;
+        run.check()?;
+        Ok(if summary_only == Some(true) {
+            preview.summarize()
+        } else {
+            PreviewResult::Staged(Box::new(preview))
+        })
+    })
+    .await
+    .map_err(err)?
 }
 
 /// Recompute the baseline from the actual source and the saved decisions.

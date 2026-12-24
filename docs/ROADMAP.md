@@ -2,16 +2,16 @@
 
 [简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-**[3.6.0 stable](DELIVERY-v3.6.0.en.md) · Mac build 10322** · Ask first, review changes and reuse verified work.
+**[3.7.0 stable](DELIVERY-v3.7.0.en.md) · Mac build 10324** · Ask first, review changes and reuse verified work.
 
 ## Proposed next steps
 
-- **3.6.1 · Measure effort.** Test new and existing spaces, permission removal and recovery. Compare retrieval, a second lookup, topics and graphs on held-out questions. Separate human decisions, latency and model costs. Recheck Windows WebView2 after installation and relaunch.
-- **3.7 · Decision records.** Turn a selected discussion into a draft with evidence for, against and qualifying each claim. Keep author, date, applicability and manual edits. Start with missing reasons and incomplete totals.
-- **3.8 · Portability.** Rehearse importing fields, identities, citations, topic versions and decisions into a separate library. Compare source identities and digests. Do not carry over credentials or ongoing provider grants. Retain the previous library.
-- **4.0 · From question to work.** Test a unified assistant for capturing, asking, creating and acting. Preview reading scope, costs and edits. Offer optional, correctable and expiring memories scoped to a space.
+- **3.7.1 · Daily use.** Review localization with native speakers, formula wrapping, accessibility, citations and decision review time. Repeat the [six-way evaluation](../evals/v3.7/RESULTS.md) on new projects and report abstentions and update costs.
+- **3.7.2 · Retrieve what is missing.** Test ID-based follow-ups for relationships and published topics for past decisions and objections. Compare complete answers with correct sources, latency and cost. Explain extra reads and keep them optional.
+- **3.8 · Portable reviews.** Rehearse export and restoration of reviewed properties, identities, source anchors, topic and decision versions in isolation. Exclude credentials and standing permissions.
+- **4.0 · From evidence to action.** Pilot meeting notes, budget changes, decision revisions and proposed tasks. Review every write, expected cost and available undo action.
 
-Pilot targets include halving repeated decisions and reducing active review time by 30%. Count setup, maintenance and unfinished tasks. These are proposals, not measured user results.
+Measure net time saved over multiple weeks including setup, review and corrections. These are proposals. Longitudinal user outcomes are still unknown.
 
 ## Earlier 3.x milestones
 

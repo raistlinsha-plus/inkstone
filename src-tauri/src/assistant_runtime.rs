@@ -498,7 +498,7 @@ fn local_label(title: &str, start: usize, end: usize) -> String {
 }
 
 // These coordinates are assigned by local_item or the verified quote reader.
-fn local_range(m: &ExternalSource) -> Option<(&str, usize, usize)> {
+pub(crate) fn local_range(m: &ExternalSource) -> Option<(&str, usize, usize)> {
     let id = match m.kind.as_str() {
         "document" => m.document_id.as_deref()?,
         "attachment" => m.attachment_id.as_deref()?,

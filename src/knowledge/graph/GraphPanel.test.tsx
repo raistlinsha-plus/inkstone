@@ -499,7 +499,7 @@ test("manual input enforces declared numeric units and real calendar dates", () 
   }
   const money = { id: "budget", kind: "number", unit: "元" };
   expect(normalizeValue("30", money, "预算：30万元")).toBe("");
-  expect(normalizeValue("30万元", money, "预算：30万元")).toBe("");
+  expect(normalizeValue("30万元", money, "预算：30万元")).toBe("300000");
   expect(normalizeValue("30.75 元", money, "预算为 30.75 元。")).toBe("30.75");
   for (const bad of ["130元", "-30元", "30元/天", "1,030元", "30万元"]) {
     expect(normalizeValue("30元", money, bad)).toBe("");
@@ -720,7 +720,23 @@ test("manual grouped amounts preserve magnitude and reject malformed thousands",
   const f = { id: "budget", kind: "number", unit: "元" };
   expect(normalizeValue("1,200 元", f, "预算：1,200 元")).toBe("1200");
   expect(normalizeValue("1,2 元", f)).toBe("");
-  expect(normalizeValue("1.2万元", f)).toBe("");
+  expect(normalizeValue("1.2万元", f)).toBe("12000");
+  expect(normalizeValue("0.075 万元", f, "预算：0.075 万元")).toBe("750");
+  expect(normalizeValue("0.000001万元", f)).toBe("0.01");
+  expect(normalizeValue("CNY 3.50", f)).toBe("3.5");
+  for (const raw of [
+    "1.0000001万元",
+    "1.001元",
+    "1,00元",
+    "CNY 1元",
+    "1亿美元",
+    "10.元",
+    "9".repeat(40) + "元",
+  ]) {
+    expect(normalizeValue(raw, f)).toBe("");
+  }
+  expect(normalizeValue("0.075 万元", f, "预算：-0.075 万元")).toBe("");
+  expect(normalizeValue("0.075 万元", f, "预算：1，0.075 万元")).toBe("");
 });
 test("linking a correction keeps the prior decision for an explicit conflict choice", async () => {
   const { matches } = await import("./identity");
@@ -1134,7 +1150,7 @@ function refreshFixture(total = 1, source?: string) {
     }
     if (cmd === "graph_refresh") {
       const { hash, revoked, retired, related } = state;
-      return {
+      const response = {
         value: {
           ...old,
           sources: [{ doc: note.id, hash, partial: false }],
@@ -1160,6 +1176,14 @@ function refreshFixture(total = 1, source?: string) {
               },
             ],
       };
+      if (args.summaryOnly) {
+        const { value, ...rest } = response;
+        return {
+          ...rest,
+          lines: value.facts.map((f) => [f.id, f.line, f.predicate]),
+        };
+      }
+      return response;
     }
     if (cmd === "graph_ask")
       return { status: "full", text: "砚台 → 进度 → 试用", ids: [scalar.id] };
@@ -1232,6 +1256,8 @@ test("refresh caps each request at twenty documents and changing scope resets pr
   refreshFixture(21);
   await previewChanged();
   expect(vi.mocked(invoke)).toHaveBeenCalledWith("graph_refresh", {
+    previewId: expect.any(String),
+    summaryOnly: true,
     projectId: "A",
     expected: "r1",
     ids: Array.from({ length: 20 }, (_, i) => "doc" + (i + 1)),
@@ -1249,6 +1275,8 @@ test("source deep link stages just its selected note and linked save can be undo
   state.linked = true;
   fireEvent.click(await screen.findByRole("button", { name: "预览变化" }));
   expect(vi.mocked(invoke)).toHaveBeenCalledWith("graph_refresh", {
+    previewId: expect.any(String),
+    summaryOnly: true,
     projectId: "A",
     expected: "r1",
     ids: [note.id],
@@ -1285,4 +1313,34 @@ test("graph-only review of a linked value leaves properties untouched", async ()
   click("保存图谱");
   await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
   expect(commit.mock.calls[0][0].linkedUpdate).toBeUndefined();
+});
+
+test("cancel a change preview and ignore late replies without altering the graph", async () => {
+  const { commit } = refreshFixture();
+  fireEvent.click(await screen.findByRole("button", { name: "核对更新" }));
+  let resolve!: (value: unknown) => void;
+  const result = new Promise<unknown>((r) => (resolve = r));
+  vi.mocked(invoke).mockImplementationOnce(() => result as Promise<any>);
+  click("预览变化");
+  fireEvent.click(await screen.findByRole("button", { name: "停止预览" }));
+  const scope = vi
+    .mocked(invoke)
+    .mock.calls.find(
+      ([name, args]) => name === "graph_refresh" && (args as any).summaryOnly,
+    )?.[1] as any;
+  expect(scope.previewId).toBeTruthy();
+  expect(invoke).toHaveBeenCalledWith(
+    "graph_refresh",
+    expect.objectContaining({
+      previewId: scope.previewId,
+      cancel: true,
+      ids: [],
+    }),
+  );
+  await act(async () =>
+    resolve({ changes: [], lines: [], unavailable: [], related: [] }),
+  );
+  await screen.findByText("预览已停止，未写入更改。");
+  expect(screen.queryByRole("button", { name: "加入草稿并核对" })).toBeNull();
+  expect(commit).not.toHaveBeenCalled();
 });

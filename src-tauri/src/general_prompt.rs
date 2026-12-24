@@ -8,6 +8,10 @@ const HISTORY: &str = "\n只沿用与当前任务有关的上下文。修改时�
 
 pub(super) fn compose(request: &str, has_history: bool, revision: bool) -> String {
     let mut system = String::from(if revision { EDIT } else { BASE });
+    if !revision && request.chars().count()<900 && !super::transforms_text(request) &&
+        ["对比","比较","分支","矩阵","路线","分层","架构","流程","优先级","步骤","compare","workflow","matrix","architecture","branches"].iter().any(|k|request.to_lowercase().contains(k)) {
+        system.push_str(crate::providers::VISUAL_HINT);
+    }
     if has_history {
         system.push_str(HISTORY);
     }

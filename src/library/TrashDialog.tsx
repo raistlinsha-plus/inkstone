@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { FileText, X } from "lucide-react";
 import ModalDialog from "../ModalDialog";
@@ -164,12 +164,12 @@ export default function TrashDialog({
     detail?.status === "purging" || result?.status === "pendingCleanup";
   const completed = result?.status === "completed";
   const title = completed
-    ? "已彻底删除"
+    ? t("已彻底删除", "Permanently deleted")
     : purging
-      ? "删除未完成"
+      ? t("删除未完成", "Deletion incomplete")
       : preview
-        ? "彻底删除这篇文档？"
-        : "回收站文档";
+        ? t("彻底删除这篇文档？", "Permanently delete this document?")
+        : t("回收站文档", "Document in trash");
   return (
     <ModalDialog
       label={title}
@@ -196,7 +196,7 @@ export default function TrashDialog({
               {detail?.trashedAt
                 ? new Date(detail.trashedAt * 1000).toLocaleDateString(
                     undefined,
-                  ) + " 移入"
+                  ) + t(" 移入", " · Moved to trash")
                 : detail
                   ? msg("升级前已移入")
                   : msg("正在读取…")}
@@ -224,7 +224,10 @@ export default function TrashDialog({
         )}
         {preview && !purging && !completed && (
           <label className="trash-confirm">
-            {msg("输入“删除”以确认")}
+            {/* The backend checks the literal in every language. Keep it selectable. */}
+            <span style={{ userSelect: "text", WebkitUserSelect: "text" }}>
+              {msg("输入“删除”以确认")}
+            </span>
             <input
               aria-label={msg("输入删除以确认")}
               autoComplete="off"

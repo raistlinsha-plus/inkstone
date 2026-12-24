@@ -17,6 +17,12 @@ import timeGridPlugin from "@fullcalendar/react/timegrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import themePlugin from "@fullcalendar/react/themes/monarch";
 import zhCn from "@fullcalendar/react/locales/zh-cn";
+import zhTw from "@fullcalendar/react/locales/zh-tw";
+import ja from "@fullcalendar/react/locales/ja";
+import ko from "@fullcalendar/react/locales/ko";
+import es from "@fullcalendar/react/locales/es";
+import fr from "@fullcalendar/react/locales/fr";
+import de from "@fullcalendar/react/locales/de";
 import {
   addDays,
   dateInZone,
@@ -48,6 +54,16 @@ export interface CalendarRow {
   planSourceHash?: string;
   personal?: boolean;
 }
+const calendarLocales = {
+  "zh-CN": zhCn,
+  "zh-TW": zhTw,
+  en: "en",
+  ja,
+  ko,
+  es,
+  fr,
+  de,
+} as const;
 interface Props {
   rows: CalendarRow[];
   anchor: string;
@@ -258,7 +274,7 @@ export default function CalendarBoard({
             if (mode === "week" && !allDay) onSchedule?.(key, date);
           }}
           timeZone={timeZone}
-          locale={language === "zh-CN" ? zhCn : "en"}
+          locale={calendarLocales[language]}
           firstDay={1}
           headerToolbar={false}
           // Only the workbench owns a bounded viewport and a shared queue frame.

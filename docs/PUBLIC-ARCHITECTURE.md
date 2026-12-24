@@ -2,7 +2,7 @@
 
 [Source refresh](../src-tauri/src/graph/refresh.rs) previews a bounded set of changed notes against a saved revision. Staging reads them again. Saving revalidates the current selection and reconstructs the allowed baseline. [Partial writes](../src-tauri/src/graph/store/patch.rs) require stable structure, unaffected rows and ordering. The transaction reads the stored graph back and can fall back to full replacement. Unavailable evidence is masked before it reaches the client.
 
-[Release 3.6.0, build 10322](DELIVERY-v3.6.0.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
+[Release 3.7.0, build 10324](DELIVERY-v3.7.0.en.md) stores each space’s schema, entities, sources and facts in the SQLite catalog on explicit save. The [graph service](../src-tauri/src/graph/service.rs) checks current sources before queries. [Revision checks](../src-tauri/src/graph/revision.rs) match unique quotes and typed endpoints before carrying decisions across edits. With opt-in, [graph recall](../src-tauri/src/graph/recall.rs) contributes ranked source lines to whole-space search. The [offline comparison](../evals/v3.3/README.md) exercises retrieval separately from direct answers.
 
 [2.21.0](DELIVERY-v2.21.0.en.md) opens the local catalog before reconciling documents. Chat rechecks the scope, revision and expiry of selected memory cards before generation. Large notes use segmented previews. Index changes run inside a transaction after review.
 
@@ -22,9 +22,9 @@ Inkstone runs as a Tauri desktop app on Apple Silicon Macs. A **space** groups m
 
 [中文 4A 架构](ARCHITECTURE-4A.md) · [技术栈与锁定版本](TECH-STACK.md)
 
-## 3.6.0 · 按需查找与复核
+## 3.7.0 · 按需查找与复核
 
-[操作指南](DELIVERY-v3.6.0.md)。本机查询由 local_lookup.rs 识别特定问法，在允许的索引范围查找短项目笔记，按需补查成员资料。受限来源、冲突或不完整值不能作为确定答案。图谱字段对应由 graph/linked.rs 再核验，属性表和图谱共用目录库事务。专题保留核验出处，后台全文取材另行授权。source_impacts.rs 只读检查已保存版本和明确引用。
+[操作指南](DELIVERY-v3.7.0.md)。本机查询由 local_lookup.rs 识别特定问法，在允许的索引范围查找短项目笔记，按需补查成员资料。受限来源、冲突或不完整值不能作为确定答案。图谱字段对应由 graph/linked.rs 再核验，属性表和图谱共用目录库事务。专题保留核验出处，后台全文取材另行授权。source_impacts.rs 只读检查已保存版本和明确引用。
 
 ## Why two questions about the same event can have different answers
 
@@ -63,3 +63,8 @@ The standalone assistant also supports general questions, selected documents in 
 | Backup and credentials | Portable backups snapshot the catalog and present auxiliary stores. New archives carrying manual chunk rules use format 4. Otherwise a Wiki store selects format 3 and a basic archive uses format 2. [Restore one note](../src-tauri/src/maintenance/note.rs) creates a copy after checking its assets. Restore previews use a new directory. Provider keys live in a private preferences file outside the document library. The legacy Keychain reader runs only when the user requests an import. [Backup implementation](../src-tauri/src/maintenance.rs) |
 
 Embedding and chat use user-configured OpenAI-compatible services. Optional reranking uses a Cohere-compatible endpoint. API use can send queries, selected passages or authorized Wiki inputs to the configured provider. Source files, answer history, Wiki versions and the companion ledger stay under local application ownership. Feature limits, validation and distribution status are documented separately. [Known limitations](KNOWN-LIMITATIONS.md) · [Frozen evidence evaluation](../evals/v1.0/rc5/README.md) · [macOS distribution](MACOS_RELEASE.md) · [Current release](DELIVERY-v2.21.0.en.md) · [Q&A implementation in Chinese](QA-PIPELINE.zh-CN.md)
+
+
+### 3.7 implementation notes
+
+Bounded ID lookups use the active scope. The decisions module stores versioned personal notes and validated source anchors in SQLite. Answer cards derive from a limited Markdown syntax tree and typed local citations. KaTeX emits MathML on the device.

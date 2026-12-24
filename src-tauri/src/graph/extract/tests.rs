@@ -203,7 +203,9 @@ fn grouped_values_are_exact_and_unsupported_rows_are_visible() {
     assert!(p.issues.is_empty());
     assert_eq!(p.facts[1].quote, "|夜航|1,200元|");
     for bad in [
-        "1.2万元",
+        "1.2万美元",
+        "1.0000001万元",
+        "1.001元",
         "1,20元",
         "1，200元",
         "1,200美元",

@@ -29,36 +29,92 @@ def wait_until(check, message, seconds=40):
     raise RuntimeError(message)
 
 
+def test_port():
+    # Elevated WebView2 runtimes ignore WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS.
+    # Only the disposable E2E package passes the loopback port via WebView2's API.
+    config = json.loads((REPO / "src-tauri" / "tauri.e2e.conf.json").read_text(encoding="utf-8"))
+    flags = config["app"]["windows"][0]["additionalBrowserArgs"]
+    match = re.fullmatch(r"--remote-debugging-address=127[.]0[.]0[.]1 --remote-debugging-port=([0-9]+)", flags)
+    if config["identifier"] != IDENTIFIER or not match or not 1024 <= int(match[1]) <= 65535:
+        raise RuntimeError("Expected an isolated E2E build with a loopback-only debugging port")
+    return int(match[1])
+
+
+def port_free(port, restart=False):
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            if restart:
+                # Closed CDP sockets may still be in TIME_WAIT. Test whether
+                # the old browser is actually listening instead of rebinding.
+                probe.settimeout(3)
+                try:
+                    probe.connect(("127.0.0.1", port))
+                except ConnectionRefusedError:
+                    return True
+                return False
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            probe.bind(("127.0.0.1", port))
+        return True
+    except OSError:
+        return False
+
+
+def attached_page(browser, proc, seconds=30):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    deadline = time.monotonic() + seconds
+    while True:
+        if proc.poll() is not None or not browser.is_connected() or not browser.contexts:
+            raise RuntimeError("Isolated WebView2 disconnected during page registration")
+        pages = [p for context in browser.contexts for p in context.pages
+                 if not p.is_closed() and urlsplit(p.url).hostname == "tauri.localhost"]
+        if len(pages) > 1:
+            raise RuntimeError("Ambiguous Inkstone WebView2 target")
+        if pages:
+            pages[0].wait_for_load_state("domcontentloaded", timeout=15000)
+            if urlsplit(pages[0].url).hostname != "tauri.localhost":
+                raise RuntimeError("WebView2 navigated away during attachment")
+            return pages[0]
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Inkstone did not register a WebView2 page in time")
+        try:
+            browser.contexts[0].wait_for_event("page", timeout=250)
+        except PlaywrightTimeout:
+            # An already attached blank page can navigate without a page event.
+            continue
+
+
 def exercise(playwright, executable, data, scratch, create):
     from playwright.sync_api import expect
 
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        port = listener.getsockname()[1]
+    port = test_port()
     endpoint = f"http://127.0.0.1:{port}"
+    # On restart, allow the old WebView2 process to release its listener.
+    wait_until(lambda: port_free(port, restart=not create), f"Isolated CDP port {port} already in use", 15)
     marker = data / "bootstrap-probe.json"
-    if marker.exists():
-        marker.unlink()
+    marker.unlink(missing_ok=True)
     env = dict(os.environ, INKSTONE_E2E_PARENT=str(scratch),
-               WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f"--remote-debugging-port={port}",
                WEBVIEW2_USER_DATA_FOLDER=str(scratch / "webview"))
+    env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
     proc = subprocess.Popen([str(executable)], env=env)
 
-    # Connect to WebView2 before waiting for the app's frontend IPC.
+    # Detect navigation before waiting for the app's frontend IPC.
     # A failed navigation, missing CDP endpoint and failed bootstrap are
     # independent failures, and require different fixes.
     client = build_opener(ProxyHandler({}))
     target_origins = []
     cdp_seen = False
+    last_error = None
 
     def desktop_page():
-        nonlocal cdp_seen, target_origins
+        nonlocal cdp_seen, target_origins, last_error
         if proc.poll() is not None:
             raise RuntimeError(f"Installed application exited early ({proc.returncode})")
         try:
             with client.open(endpoint + "/json/list", timeout=2) as response:
                 targets = json.load(response)
-        except OSError:
+        except OSError as error:
+            last_error = str(error)
             return False
         cdp_seen = True
         pages = [urlsplit(t.get("url", "")) for t in targets if t.get("type") == "page"]
@@ -69,43 +125,53 @@ def exercise(playwright, executable, data, scratch, create):
         try:
             wait_until(desktop_page, "WebView2 did not navigate to Inkstone", 90)
         except RuntimeError:
-            print(f"CDP reachable={cdp_seen}; pages={target_origins}; bootstrap={marker.is_file()}", flush=True)
+            print(f"CDP reachable={cdp_seen}; pages={target_origins}; bootstrap={marker.is_file()}; last_error={last_error}", flush=True)
             raise
+        # /json/list may publish a target before the first navigation has
+        # committed. Wait for bootstrap before attaching, then let Playwright
+        # dispatch its own page and navigation events. Sleeping alone cannot
+        # advance the synchronous client's page registry.
+        wait_until(marker.is_file, "Inkstone page loaded but did not invoke bootstrap", 30)
         browser = playwright.chromium.connect_over_cdp(endpoint)
-        page = next(p for context in browser.contexts for p in context.pages if urlsplit(p.url).hostname == "tauri.localhost")
+        print(f"Connected to isolated WebView2 {browser.version}", flush=True)
+        page = attached_page(browser, proc)
+        # A tauri.localhost origin alone cannot distinguish two desktop apps.
+        # Verify both the native marker and this exact webview's scratch directory.
+        if json.loads(marker.read_text(encoding="utf-8"))["identifier"] != IDENTIFIER:
+            raise RuntimeError("Unexpected E2E identity")
+        actual = page.evaluate("async () => (await window.__TAURI_INTERNALS__.invoke('bootstrap')).dataDir")
+        if not actual or not Path(actual).samefile(data):
+            raise RuntimeError("CDP is not connected to this isolated Inkstone session")
         page.bring_to_front()
-        try:
-            wait_until(marker.is_file, "Inkstone page loaded but did not invoke bootstrap", 30)
-        except RuntimeError:
-            print("Frontend state:", page.evaluate("""() => ({
-                readyState: document.readyState, title: document.title,
-                rootChildren: document.querySelector('#root')?.childElementCount,
-                scripts: [...document.scripts].map(s => s.src && new URL(s.src).pathname),
-                ipcAvailable: typeof window.__TAURI_INTERNALS__?.invoke === 'function'
-            })"""), flush=True)
-            for error in page.page_errors():
-                print("Frontend error:", error.message, flush=True)
-            raise
-        assert json.loads(marker.read_text(encoding="utf-8"))["identifier"] == IDENTIFIER
         # New workspaces open in AI chat. Select Documents explicitly on
         # both launches before looking for a note or the create button.
         page.locator("nav.space-nav").get_by_role(
             "button", name=re.compile(r"^(我的文档|My documents)$", re.I)
         ).click()
         if create:
-            page.get_by_role("button", name=re.compile(r"^(新建|New)$")).first.click()
-            dialog = page.get_by_role("dialog", name=re.compile(r"^(文件名称|File name)$"))
-            dialog.get_by_role("textbox").fill(FILENAME)
-            dialog.get_by_role("button", name=re.compile(r"^(确定|OK)$")).click()
+            page.locator(".lib-new-trigger:visible").first.click()
+            page.locator('[role="menuitem"]:has(.ce-icon.ce-note)').click()
+            dialog = page.locator(".create-entry")
+            dialog.locator(".ce-title input").fill(FILENAME)
+            dialog.locator('button[type="submit"]').click()
+            expect(dialog).to_have_count(0)
         else:
-            page.locator(f'.library-open[title="{FILENAME}"]').click()
-        expect(page.locator(".document-title")).to_contain_text(FILENAME)
-        page.locator(".ProseMirror, .cm-content").first.wait_for(state="visible")
-        page.locator(".mode-switch").get_by_role("button", name=re.compile(r"^(源码|Source)$")).click()
-        editor = page.locator(".cm-content[contenteditable=true]")
+            page.locator(f'.library-open[title="{FILENAME}"]:visible').first.click()
+        expect(page.locator(".document-title:visible")).to_contain_text(FILENAME)
+        page.locator(".mode-switch:visible").get_by_role("button", name=re.compile(r"^(源码|Source)$")).click()
+        editor = page.locator(".editor-source-pane .cm-content[contenteditable=true]:visible")
+        expect(editor).to_be_editable()
         if create:
-            editor.fill(CONTENT)
+            # Drive CodeMirror's input handlers; replacing its DOM bypasses the editor state.
+            editor.click()
+            editor.press("Control+a")
+            first, second = CONTENT.split("\n")
+            page.keyboard.insert_text(first)
+            page.keyboard.press("Enter")
+            page.keyboard.insert_text(second)
+            expect(editor).to_contain_text(second)
             editor.press("Control+s")
+
             def saved():
                 matches = list((data / "library" / "projects").rglob(FILENAME))
                 return len(matches) == 1 and matches[0].read_text(encoding="utf-8").strip() == CONTENT

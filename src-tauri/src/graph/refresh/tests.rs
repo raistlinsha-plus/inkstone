@@ -753,3 +753,27 @@ fn linked_budget_only_mapping_recovers_missing_identity_only_from_exact_old_sour
     s.write(0, &text.replace("P-007", "P-008"));
     assert!(s.prepare(&[0]).preview.linked.is_none());
 }
+
+#[test]
+fn preview_can_be_cancelled_independently_and_only_sends_change_positions() {
+    let mut s = Fixture::new();
+    s.write(0, &PLAN.replace("1200", "1500"));
+    let rev = s.load().rev;
+    let ids = s.ids(&[0]);
+    let before = s.c.total_changes();
+    let one = PreviewRun::begin(Uuid::new_v4()).unwrap();
+    let two = PreviewRun::begin(Uuid::new_v4()).unwrap();
+    assert!(PreviewRun::begin(one.id).is_err());
+    PreviewRun::stop(one.id).unwrap();
+    assert!(prepare_checked(&s.state, &mut s.c, &s.ws, "inbox", &rev, &ids, Some(&one)).is_err());
+    let p = prepare_checked(&s.state, &mut s.c, &s.ws, "inbox", &rev, &ids, Some(&two))
+        .unwrap()
+        .preview;
+    let result = serde_json::to_value(p.summarize()).unwrap();
+    assert!(result.get("value").is_none() && !result.to_string().contains("1500元"));
+    assert_eq!(result["lines"][0][2], "budget");
+    assert_eq!(s.c.total_changes(), before);
+    let id = one.id;
+    drop(one);
+    assert!(PreviewRun::begin(id).is_ok());
+}

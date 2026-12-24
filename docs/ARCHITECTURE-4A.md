@@ -1,6 +1,6 @@
 # Inkstone · 架构阅读指南
 
-[正式版 v3.6.0（10322）](DELIVERY-v3.6.0.md) · [早期版本 2.21.0](DELIVERY-v2.21.0.md)
+[正式版 v3.7.0（10324）](DELIVERY-v3.7.0.md) · [早期版本 2.21.0](DELIVERY-v2.21.0.md)
 
 知识图谱与属性表由空间管理进入。属性映射只复用有原句支持的锁定值，关系和身份仍需核对。笔记更新后的流程由本机预览、用户决定、事务内复核三步组成。召回时再检查来源与查询范围。见[问答链路](QA-PIPELINE.zh-CN.md)和[本机评测](../evals/v3.5/README.md)。
 
@@ -56,3 +56,8 @@
 | 2.6.1 | 个人任务独立存储，两类任务共用三态与排期，白板原位输入 | [使用与复核](DELIVERY-v2.6.1.md) · [进度标记](../src/content/taskProgress.ts) |
 
 复现时把[两篇练习笔记](../examples/v1.18-workbench/README.md)放进空白空间。保留第一次回答、服务记录和引文。只在固定同一题组、入口、模型和检索设置时比较改动前后的差异。
+
+
+### 3.7 implementation notes
+
+Bounded ID lookups use the active scope. The decisions module stores versioned personal notes and validated source anchors in SQLite. Answer cards derive from a limited Markdown syntax tree and typed local citations. KaTeX emits MathML on the device.

@@ -8,6 +8,18 @@ import { dismissOnOutside } from "../platform/menu";
 import { useLocale } from "../i18n";
 import "./date-field.css";
 
+// The grid always starts on Monday. Compact labels must stay distinct
+// even when Intl's narrow format reuses the same initial for two days.
+const weekdays = {
+  "zh-CN": ["一", "二", "三", "四", "五", "六", "日"],
+  "zh-TW": ["一", "二", "三", "四", "五", "六", "日"],
+  en: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+  ja: ["月", "火", "水", "木", "金", "土", "日"],
+  ko: ["월", "화", "수", "목", "금", "토", "일"],
+  es: ["Lu", "Ma", "Mi", "Ju", "Vi", "Sá", "Do"],
+  fr: ["Lu", "Ma", "Me", "Je", "Ve", "Sa", "Di"],
+  de: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+};
 interface Props {
   value: string;
   onChange: (iso: string) => void;
@@ -343,10 +355,7 @@ function DatePanel({
         </button>
       </div>
       <div className="date-panel-week" aria-hidden="true">
-        {(language === "en"
-          ? ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
-          : ["一", "二", "三", "四", "五", "六", "日"]
-        ).map((d) => (
+        {weekdays[language].map((d) => (
           <span key={d}>{d}</span>
         ))}
       </div>

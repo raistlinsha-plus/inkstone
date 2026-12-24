@@ -1,7 +1,7 @@
 //! Bounded, deterministic questions over the current authorized projection.
 //! A path is only a lookup plan. Its edges and all operands must still have
 //! reviewed originals. No evidence is reconstructed from a previous answer.
-use super::{Entity, Fact, Field, Graph, Reply};
+use super::{notation, Entity, Fact, Field, Graph, Reply};
 use std::collections::{HashMap, HashSet};
 
 mod expansion;
@@ -168,6 +168,36 @@ impl<'a> Index<'a> {
             parts.push(row);
         }
         (!parts.is_empty()).then_some(parts)
+    }
+
+    // For an existing graph the project code can live in the typed title.
+    // Treat it as a read-only lookup aid, never as an implicit entity merge.
+    fn inline_project(&self, e: &'a Entity) -> Option<(&'a str, &'a str)> {
+        let parts = notation::project(e)?;
+        if let Some(keys) = self.key_fields.get(e.kind.as_str()) {
+            let [field] = keys.as_slice() else {
+                return None;
+            };
+            if field.id != "domain-pid" && field.name != "项目编号" {
+                return None;
+            }
+        }
+        Some(parts)
+    }
+
+    fn mismatched_project(&self, e: &Entity) -> bool {
+        let Some((_, id)) = notation::project(e) else {
+            return false;
+        };
+        self.rows(&e.id, false).iter().any(|r| {
+            r.status != "history"
+                && (r.predicate == "domain-pid"
+                    || self
+                        .fields
+                        .get(r.predicate.as_str())
+                        .is_some_and(|p| p.name == "项目编号"))
+                && (r.status != "accepted" || !r.value.trim().eq_ignore_ascii_case(id))
+        })
     }
 
     fn key_hit(&self, e: &Entity, q: &str) -> Option<(usize, usize)> {
@@ -362,6 +392,10 @@ pub(super) fn seeds(g: &Graph, q: &str) -> Vec<String> {
         let exact = std::iter::once(&e.name).chain(e.aliases.iter()).any(|s| {
             (s.chars().count() > 1 || q.eq_ignore_ascii_case(s))
                 && locate(&q, s) == Some(root.range)
+        }) || db.inline_project(e).is_some_and(|(name, key)| {
+            [name, key]
+                .iter()
+                .any(|v| v.chars().count() > 1 && locate(&q, v) == Some(root.range))
         }) || db.key_hit(e, &q) == Some(root.range)
             || (e.kind == "活动"
                 && db
@@ -369,6 +403,9 @@ pub(super) fn seeds(g: &Graph, q: &str) -> Vec<String> {
                     .is_some_and(|f| locate(&q, &f.value) == Some(root.range)));
         if !exact {
             continue;
+        }
+        if db.mismatched_project(e) {
+            return Vec::new();
         }
         if root.range.0 < end {
             return Vec::new();
@@ -406,95 +443,12 @@ fn evaluate(g: &Graph, q: &str, selected: Option<&str>) -> Option<Reply> {
         return None;
     }
     let raw = q.trim().to_ascii_lowercase();
-    let q = raw.as_str();
-    if q.is_empty()
-        || has(
-            q,
-            &[
-                "为什么",
-                "原因",
-                "如何",
-                "建议",
-                "评价",
-                "概括",
-                "总结",
-                "整理",
-                "生成",
-                "写一",
-                "帮我写",
-                "翻译",
-                "改写",
-                "分析",
-                "是否",
-                "假设",
-                "如果",
-                "除了",
-                "不含",
-                "能否",
-                "介绍",
-                "怎么",
-                "不是",
-                "以外",
-                "从未",
-                "最近",
-                "增长率",
-                "未来",
-                "请写",
-                "预测",
-                "推断",
-                "包含哪些",
-                "有哪些要求",
-                "近期",
-                "今天",
-                "明天",
-                "昨天",
-                "上个月",
-                "下个月",
-                "下周",
-                "上周",
-                "去年",
-                "今年",
-                "tomorrow",
-                "today",
-                "yesterday",
-                "this week",
-                "last month",
-                "presume",
-                "could you write",
-                "assume ",
-                "how does",
-                "list reasons",
-                "can you explain",
-                "哪些不是",
-                "并非",
-                "不负责",
-                "不再",
-                "最多",
-                "最少",
-                "中位数",
-                "平均",
-                "排名",
-                "增长",
-                "同比",
-                "占比",
-                "去重",
-                "撰写",
-                "why ",
-                "how do ",
-                "which of",
-                "explain ",
-                "summar",
-                "draft ",
-                "write ",
-                "translate ",
-                "average",
-                "percentage",
-                "unique people",
-                "not ",
-                "no longer",
-            ],
-        )
-    {
+    let q = raw
+        .strip_suffix("请找出判断依据。")
+        .or_else(|| raw.strip_suffix("请给出依据。"))
+        .unwrap_or(&raw)
+        .trim_end();
+    if q.is_empty() {
         return None;
     }
     let en = q.starts_with("what ")
@@ -506,8 +460,109 @@ fn evaluate(g: &Graph, q: &str, selected: Option<&str>) -> Option<Reply> {
     if db.out.is_empty() {
         return None;
     }
+    // Match a complete project title before inspecting intent verbs.
+    // The path parser still consumes the original text, so unrelated
+    // qualifiers and additional instructions cannot disappear.
+    let roots = path::roots(&db, q);
+    let mut intent = q.to_owned();
+    for root in &roots {
+        if root.entity.kind == "项目" {
+            let (start, end) = root.range;
+            // Keep byte offsets stable for overlapping titles.
+            intent.replace_range(start..end, &" ".repeat(end - start));
+        }
+    }
+    let intent = intent.as_str();
     if has(
-        q,
+        intent,
+        &[
+            "为什么",
+            "原因",
+            "如何",
+            "建议",
+            "评价",
+            "概括",
+            "总结",
+            "整理",
+            "生成",
+            "写一",
+            "帮我写",
+            "翻译",
+            "改写",
+            "分析",
+            "是否",
+            "假设",
+            "如果",
+            "除了",
+            "不含",
+            "能否",
+            "介绍",
+            "怎么",
+            "不是",
+            "以外",
+            "从未",
+            "最近",
+            "增长率",
+            "未来",
+            "请写",
+            "预测",
+            "推断",
+            "包含哪些",
+            "有哪些要求",
+            "近期",
+            "今天",
+            "明天",
+            "昨天",
+            "上个月",
+            "下个月",
+            "下周",
+            "上周",
+            "去年",
+            "今年",
+            "tomorrow",
+            "today",
+            "yesterday",
+            "this week",
+            "last month",
+            "presume",
+            "could you write",
+            "assume ",
+            "how does",
+            "list reasons",
+            "can you explain",
+            "哪些不是",
+            "并非",
+            "不负责",
+            "不再",
+            "最多",
+            "最少",
+            "中位数",
+            "平均",
+            "排名",
+            "增长",
+            "同比",
+            "占比",
+            "去重",
+            "撰写",
+            "why ",
+            "how do ",
+            "which of",
+            "explain ",
+            "summar",
+            "draft ",
+            "write ",
+            "translate ",
+            "average",
+            "percentage",
+            "unique people",
+            "not ",
+            "no longer",
+        ],
+    ) {
+        return None;
+    }
+    if has(
+        intent,
         &[
             "合计",
             "加起来",
@@ -532,9 +587,8 @@ fn evaluate(g: &Graph, q: &str, selected: Option<&str>) -> Option<Reply> {
         reply.aggregate = true;
         return Some(reply);
     }
-    let roots = path::roots(&db, q);
     if has(
-        q,
+        intent,
         &[
             "比较",
             "差几",

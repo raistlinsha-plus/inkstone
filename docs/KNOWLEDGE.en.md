@@ -1,6 +1,6 @@
 # Who employs the project lead?
 
-[简体中文](KNOWLEDGE.md) · [Browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Download both notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.6.0-knowledge.zip) · [Install or upgrade](DELIVERY-v3.6.0.en.md)
+[简体中文](KNOWLEDGE.md) · [Browser demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Download both notes](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.7.0-knowledge.zip) · [Install or upgrade](DELIVERY-v3.7.0.en.md)
 
 The budget is on one line of the project plan. To find the lead’s employer, you need a name in the plan and a matching person in a second note. Try both lookups offline with two fictional notes. No model key is needed.
 
@@ -10,9 +10,11 @@ The budget is on one line of the project plan. To find the lead’s employer, yo
 | Who employs the lead? | Manage this space → Knowledge graph | Identity, relation direction and a citation for each step |
 | What changed across these plans? | AI chat with selected sources | Scope and passages supporting each claim |
 
+**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
+
 ## Ask your own notes first
 
-[Try two short notes](DELIVERY-v3.6.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+[Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
 
 Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
@@ -66,7 +68,7 @@ The screenshots show the desktop interface with sample data. The browser demo us
 
 ## What if the budget changes?
 
-Edit line 3 of 项目计划.md to `预算：1500元` and save the note. Reopen the graph. The old budget no longer qualifies for a graph answer. Choose **Review changes**, select the plan and choose **Preview changes**. Inspect the counts, then choose **Stage and review**. Compare the budget with line 3 and verify any flagged links. This project has no ID, so the unchanged owner line may also need review. Save the graph, then repeat the question. The result should cite **1500元**. A locked table cell needs its own check. [Review changed sources](DELIVERY-v3.6.0.en.md)
+Edit line 3 of 项目计划.md to `预算：1500元` and save the note. Reopen the graph. The old budget no longer qualifies for a graph answer. Choose **Review changes**, select the plan and choose **Preview changes**. Inspect the counts, then choose **Stage and review**. Compare the budget with line 3 and verify any flagged links. This project has no ID, so the unchanged owner line may also need review. Save the graph, then repeat the question. The result should cite **1500元**. A locked table cell needs its own check. [Review changed sources](DELIVERY-v3.7.0.en.md)
 
 If multiple people share a name, choose the source for this question when prompted. This choice leaves both records separate. Linking two notes still requires identity review.
 

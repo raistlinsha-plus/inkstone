@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { X, ArrowUpRight } from "lucide-react";
 import ModalDialog from "../ModalDialog";
-import { useLocale } from "../i18n";
+import { isChinese, useLocale } from "../i18n";
 import type { LibraryDocument } from "../library";
 import type { AnswerSourceLink } from "../content/answerSourceLink";
 import { isTaskNote } from "../library/mediaTypes";
@@ -148,7 +148,7 @@ export default function MeetingFollowup({
       } else if (command === "save" && snapshot.review) {
         await invoke("meeting_save_note", {
           review: snapshot.review.id,
-          english: language === "en",
+          english: !isChinese(language),
         });
         await onRefresh();
         setNotice(

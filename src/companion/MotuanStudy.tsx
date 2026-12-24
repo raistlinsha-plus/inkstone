@@ -5,7 +5,7 @@ import AjiSprite from "./AjiSprite";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, MonitorOff, Sun, Moon } from "lucide-react";
-import { useLocale } from "../i18n";
+import { isChinese, useLocale } from "../i18n";
 import { StudyGifts, clearGifts, stopDelivery } from "./StudyGifts";
 import MotuanSprite from "./MotuanSprite";
 import "./motuan-study.css";
@@ -204,7 +204,7 @@ export default function MotuanStudy({
       : t("碰一碰纸团", "Tap the paper ball");
   function desktop(action: "show" | "hide" | "refresh", next = room) {
     setDesktopError(false);
-    void panel(action, next, language === "en", dragon)
+    void panel(action, next, !isChinese(language), dragon)
       .then((visible) => {
         if (action === "show" && !visible) setDesktopError(true);
       })

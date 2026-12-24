@@ -1,6 +1,6 @@
 import type { CalendarEvent } from "../content/calendar";
 import { addDays, monthRange } from "../content/calendar";
-import type { Language } from "../i18n";
+import { localized, type Language } from "../i18n";
 
 export function calendarMonthLabel(
   anchor: string,
@@ -32,7 +32,7 @@ export function calendarEventLabel(
     const start = date.format(new Date(event.start + "T12:00:00Z"));
     const inclusiveEnd = addDays(event.end, -1);
     const end = date.format(new Date(inclusiveEnd + "T12:00:00Z"));
-    return `${inclusiveEnd === event.start ? start : start + " – " + end} · ${language === "en" ? "All day" : "全天"}`;
+    return `${inclusiveEnd === event.start ? start : start + " – " + end} · ${localized(language, "全天", "All day")}`;
   }
   const formatter = new Intl.DateTimeFormat(region, {
     dateStyle: "medium",

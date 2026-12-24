@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { BriefcaseBusiness, Check, X } from "lucide-react";
 import ModalDialog from "../ModalDialog";
-import { useLocale } from "../i18n";
+import { isChinese, useLocale } from "../i18n";
 import type { LibraryDocument, LibraryView } from "../library";
 import { isTaskNote } from "../library/mediaTypes";
 import type { AnswerSourceLink } from "../content/answerSourceLink";
@@ -354,7 +354,7 @@ export default function OfficeWorkbench({
         topic: topic ? { pageId: topic.id, revision: topic.revision } : null,
         minutes,
         brief,
-        english: language === "en",
+        english: !isChinese(language),
       });
       install(planned);
       try {

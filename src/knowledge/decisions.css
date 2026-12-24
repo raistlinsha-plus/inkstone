@@ -1,0 +1,199 @@
+.modal-backdrop.ink-decision-cover {
+  z-index: 220;
+}
+.modal.ink-decision-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
+  width: min(650px, 94vw);
+  padding: 0;
+  overflow: hidden;
+  background: var(--ui-paper);
+  color: var(--ui-text);
+}
+.ink-decision-dialog > :is(header, footer),
+.ink-decisions header,
+.ink-roles {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ink-decision-dialog > header,
+.ink-decision-dialog > footer {
+  padding: 14px 20px;
+  background: var(--ui-surface);
+}
+.ink-decision-dialog > footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--ui-line);
+}
+.ink-decision-dialog h2,
+.ink-decisions h2 {
+  font-size: 17px;
+  flex: 1;
+  min-width: 120px;
+  margin: 0;
+}
+.ink-decision-dialog > .ink-decision-scroll {
+  overscroll-behavior: contain;
+  scroll-padding-block: 14px;
+  border: none;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  padding: 0;
+}
+.ink-decision-scroll > .ink-decisions {
+  border: none;
+  margin: 0;
+  padding: 18px 22px;
+}
+.ink-decisions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font: 400 14px/1.6 var(--font-sans);
+  color: var(--ui-text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ink-decisions > * {
+  flex-shrink: 0;
+}
+.ink-decisions small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.ink-decisions label {
+  display: grid;
+  gap: 5px;
+  font-weight: 550;
+}
+.ink-decisions label.ink-confirm {
+  display: flex;
+  align-items: center;
+}
+.ink-decisions textarea,
+.ink-decisions input[type="search"] {
+  padding: 9px 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  font: 400 14px/1.55 var(--font-sans);
+  background: var(--ui-field);
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.ink-decisions .ink-ref,
+.ink-decisions details {
+  border-radius: 12px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  padding: 12px 16px;
+}
+.ink-decisions summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ui-accent);
+}
+.ink-decisions p,
+.ink-decisions blockquote,
+.ink-decisions pre {
+  margin: 6px 0 10px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ink-decisions blockquote,
+.ink-decisions pre {
+  max-height: 200px;
+  overflow: auto;
+  border-left: 3px solid var(--ui-accent);
+  background: var(--ui-surface);
+  padding: 8px 12px;
+}
+.ink-decisions header {
+  margin-block: 8px;
+  justify-content: space-between;
+}
+.ink-decisions button,
+.ink-decision-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  min-height: 32px;
+  color: var(--ui-text);
+  font: 500 13px/1.35 var(--font-sans);
+  padding: 6px 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  cursor: pointer;
+}
+.ink-decisions button:hover,
+.ink-decision-dialog button:hover {
+  background: var(--ui-hover);
+}
+.ink-decisions button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  border-color: var(--ui-accent);
+}
+.ink-decisions button.primary,
+.ink-decision-dialog button.primary {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.ink-decisions button:disabled,
+.ink-decision-dialog button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.modal.ink-decision-dialog > header h2,
+.sm-manager .ink-decisions h2 {
+  color: var(--ui-text);
+  font-size: 17px;
+}
+
+.ink-decisions .ink-discussion label {
+  margin: 12px 0;
+  min-width: 0;
+}
+.ink-discussion select,
+.ink-decisions input[type="text"] {
+  box-sizing: border-box;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  background-color: var(--ui-surface);
+  padding: 8px 12px;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.ink-discussion .ink-excerpt {
+  border-top: 1px solid var(--ui-line);
+  padding: 12px 0;
+}
+.ink-discussion .ink-excerpt p {
+  max-height: 10rem;
+  overflow: auto;
+}
+
+.ink-decision-note {
+  margin-block: 10px;
+  min-width: 0;
+}
+.ink-decision-note label {
+  margin-bottom: 10px;
+}
+.ink-decision-note textarea[readonly] {
+  font-family: var(--font-mono, monospace);
+  font-weight: 400;
+}

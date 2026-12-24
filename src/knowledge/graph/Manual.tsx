@@ -23,8 +23,8 @@ function numberIn(quote: string, raw: string, count: boolean) {
     const before = quote.slice(0, at);
     const after = quote.slice(at + raw.length).trimStart();
     if (
-      !/(?:[a-zA-Z0-9_−.+-]|\d,)$/.test(before) &&
-      !/^[.,]\d/.test(after) &&
+      !/(?:[a-zA-Z0-9_−.+-]|\d[,，])$/.test(before) &&
+      !/^[.,，]\d/.test(after) &&
       ((count && after.startsWith("人")) ||
         /^(?:$|[。，、；：！？）)\]】|.,;:!?*”"])/.test(after))
     )
@@ -33,6 +33,35 @@ function numberIn(quote: string, raw: string, count: boolean) {
   }
   return false;
 }
+// Convert the literal, not an IEEE-754 approximation. Mirror graph/notation.rs.
+function yuan(raw: string) {
+  if (raw.length > 256) return "";
+  const tenThousand = raw.endsWith("万元");
+  const digits = tenThousand
+    ? raw.slice(0, -2).trim()
+    : raw.endsWith("元")
+      ? raw.slice(0, -1).trim()
+      : raw.startsWith("CNY ")
+        ? raw.slice(4).trim()
+        : "";
+  if (!/^-?(?:\d+|[1-9]\d{0,2}(?:,\d{3})+)(?:\.\d{1,6})?$/.test(digits))
+    return "";
+  const compact = digits.replaceAll(",", "");
+  const [whole, fraction = ""] = compact.replace(/^-/, "").split(".");
+  const places = tenThousand ? 6 : 2;
+  if (/[1-9]/.test(fraction.slice(places))) return "";
+  const fen = BigInt(whole + fraction.slice(0, places).padEnd(places, "0"));
+  if (fen * 10_000n > (1n << 127n) - 1n) return "";
+  // Preserve the original formatting for historical yuan entries.
+  if (!tenThousand && raw.endsWith("元")) return compact;
+  const rest = (fen % 100n).toString().padStart(2, "0").replace(/0+$/, "");
+  return (
+    (compact.startsWith("-") && fen ? "-" : "") +
+    (fen / 100n).toString() +
+    (rest ? "." + rest : "")
+  );
+}
+
 export function normalizeValue(
   raw: string,
   field: { id: string; kind: string; unit: string },
@@ -40,6 +69,12 @@ export function normalizeValue(
 ) {
   const v = raw.trim();
   if (field.kind === "number") {
+    if (field.unit === "元") {
+      const value = yuan(v);
+      return value && (quote === undefined || numberIn(quote, v, false))
+        ? value
+        : "";
+    }
     const count =
       ["registered", "capacity"].includes(field.id) && field.unit === "人";
     if (!count && field.unit && !v.endsWith(field.unit)) return "";
@@ -393,13 +428,24 @@ export default function Manual({
                 onChange={(e) => scope(e.target.value)}
               />
             </label>
-            {field.kind === "number" && (
-              <small>
-                {t(
-                  "按原文填写数字和定义的单位。登记人数、报名名额可填 30、30人或 30人次。",
-                  "Enter the exact number with its defined unit. For registrations and capacity use 30, 30人 or 30人次.",
-                )}
+            {field.kind === "number" && field.unit === "元" ? (
+              <small aria-live="polite">
+                {match
+                  ? value.trim() + " → " + normalized + " 元"
+                  : t(
+                      "照原文填写，如 750 元、0.075 万元或 CNY 750。换算到分，不四舍五入。",
+                      "Use the exact source text, e.g. 750 元, 0.075 万元 or CNY 750. No rounding to cents.",
+                    )}
               </small>
+            ) : (
+              field.kind === "number" && (
+                <small>
+                  {t(
+                    "按原文填写数字和定义的单位。登记人数、报名名额可填 30、30人或 30人次。",
+                    "Enter the exact number with its defined unit. For registrations and capacity use 30, 30人 or 30人次.",
+                  )}
+                </small>
+              )
             )}
             {field.kind === "date" && (
               <small>

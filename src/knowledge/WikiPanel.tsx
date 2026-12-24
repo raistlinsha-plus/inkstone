@@ -757,6 +757,7 @@ export default function WikiPanel({
     <div className="wiki-policy wm-editor" data-rules-dirty={dirty.current} data-rules-busy={!!busy}>
       <WikiMaintenance policy={policy} saved={status.policy} docs={docs} provider={provider}
          patch={patch} busy={!!busy} remaining={status.remainingCalls}
+         coverage={status.coverage} pendingCount={status.currentPendingCount}
          changedProvider={!!status.policy.providerFingerprint && status.observedRecipient !== status.policy.providerFingerprint} />
           {removingDocuments && (
             <p className="panel-warning" role="status" ref={removalWarning} tabIndex={-1} id="wiki-removal-warning">

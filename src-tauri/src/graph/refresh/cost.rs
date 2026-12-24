@@ -123,17 +123,33 @@ fn local_update_cost() {
                 std::fs::write(ws.root.join(path), note(i, changed)).unwrap();
             }
             let mut preview_ms = 0;
+            let mut stage_ms = 0;
+            let mut check_ms = 0;
+            let mut full_bytes = 0;
+            let mut summary_bytes = 0;
             let mut save_ms = 0;
             let mut reviewed = 0;
             let start = c.total_changes();
             for batch in docs[..changed].chunks(20) {
+                let t = Instant::now();
                 let snap = service::load(&c, &ws, "inbox").unwrap();
+                check_ms += t.elapsed().as_millis();
                 let ids: Vec<_> = batch.iter().map(|(id, _)| id.clone()).collect();
                 let t = Instant::now();
                 let p = prepare(&state, &mut c, &ws, "inbox", &snap.rev, &ids)
                     .unwrap()
                     .preview;
+                let summary = serde_json::to_vec(&p.summarize()).unwrap();
                 preview_ms += t.elapsed().as_millis();
+                let t = Instant::now();
+                let p = prepare(&state, &mut c, &ws, "inbox", &snap.rev, &ids)
+                    .unwrap()
+                    .preview;
+                let bytes = serde_json::to_vec(&p).unwrap().len();
+                stage_ms += t.elapsed().as_millis();
+                assert!(summary.len() < bytes);
+                full_bytes += bytes;
+                summary_bytes += summary.len();
                 let mut g = p.value;
                 let pending: HashSet<_> = p.changes.iter().flat_map(|d| d.pending.iter()).collect();
                 assert_eq!(pending.len(), ids.len());
@@ -153,7 +169,7 @@ fn local_update_cost() {
             assert!(snap.stale.is_empty());
             assert_eq!(reviewed, changed);
             compare(&ws, &docs, &snap.graph);
-            println!("REFRESH35 docs={count} changed={changed} preview_ms={preview_ms} save_ms={save_ms} writes={writes} reviewed={reviewed}");
+            println!("REFRESH37 docs={count} changed={changed} batches={} check_ms={check_ms} preview_ms={preview_ms} stage_ms={stage_ms} save_ms={save_ms} summary_bytes={summary_bytes} full_bytes={full_bytes} writes={writes} reviewed={reviewed}",changed.div_ceil(20));
         }
     }
 }

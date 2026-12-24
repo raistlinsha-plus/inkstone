@@ -16,6 +16,8 @@ export default function WikiMaintenance({
   busy,
   remaining,
   changedProvider,
+  coverage = [],
+  pendingCount = 0,
 }: {
   policy: WikiPolicy;
   saved: WikiPolicy;
@@ -25,6 +27,8 @@ export default function WikiMaintenance({
   busy: boolean;
   remaining?: number;
   changedProvider: boolean;
+  coverage?: { documentId: string; status: string }[];
+  pendingCount?: number;
 }) {
   const [filter, setFilter] = useState("");
   const [purgeFilter, setPurgeFilter] = useState("");
@@ -67,6 +71,40 @@ export default function WikiMaintenance({
     !policy.paused &&
     mode !== "manual" &&
     approved.length > 0;
+  // Preview authorizations, not content. Mirror native batch ordering and
+  // source-fingerprint invalidation. Final eligibility is checked on dispatch.
+  const available = new Map(docs.map((d) => [d.id, d.title]));
+  const statuses = new Map(coverage.map((c) => [c.documentId, c.status]));
+  const reset = changedProvider || saved.topic !== policy.topic.trim();
+  const granted = new Set(policy.documentIds);
+  const eligible = [...new Set(approved)]
+    .sort()
+    .filter(
+      (id) =>
+        granted.has(id) &&
+        available.has(id) &&
+        !["unavailable", "empty"].includes(statuses.get(id) ?? ""),
+    );
+  const waiting = eligible.filter(
+    (id) => reset || !statuses.has(id) || statuses.get(id) === "pending",
+  );
+  const retryable =
+    !waiting.length &&
+    mode === "manual" &&
+    eligible.some((id) =>
+      ["omitted", "partial", "retry"].includes(statuses.get(id) ?? ""),
+    );
+  const mayRun =
+    policy.enabled &&
+    !policy.paused &&
+    provider &&
+    policy.topic.trim() &&
+    remaining !== 0 &&
+    pendingCount < 200;
+  const next = mayRun ? waiting.slice(0, 5) : [];
+  const revoked = (saved.maintenanceIds ?? []).filter(
+    (id) => !approved.includes(id),
+  ).length;
   const sourceSet = new Set(saved.documentIds);
   const retained = policy.documentIds.filter((id) => sourceSet.has(id));
   const newSources = approved.filter((id) => !sourceSet.has(id));
@@ -150,9 +188,11 @@ export default function WikiMaintenance({
       <div className="wm-destination">
         <div className="wm-row">
           <strong>
-            {running && provider
-              ? t("保存后可自动整理", "Automatic after saving")
-              : t("不在后台发送资料", "No background requests")}
+            {running && mayRun
+              ? t("资料变化后自动整理", "Automatic when sources change")
+              : mayRun && mode === "manual"
+                ? t("手动发起后才会整理", "Runs only on your request")
+                : t("暂无批量发送", "No batch ready")}
           </strong>
           {remaining !== undefined && (
             <span>
@@ -162,6 +202,72 @@ export default function WikiMaintenance({
               )}
             </span>
           )}
+        </div>
+        <div
+          className="wm-preview"
+          role="group"
+          aria-label={t("下次整理范围", "Next batch scope")}
+        >
+          <div className="wm-row">
+            <span>{t("下次整理范围", "Next batch scope")}</span>
+            <strong aria-live="polite">
+              {mayRun && retryable
+                ? t("手动可重试 1 篇", "One manual retry available")
+                : t("候选资料", "Candidates") + " · " + next.length}
+            </strong>
+          </div>
+          {next.length > 0 && (
+            <ul>
+              {next.map((id) => (
+                <li key={id} dir="auto">
+                  {available.get(id)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <small>
+            {!policy.enabled || policy.paused
+              ? t(
+                  "关闭或暂停后，不会发起新的整理请求。",
+                  "When off or paused, no new requests start.",
+                )
+              : remaining === 0
+                ? t("今日额度已用完。", "Daily limit reached.")
+                : pendingCount >= 200
+                  ? t("请先处理待审改动。", "Review pending changes first.")
+                  : !mayRun
+                    ? t("请核对主题和模型设置。", "Check the topic and model.")
+                    : !next.length && !retryable
+                      ? t(
+                          "当前没有待整理的可用资料。",
+                          "No available sources are waiting.",
+                        )
+                      : t(
+                          "按授权顺序每批最多 5 篇。发送前再核对权限、原文和模型预算。",
+                          "Up to 5 notes per batch. Permissions, current text and model budget are rechecked before sending.",
+                        )}
+          </small>
+          {revoked > 0 && (
+            <small>
+              {t("保存后停止全文取材", "Full-text access ends on save") +
+                " · " +
+                revoked}
+            </small>
+          )}
+          {saved.enabled &&
+            !saved.paused &&
+            (saved.automatic || saved.autoDraft) &&
+            (revoked > 0 ||
+              policy.paused ||
+              !policy.enabled ||
+              mode === "manual") && (
+              <small className="wm-notice">
+                {t(
+                  "保存前，原有自动维护授权仍有效。",
+                  "Until saved, the previous automatic access remains in effect.",
+                )}
+              </small>
+            )}
         </div>
         {changedProvider && policy.enabled && !policy.paused && (
           <p className="wm-notice" role="status">

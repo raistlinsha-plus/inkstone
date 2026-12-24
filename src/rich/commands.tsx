@@ -1,4 +1,5 @@
 import { translate, msg } from "../i18n";
+import { insertFormula } from "./formulas";
 import { insertTrackedTask } from "./trackedTasks";
 import { taskLine } from "../content/tasks";
 import { TextSelection } from "@milkdown/kit/prose/state";
@@ -24,6 +25,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   Type,
   Sigma,
+  Radical,
   RemoveFormatting,
   Heading,
   List,
@@ -141,9 +143,15 @@ export const insertCommands = [
     Icon: Image,
   },
   {
+    id: "inline-math",
+    get label() { return translate("行内公式", "Inline formula"); },
+    group: "内容块",
+    Icon: Radical,
+  },
+  {
     id: "math",
     get label() {
-      return translate("公式", "Formula");
+      return translate("独立公式", "Display formula");
     },
     group: "内容块",
     Icon: Sigma,
@@ -213,9 +221,10 @@ export function runInsertCommand(ctx: Ctx, id: string, fromSlash = false) {
     const start = view.state.selection.$from.start();
     view.dispatch(view.state.tr.delete(start, start + parent.content.size));
   }
-  if (
+  if (id === "inline-math" || id === "math") {
+    insertFormula(view, id === "math");
+  } else if (
     [
-      "math",
       "json",
       "mindmap",
       "mermaid",
@@ -306,6 +315,10 @@ export function runInsertCommand(ctx: Ctx, id: string, fromSlash = false) {
   view.focus();
 }
 export function insertSource(id: string, selection = "") {
+  if (id === "inline-math" || id === "math") {
+    const body = selection || blockSource("math");
+    return id === "math" ? "$$\n" + body + "\n$$" : "$" + body + "$";
+  }
   if (id === "tracked-task")
     return taskLine({
       id: crypto.randomUUID(),
@@ -313,7 +326,6 @@ export function insertSource(id: string, selection = "") {
     });
   if (
     [
-      "math",
       "json",
       "mindmap",
       "mermaid",

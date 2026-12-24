@@ -1,5 +1,6 @@
 import type { Language } from "../i18n";
 import original from "./stories.json";
+import traditional from "./stories.zh-TW.json";
 import english from "./stories.en.json";
 import type { CharacterId, StoryEpisode } from "./types";
 
@@ -12,8 +13,10 @@ export function seasonEpisodes(
   language: Language,
 ): StoryEpisode[] {
   const episodes =
-    original.characters.find((entry) => entry.id === character)?.episodes ?? [];
-  if (language === "zh-CN") return episodes;
+    (language === "zh-TW" ? traditional : original).characters.find(
+      (entry) => entry.id === character,
+    )?.episodes ?? [];
+  if (language === "zh-CN" || language === "zh-TW") return episodes;
   return episodes.map((episode) => {
     const copy = translations[episode.id];
     return {

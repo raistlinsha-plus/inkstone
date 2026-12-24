@@ -1,27 +1,35 @@
 # 砚台 Inkstone · 写进笔记的事，下次直接问
 
-[English](../README.md) · **[下载 3.6.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.6.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.6.0.md)
+[English](../README.md) · **[下载 3.7.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.7.0.md)
 
-**3.6.0 正式版 · Mac 构建 10322**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
+**3.7.0 正式版 · Mac 构建 10324**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
 
 砚台是一款本地 Markdown 笔记应用。把多篇计划里的预算、负责人排成表，沿着知识图谱跨篇提问，再点开每条引用核对原文。
 
+## 用回答做一次决定
+
+比较阅读日的两条路线，点卡片选不同组合，再点「原文」查看完整表格。打开回答的更多操作，选择「记下这次决定」。填写自己的选择、理由、反对意见和待确认事项。回到**管理此空间 → 决定与比较**，查看原句、复查变化或保存新版本。
+
+[![分支选择卡片，逐行试选阅读日路线](assets/v370/branches-zh-CN.gif)](DELIVERY-v3.7.0.md)
+
+Markdown 支持行内和独立公式。界面新增繁體中文、日本語、한국어、Español、Français、Deutsch。[3.7 使用指南](DELIVERY-v3.7.0.md) · [六组检索对照](../evals/v3.7/RESULTS.md)
+
 ## 先问两篇笔记，再决定是否建图
 
-「北岸阅读计划的负责人在哪里工作？」一篇笔记写了负责人，另一篇记录了任职单位。用相同的人员编号核对身份，点开两处引用查原文。符合条件的短笔记可以在本机直接查找，无需先设置图谱或模型。[照着两篇笔记试一次](DELIVERY-v3.6.0.md)。
+「北岸阅读计划的负责人在哪里工作？」一篇笔记写了负责人，另一篇记录了任职单位。用相同的人员编号核对身份，点开两处引用查原文。符合条件的短笔记可以在本机直接查找，无需先设置图谱或模型。[照着两篇笔记试一次](DELIVERY-v3.7.0.md)。
 
-[![比较项目预算、查看缺项和原文](assets/v360/lookup-compare-zh.png)](DELIVERY-v3.6.0.md)
+[![比较项目预算、查看缺项和原文](assets/v360/lookup-compare-zh.png)](DELIVERY-v3.7.0.md)
 
 ## 让已核对的值继续发挥作用
 
 | 属性表与知识图谱 | 知识专题（LLM Wiki） |
 | --- | --- |
-| [![核对字段并允许复用](assets/v360/mapping-zh.png)](KNOWLEDGE.md) | [![在空间里设置自动起草](assets/v360/wiki-zh.png)](DELIVERY-v3.6.0.md) |
+| [![核对字段并允许复用](assets/v360/mapping-zh.png)](KNOWLEDGE.md) | [![在空间里设置自动起草](assets/v360/wiki-zh.png)](DELIVERY-v3.7.0.md) |
 | 提取预算、核对原句、锁定单值。一次批准字段对应，后续符合条件的值可直接沿用。原文更正时，能一并更新图谱和表格。 | 在「管理此空间 → 知识专题」选择按需整理、自动起草或常规更新自动发布。日常阅读与审稿仍在文档区。 |
 
 **预算改了，哪里还要跟着改？** 在空间概览点「检查影响」，按来源查看带版本引用的笔记、任务、专题、属性和图谱。手写内容与任务状态保持原样。
 
-[下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.6.0-knowledge.zip) · [图谱练习](KNOWLEDGE.md) · [问答如何选取证据](QA-PIPELINE.zh-CN.md)
+[下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.7.0-knowledge.zip) · [图谱练习](KNOWLEDGE.md) · [问答如何选取证据](QA-PIPELINE.zh-CN.md)
 
 截图使用虚构资料。普通问答、模型提取和专题整理可能向配置的服务发送所选内容，发送前请核对范围。
 
@@ -80,12 +88,12 @@
 
 **还可以**　[用本机 OCR 找照片](USER-MANUAL.zh-CN.md) · [整理专题 Wiki](PRODUCT.md) · [追溯原文变化](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [备份与恢复](USER-MANUAL.zh-CN.md)
 
-## 从 3.6.0 公开源码开始
+## 从 3.7.0 公开源码开始
 
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v3.6.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v3.7.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
@@ -109,7 +117,7 @@ npm run desktop
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
 | 把笔记串起来 | [属性提取与知识图谱](KNOWLEDGE.md) | [Properties and graph](KNOWLEDGE.en.md) |
-| 3.6.0 正式版 | [安装与升级](DELIVERY-v3.6.0.md) | [Install and upgrade](DELIVERY-v3.6.0.en.md) |
+| 3.7.0 正式版 | [安装与升级](DELIVERY-v3.7.0.md) | [Install and upgrade](DELIVERY-v3.7.0.en.md) |
 | 3.4 离线练习 | [批量映射属性](DELIVERY-v3.4.0.md) | [Map properties in batches](DELIVERY-v3.4.0.en.md) |
 | 3.3 模板与核对 | [核对预算与作者](DELIVERY-v3.3.0.md) | [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
 | 3.2 图谱与问答 | [两篇笔记练习](DELIVERY-v3.2.0.md) | [Two-note exercise](DELIVERY-v3.2.0.en.md) |
