@@ -60,6 +60,30 @@ def port_free(port, restart=False):
         return False
 
 
+def attached_page(browser, proc, seconds=30):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    deadline = time.monotonic() + seconds
+    while True:
+        if proc.poll() is not None or not browser.is_connected() or not browser.contexts:
+            raise RuntimeError("Isolated WebView2 disconnected during page registration")
+        pages = [p for context in browser.contexts for p in context.pages
+                 if not p.is_closed() and urlsplit(p.url).hostname == "tauri.localhost"]
+        if len(pages) > 1:
+            raise RuntimeError("Ambiguous Inkstone WebView2 target")
+        if pages:
+            pages[0].wait_for_load_state("domcontentloaded", timeout=15000)
+            if urlsplit(pages[0].url).hostname != "tauri.localhost":
+                raise RuntimeError("WebView2 navigated away during attachment")
+            return pages[0]
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Inkstone did not register a WebView2 page in time")
+        try:
+            browser.contexts[0].wait_for_event("page", timeout=250)
+        except PlaywrightTimeout:
+            # An already attached blank page can navigate without a page event.
+            continue
+
+
 def exercise(playwright, executable, data, scratch, create):
     from playwright.sync_api import expect
 
@@ -74,7 +98,7 @@ def exercise(playwright, executable, data, scratch, create):
     env.pop("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", None)
     proc = subprocess.Popen([str(executable)], env=env)
 
-    # Connect to WebView2 before waiting for the app's frontend IPC.
+    # Detect navigation before waiting for the app's frontend IPC.
     # A failed navigation, missing CDP endpoint and failed bootstrap are
     # independent failures, and require different fixes.
     client = build_opener(ProxyHandler({}))
@@ -103,22 +127,14 @@ def exercise(playwright, executable, data, scratch, create):
         except RuntimeError:
             print(f"CDP reachable={cdp_seen}; pages={target_origins}; bootstrap={marker.is_file()}; last_error={last_error}", flush=True)
             raise
+        # /json/list may publish a target before the first navigation has
+        # committed. Wait for bootstrap before attaching, then let Playwright
+        # dispatch its own page and navigation events. Sleeping alone cannot
+        # advance the synchronous client's page registry.
+        wait_until(marker.is_file, "Inkstone page loaded but did not invoke bootstrap", 30)
         browser = playwright.chromium.connect_over_cdp(endpoint)
         print(f"Connected to isolated WebView2 {browser.version}", flush=True)
-        page, = [p for context in browser.contexts for p in context.pages
-                 if urlsplit(p.url).hostname == "tauri.localhost"]
-        try:
-            wait_until(marker.is_file, "Inkstone page loaded but did not invoke bootstrap", 30)
-        except RuntimeError:
-            print("Frontend state:", page.evaluate("""() => ({
-                readyState: document.readyState, title: document.title,
-                rootChildren: document.querySelector('#root')?.childElementCount,
-                scripts: [...document.scripts].map(s => s.src && new URL(s.src).pathname),
-                ipcAvailable: typeof window.__TAURI_INTERNALS__?.invoke === 'function'
-            })"""), flush=True)
-            for error in page.page_errors():
-                print("Frontend error:", error.message, flush=True)
-            raise
+        page = attached_page(browser, proc)
         # A tauri.localhost origin alone cannot distinguish two desktop apps.
         # Verify both the native marker and this exact webview's scratch directory.
         if json.loads(marker.read_text(encoding="utf-8"))["identifier"] != IDENTIFIER:
