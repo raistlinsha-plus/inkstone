@@ -1,100 +1,105 @@
 # Inkstone product tour
 
-**[4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+Write Markdown, sketch ideas and plan your week on your Mac. Your notes stay on your computer. Start with the editor alone, or connect a model to ask questions, revise drafts and organize your reading list.
 
-Run a project review from your own Markdown notes. Compare two budgets, read the objections, explain your choice and save the follow-up tasks in a separate note. If someone changes a quote next week, use the local briefing to find what deserves another look.
-
-## Start with a task
-
-| Goal | Where to begin | What you get |
-| --- | --- | --- |
-| Compare two proposals and agree on next steps | [Documents → Manage this space → Workbench](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) | A local comparison with links to passages. Save a working note and record a decision separately. |
-| Turn a collection of notes into reusable material | [Auto organize → Batch queue](USER-MANUAL.en.md#organize-an-existing-collection) | Choose reviewed properties, relationships or topic drafts, individually or together. |
-| Find the wording you agreed on last time | [AI chat → Search past discussions](USER-MANUAL.en.md#find-a-discussion-and-control-memory) | Original words and summaries from selected branches. Exclude memory cards before sending. |
-| Catch up and draft a weekly update | [Since last check-in](USER-MANUAL.en.md#catch-up-on-changes) | Watch terms, affected records and an editable draft to copy. |
-| Move reviewed work to another space | [Knowledge transfer](USER-MANUAL.en.md#move-knowledge-between-spaces) | A local package of selected categories. Verify the destination originals before importing. |
-
-Inkstone runs on Apple Silicon Macs with macOS 13 or later. Write notes, search keywords, compare labelled amounts, schedule work and organize labelled text offline. Connect your own provider for generative chat, rewriting or model-assisted organization. Choose Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French or German for the interface. Set the reply language separately. [Localization coverage](../src/locales/README.md)
-
-**[Chat preferences, tasks and companions](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
-
-**Formulas and answer cards.**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
-
-## Choose Properties, Knowledge graph or space Q&A
-
-| Question | Where to start | How to check |
-| --- | --- | --- |
-| Do two notices list the same venue? | In **Manage this space → Properties**, choose **Events** and use **Local rules** to extract Event ID and Place. | Check each source line, confirm and lock the fields, and link both IDs to the same entity. In **Ask the table**, group by that link to find conflicting places. |
-| What is the budget of PX-17? | In **Manage this space → Knowledge graph**, add the **Projects & decisions** schema, save and extract locally. | Review the facts, save and use **Ask graph**. Follow the citation to the note. Preview changes after an edit. Verify the new budget and save. |
-| Why did the budget change? | Select the space in AI chat. To include reviewed graph evidence, first enable **Use in space Q&A** in the graph and save. | Compare the cited revision with the original plan. Two amounts alone cannot establish the reason for the change. |
-
-Table links do not create graph facts automatically. Map eligible locked values in batches. Verify the subject and quote before confirming and saving. Local rules and **Ask graph** work offline. Model extraction and regular Q&A may send text to your chosen service. See the [properties and knowledge graph guide](KNOWLEDGE.en.md).
-
-## Chat, read a note and prepare a meeting
-
-| What you want to do | Where to start | What to check |
-| --- | --- | --- |
-| Ask an everyday question or revise an earlier draft | Open **AI chat**. For a revision, refer to the turn and option you want to change. | Open another conversation while you wait, then return to read the result. |
-| Summarize an open note and distinguish current material from history | Save the note and choose **Ask about this document**. | Open the cited text and check dates, versions and which person or project each fact describes. |
-| Turn verified facts into a guest notice | Check the correction in a space answer, draft the notice and save its artwork | Schedule the checklist item and return to its original line |
-| Prepare a meeting from weekly reports | In **AI chat → Write → Meeting templates**, choose meeting materials, add the reports and specify the duration. | Reopen the job, review the quotes, then save the agenda and invitation separately. |
-| Inspect how a space retrieves sources | Open space management to inspect retrieval settings and document chunks. | Preview splits, merges and exclusions before applying them. [Guide to editing chunks](DELIVERY-v1.10.0.en.md) |
-
-Try [the two-note workshop](https://raistlinsha-plus.github.io/inkstone/?lang=en#qa-demo) to see how the source selection changes an answer. In keyword mode, v2.0.4 gave complete answers to 17 of 18 synthetic development questions. One answer added writing instructions the user never gave. Results depend on your notes and model. [Evaluation and limitations](../evals/v2.0.4/README.md)
-
-## Bring a source change into an existing brief
-
-A weekly report opens with a walkthrough on 11 December. Its final section moves the checklist deadline to 14 December. Select that section, compare it with the old wording and apply only the change to the checklist. When the report changes again, return to the source from your brief and decide whether it needs another edit. [Try the fictional brief](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo).
-
-| What changed | Where to start | What to check |
-| --- | --- | --- |
-| The invitation is now for clients. Only speakers need to arrive early. | Since v1.8.1, choose **Continue editing** under a direct answer. | Set the audience, character limit and required wording. Compare drafts, edit by hand or restore an earlier version. [Try the invitation](https://raistlinsha-plus.github.io/inkstone/?lang=en#draft-demo) |
-| A source changed after you used it in a brief. | Since v1.8.2, choose **Review changes** in the brief. | Compare the current draft with the source. Keep the wording if a sentence simply moved, or prepare a new suggestion if the decision changed. |
-| A long report leaves the decision until the end. | In v1.8.3, review excerpts for briefs, meetings and topics. | Check sections, line numbers and excluded passages. Topics also support custom ranges and selecting unsent text. Verify the quotes before writing or publishing. |
-
-[Brief updates and limitations](DELIVERY-v1.8.3.en.md) · [Changelog](../CHANGELOG.md)
-
-## Start with two notes
-
-Import a project plan and a retrospective into one space. Search for a phrase to open the original paragraph. Once you configure your model, ask how many events were planned and how many took place. Follow the citations to compare the plan with the retrospective. Save the answer as a note, return to your writing position, and select either source for the project Wiki when you are ready. [Sample notes and questions in Chinese](../examples/v0.7.3/README.md)
+[Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 ## Choose a workspace
 
-| Workspace | What you can do | Where the result goes |
-| --- | --- | --- |
-| Documents | Import notes and images into a folder, find or pin a file, and search or rename spaces in **My spaces**. | Notes have editable local copies. A space export includes original images, previews and saved descriptions. |
-| Mind maps | Open a standalone map and double-click a topic to edit it. Drag branches onto other topics to reorganize them, or into open space to place them by hand. | A text file holds the topic hierarchy, theme and manual positions. Reopen the map or export an SVG to share it. |
-| Editor | Write Markdown visually, in source or in split view. Insert tables, JSON, Mermaid diagrams, mind maps, calendars and charts. | Content stays in the note. Hover over a chart or focus it with Tab to switch to its data table or export SVG or PNG. |
-| Tasks | Quickly add an item, insert one into a note, or select an action from a conversation and confirm it. | Each tracked item has a Markdown checklist line. Its title, completion, deadline and schedule are shared across views. **Save and break down with AI** carries the saved title and schedule into a draft question. |
-| Calendar | See work sessions, deadlines and follow-ups in the week view. Drag a session to change when you will work. | Schedule edits go back to the source. Open an item's document link to jump to the line. Document calendar entries also support ICS export. |
-| Search and document Q&A | Use keyword search offline or ask about a specific document or space. | Results point to the relevant passage. A saved answer retains the cited excerpt for comparison with the current text. |
-| AI chat | Ask questions, translate or revise a draft. Add sources for a turn. Use text recognized in a picture, its description or a preview you confirm. | Keep chat history and source references. Save an answer as a note, or preview and save a generated or edited image to a space. |
-| Meeting templates and briefs in Write | Prepare meeting materials or update a brief from notes or a published topic. | Review the agenda, invitation and actions, or apply edits paragraph by paragraph. Confirm changes to task deadlines and follow-up dates separately. |
-| Knowledge topics | Select sources in a space, inspect proposed topics and check conflicting accounts. | Published topics link to their evidence. Reject a proposal or publish only verified excerpts when appropriate. |
-| Study companion | Choose an optional page-edge character and decide which completed work to record. | Confirmed experiences, story progress and unlocked artwork stay on your Mac. |
+| What would you like to do? | Try this |
+| --- | --- |
+| [Write and sketch](#start-with-a-task) | Add a photo and a checklist to a Markdown note. Outline ideas in a mind map or draw a route on a whiteboard. |
+| [Ask AI](#start-with-two-notes) | Chat, translate, edit a draft or ask about several notes. Follow a citation to the passage that informed the answer. |
+| [Find and organize notes](#search-ask-or-compile-a-wiki) | Search by keyword locally. Add vector search, properties, a knowledge graph or a wiki when you need them. |
+| [Plan your time](#charge-the-camera-on-friday-night) | Schedule a checklist item. See the same task in a list, on a board, in a Gantt chart or on your calendar. |
+| [Meet a companion](#read-with-a-companion) | Let a little pet keep you company while you write. Tuck it away whenever you like. |
 
-[Reading night mind map](assets/v1.2.0-beta.3/en/mind-map.png) · [Open the sample file](assets/v1.2.0-beta.3/en/reading-night.mmd) · [Document chart](assets/v1.2.0-beta.1/en/workspace.png) · [Task list](assets/v1.2.0-beta.1/en/tasks.png) · [Calendar](assets/v1.2.0-beta.1/en/calendar.png)
+**You can start offline.** Write, draw, search by keyword, manage tasks and check your calendar without a model key. [What gets sent to a provider?](#files-services-and-backups)
 
-## Search, ask or compile a Wiki
+## Start with a task
 
-- **To find words you remember**, start with local keyword search. If you configure an embedding endpoint and prepare the index, Inkstone can combine keyword and vector results. Reranking is also optional. The result records which retrieval method was used. External tools can get read-only search access to a space with its own authorization. [CLI reference](EXTERNAL-TOOLS.en.md)
-- **To answer a question**, choose **Ask about this document**, or use **AI chat** for a separate conversation. Pick up to five documents from one space and attach up to five local text files to a standalone turn. A turn can also use Brave Search if you authorize it. Check the cited lines and the context details before relying on the result, especially for multi-part questions. [Known limits](KNOWN-LIMITATIONS.md)
-- **To maintain a topic**, choose materials and maintenance permissions under **Manage this space → Knowledge topics**. Return to Documents to review drafts. If two sources differ, check both passages before publishing. Historical excerpts remain available for comparison when a source changes.
+A fresh installation opens in **AI chat**. To start writing instead, open **Documents → My documents** and create a Markdown note called “Chasing the sunset.”
+
+- **Plan a photo walk.** Write in the visual editor, edit the Markdown source or see both side by side. Type `/` on a blank line to add a table, picture, equation, mind map or Mermaid diagram. [Editor guide](USER-MANUAL.en.md#edit-markdown-and-charts)
+- **Add a picture.** macOS recognizes text in imported images locally. For AI edits, check the reference image and provider before sending. Compare the result with the original, then replace just that occurrence. Other notes keep their original picture. [Working with images](USER-MANUAL.en.md#view-and-create-images)
+- **Sketch the route.** In a standalone mind map, add branches for packing, walking and editing photos back home. Drag a branch to move it. On a whiteboard, connect the station, boardwalk and lighthouse. Select just the route to export a PNG for a friend. [Mind map shortcuts](USER-MANUAL.en.md#edit-a-standalone-mind-map)
+
+| What to do | How to get there |
+| --- | --- |
+| ![A mind map with branches for preparations, shooting locations and sorting the photos later](assets/v3/demo-en-map.png) | ![A whiteboard showing the route from the station to the lighthouse and a note about camera gear](assets/v3/demo-en-board.png) |
+
+## Start with two notes
+
+**“Are we still meeting at the south exit?”** Save the original plan and your friend's update as separate notes. Select both in **AI chat** and ask. In this example, you’re meeting under the clock inside the station at 3:30 instead of 3. Sunset at the lighthouse is still on for 6:10.
+
+[Try the photo walk example](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo). Change the selected notes and open a citation to check the wording. The browser demo uses fictional notes and preset answers. No installation or key required. To generate answers about your own notes on Mac, [connect a chat model](USER-MANUAL.en.md#connect-a-model-and-choose-a-language).
+
+## Charge the camera on Friday night
+
+1. Choose **Track as task** next to “Charge the camera” in a checklist. You can also select an action from a conversation and confirm it to save it in a note.
+2. Open **Calendar → Unscheduled**, drag the task onto Friday evening, check the time and save. The time you plan to do it can differ from the deadline.
+3. When the battery is full, check the task off. The note updates too. Click the source note to return to that line.
+
+[Tasks and calendar](USER-MANUAL.en.md#tasks-and-calendar) · [Turn a conversation into a task](USER-MANUAL.en.md#turn-a-conversation-into-a-task)
 
 ## Read with a companion
 
-Choose Motuan, Yanzhou or Zhiwei in **Study companion**. The character docks on either edge of the editor and folds into a bookmark when space is tight. It can react when a document answer is ready. Use focus mode or reduce motion for quieter writing.
+In **Study companion**, choose a character, enable the companion and click **Show desk pet**. Pet Motuan or greet Yanzhou or Zhiwei. For quieter writing, switch to **Focus** or hide the pet.
 
-After saving a note, you can preview a milestone in the companion menu and confirm what to record. A document can contribute one experience in a day, with up to two across documents per day. The progress view shows what unlocks the next stage. Revisit chapters in the story view and unlocked art in the album. These actions run locally without separate model calls.
+![Motuan, a little black cat, sitting by a window with a crumpled paper ball](assets/v3/study-motuan.png)
+
+After saving a note, preview the experience you want to record and confirm it to unlock stories and illustrations over time. Your progress stays on your Mac. No model required. [Companion settings](USER-MANUAL.en.md#read-with-a-companion)
+
+## Search, ask or compile a Wiki
+
+- **You remember the word “lighthouse.”** Use local keyword search (BM25) to find the passage. If you remember only the gist, configure an embedding service and build a vector index to combine semantic and keyword search. Reranking is optional. [Search settings](USER-MANUAL.en.md#tune-space-search)
+- **“Which lens did I use last time?”** Save your note and choose **Ask about this document**. To ask about several notes, select them from one space in **AI chat**. Check which sources the answer used. [Check citations](USER-MANUAL.en.md#ask-about-sources)
+- **You want a guide to shooting at sunset.** In **Manage this space → Knowledge topics**, enable the wiki and choose the notes it can use. Ask for a draft, check the references in Documents, then edit and publish. You can give separate permission for automatic drafts and routine publishing. [Maintain knowledge topics](USER-MANUAL.en.md#maintain-knowledge-topics)
+
+## Choose Properties, Knowledge graph or space Q&A
+
+Have a few years of reading notes? Pick the tool that suits the question. You can use each independently.
+
+| Question | Where to begin |
+| --- | --- |
+| Which notes mention this book? | Ask about the title in [space Q&A](USER-MANUAL.en.md#ask-about-sources). Open a citation to see the context. No graph setup required. |
+| Can I list all the titles and authors? | Open [Properties](USER-MANUAL.en.md#extract-and-verify-properties) and choose **Reading**. Try local rules if each note has separate lines labeled “Book” and “Author.” You can also use a model, then check the source passages and lock the values. |
+| Which books did this author write? | In the [knowledge graph](USER-MANUAL.en.md#knowledge-graph), define books, authors and their relationship. Verify each link against the source and save. Use **Ask graph** offline or enable **Use in space Q&A** and save. |
+
+[Map locked properties in batches](USER-MANUAL.en.md#reuse-locked-properties-in-batches-in-34) if the original text still matches. Check identities, relationships and quotes before confirming facts in the graph. For larger collections, [organize notes in batches](USER-MANUAL.en.md#organize-an-existing-collection) or [transfer reviewed work to another space](USER-MANUAL.en.md#move-knowledge-between-spaces).
+
+## Chat, read a note and prepare a meeting
+
+- **Polish a travel diary.** Ask AI to keep the first paragraph and cut the rest to 300 words. Compare drafts, [find an earlier conversation](USER-MANUAL.en.md#find-a-discussion-and-control-memory) or choose which memories to use.
+- **Compare routes.** Explore options with [answer cards](USER-MANUAL.en.md#write-formulas-and-explore-answer-cards). If two proposals include labeled budgets, use the local [Workbench](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) to compare amounts and objections. Save a separate working note with tasks.
+- **Prepare a meeting.** Under **AI chat → Write → Meeting templates**, add your notes and set a duration. Check the agenda and invitation before saving either. [Meeting guide](USER-MANUAL.en.md#prepare-and-follow-up-on-a-meeting)
+
+## Bring a source change into an existing brief
+
+An invitation changed the date after you wrote the brief. Choose **Review changes** to compare the draft with the source and update just the affected passage. To catch changes that could affect a decision, turn on source tracking when saving the decision and enable the [local briefing](USER-MANUAL.en.md#catch-up-on-changes). The first check records the current versions for future comparisons.
+
+[Revise an invitation](https://raistlinsha-plus.github.io/inkstone/examples.html?lang=en#draft-demo) · [Try the sample brief](https://raistlinsha-plus.github.io/inkstone/examples.html?lang=en#brief-demo)
 
 ## Files, services and backups
 
-A managed space holds copies, so importing notes from different locations preserves the originals. The advanced **Open local folder (edit originals)** mode edits the chosen files in place. Supported imports include Markdown, TXT, JSON and MMD files, plus HEIC, HEIF, JPEG, PNG, WebP and GIF images. On Mac you can also import editable copies of text PDFs and Word files. macOS recognizes image text locally for search and Q&A. From the image viewer you can send the preview to a configured vision model and save the resulting description. [Quickstart](QUICKSTART.en.md) · [Backup and recovery](USER-MANUAL.en.md#back-up-and-recover)
+**Files.** A normal import creates a local copy and leaves the original alone. The advanced **Open local folder (edit originals)** mode edits files in place. On Mac you can also import editable copies of text PDFs and Word documents. [Supported formats](USER-MANUAL.en.md#import-files-and-check-for-changes) · [Backup and recovery](USER-MANUAL.en.md#back-up-and-recover)
 
-Model-assisted chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
+**Models.** Chat, wiki drafts, model-assisted extraction, embeddings and reranking send relevant questions, text or excerpts to the services you configure. Image editing can send the entire picture. If you enable and use web search, Brave receives a public query. Check what a remote service receives and what it charges. Service keys stay in a private local preferences file. Portable backups exclude them. [Services and privacy](USER-MANUAL.en.md#services-and-privacy) · [Security policy](../SECURITY.md) · [Read-only tools](EXTERNAL-TOOLS.en.md)
 
-The [4.0.0 release](DELIVERY-v4.0.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+**Installation.** The [4.0.0 release](DELIVERY-v4.0.0.en.md) requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed and lacks Apple notarization. macOS may block first launch. Windows support is experimental and source only. Choose from [eight interface languages](../src/locales/README.md) and set the reply language separately.
 
 ## More exercises
 
-[3.0 cross-batch answers and editing](DELIVERY-v3.0.0.en.md) · [3.1 offline practice and history previews](DELIVERY-v3.1.0.en.md) · [3.3 project and research templates](DELIVERY-v3.3.0.en.md) · [3.7 budgets and changed sources](DELIVERY-v3.7.0.en.md)
+[Workshop Q&A demo](https://raistlinsha-plus.github.io/inkstone/examples.html?lang=en#qa-demo) · [Properties and graph guide](KNOWLEDGE.en.md) · [Retrieval experiments and limits](../evals/v3.7.2/RESULTS.md) · [Roadmap](ROADMAP.md) · [Known limits](KNOWN-LIMITATIONS.md)
+
+<details>
+<summary>Earlier examples, screenshots and walkthroughs</summary>
+
+These resources describe earlier versions. See the [quick start](QUICKSTART.en.md) for current installation steps.
+
+- [Sample notes in Chinese](../examples/v0.7.3/README.md) · [Reading night mind map](assets/v1.2.0-beta.3/en/mind-map.png) · [Sample file](assets/v1.2.0-beta.3/en/reading-night.mmd)
+- [Document chart](assets/v1.2.0-beta.1/en/workspace.png) · [Task list](assets/v1.2.0-beta.1/en/tasks.png) · [Calendar](assets/v1.2.0-beta.1/en/calendar.png)
+- [Editing chunks](DELIVERY-v1.10.0.en.md) · [Brief updates](DELIVERY-v1.8.3.en.md) · [Earlier evaluation](../evals/v2.0.4/README.md) · [Chat preferences and companions](DELIVERY-v2.21.0.en.md)
+- [Cross-batch answers](DELIVERY-v3.0.0.en.md) · [Offline practice](DELIVERY-v3.1.0.en.md) · [Research templates](DELIVERY-v3.3.0.en.md) · [Budgets and changed sources](DELIVERY-v3.7.0.en.md) · [Changelog](../CHANGELOG.md)
+
+</details>

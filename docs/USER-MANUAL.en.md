@@ -2,135 +2,183 @@
 
 **4.0.0 · Build 10341**　[Release notes](DELIVERY-v4.0.0.en.md) · [Installation and first run](QUICKSTART.en.md) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
-New here? Compare two fictional proposals below. If you already have notes, jump to [asking a question](#ask-your-own-notes-first), [organizing a collection](#organize-an-existing-collection), [finding an earlier discussion](#find-a-discussion-and-control-memory) or [moving knowledge](#move-knowledge-between-spaces).
+Just installed? [Write a note offline](#first-steps). Have Markdown files already? [Import a copy](#import-files-and-check-for-changes). Connect a model when you want AI help.
 
-## Compare two proposals in the workbench
-
-Create two Markdown notes in the same writable space. Copy each block into a separate note and save both. The comparison runs locally without a model key.
-
-**North Bank.md**
-
-```md
-# Project: North Bank reading group
-Budget: CNY 1200
-Support: Books can be reused
-Objection: We have no indoor option if it rains
-Task: Confirm an indoor backup venue
-```
-
-**South Bank.md**
-
-```md
-# Project: South Bank reading group
-Budget: CNY 1600
-Support: Indoor venue confirmed
-Objection: Rent cuts into our book allowance
-Task: Request a breakdown of rent
-```
-
-1. In **Documents**, open the settings beside your space name. Under **Manage this space**, open **Workbench**, select North Bank followed by South Bank, then choose **Read & compare**. You can choose 1–12 saved `.md`, `.markdown` or `.txt` documents.
-2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Select a document name and line number to see the surrounding lines in place. Check the project, currency and amount. Choosing **Open source** leaves Workbench and discards unsaved edits. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
-3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Checking a passage alone adds a citation. Adding a task locks its citation. To deselect the passage, remove the linked task first. Each note can include up to 48 passages and 12 tasks.
-4. To preserve the reasoning, choose **Record decision** during **Review & draft**. Check the evidence and confirm in the separate dialog. Later, open **Decisions and comparisons** to check the original lines. Its separate fixed-scope comparison can revisit two to five project notes.
-5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. If you picked the wrong tasks, choose **Undo note** on the result screen before opening the note. This moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
-
-**No difference shown?** Check for two explicit budget labels with numeric amounts in the same supported currency. A line like “plus travel” needs an actual number. For a source with an original budget and a revision, choose the applicable amount yourself. A partial view may omit long or repeated entries. Open the note before concluding that something is absent.
-
-## Organize an existing collection
-
-Start with the two notes above. In **Manage this space → Auto organize**, select your materials and choose any combination of outputs.
-
-| Question | Choose | Before saving |
-| --- | --- | --- |
-| What does each project cost? | Properties | Check values, quoted lines, units and existing columns. Review any manually edited cells separately. |
-| Who leads the project, and where do they work? | Knowledge graph | Check direction and identity codes. Matching names alone can be ambiguous. Try the [two-note exercise](DELIVERY-v3.8.0.en.md). |
-| What objections did reviewers raise? | Topic drafts | Check arguments on both sides and outstanding questions. Review and publish separately under **Knowledge topics**. |
-
-- **Try local processing first.** Each batch holds up to 20 notes. For larger collections, open **Batch queue** and select the whole space or matching notes. Review the local sample, estimated workload and batch count. Check each batch before saving. You can pause, continue or retry failures.
-- **Choose model help deliberately.** Local rules work best with explicit labels. For prose, inspect the passages, destination service and overall request limit before approving a model batch. Your per-request estimate is for planning. The provider determines the charge. Stopping cannot recall a request already sent.
-- **Check permissions separately.** Watching changes locally, sending passages to a model and publishing a topic have separate controls. Enable graph use for space questions only when you want it. After a source edit, check affected records from Overview. Resolve excluded text, stale passages and ambiguous identities before relying on the results.
-
-## Find a discussion and control memory
-
-Open **Search past discussions** from the chat tools. Search for a phrase, part of a reply or a file name. Read the selected reply and branch summary. Use **Open original** for context. Where available, **Use my words this turn** attaches an earlier question for one turn. The discussion can remind you what you were doing. Verify factual amounts in the sources.
-
-1. Under **Memory and progress**, choose the scope and expiration. With **Resume manually** you select a card. With **Auto-resume**, a new plain chat may pick one relevant task added in the last 14 days after enabling it. Try a line such as `Next step: Confirm the North Bank venue`. Inspect or remove the suggestion before sending. Restricted source questions use applicable formatting preferences only.
-2. For a preference, type `Remember: use tables for comparisons` on its own. Confirm when a local action is shown. If you see no confirmation, open **Manage memory** and check manually. Inspect a card’s **Usage history**, correct it or forget it.
-3. **Exclude all this turn** skips cards once. The conversation is still saved. Choose **Temporary chat** to keep a conversation out of regular history. A connected provider still receives your questions. Forgetting a card leaves saved conversations and prior provider requests intact.
-
-## Catch up on changes
-
-To see affected decisions in your briefing, check **Prioritize changes when reviewing this space** when saving a decision. Tracking must still be active. Open **Manage this space → Since last check-in**, enter “North Bank” as your watch term and choose **Enable local briefing**. This sets a baseline. Change the North Bank budget, save the note and return to **Overview** to see the notice. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
-
-## Move knowledge between spaces
-
-[Make a full backup](#back-up-and-recover) first. Knowledge transfer moves reviewed work between spaces that have the same original materials. Back up documents, attachments and application state separately.
-
-1. In the source space, open **Manage this space → Knowledge transfer → Export**. Properties, graph and topics are selected initially. Opt in separately for decisions. Choose **Preview contents**, inspect the list and save the `.inkknowledge` file. Keep it private. It may include quotations and personal records. Memory cards, credentials and ongoing permissions stay behind. Decisions retain verifiable revisions. Generated comparison snapshots and tracking settings stay in the original space.
-2. Add the original files to the destination space and let indexing finish. Open **Knowledge transfer → Import**, select the categories, then **Choose file and preview**. Preview is read-only. A renamed file can match when its contents are identical and the match is unique. The app skips ambiguous duplicates.
-3. Inspect available, existing, conflicting and unverified entries. A different existing graph is kept intact. Use another space if you need both graphs. Missing or unverified originals cannot serve as current citations. Preview again after restoring a missing original, changing a selection, editing sources or letting the 15-minute preview expire.
-4. Only use a trusted package. Select **Import available items**. Check properties, graph and decisions, then review imported drafts under **Knowledge topics**. Graph use in space questions starts off. Repeating an identical import marks existing items and preserves conflicting local edits.
-
-## Write formulas and explore answer cards
-
-Try `$E=mc^2$` inline, or enclose a display equation between two separate `$$` lines. In chat, ask for a branching table comparing two reading routes. When a preview card appears, open it to explore alternatives, priorities or steps. You can also save a text reply or record a decision from it. See the [worked examples](DELIVERY-v3.7.0.en.md).
-
-## Ask your own notes first
-
-[Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
-
-Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
-
-## Review changed sources
-
-1. Reopen **Manage this space → Knowledge graph** after editing a note. Old evidence is hidden. Save or undo earlier edits first.
-2. Choose **Review changes**, select up to 20 notes, then **Preview changes**. Compare kept, changed, new and retired counts. Paths distinguish duplicate titles.
-3. Stage the selection to review affected lines first. Use **Show all pending** to include earlier work. Restore access to unavailable notes before trying again.
-4. Confirm or reject the evidence. Undo a step or choose **Discard batch** to discard every unsaved change since staging. Save pending work or use **Save and ask** when a question is suggested.
-
-[Try changing a budget](DELIVERY-v3.7.0.en.md)
-
-**Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
-
-**Offline practice since 3.1.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put. Before saving the note and task, check **Save to space**. If the space was archived, choose another destination. Your task stays in the form. Both notices are fictional. No API key is required.
-
-Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Use the arrow keys to pick a search result. Enter opens that item even if more history results arrive. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
-
-Save As copies the managed note’s own attachments. Restore missing files or fix their links first. For an uncertain video submission, check the provider’s order history and charges before marking it as not accepted. Sending a new order still requires confirmation.
-
-**Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. In manual mode, select the progress card you want to resume. Temporary chat skips long-term memory but still sends your question to the selected provider.
-
-**Trace a value to a note.** Open **Manage this space → Properties**. Extract with local rules and review each value. Once indexing finishes, select the space in chat and enter `/property Event ID`. Citations require confirmed values that still match the source. To tune retrieval, compare chunking strategies in space management before applying a change.
-
-**Break work down.** Choose **Add subtask** to nest a step. A task can belong to several lists under **My lists**. Its status follows it between the list, board and Gantt views.
-
-**Capture an errand.** · In **Tasks → Personal tasks**, type an errand and press Return. It follows you across spaces. To add a task to a note, type its title under **All tasks** and choose **Save to**. Click a day in Gantt to plan, drag a row grip to reorder and click a date heading to open Calendar. In task details, type a date or click its calendar icon. On a whiteboard, double-click to edit and press ⌘ Enter to finish. Try [collecting prints and planning a photo edit](DELIVERY-v2.6.1.en.md).
-
-**Try a whiteboard and a Gantt chart.** Try the [photo walk](DELIVERY-v2.6.0.en.md) to create documents in a folder, draw a flowchart, export a selection and schedule tasks on a Gantt chart. For quick notes, clipping, gallery, boards, Studio and the desktop companion, follow the [2.4 weekend journal](DELIVERY-v2.4.0.en.md).
-
-This guide uses the English interface on Mac. Follow the workshop example to check a revised arrival time, write a guest notice and schedule a final review. If you already have notes, jump to the task you need.
-
-| What do you want to do? | Start here |
+| I want to… | Go to |
 | --- | --- |
-| Try the app offline or connect a model | [First steps](#first-steps) · [Services and privacy](#services-and-privacy) |
-| Organize local files and edit notes and charts | [Import and edit documents](#import-and-edit-documents) · [Mind maps](#edit-a-standalone-mind-map) |
-| Compare a field across notes | [Extract and verify properties](#extract-and-verify-properties) |
-| Review entities and relations across notes | [Knowledge graph](#knowledge-graph) · [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
-| Compare notes, check evidence and ask follow-ups | [Ask about sources](#ask-about-sources) · [Tune space search](#tune-space-search) |
-| Write, revise or prepare a meeting | [Draft and revise](#draft-and-revise-without-sources) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
-| Organize topics, create images or connect tools | [Knowledge topics](#maintain-knowledge-topics) · [Images](#view-and-create-images) · [External tools](#connect-a-local-tool) |
-| Track actions and make time for them | [Tasks and calendar](#tasks-and-calendar) · [Study companion](#read-with-a-companion) |
-| Share notes, recover work or resolve an issue | [Export and backup](#back-up-and-recover) · [Troubleshooting](#when-a-result-looks-wrong) |
+| Write or draw | [Markdown](#edit-markdown-and-charts) · [Formulas](#write-formulas-and-explore-answer-cards) · [Mind maps](#edit-a-standalone-mind-map) · [Whiteboards](#sketch-a-route-on-a-whiteboard) · [Images](#view-and-create-images) |
+| Chat or ask about notes | [Connect a model](#services-and-privacy) · [Ask about sources](#ask-about-sources) · [Revise a draft](#draft-and-revise-without-sources) · [Memory](#find-a-discussion-and-control-memory) |
+| Search and organize | [Search settings](#tune-space-search) · [Properties](#extract-and-verify-properties) · [Graph](#knowledge-graph) · [Wiki](#maintain-knowledge-topics) · [Batch review](#organize-an-existing-collection) |
+| Plan my week | [Tasks and calendar](#tasks-and-calendar) · [Companions](#read-with-a-companion) |
+| Compare notes and catch up | [Workbench](#compare-two-proposals-in-the-workbench) · [Source changes](#catch-up-on-changes) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
+| Look after my files | [Back up](#back-up-and-recover) · [Move knowledge](#move-knowledge-between-spaces) · [Connect a tool](#connect-a-local-tool) · [Troubleshoot](#when-a-result-looks-wrong) |
 
 ## First steps
 
 A new, empty installation opens in **AI chat**. Choose **Documents** on the left and open **My documents** to try local files first. Hover over a navigation icon or Tab to it to read the label. Upgrades preserve existing layouts and custom space names.
 
+1. In **My documents**, choose **New → Document**. Enter “Chasing the sunset”, leave the format at Markdown and select **Create**.
+2. In **Editor**, type “Saturday at 3 pm by the south exit. Bring the tripod.” Press ⌘S, then search for “tripod” with ⌘⇧F. Pick the passage to return to the note.
+3. Add “Charge the camera” with **Insert → Task** and save. In **Calendar → Week**, drag the item from **Unscheduled** to Friday evening and save the time slot. [Try this with a Markdown checklist](QUICKSTART.en.md#write-your-first-note)
+
+[See a photo journal](assets/v3/demo-en-editor.png) · [Try a sample answer in the browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo)
+
+### Try a prepared answer offline
+
 Open **My documents → From sources to your first answer → Try the example**. If the section is collapsed, expand its heading. This creates a separate sample space. Its notes contain Chinese text. Search for `阅读活动` (reading activity) and open a result to jump to the original passage. In **Offline chat walkthrough**, choose **Try sample chat**, open a citation and save the sample answer. This exercise uses a prepared answer and works without a model key. Switch back to your own space when you are ready.
+
+### Find your way around
 
 Use search in the top bar or press ⌘⇧F to search note text. In the left sidebar, open **More** to toggle **Put AI chat first** and **Pin search to sidebar**. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
 
 Closing the main window minimizes it to the Dock. Click the Dock icon to resume. Save drafts, forms and image candidates before choosing **Quit** from the Dock menu or pressing ⌘Q.
+
+These steps use the English interface on Mac. The app stores your notes on this computer. When you connect a service for AI features, [review what it receives](#check-what-a-service-receives) before sending.
+
+## Import and edit documents
+
+### Choose a space and destination
+
+In the **Documents** sidebar, click the space name to switch spaces, choose **New space** or open **My spaces**.
+
+For an active local space, click **Manage space** beside its name or **Manage this space** on the space home page.
+
+- Choose **Rename** beside the title to change the space name. In a narrow window, look for the pencil icon.
+- Open **Knowledge graph** or **Properties** in the navigation bar. In a narrow window, look for **Graph** or **Fields**. You can use the arrow keys to reach a tool, then press Enter or Space to open it. If loading fails, choose **Retry**. Close the tool to return to space management.
+- To work with just a few notes, select ready Markdown or TXT documents on the space home page. Choose **Extract properties** or **Extract to graph**. The number on each button counts eligible notes. Check the selection before starting extraction.
+
+A space can collect notes from different folders. **Import documents** makes copies and saves edits in the space. To edit originals in place, choose **Spaces and files → Open local folder (edit originals)**. Back up external folders separately.
+
+In **My spaces**, search by name and use a row’s **⋯** menu to pin, rename or archive it. Use the arrow keys and Enter for commands, or Esc to return to the row. Archived spaces are readable. Restore one under **Archived** to edit it. Browse with the breadcrumb and create a document, subfolder or mind map in the chosen folder. Move existing notes from their document menus.
+
+### Import files and check for changes
+
+1. Choose **Import documents** and select files or a folder. Check the space, destination folder, standalone images, attachments and skipped items. Use paths to tell files with the same name apart. Enable duplicate detection to skip identical content while keeping different files with the same name. Choose **Import copies**. Dropping files from Finder into the window targets the root of the current space.
+2. Text formats include Markdown, TXT, JSON and MMD. Select the option to copy eligible images at relative paths under the source folder, up to 8 MiB per image. Editable text is limited to 32 MiB per note and 32 MiB across at most 2,000 files per batch. Originals and attachments have separate limits. Select overflow files in a new batch.
+3. Open each PDF or DOCX import as an editable note. Check the page order, paragraphs and tables against the original. PDF text is grouped by page and Word text by body paragraph. Scanned pages and embedded pictures do not receive automatic OCR. For a scan without a text layer, first obtain a text copy. Choose **Export retained original** to retrieve a retained file.
+4. For partial failures, choose **Retry failed files**. For a folder, use **Check again and import** to preserve relative image paths. After an interruption, choose **Retry unfinished items**.
+5. In the note’s **… → Check source updates**, start with changed passages and expand the full text if needed. If both copies have changed, compare them before applying an update or choosing **Keep both**.
+
+Filter by title in **Space documents**, or use **Resume** on the space home page. Large folders show 60 entries at a time. Choose **Load more** to browse. Title search works across pages. If a note seems missing, clear the type filter and check the trash.
+
+Open **Search & resume → Reading positions and privacy** to clear all saved positions or turn them off. Each space remembers up to 20 notes. Citation targets take priority. A version change invalidates the saved position. Use the arrow keys to pick a search result. Enter opens that item even if more history results arrive. Search hits on a specific answer open a read-only preview. **Continue from here** changes the branch used for follow-ups and default exports.
+
+Save As copies the managed note’s own attachments. Restore missing files or fix their links first.
+
+### Edit Markdown and charts
+
+Create or open a Markdown note. Use **Editor** to write, **Source** for Markdown or **Split** to compare both. Choose **Insert** or type `/` at the start of a paragraph to add a list, table, JSON, mind map, Mermaid diagram, chart, schedule or calendar. Apply changes inside a block before saving the document with ⌘S. If a preview fails, check the syntax in the source.
+
+Hover over a Mermaid diagram or mind map, or Tab to its controls, to zoom, fit or export SVG. Tall diagrams scroll with the document. Open the outline mind map for an overview of the note’s headings.
+
+1. Import the [sample note](../examples/v0.6.6/首发体验.md) and open its chart, or use **Insert** to create a data chart in a Markdown note. In **Editor** and **Split**, hover over the chart or Tab to its toolbar.
+2. Switch between **Chart**, **Table** and **Source**. Check the category, series and unit before comparing values. An empty cell represents missing data.
+3. Choose **Edit chart** to edit the data, then **Apply chart changes** and ⌘S to save the note. Return to **Chart** to export SVG or PNG. **Chart description** opens a text version of the values. To edit a chart in a model response, first save the answer as a document.
+
+## Write formulas and explore answer cards
+
+Try `$E=mc^2$` inline, or enclose a display equation between two separate `$$` lines. In chat, ask for a branching table comparing two reading routes. When a preview card appears, open it to explore alternatives, priorities or steps. You can also save a text reply or record a decision from it. See the [worked examples](DELIVERY-v3.7.0.en.md).
+
+## Edit a standalone mind map
+
+Open a `.mindmap.md` file or a supported Mermaid `.mmd` diagram that starts with `mindmap`. Double-click a node or select it and press F2 to rename it in place. Press Tab to add a child or Enter to add a sibling. Type the name and press Enter to apply it, or Esc to cancel. Review the branch before confirming deletion.
+
+Drag a topic into empty space to place its whole branch there. Inkstone saves that position with the map. To change the hierarchy, drop the branch in the middle of another topic to make it a child, or near its top or bottom edge to put it before or after. Drag the background to pan. Choose **Auto layout** to clear manual positions, or press ⌘Z to undo the last edit. [Practice with the reading night map](assets/v1.2.0-beta.3/en/reading-night.mmd)
+
+While naming a topic, press Shift+Enter to save and start another sibling. Press ⌘+Enter (Ctrl+Enter on other platforms) to save and start a child. Enter saves just the current name. Esc cancels the unconfirmed entry. The buttons below the name field also let you save and start a sibling or child.
+
+Right-click the topic you want to organize, or select it and press Shift+F10. Choose **Move up** or **Move down** to shift the whole branch by one sibling. With a topic selected, Option+Up or Option+Down also moves its branch. Use the arrow keys to choose a command, Enter to apply it, or Esc to close the menu.
+
+To see the main branches of a large map, click the fold control at the edge of a branch or select it and press ⌘/ (Ctrl+/ on Windows keyboards). Its badge shows how many topics are hidden. Expand it again to see the original branch.
+
+Under **Style**, choose **Jade**, **Color branches** or **Ink**. The theme is stored in the map file and survives saving and reopening. A single top-level H1 can be renamed at the root of a Markdown map. Maps with several top-level branches use the filename as their shared title. Use source view for branches that contain prose or complex Markdown. Mermaid maps with advanced syntax such as icons or directives retain their native preview and can be edited in source or split view. For an ordinary note, open its outline mind map to inspect the document structure.
+
+## Sketch a route on a whiteboard
+
+In **Documents**, choose **New → Whiteboard**. Create a board for your photo walk. Double-click a blank spot to add a sticky note. Add one each for the station, boardwalk and lighthouse. Select a note, then drag from its edge to the next one to connect them in walking order. Double-click to edit a label and press ⌘ Enter to finish. Save with ⌘S.
+
+[See the route](assets/v3/demo-en-board.png) · [See a packing list as a mind map](assets/v3/demo-en-map.png)
+
+## View and create images
+
+### Save originals and recognize text
+
+In Documents, open **Create and organize → Open images…**. Choose one or several images in Finder, browse them with **Previous** and **Next**, then use **Add to space** to retain a local copy. For batch imports, choose the image files in **Import documents**. If you add the same original to the space again, Inkstone shows where it is already saved. Choose **Open existing image** to see its saved text and description.
+
+Open a saved image to browse the other images in the same space in name order, zoom in, or export the original. HEIC, HEIF, JPEG, PNG, WebP and GIF files are supported up to 64 MiB per original. The preview displays the primary image or a static frame. macOS recognizes text locally on import. Search and Q&A use this text. For a visual description, open **Analyze image**, check the preview and model, and select **Send image**. This sends the preview to the configured chat endpoint. Select **Save description for search** to include the answer in the document.
+
+Use arrow keys to browse. **View text** separates OCR from saved model descriptions. Switch images while waiting, then save the results you need before quitting. If recognition times out, a faster mode may run. Check its text against the picture. If recognition fails, the original and preview remain available. Choose **Retry text recognition** later.
+
+### Use a picture in chat
+
+1. Open **AI chat** and choose **Add sources → Ask about a space image**. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
+2. Choose **Recognized text (OCR)** for the words, **Saved description** for an existing description, or **Image preview** to let a vision model see the picture. For a visual request, review the pixels, model and endpoint before sending. Escape returns to the composer.
+3. Follow a citation back to the picture or note. Removing the image from the composer keeps the note selected.
+
+If a preview cannot load, choose available OCR or a saved description. A changed preview, model or endpoint requires fresh approval to send pixels.
+
+### Generate and save an image
+
+1. Choose **Create image** beside the chat composer and describe the image. Enter your image generation model ID and compatible endpoint. You can reuse the chat key for its configured endpoint, or enter a separate service key.
+2. Generate and inspect the preview. Revise the prompt, cancel, or name the result and choose a space and folder. Choose **Save to space** to add the image to the library.
+3. Open the saved result to view it, export the original or inspect locally recognized text. The provider must return an inline Base64 PNG, JPEG or WebP image. Services that return only a download URL require a different model or endpoint.
+
+You can also choose **Illustrate draft** while revising. On the saved result, choose **Insert into a note** and select the destination. Reopen saved images under **Images saved from this chat**. Ask to change only the background of the last image, or choose **Create image → Edit an image**. Check the reference and service. A region selection can still send the full picture. Use a mask only with a compatible service. Zoom in to inspect edges, colors and placement.
+
+If the folder list fails to load after generation, retry the list to keep the current preview. Pressing Escape or closing the image dialog while a request is running offers **Keep waiting** and **Stop this generation**. Stopping keeps your input. The service may already have processed the request. Closing or replacing an unsaved result asks for confirmation. Generation depends on the running app. After a disconnection, check existing candidates, provider records and charges before retrying. Another request may be billed.
+
+### Replace one occurrence in a note
+
+1. Save a Markdown note that references a local image. Choose **File actions → Edit document images…** and select the occurrence by line, or click a visible image in the note. Save external images to the space and reference them locally first.
+2. Ask for a change such as “Turn the circle purple. Keep its size and background.” Review the reference and image editing service, then confirm. Compare the result with the original or edit a candidate further.
+3. **Save as an asset** saves the image alone. **Replace this occurrence** saves the candidate and updates the one selected reference. Other occurrences retain the original. If the note or original image changed, open the saved candidate and select the occurrence again.
+4. Reopen the same note’s image actions for **Undo last image replacement**. It checks the revision, so review later edits first. Canceling generation or losing the service leaves the original reference in place.
+
+**Making a video?** If the status is unclear, check the provider’s order history and charges before marking it as not accepted. Sending a new order still requires confirmation.
+
+## Tasks and calendar
+
+### Capture work or track a checklist
+
+Use **Tasks** to see tasks across the current space. The first visit opens **Today**. Click the plus or **Add a task…**, type a title and press Enter or choose **Add**. The field is ready for another task. Tasks captured in **Today** are due today, and tasks captured in **Upcoming** are due tomorrow. Capture a task in **All tasks** to leave its date open.
+
+The first quick capture creates **Tasks.md** in that space unless you select an existing note under **Save to**. Renaming the default note keeps future captures linked to it.
+
+Use **Insert → Task** in a Markdown note. For an existing checkbox choose **Track as task** in the editor or split preview, then open the task to add a deadline, follow-up or time slot. Checking it toggles `[ ]` or `[x]` in the source. **Stop tracking** leaves an ordinary checkbox. The note, task list and calendar share this record.
+
+**Capture an errand.** In **Tasks → Personal tasks**, type an errand and press Return. It follows you across spaces. To add a task to a note, type its title under **All tasks** and choose **Save to**. Click a day in Gantt to plan, drag a row grip to reorder and click a date heading to open Calendar. In task details, type a date or click its calendar icon. Try [collecting prints and planning a photo edit](DELIVERY-v2.6.1.en.md).
+
+**Break work down.** Choose **Add subtask** to nest a step. A task can belong to several lists under **My lists**. Its status follows it between the list, board and Gantt views.
+
+### Turn a conversation into a task
+
+1. On your own message use **Create tasks from the original message**. For an answer, choose **More answer actions (…) → Create tasks from answer**. Select the sentence that describes the work, then choose **Add selection**.
+2. For a long message, **Extract with chat model** can propose actions. By default the request includes the displayed message. When extracting from an answer, select **Include my question in extraction** to send the question too. Each extraction handles up to 8,000 characters and returns up to eight actions. Check the wording and speaker. You can stop extraction and select text by hand.
+3. Review the proposed actions, change their titles or deadlines, choose an active space and a writable Markdown note, then select **Save to note**. If that space has no writable notes, **Task list (created on save)** creates the task note when you confirm. If the note changed during review, reload it and check the destination before saving. Resolve any recovery draft first. Submitting the same quote to the same note again keeps one task.
+4. Open the task in **Tasks** or **Calendar**, edit the title or scheduled time, and choose **Save and break down with AI**. After the note is saved, the edited title and schedule appear in a question you can review and send. If the save fails, the task details stay open with your edits ready to retry.
+
+The chat source is available locally. Deleting a conversation leaves tasks saved in notes intact.
+
+### Schedule work in Week or Month
+
+Track “Charge the camera” in your photo checklist. Set Saturday as the due date and reserve an hour on Friday evening. The due date and the time you plan to do the work can differ. Add a follow-up date if you are waiting for a reply. Due dates and follow-ups appear in the all-day area. A scheduled work session appears at its actual time.
+
+1. Open **Calendar** in the main navigation and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
+2. In **Week**, drag the task to a time on Friday evening. In **Month**, drag it onto a date to suggest 09:00–10:00 in the calendar’s time zone. Both open a form. Check the start, end and time zone, then save. Canceling leaves the task unchanged. Scheduling preserves its due date.
+3. In Month, click the date number for that week, a blank area for a new all-day event or an existing item for its details. In Week, move or resize an unfinished task’s time block. Drop unscheduled tasks on the workspace calendar. Calendars embedded in notes do not accept these drops.
+4. Click the source note from Tasks or Calendar to return to the line. If the marker is missing or duplicated, check the note. Save or cancel before switching items. You can visit another page and resume the form in the same space. Save before quitting.
+
+Calendar also shows events from documents in this space. Check **Save new events to** when adding an event. Edits go back to the source note. Export ICS for another calendar. Reopening Calendar restores the previous view, date and filters.
+
+## Read with a companion
+
+1. Open **Study companion → Meet a companion**. Select Motuan, Yanzhou or Zhiwei and enable the companion. Under **Desk pet** choose **Show desk pet** and open a note.
+2. Drag the pet to either edge. You can also Tab to it, use Left and Right to switch sides and Up and Down to adjust the height. Inkstone remembers the position. A narrow editor displays a bookmark. Choose **Hide desk pet** for more space.
+3. Pet Motuan or greet Yanzhou or Zhiwei. In **Gentle company**, the companion responds when a document question starts or finishes. **Focus**, **Reduce motion** or the macOS Reduce Motion setting keeps it still.
+4. Edit and save a note in a managed space, then choose **Record this achievement** on the pet. Review the text and type, mark your consent and choose **Confirm and record**. Return to your selection after confirming or canceling. Only confirmed cards count. Record up to two per day, once per document.
+5. Check **Growth** for the remaining experiences, active days or reflections. In **Stories**, resume or skip chapters. Revisit unlocked artwork in **Gallery**. Older records may show a chapter as unlocked when its completion status is unknown.
+
+Choose **Why this action?** on the pet to see what prompted a pose. Review confirmed cards in the journal. Season one has three chapters per character. Changing languages preserves the profile, story position and growth. Experiences and dialogue stay separate from document evidence.
 
 ## Services and privacy
 
@@ -161,42 +209,6 @@ Turning off web search for a turn affects public web queries only. Chat, candida
 Enter an API key in the settings for chat, embeddings, reranking or Brave Search and choose **Save**. For an existing installation, select the service at its saved address and choose **Import from old Keychain**. If macOS asks for your login keychain password, **Allow** is sufficient for that read. Import saves the key immediately. Repeat for each service you use. You can also enter the key directly. Enter the key again when changing endpoints.
 
 On Mac, Inkstone stores these keys in `~/Library/Preferences/local.inkstone.desktop/credentials.json` with owner-only file permissions (`0600`). The file contains the keys in plaintext and can be read by programs running with your account’s permissions. Treat it as private. Normal chat, indexing, Wiki generation and search read the local configuration. The portable space backup omits the keys.
-
-## Import and edit documents
-
-### Choose a space and destination
-
-In the **Documents** sidebar, click the space name to switch spaces, choose **New space** or open **My spaces**.
-
-For an active local space, click **Manage space** beside its name or **Manage this space** on the space home page.
-
-- Choose **Rename** beside the title to change the space name. In a narrow window, look for the pencil icon.
-- Open **Knowledge graph** or **Properties** in the navigation bar. In a narrow window, look for **Graph** or **Fields**. You can use the arrow keys to reach a tool, then press Enter or Space to open it. If loading fails, choose **Retry**. Close the tool to return to space management.
-- To work with just a few notes, select ready Markdown or TXT documents on the space home page. Choose **Extract properties** or **Extract to graph**. The number on each button counts eligible notes. Check the selection before starting extraction.
-
-A space can collect notes from different folders. **Import documents** makes copies and saves edits in the space. To edit originals in place, choose **Spaces and files → Open local folder (edit originals)**. Back up external folders separately.
-
-In **My spaces**, search by name and use a row’s **⋯** menu to pin, rename or archive it. Use the arrow keys and Enter for commands, or Esc to return to the row. Archived spaces are readable. Restore one under **Archived** to edit it. Browse with the breadcrumb and create a document, subfolder or mind map in the chosen folder. Move existing notes from their document menus.
-
-### Import files and check for changes
-
-1. Choose **Import documents** and select files or a folder. Check the space, destination folder, standalone images, attachments and skipped items. Use paths to tell files with the same name apart. Enable duplicate detection to skip identical content while keeping different files with the same name. Choose **Import copies**. Dropping files from Finder into the window targets the root of the current space.
-2. Text formats include Markdown, TXT, JSON and MMD. Select the option to copy eligible images at relative paths under the source folder, up to 8 MiB per image. Editable text is limited to 32 MiB per note and 32 MiB across at most 2,000 files per batch. Originals and attachments have separate limits. Select overflow files in a new batch.
-3. Open each PDF or DOCX import as an editable note. Check the page order, paragraphs and tables against the original. PDF text is grouped by page and Word text by body paragraph. Scanned pages and embedded pictures do not receive automatic OCR. For a scan without a text layer, first obtain a text copy. Choose **Export retained original** to retrieve a retained file.
-4. For partial failures, choose **Retry failed files**. For a folder, use **Check again and import** to preserve relative image paths. After an interruption, choose **Retry unfinished items**.
-5. In the note’s **… → Check source updates**, start with changed passages and expand the full text if needed. If both copies have changed, compare them before applying an update or choosing **Keep both**.
-
-Filter by title in **Space documents**, or use **Resume** on the space home page. Large folders show 60 entries at a time. Choose **Load more** to browse. Title search works across pages. If a note seems missing, clear the type filter and check the trash.
-
-### Edit Markdown and charts
-
-Create or open a Markdown note. Use **Editor** to write, **Source** for Markdown or **Split** to compare both. Choose **Insert** or type `/` at the start of a paragraph to add a list, table, JSON, mind map, Mermaid diagram, chart, schedule or calendar. Apply changes inside a block before saving the document with ⌘S. If a preview fails, check the syntax in the source.
-
-Hover over a Mermaid diagram or mind map, or Tab to its controls, to zoom, fit or export SVG. Tall diagrams scroll with the document. Open the outline mind map for an overview of the note’s headings.
-
-1. Import the [sample note](../examples/v0.6.6/首发体验.md) and open its chart, or use **Insert** to create a data chart in a Markdown note. In **Editor** and **Split**, hover over the chart or Tab to its toolbar.
-2. Switch between **Chart**, **Table** and **Source**. Check the category, series and unit before comparing values. An empty cell represents missing data.
-3. Choose **Edit chart** to edit the data, then **Apply chart changes** and ⌘S to save the note. Return to **Chart** to export SVG or PNG. **Chart description** opens a text version of the values. To edit a chart in a model response, first save the answer as a document.
 
 ## Ask about sources
 
@@ -236,7 +248,63 @@ For a completed answer with local citations, choose **Draft from answer**. Selec
 
 Open **AI chat** or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
 
+## Draft and revise without sources
+
+Ask directly in **AI chat**, or choose **Write** under **Tools** in a narrow window. Select **Draft**, **Revise**, **Message** or **Checklist**. Enter the content, audience and length. Optionally select **Include an image brief** or **Extract to-dos**. **Review in chat** puts the draft in the composer for you to check and send. Generating an image, saving a note and creating tasks each require confirmation. Send any email yourself.
+
+Choose where the change belongs. To work on an answer in **AI chat**, choose **Continue editing**. To update an existing Markdown note from a new report, open **File actions** in that note. Draft versions stay with the conversation. Updating a note requires a separate review of the selected paragraphs.
+
+### Adapt an invitation for clients
+
+Enable your chat model in **Models and settings**. Start a new **AI chat** with no sources. Try “Write an invitation for a briefing at 9 am on Friday in North Hall. Speakers should arrive 10 minutes early.” Wait for the answer, then adapt it for clients.
+
+1. Choose **Continue editing** under the answer. This is available for completed direct answers up to 12,000 characters without attached sources or citations. Each answer candidate and conversation branch has a separate draft. You can edit the current text yourself and choose **Keep manual changes as a version**.
+2. Expand **Requirements** and check **Audience** and **Character limit**. Under **Keep verbatim**, enter one phrase per line, such as “Speakers should arrive 10 minutes early.” Put ongoing conditions in **Persistent instructions** and the next change in **What should change?**
+3. Expand **Send draft and instructions only** to check the model, endpoint and instructions. **Generate revision** makes one potentially billable text request. **Stop generating → Stop now** keeps your draft and instructions. The provider may already have received the request. Review any interrupted instructions before retrying.
+4. Select **Show changes** to compare paragraphs. If a required phrase is missing or the draft exceeds the limit, edit the suggestion or adjust the requirements. Check who needs to arrive early. **Accept this version** updates the draft. **Keep current draft** discards the suggestion. Use **Save as document** to create a note.
+5. In **History**, choose an earlier version and **Restore as new version** to keep writing. Inkstone retains the most recent 20 versions locally. Reopen the same answer to continue. Deleting the conversation removes its drafts, so save a separate copy if you need one.
+
+To edit a particular passage, select its words in a direct answer and open **Revise a passage** from the additional answer actions. Check the displayed text before generating. Preview the full draft to check where the revision will appear, then save a copy. If there is no selection or the text cannot be located, explicitly choose a paragraph. On a sourced answer, use **Check a claim** to inspect its evidence.
+
+### Refer to an earlier answer or retry
+
+Try “Take option three in the second reply. Keep the date and use one sentence.” If the reference is unclear, find the answer in the current branch, bring its text back to the composer and review the instructions before sending.
+
+While a reply is streaming, open another conversation to work on a different question. Two conversations can generate at once. A third waits in the queue. Return to the original chat for its answer. If the connection drops, review the text received before choosing whether to retry.
+
+If a reply stops or loses its connection, use **Regenerate** below that reply. When another chat model is configured, choose **Regenerate with a different model**. In the document sidebar look under **More answer actions (…)**. Retrying sends the original question again and can incur another charge. You can keep composing your next question in the same input field.
+
+## Find a discussion and control memory
+
+Open **Search past discussions** from the chat tools. Search for a phrase, part of a reply or a file name. Read the selected reply and branch summary. Use **Open original** for context. Where available, **Use my words this turn** attaches an earlier question for one turn. The discussion can remind you what you were doing. Verify factual amounts in the sources.
+
+1. Under **Memory and progress**, choose the scope and expiration. With **Resume manually** you select a card. With **Auto-resume**, a new plain chat may pick one relevant task added in the last 14 days after enabling it. Try a line such as `Next step: charge the camera`. Inspect or remove the suggestion before sending. Restricted source questions use applicable formatting preferences only.
+2. For a preference, type `Remember: use tables for comparisons` on its own. Confirm when a local action is shown. If you see no confirmation, open **Manage memory** and check manually. Inspect a card’s **Usage history**, correct it or forget it.
+3. **Exclude all this turn** skips cards once. The conversation is still saved. Choose **Temporary chat** to keep a conversation out of regular history. A connected provider still receives your questions. Forgetting a card leaves saved conversations and prior provider requests intact.
+
+**Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. In manual mode, select the progress card you want to resume. Temporary chat skips long-term memory but still sends your question to the selected provider.
+
+## Tune space search
+
+If an answer misses a document, choose **Test this question in the space** on the answer, or open **Manage space** beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
+
+Each card at the top of **Overview** counts documents. Select **Documents**, **Included**, **Keyword ready** or **Vector ready** to see the matching list. If keyword search misses documents, click the number of unsearchable documents to check for skipped files, missing chunks or indexes that need review. **Vector ready** uses the current model. **Vector storage by chunk** counts individual chunks and includes older vectors.
+
+1. In **Overview → Sources and search**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
+2. Test a distinctive phrase. If a note is included but has no chunks, check for extractable text, exclusions and unfinished indexing. Standalone JSON files are skipped by default. Index an individual file as the current document to include it.
+3. Keywords can miss paraphrases. To try hybrid retrieval, configure an embedding model, build vectors for the selected notes and rephrase the question. Inspect the passages and citations. Vector counts alone cannot tell you whether a question has an answer.
+4. Open a matched chunk or go to **Documents & chunks** and compare it with the original. Choose **Merge with next** to reconnect a sentence, split unrelated material or **Exclude from search** for a repetitive contents list. Choose **Return to test question** to compare. Use **Roll back last update** when a record is available.
+5. Before changing many notes, try one under **Splitting & retrieval → Splitting preview**. Read the overwrite warning before automatically splitting a single note again. Repeat the question under **Retrieval & testing**. Set space-specific models, instructions and web permissions under **Answer rules**. After asking again, expand **Compare the answer before changing rules** to check citations.
+
+When changing embedding models, **Clear vectors only** removes vectors from the space and rollback copies while preserving keyword search, manual chunks, exclusions and rollback history. **Clear index** also removes manual work and rollback history. Check the service and cost before rebuilding vectors.
+
+> **Exclude from search** affects space retrieval only. Asking about the document directly, exporting it or backing it up can still include those passages.
+
 ## Extract and verify properties
+
+**Which tool should I use?** Open **Manage this space**. Choose [Properties](#extract-and-verify-properties) to compare a field across notes or [Knowledge graph](#knowledge-graph) to follow a relation such as a paper’s author. [Compare both with space Q&A](KNOWLEDGE.en.md).
+
+**Trace a value to a note.** Open **Manage this space → Properties**. Extract with local rules and review each value. Once indexing finishes, select the space in chat and enter `/property Event ID`. Citations require confirmed values that still match the source. To tune retrieval, compare chunking strategies in space management before applying a change.
 
 1. In an active local space, open **Manage this space → Properties**. For a new table, choose **Events**, **Reading**, **Research** or **Custom property**. With **Events** in English, save `Event ID: RD-017` and `Place: East gate` on separate lines in a Markdown note. Local rules match field labels outside code fences.
 2. Choose **Local rules → Sample 3** for a small batch. Check the count on **Extract** before continuing. To target specific notes, select them on the space home page and choose **Extract properties**. This temporarily ignores the saved search and filters but keeps the sort order. Use the regular **Properties** entry to reopen the saved view.
@@ -304,47 +372,103 @@ A changed note loses its old evidence in current queries. In **Sources**, extrac
 
 Removing a source clears its facts and orphaned entities. Recheck names, aliases and relations for shared entities. The original note stays searchable. Keep a full library backup. Markdown exports and schema templates alone cannot restore the graph.
 
-## Tune space search
+## Review changed sources
 
-If an answer misses a document, choose **Test this question in the space** on the answer, or open **Manage space** beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
+1. Reopen **Manage this space → Knowledge graph** after editing a note. Old evidence is hidden. Save or undo earlier edits first.
+2. Choose **Review changes**, select up to 20 notes, then **Preview changes**. Compare kept, changed, new and retired counts. Paths distinguish duplicate titles.
+3. Stage the selection to review affected lines first. Use **Show all pending** to include earlier work. Restore access to unavailable notes before trying again.
+4. Confirm or reject the evidence. Undo a step or choose **Discard batch** to discard every unsaved change since staging. Save pending work or use **Save and ask** when a question is suggested.
 
-Each card at the top of **Overview** counts documents. Select **Documents**, **Included**, **Keyword ready** or **Vector ready** to see the matching list. If keyword search misses documents, click the number of unsearchable documents to check for skipped files, missing chunks or indexes that need review. **Vector ready** uses the current model. **Vector storage by chunk** counts individual chunks and includes older vectors.
+[Try changing a budget](DELIVERY-v3.7.0.en.md)
 
-1. In **Overview → Sources and search**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
-2. Test a distinctive phrase. If a note is included but has no chunks, check for extractable text, exclusions and unfinished indexing. Standalone JSON files are skipped by default. Index an individual file as the current document to include it.
-3. Keywords can miss paraphrases. To try hybrid retrieval, configure an embedding model, build vectors for the selected notes and rephrase the question. Inspect the passages and citations. Vector counts alone cannot tell you whether a question has an answer.
-4. Open a matched chunk or go to **Documents & chunks** and compare it with the original. Choose **Merge with next** to reconnect a sentence, split unrelated material or **Exclude from search** for a repetitive contents list. Choose **Return to test question** to compare. Use **Roll back last update** when a record is available.
-5. Before changing many notes, try one under **Splitting & retrieval → Splitting preview**. Read the overwrite warning before automatically splitting a single note again. Repeat the question under **Retrieval & testing**. Set space-specific models, instructions and web permissions under **Answer rules**. After asking again, expand **Compare the answer before changing rules** to check citations.
+## Maintain knowledge topics
 
-When changing embedding models, **Clear vectors only** removes vectors from the space and rollback copies while preserving keyword search, manual chunks, exclusions and rollback history. **Clear index** also removes manual work and rollback history. Check the service and cost before rebuilding vectors.
+For a recurring question, collect sources into a topic, prepare a draft and publish the checked findings. Choose **Ask about this topic** and check its name and published revision. Suggested questions fill the composer so you can edit them before sending.
 
-> **Exclude from search** affects space retrieval only. Asking about the document directly, exporting it or backing it up can still include those passages.
+### Choose passages for a topic
 
-## Draft and revise without sources
+In a note, choose **Create a topic**, select a new or existing topic and its sources, then **Review excerpts**. Jump to **Start** or **End**, choose a section or use **Set range**. For a long single line you can select up to 1,200 characters at a time. Line and character numbers start at 1 and include both endpoints. **Preview range** lets you check for complete sentences. Inspect the text excluded from this request.
 
-Ask directly in **AI chat**, or choose **Write** under **Tools** in a narrow window. Select **Draft**, **Revise**, **Message** or **Checklist**. Enter the content, audience and length. Optionally select **Include an image brief** or **Extract to-dos**. **Review in chat** puts the draft in the composer for you to check and send. Generating an image, saving a note and creating tasks each require confirmation. Send any email yourself.
+Switching excerpts is local. Choose **Confirm sources and prepare draft** to send the selected material to your configured provider. A manual excerpt does not grant future full-document access. Existing ongoing grants are unchanged. Compare with the previous publication before publishing. The new draft replaces the published topic and does not automatically merge its earlier citations.
 
-Choose where the change belongs. To work on an answer in **AI chat**, choose **Continue editing**. To update an existing Markdown note from a new report, open **File actions** in that note. Draft versions stay with the conversation. Updating a note requires a separate review of the selected paragraphs.
+The reading record covers manual runs for this topic and source version. Use **Select unsent text** to inspect gaps before starting another run. A source change invalidates the old progress. If delivery is unconfirmed, sending again may incur another charge.
 
-### Adapt an invitation for clients
+### Manage space-wide permissions and review
 
-Enable your chat model in **Models and settings**. Start a new **AI chat** with no sources. Try “Write an invitation for a briefing at 9 am on Friday in North Hall. Speakers should arrive 10 minutes early.” Wait for the answer, then adapt it for clients.
+1. Open **Manage this space → Knowledge topics**. Review the topic and provider. Choose **On demand**, **Prepare drafts** or **Publish routine updates**. Select the documents allowed for ongoing full-text processing separately.
+2. Save the scope and maintenance settings. Read topics or review drafts in Documents. You can also start a draft from an eligible citation on an answer. Check the excerpt before confirming.
+3. Open **Pending review** and select a change. Compare it with the earlier publication and check each document, line and excerpt. For conflicting values, check dates and scope. A claim supported by one note applies only within that note’s context.
+4. Choose **Publish changes** after checking. For weak evidence, use **Publish source excerpts only** where available or reject and compile again. Published topics link to sources. Line numbers on old excerpts refer to earlier versions.
+5. When a source changes, compare previous citations with current lines. To revoke a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. Related history is also cleared. The original note stays in the space. Compile again from the remaining sources.
 
-1. Choose **Continue editing** under the answer. This is available for completed direct answers up to 12,000 characters without attached sources or citations. Each answer candidate and conversation branch has a separate draft. You can edit the current text yourself and choose **Keep manual changes as a version**.
-2. Expand **Requirements** and check **Audience** and **Character limit**. Under **Keep verbatim**, enter one phrase per line, such as “Speakers should arrive 10 minutes early.” Put ongoing conditions in **Persistent instructions** and the next change in **What should change?**
-3. Expand **Send draft and instructions only** to check the model, endpoint and instructions. **Generate revision** makes one potentially billable text request. **Stop generating → Stop now** keeps your draft and instructions. The provider may already have received the request. Review any interrupted instructions before retrying.
-4. Select **Show changes** to compare paragraphs. If a required phrase is missing or the draft exceeds the limit, edit the suggestion or adjust the requirements. Check who needs to arrive early. **Accept this version** updates the draft. **Keep current draft** discards the suggestion. Use **Save as document** to create a note.
-5. In **History**, choose an earlier version and **Restore as new version** to keep writing. Inkstone retains the most recent 20 versions locally. Reopen the same answer to continue. Deleting the conversation removes its drafts, so save a separate copy if you need one.
+From a source note, open the affected topic, compare the changed statements with the new passages and publish only the checked items. Reopen the review for the remainder. When the source changes during review, refresh the proposal before accepting it. Recompile using the current scope after a source is revoked.
 
-To edit a particular passage, select its words in a direct answer and open **Revise a passage** from the additional answer actions. Check the displayed text before generating. Preview the full draft to check where the revision will appear, then save a copy. If there is no selection or the text cannot be located, explicitly choose a paragraph. On a sourced answer, use **Check a claim** to inspect its evidence.
+## Compare two proposals in the workbench
 
-### Refer to an earlier answer or retry
+Should your book club meet on the lawn by the river or pay an extra CNY 400 for an indoor space? The 4.0 exercises call these venues North Bank and South Bank.
 
-Try “Take option three in the second reply. Keep the date and use one sentence.” If the reference is unclear, find the answer in the current branch, bring its text back to the composer and review the instructions before sending.
+Create two Markdown notes in the same writable space. Copy each block into a separate note and save both. The comparison runs locally without a model key.
 
-While a reply is streaming, open another conversation to work on a different question. Two conversations can generate at once. A third waits in the queue. Return to the original chat for its answer. If the connection drops, review the text received before choosing whether to retry.
+**North Bank.md** · Reading on the lawn
 
-If a reply stops or loses its connection, use **Regenerate** below that reply. When another chat model is configured, choose **Regenerate with a different model**. In the document sidebar look under **More answer actions (…)**. Retrying sends the original question again and can incur another charge. You can keep composing your next question in the same input field.
+```md
+# Project: North Bank reading group
+Budget: CNY 1200
+Support: Books can be reused
+Objection: We have no indoor option if it rains
+Task: Confirm an indoor backup venue
+```
+
+**South Bank.md** · Renting a room
+
+```md
+# Project: South Bank reading group
+Budget: CNY 1600
+Support: Indoor venue confirmed
+Objection: Rent cuts into our book allowance
+Task: Request a breakdown of rent
+```
+
+1. In **Documents**, open the settings beside your space name. Under **Manage this space**, open **Workbench**, select North Bank followed by South Bank, then choose **Read & compare**. You can choose 1–12 saved `.md`, `.markdown` or `.txt` documents.
+2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Select a document name and line number to see the surrounding lines in place. Check the project, currency and amount. Choosing **Open source** leaves Workbench and discards unsaved edits. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
+3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Checking a passage alone adds a citation. Adding a task locks its citation. To deselect the passage, remove the linked task first. Each note can include up to 48 passages and 12 tasks.
+4. To preserve the reasoning, choose **Record decision** during **Review & draft**. Check the evidence and confirm in the separate dialog. Later, open **Decisions and comparisons** to check the original lines. Its separate fixed-scope comparison can revisit two to five project notes.
+5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. If you picked the wrong tasks, choose **Undo note** on the result screen before opening the note. This moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
+
+**No difference shown?** Check for two explicit budget labels with numeric amounts in the same supported currency. A line like “plus travel” needs an actual number. For a source with an original budget and a revision, choose the applicable amount yourself. A partial view may omit long or repeated entries. Open the note before concluding that something is absent.
+
+## Organize an existing collection
+
+Start with the two notes above. In **Manage this space → Auto organize**, select your materials and choose any combination of outputs.
+
+| Question | Choose | Before saving |
+| --- | --- | --- |
+| What does each project cost? | Properties | Check values, quoted lines, units and existing columns. Review any manually edited cells separately. |
+| Who leads the project, and where do they work? | Knowledge graph | Check direction and identity codes. Matching names alone can be ambiguous. Try the [two-note exercise](DELIVERY-v3.8.0.en.md). |
+| What objections did reviewers raise? | Topic drafts | Check arguments on both sides and outstanding questions. Review and publish separately under **Knowledge topics**. |
+
+- **Try local processing first.** Each batch holds up to 20 notes. For larger collections, open **Batch queue** and select the whole space or matching notes. Review the local sample, estimated workload and batch count. Check each batch before saving. You can pause, continue or retry failures.
+- **Choose model help deliberately.** Local rules work best with explicit labels. For prose, inspect the passages, destination service and overall request limit before approving a model batch. Your per-request estimate is for planning. The provider determines the charge. Stopping cannot recall a request already sent.
+- **Check permissions separately.** Watching changes locally, sending passages to a model and publishing a topic have separate controls. Enable graph use for space questions only when you want it. After a source edit, check affected records from Overview. Resolve excluded text, stale passages and ambiguous identities before relying on the results.
+
+## Ask your own notes first
+
+[Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+
+Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
+
+## Catch up on changes
+
+To see affected decisions in your briefing, check **Prioritize changes when reviewing this space** when saving a decision. Tracking must still be active. Open **Manage this space → Since last check-in**, enter “North Bank” as your watch term and choose **Enable local briefing**. This sets a baseline. Change the North Bank budget, save the note and return to **Overview** to see the notice. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
+
+## Move knowledge between spaces
+
+[Make a full backup](#back-up-and-recover) first. Knowledge transfer moves reviewed work between spaces that have the same original materials. Back up documents, attachments and application state separately.
+
+1. In the source space, open **Manage this space → Knowledge transfer → Export**. Properties, graph and topics are selected initially. Opt in separately for decisions. Choose **Preview contents**, inspect the list and save the `.inkknowledge` file. Keep it private. It may include quotations and personal records. Memory cards, credentials and ongoing permissions stay behind. Decisions retain verifiable revisions. Generated comparison snapshots and tracking settings stay in the original space.
+2. Add the original files to the destination space and let indexing finish. Open **Knowledge transfer → Import**, select the categories, then **Choose file and preview**. Preview is read-only. A renamed file can match when its contents are identical and the match is unique. The app skips ambiguous duplicates.
+3. Inspect available, existing, conflicting and unverified entries. A different existing graph is kept intact. Use another space if you need both graphs. Missing or unverified originals cannot serve as current citations. Preview again after restoring a missing original, changing a selection, editing sources or letting the 15-minute preview expire.
+4. Only use a trusted package. Select **Import available items**. Check properties, graph and decisions, then review imported drafts under **Knowledge topics**. Graph use in space questions starts off. Repeating an identical import marks existing items and preserves conflicting local edits.
 
 ## Update a paragraph from a weekly report
 
@@ -371,117 +495,6 @@ Open **AI chat → Write → Meeting templates**. Enter your instructions and du
 Save the minutes. Choose **Review meeting minutes** in **File actions** or **AI chat → Write → Meeting templates**. Check the selected note, model and sending scope. Review **Decisions**, **Actions** and **Open questions** against the source lines, especially owners and due dates. A meeting held only to share information may have no actions. Choose **Save follow-up note** to keep the review.
 
 To write tasks, enable **Try individual task updates** for this review. Choose a new or existing task for each confirmed action and check the space, note and date. Confirm individually, then open the task or choose **Undo this action**. If someone edited the task, inspect the current version first. Next time, choose **Follow up a previous meeting** and select the last minutes to see unfinished work. Keep a proposed delay under open questions until it is decided.
-
-## Maintain knowledge topics
-
-For a recurring question, collect sources into a topic, prepare a draft and publish the checked findings. Choose **Ask about this topic** and check its name and published revision. Suggested questions fill the composer so you can edit them before sending.
-
-### Choose passages for a topic
-
-In a note, choose **Create a topic**, select a new or existing topic and its sources, then **Review excerpts**. Jump to **Start** or **End**, choose a section or use **Set range**. For a long single line you can select up to 1,200 characters at a time. Line and character numbers start at 1 and include both endpoints. **Preview range** lets you check for complete sentences. Inspect the text excluded from this request.
-
-Switching excerpts is local. Choose **Confirm sources and prepare draft** to send the selected material to your configured provider. A manual excerpt does not grant future full-document access. Existing ongoing grants are unchanged. Compare with the previous publication before publishing. The new draft replaces the published topic and does not automatically merge its earlier citations.
-
-The reading record covers manual runs for this topic and source version. Use **Select unsent text** to inspect gaps before starting another run. A source change invalidates the old progress. If delivery is unconfirmed, sending again may incur another charge.
-
-### Manage space-wide permissions and review
-
-1. Open **Manage this space → Knowledge topics**. Review the topic and provider. Choose **On demand**, **Prepare drafts** or **Publish routine updates**. Select the documents allowed for ongoing full-text processing separately.
-2. Save the scope and maintenance settings. Read topics or review drafts in Documents. You can also start a draft from an eligible citation on an answer. Check the excerpt before confirming.
-3. Open **Pending review** and select a change. Compare it with the earlier publication and check each document, line and excerpt. For conflicting values, check dates and scope. A claim supported by one note applies only within that note’s context.
-4. Choose **Publish changes** after checking. For weak evidence, use **Publish source excerpts only** where available or reject and compile again. Published topics link to sources. Line numbers on old excerpts refer to earlier versions.
-5. When a source changes, compare previous citations with current lines. To revoke a source, choose **Review items to clear**, inspect the affected topics, revisions and pending changes, then **Confirm save and clear**. Related history is also cleared. The original note stays in the space. Compile again from the remaining sources.
-
-From a source note, open the affected topic, compare the changed statements with the new passages and publish only the checked items. Reopen the review for the remainder. When the source changes during review, refresh the proposal before accepting it. Recompile using the current scope after a source is revoked.
-
-## View and create images
-
-### Save originals and recognize text
-
-In Documents, open **Create and organize → Open images…**. Choose one or several images in Finder, browse them with **Previous** and **Next**, then use **Add to space** to retain a local copy. For batch imports, choose the image files in **Import documents**. If you add the same original to the space again, Inkstone shows where it is already saved. Choose **Open existing image** to see its saved text and description.
-
-Open a saved image to browse the other images in the same space in name order, zoom in, or export the original. HEIC, HEIF, JPEG, PNG, WebP and GIF files are supported up to 64 MiB per original. The preview displays the primary image or a static frame. macOS recognizes text locally on import. Search and Q&A use this text. For a visual description, open **Analyze image**, check the preview and model, and select **Send image**. This sends the preview to the configured chat endpoint. Select **Save description for search** to include the answer in the document.
-
-Use arrow keys to browse. **View text** separates OCR from saved model descriptions. Switch images while waiting, then save the results you need before quitting. If recognition times out, a faster mode may run. Check its text against the picture. If recognition fails, the original and preview remain available. Choose **Retry text recognition** later.
-
-### Use a picture in chat
-
-1. Open **AI chat** and choose **Add sources → Ask about a space image**. Pick one picture from the current space. You can also select a note in the same turn, for example to check a date in meeting minutes against a whiteboard photo.
-2. Choose **Recognized text (OCR)** for the words, **Saved description** for an existing description, or **Image preview** to let a vision model see the picture. For a visual request, review the pixels, model and endpoint before sending. Escape returns to the composer.
-3. Follow a citation back to the picture or note. Removing the image from the composer keeps the note selected.
-
-If a preview cannot load, choose available OCR or a saved description. A changed preview, model or endpoint requires fresh approval to send pixels.
-
-### Generate and save an image
-
-1. Choose **Create image** beside the chat composer and describe the image. Enter your image generation model ID and compatible endpoint. You can reuse the chat key for its configured endpoint, or enter a separate service key.
-2. Generate and inspect the preview. Revise the prompt, cancel, or name the result and choose a space and folder. Choose **Save to space** to add the image to the library.
-3. Open the saved result to view it, export the original or inspect locally recognized text. The provider must return an inline Base64 PNG, JPEG or WebP image. Services that return only a download URL require a different model or endpoint.
-
-You can also choose **Illustrate draft** while revising. On the saved result, choose **Insert into a note** and select the destination. Reopen saved images under **Images saved from this chat**. Ask to change only the background of the last image, or choose **Create image → Edit an image**. Check the reference and service. A region selection can still send the full picture. Use a mask only with a compatible service. Zoom in to inspect edges, colors and placement.
-
-If the folder list fails to load after generation, retry the list to keep the current preview. Pressing Escape or closing the image dialog while a request is running offers **Keep waiting** and **Stop this generation**. Stopping keeps your input. The service may already have processed the request. Closing or replacing an unsaved result asks for confirmation. Generation depends on the running app. After a disconnection, check existing candidates, provider records and charges before retrying. Another request may be billed.
-
-### Replace one occurrence in a note
-
-1. Save a Markdown note that references a local image. Choose **File actions → Edit document images…** and select the occurrence by line, or click a visible image in the note. Save external images to the space and reference them locally first.
-2. Ask for a change such as “Turn the circle purple. Keep its size and background.” Review the reference and image editing service, then confirm. Compare the result with the original or edit a candidate further.
-3. **Save as an asset** saves the image alone. **Replace this occurrence** saves the candidate and updates the one selected reference. Other occurrences retain the original. If the note or original image changed, open the saved candidate and select the occurrence again.
-4. Reopen the same note’s image actions for **Undo last image replacement**. It checks the revision, so review later edits first. Canceling generation or losing the service leaves the original reference in place.
-
-## Tasks and calendar
-
-### Capture work or track a checklist
-
-Use **Tasks** to see tasks across the current space. The first visit opens **Today**. Click the plus or **Add a task…**, type a title and press Enter or choose **Add**. The field is ready for another task. Tasks captured in **Today** are due today, and tasks captured in **Upcoming** are due tomorrow. Capture a task in **All tasks** to leave its date open.
-
-The first quick capture creates **Tasks.md** in that space unless you select an existing note under **Save to**. Renaming the default note keeps future captures linked to it.
-
-Use **Insert → Task** in a Markdown note. For an existing checkbox choose **Track as task** in the editor or split preview, then open the task to add a deadline, follow-up or time slot. Checking it toggles `[ ]` or `[x]` in the source. **Stop tracking** leaves an ordinary checkbox. The note, task list and calendar share this record.
-
-### Turn a conversation into a task
-
-1. On your own message use **Create tasks from the original message**. For an answer, choose **More answer actions (…) → Create tasks from answer**. Select the sentence that describes the work, then choose **Add selection**.
-2. For a long message, **Extract with chat model** can propose actions. By default the request includes the displayed message. When extracting from an answer, select **Include my question in extraction** to send the question too. Each extraction handles up to 8,000 characters and returns up to eight actions. Check the wording and speaker. You can stop extraction and select text by hand.
-3. Review the proposed actions, change their titles or deadlines, choose an active space and a writable Markdown note, then select **Save to note**. If that space has no writable notes, **Task list (created on save)** creates the task note when you confirm. If the note changed during review, reload it and check the destination before saving. Resolve any recovery draft first. Submitting the same quote to the same note again keeps one task.
-4. Open the task in **Tasks** or **Calendar**, edit the title or scheduled time, and choose **Save and break down with AI**. After the note is saved, the edited title and schedule appear in a question you can review and send. If the save fails, the task details stay open with your edits ready to retry.
-
-The chat source is available locally. Deleting a conversation leaves tasks saved in notes intact.
-
-### Schedule work in Week or Month
-
-Track “Check the guest notice before Friday” in the announcement. Set Friday as the due date and reserve an hour on Thursday afternoon. Add a follow-up date if you are waiting for a reply. Due dates and follow-ups appear in the all-day area. A scheduled work session appears at its actual time.
-
-1. Open **Calendar** in the main navigation and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
-2. In **Week**, drag the task to a time on Thursday afternoon. In **Month**, drag it onto a date to suggest 09:00–10:00 in the calendar’s time zone. Both open a form. Check the start, end and time zone, then save. Canceling leaves the task unchanged. Scheduling preserves its due date.
-3. In Month, click the date number for that week, a blank area for a new all-day event or an existing item for its details. In Week, move or resize an unfinished task’s time block. Drop unscheduled tasks on the workspace calendar. Calendars embedded in notes do not accept these drops.
-4. Click the source note from Tasks or Calendar to return to the line. If the marker is missing or duplicated, check the note. Save or cancel before switching items. You can visit another page and resume the form in the same space. Save before quitting.
-
-Calendar also shows events from documents in this space. Check **Save new events to** when adding an event. Edits go back to the source note. Export ICS for another calendar. Reopening Calendar restores the previous view, date and filters.
-
-## Edit a standalone mind map
-
-Open a `.mindmap.md` file or a supported Mermaid `.mmd` diagram that starts with `mindmap`. Double-click a node or select it and press F2 to rename it in place. Press Tab to add a child or Enter to add a sibling. Type the name and press Enter to apply it, or Esc to cancel. Review the branch before confirming deletion.
-
-Drag a topic into empty space to place its whole branch there. Inkstone saves that position with the map. To change the hierarchy, drop the branch in the middle of another topic to make it a child, or near its top or bottom edge to put it before or after. Drag the background to pan. Choose **Auto layout** to clear manual positions, or press ⌘Z to undo the last edit. [Practice with the reading night map](assets/v1.2.0-beta.3/en/reading-night.mmd)
-
-While naming a topic, press Shift+Enter to save and start another sibling. Press ⌘+Enter (Ctrl+Enter on other platforms) to save and start a child. Enter saves just the current name. Esc cancels the unconfirmed entry. The buttons below the name field also let you save and start a sibling or child.
-
-Right-click the topic you want to organize, or select it and press Shift+F10. Choose **Move up** or **Move down** to shift the whole branch by one sibling. With a topic selected, Option+Up or Option+Down also moves its branch. Use the arrow keys to choose a command, Enter to apply it, or Esc to close the menu.
-
-To see the main branches of a large map, click the fold control at the edge of a branch or select it and press ⌘/ (Ctrl+/ on Windows keyboards). Its badge shows how many topics are hidden. Expand it again to see the original branch.
-
-Under **Style**, choose **Jade**, **Color branches** or **Ink**. The theme is stored in the map file and survives saving and reopening. A single top-level H1 can be renamed at the root of a Markdown map. Maps with several top-level branches use the filename as their shared title. Use source view for branches that contain prose or complex Markdown. Mermaid maps with advanced syntax such as icons or directives retain their native preview and can be edited in source or split view. For an ordinary note, open its outline mind map to inspect the document structure.
-
-## Read with a companion
-
-1. Open **Study companion → Meet a companion**. Select Motuan, Yanzhou or Zhiwei and enable the companion. Under **Desk pet** choose **Show desk pet** and open a note.
-2. Drag the pet to either edge. You can also Tab to it, use Left and Right to switch sides and Up and Down to adjust the height. Inkstone remembers the position. A narrow editor displays a bookmark. Choose **Hide desk pet** for more space.
-3. Pet Motuan or greet Yanzhou or Zhiwei. In **Gentle company**, the companion responds when a document question starts or finishes. **Focus**, **Reduce motion** or the macOS Reduce Motion setting keeps it still.
-4. Edit and save a note in a managed space, then choose **Record this achievement** on the pet. Review the text and type, mark your consent and choose **Confirm and record**. Return to your selection after confirming or canceling. Only confirmed cards count. Record up to two per day, once per document.
-5. Check **Growth** for the remaining experiences, active days or reflections. In **Stories**, resume or skip chapters. Revisit unlocked artwork in **Gallery**. Older records may show a chapter as unlocked when its completion status is unknown.
-
-Choose **Why this action?** on the pet to see what prompted a pose. Review confirmed cards in the journal. Season one has three chapters per character. Changing languages preserves the profile, story position and growth. Experiences and dialogue stay separate from document evidence.
 
 ## Connect a local tool
 
@@ -521,6 +534,10 @@ Before upgrading, keep the previous app and a matching library snapshot. Save ne
 | Recording an experience is unavailable | Check the message, whether the note was saved successfully, whether that saved version is still current and the daily limit. |
 
 ## Practice and reference
+
+**Try an offline correction.** Open **Offline practice · Compare two notices**. Use Friday’s correction to move the Saturday shoot to the east gate at 15:30. Check that dinner and the deadline stay put. Before saving the note and task, check **Save to space**. If the space was archived, choose another destination. Your task stays in the form. Both notices are fictional. No API key is required.
+
+**Try a whiteboard and a Gantt chart.** Try the [photo walk](DELIVERY-v2.6.0.en.md) to create documents in a folder, draw a flowchart, export a selection and schedule tasks on a Gantt chart. For quick notes, clipping, gallery, boards, Studio and the desktop companion, follow the [2.4 weekend journal](DELIVERY-v2.4.0.en.md).
 
 [Workbench walkthrough](WORKBENCH-v2.0.zh-CN.md) and [library guide](2.0-LIBRARY.zh-CN.md) (Chinese) · [Two-note workshop](../examples/v1.18-workbench/README.md) · [Cross-document exercise](../examples/v0.7.3/README.md) · [Evaluation cases](../evals/v2.0.4/README.md) · [Known limits](KNOWN-LIMITATIONS.md#document-qa) · [Changelog](../CHANGELOG.md)
 
