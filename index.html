@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <link rel="icon" href="favicon.ico">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Write Markdown with formulas, compare notes and explore answers with interactive cards. Save decisions alongside the evidence and review changes on your Mac.">
+<meta name="description" content="Compare budgets across local Markdown notes. Check sources, weigh objections and draft a plan on your Mac. Try the interactive Workbench demo with sample notes.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Inkstone 3.7.0 · Markdown, cited answers and decisions on Mac</title>
+<title>Inkstone 4.0.0 · Local Markdown notes and a decision workbench for Mac</title>
 <link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
-<meta property="og:title" content="Inkstone 3.7.0 · Markdown, cited answers and decisions on Mac">
-<meta property="og:description" content="Write Markdown with formulas, compare notes and explore answers with interactive cards. Save decisions alongside the evidence and review changes on your Mac.">
-<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v3/en.png">
-<meta property="og:image:width" content="1360">
-<meta property="og:image:height" content="610">
-<meta property="og:image:alt" content="Inkstone brings Markdown, AI, visual planning and desktop pets together on Mac.">
+<meta property="og:title" content="Inkstone 4.0.0 · Local Markdown notes and a decision workbench for Mac">
+<meta property="og:description" content="Compare budgets across local Markdown notes. Check sources, weigh objections and draft a plan on your Mac. Try the interactive Workbench demo with sample notes.">
+<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v400/social-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Inkstone 4.0 Workbench comparing two reading group budgets and showing source passages">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone 3.7.0 · Markdown, cited answers and decisions on Mac">
-<meta name="twitter:description" content="Write Markdown with formulas, compare notes and explore answers with interactive cards. Save decisions alongside the evidence and review changes on your Mac.">
-<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v3/en.png">
+<meta name="twitter:title" content="Inkstone 4.0.0 · Local Markdown notes and a decision workbench for Mac">
+<meta name="twitter:description" content="Compare budgets across local Markdown notes. Check sources, weigh objections and draft a plan on your Mac. Try the interactive Workbench demo with sample notes.">
+<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/downloads/v400/social-en.png">
 <style>
 :root{color-scheme:light;--paper:#f8f7f2;--surface:#fffefa;--ink:#192e25;--muted:#495d52;--rule:#d1d9ce;--accent:#1e624a;--soft:#e8f1e9;--warm:#f6eddb;--warn:#654a23;--focus:#994328;--serif:Georgia,"Songti SC","STSong",serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *,*::before,*::after{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 var(--sans)}a{color:var(--accent);text-underline-offset:.2em}button{font:inherit;cursor:pointer}button,a{touch-action:manipulation}button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--focus);outline-offset:3px}.shell{max-width:1158px;margin:0 auto;padding:0 clamp(17px,4.2vw,52px)}header{border-bottom:1px solid var(--rule)}.top{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:14px}.wordmark{display:flex;align-items:center;gap:9px;font:700 23px/1 var(--serif);text-decoration:none;color:var(--ink);white-space:nowrap}.wordmark span{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:var(--accent);color:white;font:16px/1 var(--serif)}.navlinks{display:flex;align-items:center;gap:clamp(12px,3vw,24px);font-size:14px}.navlinks button{padding:4px 9px;border:1px solid var(--rule);border-radius:7px;background:var(--surface);color:var(--ink);min-height:38px}.intro{padding:42px 0 25px;max-width:720px}.eyebrow,.section-label{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:var(--accent);margin:0}.intro h1{font:700 clamp(35px,6vw,64px)/1.03 var(--serif);letter-spacing:-.03em;margin:13px 0 15px}.intro p:last-child{font-size:clamp(16px,2vw,19px);color:var(--muted);margin:0;max-width:650px}.questions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}.questions button{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:9px 13px;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:9px;text-align:left;font-weight:600;font-size:14px}.questions button[aria-pressed="true"]{background:var(--soft);border-color:#68917c;color:#153d2c}.ordinal{font:600 11px/1 var(--mono);color:var(--accent);min-width:19px}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:14px;align-items:stretch}.panel{border:1px solid var(--rule);border-radius:14px;background:var(--surface);min-width:0;overflow:hidden}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 21px;background:#f1f3ec;border-bottom:1px solid var(--rule)}.panel-head h2{font-size:14px;margin:0;font-weight:700}.panel-head span{font-size:12px;color:var(--muted);text-align:end}.answer{padding:22px;min-height:275px}.answer h3{font:700 clamp(23px,4vw,32px)/1.15 var(--serif);margin:0 0 11px}.answer p{margin:0 0 14px;color:var(--muted)}.result-chart{margin:16px 0}.bar-row{display:grid;grid-template-columns:22px 1fr 46px;align-items:center;gap:8px;font-size:13px;margin:7px 0}.bar-row i{height:7px;background:#3b8166;border-radius:9px;display:block}.bar-row:nth-child(2) i{width:66.67%;background:#6b957f}.bar-row strong{font:600 13px/1 var(--mono);text-align:end;margin-right:2px}.citation{border:1px solid #8db3a1;background:var(--soft);color:var(--accent);border-radius:8px;padding:8px 12px;font-weight:700;font-size:14px;text-align:left;min-height:44px;max-width:100%}.citation:hover,.questions button:hover{border-color:var(--accent)}.note{background:var(--warm);color:var(--warn)!important;padding:11px 13px;border-radius:7px;font-size:14px;margin:11px 0 17px!important}.source-empty{padding:22px;color:var(--muted);margin:0}.source-meta{padding:14px 18px 9px;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px 13px;color:var(--muted);font-size:13px}.source-meta strong{color:var(--ink)}.source-meta a{font-size:12px}.source-lines{padding:0;margin:0 0 11px;list-style:none;font:13px/1.55 var(--mono)}.source-lines li{padding:5px 12px 5px 0;display:grid;grid-template-columns:38px 1fr;align-items:baseline;overflow-wrap:anywhere;min-height:30px;border-left:3px solid transparent}.source-lines li mark{background:none;color:inherit}.source-lines li.match{background:var(--soft);border-left-color:#398768}.line-no{text-align:center;user-select:none;color:#526b5e;font-size:11px}.footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:21px 0 29px;padding:18px 0;border-top:1px solid var(--rule);color:var(--muted);font-size:13px}.footer p{margin:0;max-width:620px}.footer a{white-space:normal}.footer nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}.status{min-height:1.6em;font-size:13px;color:var(--muted);margin:9px 0 0}.visually-hidden{clip-path:inset(50%);width:1px;height:1px;overflow:hidden;position:absolute;white-space:nowrap}[hidden]{display:none!important}
@@ -329,7 +329,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
 #companions a:hover span{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1060px) and (min-width:841px),(max-width:580px){#v3-tray{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:580px){#companions{grid-template-columns:1fr}#v3-tray button{font-size:12px;padding:7px 1px}}
-/* 3.7.0 · property and relationship explorer */
+/* 4.0.0 · property and relationship explorer */
 #knowledge {
   --kg-line:#d4dfd4;
   --kg-tone:#e3efe5;
@@ -489,20 +489,163 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
 #v3-tray{display:flex;flex-wrap:wrap;gap:4px}
 #v3-tray button{flex:1 0 auto;padding:7px 6px}
 @media(max-width:620px),(min-width:841px) and (max-width:1120px){#v3-tray button{flex:1 0 21%;padding-inline:2px}}
+/* 4.0 · Workbench. All selectors are local to the new sample. */
+#workbench {
+  --wb-bg:#fffefa; --wb-a:#23664e; --wb-b:#9d5323;
+  min-width:0;scroll-margin-top:18px;color:var(--ink);background:
+   radial-gradient(#ffffff16 1px,transparent 1.2px) 0 0/18px 18px,
+   linear-gradient(135deg,#123d35,#205b48);
+  padding:0 clamp(12px,1.6vw,19px) clamp(12px,1.6vw,19px);
+  border-radius:22px;box-shadow:0 22px 26px -23px #00251156;
+  font-size:14px;line-height:1.5;overflow-wrap:anywhere;
+}
+#workbench :is(button,select,textarea) {font:inherit;color:inherit}
+#workbench :is(button,select) {cursor:pointer}
+#workbench button {background:transparent;border:0;padding:0}
+#workbench :is(button,select,textarea):focus-visible {outline:3px solid #9c4717;outline-offset:2px}
+#workbench :is(button,a):hover {text-decoration:underline;text-underline-offset:.2em}
+#workbench .wb-head,#workbench .wb-head h2,#workbench .wb-head button,#workbench .wb-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#workbench .wb-head {padding:10px 3px;color:#f6fff6}
+#workbench .wb-head svg {width:17px;height:17px}
+#workbench .wb-head h2 {font-size:15px;font-weight:630;margin:0}
+#workbench .wb-head>span {font-size:12px;color:#def0e6;margin-left:6px}
+#workbench .wb-head button {margin-left:auto;min-height:36px;gap:5px;font-size:13px}
+#workbench .wb-head button:focus-visible {outline-color:#fbce91}
+#workbench .wb-sheet {background:var(--wb-bg);border-radius:13px}
+#workbench .wb-content {padding:clamp(15px,2vw,22px) clamp(17px,2.1vw,26px) 12px}
+#workbench h3 {font-size:clamp(20px,2vw,25px);line-height:1.25;letter-spacing:-.025em;margin:0}
+#workbench #wb-delta strong {color:var(--wb-a);white-space:nowrap}
+#workbench .wb-pair {display:grid;gap:7px;margin:15px 0 18px}
+#workbench .wb-plan {display:grid;grid-template-columns:auto minmax(9rem,28%) minmax(40px,1fr) auto;gap:11px;align-items:center;--hue:var(--wb-a)}
+#workbench .wb-plan:last-child {--hue:var(--wb-b)}
+#workbench .wb-tag {display:inline-grid;place-items:center;background:color-mix(in srgb,var(--hue) 11%,var(--wb-bg));color:var(--hue);font:700 13px/1 var(--mono);border-radius:6px;width:25px;height:25px}
+#workbench .wb-plan select {appearance:none;border:1px solid #c7cec2;background:#fff;border-radius:7px;padding:6px 27px 6px 10px;min-width:0;width:100%;height:38px}
+#workbench .wb-plan label {position:relative;min-width:0}
+#workbench .wb-plan label:after {content:"";position:absolute;right:12px;top:calc(50% - 5px);width:6px;height:6px;border-right:1.6px solid;border-bottom:1.6px solid;transform:rotate(45deg);pointer-events:none}
+#workbench .wb-plan button {min-width:68px;font:650 15px var(--mono);text-align:right;min-height:36px;color:var(--hue)}
+#workbench .wb-bar {height:10px;border-radius:4px;background:#ebeee7}
+#workbench .wb-bar span {width:var(--fraction);height:100%;display:block;background:var(--hue);border-radius:4px}
+#workbench .wb-plan:last-child .wb-bar span {background:#c17c45}
+@media(prefers-reduced-motion:no-preference){#workbench .wb-bar span{transition:width .22s ease-out}}
+#workbench #wb-tabs {display:flex;border-bottom:1px solid var(--rule);gap:clamp(10px,1.6vw,20px)}
+#workbench #wb-tabs button {min-height:36px;border-bottom:2px solid transparent;color:var(--muted);font-weight:580;font-size:13px}
+#workbench #wb-tabs button[aria-pressed=true] {color:var(--accent);border-color:var(--accent)}
+#workbench #wb-quotes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 10px}
+#workbench #wb-quotes button {text-align:left;display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:#f1f5ed;border-radius:8px}
+#workbench #wb-quotes button+button {background:#f8f0e4}
+#workbench #wb-quotes small {font-size:12px;font-weight:550;color:var(--wb-a)}
+#workbench #wb-quotes button+button small {color:var(--wb-b)}
+#workbench .wb-tasks {border:0;margin:0;padding:0;min-width:0}
+#workbench legend {font-weight:620;font-size:13px;padding:2px 0}
+#workbench .wb-tasks label {display:flex;align-items:center;gap:9px;min-height:30px;cursor:pointer}
+#workbench .wb-tasks input {accent-color:var(--accent);margin:0;width:16px;height:16px;flex-shrink:0}
+#workbench .wb-row {padding:13px clamp(17px,2.1vw,26px);border-top:1px solid var(--rule);justify-content:space-between;font-size:14px}
+#workbench .wb-primary {padding:9px 16px;min-height:42px;color:white;border-radius:8px;background:var(--accent);font-weight:600}
+#workbench .wb-primary:hover {background:#174936;text-decoration:none}
+#workbench dialog {width:min(600px,94vw);padding:0;border:none;border-radius:14px;background:var(--wb-bg);color:var(--ink);box-shadow:0 16px 60px #10291f29;max-height:91dvh}
+#workbench dialog::backdrop {background:#101e1ab0}
+#workbench dialog .wb-row:first-child {border:0;border-bottom:1px solid var(--rule)}
+#workbench #wb-close {color:var(--accent);font-weight:620;padding:8px}
+#workbench #wb-original {padding:16px 0}
+#workbench #wb-original div {display:grid;grid-template-columns:44px 1fr;gap:12px;padding:8px 16px 8px 0;font:14px/1.65 var(--mono)}
+#workbench #wb-original b {text-align:right;color:var(--muted)}
+#workbench #wb-original .active {background:#f6e6c9;box-shadow:inset 3px 0 0 #ad6534}
+#workbench #wb-editor p {color:var(--muted);font-size:14px;margin:14px 5%}
+#workbench #wb-draft {display:block;border-radius:8px;width:90%;margin:12px auto 18px;background:#f7f8f4;padding:14px;font:14px/1.6 var(--mono);border:1px solid var(--rule);resize:vertical;min-height:140px;max-height:49dvh}
+.wb-suite {display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:center;gap:clamp(24px,3.5vw,52px);padding:42px 0;border-top:1px solid var(--rule)}
+.wb-suite h2 {font-size:clamp(26px,3vw,36px);letter-spacing:-.03em;line-height:1.16;margin:12px 0}
+.wb-suite dt {font-weight:680}
+.wb-suite dd {margin:3px 0 15px;color:var(--muted);font-size:15px}
+@media(max-width:840px){.wb-suite{grid-template-columns:minmax(0,1fr);padding:30px 0}}
+@media(max-width:520px),(min-width:841px) and (max-width:940px){
+  #workbench .wb-head>span {margin:0;order:3;flex-basis:100%}
+  #workbench .wb-head {gap:0;padding-top:5px}
+  #workbench .wb-plan {gap:7px;grid-template-columns:auto minmax(0,1fr) auto}
+  #workbench .wb-plan .wb-bar {grid-column:1/-1;grid-row:2;height:6px}
+  #workbench .wb-plan select {font-size:15px}
+  #workbench .wb-pair {gap:11px}
+  #workbench #wb-quotes {grid-template-columns:minmax(0,1fr);gap:6px}
+  #workbench #wb-quotes button {gap:3px;padding:8px 11px}
+  #workbench .wb-tasks label {min-height:40px}
+  #workbench #wb-tabs {gap:4px;justify-content:space-between}
+  #workbench #wb-tabs button {font-size:12px;min-height:44px}
+}
+@media(max-width:410px){
+ #workbench .wb-sheet>.wb-row .wb-primary {flex:1 0 100%;order:-1}
+ #workbench .wb-sheet>.wb-row {justify-content:center;gap:10px}
+ #workbench .wb-content {padding-inline:13px}
+ #workbench .wb-plan button {font-size:14px;min-width:56px}
+ #workbench .wb-plan select {padding-left:7px;padding-right:23px}
+}
+@media(max-width:350px){
+ #workbench .wb-plan {grid-template-columns:auto minmax(0,1fr);gap:3px 8px}
+ #workbench .wb-plan label {grid-column:2}
+ #workbench .wb-plan .wb-bar {grid-column:1/-1;grid-row:3}
+ #workbench .wb-plan button {grid-column:2;min-height:26px}
+}
 </style>
 </head>
 <body>
-<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#features" data-i="navTools">Features</a><a href="#reading" data-i="desktopNav">Try the demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
+<header><div class="shell top"><a class="wordmark" href="https://github.com/raistlinsha-plus/inkstone"><span aria-hidden="true">砚</span> Inkstone</a><nav class="navlinks" aria-label="Project"><a href="#features" data-i="navTools">Features</a><a href="#workbench" data-i="desktopNav">Try the demo</a><a href="https://github.com/raistlinsha-plus/inkstone" data-i="repo">GitHub</a><button id="language" type="button" lang="zh-CN" aria-label="切换到中文">中文</button></nav></div></header>
 <main class="shell">
   <section class="workbench-intro" aria-labelledby="workbench-title">
     <div class="intro">
-      <p class="eyebrow" data-i="eyebrow">INKSTONE 3.7.0</p>
-      <h1 id="workbench-title" data-i="heading">What did we pick?<br>And why?</h1>
-      <p class="lead" data-i="lead">Compare project notes, try different routes in an answer card and save why you chose one. Recheck the original lines when a source changes. Write math in Markdown and work in eight interface languages.</p>
-      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0" aria-describedby="mac-preview-signing" data-i="release">Get 3.7.0 for Mac ↗</a><a href="#knowledge" data-i="tryOld">Try the graph ↓</a></div>
-      <p class="platform" data-i="platform">Build 10324 · Apple Silicon · macOS 13+ · Windows source only (experimental)</p>
+      <p class="eyebrow" data-i="eyebrow">INKSTONE 4.0.0</p>
+      <h1 id="workbench-title" data-i="heading">Compare notes.<br>Choose a plan.</h1>
+      <p class="lead" data-i="lead">Turn Markdown notes into a plan on your Mac. Compare two budgets, check the original lines and save the follow-up tasks. The Workbench runs locally, even without a model.</p>
+      <div class="release-actions"><a class="release-button" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0" aria-describedby="mac-preview-signing" data-i="release">Get 4.0.0 for Mac ↗</a><a href="#workbench" data-i="tryOld">Try the workbench ↓</a></div>
+      <p class="platform" data-i="platform">Build 10341 · Apple Silicon · macOS 13+ · Windows source only (experimental)</p>
       <p id="mac-preview-signing" data-i="signingNote">Ad hoc signed DMG without Developer ID or Apple notarization. macOS may block first launch. Back up before upgrading.</p>
-      <div class="v3-links"><a id="v3-install" data-i="install" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/QUICKSTART.en.md">Install</a><a id="v3-notes" data-i="notes" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/DELIVERY-v3.7.0.en.md">What's new</a><a href="https://github.com/raistlinsha-plus/inkstone/tree/v3.7.0" data-i="stable">Source code</a></div>
+      <div class="v3-links"><a id="v3-install" data-i="install" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/QUICKSTART.en.md">Install</a><a id="v3-notes" data-i="notes" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/DELIVERY-v4.0.0.en.md">What's new</a><a href="https://github.com/raistlinsha-plus/inkstone/tree/v4.0.0" data-i="stable">Source code</a></div>
+    </div>
+    <section id="workbench" aria-labelledby="wb-title">
+      <div class="wb-head">
+        <h2 id="wb-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18m-11 0v12"/></svg><span data-i="wbTitle">Workbench</span></h2>
+        <span data-i="wbDemo">Fictional notes · Offline demo</span>
+        <button id="wb-reset" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.5 7M4 4v6h6"/></svg><span data-i="wbReset">Reset</span></button>
+      </div>
+      <div class="wb-sheet">
+        <div class="wb-content">
+          <h3 id="wb-delta" role="status" aria-atomic="true"></h3>
+          <div class="wb-pair" id="wb-pair"></div>
+          <div role="group" id="wb-tabs">
+            <button type="button" data-wb="1" aria-pressed="false" data-i="wbBudget">Budget</button>
+            <button type="button" data-wb="2" aria-pressed="false" data-i="wbSupport">Support</button>
+            <button type="button" data-wb="3" aria-pressed="true" data-i="wbRisk">Objections</button>
+          </div>
+          <div id="wb-quotes" aria-live="polite"></div>
+          <fieldset class="wb-tasks"><legend data-i="wbTasks">Include in the note</legend><div id="wb-items"></div></fieldset>
+        </div>
+        <div class="wb-row">
+          <a download href="downloads/inkstone-4.0.0-knowledge.zip" data-i="wbSamples">Sample notes ↓</a>
+          <button type="button" class="wb-primary" id="wb-preview" data-i="wbPreview">Preview note →</button>
+        </div>
+      </div>
+      <dialog id="wb-dialog" aria-labelledby="wb-label">
+        <div class="wb-row"><h3 id="wb-label"></h3><button type="button" id="wb-close" data-i="wbBack">Back</button></div>
+        <div id="wb-original" hidden></div>
+        <div id="wb-editor" hidden>
+          <p data-i="wbTip">Edit the draft here. No file is saved.</p>
+          <textarea id="wb-draft" rows="14" aria-labelledby="wb-label" spellcheck="false"></textarea>
+          <div class="wb-row"><span id="wb-hint" role="status"></span><button type="button" class="wb-primary" id="wb-copy" data-i="wbCopy">Copy Markdown</button></div>
+        </div>
+      </dialog>
+    </section>
+  </section>
+  <section class="wb-suite" aria-labelledby="wb-suite-heading">
+    <div>
+      <p class="eyebrow" data-i="wbSuite">Inside the Mac app</p>
+      <h2 id="wb-suite-heading" data-i="wbMore">Keep the work moving.</h2>
+      <dl>
+        <dt data-i="wbOrganize"></dt><dd data-i="wbOrganizeBody"></dd>
+        <dt data-i="wbCarry"></dt><dd data-i="wbCarryBody"></dd>
+        <dt data-i="wbFollow"></dt><dd data-i="wbFollowBody"></dd>
+      </dl>
+      <div class="v3-links">
+        <a href="#knowledge" data-i="wbGraph">Try the graph ↓</a>
+        <a id="wb-manual" data-i="wbGuide" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/USER-MANUAL.en.md">User guide ↗</a>
+        <a id="wb-story" data-i="wbStory" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/HISTORY.md">History ↗</a>
+      </div>
     </div>
     <figure class="v3-gallery" id="screens">
       <div id="v3-tray" role="group" aria-label="Screenshots">
@@ -522,8 +665,8 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
     <div class="kg-heading">
       <h2 id="kg-title" data-i="kgTitle">Property extraction &amp; knowledge graph</h2>
       <div class="kg-resources">
-        <a id="kg-guide" data-i="kgGuide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/KNOWLEDGE.en.md">Read the guide ↗</a>
-        <a download data-i="kgZip" href="downloads/inkstone-3.7.0-knowledge.zip">Practice notes (ZIP) ↓</a>
+        <a id="kg-guide" data-i="kgGuide" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/KNOWLEDGE.en.md">Read the guide ↗</a>
+        <a download data-i="kgZip" href="downloads/inkstone-4.0.0-knowledge.zip">Practice notes (ZIP) ↓</a>
       </div>
     </div>
     <p class="kg-intro" data-i="kgIntro">Select a field to see its source. Try the question or change the budget and review the new line.</p>
@@ -663,11 +806,11 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
       <p class="eyebrow" data-i="rdDaily">IN THE MAC APP</p>
       <h2 id="rd-use" data-i="use">Keep the evidence close.</h2>
       <p data-i="useBody"></p>
-      <div class="rd-path"><a id="rd-film" href="downloads/inkstone-2.21.0-en.mp4" data-i="film">Watch the walkthrough</a><a id="rd-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v2.21.0/docs/DELIVERY-v2.21.0.en.md" data-i="more221">Read the guide</a><a href="downloads/inkstone-3.7.0-share-kit.zip" download data-i="share221">Share kit</a></div>
+      <div class="rd-path"><a id="rd-film" href="downloads/inkstone-2.21.0-en.mp4" data-i="film">Watch the walkthrough</a><a id="rd-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v2.21.0/docs/DELIVERY-v2.21.0.en.md" data-i="more221">Read the guide</a><a href="downloads/inkstone-4.0.0-share-kit.zip" download data-i="share221">Share kit</a></div>
     </div>
     <a href="downloads/inkstone-2.21.0-en.png" id="rd-shot-link"><img src="downloads/inkstone-2.21.0-en.png" alt="Comparing two notices in the Mac app" id="rd-shot" width="1224" height="504"></a>
   </section>
-  <section class="rd-next" aria-label="Inkstone 3.7.0">
+  <section class="rd-next" aria-label="Inkstone 4.0.0">
     <div><h3 data-i="remember"></h3><p data-i="rememberBody"></p></div>
     <div><h3 data-i="write"></h3><p data-i="writeBody"></p></div>
     <div><h3 data-i="plan"></h3><p data-i="planBody"></p></div>
@@ -737,7 +880,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
         <details><summary data-i="trialMeeting">From two notes to one guest notice</summary><p data-i="meetingNote">Ask the original note about guest arrival, then ask the space about the correction. Check 09:40 against 09:50, write the notice and drag the task into Week view.</p></details>
       <div class="desktop-links">
         <a id="qa-video" href="downloads/inkstone-2.0.4-en.mp4" data-i="qaFilm">Watch the demo (22s)</a>
-        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
+        <a id="current-guide" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/USER-MANUAL.en.md" data-i="guide1113">Read the desktop guide</a>
         <a id="current-reports" href="downloads/inkstone-2.0.4-workshop.zip" download data-i="sampleReports">Download the bilingual exercise (.zip)</a>
         <a href="https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4.en.md" id="qa-limits" data-i="askResults">Review release coverage</a>
       </div>
@@ -867,7 +1010,7 @@ html[lang=zh-CN] .workbench-intro .intro h1{letter-spacing:-.017em;line-height:1
     <a id="map-download" href="downloads/en/reading-night.mmd" download="reading-night.mmd" data-i="mapDownload">Download the editable map (.mmd)</a></div>
     <img id="map-preview" loading="lazy" width="1600" height="950" src="downloads/en/mind-map.png" alt="The sample reading night mind map open in Inkstone">
   </section>
-  <footer class="footer"><p data-i="scope">These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0" data-i="release">Get 3.7.0 for Mac ↗</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions/33" data-i="feedback">Discuss a trial on GitHub</a></nav></footer>
+  <footer class="footer"><p data-i="scope">These examples use fictional notes and fixed answers. Your edits and tasks reset when you refresh the page.</p><nav id="resources" aria-label="Desktop resources"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0" data-i="release">Get 4.0.0 for Mac ↗</a><a id="product" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/PRODUCT.en.md" data-i="product">Product overview</a><a id="manual" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/USER-MANUAL.en.md" data-i="manual">User manual</a><a id="workbench-feedback" href="https://github.com/raistlinsha-plus/inkstone/discussions/33" data-i="feedback">Discuss a trial on GitHub</a></nav></footer>
   <noscript><p>This walkthrough needs JavaScript for switching questions and opening citations. <a href="https://github.com/raistlinsha-plus/inkstone">View the source project</a>.</p></noscript>
 </main>
 <script>
@@ -1248,7 +1391,7 @@ openCase();
 el('language').addEventListener('click',()=>{el('qa-share-address').hidden=true;clearTimeout(copyTimer)});
 
 Object.assign(copy.en,{
-  title:'Inkstone 3.7.0 · Markdown, cited answers and decisions on Mac',desktopNav:'Demos',
+  title:'Inkstone 4.0.0 · Local Markdown notes and a decision workbench for Mac',desktopNav:'Demos',
   share221:'Share kit',copy221:'Copy link',copied221:'Copied',group:'Reading group   /   RD-017',sample:'Fictional notes · No API calls',q:'Did the venue change too?',old:'First notice',new:'Update',oldTime:'Mar 13 · 09:00',newTime:'Mar 14 · 11:00',store:'Tide Books',unknown:'Venue not stated',
   evidence:'Original lines',files:['Notice.md','Update.md'],
   rdHint:['The first notice names Tide Books. Open the update to check the new date.','The new note confirms March 14 at 11:00. Ask the host about the venue before sending the invitation.'],
@@ -1263,7 +1406,7 @@ Object.assign(copy.en,{
   qaFilm:'Watch the 2.0.4 demo (22s)',askResults:'Read the 2.0.4 evaluation',qaDiscuss:'Discuss the 2.0.4 exercise ↗'
 });
 Object.assign(copy['zh-CN'],{
-  title:'砚台 Inkstone 3.7.0 · 本地 Markdown 笔记、跨篇问答与决策回顾',desktopNav:'互动演示',
+  title:'砚台 Inkstone 4.0.0 · 本地 Markdown 笔记与决策工作台',desktopNav:'互动演示',
   share221:'分享素材包',copy221:'复制链接',copied221:'已复制',group:'读书会   /   RD-017',sample:'虚构笔记 · 无需密钥',q:'点一份通知，核对原句',old:'首次通知',new:'改期通知',oldTime:'3 月 13 日 09:00',newTime:'3 月 14 日 11:00',store:'潮汐书店',unknown:'未提及地点',
   evidence:'原文摘录',files:['首次通知.md','改期通知.md'],
   rdHint:['首次通知写明了潮汐书店。再点「改期通知」，看看哪项安排变了。','新时间是 3 月 14 日 11:00。改期通知没有重申地点，发邀请前还得问一句。'],
@@ -1320,7 +1463,7 @@ el('language').addEventListener('click',()=>{el('rd-address').hidden=true;clearT
 Object.assign(copy.en,{
   navTools:'Features',deskArt:'Motuan and Aji reading together by a window.',toolsLabel:'Explore the tools',caseLinks:'More demos',
   caseEyebrow:'INTERACTIVE DEMO',caseHeading:'The book club has a new date.',caseIntro:'Choose either notice to check what changed. Add a follow-up for the detail the update left out.',caseQa:'Ask your notes',caseTask:'Schedule a task',caseMap:'Open a mind map',
-  overview:'Write Markdown with formulas, compare notes and explore answers with interactive cards. Save decisions alongside the evidence and review changes on your Mac.',
+  overview:'Compare budgets across local Markdown notes. Check sources, weigh objections and draft a plan on your Mac. Try the interactive Workbench demo with sample notes.',
   tools:[
   [
     "Markdown",
@@ -1383,7 +1526,7 @@ Object.assign(copy.en,{
 Object.assign(copy['zh-CN'],{
   navTools:'产品功能',deskArt:'墨团和阿霁在小书房窗前读书。',toolsLabel:'选择一项功能查看介绍',caseLinks:'更多演示',
   caseEyebrow:'互动示例',caseHeading:'读书会改期了。',caseIntro:'点开两份通知，核对时间和地点。把还没确定的事记成待办，再发邀请。',caseQa:'试问笔记',caseTask:'安排任务',caseMap:'打开脑图',
-  overview:'在 Mac 上用 Markdown 写笔记和公式，跨篇比较预算，逐条核对引文。用交互卡片探索方案，把决定和反对意见留在空间里，原文更新后再复核。',
+  overview:'在 Mac 上从本地 Markdown 笔记比较预算，回看出处和反对意见，起草建议与待办。试用工作台互动演示，了解批量整理、会话接续与资料变动简报。',
   tools:[
   [
     "Markdown",
@@ -1444,24 +1587,24 @@ Object.assign(copy['zh-CN'],{
 ]
 });
 Object.assign(copy.en,{
-  eyebrow:'INKSTONE 3.7.0   /   OPEN SOURCE', heading:'What did we pick?<br>And why?',
-  lead:'Compare project notes, try different routes in an answer card and save why you chose one. Recheck the original lines when a source changes. Write math in Markdown and work in eight interface languages.',
-  release:'Get 3.7.0 for Mac ↗',tryOld:'Try the graph ↓',
-  platform:'Build 10324 · Apple Silicon · macOS 13+ · Windows source only (experimental)',
+  eyebrow:'INKSTONE 4.0.0   /   OPEN SOURCE', heading:'Compare notes.<br>Choose a plan.',
+  lead:'Turn Markdown notes into a plan on your Mac. Compare two budgets, check the original lines and save the follow-up tasks. The Workbench runs locally, even without a model.',
+  release:'Get 4.0.0 for Mac ↗',tryOld:'Try the workbench ↓',
+  platform:'Build 10341 · Apple Silicon · macOS 13+ · Windows source only (experimental)',
   signingNote:'Ad hoc signed DMG without Developer ID or Apple notarization. macOS may block first launch. Back up before upgrading.',
   install:'Install guide',notes:'What’s new',stable:'Source code',deskArt:'Motuan the cat and Aji the dragon in pixel art',
-  full:'Full size ↗',gallery:'App screenshots',share221:'3.7.0 media kit (ZIP)',film:'Watch the 2.21 demo',more221:'2.21 guide',
+  full:'Full size ↗',gallery:'App screenshots',share221:'4.0.0 media kit (ZIP)',film:'Watch the 2.21 demo',more221:'2.21 guide',
   motuanStory:'Motuan plays by the window',ajiStory:'Aji reads by lamplight',
   slides:{branches:['Answer cards','Pick one option at each stage to preview a route. Choose another tab to stop the animation.'],editor:['Markdown','Insert tables, checklists, charts and math in one note.'],qa:['AI chat','Compare two notes and follow each citation back to its source.'],board:['Whiteboard','Connect stops on a trip. Lock a card so it stays put.'],map:['Mind map','See the trip at a glance, from packing to the journey home.'],review:['Outline','Check changed headings before updating a map.'],merge:['Merge','Compare external edits with your draft before saving.']}
 });
 Object.assign(copy['zh-CN'],{
-  eyebrow:'砚台 INKSTONE 3.7.0   /   开源桌面应用',heading:'上次怎么选的？<br>为什么？',
-  lead:'跨篇比较预算，在回答卡片里试选路线，把决定、理由和反对意见一起留下。原文有变化时，回到当时的引文再核对。Markdown 支持行内和独立公式，界面可切换八种语言。',
-  release:'下载 3.7.0 正式版 ↗',tryOld:'体验知识图谱 ↓',
-  platform:'构建 10324 · Apple 芯片 Mac · macOS 13+ · Windows 仅提供实验性源码',
+  eyebrow:'砚台 INKSTONE 4.0.0   /   开源桌面应用',heading:'读两篇笔记，<br>做一个决定。',
+  lead:'用 Mac 上的 Markdown 笔记对照两份预算，点回原句，看看不同意见。把自己的判断和下一步写成工作笔记。工作台在本机运行，无需配置模型。',
+  release:'下载 4.0.0 正式版 ↗',tryOld:'试用工作台 ↓',
+  platform:'构建 10341 · Apple 芯片 Mac · macOS 13+ · Windows 仅提供实验性源码',
   signingNote:'DMG 使用临时签名，未做 Developer ID 签名和 Apple 公证。首次打开可能被系统阻止，升级前请备份。',
   install:'安装指南',notes:'新版亮点',stable:'查看源码',deskArt:'像素书猫墨团与小龙阿霁',
-  full:'查看大图 ↗',gallery:'应用实拍',share221:'3.7.0 分享素材包（ZIP）',film:'观看 2.21 演示',more221:'2.21 使用说明',
+  full:'查看大图 ↗',gallery:'应用实拍',share221:'4.0.0 分享素材包（ZIP）',film:'观看 2.21 演示',more221:'2.21 使用说明',
   motuanStory:'午后，墨团在窗边玩纸团',ajiStory:'傍晚，阿霁在灯下读书',
   slides:{branches:['回答卡片','逐行选择路线，预览组合。切换标签可停止动图。'],editor:['Markdown','清单、表格、公式、图表，一篇笔记里都能用。'],qa:['AI 问答','两份通知时间不同，点开引文就能核对原话。'],board:['白板','在白板上串起出行路线，锁定不想移走的卡片。'],map:['脑图','出门前、海边散步、回家后，一张脑图看清行程。'],review:['大纲核对','笔记标题有变动，先核对原文，再更新脑图。'],merge:['版本合并','文件在别处改过，逐段比较后再决定保留哪版。']}
 });
@@ -1573,16 +1716,16 @@ el('knowledge').addEventListener('click',event=>{
 });
 
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
-let slide=motion.matches?'editor':'branches';
+let slide='editor';
 motion.addEventListener('change',()=>{if(motion.matches && slide==='branches'){slide='editor';renderGallery();}});
 function renderGallery(){
   const en=lang==='en';
-  const dir='https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/';
+  const dir='https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/';
   const ext=en?'.en.md':'.md';
   el('kg-guide').href=dir+'KNOWLEDGE'+ext;
   el('v3-install').href=dir+'QUICKSTART'+ext;
-  el('v3-notes').href=dir+'DELIVERY-v3.7.0'+ext;
-  document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]').forEach(m=>m.content='https://raistlinsha-plus.github.io/inkstone/downloads/v3/'+(en?'en':'zh')+'.png');
+  el('v3-notes').href=dir+'DELIVERY-v4.0.0'+ext;
+  document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]').forEach(m=>m.content='https://raistlinsha-plus.github.io/inkstone/downloads/v400/social-'+lang+'.png');
   el('v3-tray').setAttribute('aria-label',t('gallery'));
   el('v3-tray').querySelectorAll('button').forEach(btn=>{
     const id=btn.dataset.slide;
@@ -1608,7 +1751,7 @@ function showTools(){
   el('tool-title').textContent=title;
   el('tool-body').textContent=body;
   el('tool-jump').textContent=action;
-  el('tool-jump').href=path.startsWith('#')?path:'https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/DELIVERY-v'+path+(lang==='en'?'.en':'')+'.md';
+  el('tool-jump').href=path.startsWith('#')?path:'https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/DELIVERY-v'+path+(lang==='en'?'.en':'')+'.md';
 }
 el('tool-tray').addEventListener('click',event=>{
   const button=event.target.closest('button[data-tool]');
@@ -1618,7 +1761,163 @@ el('tool-tray').addEventListener('click',event=>{
   if(next){slide=next;renderGallery();}
   showTools();
 });
+// 4.0 Workbench. Demo notes and transient selections stay within this page.
+Object.assign(copy.en,{
+  wbTitle:'Workbench',wbDemo:'Fictional notes · No AI calls',wbReset:'Reset',
+  wbBudget:'Budget',wbSupport:'Support',wbRisk:'Objections',wbTasks:'Include in the note',
+  wbSamples:'Sample notes (ZIP) ↓',wbPreview:'Preview note →',wbCopy:'Copy Markdown',
+  wbTip:'Edit this draft or copy it into your notebook. Changes stay in this tab until you reload or reset.',
+  wbBack:'Back',wbSuite:'The Mac app',wbMore:'Pick up where you left off.',
+  wbOrganize:'Organize your notes in batches',
+  wbOrganizeBody:'Review properties, links and Wiki drafts together. Move verified knowledge to another space after a dry run.',
+  wbCarry:'Find an earlier discussion',wbCarryBody:'Search a conversation branch. Choose what to carry into the next question and remove anything you no longer need.',
+  wbFollow:'Review what changed',wbFollowBody:'Follow a topic in a local briefing. Recheck affected decisions and draft a weekly update.',
+  wbGraph:'Try the graph ↓',wbGuide:'User guide ↗',wbStory:'History ↗',
+  wbSelect:'Choose proposal',wbType:'Compare source lines',wbNote:'Reading group · Working note',
+  wbCopied:'Copied',wbManual:'Text selected. Copy it manually.',wbLine:'Line',wbNext:'Next steps',wbChoice:'Recommendation',
+  wbAlt:'Inkstone 4.0 Workbench comparing two reading group budgets and showing source passages',
+  wbPlans:[
+    ['North Bank',1200,'# Project: North Bank reading group','Budget: CNY 1200','Support: Books can be reused','Objection: We have no indoor option if it rains','Task: Confirm an indoor backup venue'],
+    ['South Bank',1600,'# Project: South Bank reading group','Budget: CNY 1600','Support: Indoor venue confirmed','Objection: Rent cuts into our book allowance','Task: Request a breakdown of rent'],
+    ['Lakeside',950,'# Project: Lakeside reading group','Budget: CNY 950','Support: The room is free','Objection: Only twelve seats are available','Task: Check expected attendance']
+  ]
+});
+Object.assign(copy['zh-CN'],{
+  wbTitle:'工作台',wbDemo:'虚构笔记 · 不调用模型',wbReset:'重置',
+  wbBudget:'预算',wbSupport:'支持理由',wbRisk:'反对意见',wbTasks:'将待办写入笔记',
+  wbSamples:'下载示例笔记（ZIP）↓',wbPreview:'预览工作笔记 →',wbCopy:'复制 Markdown',
+  wbTip:'可以在这里修改草稿，复制到自己的笔记中。刷新页面或重置示例后会清空修改。',
+  wbBack:'返回',wbSuite:'在 Mac 上继续',wbMore:'下次打开，接着做。',
+  wbOrganize:'分批整理笔记',wbOrganizeBody:'一次核对属性、关系与 Wiki 草稿。想把已整理的知识带到新空间，先预演迁移。',
+  wbCarry:'找回以前的讨论',wbCarryBody:'搜索会话分支，挑选要带入本轮的原话。发送前还可以逐条移除。',
+  wbFollow:'回看资料变化',wbFollowBody:'开启本机简报，查看关注的内容，复核受影响的决定，再起草本周进展。',
+  wbGraph:'体验知识图谱 ↓',wbGuide:'操作手册 ↗',wbStory:'开发历程 ↗',
+  wbSelect:'选择方案',wbType:'对照原句',wbNote:'读书会 · 工作笔记',
+  wbCopied:'已复制',wbManual:'文字已选中，请手动复制。',wbLine:'行',wbNext:'下一步',wbChoice:'我的建议',
+  wbAlt:'砚台 Inkstone 4.0 工作台对比读书会两份预算并展示原句',
+  wbPlans:[
+    ['北岸方案',1200,'# 项目：北岸阅读计划','预算：1200元','支持理由：图书可以循环利用','反对意见：下雨时没有备用场地','待办：确认室内备用场地'],
+    ['南岸方案',1600,'# 项目：南岸阅读计划','预算：0.16万元','支持理由：室内场地已确认','反对意见：场租占用了购书经费','待办：索取场租明细'],
+    ['湖畔方案',950,'# 项目：湖畔阅读计划','预算：950元','支持理由：场地免费','反对意见：只有十二个座位','待办：核实参加人数']
+  ]
+});
+const workbench=(()=>{
+  const pair=[0,1], selected=new Set([0]), drafts=new Map();
+  let tab=3, activeKey='', previousLanguage='';
+  const dialog=el('wb-dialog'), editor=el('wb-draft'), data=()=>t('wbPlans');
+  const letter=i=>i?'B':'A';
+  const price=n=>'¥'+n.toLocaleString('en-US');
+  const passage=(p,line)=>p[line+1].replace(/^[^:：]+[:：]\s*/,'');
+  const position=(p,line)=>p[0]+'.md · '+(lang==='en'?'Line '+line:'第 '+line+' 行');
+  function node(tag,text,cls){
+    const e=document.createElement(tag);
+    if(text!==undefined)e.textContent=text;
+    if(cls)e.className=cls;
+    return e;
+  }
+  function source(i,line){
+    const p=data()[pair[i]];
+    el('wb-label').textContent=position(p,line);
+    el('wb-editor').hidden=true;
+    const view=el('wb-original');view.hidden=false;
+    view.replaceChildren(...p.slice(2).map((s,n)=>{
+      const row=node('div',undefined,n+1===line?'active':'');
+      row.append(node('b',String(n+1).padStart(2,'0')),node('span',s));return row;
+    }));
+    dialog.showModal();
+  }
+  function build(){
+    el('wb-pair').replaceChildren(...pair.map((_,i)=>{
+      const plan=node('div',undefined,'wb-plan'),label=node('label'),menu=node('select');
+      label.append(node('span',t('wbSelect')+' '+letter(i),'visually-hidden'),menu);
+      data().forEach((p,n)=>menu.add(new Option(p[0],String(n))));
+      menu.addEventListener('change',()=>{
+        const next=Number(menu.value);
+        if(next===pair[1-i])pair[1-i]=pair[i];
+        pair[i]=next;
+        draw(true);
+      });
+      const bar=node('div',undefined,'wb-bar');
+      bar.append(node('span'));
+      const amount=node('button');
+      amount.type='button';amount.onclick=()=>source(i,2);
+      plan.append(node('b',letter(i),'wb-tag'),label,bar,amount);
+      return plan;
+    }));
+  }
+  function quotes(){
+    el('wb-tabs').setAttribute('aria-label',t('wbType'));
+    document.querySelectorAll('[data-wb]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.wb)===tab)));
+    el('wb-quotes').replaceChildren(...pair.map((index,i)=>{
+      const p=data()[index],line=tab+1, button=node('button');
+      button.type='button';button.onclick=()=>source(i,line);
+      button.append(node('small',position(p,line)+' ↗'),node('span',tab===1?p[3]:passage(p,line)));
+      return button;
+    }));
+  }
+  function draw(force){
+    if(previousLanguage!==lang){build();previousLanguage=lang}
+    else if(!force)return;
+    const [a,b]=pair.map(i=>data()[i]),delta=b[1]-a[1];
+    const amount=node('strong',lang==='en'?price(Math.abs(delta)):Math.abs(delta)+' 元');
+    const headline=el('wb-delta');
+    if(lang==='en')headline.replaceChildren(b[0]+' costs ',amount,delta>0?' more.':' less.');
+    else headline.replaceChildren(b[0]+(delta>0?'多花 ':'少花 '),amount);
+    el('wb-pair').querySelectorAll('.wb-plan').forEach((row,i)=>{
+      const p=data()[pair[i]],priceBtn=row.querySelector('button');
+      row.querySelector('select').value=String(pair[i]);
+      row.querySelector('.wb-bar span').style.setProperty('--fraction',p[1]*100/Math.max(a[1],b[1])+'%');
+      priceBtn.textContent=price(p[1]);
+      priceBtn.setAttribute('aria-label',price(p[1])+' · '+position(p,2));
+    });
+    quotes();
+    el('wb-items').replaceChildren(...pair.map(index=>{
+      const label=node('label'),box=node('input');
+      box.type='checkbox';box.checked=selected.has(index);
+      box.onchange=()=>box.checked?selected.add(index):selected.delete(index);
+      label.append(box,node('span',passage(data()[index],5)));return label;
+    }));
+    const base='https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/';
+    el('wb-manual').href=base+'USER-MANUAL.'+lang+'.md';
+    el('wb-story').href=base+'HISTORY'+(lang==='en'?'':'.zh-CN')+'.md';
+  }
+  function note(){
+    const [a,b]=pair.map(i=>data()[i]),cost=price(Math.abs(a[1]-b[1]));
+    const intro=pair.includes(2)?
+      (lang==='en'?'Check attendance before booking the smaller room.':'先核实参加人数，再决定是否预订湖畔的小场地。'):
+      (lang==='en'?'Check the indoor backup at North Bank before spending the extra '+cost+'.':'先确认北岸的备用场地，再决定是否多花 400 元。');
+    const rows=['# '+t('wbNote'),'',el('wb-delta').textContent,''];
+    for(const p of [a,b])rows.push('## '+p[0]+'.md','',...p.slice(3,6).map((s,n)=>'- '+s+' ('+(lang==='en'?'line '+(n+2):'第 '+(n+2)+' 行')+')'),'');
+    rows.push('## '+t('wbChoice'),'',intro);
+    const tasks=pair.filter(i=>selected.has(i));
+    if(tasks.length)rows.push('','## '+t('wbNext'),'',...tasks.map(i=>'- [ ] '+passage(data()[i],5)));
+    return rows.join('\n');
+  }
+  el('wb-tabs').addEventListener('click',e=>{
+    const b=e.target.closest('[data-wb]');if(!b)return;
+    tab=Number(b.dataset.wb);quotes();
+  });
+  el('wb-preview').onclick=()=>{
+    el('wb-label').textContent=t('wbNote');
+    el('wb-editor').hidden=false;el('wb-original').hidden=true;
+    el('wb-hint').textContent='';
+    activeKey=[lang,...pair,...pair.map(i=>selected.has(i))].join(':');
+    editor.value=drafts.get(activeKey)??note();
+    dialog.showModal();
+  };
+  editor.addEventListener('input',()=>{drafts.set(activeKey,editor.value);el('wb-hint').textContent=''});
+  el('wb-copy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(editor.value);el('wb-hint').textContent=t('wbCopied')}
+    catch{editor.focus();editor.select();el('wb-hint').textContent=t('wbManual')}
+  };
+  el('wb-close').onclick=()=>dialog.close();
+  el('wb-reset').onclick=()=>{pair[0]=0;pair[1]=1;selected.clear();selected.add(0);drafts.clear();editor.value='';tab=3;draw(true)};
+  document.querySelectorAll('a[href="#workbench"]').forEach(a=>a.addEventListener('click',()=>{el('wb-pair').querySelector('select').focus({preventScroll:true})}));
+  return ()=>draw(false);
+})();
+
 function render(){
+  workbench();
   drawKnowledge();
   drawReading();
   renderGallery();
@@ -1630,7 +1929,7 @@ function render(){
   for(const name of ['meta[name="description"]','meta[property="og:description"]','meta[name="twitter:description"]'])document.querySelector(name).content=t('overview');
   document.querySelector('meta[property="og:locale"]').content=lang==='en'?'en_US':'zh_CN';
   document.querySelector('meta[property="og:locale:alternate"]').content=lang==='en'?'zh_CN':'en_US';
-  document.querySelector('meta[property="og:image:alt"]').content=t('title');
+  document.querySelector('meta[property="og:image:alt"]').content=t('wbAlt');
 
   document.documentElement.lang=lang;document.title=t('title');
   document.querySelectorAll('[data-i]').forEach(node=>{if(node.dataset.i==='heading'){const [first,second]=t('heading').split('<br>');const em=document.createElement('em');em.textContent=second;node.replaceChildren(first,document.createElement('br'),em);}else node.textContent=t(node.dataset.i)});
@@ -1638,7 +1937,7 @@ function render(){
   el('resources').setAttribute('aria-label',t('resources'));
   el('workbench-image').setAttribute('aria-label',t('screenshotLabel'));
   el('workbench-preview').alt=t('screenshotAlt');
-  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/USER-MANUAL.'+lang+'.md';
+  el('current-guide').href='https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/USER-MANUAL.'+lang+'.md';
   el('qa-limits').href='https://github.com/raistlinsha-plus/inkstone/blob/v2.0.4/docs/DELIVERY-v2.0.4'+(lang==='en'?'.en':'')+'.md';
   el('current-reports').href='downloads/inkstone-2.0.4-workshop.zip';
   el('meeting-reports').href='downloads/meeting/reports-'+(lang==='en'?'en':'zh-CN')+'.zip';
@@ -1648,8 +1947,8 @@ function render(){
   el('get-pickup').href='downloads/photo-note/pickup.'+lang+'.md';
   el('map-download').href='downloads/'+lang+'/reading-night.mmd';
   el('map-preview').src='downloads/'+lang+'/mind-map.png';el('map-preview').alt=t('mapAlt');
-  el('manual').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/docs/USER-MANUAL.'+lang+'.md';
-  el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/v3.7.0/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
+  el('manual').href='https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/docs/USER-MANUAL.'+lang+'.md';
+  el('product').href='https://github.com/raistlinsha-plus/inkstone/blob/v4.0.0/'+(lang==='en'?'docs/PRODUCT.en.md':'docs/PRODUCT.md');
   el('questions').setAttribute('aria-label',t('questions'));
   document.querySelectorAll('.question').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
   el('qa-video').href='downloads/inkstone-2.0.4-'+lang+'.mp4';
