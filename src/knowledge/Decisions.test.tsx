@@ -231,3 +231,117 @@ it("requests older versions using the oldest loaded revision as a cursor", async
   });
   expect(screen.queryByText("加载更多历史版本")).toBeNull();
 });
+const stable: Entry = {
+  ...entry,
+  draft: {
+    ...entry.draft,
+    id: "other",
+    decision: "保留",
+    anchors: [{ ...entry.draft.anchors[0], documentId: "b", hash: "stable" }],
+  },
+  references: [
+    {
+      ...entry.references[0],
+      status: "current",
+      title: "项目 B",
+      path: "B.md",
+      current: {
+        ...entry.references[0].current!,
+        documentId: "b",
+        hash: "stable",
+      },
+      previous: "预算 1200",
+    },
+  ],
+};
+it("groups changed sources by document, supports source search and skips reviews of stable evidence", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce([
+    entry,
+    stable,
+    { ...entry, draft: { ...entry.draft, id: "second", decision: "重审" } },
+  ]);
+  render(<Decisions project="inbox" />);
+  fireEvent.click(await screen.findByRole("button", { name: /项目 A.*2/ }));
+  expect(screen.queryByText(/^保留/)).toBeNull();
+  expect(screen.getByText(/暂缓/)).toBeTruthy();
+  expect(screen.getByText(/重审/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /全部/ }));
+  fireEvent.change(screen.getByRole("searchbox"), {
+    target: { value: "项目 B" },
+  });
+  expect(screen.getByText(/^保留/)).toBeTruthy();
+  expect(screen.queryByText(/重审/)).toBeNull();
+});
+it("shows only changes first without dropping untouched anchors", async () => {
+  const done = vi.fn();
+  const mixed = {
+    ...entry,
+    draft: {
+      ...entry.draft,
+      anchors: [...entry.draft.anchors, ...stable.draft.anchors],
+    },
+    references: [...entry.references, ...stable.references],
+  };
+  render(
+    <DecisionDialog
+      seed={seed}
+      previous={mixed}
+      close={() => {}}
+      done={done}
+    />,
+  );
+  expect(screen.queryByText("项目 B")).toBeNull();
+  fireEvent.click(screen.getByLabelText(/只看变化/));
+  expect(screen.getByText("项目 B")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(/已核对来源变化/));
+  fireEvent.click(screen.getByText("保存新版本"));
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  expect(invoke).toHaveBeenCalledWith(
+    "decision_save",
+    expect.objectContaining({
+      draft: expect.objectContaining({
+        anchors: mixed.references.map((r) => r.current),
+      }),
+    }),
+  );
+});
+it("never jumps to the old line when a quote changed", async () => {
+  vi.mocked(invoke).mockResolvedValueOnce([entry]);
+  render(<Decisions project="inbox" open={vi.fn()} />);
+  fireEvent.click(await screen.findByText(/暂缓/));
+  await screen.findByText("预算 2000");
+  expect(screen.queryByRole("button", { name: /查看原文/ })).toBeNull();
+});
+it("rechecks the exact historical source before jumping and again after any prompt", async () => {
+  const open = vi.fn();
+  vi.mocked(invoke)
+    .mockResolvedValueOnce([stable])
+    .mockResolvedValueOnce([stable])
+    .mockResolvedValueOnce([]);
+  render(<Decisions project="inbox" open={open} />);
+  fireEvent.click(await screen.findByText(/^保留/));
+  fireEvent.click(await screen.findByRole("button", { name: /查看原文/ }));
+  await waitFor(() =>
+    expect(open).toHaveBeenCalledWith(
+      "B.md",
+      1,
+      expect.objectContaining({ hash: "stable", project: "inbox" }),
+    ),
+  );
+  expect(invoke).toHaveBeenLastCalledWith("decision_list", {
+    project: "inbox",
+    id: "other",
+    beforeRevision: 3,
+  });
+  expect(await open.mock.calls[0][2].check()).toBe(false);
+});
+it("hides cached source details if access was revoked just before opening", async () => {
+  const open = vi.fn();
+  vi.mocked(invoke).mockResolvedValueOnce([stable]).mockResolvedValueOnce([]);
+  render(<Decisions project="inbox" open={open} />);
+  fireEvent.click(await screen.findByText(/^保留/));
+  fireEvent.click(await screen.findByRole("button", { name: /查看原文/ }));
+  await screen.findByText(/无法精确定位/);
+  expect(screen.queryByText("预算 1200")).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+});

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { eligibleNotes } from "../library";
 import type { LibraryDocument, LibraryProject, LibraryView } from "../library";
 import type { AnswerSourceLink } from "../content/answerSourceLink";
 import GraphPanel from "../knowledge/graph/GraphPanel";
@@ -17,14 +18,7 @@ export type SpaceLibrary = Openers & {
   onSpaceRename: (id: string, title: string) => void;
 };
 
-export function eligibleNotes(documents: LibraryDocument[], id: string) {
-  return documents.filter(
-    (d) =>
-      d.projectId === id &&
-      d.status === "ready" &&
-      /\.(?:md|txt|markdown)$/i.test(d.path),
-  );
-}
+export { eligibleNotes };
 
 // Both space management and a document selection use the same permissions
 // and source routing. Never substitute a different space for a missing one.

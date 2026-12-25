@@ -1,6 +1,6 @@
 import type { AnswerSourceLink } from "./content/answerSourceLink";
 import SpaceSheet, {eligibleNotes, type Sheet} from "./space/SpaceSheet";
-import { TableProperties } from "lucide-react";
+import { Sparkles, TableProperties } from "lucide-react";
 import TopicSpaceTabs from "./knowledge/TopicSpaceTabs";
 import ImageGeneration from "./assistant/ImageGeneration";
 import DirectImagePreview from "./library/DirectImagePreview";
@@ -89,6 +89,7 @@ interface Props {
   onIndex?: () => void;
   onBackup?: () => void;
   onManage?: () => void;
+  onOrganize?: (ids: string[]) => void;
   onChunks?: (path:string) => void;
   onTopics?: (ids?: string[]) => void;
   firstUseGuide?: ReactNode;
@@ -121,7 +122,7 @@ export default function LibraryBrowser({
   onPin,
   onIndex,
   onBackup,
-  onTopics, onManage, onChunks,
+  onTopics, onManage, onOrganize, onChunks,
   firstUseGuide,
 }: Props) {
   const [sheet, setSheet] = useState<{id:string; kind:Sheet}>();
@@ -441,8 +442,8 @@ export default function LibraryBrowser({
   }, [order]);
   const selectedNotes = useMemo(() => {
     if (!topicDocs.length || !projectId) return [];
-    const ids = new Set(topicDocs);
-    return eligibleNotes(view.documents, projectId).filter(d => ids.has(d.id)).map(d => d.id);
+    const eligible = new Set(eligibleNotes(view.documents, projectId).map(d => d.id));
+    return topicDocs.filter(id => eligible.has(id));
   },[view.documents, topicDocs, projectId]);
   const [bundle,setBundle] = useState<{projectId: string; documentId: string|null; title: string}|null>(null);
   const [pages, setPages] = useState<Record<string, {start:number;limit:number}>>({});
@@ -1190,6 +1191,12 @@ export default function LibraryBrowser({
           role="group"
           aria-label={t("处理已选笔记", "Selected note actions")}
         >
+          {onOrganize && project.id === projectId && (
+            <button className="attr-entry" disabled={busy} type="button" onClick={() => onOrganize(selectedNotes)}>
+              <Sparkles size={15} />
+              {t("帮我整理", "Organize notes")} · {selectedNotes.length}
+            </button>
+          )}
           <button
             type="button"
             className="attr-entry"

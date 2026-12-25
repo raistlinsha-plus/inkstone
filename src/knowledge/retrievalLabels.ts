@@ -15,6 +15,7 @@ const labels = new Map<string, Message>([
 export const retrievalLabel = (code: string, readingDocument = false) => {
   if (code === "local-missing") return t("本机查找 · 缺少依据", "Local lookup · Missing evidence");
   if (code === "local-choice") return t("本机查找 · 待区分人员", "Local lookup · Choose a person");
+  if (code === "local-decision") return t("本机查找 · 决定与异议", "Local lookup · Decisions and objections");
   if (code === "local-link") return t("本机查找 · 跨篇关系", "Local lookup · Linked notes");
   if (code === "local-compare") return t("本机查找 · 项目比较", "Local lookup · Project comparison");
   if (code === "graph") return t("知识图谱 · 本机核对","Knowledge graph · On device");

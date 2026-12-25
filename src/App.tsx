@@ -39,6 +39,7 @@ import ChatImageShelf, { conversationImages } from "./assistant/ChatImageShelf";
 import { chatImageRequest } from "./assistant/chatImageRequest";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import { TurnScope, useTurnPreview, type ScopeInput } from "./assistant/TurnScope";
+import {useDecisionContext} from "./assistant/DecisionContext";
 import ComposerTools from "./assistant/ComposerTools";
 import { usePublishedTopic } from "./assistant/usePublishedTopic";
 import { exclusionHint, localLookup } from "./assistant/sourceIntent";
@@ -53,7 +54,7 @@ import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOpti
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
 import WikiPanel from "./knowledge/WikiPanel";
 import {priorDiscussion} from "./knowledge/decisionDiscussion";
-import {DecisionDialog,type Seed as DecisionSeed} from "./knowledge/Decisions";
+import {DecisionDialog,type Seed as DecisionSeed, type DecisionTarget} from "./knowledge/Decisions";
 import {answerTopicHints, type TopicHint} from "./knowledge/answerTopic";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -183,7 +184,7 @@ import type {
   Workspace,
 } from "./types";
 
-type OpeningSource = SearchResult & { requireVersion?: true; graphProjectId?: string };
+type OpeningSource = SearchResult & { requireVersion?: true; graphProjectId?: string; decision?: DecisionTarget };
 
 async function currentGraphCitation(projectId: string, source: SearchResult) {
   if (!source.documentId || source.startLine !== source.endLine) return false;
@@ -426,7 +427,7 @@ export default function App() {
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
   const [rulesEpoch,setRulesEpoch] = useState(0);
-  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;fromTopics?:boolean;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
+  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;initialIds?:string[];fromTopics?:boolean;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
   const spaceData = useSpaceRules(isTauri(),workspace?.root,undefined,rulesEpoch);
   const selectedProject = generalAsk ? draftContext.sources?.projectId : undefined;
   const selectedData = useSpaceRules(isTauri() && !!selectedProject,undefined,selectedProject??undefined,rulesEpoch);
@@ -444,10 +445,18 @@ export default function App() {
   const [ruleComparison,setRuleComparison] = useState<{root:string;question:string;baseline:string}>();
   useEffect(() => setRuleComparison(undefined), [workspace?.root]);
   const manageSpace = () => setSpacePanel({tab:"overview"});
-  function openFromManager(path:string,line:number){
+  function openFromManager(path:string,line:number,decision?:DecisionTarget){
     setSpacePanel(undefined);
     requestAnimationFrame(()=>void (async()=>{
       if(!await leaveGeneralForDocument())return;
+      if (decision) {
+        if (workspaceRef.current?.managedProjectId !== decision.project) return;
+        if (await openPath(path, { path, startLine:line, endLine:decision.endLine, hash:decision.hash,
+          heading:"", score:1, text:"", id:0, requireVersion:true, decision })) {
+          setWikiOpen(false); revealDocumentPane(); setMode("source");
+        }
+        return;
+      }
       if(docRef.current?.path!==path || welcome || calendarOpen){
         if(!await openPath(path))return;
       }
@@ -611,6 +620,7 @@ export default function App() {
   const [skipPreferences, setSkipPreferences] = useState(false);
   const [historyBackground, setHistoryBackground] = useState<HistoryPreview>();
   function clearMemorySelection() {
+    decisionContext.clear();
     personal.reset();
     setHistoryBackground(undefined);
     setSkipPreferences(false);
@@ -2005,6 +2015,7 @@ export default function App() {
   }, []);
   const libraryProps = {
     onManage: native ? manageSpace : undefined,
+    onOrganize: native ? (ids: string[]) => setSpacePanel({tab:"organize", initialIds:ids}) : undefined,
     onChunks: native ? (path:string)=>setSpacePanel({tab:"chunks",path}) : undefined,
     browseFolder: currentFolder,
     folderNavigation: folderNavigation.current,
@@ -2145,6 +2156,17 @@ export default function App() {
         };
         content = file.content;
         recovered = false;
+      }
+      if (target?.decision) {
+        const valid = target.decision.project === workspaceRef.current?.managedProjectId &&
+          target.path === path && !file.missing && target.hash === file.hash &&
+          content === file.content && target.endLine <= content.split("\n").length &&
+          await target.decision.check();
+        if (!current() || !inputReady()) return false;
+        if (!valid) {
+          notify(t("无法精确定位，请刷新后核对。","Refresh to verify the exact passage."));
+          return false;
+        }
       }
       if (target?.graphProjectId) {
         // Space switching and draft prompts can outlive the initial check.
@@ -3186,13 +3208,44 @@ export default function App() {
     general:generalAsk,workspaceRoot:workspace?.root,project:selectedProject,
     conversation:assistant.conversation?.id,leaf:assistant.conversation?.activeLeafId,skip:skipPreferences||!!draftContext.sources?.image,locked:chatBusy,commandSend,
     limited:!!historyBackground||!!excerpt|| (generalAsk ? !!(selectedProject||draftContext.sources?.attachments?.length||draftContext.sources?.image) : reading!=="general"),
+    scopePath:generalAsk?undefined:assistantScope,
+    destination:settings?.chat.enabled?chatTarget(settings,modelOverride || (reading!=="general"&&rules.model) || ""):undefined,
+    commandDone:()=>{if(questionRef.current===question)fillSuggestion("");},
+    openSource:async ({conversation,turn,candidate})=>{
+      // Inspect the existing path without making this turn the new leaf.
+      if(assistant.conversation?.id!==conversation)await selectRecentConversation(conversation);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        const live=assistantRef.current.conversation;
+        const node=window.document.getElementById("review-turn-"+turn);
+        if(!node||live?.id!==conversation||live.turns.find(row=>row.id===turn)?.selectedCandidateId!==candidate){
+          notify(t("历史回答已变化，请重新搜索。","This answer changed. Search again."));
+          return;
+        }
+        node.tabIndex=-1;
+        node.focus({preventScroll:true});
+        node.scrollIntoView({block:"center"});
+      }));
+    },
     question,provider:settings?.chat.enabled?settings.chat:undefined
+  });
+  const decisionTarget = chatTarget(settings, modelOverride || rules.model || "");
+  const decisionProject = native && panelOpen && panel==="ask" && settings?.chat.enabled &&
+    workspace?.managedProjectId && !assistant.conversation?.archived && reading!=="general" &&
+    !excerpt && !historyBackground && !documentScopeMissing && !assistantScope &&
+    (!generalAsk || (selectedProject===workspace.managedProjectId && !draftContext.sources?.documentIds?.length &&
+      !draftContext.sources?.topic && !draftContext.sources?.attachments?.length && !draftContext.sources?.image))
+    ? workspace.managedProjectId : null;
+  const decisionContext=useDecisionContext({
+    project:decisionProject,space:workspace?.name??"",model:decisionTarget.model,address:decisionTarget.address,
+    conversation:assistant.conversation?.id,
+    context:JSON.stringify([workspace?.root,generalAsk,reading,retrievalMode,assistant.conversation?.activeLeafId??null,draftContext.branch,
+      settings?.modelCatalog?.revision,decisionTarget.reference,chatBusy]),
   });
   const previewInput:ScopeInput|undefined = native && panelOpen && panel==="ask" && !generalAsk && assistantScope && reading==="auto" && !excerpt && !historyBackground && question.trim()
     ? {question,scope:assistantScope,conversationId:assistantScopeChanged ? undefined : assistant.conversation?.id,
         parentTurnId: assistantScopeChanged ? undefined : (draftContext.branch ? draftContext.branch.parentTurnId : assistant.conversation?.activeLeafId) ?? undefined} : undefined;
   const turnPreview=useTurnPreview(previewInput);
-  const scopeStamp=JSON.stringify([workspace?.root,assistantScope,generalAsk,reading,excerpt?.hash,historyBackground?.reference,
+  const scopeStamp=JSON.stringify([decisionContext.request,workspace?.root,assistantScope,generalAsk,reading,excerpt?.hash,historyBackground?.reference,
     assistant.conversation?.id,assistant.conversation?.activeLeafId,draftContext,modelOverride,settings?.modelCatalog?.revision,skipPreferences,personal.refs]);
   const liveScopeStamp=useRef(scopeStamp);
   liveScopeStamp.current=scopeStamp;
@@ -3510,7 +3563,7 @@ export default function App() {
     } catch (error) { fail(error); }
     finally { imageOpening.current = false; }
   }
-  async function ask(options?: { retry: Turn; model?: string }, consent?: VisionConsent, reviewedIntent?: string) {
+  async function ask(options?: { retry: Turn; model?: string; skipCards?: boolean }, consent?: VisionConsent, reviewedIntent?: string) {
     if (chatInFlight.current) return;
     const prompt = options?.retry.question ?? question;
     if (
@@ -3524,8 +3577,17 @@ export default function App() {
       return;
     const epoch = workspaceEpoch.current,
       navigation = openSequence.current;
+    if(!options?.retry && personal.localCommand){
+      await personal.runCommand();
+      return;
+    }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
     const localSearch = localLookup(prompt);
+    const selectedDecision = options?.retry ? undefined : decisionContext.request;
+    if (localSearch && selectedDecision) {
+      notify(t("查原文不使用决定。请先移除决定。","Remove the decision before using local search."));
+      return;
+    }
     if (localSearch && ((generalAsk && (!plan?.projectId || plan.attachments?.length || plan.topic || plan.image)) ||
         (!options?.retry && (historyBackground || excerpt || reading === "general")))) {
       if (generalAsk && !options?.retry) setChooseRequest(n => n + 1);
@@ -3591,7 +3653,7 @@ export default function App() {
           ? plan?.projectId && !plan.attachments?.length && !plan.image && !plan.topic
           : workspace?.managedProjectId && !currentAssistantScope());
       const canLookUp = !canUseAppFacts && eligibleLookup &&
-        await invoke("local_lookup_question", {question: prompt}).catch(() => false);
+        await invoke("local_lookup_question", {question: prompt, gapLookup: !!rules.gapLookup}).catch(() => false);
       if (canLookUp && (!options?.retry && (prompt !== questionRef.current ||
         liveScopeStamp.current !== scopeStamp) || chatInFlight.current)) return;
       if (!canUseAppFacts && !canLookUp) {
@@ -3636,7 +3698,7 @@ export default function App() {
     const firstContact = hasSources && (!!settings.modelCatalog?.revision || target.address !== settings.chat.baseUrl) && !approvedModelDestinations.current.has(destinationKey);
     const differentModel = !!options?.model;
     const conversationId = assistant.conversation?.id;
-    if (!localSearch && !consent && target.address && (legacyRetry || differentModel || (firstContact && plan?.image?.mode !== "vision"))) {
+    if (!localSearch && !consent && target.address && (selectedDecision || legacyRetry || differentModel || (firstContact && plan?.image?.mode !== "vision"))) {
       const lead = legacyRetry ? t("这条旧回答未记录原服务地址。", "The original service address was not recorded for this answer.") : "";
       const action = options?.retry ? (hasSources
         ? t("将原问题和原资料发送给", "Send the original question and its sources to")
@@ -3652,6 +3714,7 @@ export default function App() {
         }
         if (plan?.attachments?.length) sourcesInScope.push(t(`${plan.attachments.length} 个附件`, `${plan.attachments.length} attachments`));
         if (!generalAsk) sourcesInScope.push(scope ? basename(scope) : (workspace?.name || t("当前空间", "Current space")));
+        if (selectedDecision) sourcesInScope.push(t("本轮决定摘录","Decision excerpt for this turn"));
         if (historyBackground) sourcesInScope.push(t("选定的历史回答", "Selected past answer"));
       }
       const scopeText = sourcesInScope.length ? "\n" + t("可使用的资料", "Available sources") + " · " + sourcesInScope.join(" · ") : "";
@@ -3785,8 +3848,9 @@ export default function App() {
               ...(!localSearch && (target.reference || chosenModel) ? {model: target.reference || chosenModel} : {}),
               ...(excerpt && !generalAsk ? {selection:{hash:excerpt.hash,startLine:excerpt.startLine,endLine:excerpt.endLine,startColumn:excerpt.startColumn,endColumn:excerpt.endColumn}} : {}),
             } : (differentModel || legacyRetry) && target.reference ? {retryModel:target.reference} : {}),
-            skipPreferences,
+            skipPreferences: options?.retry ? !!options.skipCards || skipPreferences : personal.skip,
             ...(savedRefs.length?{cards:savedRefs}:{}),
+            ...(selectedDecision ? {decision:selectedDecision}:{}),
             history:
               !options?.retry && frozenScope === assistantScope
                 ? (historyBackground?.reference ?? null)
@@ -3836,6 +3900,10 @@ export default function App() {
         setAnswerChartWarnings(record.chartWarnings);
         setRejectedCharts(record.rejectedCharts);
         setAnswerWarning(record.warning);
+        if (selectedDecision && candidate.status==="complete" &&
+            !record.trace?.steps?.some(step=>step.startsWith("本轮选用决定 ·"))) {
+          notify(t("本次回答未用到决定摘录。","This answer did not use the decision excerpt."));
+        }
       }
       if (!options?.retry) setAssistantScopeChanged(false);
       setChatStage("");
@@ -4424,6 +4492,7 @@ export default function App() {
           <MoreHorizontal size={17} />
         </summary>
         <div>
+          {!chatBusy && !composerLocked && decisionContext.trigger}
           {native&&personal.tools}
           <label className="assistant-skip-preference">
             <input
@@ -5989,6 +6058,7 @@ export default function App() {
                   showRetrieval={!!selectedProject} excerpt={excerpt} clearExcerpt={()=>setExcerpt(null)}
                   openRules={!generalAsk||!!selectedProject&&selectedProject===workspace?.managedProjectId?()=>setSpacePanel({tab:"answers"}):undefined}
                   onPrompt={text=>{if(question.trim())setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});else fillSuggestion(text)}}/>}
+                {decisionContext.dialog}
                 {personal.dialog}
                 {preferencesOpen && (workspace || generalAsk) && (
                   <AnswerPreferences
@@ -6219,7 +6289,7 @@ export default function App() {
                       saveAssistantDraft(assistant.conversation?.scope ?? null, draft);
                       requestAnimationFrame(() => questionInput.current?.focus());
                     }}
-                    onRetry={(turn, model) => void ask({ retry: turn, model })}
+                    onRetry={(turn, model, skipCards) => void ask({ retry: turn, model, skipCards })}
                     onEdit={(turn) => {
                       if (assistant.conversation?.archived) return;
                       setAssistantScopeChanged(false);
@@ -6338,6 +6408,7 @@ export default function App() {
                     void ask();
                   }}
                 >
+                  {decisionContext.strip}
                   {personal.strip}
                   {historyBackground && (
                     <section
@@ -6676,7 +6747,7 @@ export default function App() {
           }}
         />
       )}
-      {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
+      {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialIds={spacePanel.initialIds} onTryQuestion={trySpaceQuestion} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
         trialQuestion={spacePanel.trialQuery} onReturnToTrial={()=>setSpacePanel(previous=>previous && ({...previous,tab:"retrieval",path:undefined,line:undefined,hash:undefined}))}
         wikiProvider={settings?.chat.enabled?settings.chat:undefined}
         onWikiSaved={spacePanel.fromTopics?()=>setSpacePanel(undefined):undefined}
@@ -7105,6 +7176,13 @@ export default function App() {
             await refreshFiles();
             await refreshIndexSnapshot();
           }}
+          onOrganize={native ? (project, ids) => {
+            setImportRequest(null);
+            void (async () => {
+              if (workspaceRef.current?.managedProjectId !== project && !(await useLibrary(project))) return;
+              if (workspaceRef.current?.managedProjectId === project) setSpacePanel({tab:"organize", initialIds:ids});
+            })().catch(fail);
+          } : undefined}
           onOpen={(id) => {
             setImportRequest(null);
             void refreshLibrary().then(async () => {

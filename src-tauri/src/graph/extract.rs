@@ -15,7 +15,7 @@ pub(super) fn local(g: &Graph, input: &Input) -> Proposed {
     draft.finish()
 }
 
-pub(super) fn eligible_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
+pub(crate) fn eligible_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut fence = None;
     text.lines().enumerate().filter_map(move |(i, raw)| {
         let body = raw.trim();
@@ -41,7 +41,7 @@ pub(super) fn eligible_lines(text: &str) -> impl Iterator<Item = (usize, &str)> 
 }
 
 /// Do not turn uncertainty, withdrawal, negation or alternative proposals into positive edges.
-pub(super) fn uncertain(text: &str) -> bool {
+pub(crate) fn uncertain(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     [
         "拟",
@@ -142,7 +142,7 @@ pub(super) fn uncertain(text: &str) -> bool {
         })
 }
 
-pub(super) fn calendar_day(raw: &str, year: Option<i32>) -> Option<String> {
+pub(crate) fn calendar_day(raw: &str, year: Option<i32>) -> Option<String> {
     let date = raw
         .replace(char::is_whitespace, "")
         .replace(['年', '月', '/'], "-");
@@ -174,7 +174,7 @@ fn clean_atom(s: &str) -> bool {
 
 /// Parse clear decimal notation only. A comma groups exactly three digits,
 /// never starts a fractional part or a list of unrelated values.
-pub(super) fn decimal(s: &str) -> Option<String> {
+pub(crate) fn decimal(s: &str) -> Option<String> {
     let unsigned = s.strip_prefix('-').unwrap_or(s);
     let (whole, frac) = unsigned
         .split_once('.')

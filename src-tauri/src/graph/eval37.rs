@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use std::{sync::atomic::AtomicBool, time::Instant};
 
 const FIXTURE: &str = include_str!("../../../evals/v3.7/field.json");
+const COMMUNITY: &str = include_str!("../../../evals/v3.7.2/field.json");
 const NOTES: usize = 6;
 const TOP: usize = 5;
 #[derive(Deserialize)]
@@ -60,6 +61,37 @@ fn limit(n: usize) -> usize {
         12 => 130,
         120 => 1200,
         _ => panic!("only 12 or 120 synthetic questions"),
+    }
+}
+
+struct Workload {
+    n: usize,
+    fixture: &'static str,
+    arms: usize,
+    budget: usize,
+}
+impl Workload {
+    fn new(n: usize, seven: bool) -> Self {
+        if seven {
+            let budget = match n {
+                36 => 400,
+                120 => 1300,
+                _ => panic!("expected 36 or 120"),
+            };
+            Self {
+                n,
+                fixture: COMMUNITY,
+                arms: 7,
+                budget,
+            }
+        } else {
+            Self {
+                n,
+                fixture: FIXTURE,
+                arms: 6,
+                budget: limit(n),
+            }
+        }
     }
 }
 
@@ -453,6 +485,7 @@ impl Bench<'_> {
         &self,
         q: &Question,
         arm: char,
+        router: Option<(&AppState, &crate::space_rules::Snapshot)>,
         live: Option<&Live<'_>>,
         meter: &mut Meter,
     ) -> Result<Value, &'static str> {
@@ -486,6 +519,28 @@ impl Bench<'_> {
         if arm == 'B' {
             if let Some(api) = live {
                 api.rank(&query, &mut hits, meter).await?;
+            }
+        }
+        // Route solely from the user question, never from scoring keys. For parity
+        // pass the same short original documents to the same reader, no local answer.
+        let mut route = None;
+        if arm == 'G' {
+            let (state, rules) = router.unwrap();
+            let prompt = q.q.split_inclusive('？').next().unwrap();
+            if let Some(reply) = crate::assistant_runtime::local_lookup::answer(
+                state,
+                &self.ws,
+                prompt,
+                &rules.rules,
+                rules.revision,
+                None,
+            )
+            .map_err(|_| "lookup failed")?
+            {
+                route = reply.trace.and_then(|t| t.lookup);
+                via_wiki = route.as_ref().is_some_and(|l| l.via_wiki);
+                // A partial or ambiguous local result must not broaden its scope.
+                hits = reply.sources;
             }
         }
         let mut ids = self.ids(&hits);
@@ -535,25 +590,52 @@ impl Bench<'_> {
         }
         let complete = q.refs.iter().all(|r| ids.contains(&(NOTES * q.group + r)));
         Ok(
-            json!({"retrieved":complete,"sources":ids,"via_graph":via_graph,"via_wiki":via_wiki,"agent_searches":more.len(),"rating":rating}),
+            json!({"lookup":route,"retrieved":complete,"sources":ids,"via_graph":via_graph,"via_wiki":via_wiki,"agent_searches":more.len(),"rating":rating}),
         )
     }
 }
 
 async fn run(
-    n: usize,
+    batch: &Workload,
     api: Option<&Live<'_>>,
     data: &Path,
     trace: std::sync::Arc<eval_trace::Trace>,
 ) -> Result<(), &'static str> {
-    let c = corpus();
+    let n = batch.n;
+    let mut c: Corpus = serde_json::from_str(batch.fixture).unwrap();
+    if batch.arms == 7 {
+        c.groups.truncate(n / NOTES);
+    }
     println!(
         "E37 {}",
-        json!({"type":"start","count":n,"live":api.is_some(),"fixture":files::hash(FIXTURE),"limit":limit(n)})
+        json!({"type":"start","count":n,"live":api.is_some(),"fixture":files::hash(batch.fixture),"limit":batch.budget})
     );
     let t = Instant::now();
     let mut b = Bench::open(data, &c);
     let mut index_ms = t.elapsed().as_millis();
+    let local = if batch.arms == 7 {
+        let state = isolated::isolated_state(
+            data,
+            Settings::default(),
+            credentials::CredentialReader::default(),
+        )?;
+        *state.workspace.lock().unwrap() = Some(b.ws.clone());
+        let rules = crate::space_rules::save(
+            data,
+            "managed:inbox",
+            0,
+            crate::space_rules::Rules {
+                gap_lookup: true,
+                limit: TOP,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        Some((state, rules))
+    } else {
+        None
+    };
+    let router = local.as_ref().map(|(state, rules)| (state, rules));
     for changed in [0, n / 6] {
         if changed > 0 {
             let t = Instant::now();
@@ -586,7 +668,7 @@ async fn run(
         {
             let b = &b;
             let row = |slot: usize| async move {
-                let arm = (b'A' + ((i + slot) % 6) as u8) as char;
+                let arm = (b'A' + ((i + slot) % batch.arms) as u8) as char;
                 let id = format!("{}-{arm}", q.id);
                 if let Some(saved) = api.and_then(|a| a.ledger.cached(&id)) {
                     println!("E37 {saved}");
@@ -597,7 +679,7 @@ async fn run(
                     ..Default::default()
                 };
                 let started = Instant::now();
-                let result = b.item(q, arm, api, &mut meter).await;
+                let result = b.item(q, arm, router, api, &mut meter).await;
                 let error = result.as_ref().err().copied();
                 let row = json!({"type":"row","id":q.id,"kind":q.kind,"arm":arm,"ms":started.elapsed().as_millis(),"meter":meter,"error":error,"result":result.ok()});
                 if let Some(a) = api {
@@ -605,8 +687,12 @@ async fn run(
                 }
                 println!("E37 {row}");
             };
-            for k in [0, 3] {
-                tokio::join!(row(k), row(k + 1), row(k + 2));
+            for k in (0..batch.arms).step_by(3) {
+                if k == 6 {
+                    row(k).await;
+                } else {
+                    tokio::join!(row(k), row(k + 1), row(k + 2));
+                }
                 if trace.provider_denied() {
                     return Err("provider rejected request");
                 }
@@ -621,7 +707,7 @@ async fn run(
         || trace.snapshot()["httpAttempts"].as_u64().unwrap() as usize,
         |a| a.ledger.spent(),
     );
-    assert!(attempts <= limit(n));
+    assert!(attempts <= batch.budget);
     let probes = api.map(|a| a.ledger.probes()).unwrap_or_default();
     println!(
         "E37 {}",
@@ -645,7 +731,10 @@ async fn eval37_offline() {
     let data = tempfile::tempdir().unwrap();
     let trace = eval_trace::Trace::new(0, 1200);
     eval_trace::TRACE
-        .scope(trace.clone(), run(n, None, data.path(), trace))
+        .scope(
+            trace.clone(),
+            run(&Workload::new(n, false), None, data.path(), trace),
+        )
         .await
         .unwrap();
 }
@@ -658,6 +747,40 @@ async fn eval37_live() -> Result<(), &'static str> {
         std::env::var("INKSTONE_EVAL37_LIVE").ok().as_deref(),
         Some(format!("synthetic-{n}").as_str())
     );
+    live_batch(Workload::new(n, false), "INKSTONE_EVAL37").await
+}
+
+fn new_batch() -> Workload {
+    Workload::new(
+        std::env::var("INKSTONE_EVAL372_COUNT")
+            .unwrap_or_else(|_| "120".into())
+            .parse()
+            .unwrap(),
+        true,
+    )
+}
+#[tokio::test]
+#[ignore = "offline A–G source coverage on new synthetic notes"]
+async fn eval372_offline() {
+    let data = tempfile::tempdir().unwrap();
+    let trace = eval_trace::Trace::new(0, 1200);
+    eval_trace::TRACE
+        .scope(trace.clone(), run(&new_batch(), None, data.path(), trace))
+        .await
+        .unwrap();
+}
+#[tokio::test]
+#[ignore = "separately authorized paid A–G comparison"]
+async fn eval372_live() -> Result<(), &'static str> {
+    let batch = new_batch();
+    assert_eq!(
+        std::env::var("INKSTONE_EVAL372_LIVE").ok(),
+        Some(format!("synthetic-{}", batch.n))
+    );
+    live_batch(batch, "INKSTONE_EVAL372").await
+}
+async fn live_batch(batch: Workload, prefix: &str) -> Result<(), &'static str> {
+    let n = batch.n;
     let path = isolated::saved_credential_directory()?;
     let settings = isolated::saved_settings()?;
     if !settings.chat.enabled || !settings.rerank.enabled {
@@ -677,8 +800,8 @@ async fn eval37_live() -> Result<(), &'static str> {
         .timeout(std::time::Duration::from_secs(55))
         .build()
         .map_err(|_| "client")?;
-    let journal = std::env::var_os("INKSTONE_EVAL37_JOURNAL").ok_or("journal required")?;
-    let ledger = ledger::Ledger::open(Path::new(&journal), n, &settings);
+    let journal = std::env::var_os(format!("{prefix}_JOURNAL")).ok_or("journal required")?;
+    let ledger = ledger::Ledger::open(Path::new(&journal), &batch, &settings);
     isolated::CREDENTIAL_DIRECTORY
         .scope(path, async {
             let chat_key = isolated::saved_key(&state, "chat", &settings.chat.base_url).await?;
@@ -686,7 +809,7 @@ async fn eval37_live() -> Result<(), &'static str> {
                 match isolated::saved_key(&state, "rerank", &settings.rerank.endpoint).await {
                     Ok(key) => key,
                     Err("saved-address-bound-key-missing")
-                        if std::env::var("INKSTONE_EVAL37_SAME_ORIGIN").as_deref() == Ok("1") =>
+                        if std::env::var(format!("{prefix}_SAME_ORIGIN")).as_deref() == Ok("1") =>
                     {
                         providers::key_reuse_address(&settings, "chat", &settings.rerank.endpoint)
                             .map_err(|_| "origin mismatch")?;
@@ -700,11 +823,11 @@ async fn eval37_live() -> Result<(), &'static str> {
                 chat_key,
                 rank_key,
                 ledger,
-                pilot: std::env::var("INKSTONE_EVAL37_PILOT").as_deref() == Ok("1"),
+                pilot: std::env::var(format!("{prefix}_PILOT")).as_deref() == Ok("1"),
             };
-            let trace = eval_trace::Trace::new(limit(n), if n == 12 { 1800 } else { 14400 });
+            let trace = eval_trace::Trace::new(batch.budget, if n == 12 { 1800 } else { 14400 });
             eval_trace::TRACE
-                .scope(trace.clone(), run(n, Some(&api), data.path(), trace))
+                .scope(trace.clone(), run(&batch, Some(&api), data.path(), trace))
                 .await
         })
         .await

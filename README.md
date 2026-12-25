@@ -1,12 +1,27 @@
-# Inkstone · Write it down. Ask it later.
+# Inkstone · Markdown notes for decisions you can revisit
 
-**[Download 3.7.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [Try the interactive demo](https://raistlinsha-plus.github.io/inkstone/?lang=en#knowledge) · [Quick start](docs/QUICKSTART.en.md) · [Release notes](docs/DELIVERY-v3.7.0.en.md) · [简体中文](docs/README.zh-CN.md)
+**[Download 4.0.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Try Workbench in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#workbench) · [User manual](docs/USER-MANUAL.en.md) · [What’s new](docs/DELIVERY-v4.0.0.en.md) · [简体中文](docs/README.zh-CN.md)
 
-**Stable 3.7.0 · Mac build 10324** · Apple Silicon, macOS 13+. The DMG is ad hoc signed without Apple notarization. macOS may block it. [Back up before upgrading](docs/USER-MANUAL.en.md#back-up-and-recover).
+**Stable 4.0.0 · Mac build 10341** · Apple Silicon · macOS 13+. Ad hoc signed, without Apple notarization. macOS may block the DMG. [Installation and backup](docs/QUICKSTART.en.md)
 
-Inkstone is a local Markdown notebook for Mac. Write a plan, pull budgets and owners into a table and ask questions across notes. Open each citation to see the words behind the answer.
+One proposal costs ¥1,200. The other costs ¥1,600 and includes an indoor venue. Is the extra ¥400 worth it on a rainy day? Open both notes in **Workbench**. Compare the numbers, inspect the objections and turn the questions that remain into tasks. This whole example runs on your Mac without a model key.
 
-砚台把 Markdown 笔记、属性提取、知识图谱和带引用的问答放在同一个本地空间。[中文介绍](docs/README.zh-CN.md) · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge)
+[![Workbench compares two reading projects with a 400 yuan difference. Each budget, objection and reason links back to a source line.](docs/assets/v400/workbench-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#workbench)
+
+**Try it in three steps.** Save the [two sample notes](docs/USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) in one space. Open **Documents → space settings → Workbench** and select them in order. Select a document name and line number to check the surrounding text in place. Choose **Add task** for any follow-ups and preview the Markdown before creating a separate note. On the receipt, you can undo the new note before opening it.
+
+[Explore the features](docs/PRODUCT.en.md) · [See how Inkstone grew](docs/HISTORY.md) · [Check the release](docs/DELIVERY-v4.0.0.en.md) · [中文手册](docs/USER-MANUAL.zh-CN.md)
+
+## Pick up where you left off
+
+| When you… | Try this |
+| --- | --- |
+| Inherit a folder of notes | Preview the scope, review batches of 20 and reuse approved properties, relationships and cited topic drafts. Pause or resume locally. |
+| Need the exact wording from a conversation | Search previous discussions in the current branch. Select what to reuse, correct a preference or leave it out. |
+| Return after someone edits the source | Opt into a local briefing. See tracked decisions, topics and tasks together, filter by a watch term and edit a weekly update. |
+| Move to another space | Rehearse a knowledge transfer against matching originals. Review missing sources and conflicts before writing. Credentials and ongoing permissions stay behind. |
+
+The [guided tour](docs/PRODUCT.en.md) covers writing and research, the [knowledge guide](docs/KNOWLEDGE.en.md) explains the graph and topic Wiki, and the [retrieval evaluation](evals/v3.7.2/RESULTS.md) separates source coverage from answer accuracy.
 
 ## Keep the reasoning behind a decision
 
@@ -31,7 +46,7 @@ Save the project plan and a member profile with the same employee ID. Ask where 
 
 **Changed the plan?** Open **Check impact** on the space overview to find versioned references in notes, tasks, topics, tables and the graph. Handwritten text and task status stay intact.
 
-[Practice files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.7.0-knowledge.zip) · [Graph exercise](docs/KNOWLEDGE.en.md) · [How retrieval works](docs/PUBLIC-ARCHITECTURE.md)
+[Practice files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-4.0.0-knowledge.zip) · [Graph exercise](docs/KNOWLEDGE.en.md) · [How retrieval works](docs/PUBLIC-ARCHITECTURE.md)
 
 Screenshots use fictional data. Model extraction, topic preparation and general chat can send selected content to your configured provider.
 
@@ -90,19 +105,19 @@ Unlock Aji after seven active days. Leave a bookmark to follow each companion’
 
 **Beyond text** · [Find photos with local OCR](docs/USER-MANUAL.en.md) · [Build a topic Wiki](docs/PRODUCT.en.md) · [Check sources after a revision](https://raistlinsha-plus.github.io/inkstone/?lang=en#brief-demo) · [Back up and restore](docs/USER-MANUAL.en.md#back-up-and-recover)
 
-## Try the public 3.7.0 source
+## Try the public 4.0.0 source
 
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v3.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
 1. New installations open in **AI chat**. For local browsing, open **Documents → My documents**. Try **From sources to your first answer → Try the example** to search local text without a model key.
-2. To use AI, add your compatible chat provider in **Models and settings**. Import a plan and its follow-up, ask what changed, and open a citation to check the answer. You can set the interface to English or Simplified Chinese and choose the answer language separately.
+2. To use AI, add your compatible chat provider in **Models and settings**. Import a plan and its follow-up, ask what changed, and open a citation to check the answer. Choose from eight interface languages and set the answer language separately.
 3. Run `npm run bundle` to build a standalone app for your Mac. This local build uses an ad hoc signature. Before replacing an existing installation, back up and verify your spaces. [Backup and recovery](docs/USER-MANUAL.en.md#back-up-and-recover)
 
 ## Your files and your models
@@ -119,7 +134,8 @@ Provider keys live in an owner-only local preferences file. Portable backups omi
 | Daily use | [User manual](docs/USER-MANUAL.en.md) | [操作手册](docs/USER-MANUAL.zh-CN.md) |
 | Features | [Product tour](docs/PRODUCT.en.md) | [产品介绍](docs/PRODUCT.md) |
 | Extract and connect notes | [Properties and graph](docs/KNOWLEDGE.en.md) | [属性提取与知识图谱](docs/KNOWLEDGE.md) |
-| 3.7.0 stable | [Install and upgrade](docs/DELIVERY-v3.7.0.en.md) | [安装与升级](docs/DELIVERY-v3.7.0.md) |
+| 4.0.0 stable | [Install and upgrade](docs/DELIVERY-v4.0.0.en.md) | [安装与升级](docs/DELIVERY-v4.0.0.md) |
+| 3.7 archive | [Install and upgrade](docs/DELIVERY-v3.7.0.en.md) | [安装与升级](docs/DELIVERY-v3.7.0.md) |
 | 3.4 offline practice | [Map properties in batches](docs/DELIVERY-v3.4.0.en.md) | [批量映射属性](docs/DELIVERY-v3.4.0.md) |
 | 3.3 templates and review | [Budget and author exercises](docs/DELIVERY-v3.3.0.en.md) | [核对预算与作者](docs/DELIVERY-v3.3.0.md) |
 | 3.2 graph and Q&A | [Two-note exercise](docs/DELIVERY-v3.2.0.en.md) | [两篇笔记练习](docs/DELIVERY-v3.2.0.md) |

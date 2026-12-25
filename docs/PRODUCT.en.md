@@ -1,20 +1,24 @@
 # Inkstone product tour
 
-> [Inkstone 3.7.0 for Mac, build 10324](DELIVERY-v3.7.0.en.md) links project notes on demand, compares budgets, reuses verified properties and manages topic maintenance within each space.
->
-> [Project and research templates in 3.3](DELIVERY-v3.3.0.en.md) let you look up an ID, compare sources for namesakes and preview which facts need review after editing a note.
+**[4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
-> [Inkstone 3.1](DELIVERY-v3.1.0.en.md) adds offline practice, per-note reading positions, independent attachment copies and history previews. Check broad totals against all relevant records.
+Run a project review from your own Markdown notes. Compare two budgets, read the objections, explain your choice and save the follow-up tasks in a separate note. If someone changes a quote next week, use the local briefing to find what deserves another look.
 
-> [3.0 features and limits](DELIVERY-v3.0.0.en.md) · Resume recent work, check answers across batches, edit 32 MiB files, review maps, reschedule recurring plans and build a storyboard. Earlier milestones follow.
+## Start with a task
 
-**English** · [简体中文](PRODUCT.md) · [Quick start](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md)
+| Goal | Where to begin | What you get |
+| --- | --- | --- |
+| Compare two proposals and agree on next steps | [Documents → Manage this space → Workbench](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) | A local comparison with links to passages. Save a working note and record a decision separately. |
+| Turn a collection of notes into reusable material | [Auto organize → Batch queue](USER-MANUAL.en.md#organize-an-existing-collection) | Choose reviewed properties, relationships or topic drafts, individually or together. |
+| Find the wording you agreed on last time | [AI chat → Search past discussions](USER-MANUAL.en.md#find-a-discussion-and-control-memory) | Original words and summaries from selected branches. Exclude memory cards before sending. |
+| Catch up and draft a weekly update | [Since last check-in](USER-MANUAL.en.md#catch-up-on-changes) | Watch terms, affected records and an editable draft to copy. |
+| Move reviewed work to another space | [Knowledge transfer](USER-MANUAL.en.md#move-knowledge-between-spaces) | A local package of selected categories. Verify the destination originals before importing. |
 
-**Inkstone** brings Markdown notes, AI chat, knowledge topics, tasks and a calendar into one local workspace. It runs on Apple Silicon Macs with macOS 13 or later. You can write, schedule work and search for keywords offline. Connect your own model to answer questions, revise drafts or compile a topic. The interface supports English and Simplified Chinese. Set the answer language separately.
+Inkstone runs on Apple Silicon Macs with macOS 13 or later. Write notes, search keywords, compare labelled amounts, schedule work and organize labelled text offline. Connect your own provider for generative chat, rewriting or model-assisted organization. Choose Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French or German for the interface. Set the reply language separately. [Localization coverage](../src/locales/README.md)
 
 **[Chat preferences, tasks and companions](DELIVERY-v2.21.0.en.md)** · Set an expiration for a chat preference, extract properties and trace a shared event to its original notes. Nest tasks and put the same task on multiple lists. Seven active days unlock Aji, an optional dragon companion.
 
-**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
+**Formulas and answer cards.**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
 
 ## Choose Properties, Knowledge graph or space Q&A
 
@@ -75,7 +79,7 @@ Import a project plan and a retrospective into one space. Search for a phrase to
 
 - **To find words you remember**, start with local keyword search. If you configure an embedding endpoint and prepare the index, Inkstone can combine keyword and vector results. Reranking is also optional. The result records which retrieval method was used. External tools can get read-only search access to a space with its own authorization. [CLI reference](EXTERNAL-TOOLS.en.md)
 - **To answer a question**, choose **Ask about this document**, or use **AI chat** for a separate conversation. Pick up to five documents from one space and attach up to five local text files to a standalone turn. A turn can also use Brave Search if you authorize it. Check the cited lines and the context details before relying on the result, especially for multi-part questions. [Known limits](KNOWN-LIMITATIONS.md)
-- **To maintain a topic**, open **Documents → Knowledge topics → Sources**, filter and select the notes to include, and save the scope. Compile and open **Review and changes**. If two sources differ, check both passages before publishing. Historical excerpts remain available for comparison when a source changes.
+- **To maintain a topic**, choose materials and maintenance permissions under **Manage this space → Knowledge topics**. Return to Documents to review drafts. If two sources differ, check both passages before publishing. Historical excerpts remain available for comparison when a source changes.
 
 ## Read with a companion
 
@@ -85,8 +89,12 @@ After saving a note, you can preview a milestone in the companion menu and confi
 
 ## Files, services and backups
 
-A managed space holds copies, so importing notes from different locations preserves the originals. The advanced **Open local folder (edit originals)** mode edits the chosen files in place. Supported imports include Markdown, TXT, JSON and MMD files, plus HEIC, HEIF, JPEG, PNG, WebP and GIF images. macOS recognizes image text locally for search and Q&A. From the image viewer you can send the preview to a configured vision model and save the resulting description. [Quickstart](QUICKSTART.en.md) · [Backup and recovery](USER-MANUAL.en.md#back-up-and-recover)
+A managed space holds copies, so importing notes from different locations preserves the originals. The advanced **Open local folder (edit originals)** mode edits the chosen files in place. Supported imports include Markdown, TXT, JSON and MMD files, plus HEIC, HEIF, JPEG, PNG, WebP and GIF images. On Mac you can also import editable copies of text PDFs and Word files. macOS recognizes image text locally for search and Q&A. From the image viewer you can send the preview to a configured vision model and save the resulting description. [Quickstart](QUICKSTART.en.md) · [Backup and recovery](USER-MANUAL.en.md#back-up-and-recover)
 
-Chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
+Model-assisted chat, Wiki compilation, embeddings and reranking send the question, excerpts or source material for the relevant task to your configured providers. Brave receives a public search query when enabled and used. Inkstone keeps service keys in an owner-only local preferences file. Existing installations can import an old Keychain entry per service. Portable backups omit these keys. [Security policy](../SECURITY.md)
 
-The [3.7.0 release](DELIVERY-v3.7.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+The [4.0.0 release](DELIVERY-v4.0.0.en.md) includes source code, an Apple Silicon Mac DMG and checksums. The DMG is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only. [Installation and exercises](QUICKSTART.en.md) · [User manual](USER-MANUAL.en.md) · [Roadmap](ROADMAP.md)
+
+## More exercises
+
+[3.0 cross-batch answers and editing](DELIVERY-v3.0.0.en.md) · [3.1 offline practice and history previews](DELIVERY-v3.1.0.en.md) · [3.3 project and research templates](DELIVERY-v3.3.0.en.md) · [3.7 budgets and changed sources](DELIVERY-v3.7.0.en.md)

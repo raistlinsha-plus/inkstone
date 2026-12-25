@@ -1,10 +1,12 @@
 # 本机应用、版本与资料管理
 
-## 正式版 v3.7.0 · 构建 10324
+**正式版 v4.0.0 · 构建 10341**　[交付说明](DELIVERY-v4.0.0.md) · [源码、Apple Silicon Mac 安装包与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) · [安装与首次运行](QUICKSTART.md)
 
-[源码、Apple Silicon Mac 安装包与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0) · [安装与首次运行](QUICKSTART.md) · [新版操作与限制](DELIVERY-v3.7.0.md)
+升级前请保存工作、验证整库备份，保留旧应用和配套资料副本。升级后在[安装位置](#唯一日常入口)核对版本号与构建号。抽查笔记、附件、已锁定属性、专题草稿和决定。在「管理此空间」打开工作台，用两篇笔记试一次本机比较。
 
-个人任务随资料库备份迁移，作品需带走清单和全部分卷。回退前先导出升级后的新内容。
+**选择迁移方式。** 如果目标空间已有相同原文，可以[导入知识迁移包](USER-MANUAL.zh-CN.md#把知识带到另一个空间)，先只读预演，再确认可用项。迁移包只带所选知识和出处，不包含完整文库。整库换机或回退请使用[备份与恢复预演](#备份与恢复预演)。个人任务随资料库备份迁移，作品需带走清单和全部分卷。回退前请另存升级后的新内容。
+
+## 较早版本的安装记录
 
 ## 本机 v2.6.1 · 构建 10281
 
@@ -32,7 +34,7 @@
 
 ## 安装 Mac 版
 
-1. 打开 [Mac 正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)，从同一页的 Assets 下载 DMG 和 `SHA256SUMS.txt`。放进同一新目录，保留原文件名。在这个目录打开终端，执行 `shasum -a 256 -c SHA256SUMS.txt`。确认对应的 DMG 文件名后显示 `OK`。如不匹配，先停止安装，核对文件和下载来源。
+1. 打开 [Mac 正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)，从同一页的 Assets 下载 DMG 和 `SHA256SUMS.txt`。放进同一新目录，保留原文件名。在这个目录打开终端，执行 `shasum -a 256 -c SHA256SUMS.txt`。确认对应的 DMG 文件名后显示 `OK`。如不匹配，先停止安装，核对文件和下载来源。
 2. **已有安装时**，先按下文完成备份和预演。按 ⌘Q 正常退出，保留旧版应用及整个资料根目录的配套副本，另行备份外部原件。若提示还有未保存内容，请处理提示后再退出。
 3. 打开磁盘映像，将 Inkstone 拖到「应用程序」，推出映像，从安装位置启动。核对版本与原有资料，具体检查项见[后续更新约定](#后续更新约定)。
 
@@ -50,7 +52,7 @@ Mac 版使用 ad hoc 临时签名，未使用 Developer ID，未经 Apple 公证
 
 点红色关闭按钮或按 ⌘W 会最小化主窗口，点 Dock 图标可恢复。按 ⌘Q 或在 Dock 菜单选「退出」才能正常结束应用。多个使用 `local.inkstone.desktop` 标识的程序副本可能访问同一份资料，`npm run desktop` 也沿用这个标识。切换版本前先退出正在运行的副本。隔离测试包的标识为 `local.inkstone.desktop.e2e`。
 
-可用以下只读命令检查安装包。前两项应为 `3.7.0` 和 `10324`，第三项为 `local.inkstone.desktop`。最后一行查询正在运行的程序，主进程路径应为 `/Applications/Inkstone.app/Contents/MacOS/inkstone`。
+可用以下只读命令检查安装包。前两项应为 `4.0.0` 和 `10341`，第三项为 `local.inkstone.desktop`。最后一行查询正在运行的程序，主进程路径应为 `/Applications/Inkstone.app/Contents/MacOS/inkstone`。
 
 ```sh
 app=/Applications/Inkstone.app

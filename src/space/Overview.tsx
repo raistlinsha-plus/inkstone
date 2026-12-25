@@ -1,4 +1,4 @@
-import { ArrowRight, Database, FileText, ShieldCheck } from "lucide-react";
+import { Sparkles, ArrowRight, Database, FileText, ShieldCheck } from "lucide-react";
 import { translate as t } from "../i18n";
 import type { SpaceSnapshot } from "./chunkApi";
 import { filters, filterOptions, type Filter } from "./state";
@@ -8,6 +8,8 @@ export default function Overview({
   onFilter,
   onDoc,
   onIndex,
+  onWorkbench,
+  onOrganize,
   onRules,
   onTest,
   readOnly,
@@ -16,6 +18,8 @@ export default function Overview({
   onFilter: (filter: Filter) => void;
   onDoc: (path: string) => void;
   onIndex: () => void;
+  onWorkbench?: () => void;
+  onOrganize?: () => void;
   onRules: () => void;
   onTest: () => void;
   readOnly: boolean;
@@ -88,10 +92,19 @@ export default function Overview({
           </small>
         </div>
         {!readOnly && (
-          <button className="sm-btn" onClick={onIndex}>
-            <Database size={15} />
-            {t("资料与搜索", "Sources and search")}
-          </button>
+          <div className="sm-row">
+            {onWorkbench && <button type="button" className="sm-btn" onClick={onWorkbench}>
+              <ShieldCheck size={15} />{t("比较方案","Compare options")}
+            </button>}
+            {onOrganize && <button type="button" className="sm-btn" onClick={onOrganize}>
+              <Sparkles size={15} />
+              {t("帮我整理", "Organize notes")}
+            </button>}
+            <button className="sm-btn" onClick={onIndex}>
+              <Database size={15} />
+              {t("资料与搜索", "Sources and search")}
+            </button>
+          </div>
         )}
       </div>
       <div className="sm-metrics">

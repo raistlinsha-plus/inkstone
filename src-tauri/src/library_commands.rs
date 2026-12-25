@@ -248,6 +248,7 @@ pub async fn library_apply_source_update(
     .await
     .map_err(|_| "来源更新未完成，请核对文档和历史记录".to_string())??;
     drop(permit);
+    crate::organize::schedule(app.clone());
     crate::wiki::schedule(app);
     Ok(result)
 }
@@ -270,6 +271,7 @@ pub async fn library_restore_version(
     .await
     .map_err(|_| "历史恢复未完成，请核对文档和历史记录".to_string())??;
     drop(permit);
+    crate::organize::schedule(app.clone());
     crate::wiki::schedule(app);
     Ok(result)
 }
@@ -390,6 +392,7 @@ pub async fn library_import(
     let cancel = state.import_cancel.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = guard;
+        let watched = crate::organize::import_scope(&data, &project_id);
         let mut result = library::import_into_folder(
             &data,
             &project_id,
@@ -408,6 +411,12 @@ pub async fn library_import(
                 .push("副本已保存；本地索引有未完成项，请更新知识库。".into());
         }
         let _ = calendar::refresh(&data, &project_id);
+        if let Some(token) = watched {
+            if crate::organize::receive_imports(&data, &project_id, &token, &result).is_err() {
+                result.warnings.push("整理范围有变，请到空间内手动选择新笔记。 / Recheck new notes in your space.".into());
+            }
+        }
+        crate::organize::schedule(app.clone());
         crate::wiki::schedule(app);
         if !result.cancelled {
             if let Some(id) = resume_job_id {

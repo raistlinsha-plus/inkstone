@@ -1,0 +1,108 @@
+.agent-composer .choose-decision,
+.agent-composer .picked-decision button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  min-height: 30px;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-accent);
+  font: 550 12px/1.4 var(--font-sans);
+  cursor: pointer;
+  text-align: left;
+}
+.agent-composer .choose-decision {
+  width: 100%;
+}
+.agent-composer .choose-decision:hover,
+.agent-composer .picked-decision button:hover {
+  background: var(--ui-hover);
+}
+.agent-composer .picked-decision {
+  grid-column: 1/-1;
+  border-radius: 9px;
+  display: flex;
+  background: var(--ui-selected);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.agent-composer .picked-decision span,
+.decision-results :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-composer .picked-decision span {
+  color: var(--ui-text);
+}
+.agent-composer .picked-decision strong {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+.agent-composer :is(.choose-decision, .picked-decision) svg,
+.agent-composer .picked-decision button:last-child {
+  flex-shrink: 0;
+}
+.modal.decision-picker {
+  width: min(540px, 94vw);
+}
+.decision-picker .decision-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+}
+.decision-picker .decision-results button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  padding: 10px 12px;
+  text-align: left;
+}
+.decision-picker .decision-results span {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.decision-picker :is(dl, h3, dd) {
+  margin: 0;
+}
+.decision-picker :is(dl, h3) {
+  font-size: 14px;
+}
+.decision-picker dl {
+  display: grid;
+  gap: 12px;
+}
+.decision-picker dl > div {
+  border-left: 3px solid var(--ui-line);
+  padding-left: 12px;
+}
+.decision-picker dl > div:nth-child(2) {
+  border-color: var(--ui-accent);
+}
+.decision-picker dt {
+  font-weight: 600;
+  color: var(--ui-accent);
+  font-size: 12px;
+}
+.decision-picker dd {
+  white-space: pre-wrap;
+  user-select: text;
+}
+.decision-picker .ink-decisions input[type="search"] {
+  box-sizing: border-box;
+}
+.decision-picker .decision-destination {
+  display: block;
+  padding: 9px 12px;
+  background: var(--ui-selected);
+  color: var(--ui-text);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.decision-picker .decision-destination strong { color: var(--ui-accent); }

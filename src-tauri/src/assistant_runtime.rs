@@ -898,7 +898,7 @@ async fn general_inner(
         && retrieval::query_plan(Some(mode), mode != "keyword", settings.rerank.enabled)?.rerank;
     if !strict && mode!="keyword" && selection.document_ids.is_empty() && selection.attachments.is_empty()
         && selection.image.is_none() && selection.topic.is_none() && started.followup_sources.is_none()
-        && memory.selection.is_none() && memory.history.is_none() && memory.cards.is_empty()
+        && memory.decision.is_none() && memory.selection.is_none() && memory.history.is_none() && memory.cards.is_empty()
         && policy!=assistant::memory::ReadingMode::General && !reading::explicitly_chat(&started.grounded_question)
         && !scoped_web_requested(&started.grounded_question) && !inventory::resume(&started.grounded_question) {
         if let Some(project)=selection.project_id.as_deref(){
@@ -912,10 +912,10 @@ async fn general_inner(
     if rules.local_lookup && !strict && mode != "keyword"
         && selection.attachments.is_empty() && selection.image.is_none() && selection.topic.is_none()
         && started.followup_sources.is_none() && memory.selection.is_none() && memory.history.is_none()
-        && memory.cards.is_empty() && policy != assistant::memory::ReadingMode::General
+        && memory.decision.is_none() && memory.cards.is_empty() && policy != assistant::memory::ReadingMode::General
         && !reading::explicitly_chat(&started.grounded_question)
         && !scoped_web_requested(&started.grounded_question)
-        && local_lookup::requested(&started.grounded_question) {
+        && local_lookup::eligible(&started.grounded_question, rules.gap_lookup) {
         if let Some(project) = selection.project_id.as_deref() {
             let ws = documents::library_workspace(&state.data_dir, project)?;
             if let Some(answer) = local_lookup::answer(
@@ -970,7 +970,7 @@ async fn general_inner(
     }
     use crate::candidate_reading::knowledge;
     let input_count=selection.document_ids.len()+selection.attachments.len();
-    if let Some(project) = selection.project_id.as_deref().filter(|_| input_count == 0 && image.is_none() && topic.is_none()) {
+    if let Some(project) = selection.project_id.as_deref().filter(|_| memory.decision.is_none() && input_count == 0 && image.is_none() && topic.is_none()) {
         let ws = documents::library_workspace(&state.data_dir, project)?;
         let input = reading::Request {
             app, state, question: &started.grounded_question,
@@ -1516,10 +1516,12 @@ async fn general_inner(
             prompt = format!("{prior}当前用户请求：{prompt}");
         }
     }
+    let decision_len = memory.decision.as_ref().map(|d| d.block(state,&owner,&config))
+        .transpose()?.map_or(0, |s|s.chars().count());
     let conversation_cost = system.chars().count() + history.chars;
     let budget = config
         .context_chars
-        .saturating_sub(conversation_cost + prompt.chars().count() + 300);
+        .saturating_sub(conversation_cost + prompt.chars().count() + decision_len + 300);
     // Selected text transformations need their whole input. For a factual request
     // only the selected original sentences become evidence, just as in a scoped ask.
     let mut review_failed = false;
@@ -1779,9 +1781,9 @@ async fn general_inner(
     let remaining = config.context_chars.saturating_sub(
         conversation_cost + prompt.chars().count() + context.chars().count() + 120,
     );
-    let (preferences, usage) = assistant::memory::compose(data, &owner, None, memory, remaining);
+    let (preferences, usage) = assistant::memory::compose(data, &owner, None, memory, remaining.saturating_sub(decision_len));
     prompt.push_str(&preferences);
-    let user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
+    let mut user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
     let partial = if !has_web {
         coverage.partial_text(|id| external.get(id - 1).map(|e| e.text.clone()))
     } else {
@@ -1793,7 +1795,7 @@ async fn general_inner(
         None
     };
     check_topic()?;
-    if adaptive && !approval.current(state,&config)? {
+    if (adaptive || memory.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -1844,6 +1846,11 @@ async fn general_inner(
         trace.steps.push(format!("已发送图片预览 · S{citation}"));
         Some((bytes, citation))
     } else { None };
+    if let Some(decision)=&memory.decision {
+        let block=decision.block(state,&owner,&config)?;
+        let available=config.context_chars.saturating_sub(conversation_cost+user.chars().count()+100);
+        crate::decisions::reuse::append(&mut user,&block,available,&mut trace)?;
+    }
     let user = if let Some((_, citation)) = &pixels {
         format!("{user}\n附图对应来源 [{citation}]。请引用该编号说明从图中观察到的内容，读不清处注明不确定。")
     } else { user };
@@ -1861,13 +1868,14 @@ async fn general_inner(
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
             if grounded { providers::ReplyKind::Grounded } else { providers::ReplyKind::General },
             &crate::chat_runs::cancel(state),
-            app.filter(|_| !matching && !check_numbers && topic.is_none()),
+            app.filter(|_| !matching && !check_numbers && topic.is_none() && memory.decision.is_none()),
             request,
         ),
     )
     .await?;
     check_topic()?;
-    if adaptive && !approval.current(state,&config)? {
+    if let Some(decision)=&memory.decision { decision.block(state,&owner,&config)?; }
+    if (adaptive || memory.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {

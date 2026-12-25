@@ -1,0 +1,565 @@
+{
+  "count": 120,
+  "fixture": "0d89ed004a2d29212b7001422a0736431b64e405a36dd5275b207f86c73ac4ad",
+  "limit": 1300,
+  "live": false,
+  "type": "start",
+  "attempts": 0,
+  "earlier_schema_probe": {
+    "chat": 0,
+    "completion_tokens": 0,
+    "input_chars": 0,
+    "output_chars": 0,
+    "prompt_tokens": 0,
+    "rerank": 0,
+    "service_ms": 0,
+    "usage_reported": 0
+  },
+  "arms": {
+    "A": {
+      "errors": 0,
+      "complete_docs": 82,
+      "agent_searches": 0,
+      "graph_hits": 0,
+      "wiki_hits": 0,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 3.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 2,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 0,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "B": {
+      "errors": 0,
+      "complete_docs": 82,
+      "agent_searches": 0,
+      "graph_hits": 0,
+      "wiki_hits": 0,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 2.5
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 2,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 0,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "C": {
+      "errors": 0,
+      "complete_docs": 82,
+      "agent_searches": 0,
+      "graph_hits": 0,
+      "wiki_hits": 0,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 3.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 0,
+        "requests": 0
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 2,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 0,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "D": {
+      "errors": 0,
+      "complete_docs": 100,
+      "agent_searches": 0,
+      "graph_hits": 0,
+      "wiki_hits": 120,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 44.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 20,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        }
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 20,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        }
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 0,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "E": {
+      "errors": 0,
+      "complete_docs": 102,
+      "agent_searches": 0,
+      "graph_hits": 100,
+      "wiki_hits": 0,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 30.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 120,
+        "requests": 0,
+        "graph_ms": 30,
+        "facts": 100,
+        "links": 20
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 100,
+        "requests": 0,
+        "graph_ms": 89,
+        "facts": 80,
+        "links": 20
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 2,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "F": {
+      "errors": 0,
+      "complete_docs": 120,
+      "agent_searches": 0,
+      "graph_hits": 100,
+      "wiki_hits": 120,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 71.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 140,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        },
+        "graph_ms": 30,
+        "facts": 100,
+        "links": 20
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 120,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        },
+        "graph_ms": 89,
+        "facts": 80,
+        "links": 20
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    },
+    "G": {
+      "errors": 0,
+      "complete_docs": 114,
+      "agent_searches": 0,
+      "graph_hits": 0,
+      "wiki_hits": 14,
+      "qa": {
+        "chat": 0,
+        "rerank": 0,
+        "input_chars": 0,
+        "output_chars": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "usage_reported": 0,
+        "service_ms": 0,
+        "calls_per_question": 0.0,
+        "median_wall_ms": 3.0
+      },
+      "rating": null,
+      "simulated_manual_qa": 0,
+      "local": {
+        "routed": 40,
+        "searches": 34,
+        "incomplete": 6
+      },
+      "ingest": {
+        "index_ms": 2176,
+        "documents": 120,
+        "reviewed_items": 20,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        }
+      },
+      "maintenance": {
+        "index_ms": 189,
+        "documents": 20,
+        "reviewed_items": 20,
+        "requests": 0,
+        "wiki_ms": 27,
+        "wiki_pages": 20,
+        "wiki_meter": {
+          "chat": 0,
+          "completion_tokens": 0,
+          "input_chars": 0,
+          "output_chars": 0,
+          "prompt_tokens": 0,
+          "rerank": 0,
+          "service_ms": 0,
+          "usage_reported": 0
+        }
+      },
+      "strata": {
+        "decision": {
+          "n": 20,
+          "complete_docs": 14,
+          "grounded": null
+        },
+        "identity": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "link": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "lookup": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "prose": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        },
+        "revision": {
+          "n": 20,
+          "complete_docs": 20,
+          "grounded": null
+        }
+      }
+    }
+  },
+  "provider_billed_cost": null
+}

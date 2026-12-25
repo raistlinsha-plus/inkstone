@@ -589,3 +589,89 @@ async fn one_hundred_interleaved_pairs_keep_command_replies_in_their_own_threads
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn local_lookup_respects_keyword_mode_for_legacy_and_current_clients() {
+    let tmp = tempfile::tempdir().unwrap();
+    let state =
+        crate::evaluation_v086::isolated_state(tmp.path(), Settings::default(), Default::default())
+            .unwrap();
+    let ws = crate::documents::library_workspace(tmp.path(), "inbox").unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    crate::space_rules::save(
+        tmp.path(),
+        "managed:inbox",
+        0,
+        crate::space_rules::Rules {
+            gap_lookup: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for (name, text) in [
+        (
+            "理据.md",
+            "项目：远山展览\n评审编号：R-24\n支持理由：交通便利",
+        ),
+        ("反馈.md", "评审编号：R-24\n反对意见：租金高"),
+    ] {
+        let d = crate::library::create_document(tmp.path(), "inbox", name, text).unwrap();
+        let mut conn = crate::db::open(&ws.db).unwrap();
+        crate::db::index_text(
+            &mut conn,
+            &d.path,
+            &files::hash(text),
+            &crate::db::local_chunks(text, &d.path, 1024),
+        )
+        .unwrap();
+    }
+    for general in [true, false] {
+        for (semantic, retrieval_mode, local) in [
+            (Some(false), None, false),
+            (Some(true), Some("keyword"), false),
+            (Some(true), Some("hybrid"), true),
+        ] {
+            let owner = if general {
+                assistant::GENERAL_OWNER
+            } else {
+                "managed:inbox"
+            };
+            let c = assistant::create(tmp.path(), owner, None, "评审".into(), None).unwrap();
+            let input = Ask {
+                conversation_id: c.id,
+                question: "远山展览的支持理由和反对意见是什么？".into(),
+                request_id: uuid::Uuid::new_v4().to_string(),
+                expected_revision: c.revision,
+                parent_turn_id: None,
+                regenerate_turn_id: None,
+                semantic,
+                retrieval_mode: retrieval_mode.map(str::to_owned),
+                general: Some(general),
+                memory_options: None,
+                vision_consent: None,
+                sources: general.then(|| crate::assistant_sources::Selection {
+                    project_id: Some("inbox".into()),
+                    ..Default::default()
+                }),
+                web_access: Some(crate::assistant_sources::WebAccess::LocalOnly),
+            };
+            let turn = run_ask(None, &state, input).await.unwrap();
+            let candidate = &turn.turns[0].candidates[0];
+            if local {
+                let reply = candidate.response.as_ref().unwrap();
+                assert_eq!(reply["retrievalMode"], "local-decision");
+                assert_eq!(reply["trace"]["lookup"]["sources"], 2);
+                assert!(crate::assistant_sources::validate_trace(&reply["trace"]).is_ok());
+                let mut invalid = reply["trace"].clone();
+                invalid["lookup"]["searches"] = serde_json::json!(20);
+                assert!(crate::assistant_sources::validate_trace(&invalid).is_err());
+            } else {
+                assert!(candidate.response.is_none());
+                assert!(candidate
+                    .error
+                    .as_deref()
+                    .is_some_and(|s| s.contains("启用问答服务")));
+            }
+        }
+    }
+}

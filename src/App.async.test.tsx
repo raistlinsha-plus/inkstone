@@ -3833,3 +3833,37 @@ test.each(["direct", "namesake", "revoked", "changed", "wrong-project"])(
     expect(calls("ask_question")).toHaveLength(1);
   },
 );
+
+test("a decision stays out of drafts and goes only to the reviewed model for one space question",async()=>{
+  const address="https://models.fixture.invalid/v1";
+  overrides.set("bootstrap",()=>({settings:{...settings,chat:{...settings.chat,enabled:true,model:"test-model",baseUrl:address}},lastWorkspace:null}));
+  overrides.set("ask_question",()=>({...syntheticAnswer,scope:null}));
+  overrides.set("decision_choices",()=>[{id:"d",revision:2,digest:"approved",at:300000,sources:2,
+    preview:{question:"纸样",decision:"两轮试印",reason:"成本低",counter:"耐光性差",pending:"交付日期"}}]);
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button",{name:"切换知识侧栏"}));
+  fireEvent.click(screen.getByRole("button",{name:"问答"}));
+  fireEvent.change(screen.getByLabelText("资料范围"),{target:{value:"workspace"}});
+  const composer=await readyComposer("向当前空间提问");
+  fireEvent.click(screen.getByLabelText("更多选项"));
+  fireEvent.click(await screen.findByText("选用上次决定"));
+  fireEvent.click(await screen.findByText("两轮试印"));
+  expect(screen.getByText("耐光性差")).toBeTruthy();
+  fireEvent.click(screen.getByText("仅本轮使用"));
+  fireEvent.change(composer,{target:{value:"请核对试印成本"}});
+  api.confirm.mockResolvedValueOnce(false);
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(()=>expect(api.confirm.mock.calls.at(-1)?.[0]).toContain("本轮决定摘录"));
+  expect(calls("assistant_ask")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(()=>expect(calls("assistant_ask")).toHaveLength(1));
+  expect(calls("assistant_ask")[0][1].memoryOptions.decision).toEqual({project:"p1",id:"d",revision:2,digest:"approved",model:"test-model",address});
+  expect(JSON.stringify(api.invoke.mock.calls)).not.toContain("耐光性差");
+  expect(screen.queryByText("本轮决定")).toBeNull();
+  await waitFor(()=>expect(composer.value).toBe(""));
+  fireEvent.change(composer,{target:{value:"请再核对一次"}});
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(()=>expect(calls("assistant_ask")).toHaveLength(2));
+  expect(calls("assistant_ask")[1][1].memoryOptions.decision).toBeUndefined();
+});

@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, test, expect, vi } from "vitest";
 import { selectCards, usePersonalMemory, type Card } from "./PersonalMemory";
+import { rankMemory } from "./memoryRanking";
 import { ThreadFind } from "./ThreadTools";
 import { useRef } from "react";
 const invoke = vi.hoisted(() => vi.fn());
@@ -44,16 +45,23 @@ test("recall only includes current, enabled and allowed versions, progress requi
     { ...a, id: "past", expires: "2000-01-01" },
     { ...a, id: "inactive", enabled: false },
   ];
-  expect(selectCards(cards, "", false, [], [])).toEqual([a, b]);
+  expect(selectCards(cards, "", false, [], [])).toEqual([b]);
+  expect(selectCards(cards, "blue-marker", false, [], [])).toEqual([a, b]);
   expect(selectCards(cards, "", true, ["c.1", "a.1"], [])).toEqual([b]);
   expect(selectCards(cards, "", false, ["c.1"], ["a.1"])).toEqual([c, b]);
-  expect(selectCards(cards, "", false, ["c.0"], [])).toEqual([a, b]);
+  expect(selectCards(cards, "", false, ["c.0"], [])).toEqual([b]);
 });
 function App({
   conversation,
   commandSend,
+  limited = false,
+  skip = false,
+  leaf,
 }: {
   conversation?: string;
+  limited?: boolean;
+  skip?: boolean;
+  leaf?: string;
   commandSend?: boolean;
 }) {
   const m = usePersonalMemory({
@@ -61,9 +69,10 @@ function App({
     general: true,
     conversation,
     commandSend,
-    skip: false,
-    limited: false,
-    question: "",
+    skip,
+    limited,
+    leaf,
+    question: "blue-marker",
     locked: false,
     provider: { baseUrl: "https://local.invalid", model: "plain" },
   });
@@ -150,7 +159,11 @@ test("thread find counts current visible messages and returns to the reading pos
 });
 test("temporary chat respects the composer shortcut, then restores focus", async () => {
   invoke.mockImplementation((cmd) =>
-    Promise.resolve(cmd === "assistant_temporary" ? { text: "ack", finishReason: "stop" } : { cards: [a] }),
+    Promise.resolve(
+      cmd === "assistant_temporary"
+        ? { text: "ack", finishReason: "stop" }
+        : { cards: [a] },
+    ),
   );
   render(<App commandSend />);
   await screen.findByText("blue-marker");
@@ -193,21 +206,145 @@ test("decision cards require an explicit selection, and correcting one replaces 
 });
 
 test.each(["length", "interrupted", "content_filter", "unknown"])(
-  "temporary chat displays %s text but sends only complete exchanges", async (reason) => {
-    invoke.mockImplementation(async (cmd, args) => cmd === "assistant_temporary"
-      ? {text: args.question + "-reply", finishReason: args.question === "partial" ? reason : "stop"}
-      : {cards: [a]});
+  "temporary chat displays %s text but sends only complete exchanges",
+  async (reason) => {
+    invoke.mockImplementation(async (cmd, args) =>
+      cmd === "assistant_temporary"
+        ? {
+            text: args.question + "-reply",
+            finishReason: args.question === "partial" ? reason : "stop",
+          }
+        : { cards: [a] },
+    );
     render(<App />);
     await screen.findByText("blue-marker");
     fireEvent.click(screen.getByText("临时聊天"));
     for (const question of ["first", "partial", "next"]) {
-      fireEvent.change(screen.getByLabelText("临时问题"), { target: { value: question } });
+      fireEvent.change(screen.getByLabelText("临时问题"), {
+        target: { value: question },
+      });
       fireEvent.click(screen.getByText("发送"));
       await screen.findByText(question + "-reply");
     }
     expect(screen.getByText(/后续提问不会携带本轮/)).toBeTruthy();
     expect(invoke.mock.calls.at(-1)?.[1]).toMatchObject({
-      question: "next", previous: [["first", "first-reply"]],
+      question: "next",
+      previous: [["first", "first-reply"]],
     });
   },
 );
+
+test.each([
+  ["北岸阅读计划的预算", "再看北岸的安排"],
+  ["濱海支出明細", "統計濱海支出"],
+  ["résumé for Montréal", "Montreal revenue"],
+  ["桜祭りの予算", "桜祭りを確認する"],
+  ["한강유람선의 출항 일정", "한강유람선을 알려 주세요"],
+  ["La reunión de Málaga", "¿Cómo sigue Malaga?"],
+  ["les billets du théâtre", "Un theatre au centre"],
+  ["Würzburg, 2021", "Was kostet Würzburg?"],
+])("select by related words in %s without filling other slots", (body, q) => {
+  const match = { ...a, id: "match", body };
+  expect(selectCards([a, match, c], q, false, [], [])).toEqual([match]);
+  expect(selectCards([a, match, c], q, true, [], [])).toEqual([]);
+  expect(selectCards([a, match, c], q, false, [], ["match.1"])).toEqual([]);
+});
+
+test("an unrelated work item doesn't become a preference", () => {
+  for (const q of [
+    "",
+    "art",
+    "What is my project budget?",
+    "昨天讨论什么？",
+    "最近有哪些计划？",
+  ]) {
+    expect(
+      selectCards(
+        [
+          {
+            ...a,
+            body: "partial, the project budget 最近有哪些计划？昨天讨论什么？",
+          },
+        ],
+        q,
+        false,
+        [],
+        [],
+      ),
+    ).toEqual([]);
+  }
+});
+
+test("time bounds use local calendar weeks across the year, never sending progress automatically", () => {
+  const date = new Date(2027, 0, 5, 12);
+  const recent = {
+    ...a,
+    id: "new",
+    updated: new Date(2027, 0, 4, 14).toISOString(),
+  };
+  const earlier = {
+    ...a,
+    id: "old",
+    updated: new Date(2026, 11, 31, 10).toISOString(),
+  };
+  const p1 = { ...recent, id: "progress-latest", progress: true };
+  const p2 = { ...earlier, id: "progress-earlier", progress: true };
+  const ranked = rankMemory(
+    [recent, earlier, p1, p2],
+    "blue-marker 上周",
+    false,
+    [],
+    [],
+    date,
+  );
+  expect(ranked.selected).toEqual([earlier]);
+  expect(ranked.progress).toEqual([p2, p1]);
+  expect(
+    rankMemory([recent, earlier], "blue-marker hier", false, [], [], date)
+      .selected,
+  ).toEqual([recent]);
+  expect(
+    rankMemory([recent, earlier], "지난주 blue-marker", false, [], [], date)
+      .selected,
+  ).toEqual([earlier]);
+  expect(
+    rankMemory([recent, earlier], "last month", false, [], [], date).selected,
+  ).toEqual([]);
+});
+
+test("a new session previews and can explicitly resume saved progress without saving or invoking chat", async () => {
+  const item = { ...c, body: "【待确认】北岸路线", id: "route" };
+  invoke.mockResolvedValue({
+    cards: [item, { ...item, id: "old", expires: "2001-01-01" }],
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /接着上次做/ }));
+  expect(screen.getByTestId("sent").textContent).toBe("");
+  expect(screen.getByRole("dialog").textContent).toContain("北岸路线");
+  fireEvent.click(screen.getByRole("button", { name: "仅本轮使用" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByTestId("sent").textContent).toBe("route");
+  fireEvent.click(screen.getByRole("checkbox"));
+  expect(screen.getByTestId("sent").textContent).toBe("");
+  expect(invoke.mock.calls.map(([name]) => name)).toEqual([
+    "assistant_memories",
+  ]);
+});
+
+test("changing branch or restricting context revokes a manual choice", async () => {
+  invoke.mockResolvedValue({ cards: [c] });
+  const { rerender } = render(<App />);
+  for (const props of [
+    { limited: true },
+    { skip: true },
+    { leaf: "different" },
+  ]) {
+    const check = await screen.findByRole("checkbox", { hidden: true });
+    fireEvent.click(check);
+    expect(screen.getByTestId("sent").textContent).toBe("c");
+    rerender(<App {...props} />);
+    expect(screen.getByTestId("sent").textContent).toBe("");
+    rerender(<App />);
+    expect(screen.getByTestId("sent").textContent).toBe("");
+  }
+});

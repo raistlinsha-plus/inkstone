@@ -135,6 +135,7 @@ function renderHome() {
     status: "ready" as const,
   });
   const manage = vi.fn();
+  const organize = vi.fn();
   const pin = vi.fn().mockResolvedValue(undefined);
   api.invoke.mockImplementation(async (command) => command === "wiki_topic_overview" ? undefined : {});
   render(
@@ -155,6 +156,7 @@ function renderHome() {
       pins={["m"]}
       onPin={pin}
       onManage={manage}
+      onOrganize={organize}
       onTopics={vi.fn()}
       busy={false}
       onProject={() => {}}
@@ -167,17 +169,19 @@ function renderHome() {
       onError={() => {}}
     />,
   );
-  return { manage, pin };
+  return { manage, pin, organize };
 }
 
 test("home only shows extraction actions for selected text notes and returns focus on clear", async () => {
-  const { manage } = renderHome();
+  const { manage, organize } = renderHome();
   fireEvent.click(screen.getByRole("button", { name: "管理此空间" }));
   expect(manage).toHaveBeenCalledOnce();
   expect(screen.queryByRole("button", { name: /知识图谱|属性表|提取属性|提取到图谱/ })).toBeNull();
   const note = screen.getByRole<HTMLInputElement>("checkbox", { name: "选择 guide.md" });
   fireEvent.click(note);
   fireEvent.click(screen.getByRole("checkbox", { name: "选择 report.json" }));
+  fireEvent.click(screen.getByRole("button", { name: "帮我整理 · 1" }));
+  expect(organize).toHaveBeenCalledWith(["m"]);
   expect(screen.getByRole("button", { name: "提取属性 · 1" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "提取到图谱 · 1" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "清除全部选择" }));

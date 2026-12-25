@@ -1,5 +1,18 @@
 # Known limitations
 
+**[Inkstone 4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+
+- **Desktop distribution.** The Mac package targets Apple Silicon on macOS 13 or later. The app is ad hoc signed without Apple notarization. Windows is experimental and source only. Keep the previous app and a matching verified backup before upgrading.
+- **Workbench.** Select 1–12 saved Markdown or text notes. Local extraction recognizes selected labels and patterns. Long or repeated entries can be omitted. Inspect passages before drawing conclusions. Compare two explicit CNY amounts, including 元 and 万元. Other currencies remain quotes. A saved working note can be undone while unchanged. A separately recorded decision remains in place.
+- **Organization.** Batches contain up to 20 notes. Sample counts and estimated fees are planning aids. Model assistance can incur provider charges. Inspect identities, amounts, scope and supporting lines before saving. Stopping a batch cannot recall a submitted request.
+- **Knowledge transfer.** A package can contain plaintext excerpts and personal decisions. It omits original files, service credentials, memory and standing permissions. Keep it private and use only trusted files. The package size limit is 48 MiB. Transfer depends on matching originals, skips ambiguous copies and preserves conflicting local records. Existing distinct graphs are not merged. Imported topics enter review. Generated comparison snapshots and tracking settings stay behind. Full backup is a separate operation.
+- **Memory and briefings.** Previously selected replies are background. Verify factual claims in current sources. Auto-resume can miss a relevant task or suggest an unwanted one. Check the preview. Excluding memory cards for a turn still saves the chat. A briefing covers checked materials only. Watch terms can miss paraphrases.
+- **Evaluation.** Read the [seven-way comparison](../evals/v3.7.2/RESULTS.md) for test conditions. Synthetic examples measure behavior on particular documents and questions. Long-term review effort and time saved on personal collections remain open questions.
+
+## Earlier release notes
+
+The sections below record constraints and test coverage at the versions shown.
+
 ## v3.7.0 · Mac build 10324
 
 The [3.7.0 release](DELIVERY-v3.7.0.en.md) requires Apple Silicon and macOS 13 or later. The DMG is ad hoc signed without Apple notarization. Windows support is experimental and source only. Keep the previous app and a matching full library backup. Markdown exports, schema templates and extraction progress cannot restore all graph facts and review decisions.
@@ -122,7 +135,7 @@ The v1.5 Windows engineering workflow covers an x64 build, per-user installation
 
 The public v1.7.0 source release targets macOS 13 or later on Apple Silicon. The separately distributed test DMG contains an ad hoc signed app with no Developer ID signature or Apple notarization. macOS may block first launch. Acceptance on a clean Mac remains pending. [Test DMG](https://github.com/raistlinsha-plus/inkstone/releases/tag/v1.7.0-macos-preview.1) · [Apple’s guide to security alerts](https://support.apple.com/en-us/102445) Native tests verified AppKit marked-text input and recovery after saving a conflicting document as a copy. System input-method candidate windows, manual VoiceOver use and long writing sessions still need testing. [Distribution procedure](MACOS_RELEASE.md) · [Public releases](https://github.com/raistlinsha-plus/inkstone/releases)
 
-The interface and the first companion season support English and Simplified Chinese. System dialogs, older messages and provider errors can follow their original language. Independent cross-language retrieval measurements remain pending. Tasks live in managed Markdown notes. An undated task appears in Tasks; a due date, follow-up date or scheduled work session gives it a place in Calendar. [User manual](USER-MANUAL.en.md)
+At this milestone the interface and the first companion season supported English and Simplified Chinese. System dialogs, older messages and provider errors can follow their original language. Independent cross-language retrieval measurements remain pending. Tasks live in managed Markdown notes. An undated task appears in Tasks; a due date, follow-up date or scheduled work session gives it a place in Calendar. [User manual](USER-MANUAL.en.md)
 
 ## Images and mind maps
 

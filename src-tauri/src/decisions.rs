@@ -12,12 +12,16 @@ use std::{
 };
 use tauri::State;
 
+pub(crate) mod transfer;
+pub(crate) mod note;
+pub(crate) mod reuse;
+
 const STALE: &str = "记录或来源已变化，请刷新后核对。 / Refresh and check the sources.";
 const INVALID: &str = "请核对决定、来源及空间。 / Check the decision, sources and space.";
 fn err(_: impl std::fmt::Display) -> String {
     "无法访问本机决策记录 / Local records unavailable".into()
 }
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
@@ -486,13 +490,13 @@ pub(crate) fn validate_snapshot(c: &Connection) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::{credentials, documents, evaluation_v086, models::Settings};
-    struct Fixture {
+    pub(super) struct Fixture {
         _dir: tempfile::TempDir,
-        state: AppState,
-        ws: Workspace,
+        pub(super) state: AppState,
+        pub(super) ws: Workspace,
     }
     impl Fixture {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             let state = evaluation_v086::isolated_state(
                 dir.path(),
@@ -529,7 +533,7 @@ mod tests {
                 role: "context".into(),
             }
         }
-        fn draft(&self) -> Draft {
+        pub(super) fn draft(&self) -> Draft {
             Draft {
                 id: uuid::Uuid::new_v4().to_string(),
                 revision: 0,

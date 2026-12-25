@@ -294,3 +294,32 @@
   background: var(--ui-selected);
   color: var(--ui-accent);
 }
+.sr-lookup {
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--ui-paper);
+}
+.sr-lookup > div {
+  margin-block-start: 10px;
+  border-block-start: 1px solid var(--ui-line);
+  padding-block-start: 10px;
+}
+.sr-lookup small {
+  margin: 4px 0 0 23px;
+}
+.sr-lookup .sr-check {
+  font-weight: 600;
+  align-items: baseline;
+}
+.sr-lookup input[type="checkbox"] {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.sr-lookup small.sr-lookup-example { color: var(--ui-accent); }
+.sr-lookup small.sr-lookup-warning {
+  margin-block-start: 10px;
+  margin-inline-start: 0;
+  background: var(--ui-warning-surface);
+  color: var(--ui-warning-text);
+}

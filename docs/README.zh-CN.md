@@ -1,10 +1,27 @@
-# 砚台 Inkstone · 写进笔记的事，下次直接问
+# 砚台 Inkstone · 从一篇笔记到一次有据可查的决定
 
-[English](../README.md) · **[下载 3.7.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [免安装体验](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#knowledge) · [快速开始](QUICKSTART.md) · [更新说明](DELIVERY-v3.7.0.md)
+**[下载 4.0.0 正式版 · Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [免安装试用工作台](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#workbench) · [用户手册](USER-MANUAL.zh-CN.md) · [更新说明](DELIVERY-v4.0.0.md) · [English](../README.md)
 
-**3.7.0 正式版 · Mac 构建 10324**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[升级前请备份](LOCAL-INSTALLATION.md)。
+**4.0.0 正式版 · Mac 构建 10341**　适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。[安装与升级前备份](QUICKSTART.md)
 
-砚台是一款本地 Markdown 笔记应用。把多篇计划里的预算、负责人排成表，沿着知识图谱跨篇提问，再点开每条引用核对原文。
+北岸活动预算 1,200 元，南岸多花 400 元，但有室内场地。为了防雨，多花这笔钱值得吗？在**工作台**选中两份方案，先看差额，再对照支持理由和异议，最后把要核实的事变成任务。这个例子全程在 Mac 本机完成，无需模型密钥。
+
+[![两份阅读活动方案相差 400 元，预算、反对意见和支持理由均可打开原句](assets/v400/workbench-zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#workbench)
+
+**跟着试一次**　将[两篇示例](USER-MANUAL.zh-CN.md#用工作台比较两个方案)保存在同一空间，在「文档 → 空间设置 → 工作台」依次勾选。点文档名和行号就地查看上下文。在要跟进的待办旁点「加入任务」，预览 Markdown 后确认新建笔记。原文保持不变，打开笔记前可在回执页撤回。
+
+[详细功能说明](PRODUCT.md) · [从 0.x 到 4.0 的开发历程](HISTORY.zh-CN.md) · [版本记录](../CHANGELOG.md) · [下载与验证](DELIVERY-v4.0.0.md)
+
+## 让下一次整理更省事
+
+| 遇到的事 | 可以这样处理 |
+| --- | --- |
+| 接手一个装满旧资料的文件夹 | 先预演范围，每批核对 20 篇，复用已确认的属性、关系和带出处的专题草稿，中途可暂停、续做 |
+| 想找回上一次讨论的原话 | 搜索所选分支的历史，挑出这次要用的内容。回答偏好能纠正，也能临时不用 |
+| 隔几天回来，有人改了原文 | 开启「自上次以来」，按关注词查看受影响的已跟踪决定、专题和任务，将可见条目起草为周报 |
+| 想把整理好的知识带到另一个空间 | 先迁原文，在目标空间预演知识包。核对缺失与冲突后再写入，凭据和持续授权留在原处 |
+
+[功能导览](PRODUCT.md)串起日常写作与研究，[知识指南](KNOWLEDGE.md)讲解图谱和专题 Wiki，[检索对照](../evals/v3.7.2/RESULTS.md)区分找齐原文和回答正确。
 
 ## 用回答做一次决定
 
@@ -29,7 +46,7 @@ Markdown 支持行内和独立公式。界面新增繁體中文、日本語、�
 
 **预算改了，哪里还要跟着改？** 在空间概览点「检查影响」，按来源查看带版本引用的笔记、任务、专题、属性和图谱。手写内容与任务状态保持原样。
 
-[下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-3.7.0-knowledge.zip) · [图谱练习](KNOWLEDGE.md) · [问答如何选取证据](QA-PIPELINE.zh-CN.md)
+[下载练习笔记](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-4.0.0-knowledge.zip) · [图谱练习](KNOWLEDGE.md) · [问答如何选取证据](QA-PIPELINE.zh-CN.md)
 
 截图使用虚构资料。普通问答、模型提取和专题整理可能向配置的服务发送所选内容，发送前请核对范围。
 
@@ -88,19 +105,19 @@ Markdown 支持行内和独立公式。界面新增繁體中文、日本語、�
 
 **还可以**　[用本机 OCR 找照片](USER-MANUAL.zh-CN.md) · [整理专题 Wiki](PRODUCT.md) · [追溯原文变化](https://raistlinsha-plus.github.io/inkstone/?lang=zh-CN#brief-demo) · [备份与恢复](USER-MANUAL.zh-CN.md)
 
-## 从 3.7.0 公开源码开始
+## 从 4.0.0 公开源码开始
 
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v3.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
 1. 新安装默认进入「AI 问答」。打开「文档 → 我的文档」，在空间首页选择「从资料到第一条回答 → 用示例体验」。即使还没配置模型，也可以用关键词搜索笔记并打开原段落。
-2. 使用 AI 时，在「模型与设置」添加兼容的问答服务。导入一份活动计划和一份复盘，提问“实际与计划差在哪里？”，点开引用核对。界面可切换简体中文或英文，回答语言可另行设置。
+2. 使用 AI 时，在「模型与设置」添加兼容的问答服务。导入一份活动计划和一份复盘，提问“实际与计划差在哪里？”，点开引用核对。界面支持八种语言，回答语言可另行设置。
 3. 运行 `npm run bundle` 可在本机构建独立应用，构建采用临时签名。已有日常安装时，先备份并校验资料，再进行替换。[安装、备份与回退](LOCAL-INSTALLATION.md)
 
 ## 哪些资料留在本机
@@ -117,7 +134,8 @@ npm run desktop
 | 日常操作 | [操作手册](USER-MANUAL.zh-CN.md) | [User manual](USER-MANUAL.en.md) |
 | 产品功能 | [产品介绍](PRODUCT.md) | [Product tour](PRODUCT.en.md) |
 | 把笔记串起来 | [属性提取与知识图谱](KNOWLEDGE.md) | [Properties and graph](KNOWLEDGE.en.md) |
-| 3.7.0 正式版 | [安装与升级](DELIVERY-v3.7.0.md) | [Install and upgrade](DELIVERY-v3.7.0.en.md) |
+| 4.0.0 正式版 | [安装与升级](DELIVERY-v4.0.0.md) | [Install and upgrade](DELIVERY-v4.0.0.en.md) |
+| 3.7 历史版本 | [安装与升级](DELIVERY-v3.7.0.md) | [Install and upgrade](DELIVERY-v3.7.0.en.md) |
 | 3.4 离线练习 | [批量映射属性](DELIVERY-v3.4.0.md) | [Map properties in batches](DELIVERY-v3.4.0.en.md) |
 | 3.3 模板与核对 | [核对预算与作者](DELIVERY-v3.3.0.md) | [Budget and author exercises](DELIVERY-v3.3.0.en.md) |
 | 3.2 图谱与问答 | [两篇笔记练习](DELIVERY-v3.2.0.md) | [Two-note exercise](DELIVERY-v3.2.0.en.md) |

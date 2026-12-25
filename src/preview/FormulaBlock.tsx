@@ -49,6 +49,27 @@ export default function FormulaBlock({
     if (!valid) host.textContent = raw;
     setInvalid(!valid);
     onValidity?.(valid);
+    // Focus only scrollable formulas. Keep the MathML subtree exposed to readers.
+    function update() {
+      if (host.scrollWidth > host.clientWidth + 1) {
+        host.tabIndex = 0;
+        host.setAttribute("role", "group");
+        host.setAttribute(
+          "aria-label",
+          t("长公式，可左右滚动", "Long formula, scroll horizontally"),
+        );
+      } else {
+        for (const key of ["tabindex", "role", "aria-label"])
+          host.removeAttribute(key);
+      }
+    }
+    update();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(update);
+      observer.observe(host);
+      if (host.firstElementChild) observer.observe(host.firstElementChild);
+      return () => observer.disconnect();
+    }
   }, [source, display, raw, onValidity]);
   return (
     <span
@@ -56,7 +77,17 @@ export default function FormulaBlock({
       className="note-formula"
       data-display={display}
       data-invalid={invalid || undefined}
-      aria-label={t("公式", "Formula")}
+      onKeyDown={(event) => {
+        if (
+          event.currentTarget.tabIndex === 0 &&
+          (event.key === "ArrowLeft" || event.key === "ArrowRight")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.scrollLeft +=
+            event.key === "ArrowLeft" ? -60 : 60;
+        }
+      }}
       title={
         invalid
           ? t(

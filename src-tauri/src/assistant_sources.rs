@@ -116,6 +116,8 @@ pub struct Trace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) graph_revision: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lookup: Option<LookupReceipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_context: Option<HistoryContext>,
     pub steps: Vec<String>,
     pub unread: Vec<String>,
@@ -125,6 +127,18 @@ pub struct Trace {
     pub(crate) inventory: Option<crate::assistant_runtime::inventory::Receipt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) outline: Option<OutlineCoverage>,
+}
+
+// Only record route metadata. The document IDs, hashes and visible references
+// stay with the existing, scope-checked answer sources.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LookupReceipt {
+    pub kind: String,
+    pub searches: usize,
+    pub sources: usize,
+    pub outcome: String,
+    pub via_wiki: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -259,6 +273,19 @@ pub fn validate_metadata(sources: &serde_json::Value, base: usize) -> Result<(),
 
 pub fn validate_trace(value: &serde_json::Value) -> Result<(), String> {
     let trace: Trace = serde_json::from_value(value.clone()).map_err(|_| "查阅轨迹格式无效")?;
+    if trace.lookup.as_ref().is_some_and(|r| {
+        trace.route != "local" || trace.reading.is_some() || trace.inventory.is_some()
+            || !matches!(r.outcome.as_str(), "complete" | "partial" | "ambiguous" | "missing" | "limit")
+            || r.sources > 12 || r.via_wiki && r.kind != "decision"
+            || match r.kind.as_str() {
+                "identity" => r.searches > 2,
+                "comparison" => r.searches != 0,
+                "decision" => r.searches > 1 || r.sources > 2,
+                _ => true,
+            }
+    }) {
+        return Err("本机查找轨迹超出范围".into());
+    }
     if trace.history_context.as_ref().is_some_and(|h| h.used > h.available || h.available > 200 || h.used > 32) {
         return Err("对话上下文范围无效".into());
     }

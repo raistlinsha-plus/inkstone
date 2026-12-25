@@ -1,14 +1,16 @@
 # Get started with Inkstone on Mac
 
-**[Download 3.7.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)** · [Release notes](DELIVERY-v3.7.0.en.md) · [Desktop guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 4.0.0 for Mac · Build 10341](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Release notes](DELIVERY-v4.0.0.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
-Build 10324 runs on Apple Silicon with macOS 13 or later. The DMG is ad hoc signed and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
+For Apple Silicon with macOS 13 or later. The DMG uses an ad hoc signature and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
 
-**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
+[Install on Mac](#install-inkstone-400-for-mac) · [Run from source](#run-the-400-source) · [Development history](HISTORY.md)
+
+**Start with a local comparison.** In **Documents**, save two Markdown notes in the same space. Put `Budget: CNY 1200` in one and `Budget: CNY 1600` in the other. Use the settings beside the space name to open the workbench. Select both notes, choose **Read & compare**, check the CNY 400 difference and open each quote. Preview the working note before saving. This exercise needs no model key. [Try the full example with objections and tasks](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench)
 
 ## Ask your own notes first
 
-[Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
+[Try two linked notes](DELIVERY-v3.8.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
 
 Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
@@ -37,28 +39,28 @@ None of these exercises needs an API key. [Compare properties, graph queries and
 
 **Use your own model.** Unzip the [exercise](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-2.0.4-workshop.zip) and import just the two notes in `en` into a new space. Keep the answer key in `START-HERE.md` outside the space. After connecting a model, open Announcement and choose **Ask about this document**. Next, attach the space in **AI chat**. Ask both times, “Where and when should guests arrive on 18 December?” Open each citation to see when the correction becomes available.
 
-## Install Inkstone 3.7.0 for Mac
+## Install Inkstone 4.0.0 for Mac
 
-Open the [3.7.0 release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0) and download `Inkstone-v3.7.0-macos-arm64.dmg` and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, save your work, back up your library and quit the old app before replacing it. Open the disk image and drag Inkstone into Applications. This package is for macOS 13 or later on Apple Silicon.
+Open the [4.0.0 release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) and download `Inkstone-v4.0.0-macos-arm64.dmg` and its `SHA256SUMS.txt` under **Assets**. In that directory, verify the file with `shasum -a 256 -c SHA256SUMS.txt`. If you already have Inkstone, save your work, back up your library and quit the old app before replacing it. Open the disk image and drag Inkstone into Applications. This package is for macOS 13 or later on Apple Silicon.
 
 The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
 
-## Run the 3.7.0 source
+## Run the 4.0.0 source
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v3.7.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v3.7.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)
 
 ## Check the scope of a question
 
-A new empty library opens in AI chat. Connect a chat service and select or enter a model ID, or open Documents for the offline exercise. Try a general question beside an open note, then ask for a summary of the note. Review the source indicator before sending each turn. [2.0 guide](USER-MANUAL.en.md)
+A new empty library opens in AI chat. Connect a chat service and select or enter a model ID, or open Documents for the offline exercise. Try a general question beside an open note, then ask for a summary of the note. Review the source indicator before sending each turn. [User guide](USER-MANUAL.en.md)
 
 ## Try it without a model key
 

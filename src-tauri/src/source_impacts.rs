@@ -1,5 +1,6 @@
 //! Read-only reverse lookup of explicit dependencies in a managed space.
 //! A stale link can point to work to inspect. It never supplies answer text.
+pub(crate) mod digest;
 use crate::{
     attributes, brief, chunk_manager, db, files, library, models::Workspace, wiki, AppState,
 };
@@ -19,6 +20,8 @@ pub(crate) struct Affected {
     topics: BTreeSet<String>,
     notes: BTreeSet<String>,
     tasks: BTreeSet<String>,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    decisions: BTreeSet<String>,
 }
 
 #[derive(Default, Serialize)]
@@ -27,6 +30,10 @@ pub(crate) struct Report {
     changes: BTreeMap<String, Affected>,
     skipped: usize,
     checked: usize,
+    #[serde(skip)]
+    hashes: HashMap<String, String>,
+    #[serde(skip)]
+    hits: BTreeSet<String>,
 }
 
 fn source(url: &str) -> Option<(&str, &str)> {
@@ -83,6 +90,14 @@ fn err(e: impl ToString) -> String {
     e.to_string()
 }
 fn scan(data: &Path, ws: &Workspace, space: &str) -> Result<Report, String> {
+    scan_for(data, ws, space, None)
+}
+fn scan_for(
+    data: &Path,
+    ws: &Workspace,
+    space: &str,
+    watch: Option<&str>,
+) -> Result<Report, String> {
     if library::project_at_root(data, &ws.root).as_deref() != Some(space)
         || crate::organization::is_archived(data, space)?
     {
@@ -94,15 +109,15 @@ fn scan(data: &Path, ws: &Workspace, space: &str) -> Result<Report, String> {
         db.pragma_query_value(None, "data_version", |r| r.get::<_, i64>(0))
             .map_err(err)
     };
-    let watch = |path: &Path| -> Result<_, String> {
+    let watch_db = |path: &Path| -> Result<_, String> {
         if path.try_exists().map_err(err)? {
             crate::maintenance::open_snapshot_db(path).map(Some)
         } else {
             Ok(None)
         }
     };
-    let topics = watch(&data.join("wiki.sqlite3"))?;
-    let journal = watch(&data.join("assistant.sqlite3"))?;
+    let topics = watch_db(&data.join("wiki.sqlite3"))?;
+    let journal = watch_db(&data.join("assistant.sqlite3"))?;
     let stamp = || -> Result<_, String> {
         Ok((
             version(&catalog)?,
@@ -145,6 +160,13 @@ fn scan(data: &Path, ws: &Workspace, space: &str) -> Result<Report, String> {
         };
         if !path.to_ascii_lowercase().ends_with(".txt") {
             citations(&body, &id, &mut edges)
+        }
+        if watch.is_some_and(|q| {
+            !q.is_empty()
+                && (path.to_lowercase().contains(q)
+                    || files::reading_text(&body).to_lowercase().contains(q))
+        }) {
+            result.hits.insert(id.clone());
         }
         hashes.insert(id, files::hash(&body));
     }
@@ -205,6 +227,12 @@ fn scan(data: &Path, ws: &Workspace, space: &str) -> Result<Report, String> {
         } else {
             row.notes.insert(target);
         }
+    }
+    if watch.is_some() {
+        if let Some(db) = journal.as_ref() {
+            digest::tracked(db, space, &hashes, changes)?;
+        }
+        result.hashes = hashes;
     }
     if before != stamp()? || crate::organization::is_archived(data, space)? {
         return Err("资料或权限已改变，请重新检查。 / Sources changed. Please check again.".into());

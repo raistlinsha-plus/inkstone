@@ -1,8 +1,25 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**当前公开版为 [3.7.0 正式版（10324）](DELIVERY-v3.7.0.md)。** [领域模板](../src/knowledge/graph/domains.json)供图谱面板和原生回归测试共用。显式保存后，空间本体、主体、来源与事实写入本地 SQLite 目录库。[变更核对](../src-tauri/src/graph/revision.rs)重新定位原句，核验主体与字段，再判断能否沿用裁决。[离线配对评测](../evals/v3.3/README.md)分别检查普通检索、图谱融合和允许本机直答的问答路径。
+**[4.0.0 正式版 · Mac 构建 10341](DELIVERY-v4.0.0.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
 
-**上一公开版为 [v3.3.1（10311）](DELIVERY-v3.3.1.md)。** 从 v2.0.0 到 v2.0.4，`package-lock.json` 与 `src-tauri/Cargo.lock` 里变化的只有 Inkstone 自身的版本号。这期间的问答、日历和设置变化来自应用代码。排查这几版的行为差异，可直接从后文的改动模块入手。
+## 4.0 · 比较、草稿与保存
+
+[工作台取材](../src-tauri/src/dossier.rs)在当前空间内读取 1–12 篇保存过的笔记。按行识别预算、支持、异议、既有决定和待办，保留文档 ID、行号、内容摘要与不完整提示。人民币金额沿用[图谱金额解析](../src-tauri/src/graph/notation.rs)，统一为整数分。用户可改选两笔金额，先看原句，再预览 Markdown。独立工作笔记与[决定记录](../src-tauri/src/decisions.rs)分别确认。
+
+## 3.8–3.9 · 分批整理、迁移与接续
+
+| 入口 | 关键代码 | 数据边界 |
+| --- | --- | --- |
+| 自动整理 | [批次调度](../src-tauri/src/organize/queue.rs) · [写入与撤销](../src-tauri/src/organize/apply.rs) | 估算和变更检查在本机运行。模型请求有范围和次数限制，批次需用户核对 |
+| 知识迁移 | [迁移服务](../src-tauri/src/knowledge_transfer.rs) · [真实临时库测试](../src-tauri/src/knowledge_transfer/tests.rs) | 指定类别导出。系统面板选文件，只读预演，重新核对内容摘要与目标后写入。敏感配置和持续授权留在原库 |
+| 问答记忆 | [本机查找](../src-tauri/src/assistant_recall.rs) · [输入识别](../src/assistant/memoryIntent.ts) | 已选分支、记忆条目和本轮引用分开。对话背景不能代替原文证据 |
+| 本机简报 | [自上次以来](../src/space/Digest.tsx) · [来源影响](../src-tauri/src/source_impacts.rs) | 按空间核对与标记变化，周报草稿留给用户编辑和复制 |
+
+## 早期图谱和源码对照
+
+[领域模板](../src/knowledge/graph/domains.json)供图谱面板和原生回归测试共用。显式保存后，空间本体、主体、来源与事实写入本地 SQLite 目录库。[变更核对](../src-tauri/src/graph/revision.rs)重新定位原句，核验主体与字段，再判断能否沿用裁决。[离线配对评测](../evals/v3.3/README.md)分别检查普通检索、图谱融合和允许本机直答的问答路径。
+
+[v3.3.1 交付背景](DELIVERY-v3.3.1.md)。 从 v2.0.0 到 v2.0.4，`package-lock.json` 与 `src-tauri/Cargo.lock` 里变化的只有 Inkstone 自身的版本号。这期间的问答、日历和设置变化来自应用代码。排查这几版的行为差异，可直接从后文的改动模块入手。
 
 ## 3.7.0 · 按需查找与复核
 
@@ -58,7 +75,7 @@
 
 `toolchain.json` 固定 Node.js 24.14.0、npm 11.9.0、Rust 1.99.1 和默认目标 `aarch64-apple-darwin`。Rust 工程采用 2021 edition，桌面应用和命令行工具同属 `src-tauri/Cargo.toml` 声明的工作区。前端由 TypeScript 编译检查、Vite 生成静态资源，桌面端由 Tauri 加载。安装好的 Mac 应用使用系统 WebKit，日常运行无需另开 Node.js 开发服务器。
 
-`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v3.7.0 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
+`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.0.0 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
 
 以下组件版本取自两份锁文件。前端文件从 `src` 起算，原生模块从 `src-tauri/src` 起算。定位构建入口可看根目录 `package.json` 与 `scripts/desktop.mjs`。
 

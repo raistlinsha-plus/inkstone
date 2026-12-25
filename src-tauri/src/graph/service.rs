@@ -25,7 +25,7 @@ fn allowed(path: &str) -> bool {
         .iter()
         .any(|suffix| path.to_lowercase().ends_with(suffix))
 }
-fn inputs(
+pub(super) fn inputs(
     c: &Connection,
     ws: &Workspace,
     space: &str,

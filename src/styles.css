@@ -2641,7 +2641,36 @@ a {
   width: 100%;
   accent-color: #4f7a65;
 }
+.import-modal .import-paths,
+.import-modal .import-results {
+  flex: none;
+  overflow-wrap: anywhere;
+}
+.import-modal .import-item {
+  grid-template-columns: minmax(0, 1fr) minmax(auto, 46%);
+}
+.import-modal .import-item button {
+  white-space: normal;
+}
+.import-modal .import-pick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.import-modal .import-pick p { width: 100%; margin: 2px 0; }
+.import-modal.import-done .import-pick {
+  padding: 0;
+  border: 0;
+  margin: 0 0 14px;
+  justify-content: flex-start;
+  background: transparent;
+}
+.import-modal.import-done .import-pick > :is(svg, p) { display: none; }
+.import-modal.import-done .import-pick .button { margin-inline: 0; }
 .import-modal .modal-actions {
+  flex-wrap: wrap;
   padding-top: 16px;
   flex-shrink: 0;
 }

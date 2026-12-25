@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { translate as t } from "../i18n";
-import { markdown, type Entry } from "./Decisions";
+import { markdown, noteLabels, type Entry } from "./Decisions";
 
 type Props = { project: string; entry: Entry; onCreated?: () => Promise<void> };
 function current({ draft, references }: Entry) {
@@ -54,7 +54,11 @@ export function DecisionNote(props: Props) {
 function Note({ project, entry, onCreated }: Props) {
   const [preview, show] = useState("");
   const [name, rename] = useState("");
-  const [saved, finish] = useState("");
+  const [saved, finish] = useState<{
+    title: string;
+    created: boolean;
+    indexed: boolean;
+  }>();
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
   const generation = useRef(0);
@@ -97,43 +101,39 @@ function Note({ project, entry, onCreated }: Props) {
     const token = generation.current;
     wait(true);
     warn("");
-    let writing = false;
     try {
-      // The native reader checks the active space and re-reads indexed sources.
-      // Only the newest saved revision may be copied, even when history exists.
-      const [fresh] = await invoke<Entry[]>("decision_list", {
-        project,
-        id: entry.draft.id,
-        beforeRevision: null,
-      });
-      if (generation.current !== token) return;
-      if (
-        !fresh ||
-        !current(fresh) ||
-        fresh.at !== entry.at ||
-        fresh.draft.id !== entry.draft.id ||
-        fresh.draft.revision !== entry.draft.revision ||
-        fresh.draft.expires !== entry.draft.expires ||
-        fresh.draft.anchors.some(
-          (a, i) =>
-            a.hash !== entry.draft.anchors[i]?.hash ||
-            a.documentId !== entry.draft.anchors[i]?.documentId,
-        ) ||
-        fresh.draft.anchors.length !== entry.draft.anchors.length ||
-        markdown(fresh) !== markdown(entry) ||
-        (save && markdown(fresh) !== preview)
-      ) {
-        show("");
-        warn(invalid);
-        return;
-      }
+      const { draft, at } = entry;
       if (!save) {
+        const [fresh] = await invoke<Entry[]>("decision_list", {
+          project,
+          id: draft.id,
+          beforeRevision: null,
+        });
+        if (generation.current !== token) return;
+        if (
+          !fresh ||
+          !current(fresh) ||
+          fresh.at !== at ||
+          fresh.draft.id !== draft.id ||
+          fresh.draft.revision !== draft.revision ||
+          fresh.draft.expires !== draft.expires ||
+          fresh.draft.anchors.length !== draft.anchors.length ||
+          fresh.draft.anchors.some(
+            (a, i) =>
+              a.hash !== draft.anchors[i].hash ||
+              a.documentId !== draft.anchors[i].documentId ||
+              a.startLine !== draft.anchors[i].startLine ||
+              a.endLine !== draft.anchors[i].endLine ||
+              a.role !== draft.anchors[i].role,
+          ) ||
+          markdown(fresh) !== markdown(entry)
+        ) {
+          warn(invalid);
+          return;
+        }
         rename(
           Array.from(
-            fresh.draft.decision
-              .replace(illegal, " ")
-              .trim()
-              .replace(/^\.+/, ""),
+            draft.decision.replace(illegal, " ").trim().replace(/^\.+/, ""),
           )
             .slice(0, 48)
             .join(""),
@@ -141,27 +141,57 @@ function Note({ project, entry, onCreated }: Props) {
         show(markdown(fresh));
         return;
       }
-      writing = true;
-      const doc = await invoke<{ title: string }>("library_create_document", {
-        projectId: project,
-        title,
-        content: preview,
+      // The backend re-reads the newest revision and checks its exact rendered
+      // Markdown before creating one managed document per saved version.
+      const doc = await invoke<{
+        title: string;
+        created: boolean;
+        indexed: boolean;
+      }>("decision_save_note", {
+        project,
+        request: {
+          id: draft.id,
+          revision: draft.revision,
+          at,
+          title,
+          preview,
+          labels: noteLabels(entry),
+        },
       });
-      void onCreated?.().catch(() => {});
-      if (generation.current === token) {
-        show("");
-        finish(doc.title);
-      }
-    } catch {
+      if (
+        !doc?.title ||
+        typeof doc.created !== "boolean" ||
+        typeof doc.indexed !== "boolean"
+      )
+        throw Error("Invalid receipt");
       if (generation.current !== token) return;
       show("");
+      finish(doc);
+      void onCreated?.().catch(() => {});
+    } catch (e) {
+      if (generation.current !== token) return;
+      if (String(e).startsWith("BUSY:")) {
+        warn(
+          t(
+            "请等当前问答或资料更新完成后再试。",
+            "Wait for the current answer or update to finish, then try again.",
+          ),
+        );
+        return;
+      }
+      show("");
       warn(
-        writing
+        String(e) === "DECISION_NOTE_TRASHED"
           ? t(
-              "未确认保存结果，请先检查文档列表。",
-              "Save unconfirmed. Check the document list first.",
+              "该版本的笔记在回收站，请先恢复。",
+              "Restore the note for this version from Trash first.",
             )
-          : invalid,
+          : !save || String(e).includes("Refresh and check the sources.")
+            ? invalid
+            : t(
+                "未确认保存结果，请先检查文档列表。",
+                "Save unconfirmed. Check the document list first.",
+              ),
       );
     } finally {
       if (generation.current === token) {
@@ -174,7 +204,13 @@ function Note({ project, entry, onCreated }: Props) {
   if (saved)
     return (
       <p role="status">
-        {t("已保存", "Saved")} · {saved}
+        {saved.created
+          ? t("已保存", "Saved")
+          : t("本版本已另存", "This version was already saved")}{" "}
+        · {saved.title}
+        {!saved.indexed && (
+          <small> · {t("索引待更新。", "Index update pending.")}</small>
+        )}
       </p>
     );
   return (
@@ -209,8 +245,8 @@ function Note({ project, entry, onCreated }: Props) {
           </label>
           <small>
             {t(
-              "在当前空间新建可检索的独立笔记，重名自动编号。来源变更或删除后，副本仍会保留。",
-              "Creates a separate, searchable note in this space. Duplicate names are numbered. The copy remains when sources change or are deleted.",
+              "每个版本只创建一份笔记。它可被本空间检索，删除决定或来源不会删除笔记。",
+              "Creates one searchable note per version in this space. Deleting the decision or its sources keeps the note.",
             )}
           </small>
           <header>

@@ -37,6 +37,7 @@ export interface Rules {
   perDocument: number;
   wiki: boolean;
   localLookup?: boolean;
+  gapLookup?: boolean;
   expandParents: boolean;
   deduplicate: boolean;
   minScore: number | null;
@@ -59,6 +60,7 @@ export const defaults: Rules = {
   perDocument: 12,
   wiki: true,
   localLookup: true,
+  gapLookup: false,
   expandParents: true,
   deduplicate: true,
   minScore: null,
@@ -529,20 +531,47 @@ export function SpaceRulesPanel({
                 )}
               </small>
             </label>
-            <label className="sr-check">
-              <input
-                type="checkbox"
-                checked={draft.localLookup !== false}
-                onChange={(e) => patch({ localLookup: e.target.checked })}
-              />
-              {t("在本机查找跨篇关系和比较项目", "Look up links and compare projects locally")}
-            </label>
-            <small className="sr-wide">
-              {t(
-                "在本轮范围内按编号最多补查两次原文，或生成临时比较表。不会建立图谱或增加模型调用。",
-                "Check up to two more sources by ID or compare projects within this scope. No saved graph or extra model call.",
+            <div className="sr-wide sr-lookup">
+              <label className="sr-check">
+                <input
+                  type="checkbox"
+                  checked={draft.localLookup !== false}
+                  onChange={(e) => patch({
+                    localLookup: e.target.checked,
+                    gapLookup: e.target.checked && !!draft.gapLookup,
+                  })}
+                />
+                {t("在本机查找跨篇关系和比较项目", "Look up links and compare projects locally")}
+              </label>
+              <small>
+                {t(
+                  "在本轮范围内按编号最多补查两次原文，或生成临时比较表。不会建立图谱或增加模型调用。",
+                  "Check up to two more sources by ID or compare projects within this scope. No saved graph or extra model call.",
+                )}
+              </small>
+              {draft.localLookup !== false && (
+                <div>
+                  <label className="sr-check">
+                    <input
+                      type="checkbox"
+                      checked={!!draft.gapLookup}
+                      onChange={(e) => patch({ gapLookup: e.target.checked })}
+                    />
+                    {t("同时核对决定与反对意见", "Check decisions and objections together")}
+                  </label>
+                  <small>
+                    {t("根据评审编号补查原文。找不到反对意见时，会标明缺少的依据。", "Follow review IDs to the original notes. Missing objections are flagged.")}
+                  </small>
+                  {draft.gapLookup && <small className="sr-lookup-example">
+                    {t("例如，松林改造的支持理由和反对意见分别是什么？", "Example in Chinese: 松林改造的支持理由和反对意见分别是什么？")}
+                  </small>}
+                </div>
               )}
-            </small>
+              {draft.localLookup !== false && (draft.mode === "keyword" || draft.limit < 2 || draft.recall < 2) &&
+                <small className="sr-lookup-warning" role="status">
+                  {t("当前设置会跳过补查。请使用非纯关键词模式，候选数和返回数至少为 2。", "Lookup is skipped. Use a mode other than keyword-only and set both limits to at least 2.")}
+                </small>}
+            </div>
             <label className="sr-check">
               <input
                 type="checkbox"

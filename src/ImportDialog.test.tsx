@@ -420,3 +420,54 @@ test("near-identical files reveal their source paths before import", async () =>
   expect(screen.getByText("/修订/通知.docx")).toBeTruthy();
   expect(screen.getByText("须知.pdf")).toBeTruthy();
 });
+
+test("organize is opt-in and scoped to this import's new text notes, never existing copies or unrelated projects", async () => {
+  const onOrganize = vi.fn();
+  const ids = ["old", "fresh", "image", "other"];
+  const docs = ids.map((id) => ({
+    id,
+    projectId: id === "other" ? "b" : "p",
+    path: id + (id === "image" ? ".png" : ".md"),
+    title: id,
+    status: "ready" as const,
+    updated: 1,
+    opened: 1,
+    source: "copy",
+  }));
+  api.invoke.mockResolvedValueOnce({
+    jobId: "new",
+    projectId: "p",
+    cancelled: false,
+    warnings: [],
+    items: docs.map((doc) => ({
+      source: doc.path,
+      status: doc.id === "old" ? "skipped" : "imported",
+      documentId: doc.id,
+      message: "",
+    })),
+  });
+  render(
+    <ImportDialog
+      view={{
+        projects: [{ id: "p", title: "空间" }],
+        documents: docs,
+        pendingImports: [],
+      }}
+      projectId="p"
+      initialPaths={docs.map((d) => d.path)}
+      onBusy={vi.fn()}
+      onFinished={async () => {}}
+      onOpen={vi.fn()}
+      onClose={vi.fn()}
+      onOrganize={onOrganize}
+    />,
+  );
+  const start = screen.getByRole("button", { name: "复制导入" });
+  await waitFor(() => expect(start.matches(":disabled")).toBe(false));
+  expect(screen.queryByRole("button", { name: /整理新笔记/ })).toBeNull();
+  fireEvent.click(start);
+  const organize = await screen.findByRole("button", { name: "整理新笔记 · 1" });
+  expect(onOrganize).not.toHaveBeenCalled();
+  fireEvent.click(organize);
+  expect(onOrganize).toHaveBeenCalledWith("p", ["fresh"]);
+});

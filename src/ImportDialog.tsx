@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Upload, X } from "lucide-react";
+import { Sparkles, Upload, X } from "lucide-react";
 import ModalDialog from "./ModalDialog";
+import { eligibleNotes } from "./library";
 import type {
   LibraryView,
   ImportTask,
@@ -21,6 +22,7 @@ interface Props {
   onFinished: (r: ImportResult) => Promise<void>;
   onBusy: (busy: boolean) => void;
   onOpen: (id: string) => void;
+  onOrganize?: (project: string, ids: string[]) => void;
 }
 export default function ImportDialog({
   view,
@@ -32,6 +34,7 @@ export default function ImportDialog({
   onFinished,
   onBusy,
   onOpen,
+  onOrganize,
 }: Props) {
   const [project, setProject] = useState(task?.projectId ?? projectId),
     [paths, setPaths] = useState(task?.paths ?? initialPaths),
@@ -254,6 +257,15 @@ export default function ImportDialog({
     const name = path.split(/[\\/]/).at(-1) || path;
     return sourceNames.get(name) === path ? name : path;
   }
+  // Use the refreshed library IDs. A duplicate may point to a pre-existing private note.
+  const ready = result && !locked && onOrganize && target && !result.cancelled && result.projectId === target.id
+    ? new Set(eligibleNotes(view.documents, target.id).map((d) => d.id))
+    : undefined;
+  const newNotes = ready
+    ? [...new Set(imported.flatMap((item) =>
+        item.documentId && ready.has(item.documentId) ? [item.documentId] : [],
+      ))]
+    : [];
   const complete =
     !!result &&
     !result.cancelled &&
@@ -263,7 +275,7 @@ export default function ImportDialog({
   return (
     <ModalDialog
       label={msg("导入本地文档")}
-      className="import-modal"
+      className={complete ? "import-modal import-done" : "import-modal"}
       busy={locked}
       onClose={close}
     >
@@ -333,7 +345,7 @@ export default function ImportDialog({
           {msg("选择文件夹")}
         </button>
       </div>
-      {paths.length > 0 && (
+      {!complete && paths.length > 0 && (
         <ul className="import-paths">
           {paths.map((p) => (
             <li key={p} title={p}>{location(p)}</li>
@@ -343,7 +355,7 @@ export default function ImportDialog({
       {paths.length > 0 && target && !preview && !previewError && (
         <p role="status">{t("正在检查导入内容…", "Checking files…")}</p>
       )}
-      {preview && (
+      {!complete && preview && (
         <div className="import-preview" role="status">
           <p>
             {t("导入预检", "Import preview")} · {preview.documents}{" "}
@@ -377,7 +389,7 @@ export default function ImportDialog({
           </button>
         </div>
       )}
-      <div className="import-options">
+      {!complete && <div className="import-options">
         <label>
           <input
             type="checkbox"
@@ -404,13 +416,13 @@ export default function ImportDialog({
           />
           {msg("一并复制源目录范围内的相对图片")}
         </label>
-      </div>
-      <p className="preview-help">
+      </div>}
+      {!complete && <p className="preview-help">
         {t(
           "PDF（Mac）和 DOCX 原件每份最多 8 MB，提取后正文最多 32 MiB。扫描页会标明待 OCR。文本每篇最多 32 MiB，内嵌图片最多 8 MB，独立图片最多 64 MB。",
           "PDF (Mac) and DOCX originals can be up to 8 MB, with up to 32 MiB of extracted text. Scanned pages are marked for OCR. Text files: 32 MiB, embedded images: 8 MB, standalone images: 64 MB.",
         )}
-      </p>
+      </p>}
       {busy && (
         <div role="status">
           {msg("正在复制")} {progress.done} / {progress.total || msg("准备中")}
@@ -452,6 +464,17 @@ export default function ImportDialog({
         </div>
       )}
       <div className="modal-actions">
+        {onOrganize && target && newNotes.length > 0 && (
+          <button
+            className="button"
+            type="button"
+            disabled={locked}
+            onClick={() => onOrganize(target.id, newNotes)}
+          >
+            <Sparkles size={15} />
+            {t("整理新笔记", "Organize new notes")} · {newNotes.length}
+          </button>
+        )}
         <button
           className={complete ? "button primary" : "button"}
           disabled={locked}

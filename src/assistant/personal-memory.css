@@ -164,8 +164,286 @@
   resize: vertical;
   min-height: 72px;
 }
-.memory-tools button[aria-pressed="true"]{background:var(--ui-selected);color:var(--ui-accent)}
-.memory-one{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--ui-line)}
-.memory-one label{flex:1;min-width:0}
-.memory-one button{color:var(--ui-accent)}
-.memory-one button:hover{background:var(--ui-hover)}
+.memory-tools button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.memory-one {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-bottom: 1px solid var(--ui-line);
+}
+.memory-one label {
+  flex: 1;
+  min-width: 0;
+}
+.memory-one button {
+  color: var(--ui-accent);
+}
+.memory-one button:hover {
+  background: var(--ui-hover);
+}
+
+.memory-strip details:has(~ .memory-continue):not([open]) {
+  flex: 0 1 auto;
+  width: auto;
+}
+.memory-strip .memory-continue {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  padding: 5px 10px;
+  border-radius: 8px;
+  min-height: 30px;
+  white-space: normal;
+}
+.memory-strip .memory-continue:hover {
+  background: var(--ui-hover);
+}
+.memory-strip .memory-why {
+  color: var(--ui-accent);
+  font-weight: 550;
+}
+.memory-strip .memory-one label span {
+  min-width: 0;
+}
+.memory-one[data-used="true"],
+.memory-progress section[data-used="true"] {
+  box-shadow: inset 3px 0 var(--ui-accent);
+  background: var(--ui-selected);
+}
+.memory-strip .memory-one,
+.memory-progress .memory-list section {
+  padding: 8px;
+  border-radius: 8px;
+}
+.memory-progress .memory-list {
+  display: grid;
+  gap: 6px;
+  max-height: min(48vh, 440px);
+}
+.memory-progress .memory-list section {
+  gap: 7px;
+  min-width: 0;
+}
+.memory-progress .memory-list section strong {
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.memory-progress .memory-list button.button {
+  background: var(--ui-accent);
+  color: var(--ui-on-action);
+}
+.memory-progress.memory-dialog input[type="search"] {
+  min-width: 0;
+  width: 100%;
+}
+.memory-progress .memory-list button {
+  white-space: normal;
+}
+
+.memory-progress .memory-list button.button:hover {
+  background: var(--ui-action-hover);
+}
+.memory-progress .memory-list section > div {
+  justify-content: flex-end;
+}
+.memory-progress .memory-list button:disabled {
+  opacity: 0.58;
+}
+
+:root .modal.memory-dialog {
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  border-color: var(--ui-line);
+}
+:root .modal.memory-dialog .modal-heading :is(h2, button),
+:root .modal.memory-dialog .memory-list strong,
+.memory-strip .memory-one label {
+  color: var(--ui-text);
+}
+.memory-progress .memory-list section {
+  border: 1px solid var(--ui-line);
+  background: var(--ui-paper);
+}
+.memory-strip details[open] {
+  background: var(--ui-paper);
+  padding: 4px 8px 8px;
+  border-radius: 8px;
+}
+
+.memory-settings,
+.memory-action,
+.recall-summary {
+  background: var(--ui-selected);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.memory-settings {
+  display: grid;
+  gap: 8px;
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+}
+.memory-settings strong,
+.recall-summary strong {
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.memory-settings .memory-tools button {
+  border: 1px solid var(--ui-line);
+  min-height: 34px;
+  white-space: normal;
+}
+.memory-settings .memory-tools [aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  font-weight: 600;
+}
+.memory-search-link,
+.memory-action,
+.memory-action button,
+.memory-history h2,
+.recall-nav,
+.recall-filter,
+.recall-summary button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.memory-search-link,
+.memory-action button {
+  color: var(--ui-accent);
+  font-size: 13px;
+  border-radius: 7px;
+  width: fit-content;
+  min-height: 28px;
+  padding-inline: 5px;
+}
+.memory-action {
+  flex-wrap: wrap;
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.memory-action button:hover {
+  background: var(--ui-hover);
+}
+.memory-dialog.memory-history {
+  width: min(670px, 93vw);
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 11px;
+}
+.recall-nav {
+  flex-wrap: wrap;
+}
+.recall-filter {
+  position: relative;
+  flex: 1 1 200px;
+}
+.recall-filter svg {
+  position: absolute;
+  left: 11px;
+  color: var(--ui-muted);
+  pointer-events: none;
+}
+.memory-dialog .recall-filter input[type="search"] {
+  padding-left: 34px;
+  width: 100%;
+  min-width: 0;
+}
+.recall-results {
+  overscroll-behavior: contain;
+  overflow: auto;
+  max-height: min(52vh, 550px);
+  min-height: 128px;
+  padding: 4px 5px;
+}
+.recall-results article {
+  padding: 14px 6px;
+  line-height: 1.6;
+  border-bottom: 1px solid var(--ui-line);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.recall-results article strong {
+  font-size: 14px;
+  white-space: pre-wrap;
+  font-weight: 550;
+}
+.recall-results article:focus {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+.recall-results article summary {
+  font-size: 13px;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.recall-results details p {
+  white-space: pre-wrap;
+  margin-top: 6px;
+  color: var(--ui-text);
+}
+.recall-results .memory-tools {
+  justify-content: flex-end;
+}
+.recall-results .memory-tools button {
+  white-space: normal;
+  color: var(--ui-accent);
+}
+.recall-results .memory-tools button + button {
+  background: var(--ui-selected);
+}
+.recall-summary button {
+  margin-top: 5px;
+  padding: 5px;
+  width: 100%;
+  text-align: left;
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: normal;
+  line-height: 1.5;
+}
+.recall-summary button span:first-child {
+  color: var(--ui-accent);
+  flex: 0 1 auto;
+  min-width: 5em;
+}
+.recall-summary button span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.memory-one button {
+  max-width: 40%;
+  white-space: normal;
+}
+.memory-candidates small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 510px) {
+  .memory-dialog.memory-history,
+  .memory-dialog {
+    padding: 14px;
+  }
+  .recall-results .memory-tools {
+    justify-content: flex-start;
+  }
+  .memory-one {
+    flex-wrap: wrap;
+  }
+  .memory-one label {
+    flex: 1 0 100%;
+  }
+  .memory-one button {
+    max-width: 100%;
+  }
+}
+
+.recall-results details[open] summary span {
+  display: none;
+}

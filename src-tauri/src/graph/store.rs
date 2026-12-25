@@ -271,49 +271,7 @@ pub(super) fn write_transaction(
             attempt.commit().map_err(err)?;
         }
     }
-    tx.execute("DELETE FROM knowledge_fact_v1 WHERE project=?", [space])
-        .map_err(err)?;
-    tx.execute("DELETE FROM knowledge_source_v1 WHERE project=?", [space])
-        .map_err(err)?;
-    tx.execute("DELETE FROM knowledge_entity_v1 WHERE project=?", [space])
-        .map_err(err)?;
-    tx.execute(
-        "INSERT OR REPLACE INTO knowledge_space_v1 VALUES(?,?,?,?)",
-        params![
-            space,
-            rev,
-            g.enabled,
-            serde_json::to_string(&g.schema).map_err(err)?
-        ],
-    )
-    .map_err(err)?;
-    {
-        let mut source=tx.prepare("INSERT INTO knowledge_source_v1(project,document,digest,partial,issues) SELECT ?1,id,?3,?4,?5 FROM documents WHERE project=?1 AND id=?2").map_err(err)?;
-        for s in &g.sources {
-            if source
-                .execute(params![
-                    space,
-                    s.doc,
-                    s.hash,
-                    s.partial,
-                    serde_json::to_string(&s.issues).map_err(err)?
-                ])
-                .map_err(err)?
-                != 1
-            {
-                return Err("图谱来源已不在本空间".into());
-            }
-        }
-        let mut entity = tx
-            .prepare("INSERT INTO knowledge_entity_v1 VALUES(?,?,?)")
-            .map_err(err)?;
-        for e in &g.entities {
-            entity
-                .execute(params![space, e.id, serde_json::to_string(e).map_err(err)?])
-                .map_err(err)?;
-        }
-    }
-    insert_facts(&tx, space, &g.facts)?;
+    replace_in(&tx, space, &rev, g)?;
     if refresh.is_some() && !verify_rows(&tx, space, &rev, g)? {
         return Err("更新图谱后核验不一致，本批未保存".into());
     }
@@ -396,3 +354,52 @@ pub(crate) fn purge_document(data: &Path, space: &str, id: &str) -> Result<(), S
 }
 
 mod patch;
+
+/// Writes within an already locked catalog transaction shared with a reviewed sheet.
+pub(super) fn replace_in(tx:&Connection, space:&str, rev:&str, g:&Graph)->Result<(),String>{
+    create(tx)?;
+    tx.execute("DELETE FROM knowledge_fact_v1 WHERE project=?", [space])
+        .map_err(err)?;
+    tx.execute("DELETE FROM knowledge_source_v1 WHERE project=?", [space])
+        .map_err(err)?;
+    tx.execute("DELETE FROM knowledge_entity_v1 WHERE project=?", [space])
+        .map_err(err)?;
+    tx.execute(
+        "INSERT OR REPLACE INTO knowledge_space_v1 VALUES(?,?,?,?)",
+        params![
+            space,
+            rev,
+            g.enabled,
+            serde_json::to_string(&g.schema).map_err(err)?
+        ],
+    )
+    .map_err(err)?;
+    {
+        let mut source=tx.prepare("INSERT INTO knowledge_source_v1(project,document,digest,partial,issues) SELECT ?1,id,?3,?4,?5 FROM documents WHERE project=?1 AND id=?2").map_err(err)?;
+        for s in &g.sources {
+            if source
+                .execute(params![
+                    space,
+                    s.doc,
+                    s.hash,
+                    s.partial,
+                    serde_json::to_string(&s.issues).map_err(err)?
+                ])
+                .map_err(err)?
+                != 1
+            {
+                return Err("图谱来源已不在本空间".into());
+            }
+        }
+        let mut entity = tx
+            .prepare("INSERT INTO knowledge_entity_v1 VALUES(?,?,?)")
+            .map_err(err)?;
+        for e in &g.entities {
+            entity
+                .execute(params![space, e.id, serde_json::to_string(e).map_err(err)?])
+                .map_err(err)?;
+        }
+    }
+    insert_facts(tx, space, &g.facts)?;
+    Ok(())
+}

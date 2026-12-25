@@ -160,6 +160,52 @@ fn running_draft_is_durable_and_cannot_follow_a_finished_or_foreign_request() {
 }
 
 #[test]
+fn local_lookup_cannot_replace_explicit_selection_with_saved_whole_space() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let doc = library::create_document(data, "inbox", "复核.md", "合成资料").unwrap();
+    let convo = make(data, GENERAL_OWNER);
+    let mut selected = Selection {
+        project_id: Some("inbox".into()),
+        ..Default::default()
+    };
+    let saved = update(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        convo.revision,
+        None,
+        None,
+        Some("远山展览的支持理由和反对意见是什么？".into()),
+        None,
+        Some(DraftContext {
+            sources: Some(selected.clone()),
+            ..Default::default()
+        }),
+    )
+    .unwrap();
+    selected.document_ids.push(doc.id);
+    let result = begin_with_sources(
+        data,
+        GENERAL_OWNER,
+        &convo.id,
+        saved.revision,
+        &saved.draft,
+        None,
+        None,
+        "bounded",
+        "hybrid",
+        Some(selected),
+        Some(WebAccess::LocalOnly),
+    );
+    assert!(matches!(result, Err(e) if e.contains("范围已变化")));
+    let latest = get(data, GENERAL_OWNER, &convo.id).unwrap();
+    assert_eq!(latest.revision, saved.revision);
+    assert_eq!(latest.draft, saved.draft);
+    assert!(latest.turns.is_empty());
+}
+
+#[test]
 fn saved_draft_scope_and_local_only_policy_freeze_with_the_new_turn() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
@@ -1172,4 +1218,31 @@ fn regeneration_pins_each_selected_candidate_and_requires_review_for_unbound_his
     connection.execute("UPDATE candidate_models SET model_reference='invalid-model-reference' WHERE candidate_id=?", [&accepted.candidate_id]).unwrap();
     assert!(validate_snapshot(&path).unwrap_err().contains("模型引用"));
 
+}
+
+#[test]
+fn decision_consent_cannot_follow_saved_draft_source_or_branch_overrides() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let doc = library::create_document(data, "inbox", "样例.md", "合成资料").unwrap();
+    let current = make(data, GENERAL_OWNER);
+    let whole = Selection {project_id:Some("inbox".into()),..Default::default()};
+    let narrow = Selection {document_ids:vec![doc.id],..whole.clone()};
+    let mut opts:memory::Options = serde_json::from_value(serde_json::json!({
+        "decision":{"project":"inbox","id":"once","revision":1,"digest":"digest","address":"local","model":"test"}
+    })).unwrap();
+    let mut ask = |saved:&Conversation, sources:Selection, parent:Option<&str>| {
+        begin_with_reading(data, GENERAL_OWNER, &saved.id, saved.revision, &saved.draft,
+            parent,None,"request","keyword",Some(sources),None,&mut opts)
+    };
+    let mut saved = update(data, GENERAL_OWNER, &current.id, current.revision, None, None,
+        Some("核对理由".into()),None,Some(DraftContext{sources:Some(narrow.clone()),..Default::default()})).unwrap();
+    assert!(ask(&saved,whole.clone(),None).is_err());
+    assert!(ask(&saved,narrow,None).is_err());
+    assert_eq!(get(data, GENERAL_OWNER, &saved.id).unwrap().draft_context,saved.draft_context);
+    saved = update(data, GENERAL_OWNER, &saved.id,saved.revision,None,None,Some(saved.draft.clone()),None,
+        Some(DraftContext{sources:Some(whole.clone()),branch:Some(DraftBranch{parent_turn_id:None}),..Default::default()})).unwrap();
+    assert!(ask(&saved,whole.clone(),Some("other-parent")).is_err());
+    let started = ask(&saved,whole.clone(),None).unwrap();
+    assert_eq!(started.sources,Some(whole));
 }

@@ -9,7 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
-import { markdown, type Entry } from "./Decisions";
+import { markdown, noteLabels, type Entry } from "./Decisions";
 import { DecisionNote } from "./DecisionNote";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const call = vi.mocked(invoke);
@@ -60,8 +60,11 @@ const note = (e = entry, project = "p") => (
 it("previews read-only Markdown, checks the title and rechecks sources before creating a uniquely named copy", async () => {
   call
     .mockResolvedValueOnce([entry])
-    .mockResolvedValueOnce([entry])
-    .mockResolvedValueOnce({ title: "采购 副本2.md" });
+    .mockResolvedValueOnce({
+      created: true,
+      indexed: true,
+      title: "采购 副本2.md",
+    });
   render(note());
   start();
   const box = (await screen.findByLabelText("Markdown")) as HTMLTextAreaElement;
@@ -80,10 +83,19 @@ it("previews read-only Markdown, checks the title and rechecks sources before cr
   await screen.findByText(/采购 副本2\.md/);
   expect(call.mock.calls).toEqual([
     ["decision_list", { project: "p", id: "decision", beforeRevision: null }],
-    ["decision_list", { project: "p", id: "decision", beforeRevision: null }],
     [
-      "library_create_document",
-      { projectId: "p", title: "采购.md", content: markdown(entry) },
+      "decision_save_note",
+      {
+        project: "p",
+        request: {
+          id: entry.draft.id,
+          revision: 2,
+          at: 17,
+          title: "采购.md",
+          preview: markdown(entry),
+          labels: noteLabels(entry),
+        },
+      },
     ],
   ]);
 });
@@ -115,7 +127,7 @@ it.each(
     ],
   ].map((records) => ({ records })),
 )(
-  "drops the preview on missing or stale data at save ($#)",
+  "drops the preview on missing or invalid receipt at save ($#)",
   async ({ records }) => {
     call.mockResolvedValueOnce([entry]).mockResolvedValueOnce(records);
     render(note());
@@ -170,8 +182,11 @@ it("never displays backend errors containing private text", async () => {
 it("removes the saved filename when access is revoked", async () => {
   call
     .mockResolvedValueOnce([entry])
-    .mockResolvedValueOnce([entry])
-    .mockResolvedValueOnce({ title: "private.md" });
+    .mockResolvedValueOnce({
+      created: true,
+      indexed: true,
+      title: "private.md",
+    });
   const view = render(note());
   start();
   await screen.findByLabelText("Markdown");
@@ -186,4 +201,36 @@ it("removes the saved filename when access is revoked", async () => {
     }),
   );
   expect(screen.queryByText(/private.md/)).toBeNull();
+});
+
+it("supports retry after a busy response and identifies an existing copy", async () => {
+  call
+    .mockResolvedValueOnce([entry])
+    .mockRejectedValueOnce("BUSY:secret")
+    .mockResolvedValueOnce({ created: false, indexed: false, title: "old.md" });
+  render(note());
+  start();
+  await screen.findByLabelText("Markdown");
+  confirm();
+  await screen.findByText(/等当前问答/);
+  expect(screen.getByLabelText("Markdown")).toBeTruthy();
+  confirm();
+  await screen.findByText(/本版本已另存.*old.md/);
+  expect(screen.getByText(/索引待更新/)).toBeTruthy();
+  expect(call).toHaveBeenCalledTimes(3);
+});
+it("closes the preview on a version change and never falls back to unchecked creation", async () => {
+  call
+    .mockResolvedValueOnce([entry])
+    .mockRejectedValueOnce("Refresh and check the sources.");
+  render(note());
+  start();
+  await screen.findByLabelText("Markdown");
+  confirm();
+  await screen.findByText(/请刷新并核对/);
+  expect(screen.queryByLabelText("Markdown")).toBeNull();
+  expect(call.mock.calls.map(([name]) => name)).toEqual([
+    "decision_list",
+    "decision_save_note",
+  ]);
 });

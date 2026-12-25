@@ -40,3 +40,12 @@ export interface ImportResult {
   warnings: string[];
   cancelled: boolean;
 }
+
+export function eligibleNotes(documents: LibraryDocument[], id: string) {
+  return documents.filter(
+    (d) =>
+      d.projectId === id &&
+      d.status === "ready" &&
+      /\.(?:md|txt|markdown)$/i.test(d.path),
+  );
+}

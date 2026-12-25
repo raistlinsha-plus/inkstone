@@ -1,4 +1,4 @@
-import { Decisions } from "../knowledge/Decisions";
+import { Decisions, type DecisionTarget } from "../knowledge/Decisions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -12,8 +12,10 @@ import {
   Pencil,
   TableProperties,
   ArrowUpRight,
+  FolderSync, Bell, ClipboardCheck,
   RefreshCw,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from "lucide-react";
 import ModalDialog from "../ModalDialog";
@@ -42,8 +44,12 @@ import Trial from "./Trial";
 import ReviewChanges from "./ReviewChanges";
 import WikiPanel from "../knowledge/WikiPanel";
 import "./manager.css";
+import Workbench from "./Workbench";
+import Digest from "./Digest";
+import KnowledgeTransfer from "./KnowledgeTransfer";
+import Organize from "./Organize";
 
-export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki" | "decisions";
+export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki" | "decisions" | "organize" | "transfer" | "digest" | "work";
 type Destination =
   | { sheet: Sheet }
   | { tab: SpaceTab }
@@ -55,6 +61,8 @@ export interface SpaceManagerProps {
   workspace: Workspace;
   library?: SpaceLibrary;
   initialTab?: SpaceTab;
+  initialIds?: string[];
+  onTryQuestion?: (text: string) => void;
   initialPath?: string | null;
   initialLine?: number;
   hitHash?: string;
@@ -68,7 +76,7 @@ export interface SpaceManagerProps {
   onWikiSaved?: () => void;
   onIndex: () => void;
   onChanged?: () => void;
-  onOpenDocument?: (path: string, line: number) => void;
+  onOpenDocument?: (path: string, line: number, target?: DecisionTarget) => void;
   busy?: boolean;
   readOnly?: boolean;
 }
@@ -87,6 +95,8 @@ function Manager({
   workspace,
   library,
   initialTab = "overview",
+  initialIds,
+  onTryQuestion,
   initialPath,
   initialLine,
   hitHash,
@@ -128,8 +138,9 @@ function Manager({
       t("属性", "Fields"),
     ],
   ] as const;
+  const [workIds,setWorkIds]=useState<string[]|undefined>(initialTab==="work"?initialIds:undefined);
   const [selectedTab, setTab] = useState<SpaceTab>(initialTab);
-  const tab = readOnly && selectedTab === "answers" ? "overview" : selectedTab;
+  const tab = (readOnly && selectedTab === "answers") || (!project && ["organize", "decisions", "transfer", "digest", "work"].includes(selectedTab)) ? "overview" : selectedTab;
   const [selectedSub, setSub] = useState<"trial" | "rules">("rules");
   const sub = readOnly ? "trial" : selectedSub;
   const [path, setPath] = useState(initialPath ?? "");
@@ -202,6 +213,9 @@ function Manager({
   const pages = (
     [
       ["overview", LayoutDashboard, t("概览", "Overview")],
+      ["work", ClipboardCheck, t("工作台","Workbench")],
+      ["digest", Bell, t("自上次以来","Since last check-in")],
+      ["organize", Sparkles, t("自动整理", "Auto organize")],
       ["chunks", Layers3, t("文档与切片", "Documents & chunks")],
       [
         "retrieval",
@@ -211,15 +225,20 @@ function Manager({
       ["answers", MessageSquare, t("问答规则", "Answer rules")],
       ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
       ["decisions", BookOpenCheck, t("决定与比较","Decisions and comparisons")],
+      ["transfer", FolderSync, t("知识迁移", "Knowledge transfer")],
     ] as const
-  ).filter(([id]) => id==="decisions" ? !!project : !readOnly || id !== "answers");
+  ).filter(([id]) => id==="work" || id==="digest" || id==="transfer" || id==="decisions" || id==="organize" ? !!project : !readOnly || id !== "answers");
   const labels: Record<SpaceTab, string> = {
     overview: t("概览", "Overview"),
+    work: t("工作台","Work"),
+    digest: t("简报","Brief"),
+    transfer: t("迁移", "Transfer"),
+    organize: t("整理", "Organize"),
     chunks: t("文档", "Chunks"),
     retrieval: t("检索", "Search"),
     answers: t("问答", "Answers"),
     wiki: t("专题", "Topics"),
-    decisions: t("决定与比较","Decisions and comparisons"),
+    decisions: t("决定","Decisions"),
   };
   const data = useRead(JSON.stringify([root, version]), chunkApi.status);
   const snapshot = data?.value;
@@ -550,6 +569,30 @@ function Manager({
                 </button>
               </div>
             ))}
+          {project && library && tab==="work" && <Workbench project={project.id} key={project.id}
+            documents={library.view.documents} initial={workIds} busy={locks} open={onOpenDocument}
+            refresh={()=>{void library.onRefresh();onChanged?.()}}/>}
+          {project && library && (tab === "digest" || tab === "overview") &&
+            <Digest key={project.id+tab} project={project.id} documents={library.view.documents}
+             compact={tab==="overview"} busy={locks} open={onOpenDocument}
+             onStart={ids=>{setWorkIds(ids.slice(0,12));navigate({tab:"work"})}}
+             expand={()=>navigate({tab:"digest"})} review={()=>navigate({tab:"decisions"})} />}
+          {tab === "transfer" && project && <KnowledgeTransfer key={project.id} project={project.id} />}
+          {tab === "organize" && project && library && (
+            <Organize
+              key={project.id}
+              project={project.id}
+              documents={library.view.documents}
+              initial={initialIds}
+              busy={locks}
+              ask={onTryQuestion}
+              open={(goal) => {
+                if (goal === "wiki") navigate("review");
+                else navigate({sheet: goal === "graph" ? "graph" : "properties"});
+              }}
+              onChanged={onChanged}
+            />
+          )}
           {tab==="decisions" && project && <Decisions key={project.id} project={project.id} open={onOpenDocument} onCreated={library?.onRefresh}/>}
           {tab === "overview" && project && library && (
             <SourceImpacts
@@ -576,6 +619,8 @@ function Manager({
               onFilter={openList}
               onDoc={(p) => openList("all", p)}
               onIndex={onIndex}
+              onWorkbench={project ? () => navigate({tab:"work"}) : undefined}
+              onOrganize={project ? () => navigate({tab:"organize"}) : undefined}
               onTest={() => {
                 setSub("rules");
                 setTab("retrieval");
@@ -832,7 +877,7 @@ function Manager({
             label={
               tab === "wiki"
                 ? t("离开专题设置？", "Leave topic settings?")
-                : t("放弃未保存的规则？", "Discard unsaved rules?")
+                : (tab==="digest" || tab==="work") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")
             }
             className="sm-review sm-discard"
             backdropClassName="sm-cover sm-review-cover"
@@ -842,7 +887,7 @@ function Manager({
               <h2>
                 {tab === "wiki"
                   ? t("离开专题设置？", "Leave topic settings?")
-                  : t("放弃未保存的规则？", "Discard unsaved rules?")}
+                  : (tab==="digest" || tab==="work") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")}
               </h2>
             </header>
             <div className="sm-body sm-stack">
@@ -852,7 +897,7 @@ function Manager({
                       "资料范围或维护方式尚未保存。",
                       "Changes to topic access or maintenance are not saved.",
                     )
-                  : t(
+                  : tab==="work" ? t("离开会丢失未保存的修改。","Leaving discards unsaved changes.") : tab==="digest" ? t("只在此处编辑，请复制后再关闭。","Copy your draft before closing.") : t(
                       "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
                       "Leaving will discard this draft. Saved settings will stay unchanged.",
                     )}

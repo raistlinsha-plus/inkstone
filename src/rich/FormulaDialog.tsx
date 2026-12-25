@@ -44,6 +44,12 @@ export default function FormulaDialog({
       "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
     ],
   ];
+  if (display)
+    samples.push([
+      "≡",
+      t("分行对齐", "Align multiple lines"),
+      "\\begin{aligned}\na &= b + c \\\\\n  &= d\n\\end{aligned}",
+    ]);
   function example(value: string) {
     const area = input.current!;
     const from = area.selectionStart;
@@ -101,6 +107,7 @@ export default function FormulaDialog({
         spellCheck={false}
         maxLength={formulaLimit}
         aria-label="LaTeX"
+        aria-invalid={!canSave && !!draft.trim()}
         rows={display ? 5 : 3}
         ref={input}
         onFocus={(e) => {

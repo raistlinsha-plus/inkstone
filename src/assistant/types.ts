@@ -144,6 +144,13 @@ export interface ExternalSource {
   citation: number;
 }
 export interface RetrievalTrace {
+  lookup?: {
+    kind: "identity" | "comparison" | "decision";
+    searches: number;
+    sources: number;
+    outcome: "complete" | "partial" | "ambiguous" | "missing" | "limit";
+    viaWiki: boolean;
+  } | null;
   graphRevision?: string;
   outline?: { reached: number; total: number; gaps: number[] };
   inventory?: {
@@ -171,7 +178,7 @@ export interface StartQuestion {
   visionConsent?: VisionConsent;
   sources?: AssistantSourcePlan;
   webAccess?: AssistantWebAccess;
-  memoryOptions?: { cards?:{id:string;revision:number}[]; skipPreferences: boolean; history: HistoryRef | null;
+  memoryOptions?: { decision?:{project:string;model:string;address:string;id:string;revision:number;digest:string}; cards?:{id:string;revision:number}[]; skipPreferences: boolean; history: HistoryRef | null;
     retrievalOverride?: import("../knowledge/SpaceRules").Mode;
     readingMode?: import("../knowledge/SpaceRules").ReadingMode;
     selection?: import("../knowledge/SpaceRules").Excerpt;

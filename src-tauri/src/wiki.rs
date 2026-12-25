@@ -1,4 +1,5 @@
 //! Space-local, versioned Wiki. The answer pipeline only receives checked original text.
+pub(crate) mod transfer;
 mod claim_review;
 pub(crate) mod affected;
 mod compile;
@@ -10,6 +11,7 @@ mod reading;
 mod review_compare;
 pub(crate) mod selection;
 mod store;
+pub(crate) mod organize;
 pub(crate) mod topics;
 pub(crate) use topics::topic_evidence;
 
@@ -634,7 +636,11 @@ pub(crate) fn wiki_status(state: State<'_, AppState>) -> Result<Status, String> 
     let mut view = status(&state.data_dir, &ws, &space)?;
     let chat = crate::settings(&state)?.chat;
     view.observed_recipient = recipient_fingerprint(&chat);
+    let local_only = view.policy.provider_fingerprint.is_empty()
+        && view.policy.maintenance_ids.as_ref().is_some_and(Vec::is_empty)
+        && !view.policy.automatic && !view.policy.auto_draft;
     if view.policy.enabled
+        && !local_only
         && !view.policy.paused
         && view.job.status != "running"
         && (!chat.enabled
