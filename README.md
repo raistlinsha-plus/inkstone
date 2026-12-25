@@ -37,6 +37,8 @@ Which books on your reading list share an author? Pull titles and authors from y
 
 [User guide](docs/USER-MANUAL.en.md#first-steps) · [Features](docs/PRODUCT.en.md#choose-a-workspace) · [Project history](docs/HISTORY.md) · [Changelog](CHANGELOG.md) · [Feedback](https://github.com/raistlinsha-plus/inkstone/issues)
 
+[Watch the short tour](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-en.mp4) · [Media kit](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
+
 <details>
 <summary>Run from source · Development and verification</summary>
 

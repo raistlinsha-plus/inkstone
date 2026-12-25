@@ -37,6 +37,8 @@ Apple Silicon · macOS 13+ · [构建 10341](DELIVERY-v4.0.0.md) · 临时签名
 
 [使用手册](USER-MANUAL.zh-CN.md#首次使用) · [功能一览](PRODUCT.md#主要工作区) · [开发历程](HISTORY.zh-CN.md) · [更新记录](../CHANGELOG.md) · [反馈](https://github.com/raistlinsha-plus/inkstone/issues)
 
+[看一段短片](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-zh-CN.mp4) · [分享素材包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
+
 <details>
 <summary>从源码运行 · 开发与验证</summary>
 
