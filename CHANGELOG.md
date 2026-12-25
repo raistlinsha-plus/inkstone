@@ -1,5 +1,43 @@
 # Changelog
 
+## v4.0.0 · Stable release · 10340
+
+- Workbench reads up to 12 saved notes in one space, compares two explicit CNY amounts and groups source lines about objections, support and follow-up work.
+- Review selected quotes and dated tasks in a Markdown preview. Create a separate note once, move the untouched note to Trash from the receipt, or record a decision in its own review dialog.
+- [Mac release and limits](docs/DELIVERY-v4.0.0.en.md) · [中文说明](docs/DELIVERY-v4.0.0.md) · [Project history](docs/HISTORY.md). The previous public download was 3.7.0. The following local milestones first ship together in 4.0.0.
+
+## v3.9.2 · Quality review · 10337
+
+- Added a synthetic, eight-language memory selection suite, a read-only budget exercise and stale-source regressions. Improved narrow layouts, translated labels and branch invalidation.
+
+## v3.9.1 · Local check-ins · 10336
+
+- Opt in per space, review changes with dependent topics, notes, tasks and tracked decisions, then draft a weekly update. Read acknowledgements cover only the exact versions shown.
+
+## v3.9.0 · Local integration · 10335
+
+- Search the selected discussion path, review references and choose memory behaviour by space. Explicit preferences and local progress retain separate controls.
+- Included 3.8.1 batch processing for existing libraries, with pause, retry and per-batch review. Included 3.8.2 portable knowledge with a rehearsal against original sources and conflict protection.
+
+## v3.8.0 · Local Mac build · 10331
+
+- Preview one batch, reuse existing columns, map explicit identities into a graph and review sourced Wiki drafts. [Guide](docs/DELIVERY-v3.8.0.en.md) · [中文](docs/DELIVERY-v3.8.0.md)
+- Bound optional model requests by source and budget. Recheck edited notes locally, pause, and undo the latest review before further changes.
+
+## v3.7.3 · Included in the 3.8.0 local build
+
+- Filter unrelated memories, manually resume a progress card and find opposing statements from additional Chinese review records.
+
+## v3.7.2 · Local Mac build · 10326
+
+- Opt in to checking decisions and objections by review ID. Inspect the lookup route and missing evidence. Keep the current selection, keyword mode and retrieval budget in force.
+- Compare seven retrieval strategies on new synthetic community projects. See [coverage and limits](evals/v3.7.2/README.md).
+
+## v3.7.1 · Included in the 3.7.2 local build
+
+- Preview a past decision as optional background for a single question. Group source changes, check the exact passage before opening it, and save one independent note per version.
+- Navigate long formulas by keyboard, insert aligned equations and improve multilingual controls on narrow screens.
+
 ## v3.7.0 · Stable release · 10324
 
 - Reuse verified graph identities across title formats and employer questions. Compare yuan and ten-thousand-yuan amounts consistently. Follow explicit identifiers to another original within the permitted scope.

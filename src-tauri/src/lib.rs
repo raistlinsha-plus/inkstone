@@ -1,7 +1,10 @@
+mod dossier;
 mod app_facts;
 mod answer_validation;
 mod answer_revision;
 mod attributes;
+mod organize;
+mod knowledge_transfer;
 mod source_impacts;
 mod extraction_session;
 mod graph;
@@ -1157,6 +1160,7 @@ async fn save_file(
 ) -> Result<documents::SaveResult, String> {
     let result = save_file_for(&state, path, content, expected_hash.clone(), workspace_root)?;
     if result.hash != expected_hash {
+        organize::schedule(app.clone());
         wiki::schedule(app);
     }
     Ok(result)
@@ -2084,7 +2088,7 @@ async fn ask_pipeline(
     };
     let without_document = reading::explicitly_chat(original);
     if scope.is_none() && followup_gate.is_none() && !strict && !without_document
-        && options.selection.is_none() && options.history.is_none() && options.cards.is_empty()
+        && options.decision.is_none() && options.selection.is_none() && options.history.is_none() && options.cards.is_empty()
         && policy!=ReadingMode::General && retrieval_mode.as_deref()!=Some("keyword")
         && !assistant_runtime::scoped_web_requested(original)
         && !assistant_runtime::inventory::resume(original)
@@ -2095,7 +2099,7 @@ async fn ask_pipeline(
             if let Some(trace)=&mut answer.trace{space_rules::record(trace,revision)}
             return Ok(answer)
         }
-        if rules.local_lookup && assistant_runtime::local_lookup::requested(original) {
+        if rules.local_lookup && assistant_runtime::local_lookup::eligible(original, rules.gap_lookup) {
             if let Some(answer) = assistant_runtime::local_lookup::answer(
                 state, &graph_ws, original, &rules, revision, None,
             )? {
@@ -2112,7 +2116,7 @@ async fn ask_pipeline(
         return Ok(reading::clarify_chat_scope());
     }
     let plain = reading::plain(original, previous_user, options.branch.as_deref(), options, policy);
-    let chat = if let Some(path) = scope.as_deref() {
+    let chat = if options.decision.is_some() { false } else if let Some(path) = scope.as_deref() {
         plain || reading::ambient_conversation(state, path, original, previous_user, options, policy)?
     } else {
         plain && (!strict || policy == ReadingMode::General || without_document)
@@ -2187,7 +2191,7 @@ async fn ask_pipeline(
         }
     }
     let context_workspace = workspace(state)?;
-    if scope.is_none() && followup_gate.is_none() && !weekday_continuation {
+    if options.decision.is_none() && scope.is_none() && followup_gate.is_none() && !weekday_continuation {
         let input = reading::Request {
             app, state, question: original, previous: previous_user, request_id,
             branch: options.branch.as_deref(), options, config: &config,
@@ -2197,8 +2201,10 @@ async fn ask_pipeline(
             return Ok(answer);
         }
     }
+    let decision_len = options.decision.as_ref().map(|d| d.block(state,&owner,&config))
+        .transpose()?.map_or(0,|s|s.chars().count());
     let budget = config.context_chars.saturating_sub(
-        prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + 500,
+        prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + decision_len + 500,
     );
     let direct = if scope.is_none() && followup_gate.is_none() && !weekday_continuation
         && !web_question.is_some_and(assistant_runtime::scoped_web_requested) {
@@ -2365,7 +2371,7 @@ async fn ask_pipeline(
     if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
-    if grouped && !approval.current(state,&config)? {
+    if (grouped || options.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -2456,7 +2462,13 @@ async fn ask_pipeline(
         &mut question_for_model,
         available,
     );
-    let usage = memory.map(|run| {
+    if let Some(decision)=&options.decision {
+        let block=decision.block(state,&owner,&config)?;
+        let available=config.context_chars.saturating_sub(
+            question_for_model.chars().count() + providers::ANSWER_SYSTEM.chars().count() + context.chars().count() + 100);
+        decisions::reuse::append(&mut question_for_model,&block,available,&mut trace)?;
+    }
+    let usage = memory.as_ref().map(|run| {
         let available = config.context_chars.saturating_sub(
             question_for_model.chars().count()
                 + providers::ANSWER_SYSTEM.chars().count()
@@ -2482,11 +2494,12 @@ async fn ask_pipeline(
         providers::ANSWER_SYSTEM,
         &prompt,
         &cancel,
-        app.filter(|_| !check_numbers),
+        app.filter(|_| !check_numbers && options.decision.is_none()),
         request_id,
     ))
     .await;
-    if grouped && !approval.current(state,&config)? {
+    if let Some(decision)=&options.decision { decision.block(state,&owner,&config)?; }
+    if (grouped || options.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -3264,12 +3277,16 @@ pub fn run() {
             graph::service::graph_sheet,
             graph::mapping::graph_mapping,
             source_impacts::source_impacts,
+            source_impacts::digest::space_digest,
+            dossier::workbench_note,
             graph::service::graph_source,
             graph::service::graph_extract,
             graph::service::graph_ask,
             graph::recall::clarify::graph_resolve_chat,
             graph::recall::citation::graph_check_citation,
             extraction_session::extraction_session,
+            organize::organize,
+            knowledge_transfer::knowledge_transfer,
             attributes::attribute_sheet,
             attributes::attribute_source,
             attributes::attribute_extract,
@@ -3388,6 +3405,7 @@ pub fn run() {
             clear_index,
             search,
             cancel_search,
+            assistant_commands::assistant_recall,
             assistant_commands::assistant_pin,
             assistant_commands::assistant_list,
             assistant_commands::assistant_create,
@@ -3437,7 +3455,7 @@ pub fn run() {
             assistant::office::office_jobs,
             assistant::office::office_plan,
             brief::brief_document,
-            decisions::decision_list, decisions::decision_save, decisions::decision_forget,
+            decisions::reuse::decision_choices, decisions::decision_list, decisions::decision_save, decisions::decision_forget, decisions::note::decision_save_note,
             brief::lifecycle::brief_purged_documents,
             brief::brief_plan,
             brief::brief_generate,

@@ -258,6 +258,8 @@ fn found(text: String, hits: Vec<SearchResult>, certain: bool, steps: usize) -> 
         text,
         hits,
         mode: "local-link",
+        outcome: if certain { "complete" } else { "partial" },
+        via_wiki: false,
         certain,
         steps,
     }
@@ -394,6 +396,12 @@ pub(super) fn link(
                 text,
                 hits,
                 mode,
+                outcome: if possible.len() > 1 || mode == "local-choice" {
+                    "ambiguous"
+                } else {
+                    "partial"
+                },
+                via_wiki: false,
                 certain: false,
                 steps: 1,
             }));

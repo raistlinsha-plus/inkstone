@@ -186,3 +186,30 @@ test("an old scope can turn off one-time local comparisons without changing Wiki
     root:"/one", revision:0, rules,
   }));
 });
+
+test("decision lookup needs opt-in, and switching off the parent clears it", async () => {
+  render(<SpaceRulesPanel {...props} section="retrieval" />);
+  const master = screen.getByRole("checkbox",{name:"在本机查找跨篇关系和比较项目"});
+  const option = () => screen.queryByRole("checkbox",{name:"同时核对决定与反对意见"}) as HTMLInputElement;
+  expect(option().checked).toBe(false);
+  fireEvent.click(option());
+  expect(option().checked).toBe(true);
+  fireEvent.click(master);
+  expect(option()).toBeNull();
+  fireEvent.click(master);
+  expect(option().checked).toBe(false);
+  fireEvent.click(option());
+  const rules = { ...defaults, gapLookup: true };
+  call.mockResolvedValueOnce({ revision: 1, previous: defaults, rules });
+  fireEvent.click(screen.getByText("保存规则"));
+  await waitFor(() => expect(call).toHaveBeenCalledWith("save_space_answer_rules",{
+    root:"/one", revision:0, rules,
+  }));
+});
+test("lookup explains why a saved preference cannot run in keyword-only mode", () => {
+  render(<SpaceRulesPanel {...props} section="retrieval"
+    snapshot={{...snapshot,rules:{...defaults,gapLookup:true,mode:"keyword"}}} />);
+  expect(screen.getByText(/当前设置会跳过补查/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox",{name:"在本机查找跨篇关系和比较项目"}));
+  expect(screen.queryByText(/当前设置会跳过补查/)).toBeNull();
+});

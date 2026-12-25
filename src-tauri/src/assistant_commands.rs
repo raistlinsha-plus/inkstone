@@ -300,7 +300,9 @@ pub async fn assistant_ask(
     vision_consent: Option<crate::assistant_images::VisionConsent>,
     web_access: Option<crate::assistant_sources::WebAccess>,
 ) -> Result<assistant::Conversation, String> {
-    run_ask(
+    // Keep the large reader/transport state machines out of the command
+    // future, especially on the smaller native worker stacks.
+    Box::pin(run_ask(
         Some(&app),
         &state,
         Ask {
@@ -318,7 +320,7 @@ pub async fn assistant_ask(
             vision_consent,
             web_access,
         },
-    )
+    ))
     .await
 }
 
@@ -357,6 +359,22 @@ async fn run_ask(
                 options.require_pinned_retry = configured.chat.enabled;
                 options.card_budget = (configured.chat.context_chars / 20).min(840);
                 // Never attach fresh private context to retries or to a constrained source request.
+                if let Some(decision) = &options.decision {
+                    if regenerate_turn_id.is_some() || !configured.chat.enabled {
+                        return Err("请连接模型并在新问题中选用决定。 / Choose a model and ask a new question.".into());
+                    }
+                    if general == Some(true) {
+                        let selected=sources.as_ref().ok_or("缺少决定所属的空间")?;
+                        let project=selected.project_id.as_deref().ok_or("缺少决定所属的空间")?;
+                        decision.preflight(state,&format!("managed:{project}"),&options,&question,Some(selected))?;
+                    } else {
+                        let owner=context(state)?.1;
+                        if assistant::get(&state.data_dir,&owner,&conversation_id)?.scope.is_some(){
+                            return Err("请切换到整空间问答后再选用决定。 / Ask the whole space to use a decision.".into());
+                        }
+                        decision.preflight(state,&owner,&options,&question,None)?;
+                    }
+                }
                 if regenerate_turn_id.is_some() { options.cards.clear(); }
                 options.allow_personal = options.history.is_none() && options.selection.is_none()
                     && !matches!(options.reading_mode,Some(memory::ReadingMode::Grounded|memory::ReadingMode::Mixed))
@@ -391,7 +409,13 @@ async fn run_ask(
                     if options.history.is_some() {
                         return Err("通用问答暂不支持附加其他会话的历史背景".into());
                     }
-                    let mode = retrieval_mode.as_deref().unwrap_or("hybrid");
+                    // Legacy clients can specify lexical-only via semantic=false
+                    // without sending retrievalMode. Preserve it on this path too.
+                    let mode = retrieval_mode.as_deref().unwrap_or(if semantic == Some(false) {
+                        "keyword"
+                    } else {
+                        "hybrid"
+                    });
                     let mut started = assistant::begin_with_reading(
                         &state.data_dir,
                         assistant::GENERAL_OWNER,
@@ -419,14 +443,14 @@ async fn run_ask(
                     {
                         Err(e) => Err(e),
                         Ok(()) => {
-                            crate::assistant_runtime::general(
+                            Box::pin(crate::assistant_runtime::general(
                                 app,
                                 state,
                                 &started,
                                 &request_id,
                                 mode,
                                 &options,
-                            )
+                            ))
                             .await
                         }
                     };
@@ -478,13 +502,13 @@ async fn run_ask(
                 options.branch = Some(Box::new(started.clone()));
                 let result = match lease.ready_for(state, &started, &id, report).await {
                     Ok(()) => match scope_label(state, &ws, started.scope.as_deref()) {
-                        Ok(_) => crate::ask_pipeline(
+                        Ok(_) => Box::pin(crate::ask_pipeline(
                             app, state, &started.grounded_question, &started.prompt_question,
                             started.scope.clone(), &request_id, semantic, retrieval_mode, None,
                             Some(memory::Run { workspace: id.clone(), options }),
                             Some(&started.grounded_question), started.web_access,
                             started.previous_questions.last().map(String::as_str),
-                        ).await,
+                        )).await,
                         Err(e) => Err(e),
                     },
                     Err(e) => Err(e),
@@ -522,6 +546,27 @@ mod release_panel;
 #[cfg(test)]
 #[path = "space_inventory_tests.rs"]
 mod space_inventory_tests;
+
+#[tauri::command]
+pub async fn assistant_recall(
+    state: State<'_, AppState>,
+    workspace_root: Option<String>,
+    general: bool,
+    input: assistant::cards::recall::Query,
+) -> Result<assistant::cards::recall::Page,String> {
+    let owner = if general {
+        check_general_available()?;
+        if input.scope.is_some() {return Err("通用问答范围无效".into());}
+        assistant::GENERAL_OWNER.to_string()
+    } else {
+        let (ws, owner)=memory_context(&state,workspace_root.as_deref().ok_or("请先选择空间")?)?;
+        scope_label(&state,&ws,input.scope.as_deref())?;
+        owner
+    };
+    let data=state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || assistant::cards::recall::search(&data,&owner,&input))
+        .await.map_err(|_|"本机搜索已中断".to_string())?
+}
 
 #[tauri::command]
 pub fn assistant_memories(

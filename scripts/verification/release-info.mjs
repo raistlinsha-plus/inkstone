@@ -57,6 +57,24 @@ export function checkDownloadPage(file, text, version, build) {
 
 // Native metadata must always agree. A prerelease can intentionally keep the
 // previous stable download until a public release is ready.
+export function publishedChannel({ version, localBuild }, build) {
+  if (!localBuild) return { version, build };
+  const { publicVersion, publicBuild } = localBuild;
+  if (
+    localBuild.version !== version ||
+    localBuild.build !== build ||
+    !/^\d+\.\d+\.\d+$/.test(publicVersion) ||
+    !/^\d+$/.test(publicBuild) ||
+    publicVersion === version ||
+    Number(publicBuild) >= Number(build)
+  ) {
+    throw Error(
+      "Local build and previous public release must be distinct and current",
+    );
+  }
+  return { version: publicVersion, build: publicBuild };
+}
+
 export function checkReleaseInfo(root) {
   const json = (file) => JSON.parse(read(root, file));
   const { version } = json("package.json");
@@ -93,6 +111,7 @@ export function checkReleaseInfo(root) {
   );
   if (version.includes("-")) return;
   const tag = "v" + version;
+  const published = publishedChannel(json("package.json"), build);
   const title = read(root, "CHANGELOG.md").match(/^## .+$/m)?.[0] ?? "";
   for (const expected of [tag, build])
     requireText("CHANGELOG.md", title, expected);
@@ -101,8 +120,15 @@ export function checkReleaseInfo(root) {
     "docs/README.zh-CN.md",
     "docs/QUICKSTART.md",
     "docs/QUICKSTART.en.md",
-  ])
-    checkDownloadPage(file, read(root, file), version, build);
+  ]) {
+    const text = read(root, file);
+    checkDownloadPage(file, text, published.version, published.build);
+    if (published.version !== version) {
+      const top = text.split("\n").slice(0, 10).join("\n");
+      requireText(file, top, "DELIVERY-" + tag + ".");
+      requireText(file, top, build);
+    }
+  }
   for (const file of [
     "docs/USER-MANUAL.zh-CN.md",
     "docs/USER-MANUAL.en.md",
@@ -117,9 +143,17 @@ export function checkReleaseInfo(root) {
     requireText(file, header, build);
   }
   for (const suffix of [".md", ".en.md"]) {
+    const stable = "docs/DELIVERY-v" + published.version + suffix;
+    const landing = read(root, stable).split("\n").slice(0, 10).join("\n");
+    requireText(stable, landing, published.build);
+    requireText(stable, landing, repo + "/releases/tag/v" + published.version);
     const file = "docs/DELIVERY-" + tag + suffix;
     const header = read(root, file).split("\n").slice(0, 10).join("\n");
-    for (const expected of [version, build, `${repo}/releases/tag/${tag}`])
+    for (const expected of [
+      version,
+      build,
+      repo + "/releases/tag/v" + published.version,
+    ])
       requireText(file, header, expected);
   }
 }

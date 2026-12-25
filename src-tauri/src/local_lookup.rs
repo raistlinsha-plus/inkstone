@@ -6,6 +6,8 @@ use crate::{assistant_sources::Selection, models::Workspace, space_rules::Rules}
 use rusqlite::{params, Connection};
 use std::collections::HashMap;
 
+#[path = "local_lookup_decision.rs"]
+mod decision;
 #[path = "local_lookup_follow.rs"]
 mod follow;
 use follow::{Kind, Plan};
@@ -15,6 +17,7 @@ const LIMIT: usize = 12;
 #[derive(Debug)]
 enum Request {
     Link(Plan),
+    Decision(decision::Query),
     Compare {
         columns: Vec<Column>,
         count: Option<usize>,
@@ -242,8 +245,12 @@ fn comparison_request(q: &str) -> Option<Request> {
 }
 
 #[tauri::command]
-pub(crate) fn local_lookup_question(question: &str) -> bool {
-    requested(question)
+pub(crate) fn local_lookup_question(question: &str, gap_lookup: Option<bool>) -> bool {
+    eligible(question, gap_lookup.unwrap_or(false))
+}
+
+pub(crate) fn eligible(q: &str, gaps: bool) -> bool {
+    requested(q) || gaps && decision::query(q).is_some()
 }
 
 pub(crate) fn missing(q: &str) -> ChatResponse {
@@ -293,6 +300,77 @@ struct Note {
 fn pair(line: &str) -> Option<(String, &str)> {
     let (key, value) = line.trim().split_once(['：', ':'])?;
     Some((key.trim().to_ascii_lowercase(), value.trim()))
+}
+
+// Descriptive fields need not invalidate an otherwise well-formed project.
+// Accept only short, single-valued design attributes. An unfamiliar field,
+// correction, time or identity qualifier must still abort local projection.
+fn decorative_metadata(label: &str, value: &str) -> bool {
+    let simple = |s: &str, n: usize| {
+        !s.is_empty()
+            && s.chars().count() <= n
+            && s.chars().all(|c| c.is_alphabetic() || c == ' ')
+            && ![
+                "负责人",
+                "预算",
+                "编号",
+                "原来",
+                "项目",
+                "变更",
+                "更正",
+                "取消",
+                "撤销",
+                "已改",
+                "改为",
+                "改由",
+                "停用",
+                "失效",
+                "不再",
+                "未定",
+                "待定",
+                "曾任",
+                "此前",
+                "例外",
+                "姓名",
+                "作废",
+                "到期",
+                "以前",
+                "去年",
+                "原负责人",
+                "领队",
+                "由谁",
+                "离任",
+                "替换",
+                "不用",
+                "过期",
+                "无效",
+                "旧版",
+                "任职",
+                "职务",
+                "上任",
+            ]
+            .iter()
+            .any(|word| s.contains(word))
+    };
+    if !simple(label, 12) || !simple(value, 8) {
+        return false;
+    }
+    [
+        "颜色",
+        "底色",
+        "配色",
+        "主色",
+        "色调",
+        "封面色",
+        "背景色",
+        "字体",
+        "纸张",
+        "材质",
+        "图案",
+        "版式",
+    ]
+    .iter()
+    .any(|suffix| label.ends_with(suffix))
 }
 
 impl Note {
@@ -383,7 +461,8 @@ impl Note {
                     | "category"
                     | "部门"
                     | "department"
-            ) {
+            ) && !(expected == Kind::Project && decorative_metadata(&label, val))
+            {
                 return None;
             }
         }
@@ -433,17 +512,35 @@ impl Reader<'_> {
     // Match only the opening indexed chunk of an eligible document. Do not
     // hydrate a note until its current ID, index hash and exclusions agree.
     fn find(&self, kind: Kind, needle: &str, other: &str) -> Result<Option<Vec<Note>>, String> {
+        self.candidates(needle, other, &[], |body| Note::parse(body, kind))
+    }
+
+    fn candidates(
+        &self,
+        needle: &str,
+        other: &str,
+        topic_paths: &[&str],
+        parse: impl Fn(&str) -> Option<Note>,
+    ) -> Result<Option<Vec<Note>>, String> {
+        if crate::chat_runs::cancel(self.state).load(Ordering::SeqCst) {
+            return Err("本机查找已停止".into());
+        }
         let allowed =
             serde_json::to_string(&self.docs.keys().collect::<Vec<_>>()).map_err(|_| CHANGED)?;
+        // A published topic may identify a note whose relevant ID occurs
+        // beyond its opening chunk. It never widens the allowed path list.
+        let hints = serde_json::to_string(topic_paths).map_err(|_| CHANGED)?;
         let mut query=self.conn.prepare(
             "SELECT DISTINCT c.path,c.hash FROM json_each(?1) a JOIN chunks c ON c.path=a.value
              JOIN documents d ON d.path=c.path AND d.hash=c.hash
-             WHERE c.start_line=1 AND (instr(lower(c.text),lower(?2))>0 OR instr(lower(c.text),lower(?3))>0)
+             WHERE c.start_line=1 AND (instr(lower(c.text),lower(?2))>0 OR instr(lower(c.text),lower(?3))>0
+             OR c.path IN (SELECT value FROM json_each(?5)))
              ORDER BY c.path LIMIT ?4").map_err(|_|CHANGED)?;
         let hits = query
-            .query_map(params![allowed, needle, other, self.cap + 1], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
+            .query_map(
+                params![allowed, needle, other, self.cap + 1, hints],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            )
             .map_err(|_| CHANGED)?;
         let mut out = vec![];
         for (i, row) in hits.enumerate() {
@@ -481,7 +578,7 @@ impl Reader<'_> {
             if body.chars().count() > 2400 {
                 continue;
             }
-            if let Some(mut note) = Note::parse(&body, kind) {
+            if let Some(mut note) = parse(&body) {
                 note.id = id.clone();
                 note.path = path;
                 note.hash = hash;
@@ -497,6 +594,8 @@ struct Found {
     text: String,
     hits: Vec<SearchResult>,
     mode: &'static str,
+    outcome: &'static str,
+    via_wiki: bool,
     certain: bool,
     steps: usize,
 }
@@ -546,6 +645,7 @@ fn comparison(
     let mut total = 0u64;
     let mut known = 0;
     let mut ambiguous = false;
+    let mut missing = false;
     for (i, p) in projects.iter().enumerate() {
         let duplicate = projects.iter().enumerate().any(|(j, b)| {
             i != j
@@ -560,6 +660,7 @@ fn comparison(
         text.push_str(&format!("\n| {} [{citation}] |", p.label()));
         for c in columns {
             let raw = p.get(*c);
+            missing |= raw.is_none_or(|s| *c != Column::Budget && !plain(s));
             let missing = if en { "Not found" } else { "未查到" };
             let unverified = if en { "Check source" } else { "需核对" };
             let cell = match raw {
@@ -641,6 +742,14 @@ fn comparison(
         text,
         hits,
         mode: "local-compare",
+        outcome: if ambiguous {
+            "ambiguous"
+        } else if missing || (columns.contains(&Column::Budget) && known < projects.len()) {
+            "partial"
+        } else {
+            "complete"
+        },
+        via_wiki: false,
         certain: true,
         steps: 0,
     }))
@@ -672,8 +781,15 @@ fn compute(
     selection: Option<&Selection>,
     choice: Option<&Choice>,
 ) -> Result<Option<ChatResponse>, String> {
-    let Some(task) =
-        request(q).filter(|_| rules.local_lookup && rules.limit >= 2 && rules.recall >= 2)
+    let Some(task) = request(q)
+        .or_else(|| {
+            rules
+                .gap_lookup
+                .then(|| decision::query(q))
+                .flatten()
+                .map(Request::Decision)
+        })
+        .filter(|_| rules.local_lookup && rules.limit >= 2 && rules.recall >= 2)
     else {
         return Ok(None);
     };
@@ -728,6 +844,7 @@ fn compute(
     };
     let en = q.is_ascii();
     let result = match task {
+        Request::Decision(query) => decision::read(&reader, &query, rules.wiki && !bounded)?,
         Request::Link(plan) => {
             follow::link(&reader, &plan, en, choice, rules.limit.min(rules.recall))?
         }
@@ -737,6 +854,8 @@ fn compute(
         text,
         hits,
         mode,
+        outcome,
+        via_wiki,
         certain,
         steps,
     }) = result
@@ -747,6 +866,9 @@ fn compute(
         return Ok(None);
     }
     drop(reader);
+    if crate::chat_runs::cancel(state).load(Ordering::SeqCst) {
+        return Err("本机查找已停止".into());
+    }
     let owner = format!("managed:{space}");
     let conn = db::inspect(&ws.db)?;
     if crate::space_rules::settings_snapshot(data, &owner)?.revision != revision
@@ -772,10 +894,25 @@ fn compute(
     }
     let mut trace = Trace {
         route: "local".into(),
+        lookup: Some(crate::assistant_sources::LookupReceipt {
+            kind: match mode {
+                "local-compare" => "comparison",
+                "local-decision" => "decision",
+                _ => "identity",
+            }
+            .into(),
+            outcome: outcome.into(),
+            sources: hits.len(),
+            searches: steps,
+            via_wiki,
+        }),
         ..Default::default()
     };
     trace.steps.push(
         match (en, mode, steps) {
+            (_, "local-decision", _) if via_wiki => "专题定位 · 已核对原文中的编号和理由",
+            (_, "local-decision", 0) => "本机查找 · 已检查当前范围的评审依据",
+            (_, "local-decision", _) => "本机补查 · 按评审编号查找反对意见",
             (true, "local-compare", _) => "One-time comparison · original field values only",
             (false, "local-compare", _) => "本机比较项目原句 · 未建立属性表",
             (true, _, 0) => "Project note only · no verified owner",

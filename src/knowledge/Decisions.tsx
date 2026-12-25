@@ -44,6 +44,7 @@ export type Seed = {
   question: string;
   answer: string;
   hints: TopicHint[];
+  workingDraft?: string;
   earlier?: Discussion[];
   askedAt?: string;
   answeredAt?: string;
@@ -81,6 +82,21 @@ const sections = () => ({
   counter: t("反对意见与限制", "Objections and limits"),
   pending: t("待确认", "Open questions"),
 });
+// Keep the preview and the native export on the same translated headings.
+export function noteLabels(entry: Entry) {
+  const { reason, counter, pending } = sections();
+  const { support, against, context } = labels();
+  return [
+    format(entry.at),
+    reason,
+    counter,
+    pending,
+    support,
+    against,
+    context,
+    t("原文一致", "Unchanged"),
+  ];
+}
 export function markdown(entry: Entry) {
   const d = entry.draft;
   return [
@@ -114,7 +130,7 @@ function empty(seed: Seed): Draft {
     revision: 0,
     decision: seed.comparison ? seed.question : "",
     question: seed.question,
-    reason: "",
+    reason: seed.workingDraft ?? "",
     pending: "",
     counter: "",
     tracking: false,
@@ -144,6 +160,7 @@ export function DecisionDialog({
   const [dirty, edit] = useState(false);
   const [discard, confirm] = useState(false);
   const inflight = useRef(false);
+  const [allRefs, includeStable] = useState(false);
   const [remove, omit] = useState<number[]>([]);
   const closeOrAsk = () => (dirty ? confirm(true) : close());
   const title = comparison
@@ -217,6 +234,7 @@ export function DecisionDialog({
     }
   }
   const needsReview = !!previous && changed(previous);
+  const stable = refs.filter((r) => r.status === "current").length;
   return createPortal(
     <ModalDialog
       label={title}
@@ -241,8 +259,8 @@ export function DecisionDialog({
         <fieldset className="ink-decisions" disabled={saving}>
           <small>
             {t(
-              "仅此空间 · 手动保存 · 不发送给模型",
-              "This space only · Manual save · Never sent to a model",
+              "仅此空间 · 保存时不发送给模型",
+              "This space only · Saving does not send anything to a model",
             )}
           </small>
           <p>{seed.question}</p>
@@ -306,72 +324,86 @@ export function DecisionDialog({
               </small>
             )
           )}
-          {refs.map((r, i) => (
-            <div key={i} className="ink-ref">
-              <header>
-                <strong>{r.title || t("来源不可用", "Unavailable")}</strong>
-                {!comparison && (
-                  <button
-                    onClick={() => {
-                      omit(
-                        remove.includes(i)
-                          ? remove.filter((n) => n !== i)
-                          : [...remove, i],
-                      );
-                      edit(true);
-                    }}
-                  >
-                    {remove.includes(i)
-                      ? t("撤销移除", "Undo removal")
-                      : t("移除", "Remove")}
-                  </button>
+          {needsReview && stable > 0 && (
+            <label className="ink-confirm">
+              <input
+                type="checkbox"
+                checked={!allRefs}
+                onChange={(event) => includeStable(!event.target.checked)}
+              />
+              {t("只看变化", "Changes only")} · {refs.length - stable} /{" "}
+              {refs.length}
+            </label>
+          )}
+          {refs.map((r, i) =>
+            needsReview && !allRefs && r.status === "current" ? null : (
+              <div key={i} className="ink-ref">
+                <header>
+                  <strong>{r.title || t("来源不可用", "Unavailable")}</strong>
+                  {!comparison && (
+                    <button
+                      onClick={() => {
+                        approve(false);
+                        omit(
+                          remove.includes(i)
+                            ? remove.filter((n) => n !== i)
+                            : [...remove, i],
+                        );
+                        edit(true);
+                      }}
+                    >
+                      {remove.includes(i)
+                        ? t("撤销移除", "Undo removal")
+                        : t("移除", "Remove")}
+                    </button>
+                  )}
+                </header>
+                {!remove.includes(i) && (
+                  <>
+                    <small>
+                      {status(r)}
+                      {r.current &&
+                        ` · L${r.current.startLine}–${r.current.endLine}`}
+                    </small>
+                    {r.status === "changed" && (
+                      <>
+                        <p>{t("原依据", "Previous evidence")}</p>
+                        <blockquote>{r.previous}</blockquote>
+                        <p>
+                          {t(
+                            "当前行附近，请核对是否对应",
+                            "Current lines. Verify that they still correspond.",
+                          )}
+                        </p>
+                      </>
+                    )}
+                    {r.quote && <blockquote>{r.quote}</blockquote>}
+                    {!comparison && r.current && (
+                      <div className="ink-roles">
+                        {Object.entries(labels()).map(([role, label]) => (
+                          <button
+                            key={role}
+                            aria-pressed={draft.anchors[i]?.role === role}
+                            onClick={() =>
+                              update({
+                                anchors: draft.anchors.map((a, j) =>
+                                  j === i
+                                    ? { ...a, role: role as Anchor["role"] }
+                                    : a,
+                                ),
+                              })
+                            }
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
-              </header>
-              {!remove.includes(i) && (
-                <>
-                  <small>
-                    {status(r)}
-                    {r.current &&
-                      ` · L${r.current.startLine}–${r.current.endLine}`}
-                  </small>
-                  {r.status === "changed" && (
-                    <>
-                      <p>{t("原依据", "Previous evidence")}</p>
-                      <blockquote>{r.previous}</blockquote>
-                      <p>
-                        {t(
-                          "当前行附近，请核对是否对应",
-                          "Current lines. Verify that they still correspond.",
-                        )}
-                      </p>
-                    </>
-                  )}
-                  {r.quote && <blockquote>{r.quote}</blockquote>}
-                  {!comparison && r.current && (
-                    <div className="ink-roles">
-                      {Object.entries(labels()).map(([role, label]) => (
-                        <button
-                          key={role}
-                          aria-pressed={draft.anchors[i]?.role === role}
-                          onClick={() =>
-                            update({
-                              anchors: draft.anchors.map((a, j) =>
-                                j === i
-                                  ? { ...a, role: role as Anchor["role"] }
-                                  : a,
-                              ),
-                            })
-                          }
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          ))}
+              </div>
+            ),
+          )}
           {error && <p role="alert">{error}</p>}
           {!previous &&
             draft.anchors.length > 0 &&
@@ -492,14 +524,78 @@ export function DecisionDialog({
     document.body,
   );
 }
+export type DecisionTarget = {
+  project: string;
+  hash: string;
+  endLine: number;
+  check: () => Promise<boolean>;
+};
+type OpenSource = (path: string, line: number, target: DecisionTarget) => void;
 function Review({
+  project,
   entry,
   open,
+  invalidate,
 }: {
+  project: string;
   entry: Entry;
-  open?: (p: string, line: number) => void;
+  invalidate: () => void;
+  open?: OpenSource;
 }) {
   const d = entry.draft;
+
+  const [checking, setChecking] = useState(false);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function jump(i: number) {
+    const ref = entry.references[i];
+    const a = ref.current;
+    if (!open || !a || checking || !["current", "moved"].includes(ref.status))
+      return;
+    // Check the exact historical version, including its immutable document ID.
+    // Opening a file may wait on a draft prompt, so check again after reading.
+    async function check() {
+      try {
+        const [record] = await load(project, d.id, d.revision + 1);
+        const fresh = record?.references[i];
+        return (
+          !!fresh &&
+          record.draft.id === d.id &&
+          record.draft.revision === d.revision &&
+          record.at === entry.at &&
+          fresh.status === ref.status &&
+          fresh.path === ref.path &&
+          fresh.quote === ref.quote &&
+          !!fresh.current &&
+          fresh.current.documentId === a!.documentId &&
+          fresh.current.hash === a!.hash &&
+          fresh.current.startLine === a!.startLine &&
+          fresh.current.endLine === a!.endLine
+        );
+      } catch {
+        return false;
+      }
+    }
+    setChecking(true);
+    const valid = await check();
+    if (!alive.current) return;
+    setChecking(false);
+    if (!valid) {
+      invalidate();
+      return;
+    }
+    open(ref.path, a.startLine, {
+      project,
+      hash: a.hash,
+      endLine: a.endLine,
+      check,
+    });
+  }
   return (
     <>
       <small>
@@ -521,35 +617,46 @@ function Review({
         );
       })}
       {entry.snapshot && <pre>{entry.snapshot}</pre>}
-      {entry.references.map((r, i) => (
-        <div className="ink-ref" key={i}>
-          <header>
-            <strong>
-              {labels()[d.anchors[i].role]} · {r.title}
-            </strong>
-            <small>{status(r)}</small>
-          </header>
-          {r.status === "changed" && (
-            <>
-              <small>{t("原依据", "Previous evidence")}</small>
-              <blockquote>{r.previous}</blockquote>
-              <small>
-                {t(
-                  "当前行附近，请核对是否对应",
-                  "Current lines. Verify that they still correspond.",
-                )}
-              </small>
-            </>
-          )}
-          {r.quote && <blockquote>{r.quote}</blockquote>}
-          {open && r.current && (
-            <button onClick={() => open(r.path, r.current!.startLine)}>
-              {t("打开原文", "Open source")}
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-        </div>
-      ))}
+      {entry.references
+        .map((r, i) => ({ r, i }))
+        .sort(
+          (x, y) =>
+            Number(x.r.status === "current") - Number(y.r.status === "current"),
+        )
+        .map(({ r, i }) => (
+          <div className="ink-ref" data-kind={r.status} key={i}>
+            <header>
+              <strong>
+                {labels()[d.anchors[i].role]} · {r.title}
+              </strong>
+              <small>{status(r)}</small>
+            </header>
+            {r.status === "changed" && (
+              <>
+                <small>{t("原依据", "Previous evidence")}</small>
+                <blockquote>{r.previous}</blockquote>
+                <small>
+                  {t(
+                    "当前行附近，请核对是否对应",
+                    "Current lines. Verify that they still correspond.",
+                  )}
+                </small>
+              </>
+            )}
+            {r.quote && <blockquote>{r.quote}</blockquote>}
+            {open &&
+              r.current &&
+              (r.status === "current" || r.status === "moved") && (
+                <button disabled={checking} onClick={() => void jump(i)}>
+                  {t("查看原文", "Open source")} · L{r.current.startLine}
+                  {r.current.endLine !== r.current.startLine
+                    ? "–" + r.current.endLine
+                    : ""}
+                  <ArrowUpRight size={14} />
+                </button>
+              )}
+          </div>
+        ))}
       <CopyTextButton
         showText
         label={t("复制 Markdown", "Copy Markdown")}
@@ -574,7 +681,7 @@ export function Decisions({
 }: {
   onCreated?: () => Promise<void>;
   project: string;
-  open?: (p: string, line: number) => void;
+  open?: OpenSource;
 }) {
   const [entries, show] = useState<Entry[]>([]),
     [history, past] = useState<Entry[]>([]);
@@ -582,6 +689,7 @@ export function Decisions({
     [query, search] = useState(""),
     [deleting, forget] = useState("");
   const [state, edit] = useState<Entry | "new">();
+  const [filter, setFilter] = useState("");
   const [busy, wait] = useState(false);
   const serial = useRef(0);
   async function run(fn: (current: () => boolean) => Promise<void>) {
@@ -602,7 +710,12 @@ export function Decisions({
       forget("");
       show([]);
       const result = await load(project);
-      if (current()) show(result);
+      if (current()) {
+        show(result);
+        setFilter((prior) =>
+          result.some((e) => matchesSource(e, prior)) ? prior : "",
+        );
+      }
     });
   useEffect(() => {
     void refresh();
@@ -610,6 +723,16 @@ export function Decisions({
       serial.current++;
     };
   }, [project]);
+  function invalidate() {
+    ++serial.current;
+    show([]);
+    past([]);
+    wait(false);
+    forget("");
+    fail(
+      t("无法精确定位，请刷新后核对。", "Refresh to verify the exact passage."),
+    );
+  }
   const loadHistory = (d: Draft, before = d.revision) =>
     run(async (current) => {
       const rows = await load(project, d.id, before);
@@ -617,13 +740,47 @@ export function Decisions({
         past((old) => (before === d.revision ? rows : [...old, ...rows]));
     });
   const oldest = history.at(-1)?.draft;
+  const sources = new Map<string, { title: string; count: number }>();
+  const sourceId = (r: Ref) => r.current?.documentId ?? "unavailable";
+  function matchesSource(entry: Entry, key: string) {
+    if (!key) return true;
+    return entry.references.some(
+      (r) =>
+        r.status !== "current" && (key === "changed" || sourceId(r) === key),
+    );
+  }
+  const changes = entries.filter(changed);
+  for (const entry of changes) {
+    const seen = new Set<string>();
+    for (const r of entry.references) {
+      if (r.status === "current") continue;
+      const key = sourceId(r);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      sources.set(key, {
+        title: r.current ? r.title : t("来源不可用", "Unavailable"),
+        count: (sources.get(key)?.count ?? 0) + 1,
+      });
+    }
+  }
   const filtered = entries
-    .filter(({ draft: d }) =>
-      [d.question, d.decision, d.reason, d.counter, d.pending]
-        .join("\n")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-    )
+    .filter((e) => {
+      const d = e.draft;
+      return (
+        matchesSource(e, filter) &&
+        [
+          d.question,
+          d.decision,
+          d.reason,
+          d.counter,
+          d.pending,
+          ...e.references.map((r) => (r.current ? r.title : "")),
+        ]
+          .join("\n")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase())
+      );
+    })
     .sort(
       (a, b) =>
         Number(active(b.draft) && changed(b)) -
@@ -647,12 +804,44 @@ export function Decisions({
           "Your original decisions stay intact. Opening or refreshing checks their sources.",
         )}
       </small>
+      {changes.length > 0 && (
+        <section className="ink-source-review">
+          <header>
+            <strong>{t("按来源核对", "Review by source")}</strong>
+            <div>
+              <button aria-pressed={!filter} onClick={() => setFilter("")}>
+                {t("全部", "All")} · {entries.length}
+              </button>
+              <button
+                aria-pressed={filter === "changed"}
+                onClick={() => setFilter("changed")}
+              >
+                {t("只看变化", "Changes only")} · {changes.length}
+              </button>
+            </div>
+          </header>
+          <div className="ink-source-picks">
+            {Array.from(sources)
+              .sort((a, b) => b[1].count - a[1].count)
+              .map(([id, source]) => (
+                <button
+                  key={id}
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(filter === id ? "" : id)}
+                >
+                  <span>{source.title}</span>
+                  <b>{source.count}</b>
+                </button>
+              ))}
+          </div>
+        </section>
+      )}
       <input
         type="search"
         aria-label={t("查找决定", "Find decisions")}
         placeholder={t(
-          "搜索问题、理由和反对意见",
-          "Search questions, reasons and objections",
+          "搜索问题、理由、异议和来源",
+          "Search questions, reasons, objections and sources",
         )}
         value={query}
         onChange={(e) => search(e.target.value)}
@@ -661,7 +850,7 @@ export function Decisions({
       {error && <p role="alert">{error}</p>}
       {!busy && !error && !filtered.length && (
         <p>
-          {query
+          {query || filter
             ? t("没有匹配项", "No matches")
             : t(
                 "从回答的更多操作中记下决定，也可以在这里直接记录。",
@@ -683,10 +872,21 @@ export function Decisions({
             </>
           }
         >
-          <Review entry={e} open={open} />
-          <DecisionNote entry={e} project={project} onCreated={onCreated} />
+          <Review
+            invalidate={invalidate}
+            project={project}
+            entry={e}
+            open={open}
+          />
+          {!changed(e) && (
+            <DecisionNote entry={e} project={project} onCreated={onCreated} />
+          )}
           <header>
-            <button disabled={busy} onClick={() => edit(e)}>
+            <button
+              className={changed(e) ? "primary" : undefined}
+              disabled={busy}
+              onClick={() => edit(e)}
+            >
               {e.draft.comparison
                 ? t("重新比较", "Compare again")
                 : t("核对与修订", "Review and revise")}
@@ -738,7 +938,12 @@ export function Decisions({
                   </>
                 }
               >
-                <Review entry={h} open={open} />
+                <Review
+                  invalidate={invalidate}
+                  project={project}
+                  entry={h}
+                  open={open}
+                />
               </Fold>
             ))}
           {oldest?.id === e.draft.id && oldest.revision > 1 && (

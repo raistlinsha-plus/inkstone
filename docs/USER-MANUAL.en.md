@@ -1,10 +1,79 @@
-# Inkstone desktop user guide · v3.7.0
+# Inkstone desktop user guide · v4.0.0
 
-[简体中文手册](USER-MANUAL.zh-CN.md) · [Installation and first run](QUICKSTART.en.md) · [Space management](#choose-a-space-and-destination) · [3.7.0 walkthrough](DELIVERY-v3.7.0.en.md)
+**4.0.0 · Build 10340**　[Release notes](DELIVERY-v4.0.0.en.md) · [Installation and first run](QUICKSTART.en.md) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
-**Version** [3.7.0 stable (10324)](DELIVERY-v3.7.0.en.md) includes the 3.4 offline exercise, extraction recovery and batch mapping.
+New here? Compare two fictional proposals below. If you already have notes, jump to [asking a question](#ask-your-own-notes-first), [organizing a collection](#organize-an-existing-collection), [finding an earlier discussion](#find-a-discussion-and-control-memory) or [moving knowledge](#move-knowledge-between-spaces).
 
-**Try 3.7**　Write `$E=mc^2$` in Markdown. Ask for a branching table comparing two routes. Preview choices in the card and use the answer menu to record a decision. Open Decisions and comparisons in space settings to review evidence or rerun a saved comparison of two to five project notes. [Examples](DELIVERY-v3.7.0.en.md).
+## Compare two proposals in the workbench
+
+Create two Markdown notes in the same writable space. Copy each block into a separate note and save both. The comparison runs locally without a model key.
+
+**North Bank.md**
+
+```md
+# Project: North Bank reading group
+Budget: CNY 1200
+Support: Books can be reused
+Objection: We have no indoor option if it rains
+Task: Confirm an indoor backup venue
+```
+
+**South Bank.md**
+
+```md
+# Project: South Bank reading group
+Budget: CNY 1600
+Support: Indoor venue confirmed
+Objection: Rent cuts into our book allowance
+Task: Request a breakdown of rent
+```
+
+1. In **Documents**, open the settings beside your space name. Under **Manage this space**, open **Workbench**, select North Bank followed by South Bank, then choose **Read & compare**. You can choose 1–12 saved `.md`, `.markdown` or `.txt` documents.
+2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Open each passage to check the project, currency and amount. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
+3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Each note can include up to 48 passages and 12 tasks.
+4. To preserve the reasoning, choose **Record decision** during **Review & draft**. Check the evidence and confirm in the separate dialog. Later, open **Decisions and comparisons** to check the original lines. Its separate fixed-scope comparison can revisit two to five project notes.
+5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. On the result screen, **Undo note** moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
+
+**No difference shown?** Check for two explicit budget labels with numeric amounts in the same supported currency. A line like “plus travel” needs an actual number. For a source with an original budget and a revision, choose the applicable amount yourself. A partial view may omit long or repeated entries. Open the note before concluding that something is absent.
+
+## Organize an existing collection
+
+Start with the two notes above. In **Manage this space → Auto organize**, select your materials and choose any combination of outputs.
+
+| Question | Choose | Before saving |
+| --- | --- | --- |
+| What does each project cost? | Properties | Check values, quoted lines, units and existing columns. Review any manually edited cells separately. |
+| Who leads the project, and where do they work? | Knowledge graph | Check direction and identity codes. Matching names alone can be ambiguous. Try the [two-note exercise](DELIVERY-v3.8.0.en.md). |
+| What objections did reviewers raise? | Topic drafts | Check arguments on both sides and outstanding questions. Review and publish separately under **Knowledge topics**. |
+
+- **Try local processing first.** Each batch holds up to 20 notes. For larger collections, open **Batch queue** and select the whole space or matching notes. Review the local sample, estimated workload and batch count. Check each batch before saving. You can pause, continue or retry failures.
+- **Choose model help deliberately.** Local rules work best with explicit labels. For prose, inspect the passages, destination service and overall request limit before approving a model batch. Your per-request estimate is for planning. The provider determines the charge. Stopping cannot recall a request already sent.
+- **Check permissions separately.** Watching changes locally, sending passages to a model and publishing a topic have separate controls. Enable graph use for space questions only when you want it. After a source edit, check affected records from Overview. Resolve excluded text, stale passages and ambiguous identities before relying on the results.
+
+## Find a discussion and control memory
+
+Open **Search past discussions** from the chat tools. Search for a phrase, part of a reply or a file name. Read the selected reply and branch summary. Use **Open original** for context. Where available, **Use my words this turn** attaches an earlier question for one turn. The discussion can remind you what you were doing. Verify factual amounts in the sources.
+
+1. Under **Memory and progress**, choose the scope and expiration. With **Resume manually** you select a card. With **Auto-resume**, a new plain chat may pick one relevant task added in the last 14 days after enabling it. Try a line such as `Next step: Confirm the North Bank venue`. Inspect or remove the suggestion before sending. Restricted source questions use applicable formatting preferences only.
+2. For a preference, type `Remember: use tables for comparisons` on its own. Confirm when a local action is shown. If you see no confirmation, open **Manage memory** and check manually. Inspect a card’s **Usage history**, correct it or forget it.
+3. **Exclude all this turn** skips cards once. The conversation is still saved. Choose **Temporary chat** to keep a conversation out of regular history. A connected provider still receives your questions. Forgetting a card leaves saved conversations and prior provider requests intact.
+
+## Catch up on changes
+
+Open **Manage this space → Since last check-in** and enable the local briefing. Add a watch term such as “North Bank.” On your next visit, look for the notice in Overview. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
+
+## Move knowledge between spaces
+
+[Make a full backup](#back-up-and-recover) first. Knowledge transfer moves reviewed work between spaces that have the same original materials. Back up documents, attachments and application state separately.
+
+1. In the source space, open **Manage this space → Knowledge transfer → Export**. Properties, graph and topics are selected initially. Opt in separately for decisions. Choose **Preview contents**, inspect the list and save the `.inkknowledge` file. Keep it private. It may include quotations and personal records. Memory cards, credentials and ongoing permissions stay behind. Decisions retain verifiable revisions. Generated comparison snapshots and tracking settings stay in the original space.
+2. Add the original files to the destination space and let indexing finish. Open **Knowledge transfer → Import**, select the categories, then **Choose file and preview**. Preview is read-only. A renamed file can match when its contents are identical and the match is unique. The app skips ambiguous duplicates.
+3. Inspect available, existing, conflicting and unverified entries. A different existing graph is kept intact. Use another space if you need both graphs. Missing or unverified originals cannot serve as current citations. Preview again after restoring a missing original, changing a selection, editing sources or letting the 15-minute preview expire.
+4. Only use a trusted package. Select **Import available items**. Check properties, graph and decisions, then review imported drafts under **Knowledge topics**. Graph use in space questions starts off. Repeating an identical import marks existing items and preserves conflicting local edits.
+
+## Write formulas and explore answer cards
+
+Try `$E=mc^2$` inline, or enclose a display equation between two separate `$$` lines. In chat, ask for a branching table comparing two reading routes. When a preview card appears, open it to explore alternatives, priorities or steps. You can also save a text reply or record a decision from it. See the [worked examples](DELIVERY-v3.7.0.en.md).
 
 ## Ask your own notes first
 
@@ -29,7 +98,7 @@ Open **Search & resume → Reading positions and privacy** to clear all saved po
 
 Save As copies the managed note’s own attachments. Restore missing files or fix their links first. For an uncertain video submission, check the provider’s order history and charges before marking it as not accepted. Sending a new order still requires confirmation.
 
-**Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. Select a progress card explicitly to resume work. Temporary chat skips long-term memory but still sends your question to the selected provider.
+**Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. In manual mode, select the progress card you want to resume. Temporary chat skips long-term memory but still sends your question to the selected provider.
 
 **Trace a value to a note.** Open **Manage this space → Properties**. Extract with local rules and review each value. Once indexing finishes, select the space in chat and enter `/property Event ID`. Citations require confirmed values that still match the source. To tune retrieval, compare chunking strategies in space management before applying a change.
 
@@ -69,7 +138,7 @@ Closing the main window minimizes it to the Dock. Click the Dock icon to resume.
 
 1. Choose **Connect a chat model** in **AI chat**. Select a provider template or enter a compatible endpoint and key. Fetch the models or type the model ID. Use HTTPS for remote services. HTTP is available for local loopback addresses. Choose **Save and return to chat**, then check the sources before sending. Embeddings, reranking and image services are optional.
 2. Later, add or test services under **Models and settings**. Check the assignments under **Default models**. Open **Workbench and advanced settings** for language, external tools, web search and chat parameters. Service edits and advanced parameters are saved separately. If one page has pending edits, follow the prompt to return to it first.
-3. Under **Language / 语言**, choose **Use system language**, **简体中文** or **English**. New installations use a supported language from the system preferences and fall back to English. Notes, task titles, quotes, conversations and topics retain their original text. Events keep their time zones. System dialogs and provider errors may appear in other languages.
+3. Under **Language / 语言**, choose **Use system language** or select Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French or German. New installations use a supported language from the system preferences and fall back to English. Notes, task titles, quotes, conversations and topics retain their original text. Events keep their time zones. System dialogs and provider errors may appear in other languages.
 
 Open **Answer preferences** to select an answer language for one space or globally. The default follows your question. A request such as “summarize this in English” takes priority. Citations preserve the original passage. A provider’s performance on cross-language retrieval depends on the selected model and available evidence.
 

@@ -1,17 +1,34 @@
 # Inkstone roadmap
 
-[简体中文](ROADMAP.zh-CN.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
+**[4.0.0 · Mac build 10340](DELIVERY-v4.0.0.en.md)** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-**[3.7.0 stable](DELIVERY-v3.7.0.en.md) · Mac build 10324** · Ask first, review changes and reuse verified work.
+The current release connects source review, a two-budget comparison, a personal decision and a working note. [Try the local exercise](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) without a model account.
 
 ## Proposed next steps
 
-- **3.7.1 · Daily use.** Review localization with native speakers, formula wrapping, accessibility, citations and decision review time. Repeat the [six-way evaluation](../evals/v3.7/RESULTS.md) on new projects and report abstentions and update costs.
-- **3.7.2 · Retrieve what is missing.** Test ID-based follow-ups for relationships and published topics for past decisions and objections. Compare complete answers with correct sources, latency and cost. Explain extra reads and keep them optional.
-- **3.8 · Portable reviews.** Rehearse export and restoration of reviewed properties, identities, source anchors, topic and decision versions in isolation. Exclude credentials and standing permissions.
-- **4.0 · From evidence to action.** Pilot meeting notes, budget changes, decision revisions and proposed tasks. Review every write, expected cost and available undo action.
+The priorities below describe what to try and how to evaluate it. They carry no delivery dates. Real-world review time, long-term use and the effect of memory on productivity remain open questions.
 
-Measure net time saved over multiple weeks including setup, review and corrections. These are proposals. Longitudinal user outcomes are still unknown.
+| Priority | User need | Approach | What would justify proceeding |
+| --- | --- | --- | --- |
+| First | Trust a revised budget | Highlight conflicting amounts, effective dates and units before comparison. Link each revision to its original passage. | Fewer wrong pairs on revised and ambiguous notes. No reliance on withdrawn passages. |
+| First | Reopen a project without losing edits | Test interrupted saves, out-of-date notes, migrations with duplicate originals and rollback after a local edit. Show exactly what an undo would affect. | Recovery preserves manual changes. Replaying an import creates no duplicate facts, tasks or drafts. |
+| Next | Review less of a large collection | Preview changed evidence by source, keep approvals for unchanged passages where safe and surface ambiguous identities first. | Count confirmations per changed note and minutes per batch. Verify that reduced review does not hide conflicts. |
+| Next | Understand why context appears | Show which branch, card or source contributed to a new draft and make single-turn removal easy to find. | Exercise corrections, expiry, temporary chats, deleted records and space switches. Check both unwanted recall and missed context. |
+| Explore | Bring reviewed work elsewhere | Prototype a readable export linking conclusions, source revisions and human edits. Test moving one category at a time. | Independent inspection and re-import work without carrying credentials or automatic permissions. |
+
+**How we would evaluate this.** Use a new held-out collection with free-form prose, similar names and conflicting edits. Compare ordinary search, on-demand lookups and pre-organized material with the same answer model and source budget. Report answer quality, quotations, missed evidence, requests, initial review and maintenance separately. In voluntary multi-week trials, measure whether a new reader can finish unassisted and how long a correction takes. Exercise keyboard-only operation, screen readers, narrow windows and long labels across all eight languages.
+
+## What reached 4.0
+
+- **3.8.1–3.8.2, included in 3.9.** Preview a larger organization queue and rehearse knowledge transfer in the destination before writing. Keep conflicting local content.
+- **3.9–3.9.2.** Find previous discussions, choose how to resume work, inspect memory use and check a local briefing before drafting a weekly update.
+- **4.0.** Review selected sources, compare two CNY amounts, inspect arguments for and against, and save a separate working note with tasks. Recording a decision is a separate action.
+
+## Earlier local milestones
+
+- **3.7.1** adds one-turn decision excerpts, source review, citation navigation and keyboard access for formulas. Screen layouts were checked in eight languages. Native speaker review, screen reader testing and review time measurements remain open.
+- **3.7.2** adds optional local lookups and visible search details. See the [seven-arm comparison and limits](../evals/v3.7.2/RESULTS.md). Further tests should cover free-form notes, ambiguous IDs and stale evidence.
+- **3.7.3–3.8.0** adds relevant memories, manual progress, batch organization, optional model support, local revision checks and undo.
 
 ## Earlier 3.x milestones
 

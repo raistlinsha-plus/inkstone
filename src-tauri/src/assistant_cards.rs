@@ -6,7 +6,15 @@ use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+#[path = "assistant_recall.rs"]
+pub mod recall;
+
 pub(super) const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS memory_profile(
+ owner TEXT PRIMARY KEY, mode TEXT NOT NULL CHECK(mode IN ('off','manual','auto')), since TEXT NOT NULL, epoch TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS memory_suppressed(turn TEXT PRIMARY KEY REFERENCES turns(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS memory_muted(chat TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS personal_memories(
  id TEXT PRIMARY KEY, owner TEXT NOT NULL, body TEXT NOT NULL, progress INTEGER NOT NULL,
  enabled INTEGER NOT NULL, expires TEXT, updated TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -42,6 +50,8 @@ pub struct Card {
 #[serde(rename_all = "camelCase")]
 pub struct Collection {
     pub cards: Vec<Card>,
+    pub automatic: Vec<Card>,
+    pub mode: recall::Mode,
     pub suggestions: bool,
     pub suggestion: Option<(String, String)>,
 }
@@ -49,6 +59,12 @@ pub struct Collection {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Change {
+    Mode {
+        mode: recall::Mode,
+    },
+    Mute {
+        previous: Reference,
+    },
     Save {
         previous: Option<Reference>,
         global: bool,
@@ -83,6 +99,36 @@ fn format_only(value: &str) -> bool {
             | "Use tables for comparisons"
             | "Give the conclusion first"
             | "Keep answers concise"
+            | "比較時使用表格"
+            | "比較は表で示す"
+            | "비교할 때 표 사용"
+            | "Comparar en una tabla"
+            | "Comparer dans un tableau"
+            | "Vergleiche als Tabelle"
+            | "先給結論，再說明依據"
+            | "結論から述べる"
+            | "결론부터 말하기"
+            | "Empezar por la conclusión"
+            | "Commencer par la conclusion"
+            | "Fazit zuerst"
+            | "回答儘量簡潔"
+            | "簡潔に回答する"
+            | "간결하게 답변"
+            | "Responder brevemente"
+            | "Répondre brièvement"
+            | "Kurz antworten"
+            | "使用繁體中文"
+            | "Answer in English"
+            | "日本語で回答する"
+            | "한국어로 답변"
+            | "Responder en español"
+            | "Répondre en français"
+            | "Auf Deutsch antworten"
+            | "预算先列差额"
+            | "預算先列差額"
+            | "使用万元"
+            | "使用萬元"
+            | "使用元"
     )
 }
 
@@ -108,6 +154,13 @@ fn normalize(q: &str) -> Option<&'static str> {
         "please compare in a table" | "use a table" => Some("Use tables for comparisons"),
         "give the conclusion first" | "conclusion first" => Some("Give the conclusion first"),
         "be concise" | "keep it short" => Some("Keep answers concise"),
+        "短一點" | "簡短一點" | "簡潔一點" => Some("回答儘量簡潔"),
+        "請用表格比較" | "改成表格吧" => Some("比較時使用表格"),
+        "簡潔に答えて" | "短くして" => Some("簡潔に回答する"),
+        "간결하게 답변해줘" | "간단히 답해줘" => Some("간결하게 답변"),
+        "responde brevemente" | "sé breve" => Some("Responder brevemente"),
+        "réponds brièvement" | "sois bref" => Some("Répondre brièvement"),
+        "antworte kurz" | "kurz bitte" => Some("Kurz antworten"),
         _ => None,
     }
 }
@@ -115,8 +168,16 @@ fn normalize(q: &str) -> Option<&'static str> {
 fn visible(c: &Connection, owner: &str) -> Result<Vec<Card>, String> {
     let mut stmt = c
         .prepare(
-            "SELECT id,revision,owner,body,progress,enabled,expires,updated,source
-   FROM personal_memories WHERE owner=?1 OR owner='global' ORDER BY owner='global',updated DESC,id",
+            "WITH RECURSIVE active(chat,turn) AS (
+                SELECT id, active_leaf_id FROM conversations WHERE archived=0 AND id IN (
+                    SELECT t.conversation_id FROM personal_memories m JOIN turns t ON t.id=m.source
+                    WHERE m.owner=?1 OR m.owner='global')
+                UNION SELECT a.chat, t.parent_turn_id FROM active a JOIN turns t
+                    ON t.id=a.turn AND t.conversation_id=a.chat WHERE t.parent_turn_id IS NOT NULL)
+             SELECT id,revision,owner,body,progress,enabled,expires,updated,source
+             FROM personal_memories WHERE (owner=?1 OR owner='global')
+               AND (source IS NULL OR source IN (SELECT turn FROM active))
+             ORDER BY owner='global',updated DESC,id",
         )
         .map_err(err)?;
     let rows = stmt
@@ -150,6 +211,8 @@ fn changes(
     let scope = |global| if global { "global" } else { owner };
     let stale = || "这条记忆已变化，请刷新后重试".to_string();
     match change {
+        Change::Mode { mode } => recall::set_mode(c, owner, mode)?,
+        Change::Mute { previous } => recall::mute(c, owner, &previous)?,
         Change::Save {
             previous,
             global,
@@ -197,6 +260,19 @@ fn changes(
             }
         }
         Change::Forget { previous } => {
+            // Don't suggest the same instruction again from an older correction.
+            c.execute(
+                "UPDATE preference_hints SET since=?1 WHERE owner=?2 AND since IS NOT NULL",
+                params![now(), owner],
+            )
+            .map_err(err)?;
+            c.execute(
+                "INSERT OR IGNORE INTO memory_suppressed(turn)
+                SELECT t.id FROM turns t JOIN personal_memories m ON m.source=t.id
+                WHERE m.id=? AND m.revision=? AND m.owner IN (?,'global')",
+                params![previous.id, previous.revision, owner],
+            )
+            .map_err(err)?;
             if c.execute(
                 "DELETE FROM personal_memories WHERE id=? AND revision=? AND owner IN (?,'global')",
                 params![previous.id, previous.revision, owner],
@@ -208,6 +284,10 @@ fn changes(
             }
         }
         Change::Clear { global } => {
+            if !global {
+                // Expire outstanding preview ids and stop future progress suggestions.
+                recall::set_mode(c, owner, recall::Mode::Off)?;
+            }
             c.execute(
                 "DELETE FROM personal_memories WHERE owner=?",
                 [scope(global)],
@@ -240,11 +320,23 @@ fn suggestion(
     cards: &[Card],
 ) -> Result<Option<(String, String)>, String> {
     let mut seen = std::collections::HashMap::new();
-    let mut stmt=c.prepare("SELECT t.question,c.id,t.id FROM turns t JOIN conversations c ON c.id=t.conversation_id
- WHERE c.workspace_id=? AND c.archived=0 AND t.created_at>?
- AND julianday(t.created_at)>julianday('now','-30 days') AND length(t.question)<=60
- ORDER BY t.created_at DESC LIMIT 200").map_err(err)?;
-    let mut rows = stmt.query(params![owner, since]).map_err(err)?;
+    let sql = format!(
+        "{} SELECT t.question,c.id,t.id {}
+    AND julianday(t.created_at)>julianday(?4)
+    AND julianday(t.created_at)>julianday('now','-30 days') AND length(t.question)<=60
+    ORDER BY t.created_at DESC LIMIT 200",
+        recall::BRANCH,
+        recall::SELECTED
+    );
+    let mut stmt = c.prepare(&sql).map_err(err)?;
+    let mut rows = stmt
+        .query(params![
+            owner,
+            Option::<String>::None,
+            Option::<String>::None,
+            since
+        ])
+        .map_err(err)?;
     while let Some(row) = rows.next().map_err(err)? {
         let Some(value) = normalize(&row.get::<_, String>(0).map_err(err)?) else {
             continue;
@@ -278,6 +370,12 @@ pub fn manage(
         changes(&tx, owner, conversation_owner, change)?;
         tx.commit().map_err(err)?;
     }
+    let (mode, _, _) = recall::profile(&db, owner)?;
+    let automatic = if owner == conversation_owner {
+        recall::automatic(&db, owner)?
+    } else {
+        vec![]
+    };
     let cards = visible(&db, owner)?;
     let enabled: Option<(String, String)> = db
         .query_row(
@@ -287,8 +385,9 @@ pub fn manage(
         )
         .optional()
         .map_err(err)?;
-    let suggestions = enabled.is_some();
-    let suggestion = if let Some((since, ignored)) = enabled.filter(|_| conversation_owner == owner)
+    let suggestions = enabled.is_some() && mode != recall::Mode::Off;
+    let suggestion = if let Some((since, ignored)) =
+        enabled.filter(|_| suggestions && conversation_owner == owner)
     {
         suggestion(&db, owner, &since, &ignored, &cards)?
     } else {
@@ -296,6 +395,8 @@ pub fn manage(
     };
     Ok(Collection {
         cards,
+        mode,
+        automatic,
         suggestions,
         suggestion,
     })
@@ -313,15 +414,25 @@ pub(super) fn compose(
         return Ok((body, used));
     }
     let _permit = maintenance::mutation(data)?;
-    let db = open(data)?;
+    let mut connection = open(data)?;
+    let db = connection.transaction().map_err(err)?;
+    if recall::profile(&db, owner)?.0 == recall::Mode::Off {
+        return Ok((body, used));
+    }
     let cards = visible(&db, owner)?;
     let today: String = db
         .query_row("SELECT date('now','localtime')", [], |r| r.get(0))
         .map_err(err)?;
     for reference in options.cards.iter().take(3) {
+        let derived = if options.allow_personal {
+            recall::lookup(&db, owner, reference)?
+        } else {
+            None
+        };
         let Some(card) = cards
             .iter()
             .find(|c| c.id == reference.id && c.revision == reference.revision)
+            .or(derived.as_ref())
         else {
             continue;
         };
@@ -427,6 +538,18 @@ mod tests {
             let id = n.to_string();
             db.execute("INSERT INTO conversations(id,workspace_id,title,scope_label,created_at,updated_at) VALUES(?1,'red','','',?2,?2)",params![id,now()]).unwrap();
             db.execute("INSERT INTO turns(id,conversation_id,question,created_at) VALUES(?1,?1,'改成表格',?2)",params![id,now()]).unwrap();
+            assert!(list(None).suggestion.is_none());
+            db.execute(
+                "UPDATE turns SET selected_candidate_id=?1 WHERE id=?1",
+                [&id],
+            )
+            .unwrap();
+            db.execute(
+                "UPDATE conversations SET active_leaf_id=?1 WHERE id=?1",
+                [&id],
+            )
+            .unwrap();
+            db.execute("INSERT INTO candidates(id,turn_id,request_id,status,created_at,response,process_id) VALUES(?1,?1,?1,'complete',?2,?3,'test')",params![id,now(),r#"{"finishReason":"stop","text":"ok"}"#]).unwrap();
             assert_eq!(list(None).suggestion.is_some(), n == 1);
         }
         let (label, source) = list(None).suggestion.unwrap();

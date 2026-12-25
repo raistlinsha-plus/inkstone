@@ -10,7 +10,7 @@ pub(super) struct Ledger {
     _lock: std::fs::File,
 }
 impl Ledger {
-    pub(super) fn open(path: &Path, n: usize, settings: &Settings) -> Self {
+    pub(super) fn open(path: &Path, batch: &Workload, settings: &Settings) -> Self {
         let lock = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -26,8 +26,8 @@ impl Ledger {
     CREATE TABLE IF NOT EXISTS rows(id TEXT PRIMARY KEY,row TEXT);").unwrap();
         let version = files::hash(
             json!([
-                files::hash(FIXTURE),
-                n,
+                files::hash(batch.fixture),
+                batch.n,
                 settings.chat.model,
                 settings.rerank.model,
                 settings.chat.base_url,
@@ -49,7 +49,7 @@ impl Ledger {
         assert_eq!(stored, version, "different workload or service");
         Self {
             db,
-            limit: limit(n),
+            limit: batch.budget,
             last: tokio::sync::Mutex::new(None),
             _lock: lock,
         }
@@ -253,13 +253,13 @@ fn charged_before_sending_and_never_retried() {
     let file = data.path().join("ledger.sqlite");
     let settings = Settings::default();
     {
-        let db = Ledger::open(&file, 12, &settings);
+        let db = Ledger::open(&file, &Workload::new(12, false), &settings);
         assert!(db.reserve("a", "input").unwrap().is_none());
         db.complete("a", &json!({"test":true}), 200, 200);
         assert!(db.reserve("b", "input").unwrap().is_none());
         db.store("row", &json!(1));
     }
-    let db = Ledger::open(&file, 12, &settings);
+    let db = Ledger::open(&file, &Workload::new(12, false), &settings);
     assert_eq!(db.spent(), 2);
     assert_eq!(db.cached("row"), Some(json!(1)));
     assert_eq!(db.reserve("a", "input").unwrap().unwrap().0["test"], true);

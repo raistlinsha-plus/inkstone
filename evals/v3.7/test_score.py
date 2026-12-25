@@ -49,5 +49,26 @@ class ScoreTests(unittest.TestCase):
                 evaluate(broken)
 
 
+    def test_seven_arms_and_verified_coverage(self):
+        packet=(Path(__file__).parent.parent/"v3.7.2/field.json").read_bytes()
+        rows=diagnostic()[:3]
+        rows[0].update(count=36,limit=400,fixture=hashlib.sha256(packet).hexdigest())
+        for q in json.loads(packet)["questions"][:36]:
+            for a in "ABCDEFG":
+                rows.append(dict(type="row", id=q["id"], arm=a, kind=q["kind"],
+                    meter=dict(chat=0,rerank=0), result=dict(retrieved=False, sources=[]),
+                    ms=1, error=None))
+        rows.append(dict(type="end",attempts=0))
+        def run():
+            return score(("E37 "+json.dumps(r) for r in rows),community=True)
+        self.assertEqual(run()["arms"]["G"]["complete_docs"],0)
+        rows[-2]["result"]["retrieved"]=True
+        with self.assertRaises(ValueError):
+            run()
+        rows.pop(-2)
+        with self.assertRaises(ValueError):
+            run()
+
+
 if __name__ == "__main__":
     unittest.main()

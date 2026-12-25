@@ -213,6 +213,7 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+pub(crate) mod transfer;
 mod linked;
 pub(crate) mod mapping;
 pub(crate) mod notation;
@@ -220,6 +221,7 @@ pub(crate) mod refresh;
 pub(crate) mod revision;
 pub(crate) mod service;
 mod store;
+pub(crate) mod organize;
 mod validate;
 pub(crate) use store::{purge_document, validate_snapshot};
 #[cfg(test)]
@@ -227,7 +229,7 @@ mod tests;
 
 #[cfg(test)]
 mod eval33;
-mod extract;
+pub(crate) mod extract;
 mod model;
 pub(crate) mod practice;
 mod query;

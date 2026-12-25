@@ -12,22 +12,25 @@ def require(ok, why):
     if not ok:
         raise ValueError(why)
 
-def score(lines):
+def score(lines, *, community=False):
+    arms = "ABCDEFG" if community else ARMS
     report=[json.loads(line.split("E37 ",1)[1]) for line in lines if "E37 {" in line]
     require(len(report)>=4,"missing records")
     meta, end = report[0],report[-1]
     require(meta["type"]=="start" and end["type"]=="end","incomplete run")
     n=meta["count"]
-    require(n in (12,120) and meta["limit"]=={12:130,120:1200}[n],"unexpected budget")
-    raw=Path(__file__).with_name("field.json").read_bytes()
+    limits={36:400,120:1300} if community else {12:130,120:1200}
+    require(n in limits and meta["limit"]==limits[n],"unexpected budget")
+    base=Path(__file__).resolve().parent
+    raw=((base.parent/"v3.7.2" if community else base)/"field.json").read_bytes()
     require(hashlib.sha256(raw).hexdigest()==meta["fixture"],"changed fixture")
     cases=json.loads(raw)["questions"][:n]
     kinds={q["id"]:q["kind"] for q in cases}
     cross=[q["id"] for q in cases if q["kind"] in ("link","decision")]
     phases={r["type"]:r for r in report if r["type"] in ("ingest","maintenance")}
     rows=[r for r in report if r["type"]=="row"]
-    require(len(rows)==n*6 and len(phases)==2 and len(report)==len(rows)+4,"missing or extra events")
-    require({(r["arm"],r["id"]) for r in rows}=={(a,q) for q in kinds for a in ARMS},"missing or duplicate pair")
+    require(len(rows)==n*len(arms) and len(phases)==2 and len(report)==len(rows)+4,"missing or extra events")
+    require({(r["arm"],r["id"]) for r in rows}=={(a,q) for q in kinds for a in arms},"missing or duplicate pair")
     require(all(kinds[r["id"]]==r["kind"] for r in rows),"stratum changed")
     live=meta["live"]
     attempts=sum(r["meter"]["chat"]+r["meter"]["rerank"] for r in rows)+sum(p["wiki_meter"]["chat"] for p in phases.values())
@@ -39,10 +42,20 @@ def score(lines):
     require(live or attempts==0,"unexpected network request")
     summary={**meta,"attempts":attempts,"earlier_schema_probe":probe,"arms":{},"provider_billed_cost":None}
     by_arm={}
-    for a in ARMS:
+    for a in arms:
         arm=by_arm[a]={r["id"]:r for r in rows if r["arm"]==a}
         hits={k:(r["result"] or {}) for k,r in arm.items()}
         require(all(len(h.get("sources",[]))<=5 for h in hits.values()),"excess context")
+        if community:
+            for question in cases:
+                result=hits[question["id"]]
+                if not result:continue
+                ids=result["sources"]
+                require(len(set(ids))==len(ids) and all(type(i) is int and 0<=i<n for i in ids),"invalid document IDs")
+                expected={question["group"]*6+i for i in question["refs"]}
+                require((expected<=set(ids))==result["retrieved"],"incorrect coverage")
+                if result.get("lookup"):
+                    require(a=="G" and 0<=result["lookup"]["searches"]<=2,"invalid lookup")
         meters={k:sum(r["meter"].get(k,0) for r in arm.values()) for k in METER}
         cost={**meters,"calls_per_question":round((meters["chat"]+meters["rerank"])/n,3),
               "median_wall_ms":statistics.median(r["ms"] for r in arm.values())}
@@ -52,9 +65,13 @@ def score(lines):
              "graph_hits":sum(bool(h.get("via_graph")) for h in hits.values()),
              "wiki_hits":sum(bool(h.get("via_wiki")) for h in hits.values()),
              "qa":cost, "rating":None, "simulated_manual_qa":0}
+        if a=="G":
+            routes=[r["lookup"] for r in hits.values() if r.get("lookup")]
+            out["local"]={"routed":len(routes),"searches":sum(l["searches"] for l in routes),
+                "incomplete":sum(l["outcome"]!="complete" for l in routes)}
         for name,p in phases.items():
             total={"index_ms":p["index_ms"],"documents":p["documents"],"reviewed_items":0,"requests":0}
-            if a in "DF":
+            if a in "DFG":
                 total.update(wiki_ms=p["wiki_ms"],wiki_pages=p["wiki_review"],wiki_meter=p["wiki_meter"])
                 total["reviewed_items"]+=p["wiki_review"]
                 total["requests"]+=p["wiki_meter"]["chat"]
@@ -84,4 +101,4 @@ def score(lines):
     return summary
 
 if __name__=="__main__":
-    print(json.dumps(score(sys.stdin),ensure_ascii=False,indent=2))
+    print(json.dumps(score(sys.stdin,community=sys.argv[1:]==["--community"]),ensure_ascii=False,indent=2))

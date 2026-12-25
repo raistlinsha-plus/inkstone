@@ -1,10 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import { BookMarked, MessageCircleDashed, X } from "lucide-react";
+import { BookMarked, History, MessageCircleDashed, X } from "lucide-react";
 import DateField from "../calendar/DateField";
 import ModalDialog from "../ModalDialog";
 import { isImeEvent } from "../platform/ime";
-import { translate as t } from "../i18n";
+import { translate as t, useLocale } from "../i18n";
+import { rankMemory, token } from "./memoryRanking";
+import { MemoryHistory, type HistoryLink } from "./MemoryHistory";
+import { memoryIntent } from "./memoryIntent";
+import { recallCopy } from "./recallCopy";
+import { memoryCopy } from "./memoryPreview";
+export { selectCards } from "./memoryRanking";
 import type { Turn } from "./types";
 import "./personal-memory.css";
 
@@ -19,7 +25,10 @@ export type Card = Ref & {
   source: string | null;
   formatOnly: boolean;
 };
+type Mode = "off" | "manual" | "auto";
 type Collection = {
+  mode?: Mode;
+  automatic?: Card[];
   cards: Card[];
   suggestions: boolean;
   suggestion?: [string, string] | null;
@@ -61,39 +70,6 @@ function editable(c: Card): Edit {
   const { global, body, progress, enabled, expires, source } = c;
   return { global, body, progress, enabled, expires, source, previous: ref(c) };
 }
-const token = (c: Ref) => c.id + "." + c.revision;
-export function selectCards(
-  cards: Card[],
-  question: string,
-  limited: boolean,
-  explicit: string[],
-  excluded: string[],
-) {
-  const terms = Array.from(
-    new Set(
-      question.toLowerCase().match(/[\u3400-\u9fff]{2}|[a-z0-9]{3,}/g) ?? [],
-    ),
-  );
-  const priority = (c: Card) =>
-    (explicit.includes(token(c)) ? 1000 : 0) +
-    (c.global ? 0 : 1) +
-    Math.min(20, terms.filter((s) => c.body.toLowerCase().includes(s)).length) *
-      2;
-  return cards
-    .filter(
-      (c) =>
-        c.enabled &&
-        !expiry(c) &&
-        (!limited || (c.formatOnly && !c.progress)) &&
-        (!c.progress || explicit.includes(token(c))) &&
-        !excluded.includes(token(c)),
-    )
-    .sort(
-      (a, b) => priority(b) - priority(a) || b.updated.localeCompare(a.updated),
-    )
-    .slice(0, 3);
-}
-
 type Provider = { model: string; baseUrl: string };
 function PrivateChat({
   provider,
@@ -142,9 +118,10 @@ function PrivateChat({
     try {
       const reply = await invoke<TemporaryReply>("assistant_temporary", {
         requestId,
-        previous: history.slice(-8)
-          .filter(([,answer]) => answer.finishReason === "stop")
-          .map(([prompt,answer]) => [prompt,answer.text]),
+        previous: history
+          .slice(-8)
+          .filter(([, answer]) => answer.finishReason === "stop")
+          .map(([prompt, answer]) => [prompt, answer.text]),
         question,
         model: provider.model,
         address: provider.baseUrl,
@@ -200,11 +177,19 @@ function PrivateChat({
           <div key={index}>
             <p>{q}</p>
             <div>{a.text}</div>
-            {a.finishReason !== "stop" && <small role="status">
-              {a.finishReason === "length"
-                ? t("回答已达长度上限，后续提问不会携带本轮。", "Length limit reached. This exchange will be omitted from follow-ups.")
-                : t("回答未完成，后续提问不会携带本轮。", "Incomplete answer. This exchange will be omitted from follow-ups.")}
-            </small>}
+            {a.finishReason !== "stop" && (
+              <small role="status">
+                {a.finishReason === "length"
+                  ? t(
+                      "回答已达长度上限，后续提问不会携带本轮。",
+                      "Length limit reached. This exchange will be omitted from follow-ups.",
+                    )
+                  : t(
+                      "回答未完成，后续提问不会携带本轮。",
+                      "Incomplete answer. This exchange will be omitted from follow-ups.",
+                    )}
+              </small>
+            )}
           </div>
         ))}
         {busy && (
@@ -281,6 +266,10 @@ export function usePersonalMemory({
   provider,
   commandSend = false,
   locked,
+  scopePath,
+  openSource,
+  destination,
+  commandDone,
 }: {
   active: boolean;
   general: boolean;
@@ -294,11 +283,26 @@ export function usePersonalMemory({
   provider?: Provider;
   commandSend?: boolean;
   locked: boolean;
+  scopePath?: string | null;
+  openSource?: (link: HistoryLink) => void;
+  destination?: { model: string; address: string };
+  commandDone?: () => void;
 }) {
+  const { language } = useLocale();
+  const text = (key: Parameters<typeof memoryCopy>[1]) =>
+    memoryCopy(language, key);
+  const copy = (key: Parameters<typeof recallCopy>[1]) =>
+    recallCopy(language, key);
   const owner = JSON.stringify([general, workspaceRoot, project]);
+  const [used, showUses] = useState<Card>();
+  const [quote, attach] = useState<Card>();
+  const [undo, setUndo] = useState<{ owner: string; from?: Card; to: Card }>();
+  const currentUndo = undo?.owner === owner ? undo : undefined;
   const [data, setData] = useState<{ owner: string; value: Collection }>(),
     [error, setError] = useState(""),
-    [modal, setModal] = useState<"manage" | "private">(),
+    [modal, setModal] = useState<
+      "manage" | "private" | "progress" | "history"
+    >(),
     [search, setSearch] = useState(""),
     [edit, setEdit] = useState<Edit>(),
     [busy, setBusy] = useState(false),
@@ -316,14 +320,48 @@ export function usePersonalMemory({
   const scope = (global: boolean) =>
     global ? t("所有问答", "All chats") : local;
   const cards = collection?.cards ?? [];
-  const selected = skip
-    ? []
-    : selectCards(cards, question, limited, explicit, excluded);
+  const mode = collection?.mode ?? "manual";
+  const intent = active ? memoryIntent(question, cards) : undefined;
+  const noMemory = skip || intent?.op === "skip";
+  const canSearch =
+    active && !noMemory && mode !== "off" && !(general && project);
+  const recall =
+    mode === "auto" && !leaf && !limited && !noMemory
+      ? (collection?.automatic ?? [])
+      : [];
+  const available =
+    mode === "off" ? [] : [...cards, ...recall, ...(quote ? [quote] : [])];
+  const ranked = rankMemory(available, question, limited, explicit, excluded);
+  const { choices, progress, inPeriod } = ranked;
+  const selected = noMemory ? [] : ranked.selected;
   const pending = collection?.suggestion;
-  const choices = cards.filter(
-    (c) =>
-      c.enabled && !expiry(c) && (!limited || (c.formatOnly && !c.progress)),
-  );
+  const selectedManually = (card: Card) => explicit.includes(token(card));
+  const full = selected.filter(selectedManually).length >= 3;
+  const reason = (card: Card) =>
+    [
+      ...(selected.includes(card)
+        ? [
+            text(
+              selectedManually(card)
+                ? "manual"
+                : card.id.startsWith("auto:")
+                  ? "matched"
+                  : card.formatOnly
+                    ? "format"
+                    : "matched",
+            ),
+          ]
+        : []),
+      ...(!card.formatOnly && inPeriod.has(card.id) ? [text("when")] : []),
+    ].join(" · ");
+  const history = (card?: Card) => {
+    showUses(card);
+    setModal("history");
+  };
+  function previousProgress() {
+    setModal("progress");
+    setSearch("");
+  }
   function close() {
     setModal(undefined);
     setEdit(undefined);
@@ -333,6 +371,7 @@ export function usePersonalMemory({
     setNote("");
   }
   function reset() {
+    attach(undefined);
     setExplicit([]);
     setExcluded([]);
   }
@@ -350,11 +389,30 @@ export function usePersonalMemory({
       });
       if (n === seq.current && Array.isArray(next?.cards)) {
         setData({ owner, value: next });
+        if (
+          change ||
+          !next.cards.some(
+            (c) => c.id === undo?.to.id && c.revision === undo.to.revision,
+          )
+        )
+          setUndo(undefined);
+        if (
+          change?.op === "mode" ||
+          change?.op === "clear" ||
+          change?.op === "mute"
+        )
+          reset();
         if (change) {
+          if (
+            (change.op === "forget" && intent?.op === "forget") ||
+            (change.op === "save" && edit && intent?.op === "write")
+          )
+            commandDone?.();
           setEdit(undefined);
           setClear(undefined);
           setConfirm(undefined);
         }
+        return next;
       }
     } catch (e) {
       if (n === seq.current) {
@@ -374,11 +432,36 @@ export function usePersonalMemory({
   useEffect(() => {
     reset();
     close();
+    setUndo(undefined);
   }, [owner, active]);
+  useEffect(() => {
+    if (modal === "history") close();
+    attach(undefined);
+  }, [scopePath, leaf]);
+  const previousLeaf = useRef(leaf ?? null);
+  useEffect(() => {
+    if (previousLeaf.current !== (leaf ?? null)) {
+      setExplicit([]);
+      setExcluded([]);
+      if (modal === "progress" || modal === "history") close();
+    }
+    previousLeaf.current = leaf ?? null;
+  }, [leaf]);
+  useEffect(() => {
+    // A manual opt-in must not silently reappear when switching back
+    // from restricted sources or temporarily disabling preferences.
+    if (limited || noMemory) {
+      setExplicit([]);
+      attach(undefined);
+    }
+  }, [limited, noMemory]);
   const previous = useRef(conversation);
   useEffect(() => {
     // The first draft autosave assigns an id. It must preserve opt-outs.
-    if (previous.current && previous.current !== conversation) reset();
+    if (previous.current && previous.current !== conversation) {
+      reset();
+      if (modal === "progress" || modal === "history") close();
+    }
     previous.current = conversation;
   }, [conversation]);
   function manage(draft?: Edit) {
@@ -397,146 +480,373 @@ export function usePersonalMemory({
   }
   function toggle(c: Card, use: boolean) {
     const id = token(c);
+    if (use && full && !selected.includes(c)) return;
     setExplicit((p) =>
       [...p.filter((i) => i !== id), ...(use ? [id] : [])].slice(-3),
     );
     setExcluded((p) => [...p.filter((i) => i !== id), ...(use ? [] : [id])]);
   }
   const [resume, resuming] = useState(false);
-  const progress = choices.filter((c) => c.progress);
+  const stripOpen = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (
+      modal === "progress" &&
+      (limited || skip || !active || !progress.length)
+    )
+      close();
+  }, [modal, limited, skip, active, progress.length]);
   useEffect(() => resuming(false), [owner, active, conversation]);
-  const strip =
-    (choices.length > 0 || pending || (limited && cards.length > 0)) &&
-    !skip ? (
-      <div className="memory-strip">
-        {choices.length > 0 ? (
-          <details
-            onToggle={(e) => {
-              if (!e.currentTarget.open) resuming(false);
-            }}
+  const localIntent = intent && intent.op !== "skip" ? intent : undefined;
+  const running = useRef(false);
+  async function runCommand() {
+    if (!localIntent) return false;
+    if (locked || busy || running.current) return true;
+    if (
+      noMemory ||
+      mode === "off" ||
+      !collection ||
+      localIntent.op === "manage"
+    ) {
+      manage();
+      return true;
+    }
+    if (localIntent.op === "forget") {
+      manage();
+      if (localIntent.target) {
+        setSearch(localIntent.target.body);
+        setConfirm(ref(localIntent.target));
+      }
+      return true;
+    }
+    const { target, body, safe } = localIntent;
+    const draft = { ...(target ? editable(target) : empty), body };
+    if (!safe) {
+      manage(draft);
+      return true;
+    }
+    running.current = true;
+    try {
+      const next = await refresh({ op: "save", ...draft });
+      const to = next?.cards.find(
+        (c) =>
+          !c.global &&
+          c.body === body &&
+          (target
+            ? c.id === target.id && c.revision === target.revision + 1
+            : !cards.some((old) => old.id === c.id)),
+      );
+      if (to) {
+        setUndo({ owner, from: target, to });
+        commandDone?.();
+      }
+    } finally {
+      running.current = false;
+    }
+    return true;
+  }
+  const action = (c: Card) =>
+    c.id.startsWith("auto:") ? (
+      <button
+        type="button"
+        disabled={locked || busy}
+        onClick={() => void refresh({ op: "mute", previous: ref(c) })}
+      >
+        {copy("mute")}
+      </button>
+    ) : c.id.startsWith("quote:") ? null : (
+      <button
+        type="button"
+        disabled={locked}
+        onClick={() => manage(editable(c))}
+      >
+        {t("更正", "Correct")}
+      </button>
+    );
+  const strip = !active ? null : localIntent ? (
+    <div className="memory-strip memory-action">
+      <BookMarked size={14} />
+      <span>{copy("localButton")}</span>
+      <button
+        type="button"
+        disabled={locked || busy}
+        onClick={() => void runCommand()}
+      >
+        {localIntent.op === "forget"
+          ? t("忘记", "Forget")
+          : localIntent.op === "manage"
+            ? t("管理记忆", "Manage memory")
+            : t("记住", "Remember")}
+      </button>
+      {error && <small role="alert">{error}</small>}
+    </div>
+  ) : intent?.op === "skip" ? (
+    <div className="memory-strip" role="status">
+      {copy("skip")}
+    </div>
+  ) : (choices.length > 0 ||
+      pending ||
+      (limited && cards.length > 0 && mode !== "off") ||
+      currentUndo) &&
+    !noMemory ? (
+    <div className="memory-strip">
+      {currentUndo && (
+        <div className="memory-action" role="status">
+          <span>
+            {copy("saved")} · {local} · {currentUndo.to.body}
+          </span>
+          <button
+            type="button"
+            disabled={locked || busy}
+            onClick={() =>
+              void refresh(
+                currentUndo.from
+                  ? {
+                      op: "save",
+                      ...editable(currentUndo.from),
+                      previous: ref(currentUndo.to),
+                    }
+                  : { op: "forget", previous: ref(currentUndo.to) },
+              )
+            }
           >
-            <summary>
-              <BookMarked size={14} />
-              {t("本轮记忆", "Memory this turn")} · {selected.length}
-              {!!progress.length && (
-                <span>
-                  {" "}
-                  · {t("接着聊", "Resume")} {progress.length}
-                </span>
-              )}
-            </summary>
-            <div className="memory-candidates">
+            {copy("undo")}
+          </button>
+          <button
+            type="button"
+            aria-label={t("关闭", "Close")}
+            onClick={() => setUndo(undefined)}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      {choices.length > 0 ? (
+        <details
+          ref={stripOpen}
+          onToggle={(e) => {
+            if (!e.currentTarget.open) resuming(false);
+          }}
+        >
+          <summary>
+            <BookMarked size={14} />
+            {text("current")} · {selected.length}
+            {ranked.ambiguous && <span>{copy("choose")}</span>}
+            {selected.some((c) => c.id.startsWith("auto:")) && (
+              <span> · {copy("match")}</span>
+            )}
+            {!!progress.length && !!leaf && (
+              <span>
+                {" "}
+                · {t("接着聊", "Resume")} {progress.length}
+              </span>
+            )}
+          </summary>
+          <div className="memory-candidates">
+            <small>{copy("capacity")}</small>
+            {destination && selected.length > 0 && (
               <small>
-                {t(
-                  "最多采用 3 条。进度需手动勾选，空间不足时可能省略。",
-                  "Up to three. Select progress manually. Some may be omitted if context is full.",
-                )}
+                {destination.model} · {destination.address}
               </small>
-              <div className="memory-tools">
-                {!!progress.length && (
-                  <button
-                    type="button"
-                    aria-pressed={resume}
-                    onClick={() => resuming(!resume)}
-                  >
-                    {resume
-                      ? t("查看全部", "Show all")
-                      : t("只看进度", "Progress only")}
-                  </button>
-                )}
+            )}
+            {full && <small role="status">{text("full")}</small>}
+            <div className="memory-tools">
+              {!!progress.length && (
                 <button
                   type="button"
-                  disabled={locked || !selected.length}
-                  onClick={() => {
-                    setExplicit([]);
-                    setExcluded(cards.map(token));
-                  }}
+                  aria-pressed={resume}
+                  onClick={() => resuming(!resume)}
                 >
-                  {t("本轮全部排除", "Exclude all this turn")}
+                  {resume
+                    ? t("查看全部", "Show all")
+                    : t("只看进度", "Progress only")}
                 </button>
-                <button
-                  type="button"
-                  disabled={locked}
-                  onClick={() => setModal("private")}
-                >
-                  {t("改用临时聊天", "Temporary chat")}
-                </button>
-              </div>
-              {(resume ? progress : choices).map((c) => (
-                <div className="memory-one" key={c.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(c)}
-                      disabled={locked}
-                      onChange={(e) => toggle(c, e.target.checked)}
-                    />
-                    <span>
-                      {c.body}
-                      <small>
-                        {scope(c.global)} ·{" "}
-                        {new Date(c.updated).toLocaleDateString()} ·{" "}
-                        {c.progress
-                          ? t("接着做", "Resume")
-                          : c.source
-                            ? t("来自问题", "From a question")
-                            : t("手动保存", "Manually saved")}
-                      </small>
-                    </span>
-                  </label>
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => manage(editable(c))}
-                  >
-                    {t("更正", "Correct")}
-                  </button>
-                </div>
-              ))}
-              <button type="button" onClick={() => manage()}>
-                {t("管理记忆", "Manage memory")}
+              )}
+              <button
+                type="button"
+                disabled={locked || !selected.length}
+                onClick={() => {
+                  setExplicit([]);
+                  setExcluded(available.map(token));
+                }}
+              >
+                {t("本轮全部排除", "Exclude all this turn")}
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setModal("private")}
+              >
+                {t("改用临时聊天", "Temporary chat")}
               </button>
             </div>
-          </details>
-        ) : limited && cards.length > 0 ? (
-          <small>
-            {t(
-              "资料问答仅使用格式偏好",
-              "Source questions use formatting only",
-            )}
-          </small>
-        ) : null}
-        {pending && (
-          <div className="memory-hint">
-            <button
-              type="button"
-              onClick={() =>
-                manage({ ...empty, body: pending[0], source: pending[1] })
-              }
-            >
-              {t("记住", "Remember")}「{pending[0]}」?
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void refresh({ op: "dismiss", value: pending[0] })}
-            >
-              {t("忽略", "Dismiss")}
+            {(resume ? progress : choices).map((c) => (
+              <div
+                className="memory-one"
+                data-used={selected.includes(c)}
+                key={c.id}
+              >
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(c)}
+                    disabled={locked || (full && !selected.includes(c))}
+                    onChange={(e) => toggle(c, e.target.checked)}
+                  />
+                  <span>
+                    {c.body}
+                    {reason(c) && (
+                      <small className="memory-why">{reason(c)}</small>
+                    )}
+                    <small>
+                      {scope(c.global)} ·{" "}
+                      {new Date(c.updated).toLocaleDateString()} ·{" "}
+                      {c.progress
+                        ? t("接着做", "Resume")
+                        : c.source
+                          ? t("来自问题", "From a question")
+                          : t("手动保存", "Manually saved")}
+                    </small>
+                  </span>
+                </label>
+                {action(c)}
+              </div>
+            ))}
+            <button type="button" onClick={() => manage()}>
+              {t("管理记忆", "Manage memory")}
             </button>
           </div>
-        )}
-      </div>
-    ) : null;
+        </details>
+      ) : limited && cards.length > 0 ? (
+        <small>
+          {t("资料问答仅使用格式偏好", "Source questions use formatting only")}
+        </small>
+      ) : null}
+      {!leaf && progress.length > 0 && (
+        <button
+          type="button"
+          className="memory-continue"
+          disabled={locked}
+          onClick={previousProgress}
+        >
+          {text("resume")} · {progress.length}
+        </button>
+      )}
+      {pending && (
+        <div className="memory-hint">
+          <button
+            type="button"
+            onClick={() =>
+              manage({ ...empty, body: pending[0], source: pending[1] })
+            }
+          >
+            {t("记住", "Remember")}「{pending[0]}」?
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void refresh({ op: "dismiss", value: pending[0] })}
+          >
+            {t("忽略", "Dismiss")}
+          </button>
+        </div>
+      )}
+    </div>
+  ) : null;
   function update(values: Partial<Edit>) {
     setEdit((p) => ({ ...empty, ...p, ...values }));
   }
   const dialog =
-    modal === "private" ? (
+    modal === "history" && canSearch ? (
+      <MemoryHistory
+        workspaceRoot={workspaceRoot}
+        general={general}
+        conversation={conversation}
+        scope={scopePath}
+        used={used}
+        close={close}
+        open={openSource}
+        locked={locked}
+        attach={
+          limited || full
+            ? undefined
+            : (c) => {
+                attach(c);
+                toggle(c, true);
+                close();
+              }
+        }
+      />
+    ) : modal === "private" ? (
       <PrivateChat
         provider={provider}
         commandSend={commandSend}
         close={close}
       />
+    ) : modal === "progress" &&
+      active &&
+      !skip &&
+      !limited &&
+      progress.length ? (
+      <ModalDialog
+        className="memory-dialog memory-progress"
+        label={text("resume")}
+        onClose={close}
+      >
+        <div className="modal-heading">
+          <h2>{text("resume")}</h2>
+          <button type="button" aria-label={t("关闭", "Close")} onClick={close}>
+            <X size={16} />
+          </button>
+        </div>
+        <p>{text("preview")}</p>
+        <input
+          type="search"
+          data-autofocus
+          aria-label={t("搜索记忆…", "Search memory…")}
+          placeholder={t("搜索记忆…", "Search memory…")}
+          value={search}
+          onChange={(e) => setSearch(e.currentTarget.value)}
+        />
+        {full && <small role="status">{text("full")}</small>}
+        <div className="memory-list">
+          {progress
+            .filter((c) =>
+              c.body
+                .toLocaleLowerCase()
+                .includes(search.trim().toLocaleLowerCase()),
+            )
+            .map((c) => (
+              <section key={c.id} data-used={selected.includes(c)}>
+                <small>
+                  {scope(c.global)} · {new Date(c.updated).toLocaleDateString()}{" "}
+                  {c.expires && " · " + c.expires}{" "}
+                  {inPeriod.has(c.id) && " · " + text("when")}
+                </small>
+                <strong>{c.body}</strong>
+                <div>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={locked || (full && !selected.includes(c))}
+                    onClick={() => {
+                      toggle(c, !selected.includes(c));
+                      close();
+                      if (stripOpen.current) stripOpen.current.open = true;
+                    }}
+                  >
+                    {selected.includes(c) ? text("remove") : text("use")}
+                  </button>
+                  {action(c)}
+                </div>
+              </section>
+            ))}
+          {!progress.some((c) =>
+            c.body
+              .toLocaleLowerCase()
+              .includes(search.trim().toLocaleLowerCase()),
+          ) && <p role="status">{t("没有匹配的结果", "No matches")}</p>}
+        </div>
+      </ModalDialog>
     ) : modal === "manage" ? (
       <ModalDialog
         label={t("记忆与进度", "Memory and progress")}
@@ -730,6 +1040,42 @@ export function usePersonalMemory({
           </form>
         ) : (
           <>
+            <div className="memory-settings">
+              <strong>
+                {copy("mode")} · {local}
+              </strong>
+              <div
+                className="memory-tools"
+                role="group"
+                aria-label={copy("mode")}
+              >
+                {(["off", "manual", "auto"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={busy || locked || !collection}
+                    aria-pressed={mode === value}
+                    onClick={() => {
+                      if (value !== mode)
+                        void refresh({ op: "mode", mode: value });
+                    }}
+                  >
+                    {copy(value)}
+                  </button>
+                ))}
+              </div>
+              <small>{copy("consent")}</small>
+              {canSearch && (
+                <button
+                  className="memory-search-link"
+                  type="button"
+                  onClick={() => history()}
+                >
+                  <History size={14} />
+                  {copy("search")}
+                </button>
+              )}
+            </div>
             <div className="memory-tools">
               <input
                 data-autofocus
@@ -799,8 +1145,15 @@ export function usePersonalMemory({
                         </>
                       ) : (
                         <>
+                          {canSearch && (
+                            <button type="button" onClick={() => history(c)}>
+                              {copy("used")}
+                            </button>
+                          )}
                           {c.progress &&
                             choices.includes(c) &&
+                            !full &&
+                            !selected.includes(c) &&
                             !locked &&
                             !skip && (
                               <button
@@ -846,7 +1199,7 @@ export function usePersonalMemory({
                   </section>
                 ))}
             </div>
-            {!(general && project) && (
+            {!(general && project) && mode !== "off" && (
               <label className="memory-check">
                 <input
                   type="checkbox"
@@ -869,6 +1222,7 @@ export function usePersonalMemory({
               <div className="memory-tools">
                 <span>
                   {t("永久清空", "Permanently clear")} · {scope(clear)}
+                  {!clear && <small>{copy("reset")}</small>}
                 </span>
                 <button onClick={() => setClear(undefined)}>
                   {t("取消", "Cancel")}
@@ -931,13 +1285,22 @@ export function usePersonalMemory({
     remember,
     reset,
     refs: selected.map(ref),
-    cards,
+    runCommand,
+    localCommand: !!localIntent,
+    skip: noMemory,
+    cards: available,
     tools: (
       <div className="memory-tools">
         <button type="button" onClick={() => manage()}>
           <BookMarked size={14} />
           {t("记忆与进度", "Memory and progress")}
         </button>
+        {canSearch && (
+          <button type="button" onClick={() => history()}>
+            <History size={14} />
+            {copy("search")}
+          </button>
+        )}
         <button type="button" onClick={() => setModal("private")}>
           <MessageCircleDashed size={14} />
           {t("临时聊天", "Temporary chat")}

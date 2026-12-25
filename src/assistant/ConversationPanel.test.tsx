@@ -468,3 +468,14 @@ test("temporary comparison retains citations in each row and exposes an explicit
   expect(onOpen.mock.calls[0][0].external.label).toBe("项目二");
   expect(screen.getByRole("button",{name:"把比较表存为笔记"})).toBeTruthy();
 });
+
+test("a missing objection is visible without expanding the local route receipt", () => {
+  timeline({retrievalMode:"local-decision",finishReason:"stop",sources:[], warning:null,
+    text:"尚缺反方原文。",trace:{route:"local",steps:[],unread:[],lookup:{
+      kind:"decision",outcome:"partial",viaWiki:true,searches:1,sources:1}}});
+  const summary = screen.getByText("部分依据缺失").closest("summary")!;
+  expect(summary.parentElement!.hasAttribute("open")).toBe(false);
+  fireEvent.click(summary);
+  expect(summary.parentElement!.hasAttribute("open")).toBe(true);
+  expect(screen.getByText("已参考专题中的原文")).toBeTruthy();
+});

@@ -197,3 +197,72 @@
   font-family: var(--font-mono, monospace);
   font-weight: 400;
 }
+
+.ink-decisions .ink-source-review {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  min-width: 0;
+}
+.ink-source-review > header {
+  margin: 0 0 10px;
+}
+.ink-source-review header > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ink-source-review button {
+  white-space: normal;
+  text-align: start;
+}
+.ink-source-picks {
+  overflow: auto;
+  max-height: 155px;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+}
+.ink-source-picks button {
+  min-width: 0;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ink-source-picks span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ink-source-picks b {
+  color: var(--ui-accent);
+  font-variant-numeric: tabular-nums;
+}
+.ink-decisions .ink-ref {
+  margin-block: 8px;
+  min-width: 0;
+}
+.ink-decisions .ink-ref[data-kind="changed"] {
+  border-inline-start: 3px solid var(--ui-accent);
+}
+.ink-decisions .ink-ref[data-kind="changed"] blockquote:first-of-type {
+  border-color: var(--ui-line);
+}
+.ink-decisions button:focus-visible,
+.ink-decisions summary:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.ink-decisions input[type="search"] {
+  text-overflow: ellipsis;
+}
+.ink-decisions summary small {
+  margin-inline-start: 0.35em;
+  font-weight: 500;
+}
+.ink-decisions > details > header > button:last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+.ink-decisions > details > header {
+  justify-content: flex-start;
+}

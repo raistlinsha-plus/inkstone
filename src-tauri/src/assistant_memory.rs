@@ -284,6 +284,8 @@ pub struct Options {
     #[serde(default)]
     pub skip_preferences: bool,
     pub history: Option<HistoryRef>,
+    // Explicit turn only. Never serialize into TurnPolicy.
+    pub(crate) decision: Option<crate::decisions::reuse::Request>,
     pub cards: Vec<super::cards::Reference>,
     #[serde(skip)]
     pub(crate) allow_personal: bool,
@@ -359,6 +361,7 @@ pub(super) fn bind_policy(
     options: &mut Options,
 ) -> Result<(), String> {
     if regenerate {
+        options.decision = None;
         let raw: Option<String> = c
             .query_row(
                 "SELECT policy FROM turn_reading_policy WHERE turn_id=?1",
@@ -585,4 +588,20 @@ pub(super) fn validate_usage(usage: &serde_json::Value) -> Result<(), String> {
     } else {
         Err("问答上下文快照无效".into())
     }
+}
+
+#[test]
+fn decision_context_never_persists_in_turn_policy_or_retries() {
+    let c = Connection::open_in_memory().unwrap();
+    c.execute_batch("CREATE TABLE turn_reading_policy(turn_id TEXT PRIMARY KEY,policy TEXT NOT NULL)").unwrap();
+    let mut options: Options = serde_json::from_value(serde_json::json!({
+        "decision":{"project":"inbox","id":"one-time-choice","digest":"selection","revision":1,
+                    "model":"fixture","address":"local"}
+    })).unwrap();
+    bind_policy(&c, "turn", false, &mut options).unwrap();
+    assert!(options.decision.is_some());
+    let saved:String=c.query_row("SELECT policy FROM turn_reading_policy",[],|row|row.get(0)).unwrap();
+    assert!(!saved.contains("decision") && !saved.contains("one-time-choice"));
+    bind_policy(&c, "turn", true, &mut options).unwrap();
+    assert!(options.decision.is_none());
 }

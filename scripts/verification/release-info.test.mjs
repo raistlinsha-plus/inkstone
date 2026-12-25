@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkDownloadPage } from "./release-info.mjs";
+import { checkDownloadPage, publishedChannel } from "./release-info.mjs";
 
 const repo = "https://github.com/raistlinsha-plus/inkstone";
 const fixture = `[Download 3.5.0 for Mac](${repo}/releases/tag/v3.5.0)
@@ -62,4 +62,30 @@ test("a stale stable-source headline fails even above a current download", () =>
   ]) {
     assert.throws(() => check(headline + "\n" + fixture), /conflicting stable/);
   }
+});
+
+test("local builds retain a verified public download and reject stale overrides", () => {
+  const localBuild = {
+    version: "3.7.2",
+    build: "10326",
+    publicVersion: "3.7.0",
+    publicBuild: "10324",
+  };
+  const info = { version: "3.7.2", localBuild };
+  assert.deepEqual(publishedChannel(info, "10326"), {
+    version: "3.7.0",
+    build: "10324",
+  });
+  assert.throws(() => publishedChannel(info, "10327"));
+  assert.throws(() => publishedChannel({ ...info, version: "3.7.3" }, "10326"));
+  assert.throws(() =>
+    publishedChannel(
+      { ...info, localBuild: { ...localBuild, publicBuild: "10326" } },
+      "10326",
+    ),
+  );
+  assert.deepEqual(publishedChannel({ version: "3.7.2" }, "10326"), {
+    version: "3.7.2",
+    build: "10326",
+  });
 });

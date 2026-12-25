@@ -851,6 +851,19 @@ pub fn begin_with_reading(
     } else {
         DraftContext::default()
     };
+    // Matching draft scope takes precedence below. A change of branch or
+    // scope must never redirect explicit, one-turn background consent.
+    if let Some(decision) = &options.decision {
+        if regenerate.is_some()
+            || options.reading_mode == Some(memory::ReadingMode::General)
+            || matching_draft.branch.as_ref().is_some_and(|b| b.parent_turn_id.as_deref()!=parent)
+            || matching_draft.sources.as_ref().is_some_and(|s| Some(s)!=selected_sources.as_ref())
+            || (workspace == GENERAL_OWNER && !selected_sources.as_ref().is_some_and(|s|decision.full_space(s)))
+            || (workspace != GENERAL_OWNER && selected_sources.is_some())
+        {
+            return Err("草稿分支或资料范围已变化，请重新选用决定。 / Branch or sources changed. Select the decision again.".into());
+        }
+    }
     clean(request, 128, "请求标识")?;
     let time = now();
     let candidate_id = Uuid::new_v4().to_string();
@@ -889,6 +902,10 @@ pub fn begin_with_reading(
             .map_err(err)?;
         if count >= MAX_TURNS {
             return Err("此会话已达200轮，请导出或新建会话".into());
+        }
+        if count != 0 {
+            // Suggested carry-over belongs only to the first turn of a new chat.
+            options.cards.retain(|item|!item.id.starts_with("auto:"));
         }
         let parent = matching_draft
             .branch
@@ -938,7 +955,10 @@ pub fn begin_with_reading(
             attachments::selection(&tx, &turn_id)?.unwrap_or_default()
         } else {
             if let (Some(draft), Some(requested)) = (&matching_draft.sources, &selected_sources) {
-                if (draft.image.is_some() || requested.image.is_some()) && draft != requested {
+                // Empty selection is the legacy signal to restore a saved
+                // draft. Never substitute a different project, a wider scope
+                // or another document when the caller explicitly chose one.
+                if (!requested.is_empty() || draft.image.is_some()) && draft != requested {
                     return Err("图片或资料范围已变化，请重新确认".into());
                 }
             }
@@ -948,6 +968,8 @@ pub fn begin_with_reading(
                 .unwrap_or_default()
         };
         selection.validate()?;
+        // A saved draft can supply a scope even if the request supplied none.
+        options.allow_personal &= selection.is_empty() && selection.image.is_none();
         attachments::validate_owned(&tx, id, &selection.attachments)?;
         if let Some(project) = &selection.project_id {
             library::project_root(data, project)
@@ -999,6 +1021,9 @@ pub fn begin_with_reading(
             r.get(0)
         })
         .map_err(err)?;
+    if options.decision.is_some() && scope.is_some() {
+        return Err("请切换到整空间问答后再选用决定。 / Ask the whole space to use a decision.".into());
+    }
     // A newly inferred attribute can reuse one explicitly selected original.
     // Workspace-wide conversations keep their ordinary search and source range.
     let one_document = scope.is_some() || sources.as_ref().is_some_and(|s|

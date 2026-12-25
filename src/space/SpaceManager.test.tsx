@@ -873,7 +873,7 @@ test("unmanaged, archived or read-only spaces cannot launch another space's tool
   const p = withTools();
   const view = render(<SpaceManager {...p} readOnly />);
   const controls = () =>
-    screen.queryByRole("button", { name: /^重命名空间$|^知识图谱$|^属性表$/ });
+    screen.queryByRole("button", { name: /^重命名空间$|^知识图谱$|^属性表$|^自动整理$|^帮我整理$/ });
   expect(controls()).toBeNull();
   view.rerender(
     <SpaceManager

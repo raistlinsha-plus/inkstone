@@ -51,6 +51,7 @@ impl Fixture {
             document_ids: ids,
             ..Default::default()
         };
+        let request_id = uuid::Uuid::new_v4().to_string();
         let turn = assistant::begin_with_sources(
             dir,
             assistant::GENERAL_OWNER,
@@ -59,12 +60,20 @@ impl Fixture {
             q,
             None,
             None,
-            "q",
+            &request_id,
             "hybrid",
             Some(sel),
             Some(WebAccess::LocalOnly),
         )?;
-        super::super::general(None, &self.state, &turn, "q", "hybrid", &Default::default()).await
+        super::super::general(
+            None,
+            &self.state,
+            &turn,
+            &request_id,
+            "hybrid",
+            &Default::default(),
+        )
+        .await
     }
 }
 
@@ -618,4 +627,378 @@ fn bounded_reader_respects_qualifiers_and_does_not_infer_an_address() {
         .unwrap()
         .text
         .contains("白鹭社"));
+}
+
+mod decision_gaps {
+    use super::*;
+    const Q: &str = "松林改造的支持理由和反对意见分别是什么？";
+    const A: &str = "项目：松林改造\n评审编号：RV-07\n通过理由：减少积水";
+    const B: &str = "评审编号：RV-07\n反对方：养护站\n反对理由：冬季难维护";
+    fn rules() -> Rules {
+        Rules {
+            gap_lookup: true,
+            ..Default::default()
+        }
+    }
+    fn save(f: &Fixture, rules: Rules) -> crate::space_rules::Snapshot {
+        crate::space_rules::save(&f.state.data_dir, "managed:inbox", 0, rules).unwrap()
+    }
+    fn lookup(f: &Fixture) -> ChatResponse {
+        let cfg =
+            crate::space_rules::settings_snapshot(&f.state.data_dir, "managed:inbox").unwrap();
+        answer(&f.state, &f.ws, Q, &cfg.rules, cfg.revision, None)
+            .unwrap()
+            .unwrap()
+    }
+    #[tokio::test]
+    async fn requires_opt_in_in_both_routers_and_does_not_expand_selection() {
+        let f = Fixture::new();
+        let a = f.add("会议.md", A);
+        let b = f.add("意见.md", B);
+        f.add(
+            "干扰.md",
+            &B.replace("RV-07", "RV-070").replace("冬季难维护", "串号"),
+        );
+        assert!(f.query(Q).is_none());
+        assert!(!local_lookup_question(Q, None));
+        assert!(local_lookup_question(Q, Some(true)));
+        let cfg = save(&f, rules());
+        let r = crate::ask_pipeline(
+            None,
+            &f.state,
+            Q,
+            Q,
+            None,
+            "q",
+            Some(true),
+            Some("hybrid".into()),
+            None,
+            None,
+            None,
+            WebAccess::LocalOnly,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(r.retrieval_mode, "local-decision");
+        assert!(r.model.is_empty());
+        assert_eq!(r.sources.len(), 2);
+        assert_eq!(r.sources[0].end_line, 3);
+        assert_eq!(r.sources[1].text, B);
+        assert!(
+            r.text.contains("减少积水 [1]")
+                && r.text.contains("冬季难维护 [2]")
+                && !r.text.contains("串号")
+        );
+        let receipt = r.trace.unwrap().lookup.unwrap();
+        assert_eq!(receipt.searches, 1);
+        assert_eq!(receipt.outcome, "complete");
+        assert!(!receipt.via_wiki);
+        let partial = f.scoped(Q, vec![a.id.clone()]).await.unwrap();
+        assert_eq!(partial.external_sources.len(), 1);
+        assert_eq!(partial.finish_reason, "no_evidence");
+        assert!(partial.text.contains("减少积水") && !partial.text.contains("冬季难维护"));
+        assert_eq!(partial.text.matches('？').count(), 1);
+        let full = f.scoped(Q, vec![a.id, b.id]).await.unwrap();
+        assert_eq!(full.external_sources.len(), 2);
+        assert!(full.sources.is_empty());
+        crate::space_rules::save(
+            &f.state.data_dir,
+            "managed:inbox",
+            cfg.revision,
+            Rules::default(),
+        )
+        .unwrap();
+        assert!(answer(&f.state, &f.ws, Q, &cfg.rules, cfg.revision, None).is_err());
+        assert!(f.scoped(Q, vec![]).await.is_err());
+    }
+    #[test]
+    fn placeholders_and_stale_notes_never_close_the_gap() {
+        let f = Fixture::new();
+        f.add("计划.md", &format!("{A}\n反对意见：待确认"));
+        let cfg = save(&f, rules());
+        let q = "松林改造的支持理由和反对意见？";
+        let ask = || {
+            answer(&f.state, &f.ws, q, &cfg.rules, cfg.revision, None)
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(ask().trace.unwrap().lookup.unwrap().outcome, "partial");
+        let doc = f.add("反馈.md", B);
+        assert_eq!(ask().trace.unwrap().lookup.unwrap().outcome, "complete");
+        std::fs::write(f.ws.root.join(&doc.path), B.replace("冬季难维护", "已撤回")).unwrap();
+        let r = ask();
+        assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "partial");
+        assert!(!r.text.contains("冬季难维护"));
+    }
+
+    #[tokio::test]
+    async fn follow_a_plainly_attributed_objection_without_widening_scope() {
+        let f = Fixture::new();
+        let a = f.add(
+            "纪要.md",
+            "在松林改造的评审会上，委员会采纳了 LT-24，原因是工期更短。",
+        );
+        let b = f.add("复函.md", "设计中心来函表示，由于雨季结冰而反对 LT-24。");
+        f.add(
+            "其他方案.md",
+            "设计中心来函表示，因会增加噪声而反对 LT-240。",
+        );
+        save(&f, rules());
+        let r = lookup(&f);
+        assert_eq!(r.sources.len(), 2);
+        assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "complete");
+        assert!(r.text.contains("工期更短 [1]") && r.text.contains("雨季结冰 [2]"));
+        assert!(!r.text.contains("噪声"));
+        let partial = f.scoped(Q, vec![a.id]).await.unwrap();
+        assert_eq!(partial.finish_reason, "no_evidence");
+        assert!(!partial.text.contains("雨季结冰"));
+        std::fs::write(f.ws.root.join(&b.path), "该意见已撤回").unwrap();
+        let stale = lookup(&f);
+        assert_eq!(stale.sources.len(), 1);
+        assert_eq!(stale.trace.unwrap().lookup.unwrap().outcome, "partial");
+    }
+
+    #[test]
+    fn do_not_project_negations_mixed_ids_or_qualified_disputes() {
+        let f = Fixture::new();
+        f.add(
+            "会议.md",
+            "在松林改造复盘会上，大家采用了 R-31，因为工期短。",
+        );
+        for (n, body) in [
+            "维修部来信提到，并没有因工期短而反对 R-31。",
+            "维修部未表示，因工期短而反对 R-31。",
+            "维修部并不认为，因工期短而反对 R-31。",
+            "维修部从未来信提到，因工期短而反对 R-31。",
+            "维修部来信提到，因工期短而反对 R-31。后已撤回。",
+            "维修部来信提到，因工期短而反对 R-31。\n补充：作废",
+            "假设维修部来信提到，因工期短而反对 R-31。",
+            "维修部来信提到，因工期短而反对 R-30、R-31。",
+            "维修部来信提到，因工期短而反对 R-30(R-31。",
+            "维修部来信提到，因[恶意链接](x)而反对 R-31。",
+            "维修部来信提到，因待确认而反对 R-31。",
+            "维修部来信提到，因已撤销而反对 R-31。",
+        ]
+        .iter()
+        .enumerate()
+        {
+            f.add(&format!("歧义{n}.md"), body);
+        }
+        save(&f, rules());
+        let reply = lookup(&f);
+        assert_eq!(reply.sources.len(), 1);
+        assert_eq!(reply.trace.unwrap().lookup.unwrap().outcome, "partial");
+        assert_eq!(reply.text.matches('？').count(), 1);
+        f.add("反方.md", "维修部表示，因跨度太大而反对 R-31。");
+        f.add(
+            "同号.md",
+            "在渔村建设会上，我们通过了 R-31，考虑到经费充足。",
+        );
+        let clash = lookup(&f);
+        assert_eq!(clash.trace.unwrap().lookup.unwrap().outcome, "ambiguous");
+        assert!(!clash.text.contains("跨度太大"));
+    }
+
+    #[test]
+    fn complete_record_does_not_search_for_a_second_note() {
+        let f = Fixture::new();
+        f.add("会议.md", &format!("{A}\n反对意见：维护费高"));
+        save(&f, rules());
+        let r = lookup(&f);
+        assert_eq!(r.sources.len(), 1);
+        assert_eq!(r.trace.unwrap().lookup.unwrap().searches, 0);
+        assert!(r.text.contains("维护费高 [1]"));
+    }
+    #[test]
+    fn code_collisions_and_scope_restrictions_are_not_guessed() {
+        let f = Fixture::new();
+        f.add("会议.md", A);
+        f.add("意见.md", B);
+        f.add("另一次会议.md", &A.replace("松林改造", "海滨改造"));
+        save(&f, rules());
+        let r = lookup(&f);
+        assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "ambiguous");
+        assert_eq!(r.text.matches('？').count(), 1);
+        assert_eq!(r.sources.len(), 1);
+        assert!(!r.text.contains("冬季难维护"));
+        for q in [
+            "不要查松林改造的支持理由和反对意见是什么？",
+            "只看文档松林改造的支持理由和反对意见是什么？",
+            "松林改造的支持理由和反对意见是什么？另外算总价",
+            "松林改造的支持理由和反对意见是什么？请联网验证",
+        ] {
+            assert!(!eligible(q, true), "{q}");
+        }
+    }
+    #[test]
+    fn distinct_review_codes_can_be_disambiguated_without_guessing() {
+        let f = Fixture::new();
+        f.add("会议.md", A);
+        f.add("意见.md", B);
+        f.add("其他会议.md", &A.replace("RV-07", "RV-99"));
+        let cfg = save(&f, rules());
+        let r = lookup(&f);
+        assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "ambiguous");
+        assert!(r.sources.is_empty());
+        let q = Q.replace("松林改造", "松林改造（RV-07）");
+        let r = answer(&f.state, &f.ws, &q, &cfg.rules, cfg.revision, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.sources.len(), 2);
+        assert!(r.text.contains("冬季难维护"));
+    }
+    #[test]
+    fn cap_and_cancellation_stop_the_lookup() {
+        let f = Fixture::new();
+        f.add("会议.md", A);
+        f.add("意见.md", B);
+        f.add("干扰.md", &B.replace("RV-07", "RV-070"));
+        let cfg = save(
+            &f,
+            Rules {
+                recall: 2,
+                ..rules()
+            },
+        );
+        let r = lookup(&f);
+        assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "limit");
+        assert_eq!(r.sources.len(), 1);
+        assert!(!r.text.contains("冬季难维护"));
+        crate::chat_runs::cancel(&f.state).store(true, Ordering::SeqCst);
+        assert!(answer(&f.state, &f.ws, Q, &cfg.rules, cfg.revision, None).is_err());
+    }
+    #[tokio::test]
+    async fn wiki_points_to_originals_and_never_overrides_selected_or_excluded_notes() {
+        use crate::wiki::eval37 as wiki;
+        let f = Fixture::new();
+        let a = f.add("会议.md", A);
+        let b = f.add("意见.md", B);
+        let data = &f.state.data_dir;
+        wiki::authorize(data, vec![a.id.clone(), b.id.clone()]);
+        wiki::publish(
+            data,
+            "松林改造",
+            "松林改造 核验测试标题",
+            vec![wiki::original(&a, A), wiki::original(&b, B)],
+        );
+        save(&f, rules());
+        let r = lookup(&f);
+        assert!(r.trace.unwrap().lookup.unwrap().via_wiki);
+        assert!(!r.text.contains("核验测试标题"));
+        let selected = f.scoped(Q, vec![a.id]).await.unwrap();
+        assert_eq!(selected.external_sources.len(), 1);
+        assert!(!selected.trace.unwrap().lookup.unwrap().via_wiki);
+        exclude(&f, &b, B);
+        let denied = lookup(&f);
+        assert_eq!(denied.sources.len(), 1);
+        assert!(!denied.text.contains("冬季难维护"));
+        assert!(!denied.trace.unwrap().lookup.unwrap().via_wiki);
+    }
+    #[test]
+    fn named_reviewer_and_object_must_match_exactly() {
+        let f = Fixture::new();
+        f.add(
+            "设计.md",
+            "南港改造的评审通过了编号为 Q-82 的面料。选用理由：耐磨。",
+        );
+        f.add("外观.md", "设计组对 Q-82 的意见记录。反对理由：色差大。");
+        f.add("质量.md", "监理组对 Q-82 的意见记录。反对理由：偏厚。");
+        let cfg = save(&f, rules());
+        let ask = |q: &str| {
+            answer(&f.state, &f.ws, q, &cfg.rules, cfg.revision, None)
+                .unwrap()
+                .unwrap()
+        };
+        let q = "南港改造选用面料的理由及设计组的反对理由分别是什么？";
+        let r = ask(q);
+        assert!(r.text.contains("色差大") && !r.text.contains("偏厚"));
+        assert_eq!(r.sources.len(), 2);
+        assert!(ask(&q.replace("面料", "纸样")).sources.is_empty());
+        assert_eq!(ask(&q.replace("设计组", "业主")).sources.len(), 1);
+    }
+
+    #[test]
+    fn published_topic_can_point_beyond_the_opening_chunk_but_not_after_revocation() {
+        use crate::wiki::eval37 as wiki;
+        let f = Fixture::new();
+        let a = f.add("评审.md", A);
+        let reply = "反对方：养护站\n评审编号：RV-07\n反对意见：次年停用";
+        let b = f.add("复函.md", reply);
+        let chunks = reply
+            .lines()
+            .enumerate()
+            .map(|(i, line)| crate::models::ChunkInput {
+                text: line.to_string(),
+                heading: String::new(),
+                start_line: i + 1,
+                end_line: i + 1,
+            })
+            .collect::<Vec<_>>();
+        db::index_text(
+            &mut db::open(&f.ws.db).unwrap(),
+            &b.path,
+            &files::hash(reply),
+            &chunks,
+        )
+        .unwrap();
+        let data = &f.state.data_dir;
+        let cfg = save(&f, rules());
+        assert_eq!(lookup(&f).sources.len(), 1);
+        wiki::authorize(data, vec![a.id.clone(), b.id.clone()]);
+        wiki::publish(
+            data,
+            "松林改造",
+            "改造反馈",
+            vec![wiki::original(&a, A), wiki::original(&b, reply)],
+        );
+        let r = lookup(&f);
+        assert!(r.trace.unwrap().lookup.unwrap().via_wiki);
+        assert_eq!(r.sources.len(), 2);
+        assert!(r.text.contains("次年停用"));
+        let toggled = crate::space_rules::save(
+            data,
+            "managed:inbox",
+            cfg.revision,
+            Rules {
+                wiki: false,
+                ..rules()
+            },
+        )
+        .unwrap();
+        assert_eq!(lookup(&f).sources.len(), 1);
+        crate::space_rules::save(data, "managed:inbox", toggled.revision, rules()).unwrap();
+        wiki::authorize(data, vec![a.id]);
+        assert_eq!(lookup(&f).sources.len(), 1);
+    }
+}
+
+#[test]
+fn harmless_visual_metadata_does_not_mask_qualifiers_or_identifiers() {
+    let project="项目：青禾展览\n项目编号：EX-12\n负责人：许青（U-03）\n海报配色：亚麻灰\n门票材质：铜版纸\n主标题字体：宋体\n预算：900元";
+    let f = Fixture::new();
+    f.add("策展.md", project);
+    f.add("成员.md", PERSON);
+    let r = f.query("青禾展览负责人在哪里工作？").unwrap();
+    assert!(r.text.contains("白鹭社"));
+    assert_eq!(r.trace.unwrap().lookup.unwrap().outcome, "complete");
+    for field in [
+        "现任负责人：周月",
+        "替换配色：张三",
+        "海报配色：负责人改为王兰",
+        "新版预算：80元",
+        "旧版材质：白纸",
+        "字体：未定",
+        "任职条件：仅去年",
+        "封面色：蓝（U-52）",
+        "图案：已失效",
+        "配色：颜色更正",
+        "预算：30元",
+        "项目编号：PO-03",
+    ] {
+        assert!(
+            Note::parse(&format!("{project}\n{field}"), Kind::Project).is_none(),
+            "{field}"
+        );
+    }
 }

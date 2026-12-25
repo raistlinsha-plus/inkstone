@@ -481,16 +481,20 @@ pub fn create_document(
 
 #[derive(Clone, Copy)]
 pub(crate) enum RememberedNote<'a> {
+    Workbench(&'a str),
     OfflineExample,
     TaskList,
     OfficeAnswer(&'a str),
+    Decision(&'a str),
     Recovered(&'a str),
 }
 impl RememberedNote<'_> {
     fn key(self, project: &str) -> String {
         match self {
             Self::Recovered(operation) => format!("backup.recovered-note.v1:{project}:{operation}"),
+            Self::Decision(version) => format!("decision.note.v1:{project}:{version}"),
             Self::OfficeAnswer(candidate) => format!("office.answer-note.v1:{project}:{candidate}"),
+            Self::Workbench(receipt) => format!("desk.work.v1:{project}:{receipt}"),
             Self::OfflineExample => format!("library.local-example.v1:{project}"),
             Self::TaskList => format!("tasks.default-note.v1:{project}"),
         }
@@ -561,6 +565,12 @@ fn commit_note(
             match existing.status.as_str() {
                 "ready" => return Ok((existing, false)),
                 "trashed" if matches!(remembered, Some(RememberedNote::TaskList)) => {}
+                "trashed" if matches!(remembered, Some(RememberedNote::Workbench(_))) => {
+                    return Err("这篇工作笔记在回收站中，可从那里恢复。 / Restore the work note from Trash.".into())
+                }
+                "trashed" if matches!(remembered, Some(RememberedNote::Decision(_))) => {
+                    return Err("DECISION_NOTE_TRASHED".into())
+                }
                 "trashed" if matches!(remembered, Some(RememberedNote::OfficeAnswer(_))) => {
                     return Err("已保存的回答在回收站，请先恢复该笔记".into())
                 }

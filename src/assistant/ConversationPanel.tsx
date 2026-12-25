@@ -1,9 +1,12 @@
+import { recallCopy } from "./recallCopy";
+import { useLocale } from "../i18n";
 import { writingActions } from "./WritingStart";
 import { draftSources } from "./DraftEvidence";
 import RevisionDesk from "./RevisionDesk";
 import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
 import { ThreadFind, CompareAnswers } from "./ThreadTools";
+import LookupReceipt from "./LookupReceipt";
 import SpaceReview from "./SpaceReview";
 import LocalIdentity from "./LocalIdentity";
 import ChatGraphChoice from "./ChatGraphChoice";
@@ -128,6 +131,8 @@ function answerBasis(record: AnswerRecord, choices: SearchResult[]) {
     return { label: translate("同名记录待区分", "Choose a matching record"), missing: true };
   if (record.snapshot?.finishReason === "no_evidence")
     return { label: msg("本轮未能核实"), missing: true };
+  if (record.snapshot?.retrievalMode === "local-decision")
+    return { label: retrievalLabel("local-decision"), missing: record.trace?.lookup?.outcome !== "complete" };
   if (record.snapshot?.retrievalMode === "local-link")
     return { label: translate("本轮关联 · 未写入图谱", "One-time link · Not saved to graph"), missing: false };
   if (record.snapshot?.retrievalMode === "local-compare")
@@ -242,7 +247,7 @@ export function ConversationTimeline({
   onVerifyClaim?: (claim: string) => void;
   onTestSpaceQuestion?: (question: string, project: string, originalAnswer: string) => void;
   rulesProject?: string;
-  onRetry: (turn: Turn, model?: string) => void;
+  onRetry: (turn: Turn, model?: string, skipCards?:boolean) => void;
   onRecoverDraft?: (instruction: string, answer: string) => void;
   onModelSettings?: (reference?: string) => void;
   retryModels?: { reference: string; label: string }[];
@@ -253,6 +258,7 @@ export function ConversationTimeline({
   memoryCards?: import("./PersonalMemory").Card[];
   onError: (e: unknown) => void;
 }) {
+  const {language}=useLocale();
   const scroll = useRef<HTMLDivElement>(null),
     atBottom = useRef(true),
     lastScroll = useRef(0),
@@ -422,6 +428,9 @@ export function ConversationTimeline({
               {msg("项表达偏好")}
             </p>
             {record.memory.cards?.map(({id,revision})=><small key={id}>{translate("本轮记忆","Memory")} · {memoryCards?.find(c=>c.id===id&&c.revision===revision)?.body??translate("已变更或不在当前范围","Changed or outside this scope")}</small>)}
+            {turn&&!!record.memory.cards?.length&&<button type="button" className="memory-search-link"
+              disabled={busy||switching||conversation?.archived} onClick={()=>onRetry(turn,undefined,true)}>
+              <RotateCcw size={14}/>{recallCopy(language,"retry")}</button>}
             {record.memory.preferences.map((preference) => (
               <small key={preference.id}>
                 {preferenceLabels[preference.key]
@@ -536,6 +545,8 @@ export function ConversationTimeline({
             onError={(message) => onError(message)}
           />
         )}
+        {!active && record.complete && record.trace?.lookup &&
+          <LookupReceipt key={key} lookup={record.trace.lookup} />}
         {pathStart > 0 && (
           <details className="lookup-path">
             <summary>{translate("如何关联", "How these notes connect")}</summary>
