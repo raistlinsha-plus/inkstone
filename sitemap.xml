@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://raistlinsha-plus.github.io/inkstone/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raistlinsha-plus.github.io/inkstone/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://raistlinsha-plus.github.io/inkstone/zh.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raistlinsha-plus.github.io/inkstone/"/>
+  </url>
+  <url>
+    <loc>https://raistlinsha-plus.github.io/inkstone/zh.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://raistlinsha-plus.github.io/inkstone/"/>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://raistlinsha-plus.github.io/inkstone/zh.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://raistlinsha-plus.github.io/inkstone/"/>
+  </url>
+</urlset>

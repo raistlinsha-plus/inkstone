@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>砚台 Inkstone · Mac 本地 Markdown 笔记、AI 问答与日历</title>
+<meta name="description" content="用 Markdown 写作，画脑图，在白板上整理照片。向自己的笔记提问，点引用看原文，再把待办排进日历。开源，写作离线可用。">
+<link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/zh.html">
+<link rel="alternate" hreflang="zh-CN" href="https://raistlinsha-plus.github.io/inkstone/zh.html">
+<link rel="alternate" hreflang="en" href="https://raistlinsha-plus.github.io/inkstone/">
+<link rel="alternate" hreflang="x-default" href="https://raistlinsha-plus.github.io/inkstone/">
+<meta name="theme-color" content="#f9f9f4">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/zh.html">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="砚台 Inkstone · Mac 本地 Markdown 笔记、AI 问答与日历">
+<meta property="og:description" content="用 Markdown 写作，画脑图，在白板上整理照片。向自己的笔记提问，点引用看原文，再把待办排进日历。开源，写作离线可用。">
+<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share-zh-CN.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="砚台编辑器，含装备清单、拍摄时间表与插入菜单">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="砚台 Inkstone · Mac 本地 Markdown 笔记、AI 问答与日历">
+<meta name="twitter:description" content="用 Markdown 写作，画脑图，在白板上整理照片。向自己的笔记提问，点引用看原文，再把待办排进日历。开源，写作离线可用。">
+<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share-zh-CN.png">
+<link rel="icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="inkstone.png">
+<script src="routes.js"></script>
+<link rel="stylesheet" href="notes.css">
+<link rel="stylesheet" href="photo.css">
+<script defer src="photo.js"></script>
+<script defer src="notes.js"></script>
+</head>
+<body>
+<a href="#main" class="skip">跳到正文</a>
+<header class="wrap mast" id="top">
+ <a class="wordmark" href="#top"><img src="inkstone.png" alt="" width="38" height="38">砚台 Inkstone</a>
+ <nav aria-label="站内链接">
+ <a class="wide" href="#screens">编辑器</a>
+ <a class="wide" href="#photo">AI 问答</a>
+ <a class="wide" href="#library">图谱与 Wiki</a>
+ <a class="wide" href="#week">任务与日历</a>
+ <a class="wide" href="#pet">桌宠</a>
+ <a class="wide secondary" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#首次使用">手册</a>
+ <a href="https://github.com/raistlinsha-plus/inkstone">GitHub<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+ <a class="switch" id="lang" href="index.html?lang=en" hreflang="en"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h11M7 2v3M4 8q2 5 7 7M11 5q-1 8-9 12M12 21l5-12 5 12m-8-4h6"/></svg>English</a>
+ </nav>
+</header>
+<main id="main">
+<section class="masthead">
+<div class="intro">
+<h1><span>在 Mac 上写笔记，</span><wbr><em>也能问 AI。</em></h1>
+<p>用 Markdown 写作，把待办排进日历。<br>笔记保存在本机，离线也能用。</p>
+<div class="buttons"><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0" class="solid"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载 Mac 版</a><a class="outline" href="#photo">试问两篇笔记<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<a class="requirements" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/QUICKSTART.md#安装-400-正式版-mac-应用">Apple Silicon · macOS 13+ · 未经公证，查看安装说明<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+</div>
+<figure id="screens">
+ <div role="group" aria-label="应用截图" class="tray"><button data-img="downloads/v3/demo-editor.png" data-description="周末去海边拍日落，把时间表和装备清单写在同一页。" aria-pressed="true" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5v5h5M8 12h8m-8 4h6"/></svg>Markdown</button><button data-img="downloads/v3/demo-qa.png" data-description="两篇笔记一起问，点开引用就能看到改时间的原话。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 13a6 6 0 0 1-6 6H8l-5 3V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6zM8 9h8m-8 4h5"/></svg>AI 问答</button><button data-img="downloads/v3/demo-map.png" data-description="把路上的想法画成脑图，回家接着写游记。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9h7v6H2zM15 3h7v6h-7zM15 15h7v6h-7zM9 12h3m3-6h-3v12h3"/></svg>脑图</button><button data-img="downloads/v3/demo-board.png" data-description="在白板上排一排，先走栈道，再去灯塔。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM6 8h5v5H6zm8 4h4v5h-4z"/></svg>白板</button></div>
+ <div class="frame"><div class="titlebar"><span class="lights" aria-hidden="true"></span><b>Inkstone</b><a id="zoom" target="_blank" rel="noopener" title="查看大图" aria-label="查看大图" href="downloads/v3/demo-editor.png"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4h5v5M4 9V4h5m11 11v5h-5M9 20H4v-5"/></svg></a></div>
+ <a class="stage" id="full" target="_blank" rel="noopener" href="downloads/v3/demo-editor.png"><img id="shot" alt="砚台编辑器，含装备清单、拍摄时间表与插入菜单" width="1680" height="1146" src="downloads/v3/demo-editor.png" fetchpriority="high"></a></div>
+ <figcaption aria-live="polite" id="caption">周末去海边拍日落，把时间表和装备清单写在同一页。</figcaption>
+</figure>
+</section>
+<div id="features" class="wrap jump"><a href="#photo">AI 问答</a><a href="#library">检索、图谱与 Wiki</a><a href="#week">任务与日历</a><a href="#pet">桌宠</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/PRODUCT.md">所有功能<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div>
+<section id="photo" class="wrap"><noscript>启用 JavaScript 即可试用预设问答。 <a href="downloads/v3/demo-qa.png">查看回答截图</a></noscript></section>
+<div class="takeaway wrap"><a href="downloads/inkstone-photo-zh-CN.zip" download><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载这两篇 Markdown 笔记</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/QUICKSTART.md#用自己的笔记完成一次真实问答">在 Mac 上试问 · 问答教程<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<p class="wrap import-tip">解压后，把两篇笔记导入同一空间。打开问答教程，直接从第 1 步开始。</p>
+<section id="library" class="wrap spread">
+ <div><p class="sectiontag">搜索与整理 · 读书笔记</p>
+ <h2>记得情节，<br>忘了书名？</h2>
+ <p>从一个词开始。笔记攒多了，按需启用向量检索、属性表、知识图谱或专题 Wiki。</p>
+ <a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#把一批旧笔记整理成知识">怎样整理旧笔记<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+ <div class="shelf"><div role="group" aria-label="读书示例" class="modes"><button data-book="0" aria-controls="book0" aria-pressed="true">搜关键词</button><button data-book="1" aria-controls="book1" aria-pressed="false">按意思找</button><button data-book="2" aria-controls="book2" aria-pressed="false">属性与图谱</button><button data-book="3" aria-controls="book3" aria-pressed="false">专题 Wiki</button></div><div aria-live="polite"><div id="book0" class="passage" ><p>记得书名里有「海底」？用本机的 BM25 关键词检索，断网也能翻出原文。</p><blockquote><strong>海底两万里</strong><span>第一次遇到尼摩船长，我就想知道他为什么要住在海底。</span></blockquote></div><div id="book1" class="passage" hidden><p>只记得「坐潜艇去旅行」？接上向量模型，就能按意思找相近的段落。</p><blockquote><strong>坐潜艇去旅行</strong><span>鹦鹉螺号从太平洋出发。读到这里，我翻开了地图。</span></blockquote></div><div id="book2" class="passage" hidden><p>提取书名和作者，对照原句确认后，就能顺着作者找到读过的其他书。</p><blockquote><strong>儒勒·凡尔纳</strong><span>《海底两万里》和《八十天环游地球》都是凡尔纳写的。</span></blockquote></div><div id="book3" class="passage" hidden><p>选几篇读后感，让 AI 按主题起草一页 Wiki。核对引用，再决定要不要发布到自己的空间。</p><blockquote><strong>小说里的旅行</strong><span>福格盯着钟表赶路，尼摩船长却想离陆地越远越好。</span></blockquote></div></div><small>示例摘记 · 切换上方选项对照用法，不调用模型</small></div>
+</section>
+<section id="week" class="wrap spread reverse">
+<div><p class="sectiontag">任务与日历</p><h2>周五晚上，<br>别忘了充电。</h2>
+<p>把笔记里的清单项设为任务，拖到周历。充完电在任务里打个勾，笔记里也会跟着勾上。</p>
+<a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#任务与日历">看看怎么排日程<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<div class="planner"><div class="weekhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-9 8h2m3 0h2"/></svg>周末去海边拍日落<small>示例</small></div><div class="schematic"><b>周五</b><time>20:00</time><span><input type="checkbox" id="charge"><label for="charge">给相机充电</label></span><b>周六</b><time>15:30</time><span>车站大厅时钟下集合</span><b></b><time>18:10</time><span>在灯塔旁拍日落</span></div><small id="done" aria-live="polite" data-on="已完成 · 给相机充电 ✓">点一下勾选框试试，刷新后重置。</small></div>
+</section>
+<section id="pet" class="wrap spread"><div><p class="sectiontag">桌宠 · 可选</p><h2>写累了，摸摸墨团。</h2><p>小黑猫会待在编辑器旁边。点一下就能摸摸它。窗口变窄时，它会缩成一枚书签。</p>
+<a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#使用书房同伴">认识书房里的同伴<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<div class="study"><img src="downloads/v3/study-motuan.png" width="1280" height="432" loading="lazy" alt="小黑猫墨团坐在窗前"><button type="button" id="friend" data-cat="让墨团回来" data-dragon="看看小龙阿霁" data-alt="小龙阿霁在书桌前">看看小龙阿霁</button></div></section>
+<section id="get" class="wrap ending"><h2>从第一篇笔记开始</h2>
+<p>写笔记、搜关键词、记任务和看日历都不需要配置模型。<br>想用 AI 时，再连接自己选择的服务。</p>
+<div class="buttons"><a class="solid" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载 Mac 版</a><a class="outline" href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/QUICKSTART.md#安装-400-正式版-mac-应用">安装与备份<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<div class="facts">
+<details><summary>我的 Mac 能用吗？</summary><p>4.0.0 适用于 Apple Silicon Mac，macOS 13 及以上。安装包采用临时签名，未经 Apple 公证，系统可能阻止打开。升级前请备份。暂未提供 Windows 正式安装包。</p></details>
+<details><summary>不接 AI，怎么开始写？</summary><p>首次打开时从左侧选择「文档 → 我的文档」，点「新建 → 文档」，选择 Markdown 就可以开始写了。</p></details>
+<details><summary>什么内容会发给模型？</summary><p>本地写作无需联网。问答、向量检索、Wiki 起草或 AI 改图会使用你配置的相应服务。使用远程服务时，相关文字或图片可能外发并计费，请先核对发送范围。 <a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#服务与隐私">了解详情</a></p></details>
+</div></section>
+</main>
+<footer class="wrap"><a class="wordmark" href="#top"><img src="inkstone.png" width="30" height="30" alt="">Inkstone</a>
+<div><a href="https://github.com/raistlinsha-plus/inkstone">GitHub</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/USER-MANUAL.zh-CN.md#首次使用">使用手册</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/main/docs/HISTORY.zh-CN.md">开发历程</a><a href="examples.html?lang=zh-CN#workbench">更多示例</a><a href="downloads/inkstone-zh-CN.mp4">看短片</a><a href="https://github.com/raistlinsha-plus/inkstone/discussions">交流反馈</a><a href="downloads/inkstone-press.zip">分享素材</a></div>
+</footer>
+</body></html>

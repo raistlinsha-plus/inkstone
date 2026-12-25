@@ -1,0 +1,155 @@
+/* The whole scene lives inside #photo. The host controls page gutters and section spacing. */
+#photo {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+#photo *, #photo *::before, #photo *::after { box-sizing: border-box; }
+#photo [hidden] { display: none !important; }
+#photo p, #photo h2 { margin: 0; max-width: none; text-wrap: pretty; }
+#photo .ph-head {
+  display: flex;
+  gap: 24px;
+  align-items: end;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+#photo h2 {
+  font-size: clamp(26px, 3.1vw, 40px);
+  line-height: 1.22;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  color: var(--ink);
+}
+#photo .ph-head p { margin-top: 10px; color: var(--muted); font-size: 16px; }
+#photo .ph-coast { flex: none; color: var(--green); width: clamp(150px, 20vw, 260px); }
+#photo .ph-sheet {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  --gutter: clamp(18px, 2.5vw, 32px);
+}
+#photo .ph-inputs, #photo .ph-footer, #photo .ph-refs, #photo .ph-file,
+#photo label, #photo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#photo .ph-inputs, #photo .ph-footer {
+  padding: 12px var(--gutter);
+  gap: 4px 24px;
+  font-size: 15px;
+}
+#photo .ph-inputs { border-bottom: 1px solid var(--line); }
+#photo .ph-footer { border-top: 1px solid var(--line); justify-content: space-between; }
+#photo .ph-inputs small { margin-left: auto; font-size: 13px; color: var(--muted); }
+#photo button, #photo label {
+  min-height: 42px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  font-weight: 550;
+  line-height: 1.4;
+  flex-wrap: nowrap;
+  text-align: start;
+}
+#photo button { padding: 8px 13px; border-radius: 10px; appearance: none; }
+#photo button:focus-visible, #photo input:focus-visible, #photo textarea:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 3px;
+}
+#photo input[type="checkbox"] {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--green);
+}
+#photo .ph-body { display: grid; grid-template-columns: 1.15fr 1fr; }
+#photo .ph-body > div { min-width: 0; padding: var(--gutter); }
+#photo .ph-answer { display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+#photo .ph-text { font-size: 17px; }
+#photo .ph-text p { color: var(--ink); font-size: inherit; line-height: 1.65; }
+#photo .ph-text p + p { margin-top: 7px; color: var(--muted); font-size: 16px; }
+#photo .ph-text strong { color: var(--green); font-weight: 660; }
+#photo .ph-refs, #photo .ph-file { font-size: 14px; }
+#photo .ph-refs span, #photo .ph-footer label span { color: var(--muted); }
+#photo .ph-refs button {
+  min-height: 39px;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+#photo .ph-refs button:hover, #photo .ph-refs button[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green);
+}
+#photo .ph-refs button[aria-pressed="true"] { background: var(--tint); }
+#photo svg { flex: none; }
+#photo #ph-quote {
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+}
+#photo .ph-file { font-weight: 620; color: var(--ink); margin-bottom: 14px; }
+#photo #ph-quote p {
+  display: grid;
+  grid-template-columns: 17px 1fr;
+  gap: 8px;
+  line-height: 1.65;
+  font-size: 15px;
+  color: var(--ink);
+}
+#photo #ph-quote p + p { margin-top: 11px; }
+#photo #ph-quote p span:first-child { color: var(--muted); font-size: 13px; line-height: 1.9; text-align: center; }
+#photo #ph-quote p:first-of-type span:last-child {
+  background: linear-gradient(transparent 62%, var(--tint) 62%) 0 0 / 100% 1.65em;
+}
+#photo .ph-answer:has(.ph-refs[hidden]) {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+#photo .ph-footer label span { font-weight: 400; flex-shrink: 0; }
+#photo .ph-copy {
+  background: var(--green);
+  color: var(--panel);
+  font-weight: 620;
+  border: 1px solid transparent;
+  justify-content: center;
+  min-width: 165px;
+}
+#photo .ph-copy:enabled:hover { filter: brightness(1.1); }
+#photo .ph-copy:disabled, #photo .ph-footer label:has(input:disabled), #photo input:disabled { cursor: default; opacity: .6; }
+#photo .ph-manual { padding: 0 var(--gutter) 20px; }
+#photo .ph-manual label { display: grid; gap: 7px; font-size: 14px; cursor: text; }
+#photo .ph-manual textarea { width: 100%; padding: 10px; color: inherit; font: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; }
+@media (max-width: 950px) {
+  #photo .ph-body { grid-template-columns: 1fr 1fr; }
+  #photo .ph-refs span { flex-basis: 100%; }
+  #photo .ph-refs button { padding-inline: 10px; }
+}
+@media (max-width: 775px) {
+  #photo .ph-coast { display: none; }
+  #photo .ph-body { display: block; }
+  #photo .ph-answer { gap: 14px; }
+  #photo .ph-refs span { flex-basis: auto; }
+  #photo #ph-quote { border: none; border-top: 1px solid var(--line); }
+  #photo .ph-head { margin-bottom: 16px; }
+}
+@media (max-width: 660px) {
+  #photo .ph-sheet { --gutter: 16px; }
+  #photo .ph-inputs, #photo .ph-footer { font-size: 14px; gap: 3px 14px; }
+  #photo .ph-inputs small { flex: 0 0 100%; margin: 0; }
+  #photo .ph-footer { padding-bottom: var(--gutter); gap: 10px; }
+  #photo .ph-copy { width: 100%; }
+  #photo .ph-refs span { flex-basis: 100%; }
+  #photo .ph-refs button { min-height: 44px; }
+}
+@media (max-width: 370px) {
+  #photo .ph-inputs { gap: 1px 10px; }
+  #photo .ph-refs button { font-size: 13px; padding-inline: 7px; }
+  #photo .ph-refs svg { display: none; }
+  #photo .ph-footer label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; }
+  #photo .ph-footer input { grid-row: 1 / 3; }
+}
