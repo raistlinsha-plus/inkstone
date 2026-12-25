@@ -1,6 +1,6 @@
 # Get started with Inkstone on Mac
 
-**[Download 4.0.0 for Mac · Build 10340](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Release notes](DELIVERY-v4.0.0.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 4.0.0 for Mac · Build 10341](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Release notes](DELIVERY-v4.0.0.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
 For Apple Silicon with macOS 13 or later. The DMG uses an ad hoc signature and has no Apple notarization. Back up your library before upgrading. Windows support is experimental and source only.
 

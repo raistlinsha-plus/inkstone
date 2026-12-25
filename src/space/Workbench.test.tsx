@@ -79,7 +79,7 @@ test("reads the chosen space, tracks selected evidence, previews exact edits and
   fireEvent.click(button(/Read & compare/));
   await screen.findByText("+¥45");
   expect(ipc.mock.calls[0][1].request.ids).toEqual(["a", "b"]);
-  fireEvent.click(screen.getByText("Risk: rain"));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Risk: rain" }));
   fireEvent.click(button("Add task"));
   fireEvent.click(button("Preview work note"));
   await screen.findByText("Rendered");
@@ -99,4 +99,54 @@ test("reads the chosen space, tracks selected evidence, previews exact edits and
     action: "undo",
     receipt: "ticket",
   });
+});
+
+test("inspect sources in place and preserve edited tasks until explicitly removed", async () => {
+  setLanguagePreference("en");
+  const open = vi.fn();
+  ipc.mockResolvedValueOnce({
+    sources: docs.slice(0, 1),
+    token: "R",
+    rows: [
+      {
+        doc: "a",
+        quote: "Task: rent",
+        kind: "task",
+        line: 2,
+        fen: null,
+        before: "Booking",
+        after: "By Friday",
+      },
+    ],
+  });
+  const { container } = render(
+    <Workbench
+      project="s"
+      documents={docs}
+      initial={["a"]}
+      busy={false}
+      open={open}
+      refresh={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /Read & compare/ }));
+  const marker = await screen.findByText(/a.md · L2/);
+  fireEvent.click(marker);
+  expect(marker.closest("details")?.open).toBe(true);
+  expect(screen.getByText("By Friday")).toBeTruthy();
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Add task" }));
+  const title = container.querySelector<HTMLInputElement>(".wk-task input")!;
+  fireEvent.change(title, { target: { value: "Call library" } });
+  const selected = container.querySelector<HTMLInputElement>(".wk-line input")!;
+  expect(selected.checked && selected.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Open source" }));
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(title.value).toBe("Call library");
+  fireEvent.click(screen.getByRole("button", { name: "Remove 1" }));
+  expect(selected.disabled).toBe(false);
+  fireEvent.click(selected);
+  expect(selected.checked).toBe(false);
+  expect(ipc).toHaveBeenCalledTimes(1);
 });

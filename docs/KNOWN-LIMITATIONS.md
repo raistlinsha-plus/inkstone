@@ -1,6 +1,6 @@
 # Known limitations
 
-**[Inkstone 4.0.0 · Mac build 10340](DELIVERY-v4.0.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
 
 - **Desktop distribution.** The Mac package targets Apple Silicon on macOS 13 or later. The app is ad hoc signed without Apple notarization. Windows is experimental and source only. Keep the previous app and a matching verified backup before upgrading.
 - **Workbench.** Select 1–12 saved Markdown or text notes. Local extraction recognizes selected labels and patterns. Long or repeated entries can be omitted. Inspect passages before drawing conclusions. Compare two explicit CNY amounts, including 元 and 万元. Other currencies remain quotes. A saved working note can be undone while unchanged. A separately recorded decision remains in place.

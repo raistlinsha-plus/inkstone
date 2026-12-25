@@ -1,6 +1,6 @@
 # 砚台产品路线图
 
-**[4.0.0 正式版 · Mac 构建 10340](DELIVERY-v4.0.0.md)** · [English](ROADMAP.md) · [开发历程](HISTORY.zh-CN.md) · [版本变更](../CHANGELOG.md) · [历史规划](#历史规划)
+**[4.0.0 正式版 · Mac 构建 10341](DELIVERY-v4.0.0.md)** · [English](ROADMAP.md) · [开发历程](HISTORY.zh-CN.md) · [版本变更](../CHANGELOG.md) · [历史规划](#历史规划)
 
 当前版本可以从一组原文开始，对照两笔预算，记录个人决定，并保存带任务的独立工作笔记。[两篇笔记的本机练习](USER-MANUAL.zh-CN.md#用工作台比较两个方案)无需配置模型。
 

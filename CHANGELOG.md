@@ -1,6 +1,6 @@
 # Changelog
 
-## v4.0.0 · Stable release · 10340
+## v4.0.0 · Stable release · 10341
 
 - Workbench reads up to 12 saved notes in one space, compares two explicit CNY amounts and groups source lines about objections, support and follow-up work.
 - Review selected quotes and dated tasks in a Markdown preview. Create a separate note once, move the untouched note to Trash from the receipt, or record a decision in its own review dialog.

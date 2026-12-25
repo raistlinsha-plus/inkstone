@@ -38,6 +38,8 @@ type Passage = {
   doc: string;
   kind: "support" | "against" | "budget" | "decision" | "task";
   quote: string;
+  before?: string | null;
+  after?: string | null;
   line: number;
   fen: string | null;
 };
@@ -277,7 +279,30 @@ export default function Workbench({
   function select(i: number) {
     mark(true);
     choose(has(i) ? chosen.filter((n) => n !== i) : [...chosen, i]);
-    if (has(i)) update(tasks.filter((a) => a.source !== i));
+  }
+  function excerpt(r: Passage, compact = false) {
+    const title = source(r).title;
+    return (
+      <details className="wk-context" key={r.doc + ":" + r.line}>
+        <summary title={title + " · L" + r.line}>
+          {compact ? "" : title + " · "}L{r.line}
+        </summary>
+        <div>
+          {r.before && <p>{r.before}</p>}
+          <p className="wk-quoted">{r.quote}</p>
+          {r.after && <p>{r.after}</p>}
+          {open && (
+            <button
+              className="sm-link"
+              disabled={lock}
+              onClick={() => location(r)}
+            >
+              {t("打开原文", "Open source")} <ArrowUpRight size={12} />
+            </button>
+          )}
+        </div>
+      </details>
+    );
   }
   function location(r: Passage) {
     const dest = { path: source(r).path, line: r.line };
@@ -617,9 +642,7 @@ export default function Workbench({
                           {slot ? "B" : "A"} · {source(r).title}
                         </span>
                         <strong>¥{money(BigInt(r.fen!), region)}</strong>
-                        <button className="sm-link" onClick={() => location(r)}>
-                          L{r.line} <ArrowUpRight size={12} />
-                        </button>
+                        {excerpt(r, true)}
                       </div>
                     );
                   })}
@@ -702,19 +725,16 @@ export default function Workbench({
                             <input
                               type="checkbox"
                               checked={picked.includes(i)}
-                              disabled={pair.includes(i) || lock}
+                              disabled={
+                                pair.includes(i) ||
+                                tasks.some((task) => task.source === i) ||
+                                lock
+                              }
                               onChange={() => select(i)}
                             />
                             <span>{r.quote}</span>
                           </label>
-                          <button
-                            className="sm-link"
-                            disabled={lock}
-                            onClick={() => location(r)}
-                          >
-                            {source(r).title} · L{r.line}
-                            <ArrowUpRight size={12} />
-                          </button>
+                          {excerpt(r)}
                           {kind === "task" &&
                             !tasks.some((a) => a.source === i) && (
                               <button

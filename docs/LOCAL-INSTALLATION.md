@@ -1,6 +1,6 @@
 # 本机应用、版本与资料管理
 
-**正式版 v4.0.0 · 构建 10340**　[交付说明](DELIVERY-v4.0.0.md) · [源码、Apple Silicon Mac 安装包与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) · [安装与首次运行](QUICKSTART.md)
+**正式版 v4.0.0 · 构建 10341**　[交付说明](DELIVERY-v4.0.0.md) · [源码、Apple Silicon Mac 安装包与校验值](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) · [安装与首次运行](QUICKSTART.md)
 
 升级前请保存工作、验证整库备份，保留旧应用和配套资料副本。升级后在[安装位置](#唯一日常入口)核对版本号与构建号。抽查笔记、附件、已锁定属性、专题草稿和决定。在「管理此空间」打开工作台，用两篇笔记试一次本机比较。
 
@@ -52,7 +52,7 @@ Mac 版使用 ad hoc 临时签名，未使用 Developer ID，未经 Apple 公证
 
 点红色关闭按钮或按 ⌘W 会最小化主窗口，点 Dock 图标可恢复。按 ⌘Q 或在 Dock 菜单选「退出」才能正常结束应用。多个使用 `local.inkstone.desktop` 标识的程序副本可能访问同一份资料，`npm run desktop` 也沿用这个标识。切换版本前先退出正在运行的副本。隔离测试包的标识为 `local.inkstone.desktop.e2e`。
 
-可用以下只读命令检查安装包。前两项应为 `4.0.0` 和 `10340`，第三项为 `local.inkstone.desktop`。最后一行查询正在运行的程序，主进程路径应为 `/Applications/Inkstone.app/Contents/MacOS/inkstone`。
+可用以下只读命令检查安装包。前两项应为 `4.0.0` 和 `10341`，第三项为 `local.inkstone.desktop`。最后一行查询正在运行的程序，主进程路径应为 `/Applications/Inkstone.app/Contents/MacOS/inkstone`。
 
 ```sh
 app=/Applications/Inkstone.app

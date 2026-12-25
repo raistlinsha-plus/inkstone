@@ -11,6 +11,8 @@ struct Passage {
     doc: String,
     line: usize,
     quote: String,
+    before: Option<String>,
+    after: Option<String>,
     kind: &'static str,
     fen: Option<String>,
 }
@@ -101,7 +103,15 @@ fn excerpts(doc: &str, text: &str) -> (Vec<Passage>, bool) {
     let mut rows = Vec::new();
     let mut partial = false;
     let mut counts = std::collections::HashMap::new();
-    for (line, raw) in crate::graph::extract::eligible_lines(text) {
+    // Read-only context respects the same exclusions as the quoted line.
+    // A blank line or a skipped region separates passages.
+    let lines: Vec<_> = crate::graph::extract::eligible_lines(text).collect();
+    let neighbour = |index: usize, number: usize| {
+        let &(line, text) = lines.get(index)?;
+        (line == number && text.chars().count() <= 400 && !text.contains("inkstone-source:v1/"))
+            .then(|| text.to_owned())
+    };
+    for (index, &(line, raw)) in lines.iter().enumerate() {
         let Some((kind, fen)) = classify(raw) else {
             continue;
         };
@@ -115,6 +125,8 @@ fn excerpts(doc: &str, text: &str) -> (Vec<Passage>, bool) {
             doc: doc.to_owned(),
             line,
             quote: raw.to_owned(),
+            before: index.checked_sub(1).and_then(|i| neighbour(i, line - 1)),
+            after: neighbour(index + 1, line + 1),
             kind,
             fen,
         });
@@ -178,6 +190,20 @@ fn inspect(state: &AppState, p: &str, ids: &[String]) -> Res<Reading> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn neighbours_are_adjacent_and_exclude_ineligible_text() {
+        let (rows, _) = excerpts(
+            "x",
+            "# Plan\n预算：1200元\nIndoor venue\n\nRisk: rain\n> quote\nTask: enquire\n~~~\ncode\n~~~\nTask: call\ninkstone-source:v1/x\n",
+        );
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].before.as_deref(), Some("# Plan"));
+        assert_eq!(rows[0].after.as_deref(), Some("Indoor venue"));
+        assert!(rows[1..]
+            .iter()
+            .all(|r| r.before.is_none() && r.after.is_none()));
+    }
+
     #[test]
     fn scope_and_revision_are_bound_to_the_reading() {
         let d = tempfile::tempdir().unwrap();

@@ -2,13 +2,13 @@
 
 **[Download 4.0.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Try Workbench in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#workbench) · [User manual](docs/USER-MANUAL.en.md) · [What’s new](docs/DELIVERY-v4.0.0.en.md) · [简体中文](docs/README.zh-CN.md)
 
-**Stable 4.0.0 · Mac build 10340** · Apple Silicon · macOS 13+. Ad hoc signed, without Apple notarization. macOS may block the DMG. [Installation and backup](docs/QUICKSTART.en.md)
+**Stable 4.0.0 · Mac build 10341** · Apple Silicon · macOS 13+. Ad hoc signed, without Apple notarization. macOS may block the DMG. [Installation and backup](docs/QUICKSTART.en.md)
 
 One proposal costs ¥1,200. The other costs ¥1,600 and includes an indoor venue. Is the extra ¥400 worth it on a rainy day? Open both notes in **Workbench**. Compare the numbers, inspect the objections and turn the questions that remain into tasks. This whole example runs on your Mac without a model key.
 
 [![Workbench compares two reading projects with a 400 yuan difference. Each budget, objection and reason links back to a source line.](docs/assets/v400/workbench-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#workbench)
 
-**Try it in three steps.** Save the [two sample notes](docs/USER-MANUAL.en.md) in one space. Open **Documents → space settings → Workbench** and select them in order. Review the cited passages, add the tasks you want and preview the Markdown before creating a separate note. You can undo an unedited note from the receipt.
+**Try it in three steps.** Save the [two sample notes](docs/USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) in one space. Open **Documents → space settings → Workbench** and select them in order. Select a document name and line number to check the surrounding text in place. Choose **Add task** for any follow-ups and preview the Markdown before creating a separate note. On the receipt, you can undo the new note before opening it.
 
 [Explore the features](docs/PRODUCT.en.md) · [See how Inkstone grew](docs/HISTORY.md) · [Check the release](docs/DELIVERY-v4.0.0.en.md) · [中文手册](docs/USER-MANUAL.zh-CN.md)
 
@@ -18,10 +18,10 @@ One proposal costs ¥1,200. The other costs ¥1,600 and includes an indoor venue
 | --- | --- |
 | Inherit a folder of notes | Preview the scope, review batches of 20 and reuse approved properties, relationships and cited topic drafts. Pause or resume locally. |
 | Need the exact wording from a conversation | Search previous discussions in the current branch. Select what to reuse, correct a preference or leave it out. |
-| Return after someone edits the source | Opt into a local briefing. See linked decisions, topics and tasks together, filter by a watch term and edit a weekly update. |
+| Return after someone edits the source | Opt into a local briefing. See tracked decisions, topics and tasks together, filter by a watch term and edit a weekly update. |
 | Move to another space | Rehearse a knowledge transfer against matching originals. Review missing sources and conflicts before writing. Credentials and ongoing permissions stay behind. |
 
-The [guided tour](docs/PRODUCT.en.md) covers writing and research, the [knowledge guide](docs/KNOWLEDGE.en.md) explains the graph and topic Wiki, and the [offline evaluation](docs/DELIVERY-v4.0.0.en.md) separates source coverage from answer accuracy.
+The [guided tour](docs/PRODUCT.en.md) covers writing and research, the [knowledge guide](docs/KNOWLEDGE.en.md) explains the graph and topic Wiki, and the [retrieval evaluation](evals/v3.7.2/RESULTS.md) separates source coverage from answer accuracy.
 
 ## Keep the reasoning behind a decision
 
@@ -117,7 +117,7 @@ npm run desktop
 ```
 
 1. New installations open in **AI chat**. For local browsing, open **Documents → My documents**. Try **From sources to your first answer → Try the example** to search local text without a model key.
-2. To use AI, add your compatible chat provider in **Models and settings**. Import a plan and its follow-up, ask what changed, and open a citation to check the answer. You can set the interface to English or Simplified Chinese and choose the answer language separately.
+2. To use AI, add your compatible chat provider in **Models and settings**. Import a plan and its follow-up, ask what changed, and open a citation to check the answer. Choose from eight interface languages and set the answer language separately.
 3. Run `npm run bundle` to build a standalone app for your Mac. This local build uses an ad hoc signature. Before replacing an existing installation, back up and verify your spaces. [Backup and recovery](docs/USER-MANUAL.en.md#back-up-and-recover)
 
 ## Your files and your models

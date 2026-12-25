@@ -1,4 +1,4 @@
-# Inkstone 4.0.0 stable · Mac build 10340
+# Inkstone 4.0.0 stable · Mac build 10341
 
 [Release and checksums](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) · [Try Workbench](https://raistlinsha-plus.github.io/inkstone/?lang=en#workbench) · [User manual](USER-MANUAL.en.md) · [中文](DELIVERY-v4.0.0.md)
 
@@ -8,10 +8,11 @@ For Apple Silicon Macs on macOS 13 or later. The DMG is ad hoc signed without Ap
 
 ![Workbench comparing a 1,200 yuan plan with a 1,600 yuan plan](assets/v400/workbench-en.png)
 
-1. Save the two fictional proposals in the [user manual](USER-MANUAL.en.md) in one space. In Documents, open space settings and select **Workbench**. Check North Bank first, then South Bank. Choose **Read & compare**.
-2. A is ¥1,200. B is ¥1,600. Check the difference of +¥400. Swap the two sources to see −¥400. Open the lines with objections and check whether both estimates include rent.
-3. Select the evidence, edit the proposal and choose **Add task** for the follow-ups you want. A checked source alone adds a citation. Set due dates if useful. Inspect the entire Markdown preview before choosing **Create note**.
-4. Open the new note from the receipt or undo it while it is still untouched. This moves it to Trash. **Record decision** has its own confirmation and history. Review or revise past decisions under **Decisions and comparisons**. Undoing a note leaves decisions intact.
+1. Save the two fictional proposals in the [user manual](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) in one space. In Documents, open space settings and select **Workbench**. Check North Bank first, then South Bank. Choose **Read & compare**.
+2. A is ¥1,200. B is ¥1,600. Check the difference of +¥400. Swap the two sources to see −¥400. Select a document name and line number beside an objection to read nearby lines in place. Do both estimates include rent? **Open source** leaves Workbench.
+3. Select the evidence and edit the proposal. A checked passage adds a citation. Choose **Add task** to create a follow-up with an optional due date. Adding a task locks its citation until you remove the task.
+4. To keep your reasoning, choose **Record decision** during **Review & draft**. Check the citations and save separately. To include changes in the briefing, check **Prioritize changes when reviewing this space** when saving. You can revise the decision later under **Decisions and comparisons**.
+5. Choose **Preview work note** and inspect the Markdown before choosing **Create note**. On the receipt, open the note or choose **Undo note** before opening it. Undo moves the unedited note to Trash and leaves decisions intact.
 
 Workbench reads 1–12 saved text or Markdown notes locally. Each preview covers up to about 48,000 characters per note including line overhead, with at most six passages per category per note and 400 characters per passage. Choose up to 48 passages and 12 tasks. The decision dialog takes one reference per document. Only explicitly labeled amounts in yuan, ten-thousands of yuan or CNY qualify for the comparison. A and B follow selection order. Check dates, currencies, tax treatment and identities yourself. Labels and keyword matches can miss objections or misclassify context. Code fences, tracked tasks and lines citing other notes may be skipped. Read again if sources change.
 

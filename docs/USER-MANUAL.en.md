@@ -1,6 +1,6 @@
 # Inkstone desktop user guide · v4.0.0
 
-**4.0.0 · Build 10340**　[Release notes](DELIVERY-v4.0.0.en.md) · [Installation and first run](QUICKSTART.en.md) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**4.0.0 · Build 10341**　[Release notes](DELIVERY-v4.0.0.en.md) · [Installation and first run](QUICKSTART.en.md) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 New here? Compare two fictional proposals below. If you already have notes, jump to [asking a question](#ask-your-own-notes-first), [organizing a collection](#organize-an-existing-collection), [finding an earlier discussion](#find-a-discussion-and-control-memory) or [moving knowledge](#move-knowledge-between-spaces).
 
@@ -29,10 +29,10 @@ Task: Request a breakdown of rent
 ```
 
 1. In **Documents**, open the settings beside your space name. Under **Manage this space**, open **Workbench**, select North Bank followed by South Bank, then choose **Read & compare**. You can choose 1–12 saved `.md`, `.markdown` or `.txt` documents.
-2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Open each passage to check the project, currency and amount. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
-3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Each note can include up to 48 passages and 12 tasks.
+2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Select a document name and line number to see the surrounding lines in place. Check the project, currency and amount. Choosing **Open source** leaves Workbench and discards unsaved edits. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
+3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Checking a passage alone adds a citation. Adding a task locks its citation. To deselect the passage, remove the linked task first. Each note can include up to 48 passages and 12 tasks.
 4. To preserve the reasoning, choose **Record decision** during **Review & draft**. Check the evidence and confirm in the separate dialog. Later, open **Decisions and comparisons** to check the original lines. Its separate fixed-scope comparison can revisit two to five project notes.
-5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. On the result screen, **Undo note** moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
+5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. If you picked the wrong tasks, choose **Undo note** on the result screen before opening the note. This moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
 
 **No difference shown?** Check for two explicit budget labels with numeric amounts in the same supported currency. A line like “plus travel” needs an actual number. For a source with an original budget and a revision, choose the applicable amount yourself. A partial view may omit long or repeated entries. Open the note before concluding that something is absent.
 
@@ -60,7 +60,7 @@ Open **Search past discussions** from the chat tools. Search for a phrase, part 
 
 ## Catch up on changes
 
-Open **Manage this space → Since last check-in** and enable the local briefing. Add a watch term such as “North Bank.” On your next visit, look for the notice in Overview. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
+To see affected decisions in your briefing, check **Prioritize changes when reviewing this space** when saving a decision. Tracking must still be active. Open **Manage this space → Since last check-in**, enter “North Bank” as your watch term and choose **Enable local briefing**. This sets a baseline. Change the North Bank budget, save the note and return to **Overview** to see the notice. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
 
 ## Move knowledge between spaces
 

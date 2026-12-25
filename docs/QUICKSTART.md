@@ -1,6 +1,6 @@
 # 在 Mac 上开始使用 Inkstone
 
-**[下载 4.0.0 正式版 · Mac 构建 10340](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [交付说明](DELIVERY-v4.0.0.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
+**[下载 4.0.0 正式版 · Mac 构建 10341](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [交付说明](DELIVERY-v4.0.0.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
 
 适用于 macOS 13 及以上的 Apple Silicon Mac。DMG 使用临时签名，未经 Apple 公证。升级前请备份资料。Windows 仅提供实验源码。
 

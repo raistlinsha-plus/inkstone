@@ -1,6 +1,6 @@
 # Inkstone product tour
 
-**[4.0.0 · Mac build 10340](DELIVERY-v4.0.0.en.md)** · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+**[4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Run a project review from your own Markdown notes. Compare two budgets, read the objections, explain your choice and save the follow-up tasks in a separate note. If someone changes a quote next week, use the local briefing to find what deserves another look.
 

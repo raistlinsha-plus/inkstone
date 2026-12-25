@@ -1,6 +1,6 @@
 # Inkstone roadmap
 
-**[4.0.0 · Mac build 10340](DELIVERY-v4.0.0.en.md)** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
+**[4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
 The current release connects source review, a two-budget comparison, a personal decision and a working note. [Try the local exercise](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) without a model account.
 

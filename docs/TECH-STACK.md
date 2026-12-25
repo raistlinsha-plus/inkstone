@@ -1,6 +1,6 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**[4.0.0 正式版 · Mac 构建 10340](DELIVERY-v4.0.0.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
+**[4.0.0 正式版 · Mac 构建 10341](DELIVERY-v4.0.0.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
 
 ## 4.0 · 比较、草稿与保存
 

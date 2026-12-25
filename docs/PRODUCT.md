@@ -1,6 +1,6 @@
 # 砚台 Inkstone · 产品与功能总览
 
-**[4.0.0 正式版 · Mac 构建 10340](DELIVERY-v4.0.0.md)** · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [English](PRODUCT.en.md)
+**[4.0.0 正式版 · Mac 构建 10341](DELIVERY-v4.0.0.md)** · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [English](PRODUCT.en.md)
 
 用自己保存的 Markdown 做一次项目评审。先核对两项预算和反对意见，写下为什么选这个方案，再把待办保存到独立笔记。下周有人改了报价，回来就能从简报找到需要复核的资料。
 
