@@ -143,11 +143,12 @@ def exercise(playwright, executable, data, scratch, create):
         if not actual or not Path(actual).samefile(data):
             raise RuntimeError("CDP is not connected to this isolated Inkstone session")
         page.bring_to_front()
-        # New workspaces open in AI chat. Select Documents explicitly on
-        # both launches before looking for a note or the create button.
-        page.locator("nav.space-nav").get_by_role(
-            "button", name=re.compile(r"^(我的文档|My documents)$", re.I)
-        ).click()
+        # A fresh profile opens the desk. Its background rail remains
+        # mounted but inert. On reopen either entry point may be active.
+        page.locator(
+            ".study-desk .study-library, .main-layout:not([inert]) nav.space-nav"
+        ).get_by_role("button", name=re.compile(r"^(我的文档|My documents)$", re.I)).click()
+        expect(page.locator(".study-desk")).to_have_count(0)
         if create:
             page.locator(".lib-new-trigger:visible").first.click()
             page.locator('[role="menuitem"]:has(.ce-icon.ce-note)').click()
