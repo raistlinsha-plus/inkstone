@@ -1,24 +1,36 @@
 # 在 Mac 上开始使用 Inkstone
 
-**[下载 4.0.0 正式版 · Mac 构建 10341](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [交付说明](DELIVERY-v4.0.0.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
+**[下载 4.7.2 正式版 · Mac 构建 10352](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)** · [交付说明](DELIVERY-v4.7.2.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
 
-写笔记、画脑图、做清单、查原文，都可以离线完成。想先看看界面？打开[周末去海边拍日落](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)，试试预设问答，无需下载或密钥。
+砚台是你的本地书房。先离线写一篇笔记，摘一句原文，再给待办排个日期。想问 AI 或请它改稿时，再连接模型。
 
-[安装](#安装-400-正式版-mac-应用) · [写第一篇笔记](#写第一篇笔记) · [问 AI](#用自己的笔记完成一次真实问答) · [运行源码](#运行-400-源码) · [开发历程](HISTORY.zh-CN.md)
+[安装](#install-mac) · [写第一篇笔记](#写第一篇笔记) · [问 AI](#用自己的笔记完成一次真实问答) · [读公开链接](#读一个公开链接) · [运行源码](#运行-472-源码) · [开发历程](HISTORY.zh-CN.md)
 
-## 安装 4.0.0 正式版 Mac 应用
+<a id="安装-400-正式版-mac-应用"></a>
+<a id="install-mac"></a>
 
-适用于 **Apple Silicon Mac，macOS 13 及以上**。Windows 仅提供实验源码。
+<a id="安装-471-正式版-mac-应用"></a>
 
-1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)展开 **Assets**，下载 `Inkstone-v4.0.0-macos-arm64.dmg` 和 `SHA256SUMS.txt`，放在同一文件夹。
-2. 在这个文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS.txt`。确认安装包文件名后显示 `OK`。如果核对失败，先停下并重新检查下载的文件。
-3. 升级前先保存工作、[备份资料](USER-MANUAL.zh-CN.md#校验备份并找回旧稿)并退出旧版。打开磁盘映像，把 Inkstone 拖进「应用程序」，从这里启动。
+## 安装 4.7.2 正式版 Mac 应用
 
-包内应用采用 ad hoc 临时签名，没有 Developer ID 签名，也未经 Apple 公证。macOS 可能阻止首次打开。请根据系统显示的具体提醒查阅 Apple 的说明。[在 Mac 上安全地打开 App](https://support.apple.com/zh-cn/102445)
+适用于 **Apple Silicon Mac，macOS 13 及以上**。应用采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证。Windows 仅提供实验源码。
+
+1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)展开 **Assets**，下载 `Inkstone-v4.7.2-macos-arm64.dmg` 和 `SHA256SUMS.txt`，放在同一文件夹。
+2. 在该文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS.txt`。确认上面这个磁盘映像文件名后显示 `OK`。校验失败时先停止安装，重新核对两个文件。
+3. 升级前保存编辑中的文稿和快记，先[校验整库备份](USER-MANUAL.zh-CN.md#my-data)，保留旧应用副本，再按 ⌘Q 退出。只关窗口时应用可能仍在运行。
+4. 打开磁盘映像，把 Inkstone 拖进「应用程序」，从这里启动，核对版本和构建号。若 macOS 阻止打开，请根据系统提醒查阅 Apple 的[安全打开 App 说明](https://support.apple.com/zh-cn/102445)。
+
+想先看看界面？打开网页上的[周末去海边拍日落](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)，试试预设问答，无需下载或密钥。
+
+## 先从书桌写一笔
+
+首次打开空库时，在书桌点「写一笔」。输入两行正文，核对「保存到」，按 ⌘Enter。标题留空时取首行。想继续编辑就点「保存并打开」。已提示保存成功但列表没更新时，只刷新列表即可。[找回草稿和处理保存中断](USER-MANUAL.zh-CN.md#draft-safety)
+
+点左上角 Inkstone 回到书桌，点「继续上次」或按 Esc 返回刚才的工作。已有资料时会沿用启动偏好，要修改可到左栏「更多 → 启动时打开」。
 
 ## 写第一篇笔记
 
-新安装会先打开「AI 问答」。不用配置模型，直接点左侧的「文档」，进入「我的文档」。
+想给笔记取个名字、选择格式，可以从书桌进入「我的文档」，也可以点左栏「文档」。这一步无需连接模型。
 
 1. 点「新建 → 文档」，取名「周末去海边拍日落」，保留 Markdown 格式，点「创建」。
 2. 切到「源码」，把下面几行放进笔记，按 ⌘S 保存。
@@ -39,6 +51,12 @@
 
 在「正文」里，点「给相机充电」旁的「跟踪为任务」，按 ⌘S。打开左侧「日历」，展开「待安排」，把这项任务拖到周历里的周五晚上，确认起止时间后保存。充完电，在任务里打勾，笔记里也会同步勾上。[更多日历用法](USER-MANUAL.zh-CN.md#任务与日历)
 
+### 摘一句原文，再给任务排期
+
+1. 在已保存的笔记里选中集合地点那句话，按 ⇧⌘J，新建一篇笔记，写下「周五再确认车站入口」并保存。打开新笔记，点「回到原文」核对出处。按 F8 可切换专注阅读。
+2. 进入「任务 → 甘特」，在没有计划的任务行从周四拖到周五。把计划条中间向右拖一天，预览应变成周五至周六。松手前按 Esc 可取消，保存后可撤销。周历里安排好的执行时段保持原值。
+3. 按 ⌘⇧F 打开「搜索与继续」，用原文中的词找回笔记。还可以试试[案头](USER-MANUAL.zh-CN.md#desk-groups)，把相关资料放在一起，原件留在原处。
+
 ## 用自己的笔记完成一次真实问答
 
 **这一步可选。** 除了上面的行程，在同一个空间再新建一篇「集合变更通知」，写下这句话并保存。
@@ -50,6 +68,18 @@
 3. 打开「本轮依据」，对照两篇原文。集合改到 **三点半、车站大厅的钟下**，拍日落仍是 **六点十分**。只有一篇资料时，先检查是否保存了另一篇，再检查选择范围。
 
 [看看回答中的引用](assets/v3/demo-qa.png) · [继续追问](USER-MANUAL.zh-CN.md#追问并逐项核实) · [试另一组跨文档问题](../examples/v0.7.3/README.md)
+
+### 改问刚才的问题
+
+在先前的问题旁点「修改问题」，补充一个条件再点「重新发送」。新问题另起分支，原问答保留。会话列表的行菜单可重命名，删除前先核对会话标题。[问题分支、草稿和图示](USER-MANUAL.zh-CN.md#edit-question)
+
+## 读一个公开链接
+
+在「AI 问答」把公开的 HTTPS 网址直接贴进提问框，在网址后面写问题。可以试试这句。
+
+> https://github.com/raistlinsha-plus/inkstone，分析下这个项目。下一步值得看哪些文件？
+
+发送前核对输入框上方的域名。「读取链接」控制本轮访问。直读链接无需 Brave 密钥，生成回答仍需问答模型，可能计费。展开「已读取网页」，分别核对仓库信息、README 和根目录。仅凭文件名无法确认具体实现。[隐私边界与读取失败处理](USER-MANUAL.zh-CN.md#direct-links)
 
 ## 更多练习
 
@@ -100,7 +130,7 @@
 
 ## 先核对发送范围
 
-新装空库默认进入「AI 问答」。如需接入服务，点「连接问答模型」并选择或填写聊天模型 ID。也可以先打开「文档」离线试用。打开一篇笔记后在右侧问常识，再说“总结下这篇文档”，比较发送前的范围提示。[2.0 分步练习](WORKBENCH-v2.0.zh-CN.md)
+从左栏进入「AI 问答」。如需接入服务，点「连接问答模型」并选择或填写聊天模型 ID。也可以先打开「文档」离线试用。打开一篇笔记后在右侧问常识，再说“总结下这篇文档”，比较发送前的范围提示。[2.0 分步练习](WORKBENCH-v2.0.zh-CN.md)
 
 ## 用自己的模型改一份稿
 
@@ -127,19 +157,23 @@
 - **给笔记中的工作排期。** 在「任务 → 今天」填标题，按 Enter 添加，打开详情安排执行时段。点左侧「日历」核对时间，点来源文档回到 Markdown 里的同一项任务。
 - **维护知识专题。** 在笔记里点「整理为专题 → 核对节选」，检查准备发送的章节或行段。确认后生成待审稿，回到「文档 → 知识专题」核对原句再发布。后续整理可补选未发送部分。
 - **让同伴陪读。** 从「书房同伴」选择角色，在「桌宠」点「显示桌宠」，回到文档后试试拖到另一侧。保存一篇修改过的文档后，点页边角色可以预览并确认一条经历。[同伴使用说明](DELIVERY-v0.9.6.md)
-- **留一份可验证的备份。** 在空间首页点「备份与恢复预演」，选择父目录，生成并校验备份，再用全新目录做一次恢复预演。[用户操作手册](USER-MANUAL.zh-CN.md)
+- **留一份可验证的备份。** 在空间工具打开「我的数据与备份」，预估容量，生成并校验备份，再用全新目录做一次恢复预演。[选择备份或离库导出](USER-MANUAL.zh-CN.md#my-data)
 
 遇到问题时，可在 GitHub 反馈所用标签、macOS 和芯片、具体步骤及最小虚构示例。[已知限制](KNOWN-LIMITATIONS.md) · [反馈入口](https://github.com/raistlinsha-plus/inkstone/issues)
 
-## 运行 4.0.0 源码
+<a id="运行-400-源码"></a>
+
+<a id="运行-471-源码"></a>
+
+## 运行 4.7.2 源码
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.7.2 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [本机安装与升级](LOCAL-INSTALLATION.md)

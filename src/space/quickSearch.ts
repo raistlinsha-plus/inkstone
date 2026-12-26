@@ -15,9 +15,13 @@ export interface HistoryHit {
   updatedAt: string;
 }
 
-export function searchPassages(query: QuickSearchQuery) {
-  return invoke("quick_search_passages", query);
+export async function searchPassages(query: QuickSearchQuery, requestId: string) {
+  const response = await invoke("quick_search_passages", { ...query, withBudget: true, requestId });
+  return Array.isArray(response)
+    ? { passages: response, warning: null }
+    : { passages: response.results, warning: response.warning };
 }
+export const cancelPassages = (requestId: string) => invoke("cancel_search", { requestId });
 
 export function searchHistory(query: QuickSearchQuery) {
   return invoke("quick_search_history", query);

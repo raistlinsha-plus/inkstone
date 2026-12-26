@@ -112,7 +112,7 @@ export function Workload({
           disabled={busy}
           onClick={start}
         >
-          {w("enable")}
+          {replace && t("替换上批并","Replace batch and ")}{w("enable")}
           <ArrowRight size={14} />
         </button>
       </div>
@@ -135,6 +135,7 @@ export function QueuePanel({
 }) {
   const { language, t } = useLocale();
   const [confirm, setConfirm] = useState(false);
+  const [replaceAsked, askReplace] = useState(false);
   const w = words(language);
   const q = job.queue!;
   const idle = !q.paused && !q.scanning;
@@ -162,6 +163,7 @@ export function QueuePanel({
           </span>
           <span>
             {w("reviewed")} {q.reviewed} · {w("review")} {q.pending}
+            {" · "}{t("已保存批次覆盖 ","Saved batch documents ")}{Math.max(0,q.reviewed-(q.skipped||0))}
             {!!q.skipped && (
               <>
                 {" "}
@@ -171,6 +173,7 @@ export function QueuePanel({
           </span>
         </div>
         <progress value={q.scanned} max={q.total || 1} />
+        <small>{t("本轮未扫描 ","Not scanned ")}{Math.max(0,q.total-q.scanned)} · {t("待核队列约 ","Review batches ")}{Math.ceil(q.pending/20)} · {t("未能读取 ","Unreadable ")}{q.failed.length}</small>
       </div>
       <small>
         {q.watch
@@ -179,6 +182,7 @@ export function QueuePanel({
             : t("改稿时更新本机草稿", "Refresh local drafts on edits")
           : t("仅本机", "Local only")}
       </small>
+      <small>{q.paused ? t("暂停期间保留进度，恢复后继续处理。","Progress is kept. Resume to continue.") : t("暂停将停止后续扫描，已保存成果保留。","Pause prevents further scans and keeps saved results.")}</small>
       {!!q.budget && (
         <small>
           {t("模型请求", "Model requests")} · {q.used} / {q.budget}
@@ -267,7 +271,7 @@ export function QueuePanel({
               className="sm-btn sm-primary"
               type="button"
               disabled={busy}
-              onClick={() => run("queueNext")}
+              onClick={() => job.canUndo ? askReplace(true) : run("queueNext")}
             >
               {w("start")} · {Math.min(20, q.pending)}
               <ArrowRight size={14} />
@@ -296,13 +300,17 @@ export function QueuePanel({
           </button>
         </div>
       )}
-      {next && job.canUndo && (
-        <small>
-          {t(
-            "开始后将替换上一批草稿和维护范围，上一批保存将无法撤销。",
-            "Starting replaces the previous draft and update scope. The previous save can no longer be undone.",
-          )}
-        </small>
+      {next && job.canUndo && !q.paused && (
+        <div className="org-source">
+          <small>{t("进入下一批会结束上批撤销机会。已保存的结果和维护范围保留。","The previous undo expires on the next batch. Saved results and monitoring scope stay intact.")}</small>
+          {replaceAsked && <>
+            <p>{t("上批涉及 ","Previous batch ")}{job.docs.map(d=>d.title).join(" · ")}</p>
+            <div className="org-actions">
+              <button type="button" className="sm-btn" disabled={busy} onClick={()=>askReplace(false)}>{t("取消","Cancel")}</button>
+              <button type="button" className="sm-btn sm-primary" disabled={busy} onClick={()=>run("queueNext")}>{t("结束上批撤销并继续","Expire undo and continue")}</button>
+            </div>
+          </>}
+        </div>
       )}
     </section>
   );

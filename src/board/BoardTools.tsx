@@ -157,6 +157,7 @@ export const sideLabels = (side: Side) =>
 type Flyout = "type" | "format" | "align" | "layers" | "arrow";
 export function SelectionTools({
   selected,
+  candidates=[],
   edge,
   bounds,
   obstacles,
@@ -176,6 +177,7 @@ export function SelectionTools({
   autoFocus,
 }: {
   selected: Card[];
+  candidates?:Card[];
   edge?: Link;
   bounds: Rect;
   obstacles: Rect[];
@@ -486,6 +488,18 @@ export function SelectionTools({
           )}
           {panel === "arrow" && edge && (
             <>
+              {(["from","to"] as const).map(end=><label key={end} className="wb-connection-end">
+                {end==="from"?t("起点","Start"):t("终点","End")}
+                <select value={edge[end]} onChange={e=>{
+                  const id=e.target.value;
+                  if(id===edge[end==="from"?"to":"from"])return;
+                  patchEdge(end==="from"?{from:id,fromSide:undefined,bend:undefined}:{to:id,toSide:undefined,bend:undefined});
+                }}>
+                  {candidates.filter(c=>c.kind!=="ink" || c.id===edge[end]).map((c,i)=>
+                    <option key={c.id} value={c.id} disabled={c.id===edge[end==="from"?"to":"from"]}>{i+1} · {(c.ref?.name||c.text||t("无标题卡片","Untitled")).slice(0,45)}</option>)}
+                </select>
+              </label>)}
+              <button type="button" disabled={!edge.bend} onClick={()=>patchEdge({bend:undefined})}>{t("复位折点","Reset bend")}</button>
               {(
                 [
                   ["end", t("单向箭头", "One end"), MoveRight],

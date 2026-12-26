@@ -1,22 +1,29 @@
+import {useSyncExternalStore} from "react";
+import {pendingBlocks,subscribeBlockDrafts} from "./preview/drafts";
+import {inspectJson} from "./content/json";
+import {segmented} from "./rich/sections";
+import { BookPlus as CreateTopicIcon, Info as StatusInfo, TriangleAlert as StatusWarning } from "lucide-react";
 import { usePondDays } from "./companion/pond";
 import { decode as decodeBoard } from "./board/board";
 import { StudyLetter, GiftContext } from "./companion/StudyGifts";
 import PageReader from "./library/PageReader";
 import { TaskChatContext } from "./tasks/TaskChat";
 import ReminderBar from "./tasks/ReminderBar";
-import SpaceSettings, { type SpaceTab } from "./space/SpaceManager";
+import type { SpaceTab } from "./space/SpaceManager";
+import { SpaceSettings, TaskList, ProjectCalendar } from "./shell/DeferredView";
 import { ReadingBar, SpaceRulesPanel, useSpaceRules, type Excerpt, type ReadingMode, type Mode as RetrievalMode } from "./knowledge/SpaceRules";
 import { flushRevisions } from "./assistant/revisionDraft";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { layout as readLayout, SpaceManager } from "./library/Organization";
 import NoteImageEditor from "./assistant/NoteImageEditor";
+import ScopedWritingDialog from "./assistant/ScopedWritingDialog";
+import { captureRewrite, type WritingStart } from "./assistant/scopedWriting";
 import NoteClip, { ClipLinks, type ClipOrigin, type Clip } from "./assistant/NoteClip";
 import { NoteImageContext } from "./assistant/InsertSavedImage";
 import MediaViewer from "./library/MediaViewer";
 import Whiteboard from "./board/Whiteboard";
 import {isTaskNote, boardName, mindName,label as mediaLabel} from "./library/mediaTypes";
 import "./library/media.css";
-import TaskList from "./tasks/TaskList";
 import { resolvePlanningLine, type PlanningSource } from "./tasks/project";
 import { seriesHistory } from "./tasks/seriesHistory";
 import { applyPersonalChanges, planningDocuments, personalPrefix, setPersonalRow } from "./tasks/personal";
@@ -48,7 +55,9 @@ import ConversationSidebar from "./assistant/ConversationSidebar";
 import ExternalSourcePreview from "./assistant/ExternalSourcePreview";
 import SourcePreviewFrame from "./assistant/SourcePreviewFrame";
 import { answerCitations, documentCitation } from "./assistant/sourceDisplay";
+import ServiceDisclosure from "./assistant/ServiceDisclosure";
 import WebSearchSettings from "./assistant/WebSearchSettings";
+import { containsUrl, LinkPreview, useLinkPreview } from "./assistant/WebLinks";
 import { retrievalLabel, rerankLabel } from "./knowledge/retrievalLabels";
 import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOptions";
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
@@ -119,7 +128,6 @@ import {
   type AnswerSnapshot,
 } from "./answerContent";
 import BackupDialog from "./BackupDialog";
-import ProjectCalendar from "./calendar/ProjectCalendar";
 import type { PlanningSession } from "./calendar/planningSession";
 import type { AnswerSourceLink } from "./content/answerSourceLink";
 import { codeBlocks } from "./content/blocks";
@@ -142,7 +150,10 @@ import {
   type EditorPosition,
 } from "./document/editorSession";
 import { DocumentCount } from "./rich/ReadingTools";
-import { useDocumentPersistence } from "./document/useDocumentPersistence";
+import { useGlobalQuickNote } from "./shell/GlobalQuickNote";
+import ReadingNotes, { ReadingButton, type ReadingHandle } from "./rich/ReadingNotes";
+import { useDocumentPersistence, draftChanged, staleDraft } from "./document/useDocumentPersistence";
+import { DraftReview, type DraftChoice } from "./document/DraftReview";
 import IndexStatusPanel from "./IndexStatusPanel";
 import { requestChunks } from "./knowledge/parserClient";
 import type { ImportTask, LibraryDocument, LibraryView } from "./library";
@@ -169,12 +180,14 @@ import QuickSearch, { historyDraftWarning, type SearchDestination } from "./shel
 import { initializeFreshRail, restoreLocation, rememberLocation, type WorkLocation } from "./shell/workLocation";
 import { officeImportLink } from "./library/officeOriginal";
 import WorkspaceRail from "./shell/WorkspaceRail";
-import QuickNote from "./shell/QuickNote";
+import StudyDesk from "./shell/StudyDesk";
+import {captureEditorReturn} from "./companion/editorReturn";
+import QuickNote, { type QuickNoteQuit } from "./shell/QuickNote";
 import Titlebar from "./shell/Titlebar";
 import KnowledgePanelResizer from "./shell/KnowledgePanelResizer";
 import Tree from "./shell/Tree";
-import WelcomePage, { FirstUseGuide } from "./shell/WelcomePage";
-import OfflineExample from "./shell/OfflineExample";
+import WelcomePage, { FirstUseGuide, StarterActions } from "./shell/WelcomePage";
+import OfflineExample, { bundledSample } from "./shell/OfflineExample";
 import StartupState from "./shell/StartupState";
 import type {
   IndexStatusSnapshot,
@@ -184,7 +197,7 @@ import type {
   Workspace,
 } from "./types";
 
-type OpeningSource = SearchResult & { requireVersion?: true; graphProjectId?: string; decision?: DecisionTarget };
+type OpeningSource = SearchResult & { reading?: AnswerSourceLink["reading"]; requireVersion?: true; graphProjectId?: string; decision?: DecisionTarget };
 
 async function currentGraphCitation(projectId: string, source: SearchResult) {
   if (!source.documentId || source.startLine !== source.endLine) return false;
@@ -225,7 +238,7 @@ const emptyStats: Stats = {
 };
 const demoContent =
   "# 欢迎来到砚台\n\n给想法一个安静的地方。\n\n砚台把本地写作和知识检索放在一起。文档依然是你熟悉的 Markdown，随时可以用其他编辑器打开。\n\n## 先从一个目录开始\n\n- 打开你的笔记文件夹\n- 选择一篇 Markdown 开始写作\n- 将资料加入资料索引，让它们彼此连接\n\n> 文件留在本机，模型由你选择。\n\n## 你的知识，随手可及\n\n关键词搜索无需模型；连接你自己的 API 后，可以使用语义检索和带引用的资料问答。\n";
-const displayError = (e: unknown) =>
+const displayError = (e: unknown) => staleDraft(e) ? draftChanged() :
   String(e)
     .replace(/^Error: /, "")
     .replace(/^CONFLICT:/, "");
@@ -284,6 +297,7 @@ export default function App() {
   const [line, setLine] = useState<number>();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [scopedWriting, setScopedWriting] = useState<WritingStart>();
   const [suggestedChat,setSuggestedChat]=useState<string>();
   const [focusedModelService, setFocusedModelService] = useState<string>();
   const [settingsFromFirstUse, setSettingsFromFirstUse] = useState(false);
@@ -293,15 +307,25 @@ export default function App() {
   const [panel, setPanel] = useState<"search" | "ask">("search");
   const [query, setQuery] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
+  const [desk, setDesk] = useState<"start"|"return"|null>(null);
+  const [noteRetry, retryNote] = useState<{doc:LibraryDocument;refresh:boolean;open:boolean}>();
+  const returnFocus = useRef<(()=>boolean)|null>(null);
+  const deskChanging = useRef(false);
+  const [deskOpening,setDeskOpening] = useState(false);
+  const deskVersion = useRef(0);
+  useLayoutEffect(()=>{ ++deskVersion.current; }, [desk]);
+  const noteFollowing = useRef(false);
+  const [following,setFollowing]=useState(false);
   const [quickNote,setQuickNote] = useState(false);
   const [quickSearch, setQuickSearch] = useState(false);
   const [practiceProject, setPracticeProject] = useState<string>();
   const practiceSpace = activeProjects.find(p => p.id === workspace?.managedProjectId) ?? activeProjects[0];
   const searchOrigin = useRef<HTMLElement | undefined>(undefined);
   const [pendingWork, setPendingWork] = useState<WorkLocation | null>(null);
-  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:HistoryOrigin} | null>(null);
+  const [pendingHistory, setPendingHistory] = useState<{id:string;general:boolean;root:string;clip?:HistoryOrigin;startup?:boolean;settle?:(ok:boolean)=>void} | null>(null);
   function showQuickSearch() {
-    if (!workspaceRef.current || globalThis.document.querySelector('[role="dialog"]')) return;
+    if (finishQuestionFirst()) return;
+    if (deskChanging.current || !workspaceRef.current || globalThis.document.querySelector('[role="dialog"]')) return;
     const origin = globalThis.document.activeElement;
     searchOrigin.current = origin instanceof HTMLElement ? origin : undefined;
     setQuickSearch(true);
@@ -499,7 +523,13 @@ export default function App() {
     saveAssistantDraft(currentAssistantScope(), text);
   }
   const branchParent = draftContext.branch?.parentTurnId;
-  const [visionReview, setVisionReview] = useState<{ photo: LibraryDocument; retry?: Turn; retryModel?: string; baseUrl: string; model: string; intent: string }>();
+  const [editingQuestion, setEditingQuestion] = useState(false);
+  const editDirty = useRef(false);
+  function changeQuestionEdit(dirty: boolean) {
+    editDirty.current = dirty;
+    setEditingQuestion(dirty);
+  }
+  const [visionReview, setVisionReview] = useState<{ editedQuestion?: string; finishEdit?: (ok: boolean) => void; photo: LibraryDocument; retry?: Turn; retryModel?: string; baseUrl: string; model: string; intent: string }>();
   const [chooseRequest, setChooseRequest] = useState(0);
   const [sourceBusy, setSourceBusy] = useState(false);
   const sourceBusyRef = useRef(false);
@@ -516,6 +546,7 @@ export default function App() {
     position: EditorPosition;
   }>();
   const citationBack = useRef<HTMLButtonElement>(null);
+  const [showServiceScope, setShowServiceScope] = useState(false);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [wikiOpen, setWikiOpen] = useState(false);
   const [topicSession,setTopicSession]=useState<{key:number;projectId:string;ids?:string[];pageId?:string;changeId?:string;hints?:TopicHint[];title?:string;reviewRequest?:number}>();
@@ -779,6 +810,7 @@ export default function App() {
   const [stats, setStats] = useState<Stats>(emptyStats);
   const statsRefreshSequence = useRef(0);
   const [indexDirty, setIndexDirty] = useState(false);
+  const [toastKind, classifyToast]=useState<"success"|"pending"|"notice"|"warning">("notice");
   const [toast, setToast] = useState<string | { key: Message }>("");
   const [error, setError] = useState("");
   const [position, setPosition] = useState<EditorPosition>();
@@ -808,6 +840,7 @@ export default function App() {
   const [chatImageRevision, setChatImageRevision] = useState(0);
   const imageOpening = useRef(false);
   const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
+  const quickNoteGuard = useRef<QuickNoteQuit | null>(null);
   const imageQuitGuard = useRef<ImageQuitGuard | null>(null);
   const chatImageGuard = useRef<ImageQuitGuard | null>(null);
   const importBusyRef = useRef(false);
@@ -827,6 +860,7 @@ export default function App() {
     saveInFlight,
     draftInFlight,
     syncEditor,
+    ownedDraft,
     persistDraft,
     saveCurrent,
   } = useDocumentPersistence({
@@ -841,6 +875,15 @@ export default function App() {
       if (!warning) void refreshStats();
     },
   });
+  const noteKey=document ? (workspace?.root??"")+"/"+document.path : "";
+  const blockCount=useSyncExternalStore(subscribeBlockDrafts,()=>noteKey?pendingBlocks(noteKey):0);
+  const segmentedView=useMemo(()=>document && documentKind(document.path)==="markdown" && !boardName(document.path) && !mindName(document.path) && segmented(document.content),[document?.content,document?.path]);
+  const shownMode=segmentedView && (mode==="visual"||mode==="mindmap")?"split":mode;
+  const invalidJsonLine=useMemo(()=>{
+    if(!document || dirty || !/\.json$/i.test(document.path) || document.content.length>300000)return;
+    const error=inspectJson(document.content).errors[0];
+    return error?document.content.slice(0,error.offset).split("\n").length:undefined;
+  },[document?.content,document?.path,dirty]);
   const positionTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(positionTimer.current), []);
   const sessionDocumentId = useRef<string | undefined>(undefined);
@@ -881,6 +924,10 @@ export default function App() {
   }, [fileMenu]);
   const [welcome, setWelcome] = useState(true);
   const [spacesPage, setSpacesPage] = useState(false);
+  const readingNotes = useRef<ReadingHandle>(null);
+  const readingDoc = document && workspace?.managedProjectId && isTaskNote(document.path)
+    ? libraryView.documents.find(d => d.status === "ready" && d.path === document.path && d.projectId === workspace.managedProjectId)
+    : undefined;
   const [folderLocation, setFolderLocation] = useState({ project: "", path: "" });
   const currentFolder = folderLocation.project === workspace?.managedProjectId ? folderLocation.path : "";
   const openDocumentId = libraryView.documents.find(d => d.path === document?.path && d.projectId === workspace?.managedProjectId)?.id;
@@ -908,6 +955,9 @@ export default function App() {
     !(assistant.conversation && !assistantScopeChanged && assistant.conversation.scope);
   const [booting, setBooting] = useState(true);
   const [startupError, setStartupError] = useState("");
+  const [startupObject,setStartupObject] = useState("");
+  const [startupExternal,setStartupExternal] = useState(false);
+  const openManagedInstead = useRef(false);
   const [startupAttempt, setStartupAttempt] = useState(0);
   const parser = useRef<Worker | null>(null);
   const parserError = useRef("");
@@ -921,7 +971,9 @@ export default function App() {
     workspaceBusy ||
     nameBusy;
   const busy = generalBusy || !!startupError;
-  const taskBusy = indexBusy || importBusy || libraryMutationBusy;
+  // navigationBlocked reads the synchronous libraryMutation ref. A render
+  // from the preceding write can still say "busy" when Save and open starts.
+  const taskBusy = indexBusy || importBusy;
   const importProjectId = isExampleSpace
     ? (previousExampleProject.current ?? "inbox")
     : (workspace?.managedProjectId ?? "inbox");
@@ -944,14 +996,29 @@ export default function App() {
     nameDialog,
   };
   const native = isTauri();
-  function notify(message: string | { key: Message }) {
+  function notify(message: string | { key: Message },kind:"success"|"pending"|"notice"|"warning"="notice") {
+    classifyToast(kind);
     setToast(message);
   }
   function fail(e: unknown) {
-    setError(displayError(e));
+    // The main error banner is inert and invisible while the desk is open.
+    if (desk && deskChanging.current) notify(displayError(e), "warning");
+    else setError(displayError(e));
   }
-  function navigationBlocked() {
+  useGlobalQuickNote(quickNote, () => {
+    if (!workspaceRef.current || startupError || navigationBlocked()) return false;
+    setQuickNote(true);
+    return true;
+  }, message => notify(message, "warning"));
+  function finishQuestionFirst() {
+    if (!editDirty.current) return false;
+    globalThis.document.querySelector<HTMLTextAreaElement>(".chat-question-editor textarea")?.focus();
+    notify(msg("修改问题") + " · " + msg("重新发送") + " / " + msg("取消") + " (Esc)");
+    return true;
+  }
+  function navigationBlocked(allowEdit = false) {
     return (
+      (!allowEdit && editDirty.current) ||
       interaction.current.busy ||
       interaction.current.booting ||
       documentMutation.current ||
@@ -1192,6 +1259,8 @@ export default function App() {
   useEffect(() => {
     setBooting(true);
     setStartupError("");
+    setStartupObject(t("本机资料库","Local library"));
+    setStartupExternal(false);
     parser.current = new ParserWorker();
     parser.current.onerror = (event) => {
       parserError.current = event.message || "后台解析器启动失败";
@@ -1236,6 +1305,9 @@ export default function App() {
     }>("chat-status", (event) => {
       const { stage, detail: message } = event.payload;
       const descriptions: Record<string, string> = {
+        web_read: message.includes("GitHub")
+          ? t("正在读取 GitHub 仓库资料…", "Reading the GitHub repository…")
+          : t("正在读取公开网页…", "Reading public pages…"),
         waiting: t("正在等待模型回复…", "Waiting for the model’s reply…"),
         reasoning: t("模型正在思考，尚未返回正文…", "The model is thinking before answering…"),
         matching: t("正在整理数据，随后由本机计算最接近的数值…", "Collecting values for a local comparison…"),
@@ -1283,11 +1355,12 @@ export default function App() {
         setLibraryId(boot.libraryId);
         const epoch = workspaceEpoch.current;
         if (boot.settings.keyWarning) notify(boot.settings.keyWarning);
-        const ws =
-          localStorage.getItem("inkstone:workspaceMode") === "external" &&
-          boot.lastWorkspace
-            ? await invoke("open_workspace", { root: boot.lastWorkspace })
-            : await invoke("open_library", { projectId: null });
+        const external = !openManagedInstead.current && localStorage.getItem("inkstone:workspaceMode") === "external" && boot.lastWorkspace;
+        setStartupExternal(!!external);
+        setStartupObject(external || t("本机资料库","Local library"));
+        const ws = external
+          ? await invoke("open_workspace", { root: external })
+          : await invoke("open_library", { projectId: null });
         if (disposed) return;
         const openedLibrary = await refreshLibraryData();
         if (!disposed && epoch === workspaceEpoch.current) {
@@ -1301,11 +1374,26 @@ export default function App() {
             ? openedLibrary.documents.find(d => d.projectId === ws.managedProjectId && d.status === "ready" &&
                 (saved?.documentId ? d.id === saved.documentId : d.path === saved?.path))?.path
             : saved?.path;
-          if (resumePath) await openPath(resumePath, undefined, true);
-          const existing = !!resumePath || !!boot.lastWorkspace || !!openedLibrary.documents.length || !!ws.files.length;
+          const existing = !!saved || !!boot.lastWorkspace || !!openedLibrary.documents.length ||
+            !!ws.files.length || openedLibrary.projects.length>1 || !!openedLibrary.pendingImports.length ||
+            !!localStorage.getItem("inkstone:workspaceMode") || !!localStorage.getItem("inkstone:last-work-location");
           if (!disposed) {
             if (!existing) initializeFreshRail();
-            setPendingWork(restoreLocation(existing));
+            const target = restoreLocation(existing);
+            const unavailable = target.project && !openedLibrary.projects.some(p => p.id === target.project && !p.archived);
+            if (target.destination==="desk") {
+              setDesk("start");
+            } else if (unavailable && target.destination !== "chat") {
+              notify(t("上次空间已不可用，已返回文档。","The last space is unavailable. Showing Documents."));
+              setPendingWork({destination:"documents"});
+            } else {
+              if(target.destination==="documents" && resumePath && (!target.project || target.project===ws.managedProjectId))
+                await openPath(resumePath,undefined,true);
+              if(!disposed) setPendingWork(target);
+            }
+            if (openManagedInstead.current) {
+              try {localStorage.setItem("inkstone:workspaceMode","library");} catch { /* use this session */ }
+            }
           }
         }
       })
@@ -1333,7 +1421,7 @@ export default function App() {
     const timer = setInterval(() => {
       const current = docRef.current;
       if (
-        !current ||
+        !current || current.protectedDraft ||
         saveInFlight.current ||
         briefBusy.current ||
         calendarWrite.current ||
@@ -1342,37 +1430,21 @@ export default function App() {
         return;
       const generation = libraryGeneration.current,
         epoch = workspaceEpoch.current;
+      // Reopening the same bytes can start a different editing session, or
+      // a read-only review. No outcome from an earlier poll belongs to it.
+      const matches = (candidate: typeof docRef.current) =>
+        !libraryMutation.current && libraryGeneration.current === generation &&
+        workspaceEpoch.current === epoch && candidate?.path === current.path &&
+        candidate.revision === current.revision && !candidate.protectedDraft &&
+        candidate.hash === current.hash;
+      function markConflict(missing: boolean) {
+        if (!matches(docRef.current)) return;
+        setDocument(old => old && matches(old)
+          ? { ...old, conflict: true, missing: missing || old.missing } : old);
+      }
       void invoke("file_hash", { path: current.path })
-        .then((hash) => {
-          if (
-            !libraryMutation.current &&
-            libraryGeneration.current === generation &&
-            workspaceEpoch.current === epoch &&
-            docRef.current?.path === current.path &&
-            docRef.current.hash === current.hash &&
-            hash !== docRef.current.hash
-          )
-            setDocument((old) =>
-              !libraryMutation.current &&
-              libraryGeneration.current === generation &&
-              workspaceEpoch.current === epoch &&
-              old?.path === current.path &&
-              old.hash === current.hash
-                ? { ...old, conflict: true }
-                : old,
-            );
-        })
-        .catch(() =>
-          setDocument((old) =>
-            !libraryMutation.current &&
-            libraryGeneration.current === generation &&
-            workspaceEpoch.current === epoch &&
-            old?.path === current.path &&
-            old.hash === current.hash
-              ? { ...old, conflict: true, missing: true }
-              : old,
-          ),
-        );
+        .then(hash => { if (hash !== current.hash) markConflict(false); })
+        .catch(() => markConflict(true));
     }, 3500);
     return () => clearInterval(timer);
   }, [document?.path]);
@@ -1384,20 +1456,34 @@ export default function App() {
   }
   const quit = useEffectEvent(async () => {
     if (closingRef.current) return;
+    closingRef.current = true;
     if (!inputReady() || workspaceTransition.current || documentMutation.current) {
       if (workspaceTransition.current || documentMutation.current)
         notify(t("请等待文档或空间切换完成后再退出。", "Wait until the document or workspace finishes switching before quitting."));
-      await invoke("cancel_app_quit").catch(fail);
+      try { await invoke("cancel_app_quit").catch(fail); }
+      finally { closingRef.current = false; }
       return;
     }
-    closingRef.current = true;
     setClosing(true);
     try {
+      if (editDirty.current) {
+        closingRef.current = false;
+        notify(t("请先重新发送或取消修改，再退出。", "Resend or cancel the edited question before quitting."));
+        return;
+      }
+      if (quickNoteGuard.current && !(await quickNoteGuard.current.confirmExit())) {
+        closingRef.current = false;
+        return;
+      }
       if (briefBusy.current) {
         closingRef.current = false;
         notify(t("请先停止生成或等待简报操作完成，再退出。", "Stop generation or finish the brief update before quitting."));
         return;
       }
+      const forms=pendingBlocks();
+      if(forms && !(await confirm(t("有 "+forms+" 处块内编辑尚未应用，退出会丢失这些临时内容。","There are "+forms+" unapplied block edits. Quitting will discard these drafts."),{
+        title:t("检查块内编辑","Review block edits"),kind:"warning",okLabel:t("放弃并退出","Discard and quit"),cancelLabel:t("返回编辑","Keep editing")
+      }))){closingRef.current=false;return;}
       // Space tools use portals. A native quit skips their normal close handlers.
       const modal = window.document;
       if (modal.querySelector('[data-workspace-busy="true"], [data-rules-busy="true"]')) {
@@ -1432,7 +1518,7 @@ export default function App() {
       const pendingCalendar = calendarWrite.current,
         pendingName = nameMutation.current;
       if (pendingCalendar || pendingName)
-        notify({ key: "正在完成文档保存，随后退出…" });
+        notify({ key: "正在完成文档保存，随后退出…" }, "pending");
       await libraryMutation.current?.done;
       await pendingCalendar?.done;
       await pendingName?.done;
@@ -1487,6 +1573,7 @@ export default function App() {
       fail(e);
     } finally {
       if (!closingRef.current) {
+        quickNoteGuard.current?.resume();
         setClosing(false);
         await invoke("cancel_app_quit").catch(fail);
       }
@@ -1496,12 +1583,21 @@ export default function App() {
     if (!native) return;
     let mounted = true;
     const listener = listen("request-quit", quit);
+    const minimized = listen("inkstone-close-minimized",()=>{
+      try {
+        if(localStorage.getItem("inkstone:minimize-explained"))return;
+        localStorage.setItem("inkstone:minimize-explained","yes");
+      }catch{}
+      const explain=()=>notify(t("关闭按钮只最小化窗口。按 ⌘Q 可退出 Inkstone。","Close minimizes the window. Press ⌘Q to quit Inkstone."));
+      window.addEventListener("focus",explain,{once:true});
+    });
     void listener.then(() => {
       if (mounted) return invoke("quit_guard_ready");
     }).catch(fail);
     return () => {
       mounted = false;
       void listener.then((unlisten) => unlisten());
+      void minimized.then((unlisten)=>unlisten());
     };
   }, [native]);
   useEffect(() => {
@@ -1510,18 +1606,37 @@ export default function App() {
       if (booting || startupError) return;
       if ((e.target as Element)?.closest?.('[role="dialog"]') ||
           window.document.querySelector('[aria-modal="true"]')) return;
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
+      const command = e.metaKey !== e.ctrlKey && !e.altKey;
+      if (command && e.shiftKey && e.key.toLowerCase() === "j" && !e.repeat && !citationReturn && !generalAsk &&
+          readingNotes.current && !navigationBlocked() && e.target instanceof Element &&
+          e.target.closest(".editor-container,.editor-toolbar") && !e.target.closest("[inert],input,select")) {
+        e.preventDefault();
+        setFileMenu(false);
+        readingNotes.current.capture();
+        return;
+      }
+      if (command && e.shiftKey && e.key.toLowerCase() === "f") {
         e.preventDefault();
         showQuickSearch();
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveCurrent()
-          .then(() => notify({ key: "已保存" }))
-          .catch(fail);
+      if(desk) {
+        if (command && ["s","o"].includes(e.key.toLowerCase())) e.preventDefault();
+        if(e.key==="Escape" && !e.repeat){e.preventDefault();leaveDesk()}
+        return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "o") {
+      if (command && !e.shiftKey && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (e.repeat || closingRef.current || workspaceTransition.current) return;
+        const active = e.target instanceof Element ? e.target : window.document.activeElement;
+        const editor = window.document.querySelector(".editor-container");
+        if (!docRef.current || !editor || !editor.getClientRects().length || editor.closest("[inert]") ||
+            (active && !active.closest(".editor-container,.editor-toolbar,.editor-status") &&
+              active.closest("input,textarea,select,[contenteditable=true],aside,form,[role=textbox]"))) return;
+        saveFromToolbar();
+        return;
+      }
+      if (command && !e.shiftKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         void chooseWorkspace();
       }
@@ -1555,6 +1670,9 @@ export default function App() {
       }
     }
     if (!(await saveQuestions())) return false;
+    // A protected preview has no editor to drain. Its original draft stays
+    // on disk until the user explicitly resolves it.
+    if (docRef.current?.protectedDraft) return true;
     // Reads and saves can be slow. Drain edits made during each await,
     // stopping if another navigation has already replaced this editor.
     while (current() && inputReady()) {
@@ -1564,7 +1682,7 @@ export default function App() {
         // then read the editor so neither buffer can change behind the other.
         if (!current() || !inputReady() || !(await saveQuestions())) return false;
         const live = syncEditor();
-        if (!live || (live.content === live.saved && !live.conflict)) return true;
+        if (!live || live.protectedDraft || (live.content === live.saved && !live.conflict)) return true;
       } catch (e) {
         if (!current() || !inputReady()) return false;
         const snapshot = syncEditor();
@@ -1588,7 +1706,7 @@ export default function App() {
   }
   async function chooseWorkspace() {
     if (!native) {
-      notify({ key: "请使用桌面应用打开本地目录" });
+      notify({ key: "请使用桌面应用打开本地目录" }, "warning");
       return;
     }
     if (navigationBlocked()) return;
@@ -1729,10 +1847,12 @@ export default function App() {
     }
   }
   async function showLibraryHome(folder?: string, spaces = false) {
-    if (navigationBlocked()) return;
+    if (navigationBlocked()) return false;
     if (!workspaceRef.current?.managedProjectId) {
-      if (await useLibrary()) revealDocumentPane();
-      return;
+      if (!(await useLibrary())) return false;
+      if (desk && !(await leaveGeneralForDocument())) return false;
+      revealDocumentPane();
+      return true;
     }
     const request = ++openSequence.current,
       epoch = workspaceEpoch.current;
@@ -1742,7 +1862,9 @@ export default function App() {
       epoch !== workspaceEpoch.current ||
       navigationBlocked()
     )
-      return;
+      return false;
+    if (desk && (!(await leaveGeneralForDocument()) || request !== openSequence.current ||
+        epoch !== workspaceEpoch.current || navigationBlocked())) return false;
     rememberPosition();
     setWikiOpen(false);setTopicSession(undefined);
     setCompanionOpen(false);
@@ -1753,10 +1875,16 @@ export default function App() {
     setSpacesPage(spaces);
     setWelcome(true);
     revealDocumentPane();
+    return true;
   }
   async function openSearchDestination(result: SearchDestination, projectId: string | null, origin?:HistoryOrigin) {
     if (!workspaceRef.current || navigationBlocked()) return false;
     const scopeChanged = !!projectId && workspaceRef.current.managedProjectId !== projectId;
+    if (desk && result.kind !== "file" && result.kind !== "creation") {
+      const request = openSequence.current, epoch = workspaceEpoch.current;
+      if (!(await mayLeave()) || request !== openSequence.current ||
+          epoch !== workspaceEpoch.current || navigationBlocked()) return false;
+    }
     if (result.kind === "lookup") {
       if (!projectId || !libraryView.projects.some(p => p.id === projectId && !p.archived)) return false;
       await assistant.flushForNavigation();
@@ -1789,7 +1917,7 @@ export default function App() {
     }
     if (result.kind === "file") {
       if (projectId) {
-        const item = libraryView.documents.find(d => d.projectId === projectId && d.path === result.path && d.status === "ready");
+        const item = libraryView.documents.find(d => d.projectId === projectId && d.path === result.path && d.status === "ready" && (!result.documentId || result.documentId === d.id));
         if (!item) return false;
         return openLibraryDocument(item, result.passage ? {...result.passage, requireVersion:true} : undefined);
       }
@@ -1811,15 +1939,20 @@ export default function App() {
       requestAnimationFrame(()=>searchInput.current?.focus());
     } else {
       setPanel("ask");
-      setPendingHistory({ id:result.id, general:result.general, root:workspaceRef.current.root,clip:origin });
+      const pending={ id:result.id, general:result.general, root:workspaceRef.current.root,clip:origin };
+      // A queued conversation is not yet a successful desk navigation.
+      if (desk) return new Promise<boolean>(settle=>setPendingHistory({...pending, settle}));
+      setPendingHistory(pending);
     }
     return true;
   }
   useEffect(()=>{
-    if (!pendingHistory || !workspace || assistant.loading || generalAsk !== pendingHistory.general) return;
+    if (!pendingHistory || assistant.loading) return;
     setPendingHistory(null);
-    if (pendingHistory.general || workspace.root===pendingHistory.root)
-      void selectRecentConversation(pendingHistory.id,pendingHistory.clip);
+    if (workspace && generalAsk === pendingHistory.general && (pendingHistory.general || workspace.root===pendingHistory.root))
+      void selectRecentConversation(pendingHistory.id,pendingHistory.clip,pendingHistory.startup)
+        .then(ok=>pendingHistory.settle?.(ok));
+    else pendingHistory.settle?.(false);
   }, [pendingHistory, workspace?.root, assistant.loading, generalAsk]);
   useEffect(()=>{
     if (booting || !pendingWork || !workspace) return;
@@ -1827,16 +1960,109 @@ export default function App() {
     setPendingWork(null);
     if (target.destination==="chat" && enableGeneralAsk) {
       setGeneralAsk(true); setPanel("ask"); setPanelOpen(true);
-      if(target.conversation) setPendingHistory({id:target.conversation,general:true,root:workspace.root});
+      if(target.conversation) setPendingHistory({id:target.conversation,general:true,root:workspace.root,startup:true});
     } else if ((target.destination==="tasks" || target.destination==="calendar") && workspace.managedProjectId) {
       void openPlanning(target.destination);
     }
   }, [booting, pendingWork, workspace?.root]);
   useEffect(()=>{
-    if (booting || startupError || pendingWork || pendingHistory || !workspace || assistant.loading) return;
+    if (desk || booting || startupError || pendingWork || pendingHistory || !workspace || assistant.loading) return;
     rememberLocation({destination: generalAsk && panelOpen && panel==="ask" ? "chat" : planningView ?? "documents",
       conversation: generalAsk ? assistant.conversation?.id : undefined, project: workspace.managedProjectId ?? undefined});
-  }, [booting, startupError, pendingWork, pendingHistory, workspace?.root, generalAsk, panelOpen, panel, planningView, assistant.loading, assistant.conversation?.id]);
+  }, [desk, booting, startupError, pendingWork, pendingHistory, workspace?.root, generalAsk, panelOpen, panel, planningView, assistant.loading, assistant.conversation?.id]);
+  async function showDesk() {
+    if(deskChanging.current || navigationBlocked() || !inputReady() || window.document.querySelector('[aria-modal="true"]'))return;
+    const origin=window.document.activeElement;
+    const restore=captureEditorReturn(origin);
+    const epoch=workspaceEpoch.current, request=openSequence.current;
+    deskChanging.current=true;
+    try {
+      await assistant.flushForNavigation();
+      await persistDraft();
+      if(epoch!==workspaceEpoch.current || request!==openSequence.current || navigationBlocked() || !inputReady())return;
+      returnFocus.current=restore ?? (()=>{if(origin instanceof HTMLElement && origin.isConnected)origin.focus({preventScroll:true});return true;});
+      setDesk("return");
+    }catch(e){fail(e)}
+    finally{deskChanging.current=false}
+  }
+  async function navigateDesk(action: () => Promise<boolean>) {
+    if (deskChanging.current || closingRef.current) return false;
+    const version = deskVersion.current;
+    const root = desk ? window.document.querySelector<HTMLElement>(".study-desk") : null;
+    const focus = window.document.activeElement;
+    const top = root?.scrollTop ?? 0;
+    const current = () => version === deskVersion.current && !closingRef.current;
+    deskChanging.current = true;
+    if (desk) setDeskOpening(true);
+    let opened = false;
+    try {
+      opened = await action();
+      if (!opened || !current()) return false;
+      if (desk) setDesk(null);
+      return true;
+    } catch (e) {
+      if (!desk) throw e;
+      if (current()) fail(e);
+      return false;
+    } finally {
+      deskChanging.current = false;
+      if (desk) setDeskOpening(false);
+      if (!opened && root && current()) requestAnimationFrame(() => {
+        if (!current() || !root.isConnected || window.document.querySelector('[aria-modal="true"]')) return;
+        const button = focus instanceof HTMLElement && root.contains(focus)
+          ? focus : root.querySelector<HTMLButtonElement>(".study-go");
+        button?.focus({preventScroll:true});
+        root.scrollTop = top;
+      });
+    }
+  }
+  function leaveDesk() {
+    if(navigationBlocked() || deskChanging.current)return;
+    const restore=returnFocus.current;
+    if(desk==="return") {
+      setDesk(null);
+      requestAnimationFrame(()=>restore?.());
+    } else {
+      void navigateDesk(async()=>{
+      const target=restoreLocation(true,true);
+      if(target.destination==="documents" && workspace && (!target.project||target.project===workspace.managedProjectId)){
+        const saved=readEditorSession(workspace.root);
+        const path=workspace.managedProjectId?libraryView.documents.find(d=>d.projectId===workspace.managedProjectId &&
+          d.status==="ready" && (saved?.documentId ? d.id===saved.documentId : d.path===saved?.path))?.path:saved?.path;
+        if(path)return openPath(path,undefined,true);
+      }else if(target.destination!=="desk" && (!target.project || target.project===workspace?.managedProjectId))setPendingWork(target);
+      return true;
+      });
+    }
+  }
+  async function openFromSearch(result:SearchDestination, project:string|null,origin?:HistoryOrigin) {
+    return navigateDesk(()=>openSearchDestination(result,project,origin));
+  }
+  async function followNote(doc:LibraryDocument,open:boolean,refresh=true){
+    if(noteFollowing.current)return;
+    noteFollowing.current=true;setFollowing(true);
+    const request=openSequence.current, epoch=workspaceEpoch.current, version=deskVersion.current;
+    try{
+      if(refresh){
+        if(workspaceRef.current?.managedProjectId===doc.projectId){
+          setIndexDirty(true);await refreshFiles();
+        }else await refreshLibrary();
+        refresh=false;
+      }
+      if(open && !closingRef.current){
+        if(request!==openSequence.current || epoch!==workspaceEpoch.current || version!==deskVersion.current ||
+            !await navigateDesk(()=>openLibraryDocument(doc))){
+          retryNote({doc,refresh:false,open});
+          return;
+        }
+      }
+      retryNote(undefined);
+      notify(t("已保存快记 · ","Note saved · ")+doc.title);
+    }catch(e){
+      retryNote({doc,refresh,open});
+      notify(displayError(e),"warning");
+    }finally{noteFollowing.current=false;setFollowing(false)}
+  }
   async function openLibraryDocument(
     doc: LibraryDocument,
     target?: OpeningSource,
@@ -1860,6 +2086,11 @@ export default function App() {
   }
   async function openAnswerSource(source: AnswerSourceLink) {
     if (navigationBlocked()) return;
+    if (source.reading) {
+      if (readingNotes.current) readingNotes.current.sources(source);
+      else notify(t("请在受管读书笔记中查看出处。","Open the managed reading note to follow this link."), "warning");
+      return;
+    }
     const request = ++openSequence.current;
     const epoch = workspaceEpoch.current;
     const current = () =>
@@ -1871,7 +2102,7 @@ export default function App() {
     });
     if (!current()) return;
     if (!match) {
-      notify({ key: "引用的原文已不可用，可核对文档里的生成时摘录" });
+      notify({ key: "引用的原文已不可用，可核对文档里的生成时摘录" }, "warning");
       return;
     }
     const { document, hash, lines } = match;
@@ -1903,7 +2134,7 @@ export default function App() {
       state.importOpen ||
       state.nameDialog
     ) {
-      notify({ key: "请先完成或关闭当前窗口，再导入文档" });
+      notify({ key: "请先完成或关闭当前窗口，再导入文档" }, "warning");
       return;
     }
     const projectId = task?.projectId ?? interaction.current.importProjectId;
@@ -1912,7 +2143,7 @@ export default function App() {
       folder: task?.folder ?? (projectId === workspaceRef.current?.managedProjectId ? folder : ""),
     });
   }
-  async function openLocalExample() {
+  async function openLocalExample(createCopy = false) {
     if (!native || navigationBlocked()) return;
     const previousProject = workspaceRef.current?.managedProjectId;
     let finish!: () => void;
@@ -1931,7 +2162,13 @@ export default function App() {
     try {
       if (!(await mayLeave()) || !current()) return;
       rememberPosition();
-      const sample = await invoke("library_prepare_local_example");
+      const sample = createCopy && offlineExample && offlineExample.projectId === previousProject
+        ? await invoke("library_create_document", {
+            projectId:offlineExample.projectId,
+            title:t("阅读活动 · 练习副本","Reading activities · Practice copy") + ".md",
+            content:bundledSample
+          })
+        : await invoke("library_prepare_local_example");
       if (!current() || navigation !== openSequence.current) return;
       if (previousProject !== sample.projectId)
         previousExampleProject.current = previousProject ?? "inbox";
@@ -2005,6 +2242,9 @@ export default function App() {
         if (window.document.querySelector('[aria-modal="true"], .modal-backdrop')) return;
         const point = e.payload.position;
         const target = point && window.document.elementFromPoint?.(point.x / window.devicePixelRatio, point.y / window.devicePixelRatio);
+        if (point && e.payload.paths.length===1 && /\.(png|jpe?g|webp)$/i.test(e.payload.paths[0]) &&
+          target?.closest(".document-editor .editor-source-pane") &&
+          editorHandle.current?.dropImage?.(e.payload.paths[0], {x:point.x/window.devicePixelRatio,y:point.y/window.devicePixelRatio})) return;
         const location = target?.closest<HTMLElement>("[data-library-drop-folder]")?.dataset.libraryDropFolder ?? "";
         showImport(undefined, location, e.payload.paths);
       }
@@ -2013,7 +2253,16 @@ export default function App() {
       void unlisten.then((fn) => fn());
     };
   }, []);
+  const scopedAccess = {
+    editor: () => editorHandle.current,
+    workspace: () => workspaceRef.current,
+    live: syncEditor,
+    saving: () => !!saveInFlight.current || closingRef.current || !!documentMutation.current || workspaceTransition.current,
+  };
   const libraryProps = {
+    onCompose: native ? (projectId:string, ids:string[]) => {
+      if (!navigationBlocked()) setScopedWriting({ kind: "compose", projectId, ids });
+    } : undefined,
     onManage: native ? manageSpace : undefined,
     onOrganize: native ? (ids: string[]) => setSpacePanel({tab:"organize", initialIds:ids}) : undefined,
     onChunks: native ? (path:string)=>setSpacePanel({tab:"chunks",path}) : undefined,
@@ -2127,8 +2376,9 @@ export default function App() {
         file.draft &&
         (file.missing ||
           (await confirm(
-            msg("发现此文件的未保存草稿，是否恢复？原文件不会被立即覆盖。"),
-            { title: msg("恢复草稿") },
+            [msg("发现此文件的未保存草稿，是否恢复？原文件不会被立即覆盖。"),path,
+              firstDraftChange(file.content,file.draft.content,t)].join("\n\n"),
+            { title: msg("恢复草稿"),okLabel:t("恢复草稿","Recover draft"),cancelLabel:t("查看磁盘版本","View disk version") },
           )))
       ) {
         content = file.draft.content;
@@ -2156,6 +2406,20 @@ export default function App() {
         };
         content = file.content;
         recovered = false;
+      }
+      // A reference check may finish before the 400 ms recovery autosave.
+      // The still-mounted editor is writable throughout all these awaits.
+      const verifyingSource = !!(target?.reading || target?.decision || target?.graphProjectId);
+      if (target?.reading) {
+        const checked = target.documentId && await invoke("library_answer_source", { documentId: target.documentId });
+        if (!current() || !inputReady()) return false;
+        if (!checked || checked.archived || checked.document.id !== target.documentId ||
+            checked.document.projectId !== workspaceRef.current?.managedProjectId ||
+            checked.document.path !== path || checked.hash !== target.hash || file.hash !== target.hash ||
+            file.missing || file.draft || content !== file.content) {
+          notify(t("原文已变化，未跳转。请重新核对摘录。", "Source changed. Review the quote again."), "warning");
+          return false;
+        }
       }
       if (target?.decision) {
         const valid = target.decision.project === workspaceRef.current?.managedProjectId &&
@@ -2185,7 +2449,7 @@ export default function App() {
         (target.requireVersion || target.external?.kind === "document")
       ) {
         if (file.missing) {
-          notify({ key: "引用的原文已不可用，仍可核对回答保存的摘录" });
+          notify({ key: "引用的原文已不可用，仍可核对回答保存的摘录" }, "warning");
           return false;
         }
         if (
@@ -2201,6 +2465,16 @@ export default function App() {
           if (!skipLeave && !(await mayLeave())) return false;
           if (!current()) return false;
           target = undefined;
+        }
+      }
+      if (verifyingSource) {
+        if (!current() || !inputReady()) return false;
+        const editor = syncEditor();
+        if (editor?.path !== live?.path || editor?.revision !== live?.revision ||
+            editor?.content !== live?.content || editor?.hash !== live?.hash ||
+            editor?.conflict !== live?.conflict) {
+          notify(t("原文已更改或有未保存的编辑，请刷新后重试。","This note changed or has unsaved edits. Refresh it before retrying."), "warning");
+          return false;
         }
       }
       if (restore?.expectedContent !== undefined && file.missing) {
@@ -2225,6 +2499,8 @@ export default function App() {
         recovered,
         missing: file.missing,
         draftSaved: recovered ? content : undefined,
+        draftBase: recovered ? file.draft?.baseHash : undefined,
+        protectedDraft: !recovered && file.draft ? file.draft : undefined,
       };
       setDraftError("");
       setSaveWarning("");
@@ -2255,6 +2531,20 @@ export default function App() {
       )
         setPanelOpen(false);
       setLine(target?.startLine);
+      if (target?.reading) {
+        const {offset, length} = target.reading;
+        const rawPosition = (at: number) => {
+          if (!content.includes("\r\n")) return at;
+          let raw = 0;
+          for (let i = 0; i < at && raw < content.length; i++, raw++)
+            if (content.startsWith("\r\n", raw)) raw++;
+          return raw;
+        };
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (docRef.current === next && current())
+            editorHandle.current?.revealRange?.(rawPosition(offset), rawPosition(offset + length));
+        }));
+      }
       let nextMode: EditorMode;
       if (target) {
         const citedLine = target.startLine;
@@ -2267,7 +2557,7 @@ export default function App() {
             ? "visual"
             : "source";
         if (target.hash !== file.hash)
-          notify({ key: "来源已更新，行号仅供参考，请核对当前原文" });
+          notify({ key: "来源已更新，行号仅供参考，请核对当前原文" }, "warning");
       } else
         nextMode =
           restore?.mode ?? (mindName(path) || (documentKind(path) === "mermaid" && isMermaidMindmap(content)) ? "mindmap" : undefined) ??
@@ -2290,6 +2580,59 @@ export default function App() {
     }
     return true;
   }
+  async function resolveProtectedDraft(choice: DraftChoice, copy: string, committed: (title:string)=>void) {
+    await withDocumentLocked(async () => {
+      const doc = docRef.current, ws = workspaceRef.current;
+      if (!doc?.protectedDraft || !ws) return;
+      if (choice === "refresh") { await openPath(doc.path, undefined, true); return; }
+      const expected = doc.protectedDraft;
+      if (choice === "discard" && !await confirm(
+        t("放弃旧草稿？磁盘正文会保留，此操作无法撤销。","Discard the previous draft? The disk version stays. This cannot be undone."),
+        {title:t("放弃旧草稿","Discard previous draft"), kind:"warning",
+          okLabel:t("放弃旧草稿","Discard previous draft"), cancelLabel:t("取消","Cancel")})) return;
+      const current = () => docRef.current?.revision === doc.revision &&
+        docRef.current.path === doc.path && workspaceRef.current?.root === ws.root;
+      const file = await invoke("read_file", {path:doc.path});
+      if (!current() || file.missing || file.hash !== doc.hash || !file.draft ||
+          file.draft.baseHash !== expected.baseHash || file.draft.content !== expected.content)
+        throw Error(draftChanged());
+      const recover = choice === "recover";
+      let copied = copy;
+      if (choice === "copy" && !copied) {
+        // Preserve the extension, managed attachments and relative external links.
+        const original = titleOf(doc.path);
+        const suffix = /(?:\.(?:board|mindmap))?\.[^.]+$/i.exec(original)?.[0] ?? "";
+        const name = [...original.slice(0, original.length - suffix.length)].slice(0,48).join("") +
+          " · " + t("旧草稿","Previous draft") + " " + Date.now() + suffix;
+        if (ws.managedProjectId) {
+          const created = await invoke("library_create_document", {projectId:ws.managedProjectId,
+            copyFrom:doc.path,title:name,content:expected.content,folder:currentFolder});
+          copied = created.title;
+        } else {
+          const path = doc.path.slice(0, doc.path.lastIndexOf("/") + 1) + name;
+          await invoke("create_file",{path,content:expected.content});
+          copied = path;
+        }
+        // Once creation succeeded, a failed cleanup must not allow another create.
+        committed(copied);
+        setIndexDirty(true);
+        void refreshFiles().catch(fail);
+      }
+      if (!current()) return;
+      if (!recover) await invoke("discard_draft",{path:doc.path,workspaceRoot:ws.root,expected});
+      if (!current()) return;
+      const next = { ...doc, protectedDraft: undefined, revision: doc.revision + 1,
+        recovered: recover, conflict: recover && expected.baseHash !== file.hash,
+        content: recover ? expected.content : file.content,
+        draftSaved: recover ? expected.content : undefined,
+        draftBase: recover ? expected.baseHash : undefined };
+      docRef.current = next;
+      setDocument(next);
+      setError(""); setDraftError(""); setPosition(undefined);
+      if (copied) notify(t("旧草稿已另存","Previous draft saved separately") + " · " + copied, "success");
+      requestAnimationFrame(() => { if (docRef.current === next) editorHandle.current?.focus(); });
+    }).catch(fail);
+  }
   async function restoreOriginal() {
     await withDocumentLocked(async () => {
       await saveInFlight.current;
@@ -2300,11 +2643,11 @@ export default function App() {
       await invoke("create_file", { path: doc.path, content: doc.content });
       await invoke("discard_draft", {
         path: doc.path, workspaceRoot,
-        expected: { content: doc.content, baseHash: doc.hash },
+        expected: { content: doc.content, baseHash: doc.draftBase ?? doc.hash },
       });
       await refreshFiles();
       if (await openPath(doc.path, undefined, true))
-        notify({ key: "已恢复原位置" });
+        notify({ key: "已恢复原位置" }, "success");
     }).catch(fail);
   }
   async function reloadDisk() {
@@ -2320,9 +2663,12 @@ export default function App() {
       const file = await invoke("read_file", { path: doc.path });
       if (file.missing)
         throw new Error("原文件仍不存在，请恢复原位置或另存为。");
-      if (file.draft) await invoke("discard_draft", {
-        path: doc.path, workspaceRoot, expected: file.draft,
-      });
+      if (file.draft) {
+        const expected = ownedDraft(doc);
+        if (!expected || expected.content !== file.draft.content || expected.baseHash !== file.draft.baseHash)
+          throw Error(draftChanged());
+        await invoke("discard_draft", {path: doc.path, workspaceRoot, expected});
+      }
       const next = {
         path: file.path,
         content: file.content,
@@ -2481,7 +2827,7 @@ export default function App() {
       await invoke("discard_draft", {
         path: copied.path,
         workspaceRoot: copyWorkspace,
-        expected: { content: copied.content, baseHash: copied.hash },
+        expected: { content: copied.content, baseHash: copied.draftBase ?? copied.hash },
       }).catch(() => {});
     }
     try {
@@ -2517,7 +2863,7 @@ export default function App() {
           if (!current()) return;
           const opened = await openPath(created.path, undefined, true);
           if (current()) {
-            if (entry && opened) setWikiOpen(false);
+            if (entry && opened) {setWikiOpen(false);setDesk(null);setPanelOpen(false);setCompanionOpen(false);}
             setIndexDirty(true);
           }
         }
@@ -2564,11 +2910,11 @@ export default function App() {
   function changeMode(next: EditorMode) {
     const current = syncEditor();
     if (!document || next === mode) return;
-    if (next === "visual" && current && current.content.length > 300000 && documentKind(current.path)==="markdown" && !boardName(current.path)) {
+    if (next === "visual" && current && segmented(current.content) && documentKind(current.path)==="markdown" && !boardName(current.path)) {
       next = "split";
       notify(t("长文已打开分段预览。选择「编辑本段」可编辑局部正文。","Long note opened in parts. Choose Edit part to edit a section."));
     } else if (next === "visual" && document.content.length > 300000) {
-      notify({ key: "大文档请使用源码模式，以保持编辑流畅" });
+      notify({ key: "大文档请使用源码模式，以保持编辑流畅" }, "warning");
       return;
     }
     setMode(next);
@@ -2731,7 +3077,7 @@ export default function App() {
     if (navigationBlocked()) return false;
     const projectId = workspaceRef.current?.managedProjectId;
     if (!projectId) {
-      notify({ key: "请先进入我的文档中的项目，再查看项目日历" });
+      notify({ key: "请先进入我的文档中的项目，再查看项目日历" }, "warning");
       return false;
     }
     const epoch = workspaceEpoch.current,
@@ -3031,7 +3377,7 @@ export default function App() {
     const previousEpoch = workspaceEpoch.current,
       navigation = openSequence.current;
     if (panelScope === "current" && !visibleDocument) {
-      notify({ key: "请打开文档，或选择当前空间。" });
+      notify({ key: "请打开文档，或选择当前空间。" }, "warning");
       return;
     }
     const range = calendarQueryRange(query);
@@ -3093,20 +3439,20 @@ export default function App() {
     setQuestion(next.draft);
     setAssistantRunError(undefined);
   }
-  async function selectRecentConversation(id: string,origin?:HistoryOrigin) {
-    if (
-      assistant.loading ||
-      citationOpenInFlight.current ||
-      navigationBlocked() ||
-      (!origin && assistant.conversation?.id === id)
-    )
-      return;
+  async function selectRecentConversation(id: string,origin?:HistoryOrigin,startup=false) {
+    if (assistant.loading || citationOpenInFlight.current || navigationBlocked()) return false;
+    if (!origin && assistant.conversation?.id === id) return true;
+    const request = openSequence.current, epoch = workspaceEpoch.current;
+    const current = () => epoch === workspaceEpoch.current && request === openSequence.current && !closingRef.current;
     newConversationInFlight.current = true;
     setOpeningConversation(true);
     try {
       await assistant.flushForNavigation();
+      if (!current()) return false;
       const next = await assistant.load(id);
-      if (next) activateConversation(next);
+      if (!next || !current()) return false;
+      activateConversation(next);
+      if(startup && next?.archived) notify(t("上次会话已归档，请恢复后继续。","The previous chat is archived. Restore it to continue."));
       if(next&&origin){
         const turn=next.turns.find(v=>v.id===origin.turn);
         if (origin.fromSearch) {
@@ -3122,8 +3468,11 @@ export default function App() {
         if(next.activeLeafId!==turn.id)await assistant.update({activeLeafId:turn.id});
         setFocusQuestion(true);
       }
+      return current();
     } catch (error) {
-      fail(error);
+      if(startup) notify(t("上次会话无法打开。可从会话历史选择其他讨论。","The previous chat is unavailable. Choose another conversation from history."));
+      else fail(error);
+      return false;
     } finally {
       newConversationInFlight.current = false;
       setOpeningConversation(false);
@@ -3245,6 +3594,14 @@ export default function App() {
     ? {question,scope:assistantScope,conversationId:assistantScopeChanged ? undefined : assistant.conversation?.id,
         parentTurnId: assistantScopeChanged ? undefined : (draftContext.branch ? draftContext.branch.parentTurnId : assistant.conversation?.activeLeafId) ?? undefined} : undefined;
   const turnPreview=useTurnPreview(previewInput);
+  // Switching an automatic document question to ordinary chat changes the
+  // sources, never the web permission shown to the user for this turn.
+  const ruleWebBlocked = effective.loading || !!effective.error || rules.allowWeb !== true;
+  const linkPreview = useLinkPreview(question);
+  const linkQuestion = !!linkPreview;
+  const webBlocked = localLookup(question) || reading === "grounded" || ruleWebBlocked ||
+    (linkQuestion && rules.readingMode === "grounded");
+  const localOnlyTurn = webBlocked || draftContext.webAccess === "local-only";
   const scopeStamp=JSON.stringify([decisionContext.request,workspace?.root,assistantScope,generalAsk,reading,excerpt?.hash,historyBackground?.reference,
     assistant.conversation?.id,assistant.conversation?.activeLeafId,draftContext,modelOverride,settings?.modelCatalog?.revision,skipPreferences,personal.refs]);
   const liveScopeStamp=useRef(scopeStamp);
@@ -3278,6 +3635,7 @@ export default function App() {
     }
   }
   async function leaveGeneralForDocument() {
+    if (finishQuestionFirst()) return false;
     if (!generalAsk) {
       if (expandedOrigin.current || assistantExpanded) {
         clearDocumentWorkbench();
@@ -3292,20 +3650,22 @@ export default function App() {
   function openAsk() {
     openKnowledgePanel("ask", true);
   }
-  function openGeneralAsk() {
-    setWikiOpen(false);
+  async function openGeneralAsk() {
     if (citationReturn) {
+      setWikiOpen(false);
       setCompanionOpen(false);
       returnToCitation();
-      return;
+      return true;
     }
-    void switchGeneral(true).then((ready) => {
-      if (ready) {
-        setCompanionOpen(false);
-        setPanel("ask");
-        setPanelOpen(true);
-      }
-    });
+    const request=openSequence.current, epoch=workspaceEpoch.current;
+    if (desk && !(await mayLeave())) return false;
+    if (request!==openSequence.current || epoch!==workspaceEpoch.current || navigationBlocked() ||
+        !(await switchGeneral(true)) || request!==openSequence.current || epoch!==workspaceEpoch.current) return false;
+    setWikiOpen(false);
+    setCompanionOpen(false);
+    setPanel("ask");
+    setPanelOpen(true);
+    return true;
   }
   function focusWritingSurface() {
     const current = docRef.current;
@@ -3322,6 +3682,7 @@ export default function App() {
     });
   }
   function closeKnowledge() {
+    if (finishQuestionFirst()) return;
     if (citationOpenInFlight.current) return;
     if (assistantExpanded && !generalAsk) return returnFromDocumentChat();
     setCitationPreview(undefined);
@@ -3368,6 +3729,7 @@ export default function App() {
     setAssistantExpanded(false);
   }
   function returnFromDocumentChat() {
+    if (finishQuestionFirst()) return;
     const origin = expandedOrigin.current;
     clearDocumentWorkbench();
     setPanelOpen(false);
@@ -3525,6 +3887,7 @@ export default function App() {
     });
   }
   function openKnowledgePanel(next: "ask" | "search", focusComposer = false) {
+    if (finishQuestionFirst()) return;
     const openPanel = () => {
       if (next === "search") clearDocumentWorkbench();
       setCompanionOpen(false);
@@ -3563,15 +3926,16 @@ export default function App() {
     } catch (error) { fail(error); }
     finally { imageOpening.current = false; }
   }
-  async function ask(options?: { retry: Turn; model?: string; skipCards?: boolean }, consent?: VisionConsent, reviewedIntent?: string) {
+  async function ask(options?: { retry: Turn; editedQuestion?: string; model?: string; skipCards?: boolean }, consent?: VisionConsent, reviewedIntent?: string): Promise<boolean | void> {
     if (chatInFlight.current) return;
-    const prompt = options?.retry.question ?? question;
+    const editing = options?.editedQuestion !== undefined;
+    const prompt = options?.editedQuestion ?? options?.retry.question ?? question;
     if (
       (!workspace && !generalAsk) ||
       citationOpenInFlight.current ||
       (options?.retry && assistant.conversation?.archived) ||
       assistant.loading ||
-      navigationBlocked() ||
+      navigationBlocked(editing) ||
       !prompt.trim()
     )
       return;
@@ -3583,6 +3947,26 @@ export default function App() {
     }
     const plan = options?.retry ? options.retry.sources : draftContextRef.current.sources;
     const localSearch = localLookup(prompt);
+    const retryLink = options?.retry && containsUrl(prompt);
+    const retryWebOff = options?.retry?.webAccess === "local-only" || localSearch || ruleWebBlocked ||
+      (editing && localOnlyTurn) ||
+      (retryLink && (localOnlyTurn || rules.readingMode === "grounded"));
+    if (retryLink && !retryWebOff && !consent && !reviewedIntent) {
+      const before = liveScopeStamp.current;
+      const preview = await invoke("preview_public_links", {question: prompt}).catch(() => undefined);
+      if (preview === undefined) {
+        notify(t("暂时无法预览链接", "Link preview unavailable"));
+        return;
+      }
+      if (preview?.hosts.length && !preview.offline) {
+        const hosts = [...new Set(preview.github ? [...preview.hosts, "api.github.com"] : preview.hosts)];
+        if (!await confirm(hosts.join(" · ") + "\n" + t("发送后访问链接，网页摘录会发给所选模型。每次最多读取 3 个链接。",
+          "On send, excerpts from up to 3 links go to your selected model."), {
+            title: editing ? msg("重新发送") : msg("重新生成"), okLabel: t("读取链接", "Read links"), cancelLabel: msg("取消")
+          })) return;
+      }
+      if (before !== liveScopeStamp.current || chatInFlight.current || navigationBlocked(editing)) return;
+    }
     const selectedDecision = options?.retry ? undefined : decisionContext.request;
     if (localSearch && selectedDecision) {
       notify(t("查原文不使用决定。请先移除决定。","Remove the decision before using local search."));
@@ -3609,7 +3993,7 @@ export default function App() {
       return;
     }
     if (!options?.retry && documentScopeMissing) {
-      notify({ key: "请打开文档，或选择当前空间。" });
+      notify({ key: "请打开文档，或选择当前空间。" }, "warning");
       return;
     }
     if (!options?.retry && excerpt && (excerpt.path!==currentAssistantScope() || excerpt.hash!==docRef.current?.hash || dirty)){
@@ -3625,7 +4009,7 @@ export default function App() {
     if (
       epoch !== workspaceEpoch.current ||
       navigation !== openSequence.current ||
-      navigationBlocked()
+      navigationBlocked(editing)
     )
       return;
     if (generalAsk && !options?.retry && !draftContext.sources?.projectId &&
@@ -3636,7 +4020,7 @@ export default function App() {
       }).catch(() => false);
       if (epoch !== workspaceEpoch.current || navigation !== openSequence.current ||
           conversationId !== assistantRef.current.conversation?.id || prompt !== questionRef.current ||
-          navigationBlocked() || chatInFlight.current) return;
+          navigationBlocked(editing) || chatInFlight.current) return;
       if (needsDocument === true) {
         setChooseRequest(n => n + 1);
         notify(t("先选择要阅读的文档。问题已保留。", "Choose the document to read. Your question is saved."));
@@ -3660,13 +4044,13 @@ export default function App() {
         openFirstUseModelSettings();
         return;
       }
-      if (epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked()) return;
+      if (epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked(editing)) return;
     }
     let chatOnly=false;
     if(!localSearch && !options?.retry && previewInput){
       try{
         const choice=await invoke("preview_question_scope",previewInput);
-        if(epoch!==workspaceEpoch.current || navigation!==openSequence.current || navigationBlocked() || chatInFlight.current ||
+        if(epoch!==workspaceEpoch.current || navigation!==openSequence.current || navigationBlocked(editing) || chatInFlight.current ||
           liveScopeStamp.current!==scopeStamp || prompt!==questionRef.current) return;
         if(turnPreview?.value==="chat" && choice!=="chat"){
           notify(t("资料范围有变化，请重新确认本轮范围。","Sources changed. Review this turn before sending."));
@@ -3700,7 +4084,9 @@ export default function App() {
     const conversationId = assistant.conversation?.id;
     if (!localSearch && !consent && target.address && (selectedDecision || legacyRetry || differentModel || (firstContact && plan?.image?.mode !== "vision"))) {
       const lead = legacyRetry ? t("这条旧回答未记录原服务地址。", "The original service address was not recorded for this answer.") : "";
-      const action = options?.retry ? (hasSources
+      const action = editing
+        ? t("将修改后的问题发送给", "Send the edited question to")
+        : options?.retry ? (hasSources
         ? t("将原问题和原资料发送给", "Send the original question and its sources to")
         : t("将原问题发送给", "Send the original question to")) : t("本轮资料将发送给","This turn’s sources will be sent to");
       const sourcesInScope: string[] = [];
@@ -3718,8 +4104,9 @@ export default function App() {
         if (historyBackground) sourcesInScope.push(t("选定的历史回答", "Selected past answer"));
       }
       const scopeText = sourcesInScope.length ? "\n" + t("可使用的资料", "Available sources") + " · " + sourcesInScope.join(" · ") : "";
-      const confirmed = await confirm(lead + action + " " + target.address + " · " + target.model + scopeText, {title: options?.retry ? t("确认重答模型", "Confirm regeneration model") : t("确认资料接收方","Confirm destination"),kind:"info"});
-      if (!confirmed || epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked() || chatInFlight.current ||
+      const originalQuestion = options?.retry ? (editing ? msg("修改问题") : t("原问题","Original question")) + " · " + prompt + "\n" : "";
+      const confirmed = await confirm(originalQuestion + lead + action + " " + target.address + " · " + target.model + scopeText, {title: options?.retry && !editing ? t("确认重答模型", "Confirm regeneration model") : t("确认资料接收方","Confirm destination"),kind:"info"});
+      if (!confirmed || epoch !== workspaceEpoch.current || navigation !== openSequence.current || navigationBlocked(editing) || chatInFlight.current ||
           conversationId !== assistantRef.current.conversation?.id ||
           (options?.retry && options.retry.selectedCandidateId !== assistantRef.current.conversation?.turns.find(turn => turn.id===options.retry.id)?.selectedCandidateId) ||
           (!options?.retry && (prompt !== questionRef.current || plan !== draftContextRef.current.sources))) return;
@@ -3753,17 +4140,23 @@ export default function App() {
           epoch !== workspaceEpoch.current ||
           navigation !== openSequence.current ||
           !assistantRef.current.general ||
-          navigationBlocked() ||
+          navigationBlocked(editing) ||
           (!options?.retry && (prompt !== questionRef.current || plan !== draftContextRef.current.sources))
         ) return;
       }
-      setVisionReview({
+      return new Promise<boolean>(resolve => setVisionReview({
+        editedQuestion: options?.editedQuestion, finishEdit: resolve,
         photo, retry: options?.retry, retryModel: options?.model, baseUrl: target.address,
         model: options?.retry && !differentModel && pinned ? original?.response?.model || target.model : target.model, intent: reviewIntent(conversationId),
-      });
-      return;
+      }));
     }
     if (!options?.retry && (scopeStamp!==liveScopeStamp.current || prompt!==questionRef.current || chatInFlight.current)) return;
+    if (options?.retry && (
+      chatInFlight.current || navigationBlocked(editing) ||
+      conversationId !== assistantRef.current.conversation?.id ||
+      !assistantRef.current.conversation?.turns.some(item => item.id === options.retry.id &&
+        item.selectedCandidateId === options.retry.selectedCandidateId)
+    )) return;
     const id = crypto.randomUUID(),
       frozenScope = options?.retry
         ? (assistant.conversation?.scope ?? null)
@@ -3816,6 +4209,8 @@ export default function App() {
     setChatBusy(true);
     try {
       await chatEventsReady.current;
+      if (editing && conversationId !== assistantRef.current.conversation?.id)
+        throw Error(t("原问题已变化，请重新打开会话。", "Reopen this conversation to edit the question."));
       if (run.stopped)
         throw Error(msg("已停止生成，问题未发送。"));
       window.dispatchEvent(new Event("inkstone:active-day"));
@@ -3827,21 +4222,17 @@ export default function App() {
           parentTurnId: options?.retry
             ? options.retry.parentTurnId
             : frozenDraftContext.branch?.parentTurnId,
-          regenerateTurnId: options?.retry?.id,
+          regenerateTurnId: editing ? undefined : options?.retry?.id,
           requestId: id,
           semantic,
           retrievalMode,
-          ...(!options?.retry
-            ? {
-                ...(generalAsk
-                  ? { sources: frozenDraftContext.sources ?? {} }
-                  : {}),
-                ...(localSearch || frozenDraftContext.webAccess === "local-only"
-                  ? { webAccess: "local-only" as const }
-                  : {}),
-              }
-            : {}),
+          ...(!options?.retry && generalAsk ? { sources: frozenDraftContext.sources ?? {} } : {}),
+          ...((options?.retry
+            ? retryWebOff
+            : localOnlyTurn || frozenDraftContext.webAccess === "local-only")
+            ? { webAccess: "local-only" as const } : {}),
           memoryOptions: {
+            ...(editing && options ? { editedFrom: options.retry.id } : {}),
             ...(!options?.retry ? {
               ...(chatOnly ? {readingMode:"general" as const} : turnRules.reading ? {readingMode:turnRules.reading} : {}),
               ...(turnRules.mode ? {retrievalOverride:turnRules.mode} : {}),
@@ -3907,6 +4298,7 @@ export default function App() {
       }
       if (!options?.retry) setAssistantScopeChanged(false);
       setChatStage("");
+      return true;
     } catch (e) {
       if (run.conversationId && requestRef.current !== id)
         backgroundResults.current.set(run.conversationId, "需要重试");
@@ -3919,7 +4311,7 @@ export default function App() {
           setAssistantRunError({
             message,
             requestId: id,
-            ...(submittedQuestion.current?.cleared
+            ...(submittedQuestion.current?.cleared || editing
               ? {}
               : options
                 ? { retry: options.retry, retryModel: options.model }
@@ -3994,7 +4386,7 @@ export default function App() {
           },
         ),
       );
-      notify({ key: "已复制 Markdown 与来源记录" });
+      notify({ key: "已复制 Markdown 与来源记录" }, "success");
     } catch (e) {
       fail(e);
     }
@@ -4015,7 +4407,7 @@ export default function App() {
     )
       return;
     if (kind === "save" && generalAsk && !activeProjects.length) {
-      notify({ key: "请先创建一个文档空间，也可复制回答为 Markdown。" });
+      notify({ key: "请先创建一个文档空间，也可复制回答为 Markdown。" }, "warning");
       return;
     }
     try {
@@ -4088,7 +4480,7 @@ export default function App() {
         editorHandle.current.insertMarkdown(transfer.content, transfer.target);
         syncEditor();
         closeAnswerTransfer();
-        notify({ key: "已插入正文，可一次撤销" });
+        notify({ key: "已插入正文，可一次撤销" }, "success");
       } catch (e) {
         setAnswerTransferError(displayError(e));
       }
@@ -4128,7 +4520,7 @@ export default function App() {
       if (current()) {
         setAnswerSavedPath(path);
         setIndexDirty(true);
-        notify({ key: "回答已保存为本地文档" });
+        notify({ key: "回答已保存为本地文档" }, "success");
         try {
           if (projectId) await refreshLibrary();
           if (ws && (!projectId || ws.managedProjectId === projectId))
@@ -4349,7 +4741,16 @@ export default function App() {
     });
   }
   function saveFromToolbar() {
-    void saveCurrent().then(() => notify({ key: "已保存" })).catch(fail);
+    const snapshot = syncEditor(), root = workspaceRef.current?.root;
+    if (!snapshot || !inputReady()) return;
+    const unchanged = snapshot.content === snapshot.saved && !snapshot.conflict;
+    void saveCurrent().then(() => {
+      const live = docRef.current;
+      if (workspaceRef.current?.root !== root || live?.path !== snapshot.path ||
+          live.revision !== snapshot.revision || live.saved !== snapshot.content) return;
+      if (blockCount){notify(t("块内编辑尚未应用，请先确认或取消。","Apply or cancel the block edit."),"warning");return;}
+      notify((unchanged ? t("没有待保存的修改", "No unsaved changes") : msg("已保存")) + " · " + basename(snapshot.path), unchanged?"notice":"success");
+    }).catch(fail);
   }
   async function askAboutDocument() {
     const epoch = workspaceEpoch.current,
@@ -4380,6 +4781,9 @@ export default function App() {
   const continuation = generalAsk && !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
     !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt
     ? continuationSource(assistant.conversation) : undefined;
+  const reviewTarget = settings?.chat.enabled
+    ? chatTarget(settings, modelOverride || (reading !== "general" && rules.model) || "")
+    : undefined;
   const canResumeReview = !branchChanges && !question && !sourceBusy && !assistantScopeChanged &&
     !draftContext.sources && !draftContext.branch && !historyBackground && !excerpt && reading !== "general";
   function nextReviewBatch(turnId: string, aggregate = false) {
@@ -4432,11 +4836,18 @@ export default function App() {
     });
     fillSuggestion(text);
   }
-  const webBlocked = localLookup(question) || reading==="grounded" || !rules.allowWeb && reading!=="general";
-  const localOnlyTurn = webBlocked || draftContext.webAccess === "local-only";
+  const webToggleLabel = linkQuestion ? t("读取链接", "Read links") : msg("按需搜索网页");
   const turnControls = (
     <>
-      {generalAsk && <ComposerTools><OfficeWorkbench onCompose={text=>{fillSuggestion(text);requestAnimationFrame(()=>questionInput.current?.focus());}} conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
+      {generalAsk && <ComposerTools><OfficeWorkbench onCompose={text=>{
+        if (question.trim() && question !== text) {
+          setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});
+          return;
+        }
+        fillSuggestion(text);
+        notify(t("草稿待发送，已保留本轮资料。","Draft ready to send. Current sources retained."));
+        requestAnimationFrame(()=>questionInput.current?.focus());
+      }} conversationId={assistant.conversation?.id} library={libraryView} projectId={workspace?.managedProjectId ?? ""}
         initialSources={draftContext.sources} initialBrief={question} disabled={chatBusy || composerLocked} quitGuard={imageQuitGuard}
         onRefresh={refreshLibrary} onOpen={doc => void openLibraryDocument(doc)} onSource={source => void openAnswerSource(source)}
         taskOpen={!!chatTask} onTasks={setChatTask}
@@ -4449,14 +4860,16 @@ export default function App() {
       <label
         className="composer-web-toggle"
         title={
-          webBlocked ? t("本轮资料规则已关闭网页搜索。","Source rules disable web search this turn.") : localOnlyTurn
+          webBlocked ? t("本轮资料规则禁止访问网页", "Source rules block web access for this turn")
+            : linkQuestion ? t("本轮可直接读取公开 HTTPS 链接，无需搜索密钥。", "Read public HTTPS links this turn without a search key.")
+            : localOnlyTurn
             ? msg("本轮不搜索网页。点击恢复自动判断。")
             : msg("本轮允许模型按需搜索网页，受联网设置限制。点击关闭。")
         }
       >
         <input
           type="checkbox"
-          aria-label={msg("按需搜索网页")}
+          aria-label={webToggleLabel}
           checked={!localOnlyTurn}
           disabled={webBlocked || chatBusy || composerLocked}
           onChange={(event) => {
@@ -4467,11 +4880,12 @@ export default function App() {
           }}
         />
         {localOnlyTurn ? <GlobeLock size={15} /> : <Globe size={15} />}
-        <span>{msg("按需搜索网页")}</span>
+        <span>{webToggleLabel}</span>
         <small aria-hidden="true">{localOnlyTurn ? t("关", "Off") : t("开", "On")}</small>
       </label>
       <details
         className="assistant-composer-options"
+        onToggle={e => setShowServiceScope(e.currentTarget.open)}
         ref={dismissDetailsOnOutside}
         data-preferences-skipped={skipPreferences || undefined}
         onBlur={(event) => {
@@ -4503,6 +4917,10 @@ export default function App() {
             />
             {msg("本轮停用回答偏好")}
           </label>
+          {showServiceScope && settings && <ServiceDisclosure settings={settings} skip={skipPreferences}
+            local={!!localLookup(question)} webOff={localOnlyTurn} general={generalAsk}
+            workspaceRoot={workspace?.root} onSettings={() => setWebSettingsOpen(true)}
+            target={chatTarget(settings, modelOverride || (reading !== "general" && rules.model) || "")}/>}
           <p>{msg("所选资料可发给聊天模型。本轮选项随发送重置。")}</p>
           <label className="assistant-skip-preference"><input type="checkbox" checked={commandSend} onChange={e=>{
             setCommandSend(e.target.checked);try{localStorage.setItem("inkstone.chat.submit",e.target.checked?"command":"enter")}catch{/* Session only. */}
@@ -4771,7 +5189,7 @@ export default function App() {
       void openSearchDestination({kind:"history",id:source.conversation,general:source.general},
         source.project ?? workspace?.managedProjectId ?? null,source).catch(fail);
     }}>
-    <NoteImageContext.Provider value={{ library: libraryView,
+    <NoteImageContext.Provider value={{ library: libraryView, open: doc => { void openLibraryDocument(doc); },
       check: target => {
         const live = syncEditor();
         if (target.projectId === workspaceRef.current?.managedProjectId && live?.path === target.path &&
@@ -4801,12 +5219,13 @@ export default function App() {
           if(!live || !live.conflict || live.path!==comparison.path || live.content!==comparison.draft ||
             live.revision!==comparison.revision || workspaceRef.current?.root!==comparison.root || saveInFlight.current)
             throw Error(t("草稿已变化，请重新比较。","Draft changed. Reopen the comparison."));
-          const next={...live,saved:disk,content,hash,conflict:false,recovered:false,draftSaved:undefined,revision:live.revision+1};
+          const expected=ownedDraft(live);
+          const next={...live,saved:disk,content,hash,conflict:false,recovered:false,
+            draftSaved:content===disk ? undefined : content,draftBase:content===disk ? undefined : hash,revision:live.revision+1};
           if(content===disk){
-            await invoke("discard_draft",{path:live.path,workspaceRoot:comparison.root,expected:{content:live.content,baseHash:live.hash}});
+            if(expected) await invoke("discard_draft",{path:live.path,workspaceRoot:comparison.root,expected});
           }else{
-            await invoke("save_draft",{path:live.path,workspaceRoot:comparison.root,content,baseHash:hash});
-            next.draftSaved=undefined;
+            await invoke("save_draft",{path:live.path,workspaceRoot:comparison.root,content,baseHash:hash,expected});
           }
           if(docRef.current?.revision!==live.revision || docRef.current.path!==live.path || workspaceRef.current?.root!==comparison.root)
             throw Error(t("文档已切换。","The active document changed."));
@@ -4856,6 +5275,15 @@ export default function App() {
         onOpen={doc => {setChatTask(null); void openLibraryDocument(doc);}}
         onCalendar={(documentId, _taskId, day) => {setChatTask(null); void openBriefCalendar(documentId,day).catch(fail);}}
       />}
+      {scopedWriting && <ScopedWritingDialog start={scopedWriting} access={scopedAccess}
+        library={libraryView} settings={settings} onSettings={openFirstUseModelSettings}
+        onOpen={openLibraryDocument} onWriting={libraryProps.onMutationBusy}
+        onRefresh={async () => {
+          setIndexDirty(true);
+          if (workspaceRef.current?.managedProjectId === scopedWriting.projectId) await refreshFiles();
+          else await refreshLibrary();
+        }}
+        onClose={() => setScopedWriting(undefined)}/>}
       {noteImageEdit && <NoteImageEditor key={noteImageEdit.note.id} {...noteImageEdit} quitGuard={imageQuitGuard} refresh={refreshLibrary}
         onOpen={doc=>void openLibraryDocument(doc)} onClose={()=>setNoteImageEdit(null)}/>}
       {chatImageStudio && <ImageGeneration onOpenSettings={()=>setSettingsOpen(true)} settingsRevision={settings?.modelCatalog?.revision} projects={libraryView.projects} documents={libraryView.documents}
@@ -4898,26 +5326,43 @@ export default function App() {
           }
         }}/>}
       {quickSearch && workspace && <QuickSearch workspace={workspace} library={libraryView} returnFocus={searchOrigin.current}
-        onOpen={openSearchDestination} onClose={()=>setQuickSearch(false)} />}
-      {quickNote && <QuickNote library={libraryId ?? "default"} projects={activeProjects}
+        onOpen={openFromSearch} onClose={()=>setQuickSearch(false)} />}
+      {native && readingDoc && !generalAsk && !welcome && <ReadingNotes key={readingDoc.id}
+        handle={readingNotes} doc={readingDoc} docs={libraryView.documents} editor={() => editorHandle.current}
+        snapshot={() => {
+          const live = syncEditor();
+          if (!live || live.path !== readingDoc.path || live.missing || live.conflict || live.saved !== live.content ||
+              saveInFlight.current || workspaceRef.current?.managedProjectId !== readingDoc.projectId)
+            throw Error(t("请先保存当前笔记，再核对选段。", "Save this note before checking the selection."));
+          return {content:live.content, hash:live.hash};
+        }}
+        begin={() => { if(navigationBlocked() || !inputReady()) return false; libraryProps.onMutationBusy(true); return true; }}
+        end={() => libraryProps.onMutationBusy(false)}
+        refresh={async () => { setIndexDirty(true); await refreshFiles(); }}
+        changed={(before,hash,after,nextHash) => {
+          syncCalendarSave({path:readingDoc.path, title:readingDoc.title, documentId:readingDoc.id, content:before, hash}, after, nextHash);
+          setIndexDirty(true);
+          void refreshLibrary().catch(fail);
+        }}
+        open={(d, source) => openLibraryDocument(d, source ? {...source,id:0,path:d.path,text:"",heading:"",score:1,requireVersion:true} : undefined)}
+        warn={msg => notify(msg)}
+      />}
+      {quickNote && <QuickNote quitGuard={quickNoteGuard} library={libraryId ?? "default"} projects={activeProjects}
         current={workspace?.managedProjectId} close={()=>setQuickNote(false)}
-        begin={()=>{if(navigationBlocked()) return false;libraryProps.onMutationBusy(true);return true;}}
+        begin={()=>{if(navigationBlocked()||noteFollowing.current) return false;libraryProps.onMutationBusy(true);return true;}}
         end={()=>libraryProps.onMutationBusy(false)}
         saved={async (doc,open)=>{
+          if(open)window.dispatchEvent(new Event("inkstone:stay-after-capture"));
           setQuickNote(false);
-          try {
-            if(workspaceRef.current?.managedProjectId===doc.projectId) {
-              setIndexDirty(true);
-              await refreshFiles();
-            } else await refreshLibrary();
-            notify(t("已保存快记 · ","Note saved · ")+doc.title);
-            if (open && !closingRef.current) await openLibraryDocument(doc);
-          } catch (error) {fail(t("快记已保存，请刷新文档列表。","Note saved. Refresh the document list.")+displayError(error));}
+          await followNote(doc,open);
         }}/>}
       <Titlebar
-        onQuickNote={native && workspace && !booting ? ()=>setQuickNote(true) : undefined}
+        atDesk={!!desk}
+        onDesk={workspace && !booting && !startupError ? desk?leaveDesk:()=>void showDesk():undefined}
+        onBackup={native && workspace && !booting ? ()=>setBackupOpen(true) : undefined}
+        onQuickNote={native && workspace && !booting && !deskOpening ? ()=>setQuickNote(true) : undefined}
         onSearch={workspace ? showQuickSearch : undefined}
-        sidebarToggle={hasContextSidebar && (
+        sidebarToggle={!desk && hasContextSidebar && (
           <button
             type="button"
             className="icon-button"
@@ -4958,8 +5403,25 @@ export default function App() {
             </button>
           </div>
         )}
-      <div
-        className={`main-layout ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
+      {noteRetry && <div role="status" className="note-outcome">
+        <span title={noteRetry.doc.title}>{noteRetry.refresh?t("快记已保存，列表未刷新","Saved. List not refreshed"):t("快记已保存，尚未打开","Saved. Note not opened")} · {noteRetry.doc.title}</span>
+        <button className="button" disabled={busy||following} onClick={()=>void followNote(noteRetry.doc,noteRetry.open,noteRetry.refresh)}>
+          {noteRetry.refresh?t("重新刷新","Refresh list"):t("重新打开","Open again")}</button>
+        <button className="icon-button" aria-label={t("关闭","Close")} onClick={()=>retryNote(undefined)}><X size={16}/></button>
+      </div>}
+      {desk && workspace && !booting && !startupError && <StudyDesk
+        key={JSON.stringify([libraryId,workspace.root,workspace.managedProjectId])}
+        library={libraryView} project={workspace.managedProjectId??""} libraryId={libraryId??"default"}
+        name={workspace.name} suspended={desk==="return"}
+        currentId={generalAsk&&assistant.conversation?"c"+assistant.conversation.id:!welcome&&document?"d"+openDocumentId:undefined}
+        currentTitle={generalAsk?t("AI 问答","AI chat"):planningView==="calendar"?t("日历","Calendar"):planningView==="tasks"?t("任务","Tasks"):!welcome&&document?titleOf(document.path):undefined} busy={busy || deskOpening} back={leaveDesk}
+        settings={()=>setSettingsOpen(true)} write={()=>setQuickNote(true)}
+        file={()=>showImport(undefined,"")} map={()=>nameAction("new","",{kind:"map",folders:[]})}
+        documents={()=>void navigateDesk(()=>showLibraryHome())}
+        chat={()=>void navigateDesk(openGeneralAsk)}
+        open={target=>void openFromSearch(target,workspace.managedProjectId??null).catch(fail)}/>}
+      <div inert={!!desk}
+        className={`main-layout ${desk?"behind-desk":""} ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
       >
         <WorkspaceRail location={[planningView, companionOpen, wikiOpen, workbenchOpen, panelOpen, panel, settingsOpen, indexOpen, workspace?.managedProjectId].join("/")}>
           <SpaceNavigation key={booting ? "boot" : "ready"}
@@ -5036,10 +5498,9 @@ export default function App() {
             />
           ) : workbenchOpen ? (
             <ConversationSidebar
-              conversations={assistant.summaries}
-              activeId={assistant.conversation?.id}
-              loading={assistant.loading}
-              disabled={composerLocked || sourceBusy}
+              controller={assistant}
+              running={id => [...liveAnswers.current.values()].some(run => run.conversationId === id)}
+              disabled={composerLocked || sourceBusy || editingQuestion}
               activity={(conversationId) => {
                 const run = [...liveAnswers.current.values()].find(item => item.conversationId === conversationId);
                 if (!run) return backgroundResults.current.get(conversationId);
@@ -5111,7 +5572,7 @@ export default function App() {
                       disabled={busy || booting}
                       onClick={() => setBackupOpen(true)}
                     >
-                      {msg("备份与恢复预演")}
+                      {msg("我的数据与备份")}
                     </button>
                     <button
                       disabled={busy || booting}
@@ -5168,8 +5629,13 @@ export default function App() {
             aria-valuemin={240}
             aria-valuemax={420}
             aria-valuenow={sidebarWidth}
+            title={t("方向键调整，Home / End 到边界，双击重置","Arrow keys resize, Home / End set limits, double-click to reset")}
+            onDoubleClick={()=>setSidebarWidth(272)}
+            onLostPointerCapture={()=>{sidebarDrag.current=null}}
             tabIndex={0}
             onPointerDown={(e) => {
+              if(!e.isPrimary||e.button!==0)return;
+              e.preventDefault();
               sidebarDrag.current = { x: e.clientX, width: sidebarWidth };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
@@ -5192,12 +5658,13 @@ export default function App() {
               sidebarDrag.current = null;
             }}
             onKeyDown={(e) => {
+              if(e.key==="Home"||e.key==="End"){e.preventDefault();setSidebarWidth(e.key==="Home"?240:420);return;}
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 e.preventDefault();
                 setSidebarWidth((w) =>
                   Math.max(
                     240,
-                    Math.min(420, w + (e.key === "ArrowRight" ? 16 : -16)),
+                    Math.min(420, w + (e.key === "ArrowRight" ? 20 : -20)),
                   ),
                 );
               }
@@ -5209,7 +5676,7 @@ export default function App() {
           aria-busy={booting}
         >
           {error && (
-            <div className="error-banner">
+            <div className="error-banner" role="alert">
               <span>{error}</span>
               <button aria-label={msg("关闭错误提示")} onClick={() => setError("")}>
                 <X size={14} />
@@ -5260,6 +5727,8 @@ export default function App() {
           {wikiOpen && topicSession && !calendarOpen && !workbenchOpen && !companionOpen ? null : booting || startupError ? (
             <StartupState
               error={startupError}
+              target={startupObject}
+              onLibrary={startupExternal ? () => { openManagedInstead.current = true; setStartupAttempt(n=>n+1); } : undefined}
               onRetry={() => setStartupAttempt((n) => n + 1)}
             />
           ) : calendarOpen ? (
@@ -5296,6 +5765,7 @@ export default function App() {
                 onCalendar={day => void openPlanning("calendar", day)}
                 onUndo={() => void undoCalendar()}
                 canUndo={calendarHistory.current.length > 0}
+                undoSource={{last:calendarHistory.current.at(-1),documents:calendarDocuments}}
                 busy={calendarBusy || workspaceBusy}
                 onRefresh={() => void loadCalendar(undefined, undefined, "tasks")}
                 onAskForHelp={askAboutTask}
@@ -5322,6 +5792,7 @@ export default function App() {
                 initialQuery={calendarRange?.terms}
                 onUndo={() => void undoCalendar()}
                 canUndo={calendarHistory.current.length > 0}
+                undoSource={{last:calendarHistory.current.at(-1),documents:calendarDocuments}}
                 busy={calendarBusy || workspaceBusy}
                 onRefresh={() =>
                   void loadCalendar(calendarRange, calendarScopePath)
@@ -5352,6 +5823,10 @@ export default function App() {
                 guide={firstUseGuide}
               />
             )
+          ) : document.protectedDraft ? (
+            <DraftReview key={document.path+":"+document.revision} title={titleOf(document.path)}
+              disk={document.saved} draft={document.protectedDraft.content}
+              busy={busy || documentBusy} resolve={(action,copy,committed)=>void resolveProtectedDraft(action,copy,committed)}/>
           ) : (
             <>
               <div className="editor-toolbar workbench-page-bar">
@@ -5374,6 +5849,9 @@ export default function App() {
                   </button> : <span className="document-project" title={workspace?.name}>{workspace?.name}</span>}
                   <ChevronRight size={11} />
                   <span className="workbench-page-title" title={document.path}>{mediaLabel(titleOf(document.path))}</span>
+                  <span className="document-boundary" tabIndex={0} title={[workspace?.root, document.path].filter(Boolean).join("/")}>
+                    {workspace?.managedProjectId?t("空间副本","Space copy"):t("原件","Original")}
+                  </span>
                   {dirty && <span className="unsaved-dot" />}
                   {workspace?.managedProjectId && !isPhoto && <TopicReviewLink projectId={workspace.managedProjectId}
                     documentId={libraryView.documents.find(d=>d.projectId===workspace.managedProjectId && d.path===document.path)?.id}
@@ -5386,7 +5864,7 @@ export default function App() {
                         setPlanningView(null);setCompanionOpen(false);setPanelOpen(false);
                       }).catch(fail);
                     }} />}
-                  {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}>{t("整理为专题","Create a topic")}</button>}
+                  {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" aria-label={t("整理为专题","Create a topic")} title={t("整理为专题","Create a topic")} onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}><CreateTopicIcon size={15} aria-hidden/><span>{t("整理为专题","Create a topic")}</span></button>}
                 </div>
                 {!isPhoto && <div className="mode-switch" role="group" aria-label={msg("文档视图")}>
                   <button
@@ -5398,24 +5876,24 @@ export default function App() {
                     {msg("源码")}
                   </button>
                   {documentKind(document.path) === "markdown" && !mindName(document.path) && <button
-                    className={mode === "visual" ? "active" : ""}
-                    aria-pressed={mode === "visual"}
+                    className={shownMode === "visual" ? "active" : ""}
+                    aria-pressed={shownMode === "visual"}
                     onClick={() => changeMode("visual")}
                   >
                     <PenLine size={13} />
                     {boardName(document.path) ? t("白板","Whiteboard") : msg("正文")}
                   </button>}
                   <button
-                    className={mode === "split" ? "active" : ""}
-                    aria-pressed={mode === "split"}
-                    title={mode === "split" ? t("回到单栏", "Back to single pane") : msg("分栏")}
-                    onClick={() => changeMode(mode === "split" ? beforeSplit.current : "split")}
+                    className={shownMode === "split" ? "active" : ""}
+                    aria-pressed={shownMode === "split"}
+                    title={shownMode === "split" ? t("回到单栏", "Back to single pane") : msg("分栏")}
+                    onClick={() => changeMode(shownMode === "split" ? segmentedView ? "source" : beforeSplit.current : "split")}
                   >
-                    {mode === "split" ? t("单栏", "Single") : msg("分栏")}
+                    {msg("分栏")}
                   </button>
                   {!boardName(document.path) && (documentKind(document.path) === "markdown" || (documentKind(document.path) === "mermaid" && isMermaidMindmap(document.content))) && <button
-                    className={mode === "mindmap" ? "active" : ""}
-                    aria-pressed={mode === "mindmap"}
+                    className={shownMode === "mindmap" ? "active" : ""}
+                    aria-pressed={shownMode === "mindmap"}
                     onClick={() => changeMode("mindmap")}
                   >
                     {mindName(document.path) || documentKind(document.path) === "mermaid" ? t("画布", "Canvas") : msg("大纲脑图")}
@@ -5436,15 +5914,20 @@ export default function App() {
                   {native && !citationReturn && !generalAsk && !isPhoto && <button className="icon-button" type="button"
                     aria-label={t("查看切片","View chunks")} title={t("查看切片","View chunks")} disabled={busy}
                     onClick={()=>setSpacePanel({tab:"chunks",path:document.path})}><Database size={15}/></button>}
+                  {native && readingDoc && !citationReturn && !generalAsk && !busy && (
+                    rangeOwner === document.path + ":" + document.revision + ":" + mode
+                      ? <ReadingButton selection action={() => readingNotes.current?.capture()}/>
+                      : document.content.includes("](inkstone-source:v2/") && <ReadingButton selection={false} action={() => readingNotes.current?.sources()}/>
+                  )}
                   {!citationReturn && !generalAsk && !isPhoto && !boardVisible && rangeOwner === document.path + ":" + document.revision + ":" + mode && (
-                    <button className="button small" type="button" disabled={busy || composerLocked}
+                    <button className="button small ask-selection" type="button" disabled={busy || composerLocked}
                       onMouseDown={e => e.preventDefault()} onClick={askFromSelection}>
                       <Sparkles size={15} />{t("问选区", "Ask about selection")}
                     </button>
                   )}
                   {!citationReturn && !generalAsk && !boardVisible && (
                     <button
-                      className="button small"
+                      className="button small ask-whole-document"
                       type="button"
                       title={searchingExample ? msg("继续离线体验") : isPhoto ? t("问图片文字", "Ask about image text") : msg("问这篇文档")}
                       aria-label={searchingExample ? msg("继续离线体验") : isPhoto ? t("问图片文字", "Ask about image text") : msg("问这篇文档")}
@@ -5538,6 +6021,15 @@ export default function App() {
                       >
                         {msg("重命名文件")}
                       </button>
+                      {native && readingDoc && !citationReturn && !generalAsk && mode !== "mindmap" &&
+                        <button role="menuitem" tabIndex={-1} disabled={busy || saving}
+                          aria-keyshortcuts="Meta+Shift+J Control+Shift+J" aria-label={t("记下想法","Add thought")}
+                          onClick={() => {
+                            setFileMenu(false);
+                            readingNotes.current?.capture();
+                          }}>
+                          {t("记下想法","Add thought")} <kbd>{/Mac/.test(navigator.platform) ? "⇧⌘J" : "Ctrl+Shift+J"}</kbd>
+                        </button>}
                       {workspace?.managedProjectId && !isPhoto && isTaskNote(document.path) && document.content.includes("![") && <button role="menuitem" tabIndex={-1} onClick={() => {setFileMenu(false); editNoteImage();}}>{t("修改文档配图…","Edit document images…")}</button>}
                       {workspace?.managedProjectId && isTaskNote(document.path) && <button role="menuitem" tabIndex={-1} disabled={busy || saving || dirty || document.conflict} onClick={()=>{
                         const note = libraryView.documents.find(d=>d.projectId===workspace.managedProjectId && d.path===document.path && d.status==="ready");
@@ -5611,7 +6103,7 @@ export default function App() {
                 <div className="recovery-banner">{saveWarning}</div>
               )}
               {draftError && (
-                <div className="conflict-banner">
+                <div className="conflict-banner" role="alert">
                   {msg("草稿保存失败：")}{draftError}
                   <button onClick={() => void persistDraft().catch(fail)}>
                     {msg("重试草稿")}
@@ -5621,7 +6113,7 @@ export default function App() {
                     onClick={() =>
                       void navigator.clipboard
                         .writeText(syncEditor()?.content ?? "")
-                        .then(() => notify({ key: "已复制当前编辑" }))
+                        .then(() => notify({ key: "已复制当前编辑" }, "success"))
                         .catch(fail)
                     }
                   >
@@ -5755,9 +6247,10 @@ export default function App() {
                       if (active()) rememberPosition();
                     }, 300);
                   }}
-                  rewriteSelection={workspace?.managedProjectId && openDocumentId && isTaskNote(document.path) ? selection=>{
-                    void startBrief({projectId:workspace.managedProjectId!,targetId:openDocumentId,selection,
-                      initialBrief:t("润色所选段落，保留原意和事实，只调整表达。","Polish the selected passage while preserving meaning and facts.")});
+                  rewriteSelection={native && !citationReturn && !generalAsk && isTaskNote(document.path) ? ()=>{
+                    if (navigationBlocked()) return;
+                    try { setScopedWriting(captureRewrite(scopedAccess, titleOf(document.path))); }
+                    catch (error) { fail(error); }
                   }:undefined}
                   onOpenDoc={(path,card) => {
                     if(card){void openBoardCard(path,card).catch(fail);return;}
@@ -5785,7 +6278,7 @@ export default function App() {
                     <ArrowLeft size={13} /> {msg("返回写作位置")}
                   </button>
                 )}
-                <span>
+                <span role="status" aria-live="polite">
                   {saving ? (
                     msg("正在保存…")
                   ) : dirty || document.conflict ? (
@@ -5806,6 +6299,10 @@ export default function App() {
                     </>
                   )}
                 </span>
+                {!!blockCount && <span role="status" className="save-caution">{t("块内编辑未应用","Unapplied block edits")} · {blockCount}</span>}
+                {invalidJsonLine && <button className="save-caution" title={t("定位首个 JSON 错误","Locate first JSON error")} onClick={()=>{
+                  changeMode("source");setLine(undefined);requestAnimationFrame(()=>setLine(invalidJsonLine));
+                }}>{t("JSON 无效","Invalid JSON")} · L{invalidJsonLine}</button>}
                 {!isPhoto && !boardVisible && <DocumentCount text={document.content}/>}
                 <div />
                 {!isPhoto && <span>UTF-8</span>}
@@ -5960,6 +6457,10 @@ export default function App() {
                         })
                       }
                       onSave={(record) => prepareAnswerTransfer("save", record)}
+                      onCopy={() => void openLocalExample(true)}
+                      onReturn={() => void useLibrary(previousExampleProject.current ?? "inbox").then(ok => {
+                        if (ok) { setPanelOpen(false); setOfflineExample(undefined); }
+                      })}
                       onImport={() => void leaveExampleForImport()}
                     />
                   )}
@@ -6028,7 +6529,7 @@ export default function App() {
                     canOpenGeneral: !composerLocked,
                   }}
                   controller={assistant}
-                  disabled={composerLocked || sourceBusy}
+                  disabled={composerLocked || sourceBusy || editingQuestion}
                   generating={chatBusy}
                   expanded={workbenchOpen}
                   onExpand={workbenchOpen ? closeKnowledge : expandDocumentChat}
@@ -6047,7 +6548,7 @@ export default function App() {
                   }
                 />
                 {!generalAsk && retrievalControls}
-                {native && <ReadingBar mode={retrievalMode} setMode={setRetrievalMode}
+                {native && <ReadingBar webAccess={webBlocked ? "blocked" : localOnlyTurn ? "off" : "enabled"} mode={retrievalMode} setMode={setRetrievalMode}
                   reading={reading} setReading={reading=>setOverrides({...turnRules,reading})} rules={rules} settings={settings}
                   model={modelOverride} setModel={model=>settings?.modelCatalog?conversationModel.choose(model):setOverrides({...turnRules,model})}
                   manageModels={ref=>{setSuggestedChat(ref);setSettingsOpen(true)}} dismissModels={()=>setFocusQuestion(true)}
@@ -6186,6 +6687,7 @@ export default function App() {
                     } : undefined}
                     general={generalAsk}
                     onIllustrate={generalAsk ? text => void openChatImage(false, text) : undefined}
+                    reviewProvider={reviewTarget && {model: reviewTarget.model, baseUrl: reviewTarget.address}}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
                     onNextBatch={canResumeReview && !composerLocked && !documentScopeMissing ? nextReviewBatch : undefined}
                     onSummarizeMatches={canResumeReview && generalAsk && !composerLocked ? excerpts => {
@@ -6290,28 +6792,11 @@ export default function App() {
                       requestAnimationFrame(() => questionInput.current?.focus());
                     }}
                     onRetry={(turn, model, skipCards) => void ask({ retry: turn, model, skipCards })}
-                    onEdit={(turn) => {
-                      if (assistant.conversation?.archived) return;
-                      setAssistantScopeChanged(false);
-                      setScope(
-                        assistant.conversation?.scope ? "current" : "workspace",
-                      );
-                      setQuestion(turn.question);
-                      questionRef.current = turn.question;
-                      restoreDraftContext({
-                        ...(generalAsk && turn.sources
-                          ? { sources: turn.sources }
-                          : {}),
-                        ...(turn.webAccess === "local-only"
-                          ? { webAccess: turn.webAccess }
-                          : {}),
-                        branch: { parentTurnId: turn.parentTurnId },
-                      });
-                      saveAssistantDraft(
-                        assistant.conversation?.scope ?? null,
-                        turn.question,
-                      );
-                    }}
+                    editLocalOnly={localOnlyTurn}
+                    onQuestionEditChange={changeQuestionEdit}
+                    onEdit={async (turn, editedQuestion) =>
+                      !!(await ask({ retry: turn, editedQuestion }))
+                    }
                     onSelect={(turn, candidate) => switchAnswer(assistant.select(turn.id, candidate.id))}
                     onBranch={(turn) => switchAnswer(assistant.update({ activeLeafId: turn.id }))}
                     onError={fail}
@@ -6348,16 +6833,12 @@ export default function App() {
                           </small>
                         </div>
                       )}
-                      {generalAsk && !topicScope && !settings?.chat.enabled && practiceSpace && (
-                        <div className="example-searches">
-                          <button disabled={busy || booting} onClick={() => setPracticeProject(selectedProject || workspace?.managedProjectId || practiceSpace.id)}>
-                            {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
-                          </button>
-                          {native && <button disabled={busy || booting} onClick={() => setQuickNote(true)}>
-                            {t("先记一笔", "Write a note")}
-                          </button>}
-                        </div>
-                      )}
+                      {generalAsk && !topicScope && native && <div className="example-searches first-use-actions">
+                        <StarterActions disabled={busy || booting}
+                          onPractice={practiceSpace ? () => setPracticeProject(selectedProject || workspace?.managedProjectId || practiceSpace.id) : undefined}
+                          onQuickNote={()=>setQuickNote(true)} onImport={()=>showImport()}/>
+                      </div>}
+                      {!settings?.chat.enabled && <small>{t("下列示例需模型，点选只填入草稿。","These examples require a model. Click to fill a draft only.")}</small>}
                       <div className="example-searches">
                         {(topicScope ? [t("概括本专题，并列出依据", "Summarize this topic and cite the evidence"), t("有哪些待确认事项？请附原句", "What remains open? Quote the sources")] : generalAsk
                           ? [
@@ -6409,7 +6890,7 @@ export default function App() {
                   }}
                 >
                   {decisionContext.strip}
-                  {personal.strip}
+                  {!(linkQuestion && generalAsk && !draftContext.sources?.projectId && !draftContext.sources?.attachments?.length) && personal.strip}
                   {historyBackground && (
                     <section
                       className="assistant-background-chip"
@@ -6433,6 +6914,9 @@ export default function App() {
                       chat={reading==="general"||turnPreview?.value==="chat"} disabled={chatBusy||composerLocked}
                       onReading={mode=>setOverrides({...turnRules,reading:mode})}/>
                   )}
+                  {linkPreview && !chatBusy && (
+                    <LinkPreview preview={linkPreview} blocked={!!webBlocked} off={localOnlyTurn} />
+                  )}
                   <div className="agent-composer-field">
                     <span className="composer-text-measure" aria-hidden="true" data-value={question} />
                     <textarea
@@ -6446,7 +6930,7 @@ export default function App() {
                       rows={1}
                       value={question}
                       maxLength={1500}
-                      disabled={composerLocked || documentScopeMissing}
+                      disabled={composerLocked || documentScopeMissing || editingQuestion}
                       placeholder={
                         generalAsk
                           ? msg("写下你的问题或想法…")
@@ -6487,7 +6971,7 @@ export default function App() {
                       chooseRequest={chooseRequest}
                       localOnly={localOnlyTurn}
                       question={question}
-                      modelName={settings?.chat.enabled ? chatTarget(settings, modelOverride || (reading !== "general" && rules.model) || "").model : undefined}
+                      modelName={reviewTarget?.model}
                       onFill={fillSuggestion}
                       currentProjectId={workspace?.managedProjectId ?? undefined}
                       view={libraryView}
@@ -6541,7 +7025,7 @@ export default function App() {
                     </section>
                   )}
                   <div className="composer-send-row">
-                    {chatBusy && question.trim() && <span>{msg("下一问草稿自动保存")}</span>}
+                    {chatBusy && question.trim() && <span>{msg("下一问草稿自动保存")} · {t("待手动发送","Send manually")}</span>}
                     {chatBusy ? (
                       <button
                         type="button"
@@ -6556,13 +7040,14 @@ export default function App() {
                     ) : (
                       <button
                         className="send-button"
-                        title={msg("发送问题（Enter），Shift+Enter 换行")}
+                        aria-keyshortcuts={commandSend ? "Meta+Enter Control+Enter" : "Enter"}
+                        title={msg("发送问题（Enter），Shift+Enter 换行").replace("Enter", commandSend ? "⌘ / Ctrl + Enter" : "Enter")}
                         aria-label={msg("发送问题")}
                         disabled={
                           (!workspace && !generalAsk) ||
                           documentScopeMissing || invalidTopic ||
                           sourceBusy ||
-                          composerLocked ||
+                          composerLocked || editingQuestion ||
                           !question.trim()
                         }
                       >
@@ -6598,8 +7083,8 @@ export default function App() {
         {!companionOpen && inlineCitation && citationContent}
       </div>
       {toast && (
-        <div className="toast">
-          <Check size={15} />
+        <div className="toast" role="status" aria-live="polite">
+          {toastKind==="success"?<Check size={15}/>:toastKind==="pending"?<LoaderCircle className="spin" size={15}/>:toastKind==="warning"?<StatusWarning size={15}/>:<StatusInfo size={15}/>}
           {typeof toast === "string" ? toast : msg(toast.key)}
         </div>
       )}
@@ -6614,10 +7099,10 @@ export default function App() {
           <ArchivedDocument key={archivedReference.doc.id} projectId={archivedReference.doc.projectId} document={archivedReference.doc} citation={archivedReference.target} />
         </ModalDialog>
       )}
-      {visionReview && <ConfirmChatImage catalog={settings?.modelCatalog} photo={visionReview.photo} endpoint={visionReview.baseUrl} defaultModel={visionReview.model} onClose={() => setVisionReview(undefined)} onConfirm={(model, previewHash,visionTarget) => {
-        const { retry, retryModel, baseUrl, photo, intent } = visionReview;
+      {visionReview && <ConfirmChatImage catalog={settings?.modelCatalog} photo={visionReview.photo} endpoint={visionReview.baseUrl} defaultModel={visionReview.model} onClose={() => { visionReview.finishEdit?.(false); setVisionReview(undefined); }} onConfirm={(model, previewHash,visionTarget) => {
+        const { retry, retryModel, editedQuestion, finishEdit, baseUrl, photo, intent } = visionReview;
         setVisionReview(undefined);
-        void ask(retry ? { retry, model: retryModel } : undefined, { documentId: photo.id, baseUrl:visionTarget?.address??baseUrl, model, previewHash, ...(visionTarget?{reference:visionTarget.reference}:{}) }, intent);
+        void ask(retry ? { retry, editedQuestion, model: retryModel } : undefined, { documentId: photo.id, baseUrl:visionTarget?.address??baseUrl, model, previewHash, ...(visionTarget?{reference:visionTarget.reference}:{}) }, intent).then(ok => finishEdit?.(!!ok), () => finishEdit?.(false));
       }}/>}
       {settingsOpen && settings && (
         <SettingsModal
@@ -6647,7 +7132,8 @@ export default function App() {
             setSettingsOpen(false);
             setFocusedModelService(undefined);
             if (indexSettingsChanged) setIndexDirty(true);
-            notify({ key: "模型设置已保存" });
+            if (indexSettingsChanged && workspace) notify(t("模型设置已保存。可在「资料与搜索」查看索引并重建。","Saved. Open Sources and search to inspect and rebuild indexes."));
+            else notify({ key: "模型设置已保存" }, "success");
             if (workspace) void refreshStats();
           }}
         />
@@ -6721,11 +7207,14 @@ export default function App() {
       )}
       {backupOpen && (
         <BackupDialog
+          libraryId={libraryId}
+          currentRoot={workspace?.root}
           documentCount={libraryView.documents.length}
           projects={libraryView.projects}
           target={workspace?.managedProjectId ? {
             projectId:workspace.managedProjectId, name:workspace.name,
-            refresh:async()=>{setIndexDirty(true);await refreshFiles();}
+            open:(doc:LibraryDocument)=>{setBackupOpen(false);void openLibraryDocument(doc);},
+            refresh:async()=>{setIndexDirty(true);await refreshFiles();await refreshLibrary();}
           }:undefined}
           onClose={() => setBackupOpen(false)}
           onBusy={libraryProps.onMutationBusy}
@@ -6739,6 +7228,8 @@ export default function App() {
       {recoveryOpen && (
         <RecoveryDialog
           initial={recoveryReport}
+          documents={libraryView.documents}
+          onOpen={doc=>{setRecoveryOpen(false);void openLibraryDocument(doc)}}
           onClose={() => setRecoveryOpen(false)}
           onBusy={libraryProps.onMutationBusy}
           onReport={(report) => {
@@ -6891,11 +7382,12 @@ export default function App() {
               disabled={indexBusy || busy || !stats.documents}
               onClick={async () => {
                 const root = workspaceRef.current?.root;
-                if (!root || !(await confirm(t(
+                if (!root || !(await confirm(workspaceRef.current?.name+" · "+stats.documents+t(" 篇 / "," documents / ")+stats.chunks+t(" 个片段"," chunks")+"\n"+t(
                   "只移除当前空间的向量数据和旧向量副本。原文、关键词索引、手动切片、排除规则和切片回退记录均保留。更新索引时，重新生成向量可能产生费用。",
                   "Remove only current and saved vectors. Notes, keywords, manual boundaries, exclusions and undo history stay intact. Rebuilding embeddings may incur charges.",
                 ), { title: t("只清除向量", "Clear vectors only"), kind:"warning" }))) return;
                 try {
+                  if(workspaceRef.current?.root!==root)return;
                   await invoke("clear_space_vectors", {root});
                   setIndexDirty(true);
                   setResults([]);
@@ -6912,19 +7404,21 @@ export default function App() {
               className="button danger-ghost"
               disabled={indexBusy || busy || !stats.documents}
               onClick={async () => {
+                const root=workspaceRef.current?.root;
                 if (
-                  await confirm(t("清空当前空间的索引？原文会保留。手动切片边界、排除规则和可回退的索引版本都会删除。受管文档可先做整库备份。","Clear this space’s index? Originals are preserved. Manual boundaries, exclusions and undo history will be deleted. Back up your library first to keep managed rules."), {
+                  root && await confirm(workspaceRef.current?.name+" · "+stats.documents+t(" 篇 / "," documents / ")+stats.chunks+t(" 个片段"," chunks")+"\n"+t("清空当前空间的索引？原文会保留。手动切片边界、排除规则和可回退的索引版本都会删除。受管文档可先做整库备份。","Clear this space’s index? Originals are preserved. Manual boundaries, exclusions and undo history will be deleted. Back up your library first to keep managed rules."), {
                     title: "清空索引",
                     kind: "warning",
                   })
                 ) {
                   try {
+                    if(workspaceRef.current?.root!==root)return;
                     await invoke("clear_index");
                     await refreshStats();
                     setIndexDirty(false);
                     setResults([]);
                     setSearched(false);
-                    notify({ key: "索引已清空，原文件保留" });
+                    notify({ key: "索引已清空，原文件保留" }, "success");
                   } catch (e) {
                     fail(e);
                   }
@@ -7177,6 +7671,7 @@ export default function App() {
             await refreshIndexSnapshot();
           }}
           onOrganize={native ? (project, ids) => {
+            setDesk(null);
             setImportRequest(null);
             void (async () => {
               if (workspaceRef.current?.managedProjectId !== project && !(await useLibrary(project))) return;
@@ -7184,6 +7679,7 @@ export default function App() {
             })().catch(fail);
           } : undefined}
           onOpen={(id) => {
+            setDesk(null);
             setImportRequest(null);
             void refreshLibrary().then(async () => {
               const v = await invoke("library_list");
@@ -7276,4 +7772,18 @@ export default function App() {
     </TaskChatContext.Provider>
     </GiftContext.Provider>
   );
+}
+
+function firstDraftChange(before:string,after:string,t:(zh:string,en:string)=>string){
+  let at=0;
+  while(at<before.length && before[at]===after[at])at++;
+  if(before===after)return t("正文相同","Same content");
+  const line=before.slice(0,at).split("\n").length;
+  const excerpt=(source:string)=>{
+    const start=Math.max(0,at-32,source.lastIndexOf("\n",at-1)+1);
+    const text=source.slice(start,at+84).split("\n")[0];
+    return (text||"—")+(at+84<source.length?"…":"");
+  };
+  return t("首处差异 · 第 "+line+" 行","First difference · Line "+line)+"\n"+
+    t("磁盘","Disk")+"　"+excerpt(before)+"\n"+t("草稿","Draft")+"　"+excerpt(after);
 }

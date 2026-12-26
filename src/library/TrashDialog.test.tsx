@@ -49,6 +49,7 @@ function setup() {
   render(
     <TrashDialog
       document={document}
+      spaceTitle="项目甲"
       onClose={close}
       onRestore={restore}
       onRefresh={refresh}
@@ -61,6 +62,8 @@ function setup() {
 test("details never restore automatically and irreversible deletion requires exact confirmation", async () => {
   const p = setup();
   await screen.findByText(/1 个附件/);
+  expect(screen.getByText(/所属空间.*项目甲/)).toBeTruthy();
+  expect(screen.getByText(document.path)).toBeTruthy();
   expect(p.restore).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "彻底删除…" }));
   const field = await screen.findByLabelText("输入删除以确认");

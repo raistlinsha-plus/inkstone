@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "../ModalDialog";
@@ -18,7 +18,7 @@ const fields = {
   },
   language: {
     label: "回答语言",
-    choices: { question: "随提问", "zh-CN": "中文（简体）", en: "英语" },
+    choices: { question: "随提问", "zh-CN": "中文（简体）", en: "英语", ja: "日语" },
   },
   original_units: {
     label: "资料单位",
@@ -113,7 +113,7 @@ function PreferenceRow({
           </option>
           {Object.entries(definition.choices).map(([key, label]) => (
             <option key={key} value={key}>
-              {msg(label)}
+              {key === "ja" ? t("日语","Japanese") : msg(label as Parameters<typeof msg>[0])}
             </option>
           ))}
         </select>

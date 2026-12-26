@@ -12,6 +12,7 @@ pub mod occurrence;
 #[serde(rename_all = "camelCase")]
 pub struct Preview {
     note_hash: String,
+    tail: String,
     image_hash: String,
     markdown: String,
     attachment: String,
@@ -79,6 +80,7 @@ fn read_inputs(
     let attachment = format!("cover-{image_hash}.{ext}");
     let markdown = format!("![{title}](assets/{attachment})");
     let preview = Preview {
+        tail: contents.content.trim_end().chars().rev().take(120).collect::<String>().chars().rev().collect(),
         note_hash: contents.hash.clone(),
         image_hash,
         markdown,

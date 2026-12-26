@@ -29,9 +29,10 @@ beforeEach(() => {
     if (name === "assistant_list") return Promise.resolve([]);
     if (name === "assistant_create")
       return Promise.resolve(make("created", args.scope));
+    if (name === "assistant_delete_impact") return Promise.resolve([1,2,3]);
     if (name === "assistant_update")
       return Promise.resolve({
-        ...make(),
+        ...make(args.conversationId),
         ...args,
         revision: args.expectedRevision + 1,
       });
@@ -246,25 +247,63 @@ test("branch traversal keeps ancestors, omits another branch and terminates malf
   expect(branchTurns(c)).toHaveLength(2);
 });
 
-test("deleting a conversation cancels its pending draft so it cannot resurrect on flush", async () => {
+const activeReview = {id:"created", title:"created", revision:0, active:true, workspaceKey:"/space/a"};
+test("a stale delete review cannot remove another chat or lose a newer pending draft", async () => {
   const h = await ready();
+  await act(async () => {await h.result.current.create(null);});
+  const review = await h.result.current.reviewRemoval(activeReview);
+  act(()=>h.result.current.saveDraft(null,"待发送"));
   await act(async () => {
-    await h.result.current.create(null);
+    await expect(h.result.current.remove(true,review.counts,{...review.target,id:"different"})).rejects.toThrow();
+    await expect(h.result.current.remove(true,review.counts,review.target)).rejects.toThrow();
+    await h.result.current.flushDraft();
+    await expect(h.result.current.remove(true,review.counts,review.target)).rejects.toThrow();
   });
+  expect(api.invoke.mock.calls.some(([name]) => name === "assistant_delete")).toBe(false);
+  expect(h.result.current.conversation?.draft).toBe("待发送");
+});
+
+test("deletion reviews a flushed draft and removes only its confirmed revision", async () => {
+  const h = await ready();
+  await act(async () => { await h.result.current.create(null); });
   act(() => h.result.current.saveDraft(null, "即将删除的草稿"));
   await act(async () => {
-    await h.result.current.remove();
+    const review = await h.result.current.reviewRemoval(activeReview);
+    expect(review.target.revision).toBe(1);
+    api.invoke.mockRejectedValueOnce(Error("stale preview"));
+    await expect(h.result.current.remove(true,review.counts,review.target)).rejects.toThrow("stale preview");
+  });
+  expect(h.result.current.conversation?.draft).toBe("即将删除的草稿");
+  await act(async () => {
+    const review = await h.result.current.reviewRemoval({...activeReview,revision:1});
+    expect(await h.result.current.remove(true,review.counts,review.target)).toBe(true);
     await h.result.current.flushDraft();
   });
   expect(h.result.current.conversation).toBeNull();
-  expect(
-    api.invoke.mock.calls.filter(([name]) => name === "assistant_create"),
-  ).toHaveLength(1);
-  expect(
-    api.invoke.mock.calls.some(
-      ([name, args]) => name === "assistant_update" && args.draft,
-    ),
-  ).toBe(false);
+  expect(api.invoke.mock.calls.filter(([name]) => name === "assistant_create")).toHaveLength(1);
+  expect(api.invoke).toHaveBeenCalledWith("assistant_delete",{
+    conversationId:"created", expectedRevision:1, keepMemories:true, impact:[1,2,3],
+  });
+});
+
+test("background rename and delete preserve the foreground draft and active chat", async () => {
+  const h = await ready();
+  await act(async () => { await h.result.current.create(null); });
+  act(() => h.result.current.saveDraft(null, "当前草稿"));
+  const other = { ...activeReview, id:"other", revision:3, active:false };
+  await act(async () => {
+    await h.result.current.rename(other,"  改名  ");
+    const review = await h.result.current.reviewRemoval({...other, title:"改名", revision:4});
+    expect(await h.result.current.remove(false,review.counts,review.target)).toBe(false);
+    await h.result.current.flushDraft();
+  });
+  expect(api.invoke).toHaveBeenCalledWith("assistant_update",{
+    conversationId:"other", expectedRevision:3, title:"改名",
+  });
+  expect(api.invoke).toHaveBeenCalledWith("assistant_delete",{
+    conversationId:"other", expectedRevision:4, keepMemories:false, impact:[1,2,3],
+  });
+  expect(h.result.current.conversation).toMatchObject({id:"created",draft:"当前草稿"});
 });
 
 test("stop during the initial draft save prevents a later model request", async () => {
@@ -534,4 +573,69 @@ test("a lost finish reply reconciles the accepted revision before saving the nex
     await h.result.current.flushDraft();
   });
   expect(h.result.current.conversation?.draft).toBe("下一问仍可保存");
+});
+
+const edited = {
+  question: "更准确的问题",
+  requestId: "new-branch",
+  semantic: false,
+  retrievalMode: "keyword",
+  memoryOptions: { editedFrom: "first", skipPreferences: true, history: null },
+};
+
+test("editing never creates a blank conversation for missing, archived or wrong-scope owners", async () => {
+  const h = await ready();
+  await act(async () => {
+    await expect(h.result.current.start(null, edited)).rejects.toThrow();
+    api.invoke.mockResolvedValueOnce({ ...make(), archived: true });
+    await h.result.current.load("c1");
+    await expect(h.result.current.start(null, edited)).rejects.toThrow();
+    api.invoke.mockResolvedValueOnce(make("c1", "body.md"));
+    await h.result.current.load("c1");
+    await expect(h.result.current.start(null, edited)).rejects.toThrow();
+    h.result.current.saveDraft("other.md", "keep this draft");
+    await expect(h.result.current.start("body.md", edited)).rejects.toThrow();
+  });
+  expect(api.invoke.mock.calls.some(([name]) =>
+    ["assistant_ask", "assistant_create", "assistant_update"].includes(name))).toBe(false);
+});
+
+test("an edit cannot jump to another chat during its draft flush", async () => {
+  const h = await ready();
+  const saved = deferred<Conversation>();
+  const writing = deferred<void>();
+  api.invoke.mockImplementation(async (name, args) => {
+    if (name === "assistant_get") return make(args.conversationId);
+    if (name === "assistant_list") return [];
+    if (name === "assistant_update") { writing.resolve(); return saved.promise; }
+    throw Error(name);
+  });
+  await act(async () => {
+    await h.result.current.load("first-chat");
+    h.result.current.saveDraft(null, "unsent");
+    const job = h.result.current.start(null, edited);
+    await writing.promise;
+    await h.result.current.load("different-chat");
+    saved.resolve({...make("first-chat"), draft: "unsent", revision: 1});
+    await expect(job).rejects.toThrow("会话已切换");
+    await h.result.current.flushDraft();
+    expect(api.invoke.mock.calls.filter(([name]) => name === "assistant_update")).toHaveLength(1);
+  });
+  expect(h.result.current.conversation?.id).toBe("different-chat");
+  expect(api.invoke.mock.calls.some(([name]) =>
+    ["assistant_ask", "assistant_create"].includes(name))).toBe(false);
+});
+
+test("editing an existing question sends the original turn after the local draft is flushed", async () => {
+  const h = await ready();
+  await act(async () => {
+    await h.result.current.load("c1");
+    h.result.current.saveDraft(null, "keep");
+    await h.result.current.start(null, edited);
+  });
+  expect(api.invoke).toHaveBeenCalledWith("assistant_ask", expect.objectContaining({
+    conversationId:"c1", expectedRevision:1,
+    memoryOptions:expect.objectContaining({editedFrom:"first"}),
+  }));
+  expect(api.invoke.mock.calls.some(([name]) => name === "assistant_create")).toBe(false);
 });

@@ -40,3 +40,30 @@
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
 }
+
+.sm-cover .sm-overview .sm-metrics {
+  gap: 0;
+  border-block: 1px solid var(--ui-line);
+}
+.sm-cover .sm-overview .sm-metrics button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sm-cover .sm-overview .sm-metrics button + button {
+  border-inline-start: 1px solid var(--ui-line);
+}
+.sm-cover .sm-overview .sm-metrics button:hover {
+  background: var(--ui-hover);
+}
+.sm-cover .sm-overview :is(.sm-chunk-coverage,.sm-list) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.sm-cover .sm-overview .sm-meter { height: 5px; }
+@media (max-width: 740px) {
+  .sm-cover .sm-overview .sm-metrics button:nth-child(odd) { border-inline-start: 0; }
+  .sm-cover .sm-overview .sm-metrics button:nth-child(n+3) { border-top: 1px solid var(--ui-line); }
+}

@@ -72,6 +72,7 @@ export type Job = {
   done: number;
   total: number;
   calls: number;
+  requestState?: Record<string, "validated" | "unknown" | "contextLimit" | "invalidModel" | "modelFailed">;
   limit: number;
   canUndo: boolean;
   model: string;

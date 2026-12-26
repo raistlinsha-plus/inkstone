@@ -480,6 +480,7 @@ function PieceDetail({
                   ? t("恢复检索", "Restore search")
                   : t("排除检索", "Exclude from search")}
               </button>
+              {!piece.excluded && <small>{t("仅从索引检索中排除，原文仍会保留。","Excludes this chunk from index searches. The original stays intact.")}</small>}
             </>
           )}
           <button

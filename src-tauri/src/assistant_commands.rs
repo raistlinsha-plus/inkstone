@@ -229,7 +229,18 @@ pub fn assistant_save_running_draft(
     )
 }
 #[tauri::command]
+pub fn assistant_delete_impact(
+    state: State<'_, AppState>,
+    conversation_id: String,
+    expected_revision: i64,
+    general: Option<bool>,
+) -> Result<[i64; 3], String> {
+    let id = owner(&state, general)?;
+    assistant::delete_impact(&state.data_dir, &id, &conversation_id, expected_revision)
+}
+#[tauri::command]
 pub fn assistant_delete(
+    impact: Option<[i64; 3]>,
     state: State<'_, AppState>,
     keep_memories: Option<bool>,
     conversation_id: String,
@@ -237,7 +248,7 @@ pub fn assistant_delete(
     general: Option<bool>,
 ) -> Result<(), String> {
     let id = owner(&state, general)?;
-    assistant::delete_with_cards(&state.data_dir, &id, &conversation_id, expected_revision,keep_memories.unwrap_or(false))
+    assistant::delete_with_cards(&state.data_dir, &id, &conversation_id, expected_revision,keep_memories.unwrap_or(false),impact)
 }
 #[tauri::command]
 pub fn assistant_export(
@@ -267,6 +278,8 @@ pub fn assistant_select_candidate(
         expected_revision,
     )
 }
+#[cfg_attr(test, derive(serde::Deserialize))]
+#[cfg_attr(test, serde(rename_all = "camelCase", deny_unknown_fields))]
 struct Ask {
     conversation_id: String,
     question: String,
@@ -355,12 +368,13 @@ async fn run_ask(
             state,
             crate::chat_transport::observe(app, &request_id, crate::request_receipt::observe(async {
                 let mut options = memory_options.unwrap_or_default();
+                let repeat = regenerate_turn_id.is_some() || options.edited_from.is_some();
                 let configured = crate::settings(state)?;
                 options.require_pinned_retry = configured.chat.enabled;
                 options.card_budget = (configured.chat.context_chars / 20).min(840);
                 // Never attach fresh private context to retries or to a constrained source request.
                 if let Some(decision) = &options.decision {
-                    if regenerate_turn_id.is_some() || !configured.chat.enabled {
+                    if repeat || !configured.chat.enabled {
                         return Err("请连接模型并在新问题中选用决定。 / Choose a model and ask a new question.".into());
                     }
                     if general == Some(true) {
@@ -375,12 +389,12 @@ async fn run_ask(
                         decision.preflight(state,&owner,&options,&question,None)?;
                     }
                 }
-                if regenerate_turn_id.is_some() { options.cards.clear(); }
+                if repeat { options.cards.clear(); }
                 options.allow_personal = options.history.is_none() && options.selection.is_none()
                     && !matches!(options.reading_mode,Some(memory::ReadingMode::Grounded|memory::ReadingMode::Mixed))
                     && if general==Some(true) { sources.as_ref().is_none_or(|s|s.is_empty()) }
                        else { options.reading_mode==Some(memory::ReadingMode::General) };
-                if regenerate_turn_id.is_some() {
+                if repeat {
                     // A draft's override cannot redirect an accepted turn. An explicit
                     // replacement arrives as retry_model after reviewing its destination.
                     options.model = None;
@@ -538,6 +552,23 @@ async fn run_ask(
 #[cfg(test)]
 #[path = "parallel_chat_tests.rs"]
 mod parallel_tests;
+
+#[cfg(test)]
+#[test]
+fn scoped_question_wire_keeps_source_mode_independent_of_web_permission() {
+    use crate::assistant_sources::WebAccess;
+    let mut args = serde_json::json!({
+        "question":"概括最新新闻。", "requestId":"sample", "conversationId":"test", "expectedRevision":4,
+        "parentTurnId":null, "regenerateTurnId":null, "semantic":false, "retrievalMode":"keyword",
+        "memoryOptions":{"readingMode":"general","skipPreferences":false,"history":null},
+        "webAccess":"local-only"
+    });
+    let decoded: Ask = serde_json::from_value(args.clone()).unwrap();
+    assert_eq!(decoded.web_access, Some(WebAccess::LocalOnly));
+    assert_eq!(decoded.memory_options.unwrap().reading_mode, Some(memory::ReadingMode::General));
+    args["webAccess"] = serde_json::json!("localOnly");
+    assert!(serde_json::from_value::<Ask>(args).is_err());
+}
 
 #[cfg(test)]
 #[path = "release_panel_tests.rs"]

@@ -1,3 +1,4 @@
+import QuestionPreview, { parseQuestion } from "../knowledge/QuestionPreview";
 import { useEffect, useRef, useState } from "react";
 import { translate as t } from "../i18n";
 import {
@@ -16,11 +17,8 @@ export function questions(text: string) {
         .filter(Boolean),
     ),
   ].map((line) => {
-    const pos = line.lastIndexOf("|");
-    return {
-      q: (pos < 0 ? line : line.slice(0, pos)).trim(),
-      expected: pos < 0 ? "" : line.slice(pos + 1).trim(),
-    };
+    const {question, expected} = parseQuestion(line);
+    return {q: question, expected};
   });
 }
 type Score = {
@@ -172,6 +170,7 @@ export default function TrialSet({
           "When is the museum open? | 11 am",
         )}
       />
+      <QuestionPreview rows={list.slice(0,40).map(({q,expected}) => ({question:q,expected}))}/>
       <div className="sm-row">
         {busy ? (
           <button

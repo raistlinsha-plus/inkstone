@@ -2,7 +2,7 @@
 .modal.image-generation.studio-shell {
   width: min(704px, calc(100vw - 36px));
   min-width: 0;
-  height: min(740px, 87vh);
+  height: min(650px, 87vh);
   max-height: calc(100vh - 32px);
   grid-template-rows: auto auto minmax(0, 1fr);
   padding: 20px 22px 0;
@@ -60,6 +60,7 @@ body:has(.settings-modal) > .modal-backdrop[inert]:has(.studio-shell) {
 }
 .studio-shell .studio-body footer button {
   min-height: 34px;
+  white-space: nowrap;
 }
 .studio-shell .studio-body footer button.primary {
   padding-inline: 16px;
@@ -135,6 +136,16 @@ body:has(.settings-modal) > .modal-backdrop[inert]:has(.studio-shell) {
   width: 100%;
   line-height: 1.6;
   min-height: 64px;
+}
+/* Keep the template sequence independent of inline video job progress. */
+.studio-body .studio-steps:has(> section) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  gap: 0;
+}
+.modal.image-generation.studio-shell:has(.studio-steps > section, .image-gen-preview, video) {
+  height: min(740px, 87vh);
 }
 .studio-steps section,
 .studio-job {
@@ -392,6 +403,7 @@ body:has(.settings-modal) > .modal-backdrop[inert]:has(.studio-shell) {
   color: var(--ui-accent);
 }
 .studio-submit-scope {
+  overflow-wrap: anywhere;
   min-width: 0;
   flex: 1 0 120px;
 }

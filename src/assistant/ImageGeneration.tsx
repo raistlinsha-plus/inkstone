@@ -196,6 +196,8 @@ export default function ImageGeneration({
   const initialReferenceConsumed = useRef(false);
   const [reference, setReference] = useState<Reference | null>(inlineReference ?? null);
   const [loadingReference, setLoadingReference] = useState(false);
+  const [invalidRegion, setInvalidRegion] = useState(false);
+  const [insertions, setInsertions] = useState<Record<string,string>>({});
   const [region, setRegion] = useState<ImageRegion | null>(null);
   useEffect(() => setRegion(null), [reference?.url]);
   const [minimized, minimize] = useState(false);
@@ -221,6 +223,7 @@ export default function ImageGeneration({
   const [preview, setPreview] = useState("");
   const [previewPrompt, setPreviewPrompt] = useState("");
   const [revising, setRevising] = useState(false);
+  const [pixels, setPixels] = useState<{url: string; size: string}>();
   const showingPreview = Boolean(preview) && !revising;
   const promptField = useRef<HTMLTextAreaElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
@@ -358,7 +361,7 @@ export default function ImageGeneration({
       active.current ||
       saving.current ||
       !service ||
-      (mode === "edit" && (!reference || loadingReference)) ||
+      (mode === "edit" && (!reference || loadingReference || invalidRegion)) ||
       !prompt.trim() ||
       !config.model.trim() ||
       !config.baseUrl.trim()
@@ -581,7 +584,12 @@ export default function ImageGeneration({
         reference && !reference.source ? reference.name : missingReference,
     });
   }
-  function startFlow(){
+  async function startFlow(){
+    if (prompt.trim() && prompt !== recipe.image && !await confirm(
+      t("将以模板替换图片描述，取消可保留草稿。","Replace the image prompt with this template? Cancel to keep your draft.") + "\n" + recipe.image,
+      {okLabel:t("替换描述","Replace prompt"),cancelLabel:t("保留草稿","Keep draft")}
+    )) return;
+    setReference(null);
     setFlow(recipe);
     setTab("image");
     setMode(recipe.edit?"edit":"generate");
@@ -808,7 +816,7 @@ export default function ImageGeneration({
               onError={setError}
             />
           )}
-          {mode === "edit" && reference && <ImageRegionEditor url={reference.url} value={region} disabled={!!working || recoloring} change={setRegion}/>}
+          {mode === "edit" && reference && <ImageRegionEditor url={reference.url} onInvalid={setInvalidRegion} value={region} disabled={!!working || recoloring} change={setRegion}/>}
           {mode === "edit" && !reference && missingReference && (
             <p role="status">
               {t("请重新选择参考图", "Choose the reference again")} ·{" "}
@@ -942,7 +950,6 @@ export default function ImageGeneration({
           {service && (
             <small className="image-gen-scope">
               {mode === "edit" ? scopeHint : t("仅发送图片描述", "Only the prompt is sent")}
-              {!studio && <>{" · "}{t("生成 1 张，可能计费", "One image, charges may apply")}</>}
               {config.baseUrl && <><br />{config.baseUrl}</>}
               {studio && <><br/>{t("候选图与描述会保存在本机，可在「最近创作」删除。","Images and prompts are stored locally. Remove them in Recent.")}</>}
             </small>
@@ -998,7 +1005,10 @@ export default function ImageGeneration({
               </figure>
             )}
             <figure className="image-gen-preview">
-              <img src={preview} alt={previewPrompt} />
+              <img src={preview} alt={previewPrompt} onLoad={({currentTarget: image}) => {
+                if (preview && image.naturalWidth) setPixels({url: preview, size: image.naturalWidth + " × " + image.naturalHeight + " px"});
+              }} />
+              {pixels && pixels.url === preview && <small>{pixels.size}</small>}
               {version?.before && (
                 <figcaption>{t("修改结果", "Edited image")}</figcaption>
               )}
@@ -1019,6 +1029,14 @@ export default function ImageGeneration({
               t("本机合成选区", "Locally composited selection")}
             {" · "}{t("保存前请放大检查边缘和颜色。","Zoom in to check edges and colors before saving.")}
           </small>}
+          {version && <small className="image-gen-scope" aria-live="polite">
+            {version.persisted ? t("已存最近创作","Saved in Recent") : t("当前候选","Current candidate")}
+            {" · "}{receipt ? t("已存空间","Saved to space") : t("仅候选","Candidate only")}
+            {studio && version.persisted && <button type="button" disabled={!!working||recoloring} onClick={()=>collect(versionId)}>
+              <BookMarked size={15}/>{t("加入作品","Add to work")}
+            </button>}
+            {insertions[versionId] && <> · {t("已插入笔记","Appended to note")} · {insertions[versionId]}</>}
+          </small>}
           {studio && version && !receipt && <div className="studio-service">
             <small aria-live="polite">{version.persisted ? t("已留在本机「最近创作」中。","Kept locally in Recent."):
               t("本机记录未能写入，请在关闭前保存到空间。","Local history could not be saved. Save to a space before closing.")}</small>
@@ -1026,9 +1044,6 @@ export default function ImageGeneration({
               setRecipe({...defaults()[0],...version.recipe,image:version.prompt,edit:version.origin.mode==="edit",name:version.recipe?.name??t("我的创作","My creation"),video:version.recipe?.video??""});
               setTab("flow");
             }}><PanelsTopLeft size={15}/>{t("制作模板","Make template")}</button>
-            {version.persisted&&<button type="button" disabled={!!working||recoloring} onClick={()=>collect(versionId)}>
-              <BookMarked size={15}/>{t("加入作品","Add to work")}
-            </button>}
           </div>}
           {receipt ? (
             <p role="status" className="image-gen-location">
@@ -1121,10 +1136,12 @@ export default function ImageGeneration({
           v.origin.requestId === versionId ? {...v, reviewFullImage:false} : v))}>{t("采用整图", "Use full image")}</button>
       </div>}
       <footer>
-        {studio && !showingPreview && service && (
+        {!showingPreview && service && (
           <small className="studio-submit-scope">
             <strong title={config.model}>{t("模型 · ", "Model · ")}{config.model || t("未选择", "Not selected")}</strong>
-            {t("生成 1 张，可能计费", "One image, charges may apply")}
+            {[config.baseUrl.split(/[?#]/)[0],
+              t("生成 1 张，可能计费", "One image, charges may apply"),
+            ].filter(Boolean).join(" · ")}
           </small>
         )}
         {studio && showingPreview && version && <button type="button" className="studio-animate" disabled={!!working || recoloring || !!version.reviewFullImage} onClick={()=>animateImage(version)}>
@@ -1137,7 +1154,7 @@ export default function ImageGeneration({
         )}
         {receipt && showingPreview ? (
           <>
-            {onReplaceOccurrence ? <button type="button" disabled={!!working || recoloring} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button> : <InsertSavedImage photo={receipt.document} documents={documents} />}
+            {onReplaceOccurrence ? <button type="button" disabled={!!working || recoloring} onClick={() => void save(true)}>{t("只替换这里","Replace this occurrence")}</button> : <InsertSavedImage key={versionId} photo={receipt.document} documents={documents} onInserted={note => setInsertions(old=>({...old,[versionId]:note.path}))} />}
             <button type="button" onClick={close}>
               {t("完成", "Done")}
             </button>
@@ -1238,7 +1255,7 @@ export default function ImageGeneration({
                 }
                 disabled={
                   !service ||
-                  (mode === "edit" && (!reference || loadingReference)) ||
+                  (mode === "edit" && (!reference || loadingReference || invalidRegion)) ||
                   !!working ||
                   !config.baseUrl.trim() ||
                   !config.model.trim() ||
@@ -1251,7 +1268,7 @@ export default function ImageGeneration({
                   ? t("正在生成…", "Generating…")
                   : mode === "edit"
                     ? t("核对参考图与服务", "Review edit request")
-                    : t("生成预览", "Generate preview")}
+                    : t("发送并生成 1 张", "Send and generate 1 image")}
               </button>
             )}
           </>

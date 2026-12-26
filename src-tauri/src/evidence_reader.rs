@@ -387,6 +387,7 @@ pub(crate) fn compatible_original_lines(question: &str, hit: &SearchResult) -> V
     allowed
 }
 
+#[cfg(any(test, feature = "desktop-e2e"))]
 pub(crate) fn prepare(question: &str, verified: &[SearchResult], char_budget: usize) -> Reading {
     prepare_facets(&split_facets(question), verified, char_budget)
 }

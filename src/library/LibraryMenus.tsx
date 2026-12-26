@@ -267,6 +267,7 @@ export function NewMenu({
   importDoc,
   openImages,
   topics,
+  compose,
 }: {
   disabled: boolean;
   space: string;
@@ -275,6 +276,7 @@ export function NewMenu({
   importDoc: () => void;
   openImages: () => void;
   topics?: () => void;
+  compose?: () => void;
 }) {
   const location = [space, ...folder.split("/")].filter(Boolean).join(" / ");
   const entries = [
@@ -321,6 +323,9 @@ export function NewMenu({
           );
         })}
         <hr />
+        {compose && <button type="button" role="menuitem" tabIndex={-1} onClick={compose}>
+          <Sparkles size={16} />{t("选资料写笔记","Write from sources")}
+        </button>}
         <button
           type="button"
           role="menuitem"

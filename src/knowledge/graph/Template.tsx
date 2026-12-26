@@ -13,7 +13,8 @@ function validText(s: unknown, max = 256, optional = false): s is string {
   );
 }
 // A template is additive. Ignore existing IDs and names, and never import data rows.
-export function additions(schema: Schema, raw: string): Schema {
+type Skipped={name:string; reason:string; target?:Field};
+export function additions(schema: Schema, raw: string, skipped?:Skipped[]): Schema {
   const invalid = () =>
     Error(
       t(
@@ -36,7 +37,10 @@ export function additions(schema: Schema, raw: string): Schema {
     folded = new Set(schema.types.map((k) => k.toLowerCase()));
   for (const type of data.types) {
     if (!validText(type)) throw invalid();
-    if (all.has(type)) continue;
+    if (all.has(type)) {
+      skipped?.push({name:type,reason:t("已有同名类型","Type already exists")});
+      continue;
+    }
     if (folded.has(type.toLowerCase())) throw invalid();
     all.add(type);
     folded.add(type.toLowerCase());
@@ -68,14 +72,15 @@ export function additions(schema: Schema, raw: string): Schema {
       (f.kind !== "number" && f.unit !== "")
     )
       throw invalid();
-    if (
-      [...schema.fields, ...extra.fields].some(
-        (x) =>
-          x.id.toLowerCase() === f.id.toLowerCase() ||
-          (x.from === f.from && x.name.toLowerCase() === f.name.toLowerCase()),
-      )
-    )
+    const duplicate = [...schema.fields, ...extra.fields].find(
+      x => x.id.toLowerCase() === f.id.toLowerCase() ||
+        (x.from === f.from && x.name.toLowerCase() === f.name.toLowerCase()));
+    if (duplicate) {
+      skipped?.push({name:f.from+" · "+f.name+" ("+f.id+")",
+        reason: duplicate.id.toLowerCase()===f.id.toLowerCase()?t("字段 ID 重复","Duplicate field ID"):t("同类型字段重名","Duplicate field name for this type"),
+        target:schema.fields.includes(duplicate)?duplicate:undefined});
       continue;
+    }
     const { id, name, from, kind, to, inverse, unit, hint, many } = f as Field;
     const names = new Set(
       [...schema.fields, ...extra.fields]
@@ -107,7 +112,8 @@ export function additions(schema: Schema, raw: string): Schema {
   return extra;
 }
 
-export default function Template() {
+export default function Template({locate}:{locate?:(field:Field)=>void}={}) {
+  const [skipped,setSkipped]=useState<Skipped[]>([]);
   const { g, change } = useGraph();
   const [text, fill] = useState(""),
     [message, say] = useState("");
@@ -115,7 +121,9 @@ export default function Template() {
   const proposed = preview?.base === g.schema ? preview.added : undefined;
   function check() {
     try {
-      const added = additions(g.schema, text);
+      const issues:Skipped[]=[];
+      const added = additions(g.schema, text,issues);
+      setSkipped(issues);
       if (!added.types.length && !added.fields.length) {
         say(t("没有新的定义。", "No new definitions."));
         return;
@@ -156,6 +164,7 @@ export default function Template() {
             value={text}
             onChange={(e) => {
               fill(e.target.value);
+              setSkipped([]);
               say("");
               setPreview(undefined);
             }}
@@ -173,6 +182,13 @@ export default function Template() {
           </button>
         )}
         {message && <small role="status">{message}</small>}
+        {!!skipped.length && <details open>
+          <summary>{t("跳过的定义","Skipped definitions")} · {skipped.length}</summary>
+          {skipped.map((item,i)=><div className="kg-line" key={i}>
+            <span>{item.name} · {item.reason}</span>
+            {item.target && locate && <button type="button" onClick={()=>locate(item.target!)}>{t("定位字段","Find field")} · {item.target.name}</button>}
+          </div>)}
+        </details>}
         {proposed && (
           <>
             <pre>{JSON.stringify(proposed, null, 2)}</pre>
@@ -189,6 +205,7 @@ export default function Template() {
                   },
                 });
                 fill("");
+                setSkipped([]);
                 setPreview(undefined);
                 say(t("已添加，请核对后保存。", "Added. Check before saving."));
               }}

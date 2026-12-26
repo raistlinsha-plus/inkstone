@@ -1013,3 +1013,93 @@
   border-radius:8px;background:var(--ui-selected);padding:6px 11px;border:0;
 }
 .companion-dialog .growth-visit:hover,.companion-dialog .companion-presence button:enabled:hover{background:var(--ui-hover)}
+
+/* Constrain the SVG itself as well as its flex item. Portraits must not
+   take the whole settings column when the browser uses their viewBox. */
+.companion-dialog .companion-profile > svg {
+  flex: none;
+  width: 96px;
+  height: 96px;
+}
+.companion-dialog .companion-profile > :not(svg, .stage-portrait) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.companion-dialog .companion-outfit-preview {
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  flex-direction: row;
+}
+.companion-dialog .companion-outfit-preview .stage-portrait {
+  width: 62px;
+  height: 62px;
+}
+.companion-dialog .companion-motion-state {
+  color: var(--ui-muted);
+  margin: 6px 0 14px;
+  font-size: 13px;
+}
+.companion-workspace-page .companion-dialog-content {
+  container: companion-body / inline-size;
+}
+.companion-dialog .companion-story-list { gap: 0; }
+.companion-dialog .companion-story-list article {
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  padding: 18px 0;
+  border-radius: 0;
+  min-width: 0;
+}
+.companion-dialog .companion-story-list article > span { font-size: 12px; }
+.companion-dialog .companion-story-list article p { margin-block: 5px 0; line-height: 1.7; }
+.companion-dialog .companion-story-list article button { margin-top: 10px; }
+@container companion-body (min-width: 510px) {
+  .companion-dialog .companion-story-list article {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    column-gap: 24px;
+  }
+  .companion-dialog .companion-story-list article > :not(button) { grid-column: 1; }
+  .companion-dialog .companion-story-list article > button {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+    margin: 0;
+  }
+}
+.companion-dialog .companion-album {
+  grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr));
+  gap: 14px;
+}
+.companion-dialog .companion-album button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.companion-dialog .companion-album button:disabled {
+  opacity: 1;
+  color: var(--ui-muted);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+}
+.companion-dialog .companion-album .motuan-bonus-placeholder {
+  aspect-ratio: auto;
+  height: clamp(78px,12vh,144px);
+  background: transparent;
+}
+.companion-dialog .companion-album small { font-size: 12px; line-height: 1.5; }
+.companion-dialog .companion-empty {
+  background: transparent;
+  border-top: 1px solid var(--ui-line);
+  padding: 20px 0;
+}
+.companion-dialog .companion-settings-grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr));
+  gap: 12px 18px;
+  margin-bottom: 14px;
+}
+.companion-dialog .companion-data-actions { gap: 8px; flex-wrap: wrap; }
+.companion-dialog .companion-check { line-height: 1.65; }
+.companion-dialog .companion-check input[type="checkbox"] { flex: none; }

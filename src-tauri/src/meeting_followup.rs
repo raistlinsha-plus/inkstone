@@ -1,5 +1,5 @@
 //! Review a saved meeting note before applying any change to a Markdown task.
-use crate::{assistant, calendar, documents, files, library, maintenance, AppState};
+use crate::{assistant, calendar, documents, library, maintenance, AppState};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -9,6 +9,8 @@ use std::{
 use tauri::State;
 use uuid::Uuid;
 
+#[cfg(test)]
+use crate::files;
 #[cfg(test)]
 mod tests;
 mod writes;

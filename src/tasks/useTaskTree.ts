@@ -30,7 +30,7 @@ import type { PersonalRecord } from "./personal";
 import { translate as t } from "../i18n";
 
 type Change = { id: string; expectedHash: string; content: string };
-type Undo = { tree: Tree; changes: Change[] };
+type Undo = { tree: Tree; changes: Change[]; label:string };
 type Panel =
   | { mode: "manage"; draft: ListSpec; remove?: boolean }
   | { mode: "pick"; ids: string[] }
@@ -217,11 +217,18 @@ export function useTaskTree(
         );
       }
       setTree({ ...next, revision: revision + 1 });
+      const affectedIds=new Set(changes.map(c=>c.id));
+      const affectedRows=items.filter(i=>affectedIds.has(i.row.task.id));
+      const changedLists=next.lists.length!==tree.lists.length || next.lists.some((l,i)=>JSON.stringify(l)!==JSON.stringify(tree.lists[i]));
+      const undoLabel=changes.length?t("批量修改","Batch edit")+" · "+changes.length+" · "+(affectedRows[0]?.row.task.title??""):
+        changedLists?t("清单变更","List change"):
+        JSON.stringify(next.filters)!==JSON.stringify(tree.filters)?t("筛选变更","Filter change"):t("任务层级、顺序或所属清单","Task hierarchy, order or lists");
       setUndo(
         undoing
           ? undefined
           : {
               tree,
+              label:undoLabel,
               changes: changes.map((c, i) => ({
                 id: c.id,
                 content: before.get(c.id) ?? "",
@@ -277,6 +284,9 @@ export function useTaskTree(
       if (next === tree) return;
       await commit(next);
       options.manualSort();
+      const parentId=next.nodes.find(n=>n.id===from)?.parentId;
+      const parent=parentId ? data.index.get(parentId) : undefined;
+      setMessage((data.index.get(from)?.item.row.task.title ?? "")+" · "+t("层级 ","Level ")+(parent ? parent.depth+2 : 1)+" · "+(parent?.item.row.task.title ?? t("顶层","Root")));
       if (to && drop === "child" && folded.has(to)) toggle(to);
     });
   }

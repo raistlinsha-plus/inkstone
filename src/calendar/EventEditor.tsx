@@ -6,7 +6,7 @@ import {
   repeatHint,
   type Scope,
 } from "./repeatRules";
-import { scheduleEvents, seriesOf } from "./eventSeries";
+import { scheduleEvents, seriesOf, seriesTargets } from "./eventSeries";
 import DateField from "./DateField";
 import { msg } from "../i18n";
 import { Temporal } from "temporal-polyfill";
@@ -29,6 +29,7 @@ import {
 interface Props {
   form?: EventEditing["form"];
   event?: CalendarEvent;
+  siblings?:CalendarEvent[];
   date?: string;
   initialTime?: string;
   initialAllDay?: boolean;
@@ -58,6 +59,7 @@ const zones = [
 ];
 export default function EventEditor({
   form,
+  siblings=[],
   event,
   date,
   initialTime = "09:00",
@@ -69,7 +71,12 @@ export default function EventEditor({
   onDelete,
   onCancel,
 }: Props) {
-  const saved = form?.values;
+  const local=useRef<EventEditing["form"]>({});
+  form ??= local.current;
+  const saved = form.values;
+  const [discard,setDiscard] = useState(false);
+  const [conversion,setConversion] = useState("");
+  const previousTime = useRef<{ start:string; end:string; lastDay:string; zone:string; startInstant:string|null; endInstant:string|null } | null>(null);
   const initialDate =
     date ??
     (event ? event.start.slice(0, 10) : dateInZone(new Date(), timeZone));
@@ -151,11 +158,19 @@ export default function EventEditor({
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const waiting = busy || saving;
+  const requestClose = () => {
+    if(waiting) return;
+    if(confirmDelete) return setConfirmDelete(false);
+    if(form.changed) return setDiscard(!discard);
+    onCancel();
+  };
   const changeStart = (value: string) => {
+    setConversion("");
     setStart(value);
     setStartInstant(null);
   };
   const changeEnd = (value: string) => {
+    setConversion("");
     setEnd(value);
     setEndInstant(null);
   };
@@ -221,6 +236,15 @@ export default function EventEditor({
         /* Incomplete user input remains for validation. */
       }
     }
+    setConversion("");
+    const prev = previousTime.current;
+    if(value) previousTime.current = {start,end,lastDay,zone,startInstant,endInstant};
+    else if(prev && prev.zone===zone && prev.start.slice(0,10)===start && prev.lastDay===end){
+      setAllDay(false);
+      setStart(prev.start); setEnd(prev.end);
+      setStartInstant(prev.startInstant); setEndInstant(prev.endInstant);
+      return;
+    }
     setAllDay(value);
     setStartInstant(null);
     setEndInstant(null);
@@ -235,22 +259,21 @@ export default function EventEditor({
   const changeZone = (value: string) => {
     if (!allDay && validTimeZone(zone) && validTimeZone(value)) {
       try {
-        const instant = timedValue(start, "start");
-        setStart(dateTimeInput(instant, value));
-        setStartInstant(instant);
-      } catch {
-        /* Incomplete user input remains for validation. */
-      }
-      try {
-        const instant = timedValue(end, "end");
-        setEnd(dateTimeInput(instant, value));
-        setEndInstant(instant);
-      } catch {
-        /* Incomplete user input remains for validation. */
+        const a=timedValue(start,"start"), b=timedValue(end,"end");
+        const from=dateTimeInput(a,value), to=dateTimeInput(b,value);
+        setConversion(zone+" "+start+" – "+end+" → "+value+" "+from+" – "+to);
+        setStart(from); setEnd(to); setStartInstant(a); setEndInstant(b);
+      } catch(error) {
+        setConversion("");
+        setError(error instanceof Error ? error.message : String(error));
+        return;
       }
     }
+    setError("");
     setZone(value);
   };
+  const related = series && event ? siblings.filter(row=>seriesOf(row)?.root===series.root) : [];
+  const affected = event ? seriesTargets(related,event,scope).length+1 : 1;
   return (
     <form
       className="calendar-event-editor"
@@ -262,7 +285,7 @@ export default function EventEditor({
       onKeyDown={(e) => {
         if (e.key === "Escape" && !waiting && !isImeEvent(e.nativeEvent)) {
           e.stopPropagation();
-          onCancel();
+          requestClose();
         }
       }}
     >
@@ -270,7 +293,7 @@ export default function EventEditor({
         <h3>{event ? msg("编辑事项") : msg("新增事项")}</h3>
         <button
           type="button"
-          onClick={onCancel}
+          onClick={requestClose}
           disabled={waiting}
           aria-label={msg("关闭事项编辑")}
         >
@@ -363,6 +386,8 @@ export default function EventEditor({
           </select>
         </label>
       </div>
+      {conversion && <small role="status">{conversion}</small>}
+      {!allDay && start.slice(0,10)!==end.slice(0,10) && <small>{t("跨日事项，结束时间为次日或更晚。","Spans multiple dates. Check the end date.")}</small>}
       {!event ? (
         <div className="event-repeat">
           <label>
@@ -418,6 +443,7 @@ export default function EventEditor({
                 "仅同步日期和时间的变化，保留已完成、已取消及其他单独改期的日程。",
                 "Only time shifts carry over. Done, cancelled and separately moved events stay put.",
               )}
+              {related.length>0 && <span role="status"> {t("改期涉及","Rescheduling affects")} {affected}/{related.length} · {t("其余保持不变","Unchanged")} {related.length-affected}</span>}
             </small>
           </label>
         )
@@ -439,7 +465,7 @@ export default function EventEditor({
         </p>
       )}
       <div className="calendar-form-actions">
-        <button type="button" onClick={onCancel} disabled={waiting}>
+        <button type="button" onClick={requestClose} disabled={waiting}>
           {msg("取消")}
         </button>
         <button
@@ -454,15 +480,22 @@ export default function EventEditor({
             type="button"
             className="calendar-danger"
             disabled={waiting || stale}
-            onClick={() => setConfirmDelete(true)}
+            onClick={() => {setDiscard(false);setConfirmDelete(true)}}
           >
-            {msg("删除事项")}
+            {series ? t("仅删除本次","Delete this occurrence only") : msg("删除事项")}
           </button>
         )}
       </div>
+      {discard && (
+        <div className="calendar-delete-confirm" role="alert">
+          <span>{t("放弃未保存的修改？", "Discard unsaved changes?")}</span>
+          <button type="button" autoFocus disabled={waiting} onClick={()=>setDiscard(false)}>{t("继续编辑","Continue editing")}</button>
+          <button type="button" className="calendar-danger" disabled={waiting} onClick={onCancel}>{t("放弃修改","Discard")}</button>
+        </div>
+      )}
       {confirmDelete && (
         <div className="calendar-delete-confirm" role="alert">
-          <span>{msg("删除此事项？可通过文档撤销恢复。")}</span>
+          <span>{event && event.start.slice(0,10)} · {series ? t("仅删除本次，其他日期保留。","Only this occurrence will be deleted.") : msg("删除此事项？可通过文档撤销恢复。")}</span>
           <button
             type="button"
             autoFocus

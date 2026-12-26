@@ -781,7 +781,7 @@ test("Wiki guards dirty close, backdrop and Escape; keep, discard and save have 
   });
   render(<WikiPanel projectId="space" workspaceRoot={root} view={view} onOpenSource={vi.fn()} onImport={vi.fn()} onClose={onClose}/>);
   fireEvent.click(await screen.findByRole("button", {name:"资料范围"}));
-  const topic = await screen.findByRole("textbox", {name:"关注主题"});
+  const topic = await screen.findByRole("textbox", {name:"关注的知识专题"});
   fireEvent.change(topic, {target:{value:"暂存主题"}});
   fireEvent.keyDown(document, {key:"Escape"});
   const dialog = () => within(screen.getByRole("dialog", {name:"保存 Wiki 更改？"}));

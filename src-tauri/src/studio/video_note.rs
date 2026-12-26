@@ -17,6 +17,7 @@ pub struct Preview {
     id: String,
     note: String,
     note_hash: String,
+    tail: String,
     hash: String,
     bytes: u64,
     markdown: String,
@@ -60,6 +61,7 @@ fn preview(data: &Path, id: &str, path: &Path, note: &str) -> Result<Preview> {
     Ok(Preview {
         id: id.to_owned(),
         note: note.to_owned(),
+        tail: contents.content.trim_end().chars().rev().take(120).collect::<String>().chars().rev().collect(),
         note_hash: contents.hash,
         hash,
         bytes,

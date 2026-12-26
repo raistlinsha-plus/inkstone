@@ -168,3 +168,10 @@ test("at quota users can still review a different chapter locally and back out",
   );
   expect(submit).not.toHaveBeenCalled();
 });
+
+test("drag selection preserves scalar offsets, base line and multi-line boundaries",async()=>{
+  const {excerptSelection}=await import("./TopicReading");
+  expect(excerptSelection("甲😀乙丙", {startLine:9,endLine:9,startChar:3601},1,4)).toEqual({startLine:9,endLine:9,startChar:3602,endChar:3603});
+  expect(excerptSelection("甲\n乙\n丙", {startLine:5,endLine:7},1,5)).toEqual({startLine:6,endLine:7});
+  expect(excerptSelection("甲\n乙", {startLine:5,endLine:6},0,2)).toEqual({startLine:5,endLine:5,startChar:1,endChar:1});
+});

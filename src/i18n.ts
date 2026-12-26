@@ -1,5 +1,5 @@
 import english from "./locales/en.json";
-import catalog from "./locales/ui.json";
+
 import { useSyncExternalStore } from "react";
 
 export const languageNames = {
@@ -22,7 +22,19 @@ export const isChinese = (language: Language) =>
 // The source Chinese string is the stable key, with the English variant
 // appended for context when the same string has multiple uses.
 const column = { "zh-TW": 0, ja: 1, ko: 2, es: 3, fr: 4, de: 5 } as const;
-const labels: Readonly<Record<string, readonly string[]>> = catalog;
+let labels: Readonly<Record<string, readonly string[]>> = {};
+let catalogReady = false;
+let loading: Promise<void> | undefined;
+function loadCatalog() {
+  return (loading ??= import("./locales/ui.json")
+    .then(({ default: catalog }) => {
+      labels = catalog;
+      catalogReady = true;
+    })
+    .finally(() => {
+      loading = undefined;
+    }));
+}
 
 export type LanguagePreference = Language | "system";
 
@@ -73,6 +85,8 @@ let snapshot = {
   language: "zh-CN" as Language,
   preference: "system" as LanguagePreference,
   region: "zh-CN",
+  localeError: false,
+  pendingLanguage: undefined as LanguagePreference | undefined,
 };
 const current = () => snapshot;
 // Source-language message IDs keep translated UI copy separate from document data.
@@ -149,18 +163,56 @@ export function useLocale() {
   return { ...state, setPreference: setLanguagePreference, t: translate };
 }
 
-function apply(preference: LanguagePreference) {
-  const language = resolveLanguage(preference, systemLanguages());
-  const region = systemRegion();
-  document.documentElement.lang = language;
+let generation = 0;
+let requested = snapshot.preference;
+let ready = Promise.resolve();
+function publish(next: typeof snapshot) {
   if (
-    snapshot.language === language &&
-    snapshot.preference === preference &&
-    snapshot.region === region
+    (Object.keys(next) as (keyof typeof next)[]).every(
+      (k) => next[k] === snapshot[k],
+    )
   )
     return;
-  snapshot = { language, preference, region };
+  snapshot = next;
   listeners.forEach((listener) => listener());
+}
+function apply(preference: LanguagePreference) {
+  requested = preference;
+  const sequence = ++generation;
+  const language = resolveLanguage(preference, systemLanguages());
+  const region = systemRegion();
+  const activate = (localeError: boolean) => {
+    if (sequence !== generation) return;
+    // Keep the current language on failure, including the default language at startup.
+    const active = localeError ? snapshot.language : language;
+    document.documentElement.lang = active;
+    publish({
+      language: active,
+      preference,
+      region,
+      localeError,
+      pendingLanguage: undefined,
+    });
+  };
+  if (language === "zh-CN" || language === "en" || catalogReady) {
+    ready = Promise.resolve();
+    activate(false);
+  } else {
+    ready = loadCatalog().then(
+      () => activate(false),
+      () => activate(true),
+    );
+    publish({ ...snapshot, pendingLanguage: preference, localeError: false });
+  }
+  return ready;
+}
+// An OS event or a newer preference may supersede the initial async load.
+export async function localeReady() {
+  let active;
+  do {
+    active = ready;
+    await active;
+  } while (active !== ready);
 }
 export function setLanguagePreference(preference: LanguagePreference) {
   try {
@@ -168,7 +220,7 @@ export function setLanguagePreference(preference: LanguagePreference) {
   } catch {
     /* The window preference still applies. */
   }
-  apply(preference);
+  void apply(preference);
 }
 function savedPreference(): LanguagePreference {
   try {
@@ -186,13 +238,14 @@ function savedPreference(): LanguagePreference {
 }
 export function initializeLocale() {
   apply(savedPreference());
-  const changed = () => apply(snapshot.preference);
+  const changed = () => apply(requested);
   const stored = (event: StorageEvent) => {
     if (!event.key || event.key === preferenceKey) apply(savedPreference());
   };
   window.addEventListener("languagechange", changed);
   window.addEventListener("storage", stored);
   return () => {
+    generation++;
     window.removeEventListener("languagechange", changed);
     window.removeEventListener("storage", stored);
   };

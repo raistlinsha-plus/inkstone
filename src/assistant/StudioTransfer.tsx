@@ -38,6 +38,9 @@ type PanelProps = {
   onReload: (restored?: string) => Promise<void>;
   disabled?: boolean;
   work?: { name: string };
+  names?: Record<string,string>;
+  inspect?: (id:string)=>void;
+  pending?: {id:string; label:string; reason:string}[];
   readOnly?: boolean;
   issues?: string[];
 };
@@ -50,7 +53,7 @@ export function StudioTransfer({
   work,
   disabled,
   readOnly,
-  issues = [],
+  issues = [], names = {}, inspect, pending = [],
 }: PanelProps) {
   const [result, setResult] = useState<Transfer>();
   const [error, setError] = useState("");
@@ -168,6 +171,12 @@ export function StudioTransfer({
               "Parts include available assets, prompts, choices and branches in this space. Each holds up to 64 assets totalling at most 512 MiB. Download pending clips from Recent first. Orders and keys stay private.",
             )}
           </small>
+          {pending.length > 0 && <details>
+            <summary>{t("未包含的短片","Excluded clips")} · {pending.length}</summary>
+            {pending.map(clip => <button type="button" disabled={busy || disabled} key={clip.id} onClick={() => inspect?.(clip.id)}>
+              {clip.label} · {clip.reason === "completed" ? t("待取回","Pending download") : clip.reason}
+            </button>)}
+          </details>}
           {warnings.length > 0 && (
             <details>
               <summary>
@@ -175,7 +184,9 @@ export function StudioTransfer({
               </summary>
               <ul>
                 {warnings.map((id) => (
-                  <li key={id}>{id}</li>
+                  <li key={id}>{names[id] && inspect
+                    ? <button type="button" disabled={busy || disabled} onClick={() => inspect(id)}>{names[id]}</button>
+                    : id}</li>
                 ))}
               </ul>
             </details>

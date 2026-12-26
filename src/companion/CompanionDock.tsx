@@ -41,8 +41,9 @@ import {
 import "./companion.css";
 
 import ExperienceJournal from "./ExperienceJournal";
-import MotuanStudy, { closeStudy } from "./MotuanStudy";
-import { DeliveryPreference } from "./StudyGifts";
+import PreferenceEditor from "./PreferenceEditor";
+import MotuanStudy, { closeStudy, desktopAvailable,desktopState } from "./MotuanStudy";
+import { DeliveryPreference,stopDelivery,deliveryEnabled,restoreDelivery } from "./StudyGifts";
 import CompanionPet from "./CompanionPet";
 import CharacterSprite from "./CharacterSprite";
 import { loadCompanionState } from "./state";
@@ -165,6 +166,7 @@ export default function CompanionDock({
   };
 }) {
   const { language, t } = useLocale();
+  const journalDrafts = useRef(new Map<string,string>());
   const [snapshot, updateSnapshot] = useState<Snapshot | null>(null),
     [view, setView] = useState<View | null>(null),
     [error, setError] = useState(""),
@@ -182,6 +184,30 @@ export default function CompanionDock({
   const managed = surface !== undefined;
   const requestedPage = useRef<View>("pet");
   const [quietNotice, setQuietNotice] = useState("");
+  const [showAfterChoice,setShowAfterChoice]=useState(false);
+  const [keepNotes,setKeepNotes]=useState(false);
+  const [quietBusy,setQuietBusy]=useState(false);
+  const [desktop,setDesktop]=useState<boolean|null>(null);
+  const [lastLayout,setLastLayout]=useState<{pet:boolean;desktop:boolean;notes:boolean}|null>(null);
+  const [systemReduced,setSystemReduced]=useState(false);
+  useEffect(()=>{
+    const query=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if(!query)return;
+    const changed=()=>setSystemReduced(query.matches);
+    changed();
+    query.addEventListener?.("change",changed);
+    return ()=>query.removeEventListener?.("change",changed);
+  },[]);
+  useEffect(()=>{
+    if(view==="choose"){setShowAfterChoice(!!snapshot?.settings.enabled && petGeneration===snapshot.generation);setKeepNotes(false)}
+    if(view!=="settings" && view!=="pet")return;
+    let live=true;
+    const read=()=>void desktopState().then(state=>{if(live)setDesktop(state)},()=>{if(live)setDesktop(null)});
+    read();
+    window.addEventListener("focus",read);
+    return ()=>{live=false;window.removeEventListener("focus",read)};
+  },[view]);
+  useEffect(()=>{setLastLayout(null);setQuietNotice("")},[snapshot?.settings.characterId,snapshot?.settings.enabled,snapshot?.generation]);
   const setPet = (visible: boolean) => {
     setQuietNotice("");
     const generation = visible ? (snapshot?.generation ?? null) : null;
@@ -480,7 +506,7 @@ export default function CompanionDock({
     }
   }
   const retry = (p: Pending) => {
-    if (!snapshot || !workspace) return;
+    if (!snapshot || !workspace || p.receipt.spaceId !== workspace.managedProjectId) return;
     void run(
       () =>
         confirmReceipt(root, contextOf(snapshot), {
@@ -563,18 +589,8 @@ export default function CompanionDock({
   };
   const exportData = () =>
     void run(
-      () => invoke<string>("companion_export"),
-      (raw) => {
-        const a = document.createElement("a"),
-          url = URL.createObjectURL(
-            new Blob([raw], { type: "application/json" }),
-          );
-        a.href = url;
-        a.download = "Inkstone-同伴数据.json";
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setNotice(msg("同伴数据已导出；不包含API密钥或工作正文。"));
-      },
+      () => invoke<boolean>("companion_export"),
+      (saved) => setNotice(saved === true ? t("同伴数据已保存为 JSON。","Companion data saved as JSON.") : t("已取消导出。","Export cancelled.")),
     );
   const episodes = seasonEpisodes(role, language);
   const episode = episodes[stage];
@@ -586,6 +602,29 @@ export default function CompanionDock({
     (!!settings?.enabled && snapshot?.eligible === stageNumber);
   const petEnabled =
     !!snapshot && !!settings?.enabled && petGeneration === snapshot.generation;
+  const silence = async (restore=false) => {
+    if(quietBusy || !settings)return;
+    setQuietBusy(true);
+    const prior=restore ? lastLayout:null;
+    const failures:string[]=[];
+    if(!restore && !lastLayout){
+      const visible=await desktopState().catch(()=>desktop);
+      setLastLayout({pet:petEnabled,desktop:visible===true,notes:deliveryEnabled()});
+    }
+    setPet(!!prior?.pet);
+    setMilestone(false);
+    if(!(prior?.notes?restoreDelivery(role==="aji"):stopDelivery())) failures.push(t("创作纸签","Creation notes"));
+    try {
+      const state=await desktopState(prior?.desktop?"show":"hide",role==="aji",!isChinese(language));
+      setDesktop(state);
+      if(state!==!!prior?.desktop)failures.push(t("桌面小窗","Desktop window"));
+    } catch {setDesktop(null);failures.push(t("桌面小窗","Desktop window"))}
+    setQuietNotice(failures.length ? t("未能确认，请重试 · ","Could not confirm. Retry · ")+failures.join(" · "):
+      restore?t("已恢复上次显示组合。","Previous visibility restored."):t("已关闭文档桌宠、桌面小窗及创作纸签。","Document pet, desktop window and creation notes are off."));
+    if(restore && !failures.length)setLastLayout(null);
+    setQuietBusy(false);
+  };
+  const visibilityLabel = t("文档页边","Document edge")+" · "+(petEnabled?t("显示","Shown"):t("已收起","Hidden"))+"　"+t("系统桌面","System desktop")+" · "+(!desktopAvailable()?t("不可用","Unavailable"):desktop===null?t("状态未知","Unknown"):desktop?t("显示","Shown"):t("已收起","Hidden"));
   const closeView = () => {
     setNotice("");
     receipt.dismiss();
@@ -601,7 +640,7 @@ export default function CompanionDock({
       : view === "story" || view === "cg"
         ? (episode?.title ?? msg("角色故事"))
         : msg((view && viewTitles[view]) || "书房手札");
-  const pending = snapshot?.pending ?? [];
+  const pending = snapshot?.pending.filter(p => !!workspace?.managedProjectId && p.receipt.spaceId === workspace.managedProjectId) ?? [];
   const activityLabel = pending.length
     ? msg("工作已保存，经历待保存")
     : activity === "blocked"
@@ -710,7 +749,7 @@ export default function CompanionDock({
       <CompanionPet
         role={role}
         outfit={outfit}
-        moving={settings.mode === "gentle" && !settings.reducedMotion}
+        moving={settings.mode === "gentle" && !settings.reducedMotion && !systemReduced}
         quiet={settings.mode === "focus"}
         milestone={milestone}
         activity={activity}
@@ -784,7 +823,7 @@ export default function CompanionDock({
                       : "idle"
                 }
                 outfit={outfit}
-                animate={settings.mode === "gentle" && !settings.reducedMotion}
+                animate={settings.mode === "gentle" && !settings.reducedMotion && !systemReduced}
               />
               <div>
                 <strong>
@@ -829,7 +868,7 @@ export default function CompanionDock({
                     {msg("最近一起完成 ·")} {recall.recent.day}
                   </small>
                   <strong>{recall.recent.text}</strong>
-                  <small>{msg("来自本空间已确认的手札 · 查看来源")}</small>
+                  <small>{t("本空间手札 · 查看经历","Journal in this space · View experience")}</small>
                 </span>
               </button>
             )}
@@ -849,7 +888,7 @@ export default function CompanionDock({
                   }
                   onClick={startPreview}
                 >
-                  {t("记录文档完成", "Record document completion")}
+                  {msg("记录本次完成")}
                 </button>
               </div>
             )}
@@ -889,7 +928,7 @@ export default function CompanionDock({
                   }
                   onClick={startPreview}
                 >
-                  {t("记录文档完成", "Record document completion")}
+                  {msg("记录本次完成")}
                 </button>
               </div>
             )}
@@ -1014,11 +1053,19 @@ export default function CompanionDock({
               </p>
             )}
             {view === "choose" && snapshot && (
+              <>
               <CharacterPicker
                 pond={snapshot.pond}
                 selected={selected}
                 onSelect={setSelected}
               />
+              <p>{t("确认后打开","After confirmation, open")} · {selected==="aji"?t("小书房","Study"):snapshot.roles[selected]?.read.includes(0)?msg("成长"):msg("角色故事")}</p>
+              <label className="companion-check"><input type="checkbox" checked={showAfterChoice} onChange={e=>setShowAfterChoice(e.target.checked)}/>{t("在文档里显示","Show in documents")}</label>
+              {role!==selected && <>
+                <p>{t("保留各角色的故事与装扮，共享成长进度。切换后收起桌面小窗。","Stories and outfits are kept for each role. Growth is shared. The desktop window will close.")}</p>
+                {deliveryEnabled() && <label className="companion-check"><input type="checkbox" checked={keepNotes} onChange={e=>setKeepNotes(e.target.checked)}/>{t("切换后仍接收创作纸签（不选则关闭）","Keep creation notes on for the new companion (otherwise off)")}</label>}
+              </>}
+              </>
             )}
             {view === "study" && snapshot && (
               <MotuanStudy
@@ -1030,7 +1077,7 @@ export default function CompanionDock({
                   setSelected("aji");
                   setView("choose");
                 }}
-                animate={settings?.mode === "gentle" && !settings.reducedMotion}
+                animate={settings?.mode === "gentle" && !settings.reducedMotion && !systemReduced}
               />
             )}
             {view === "pet" && snapshot && (
@@ -1041,7 +1088,7 @@ export default function CompanionDock({
                     outfit={outfit}
                     mood={milestone ? "milestone" : "idle"}
                     animate={
-                      settings?.mode === "gentle" && !settings.reducedMotion
+                      settings?.mode === "gentle" && !settings.reducedMotion && !systemReduced
                     }
                   />
                   <div>
@@ -1101,7 +1148,7 @@ export default function CompanionDock({
                         }
                         onClick={startPreview}
                       >
-                        {t("记录文档完成", "Record document completion")}
+                        {msg("记录本次完成")}
                       </button>
                     </>
                   )}
@@ -1125,7 +1172,7 @@ export default function CompanionDock({
                         {msg("最近一起完成 ·")} {recall.recent.day}
                       </small>
                       <strong>{recall.recent.text}</strong>
-                      <small>{msg("来自本空间已确认的手札 · 查看来源")}</small>
+                      <small>{t("本空间手札 · 查看经历","Journal in this space · View experience")}</small>
                     </span>
                   </button>
                 )}
@@ -1159,6 +1206,9 @@ export default function CompanionDock({
             )}
             {view === "journal" && snapshot && (
               <ExperienceJournal
+                key={snapshot.generation + ":" + workspace?.managedProjectId}
+                drafts={journalDrafts.current}
+                spaces={libraryRevision?.projects}
                 snapshot={snapshot}
                 spaceId={workspace?.managedProjectId}
                 busy={busy}
@@ -1287,6 +1337,11 @@ export default function CompanionDock({
             {view === "preview" && workReceipt}
             {view === "settings" && snapshot && (
               <>
+                {settings?.enabled && <div className="companion-profile companion-outfit-preview">
+                  <div className="stage-portrait"><CharacterSprite role={role} outfit={outfit} mood="idle" animate={false}/></div>
+                  <strong>{r.name} · {stageNames()[outfit]}</strong>
+                </div>}
+                <p role="status" className="companion-motion-state">{systemReduced?t("系统已减少动态","System reduced motion"):settings?.reducedMotion?t("已在应用内减少动态","Reduced motion enabled"):settings?.mode==="focus"?t("专注模式，形象静止","Focus mode, still portrait"):t("温和陪伴，动态开启","Gentle mode, motion enabled")}</p>
                 <div className="companion-settings-grid">
                   <label>
                     {msg("陪伴模式")}
@@ -1345,6 +1400,7 @@ export default function CompanionDock({
                   onChange={() => setQuietNotice("")}
                 >
                   <strong>{t("显示与通知", "Visibility and notes")}</strong>
+                  <p role="status">{visibilityLabel}</p>
                   <label className="companion-check">
                     <input
                       type="checkbox"
@@ -1363,25 +1419,12 @@ export default function CompanionDock({
                   </p>
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setPet(false);
-                      setMilestone(false);
-                      setQuietNotice(
-                        closeStudy()
-                          ? t(
-                              "已静默，可分别重新开启。",
-                              "Silenced. Turn each back on separately.",
-                            )
-                          : t(
-                              "无法保存静默设置。",
-                              "Could not save silence settings.",
-                            ),
-                      );
-                    }}
+                    disabled={busy || quietBusy}
+                    onClick={()=>void silence()}
                   >
                     {t("全部静默", "Silence all")}
                   </button>
+                  {lastLayout && settings?.enabled && <button type="button" disabled={busy || quietBusy} onClick={()=>void silence(true)}>{t("恢复上次显示组合","Restore previous visibility")}</button>}
                   <small role="status">{quietNotice}</small>
                 </div>
                 <label className="companion-check">
@@ -1408,7 +1451,7 @@ export default function CompanionDock({
                 >
                   {msg("更换角色")}
                 </button>
-                <label>
+                <label className="companion-check">
                   <input
                     type="checkbox"
                     checked={!!snapshot.recallEnabled}
@@ -1433,8 +1476,15 @@ export default function CompanionDock({
                   )}
                 </p>
                 <p className="companion-note">
-                  {msg("回答偏好可在问答工具栏中管理。")}
+                  {t("旧称呼不用于生成回答。可在此处或问答工具栏管理回答偏好。","Legacy nicknames do not affect responses. Manage answer preferences here or in the chat toolbar.")}
                 </p>
+                <details><summary>{t("管理回答偏好","Manage response preferences")}</summary>
+                  <PreferenceEditor snapshot={{...snapshot,preferences:snapshot.preferences.filter(p=>p.key!=="nickname")}} workspace={workspace??null} busy={busy} onWrite={async input=>{
+                    let ok=false;
+                    await run(()=>invoke<Snapshot>("companion_preference",{input}),s=>{setSnapshot(s);ok=true});
+                    return ok;
+                  }}/>
+                </details>
                 {snapshot.preferences
                   .filter((preference) => preference.key === "nickname")
                   .map((preference) => (
@@ -1462,6 +1512,7 @@ export default function CompanionDock({
                       </button>
                     </div>
                   ))}
+                <p>{t("JSON 含全部空间的经历、待存文字、成长记录、故事进度和偏好，请妥善保管。它不含工作正文、API 密钥、未保存草稿及本机显示设置，仅供查阅，无法导回恢复。","The JSON contains all spaces’ experiences, pending text, progress, stories and preferences. Keep it private. Excludes document bodies, API keys, drafts and local display settings. For reference only, with no import or restore.")}</p>
                 <div className="companion-data-actions">
                   <button disabled={busy} onClick={exportData}>
                     {msg("导出同伴数据")}
@@ -1474,13 +1525,14 @@ export default function CompanionDock({
             )}
             {view === "reset" && (
               <>
+                <p>{t("所有空间的同伴记录和草稿都会清空。导出的 JSON 只能查阅，无法用于恢复。","Companion records and drafts in all spaces will be cleared. Exported JSON cannot restore them.")}</p>
                 <p>
                   {t(
                     "小书房的摆设也会一并清空。",
                     "Study decorations will also be reset.",
                   )}
-                  {msg(
-                    "将清除同伴设置、经历卡、去重账本、故事进度、形象/CG解锁、偏好与待存内容。",
+                  {t(
+                    "将清除同伴设置、经历卡、去重账本、故事进度、形象及插画解锁、偏好与待存内容。","Clears settings, cards, history, stories, unlocked outfits and illustrations, preferences and pending text.",
                   )}
                 </p>
                 <p>
@@ -1533,9 +1585,11 @@ export default function CompanionDock({
                         }),
                       (s) => {
                         setSnapshot(s);
+                        setPet(showAfterChoice);
                         if (selected !== role) {
                           setMilestone(false);
                           closeStudy();
+                          if(keepNotes && !restoreDelivery(selected==="aji"))setError(t("未能恢复创作纸签。","Could not restore creation notes."));
                         }
                         setStage(0);
                         setChoice(null);
@@ -1587,6 +1641,7 @@ export default function CompanionDock({
                           }),
                         (s) => {
                           setSnapshot(s);
+                          journalDrafts.current.clear();
                           setMilestone(false);
                           setPet(false);
                           closeStudy(true);

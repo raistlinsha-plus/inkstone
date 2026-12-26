@@ -60,3 +60,9 @@ test("local trial compares preview results without applying and saves only the c
   fireEvent.click(screen.getByText("清除问题集"));
   expect(localStorage.length).toBe(0);
 });
+
+test("paste either separator into the same test set; unscored questions stay separate", () => {
+  expect(questions("哪天验收｜周五\n另一个问题 | 周六\n待核对")).toEqual([
+    {q:"哪天验收",expected:"周五"}, {q:"另一个问题",expected:"周六"}, {q:"待核对",expected:""}
+  ]);
+});

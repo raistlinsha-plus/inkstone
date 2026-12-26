@@ -60,3 +60,22 @@ test("mindmap node draft survives mode disposal without writing to Markdown", ()
   ).toBe("未提交节点");
   expect(apply).not.toHaveBeenCalled();
 });
+
+test("node editing is contextual, keeps IME drafts and confirms with Enter", () => {
+  const source = "# 课题\n\n- 旧名\n- 分支\n";
+  const apply = vi.fn();
+  const {container} = render(<Mindmap source={source} onApply={apply} />);
+  expect(container.querySelector(".mind-editor")).toBeNull();
+  const id = flattenMind(outlineTree(source)).find(n => n.label === "旧名")!.id;
+  const choose = screen.getByLabelText("脑图节点");
+  fireEvent.change(choose,{target:{value:id}});
+  const input = screen.getByLabelText("脑图节点名称");
+  fireEvent.change(input,{target:{value:"选字"}});
+  fireEvent.keyDown(input,{key:"Enter",isComposing:true,keyCode:229});
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.change(choose,{target:{value:""}});
+  expect(screen.getByLabelText("脑图节点名称")).toBe(input);
+  fireEvent.keyDown(input,{key:"Enter"});
+  expect(apply).toHaveBeenCalledWith(source,source.replace("旧名","选字"));
+  expect(container.querySelector(".mind-pop")).toBeNull();
+});

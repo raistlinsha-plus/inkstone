@@ -282,3 +282,17 @@ test("a saved generated image stays viewable and unfinished local recognition ca
   expect(request).toHaveBeenCalledWith("media_image_ocr", { projectId: "inbox", documentId: photo.id, start: true });
   expect(screen.getByRole("img", { name: "Notice.png" })).toBeTruthy();
 });
+
+test("OCR corrections save as a separate note without altering the image",async()=>{
+  const photo=doc("temp.jpg.md"), saved=doc("proof.md"), append=vi.fn(), open=vi.fn();
+  request.mockImplementation(async cmd=>cmd==="library_create_document"?saved:visionFixture(cmd));
+  render(<MediaViewer path={photo.path} documents={[photo]} content={"## 图中文字\n原字"} open={open} append={append}/>);
+  fireEvent.click(screen.getByRole("button",{name:"查看文字"}));
+  fireEvent.click(screen.getByRole("button",{name:"另存校对稿"}));
+  fireEvent.change(screen.getByLabelText("校对文字"),{target:{value:"新字"}});
+  fireEvent.click(screen.getByRole("button",{name:"另存为新笔记"}));
+  fireEvent.click(await screen.findByRole("button",{name:"打开校对稿"}));
+  expect(open).toHaveBeenCalledWith(saved);
+  expect(append).not.toHaveBeenCalled();
+  expect(screen.getByText("原字")).toBeTruthy();
+});

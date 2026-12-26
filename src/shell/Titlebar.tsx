@@ -1,5 +1,13 @@
+import { useState } from "react";
+import { createPortal } from "react-dom";
+import ModalDialog from "../ModalDialog";
 import { msg, useLocale } from "../i18n";
-import { PanelRightClose, PanelRightOpen, SquarePen, Search } from "lucide-react";
+import {
+  PanelRightClose,
+  PanelRightOpen,
+  SquarePen,
+  Search,
+} from "lucide-react";
 import { version } from "../../package.json";
 export default function Titlebar({
   sidebarToggle,
@@ -8,49 +16,123 @@ export default function Titlebar({
   onToggle,
   onSearch,
   onQuickNote,
+  onBackup, onDesk, atDesk,
 }: {
   sidebarToggle?: React.ReactNode;
   workspaceName?: string;
   panelOpen: boolean;
   onToggle: () => void;
+  onDesk?:()=>void; atDesk?:boolean;
+  onBackup?: () => void;
   onQuickNote?: () => void;
   onSearch?: () => void;
 }) {
+  const [about, show] = useState(false);
   const { language, t } = useLocale();
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="traffic-space" data-tauri-drag-region />
       <div className="titlebar-sidebar-control">{sidebarToggle}</div>
-      <span className="titlebar-name" data-tauri-drag-region>
+      <button type="button" className="titlebar-name desk-link" disabled={!onDesk}
+        aria-label={atDesk ? t("返回工作区","Back to workspace") : t("回到书桌","Go to desk")}
+        title={atDesk ? t("返回工作区","Back to workspace") : t("回到书桌","Go to desk")}
+        onMouseDown={e=>e.preventDefault()} onClick={onDesk}>
         {(language === "zh-CN" || language === "zh-TW") && (
           <>
             {language === "zh-TW" ? "硯臺" : "砚台"} <span>/</span>{" "}
           </>
         )}
         Inkstone
-      </span>
-      <span
+      </button>
+      <button
+        type="button"
         className="app-version"
-        title={msg("当前运行的应用版本")}
-        data-tauri-drag-region
+        aria-haspopup="dialog"
+        title={t("版本与更新说明", "Version and release notes")}
+        onClick={() => show(true)}
       >
         v{version}
-      </span>
+      </button>
+      {about &&
+        createPortal(
+          <ModalDialog
+            label={t("版本与更新说明", "Version and release notes")}
+            className="release-guide"
+            onClose={() => show(false)}
+          >
+            <h2>Inkstone　v{version}</h2>
+            <h3>{t("此版本的变化", "In this version")}</h3>
+            <p>
+              {t(
+                "点击左上角 Inkstone 回到书桌。选中文本可写读书笔记或预览改写范围。搜索中可整理案头，备份时可核对覆盖内容。",
+                "Click Inkstone to return to your desk. Take reading notes from a selection, review writing scopes, group materials in Search and check backup coverage.",
+              )}
+            </p>
+            {/Mac/i.test(navigator.platform) && (
+              <p>
+                {t(
+                  "点击红色关闭按钮会最小化窗口。按 ⌘Q 退出应用，可在退出前处理未保存的编辑。",
+                  "The red close button minimizes the window. Use ⌘Q to quit and review unsaved changes.",
+                )}
+              </p>
+            )}
+            <h3>{t("手动更新与回退", "Manual updates and rollback")}</h3>
+            <p>
+              {t(
+                "更新前从整库备份导出并校验，另存原件目录。退出后替换应用，保留上一版安装包。源码维护请使用匹配版本的构建环境。",
+                "Export and verify a library backup and copy original folders separately. Quit, replace the app and keep the previous build. Source builds require the matching toolchain.",
+              )}
+            </p>
+            <p>
+              {t(
+                "升级后核对文档、附件和模型设置。回退前另存新增内容，使用旧版应用和匹配的备份先在独立空间验证。",
+                "Check notes, attachments and model settings. Before rolling back, save new changes and verify the previous build with its matching backup separately.",
+              )}
+            </p>
+            <div className="modal-actions">
+              {onBackup && (
+                <button
+                  className="button"
+                  onClick={() => {
+                    show(false);
+                    onBackup();
+                  }}
+                >
+                  {t("整库备份与校验", "Backup and verification")}
+                </button>
+              )}
+              <button className="button primary" onClick={() => show(false)}>
+                {msg("关闭")}
+              </button>
+            </div>
+          </ModalDialog>,
+          document.body,
+        )}
       <span className="titlebar-center" data-tauri-drag-region>
         {workspaceName ?? msg("本地写作与知识空间")}
       </span>
-      {onQuickNote && <button type="button" className="quick-search-trigger" aria-haspopup="dialog"
-        aria-label={t("快记", "Quick note")} title={t("快记", "Quick note")}
-        onClick={onQuickNote}>
-        <SquarePen size={15}/><span>{t("快记", "Quick note")}</span>
-      </button>}
+      {onQuickNote && (
+        <button
+          type="button"
+          className="quick-search-trigger"
+          aria-haspopup="dialog"
+          aria-label={t("快记", "Quick note")}
+          title={t("快记", "Quick note")}
+          onClick={onQuickNote}
+        >
+          <SquarePen size={15} />
+          <span>{t("快记", "Quick note")}</span>
+        </button>
+      )}
       {onSearch && (
         <button
           type="button"
           className="quick-search-trigger"
           aria-haspopup="dialog"
           aria-label={t("搜索与继续", "Search & resume")}
-          aria-keyshortcuts={/Mac/i.test(navigator.platform) ? "Meta+Shift+F" : "Control+Shift+F"}
+          aria-keyshortcuts={
+            /Mac/i.test(navigator.platform) ? "Meta+Shift+F" : "Control+Shift+F"
+          }
           title={
             t("搜索与继续", "Search & resume") +
             " · " +
@@ -66,6 +148,8 @@ export default function Titlebar({
       <button
         className="icon-button"
         title={panelOpen ? msg("收起侧栏") : msg("打开侧栏")}
+        aria-expanded={panelOpen}
+        hidden={atDesk}
         aria-label={msg("切换知识侧栏")}
         onClick={onToggle}
       >

@@ -145,7 +145,7 @@ fn decode(raw: &str) -> Result<Rules, String> {
     rules.validate()?;
     Ok(rules)
 }
-fn read(c: &Connection, owner: &str) -> Result<Snapshot, String> {
+pub(crate) fn read(c: &Connection, owner: &str) -> Result<Snapshot, String> {
     let row = c
         .query_row(
             "SELECT revision,current_rules,previous_rules FROM space_answer_rules WHERE owner=?1",

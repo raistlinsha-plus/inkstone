@@ -159,7 +159,7 @@ test("restoring waits for confirmation and releases the app mutation guard only 
   });
   const initial = api.invoke.getMockImplementation()!;
   api.invoke.mockImplementation((cmd: string, args: unknown) =>
-    cmd === "library_restore_version" ? pending : initial(cmd, args),
+    cmd === "library_restore_version" ? pending : cmd === "library_preview_version" ? Promise.resolve({content:"历史正文",currentCount:0,versionCount:1,attachmentsChanged:true}) : initial(cmd, args),
   );
   const order: string[] = [],
     close = vi.fn();
@@ -178,7 +178,10 @@ test("restoring waits for confirmation and releases the app mutation guard only 
   expect(
     api.invoke.mock.calls.some(([cmd]) => cmd === "library_restore_version"),
   ).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "确认恢复此版本" }));
+  await screen.findByText(/附件已变化/);
+  expect(screen.getByRole("button",{name:"选择恢复"}).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByText("历史正文").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: /确认恢复此版本 · / }));
   expect(order).toEqual(["locked"]);
   fireEvent.keyDown(globalThis.document, { key: "Escape" });
   expect(close).not.toHaveBeenCalled();

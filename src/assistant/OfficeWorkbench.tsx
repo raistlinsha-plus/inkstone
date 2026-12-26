@@ -989,6 +989,10 @@ export default function OfficeWorkbench({
                   )}
                   {m && (
                     <>
+                      <p role="status">
+                        {job.agendaId?t("议程已存","Agenda saved"):t("议程未存","Agenda unsaved")} · {job.invitationId?t("邀请已存为笔记","Invitation saved as a note"):t("邀请未存","Invitation unsaved")}
+                        {" · "}{t("已关联任务笔记 ","Linked task notes ")}{job.links.filter(l=>l.kind!=="cover").length}
+                      </p>
                       <section>
                         <h3>{t("会议议程", "Meeting agenda")}</h3>
                         <pre>
@@ -1088,6 +1092,7 @@ export default function OfficeWorkbench({
                       </section>
                       <section>
                         <h3>{t("邀请草稿", "Invitation draft")}</h3>
+                        <small>{t("仅保存到本机笔记，不会发送邀请。","Saving creates a local note. No invitation is sent.")}</small>
                         <pre>{job.edited?.invitation ?? m.invitation}</pre>
                         {editButton("invitation")}
                         {job.invitationId ? (

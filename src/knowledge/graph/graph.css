@@ -522,3 +522,23 @@
     flex-basis: 100%;
   }
 }
+
+.modal.ink-graph :is(.kg-nav,.kg-foot,.kg-query,.kg-review-tools) button {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.modal.ink-graph .kg-query input:not([type="checkbox"]) {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+.ink-graph .kg-metrics span { white-space: nowrap; }
+.ink-graph .kg-paper .kg-paper {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ui-line);
+  border-radius: 0;
+  padding-inline: 0;
+}

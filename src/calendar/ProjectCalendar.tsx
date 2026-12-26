@@ -1,3 +1,4 @@
+import {useUndoLabel,type UndoSource} from "../calendar/undoLabel";
 import {saveEvents} from "./eventSeries";
 import type {Scope} from "./repeatRules";
 import {useSeriesMove,RescheduleCancelled} from "../tasks/SeriesMove";
@@ -15,7 +16,6 @@ import {
   documentCalendars,
   validDate as validCalendarDate,
   addDays,
-  calendarIcs,
   instantInZone,
   zonedInput,
   currentTimeZone,
@@ -44,7 +44,7 @@ import type {
   TaskEditing,
 } from "./planningSession";
 import EventEditor from "./EventEditor";
-import { exportCalendar } from "./export";
+import ExportReview from "./ExportReview";
 import { useCalendarFocus } from "./useCalendarFocus";
 import UnscheduledTasks, { unscheduledKey } from "./UnscheduledTasks";
 import TaskForm from "../tasks/TaskForm";
@@ -67,6 +67,7 @@ interface Props {
   onOpen: (target: PlanningSource) => void;
   onError: (message: string) => void;
   onUndo?: () => void;
+  undoSource?:UndoSource;
   canUndo?: boolean;
   busy?: boolean;
   onRefresh?: () => void;
@@ -87,6 +88,7 @@ export default function ProjectCalendar({
   onOpen,
   onError,
   onUndo,
+  undoSource,
   canUndo = false,
   busy = false,
   onRefresh,
@@ -179,7 +181,10 @@ export default function ProjectCalendar({
     taskEditor,
   ]);
   const [saving, setSaving] = useState(false);
+  const undoLabel=useUndoLabel(undoSource);
   const [error, setError] = useState("");
+  const [proposal,setProposal] = useState("");
+  const [review,setReview] = useState(false);
   const focus = useCalendarFocus();
   const closeTaskEditor = () => {
     if (session?.calendar) session.calendar.taskEditor = null;
@@ -305,6 +310,7 @@ export default function ProjectCalendar({
       origin.task.done ||
       origin.task.planConflict
     ) {
+      setProposal(start+" – "+addDays(end,-1));
       fail(
         t(
           "任务已变化，请刷新后重试。",
@@ -327,9 +333,9 @@ export default function ProjectCalendar({
           expectedHash,
           content,
         });
-      setError("");
+      setProposal("");setError("");
     } catch (error) {
-      if(!(error instanceof RescheduleCancelled)) fail(error);
+      if(!(error instanceof RescheduleCancelled)){setProposal(start+" – "+end);fail(error)}
     } finally {
       setSaving(false);
     }
@@ -371,9 +377,9 @@ export default function ProjectCalendar({
         slot,
       });
       await onPatch({ documentId: document.documentId, expectedHash, content });
-      setError("");
+      setProposal("");setError("");
     } catch (error) {
-      if(!(error instanceof RescheduleCancelled)) fail(error);
+      if(!(error instanceof RescheduleCancelled)){setProposal(start+" – "+end);fail(error)}
     } finally {
       setSaving(false);
     }
@@ -493,29 +499,7 @@ export default function ProjectCalendar({
       setSaving(false);
     }
   };
-  const exportEvents = () => {
-    try {
-      void exportCalendar(
-        calendarIcs(
-          visibleEvents.map(({ event, id, key }) => {
-            const title = Array.from(event.title);
-            // Tracked tasks allow longer titles than the calendar event schema.
-            const summary =
-              title.length > 200
-                ? {
-                    title: title.slice(0, 199).join("") + "…",
-                    notes: event.title,
-                  }
-                : {};
-            return { ...event, ...summary, id, uid: key };
-          }),
-        ),
-        "Inkstone-Calendar.ics",
-      ).catch(fail);
-    } catch (e) {
-      fail(e);
-    }
-  };
+  const scopeLabel = [range.start+" – "+addDays(range.end,-1),showEvents && t("日程","Events"),showTasks && t("任务","Tasks"),status!=="all" && (status==="done"?msg("已完成"):status==="planned"?msg("待办"):msg("已取消")),query].filter(Boolean).join(" · ");
   const editingSource = editing?.source;
   const currentEditing = editingSource
     ? documents.find((d) => d.documentId === editingSource.document.documentId)
@@ -552,7 +536,7 @@ export default function ProjectCalendar({
           <>
             <div className="calendar-heading-actions">
               {onUndo && (
-                <button onClick={onUndo} disabled={!canUndo || busy || saving}>
+                <button onClick={onUndo} title={undoLabel} aria-description={undoLabel} disabled={!canUndo || busy || saving}>
                   <Undo2 size={15} />
                   {msg("撤销上次日历修改")}
                 </button>
@@ -562,7 +546,7 @@ export default function ProjectCalendar({
                   <RefreshCw size={15} /> {msg("刷新项目日历")}
                 </button>
               )}
-              <button onClick={exportEvents}>{msg("导出 ICS")}</button>
+              <button onClick={()=>setReview(true)}>{msg("导出 ICS")}</button>
             </div>
             {view !== "agenda" && (
               <label>
@@ -655,17 +639,18 @@ export default function ProjectCalendar({
           </label>
         </div>
       </ProjectCalendarHeader>
-      {view === "agenda" && (
-        <div className="calendar-range-description">
-          <strong>
-            {msg("共")} {visibleEvents.length} {msg("个事项")}
-          </strong>
-          <span>
-            {range.start} {msg("至")} {addDays(range.end, -1)} · {zone}{" "}
-            {msg("· 完整日期结果")}
-          </span>
-        </div>
-      )}
+      {review && <ExportReview rows={visibleEvents} scope={scopeLabel} zone={zone} name="Inkstone-Calendar.ics" onClose={()=>setReview(false)}/>}
+      <div className="calendar-range-description">
+        <strong role="status">{!showTasks && !showEvents?t("已隐藏全部内容","All content hidden"):msg("共")+" "+visibleEvents.length+" "+msg("个事项")}</strong>
+        <span>{scopeLabel} · {zone}{view==="agenda" && msg("· 完整日期结果")}</span>
+        {(!showTasks || !showEvents || status!=="all" || !!query) && <button type="button" onClick={()=>{setShowEvents(true);setShowTasks(true);setQuery("");setStatus("all");}}>{t("重置筛选","Reset filters")}</button>}
+      </div>
+      {saving && <p role="status">{msg("正在保存…")}</p>}
+      {proposal && <p role="status">
+        {t("未写入，提议时间","Not saved. Proposed time")} · {proposal}
+        {onRefresh && <button onClick={onRefresh} type="button">{t("重读原文","Refresh source")}</button>}
+        <button onClick={()=>setProposal("")} type="button">{t("收起","Dismiss")}</button>
+      </p>}
       {showTasks && unscheduled.length > 0 && (
         <UnscheduledTasks
           items={unscheduled}
@@ -678,6 +663,7 @@ export default function ProjectCalendar({
         {taskEditor && (
           <aside className="calendar-inspector">
             <TaskForm
+              onRefresh={onRefresh}
               key={taskFormKey(taskEditor.origin, scheduleAt)}
               form={taskEditor.form}
               scheduleAt={scheduleAt}
@@ -720,7 +706,7 @@ export default function ProjectCalendar({
           <aside className="project-calendar-editor calendar-inspector">
             <div className="calendar-editor-source">
               {msg("保存到：")}
-              {editingSource?.document.title ?? t("日程安排.md", "Schedule.md")}
+              {editingSource?.document.title ?? t("日程安排.md", "Schedule.md")}{editingSource && " · "+msg("第")+editingSource.block.line+msg("行")}
               {editingSource && (
                 <button
                   onClick={() =>
@@ -798,6 +784,7 @@ export default function ProjectCalendar({
               ])}
               form={editing.form}
               event={editing.event}
+              siblings={editingSource?.block.data?.events}
               date={editing.date}
               initialTime={editing.time}
               initialAllDay={editing.allDay}

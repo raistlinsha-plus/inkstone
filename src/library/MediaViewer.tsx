@@ -53,7 +53,45 @@ function update(id: string, patch: Partial<Analysis>) {
   listeners.forEach((listener) => listener());
 }
 
-function PendingImageText({ photo }: { photo: LibraryDocument }) {
+function CorrectableText({text,photo,open}:{text:string;photo?:LibraryDocument;open:(doc:LibraryDocument)=>void}){
+  const [draft,edit]=useState<string>();
+  const [busy,setBusy]=useState(false);
+  const [saved,setSaved]=useState<LibraryDocument>();
+  const [message,say]=useState("");
+  const box=useRef<HTMLTextAreaElement>(null);
+  const copy=async()=>{
+    const el=box.current;
+    const selected=el?.value.slice(el.selectionStart,el.selectionEnd) || window.getSelection()?.toString() || "";
+    const part=selected && (draft??text).includes(selected) ? selected : "";
+    try{await navigator.clipboard.writeText(part || draft || text);say(part?t("已复制选中文字","Selection copied"):t("已复制全文","Text copied"));}
+    catch{say(t("复制失败，请选中文字手动复制。","Select and copy the text manually."));}
+  };
+  const save=async()=>{
+    if(!photo||busy||!draft?.trim()) return;
+    setBusy(true);say("");
+    try {
+      const title=Array.from(label(photo.title)).slice(0,70).join("")+t(" · 文字校对.md"," · Corrected text.md");
+      const doc=await invoke<LibraryDocument>("library_create_document",{projectId:photo.projectId,title,content:draft});
+      setSaved(doc);edit(undefined);say(t("校对稿已另存，保留原识别结果。","Corrected note saved. Original OCR preserved."));
+    } catch(e){say(String(e))}finally{setBusy(false)}
+  };
+  return <>
+    <p className="picture-copy" tabIndex={0} style={{userSelect:"text"}}>{text || t("未识别到文字", "No text detected")}</p>
+    {text && <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+      <button type="button" onMouseDown={e=>e.preventDefault()} onClick={copy}>{t("复制选字或全文","Copy selection or all")}</button>
+      {photo && draft===undefined && <button type="button" onClick={()=>{edit(text);say("")}}>{t("另存校对稿","Correct a copy")}</button>}
+      {draft!==undefined && <>
+        <textarea ref={box} value={draft} disabled={busy} onChange={e=>edit(e.target.value)} rows={6} style={{width:"100%"}} aria-label={t("校对文字","Corrected text")}/>
+        <button type="button" disabled={busy||!draft.trim()} onClick={save}>{t("另存为新笔记","Save as new note")}</button>
+        <button type="button" disabled={busy} onClick={()=>edit(undefined)}>{t("取消校对","Cancel correction")}</button>
+      </>}
+      {message && <small role="status">{message}</small>}
+      {saved && <button type="button" onClick={()=>open(saved)}>{t("打开校对稿","Open corrected note")}</button>}
+    </div>}
+  </>
+}
+
+function PendingImageText({ photo,open }: { photo: LibraryDocument;open:(doc:LibraryDocument)=>void }) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ running: boolean; text: string | null } | null>(null);
   const [failure, setFailure] = useState("");
@@ -77,7 +115,7 @@ function PendingImageText({ photo }: { photo: LibraryDocument }) {
     void check(attempt > 0);
     return () => { active = false; clearTimeout(timer); };
   }, [photo.projectId, photo.id, attempt]);
-  if (result?.text != null) return <p className="picture-copy">{result.text || t("未识别到文字", "No text detected")}</p>;
+  if (result?.text != null) return <CorrectableText text={result.text} photo={photo} open={open}/>;
   return <>
     <p className="picture-copy" role="status">
       {failure || (!result ? t("正在查看文字识别状态…", "Checking text recognition…") :
@@ -339,17 +377,17 @@ export default function MediaViewer({
             <button
               disabled={pos === 0}
               onClick={() => move(-1)}
-              aria-label={t("上一张", "Previous image")}
+              aria-label={panel==="gallery"?t("空间上一张","Previous in space"):t("上一张", "Previous image")}
             >
               <ChevronLeft />
             </button>
             <span title={t("当前空间的图片", "Images in this space")}>
-              {pos + 1} / {images.length}
+              {panel==="gallery" && t("空间 ","Space ")}{pos + 1} / {images.length}
             </span>
             <button
               disabled={pos === images.length - 1}
               onClick={() => move(1)}
-              aria-label={t("下一张", "Next image")}
+              aria-label={panel==="gallery"?t("空间下一张","Next in space"):t("下一张", "Next image")}
             >
               <ChevronRight />
             </button>
@@ -435,8 +473,8 @@ export default function MediaViewer({
           {panel === "text" ? (
             <>
               {photo && ocr.trim() === "（本机文字识别未完成）"
-                ? <PendingImageText key={id} photo={photo} />
-                : <p className="picture-copy">{ocr.trim() || t("未识别到文字", "No text detected")}</p>}
+                ? <PendingImageText key={id} photo={photo} open={open}/>
+                : <CorrectableText key={id} text={ocr.trim()} photo={photo} open={open}/>}
               {notes.length > 0 && (
                 <>
                   {notes.map((s, i) => (

@@ -354,6 +354,7 @@ export default function ModelServices({
           id +
             " · " +
             t("连接成功", "Connection successful") +
+            (serviceEdited ? t(" · 已连通，尚未保存"," · Connected, changes not saved") : "") +
             " · " +
             Math.round(performance.now() - start) +
             " ms",
@@ -683,7 +684,7 @@ export default function ModelServices({
                   setShowAdvanced(true);
                 }}
               >
-                {t("工作台与高级设置", "Workbench and advanced settings")}
+                <span>{t("工作台与高级设置", "Workbench and advanced settings")}<small className="settings-hint" aria-hidden>{t("外观、语言、联网与隐私","Theme, language, web and privacy")}</small></span>
                 <ChevronRight size={15} />
               </button>
             )}
@@ -818,6 +819,9 @@ export default function ModelServices({
                       )}
                     </p>
                   )}
+                  {!/^Win/.test(navigator.platform) && <p className="mc-use-note">
+                    {t("密钥以明文保存在本机，当前 Mac 账户可读。空间备份不含密钥。","Keys are stored as plain text, readable by this Mac account. Space backups exclude keys.")}
+                  </p>}
                   <div className="mc-endpoint-fields">
                     <label className="mc-label">
                       {t("服务名称", "Provider name")}
@@ -1170,7 +1174,17 @@ export default function ModelServices({
           </div>
           <button
             className="button"
-            onClick={showAdvanced ? back : () => setShowAdvanced(true)}
+            onClick={() => {
+              if (showAdvanced) {
+                back();
+                if (pendingModel) focus(pendingModel.id);
+              } else setShowAdvanced(true);
+              requestAnimationFrame(() => {
+                const selector = showAdvanced ? ".mc-endpoint-fields input" : ".mc-parameters :is(input,select):enabled";
+                const field = showAdvanced && pendingModel ? modelInput.current : document.querySelector<HTMLElement>(".model-services-modal " + selector);
+                field?.focus();
+              });
+            }}
           >
             {showAdvanced
               ? t("查看更改", "Review changes")

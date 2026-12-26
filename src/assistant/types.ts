@@ -183,6 +183,7 @@ export interface StartQuestion {
     readingMode?: import("../knowledge/SpaceRules").ReadingMode;
     selection?: import("../knowledge/SpaceRules").Excerpt;
     model?: string;
+    editedFrom?: string;
     retryModel?: string;
   };
   question: string;

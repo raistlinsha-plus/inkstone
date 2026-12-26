@@ -63,7 +63,7 @@ it("shows a preview before saving and opens the saved resource", async () => {
     target: { value: "阅读节海报" },
   });
   await screen.findByText("gpt-image-test");
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   await screen.findByRole("img", { name: "阅读节海报" });
   expect(
     vi.mocked(invoke).mock.calls.some(([op]) => op === "image_generation_save"),
@@ -105,7 +105,7 @@ it("keeps an in-flight request on Escape, stops only its matching ID and restore
     target: { value: "A lantern" },
   });
   await screen.findByText("gpt-image-test");
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   await screen.findByText("正在生成…");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(document.activeElement).toBe(
@@ -161,7 +161,7 @@ it("shows the completed result if the reply wins the stop confirmation race", as
     target: { value: "Cache race" },
   });
   await screen.findByText("gpt-image-test");
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   await screen.findByText("正在生成…");
   fireEvent.click(screen.getByRole("button", { name: "关闭" }));
   const stop = screen.getByRole("button", { name: "停止本次生成" });
@@ -180,7 +180,7 @@ async function makePreview() {
     target: { value: "Lamp" },
   });
   await screen.findByText("gpt-image-test");
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   await screen.findByRole("img", { name: "Lamp" });
 }
 it("retries a failed destination lookup without generating or saving again", async () => {
@@ -250,7 +250,7 @@ it("keeps the previous preview on canceling or failing a paid replacement", asyn
   fireEvent.change(screen.getByLabelText("图片描述"), {
     target: { value: "Blue lamp" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   fireEvent.click(screen.getByRole("button", { name: "继续编辑" }));
   expect(
     vi
@@ -258,7 +258,7 @@ it("keeps the previous preview on canceling or failing a paid replacement", asyn
       .mock.calls.filter(([op]) => op === "image_generation_preview"),
   ).toHaveLength(1);
   vi.mocked(invoke).mockRejectedValueOnce(Error("busy"));
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
   fireEvent.click(screen.getByRole("button", { name: "重新生成" }));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "返回预览" }));
@@ -514,7 +514,7 @@ it("keeps a background chat preview independent and restores it without a second
     projectId="inbox" onOpen={vi.fn()} onClose={vi.fn()} onRefresh={async()=>{}} />);
   await screen.findByText(config.model);
   fireEvent.change(screen.getByLabelText("图片描述"),{target:{value:"Paper bird"}});
-  fireEvent.click(screen.getByRole("button",{name:"生成预览"}));
+  fireEvent.click(screen.getByRole("button",{name:"发送并生成 1 张"}));
   fireEvent.click(await screen.findByRole("button",{name:"后台生成"}));
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText("配图生成中")).toBeTruthy();

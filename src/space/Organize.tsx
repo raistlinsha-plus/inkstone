@@ -533,6 +533,14 @@ export default function Organize({
       "Showing partial results. Try a smaller batch.",
     ),
   };
+  const previousScope = last && (last.result || last.watching || last.queue || last.applied) && (
+    <details className="org-source">
+      <summary>{t("将替换上批范围 ","Replacing previous scope ")}{last.queue?.size ?? last.docs.length}
+        {last.canUndo && t(" · 上批撤销机会将失效"," · Previous undo will expire")}</summary>
+      <p>{t("当前批次 ","Current batch ")}{last.docs.map(d=>d.title).join(" · ")} </p>
+      <p>{t("原草稿建议 ","Prior suggestions ")}{(last.result?.topics.length || 0)+(last.result?.facts.length || 0)}
+        {last.watching || last.queue?.watch ? t(" · 已开启维护"," · Updates enabled"):""}</p>
+    </details>);
   const notices =
     step === "review"
       ? Array.from(
@@ -1022,7 +1030,7 @@ export default function Organize({
           </div>
         </>
       ) : step === "preview" && estimate ? (
-        <Workload
+        <>{previousScope}<Workload
           data={estimate.data}
           settings={estimate.settings}
           busy={locked}
@@ -1034,7 +1042,7 @@ export default function Organize({
             go("setup");
           }}
           start={() => perform("queueStart")}
-        />
+        /></>
       ) : step === "preview" && plan ? (
         <section className="org-stack">
           <div className="org-box">
@@ -1052,6 +1060,7 @@ export default function Organize({
                 </div>
                 <div>
                   {t("最多发送请求", "Request limit")} · {plan.settings.limit}
+                  {" · "}{t("预计请求 ","Estimated requests ")}{Math.min(plan.settings.limit, plan.job.docs.length)}
                 </div>
               </div>
             ) : (
@@ -1073,6 +1082,7 @@ export default function Organize({
                 {importLabel}
               </strong>
             )}
+            {!plan.settings.fromQueue && previousScope}
             {!plan.settings.fromQueue &&
               (last.result || last.watching || last.applied || last.queue) && (
                 <small>
@@ -1134,6 +1144,7 @@ export default function Organize({
               disabled={locked || !plan.job.docs.length || !plan.job.token}
               onClick={() => perform("run")}
             >
+              {!plan.settings.fromQueue && previousScope && t("替换上批并","Replace batch and ")}
               {plan.settings.remote
                 ? t("确认发送并整理", "Send and organize")
                 : t("开始整理", "Start organizing")}
@@ -1193,6 +1204,21 @@ export default function Organize({
                   )}
               </div>
             )}
+            {last.remote && last.docs.length>0 && !last.stale && <details className="org-source">
+              <summary>{t("逐篇处理记录 · 实际请求 ","Processing history · Actual requests ")}{last.calls} / {last.limit}</summary>
+              <ul>{last.docs.map((doc,index)=>{
+                const state=last.requestState?.[doc.id];
+                const label=state==="validated" ? t("模型已返回且通过核对","Model reply validated")
+                  : state==="unknown" ? t("已计入请求，结果待确认","Request counted, outcome unknown")
+                  : state==="modelFailed" ? t("请求失败，已改用本机","Request failed, local fallback")
+                  : state==="invalidModel" ? t("回复未通过核对，保留本机结果","Invalid response, local fallback")
+                  : state==="contextLimit" ? t("超长未发，仅本机","Context limit, local only")
+                  : index>=last.limit ? t("预算范围外，仅本机","Outside budget, local only")
+                  : last.notes?.includes("modelFailed") && Object.values(last.requestState??{}).includes("modelFailed") ? t("前序请求失败，未发出，仅本机","Earlier request failed, local only")
+                  : t("无逐篇请求记录","No per-document request record");
+                return <li key={doc.id}>{doc.title} · {label}</li>
+              })}</ul>
+            </details>}
             {last.watching && last.includeImports && !last.remote && (
               <small className="org-ok">
                 {last.paused ? <Pause size={14} /> : <Check size={14} />}

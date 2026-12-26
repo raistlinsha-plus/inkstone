@@ -1,0 +1,55 @@
+.backup-modal .data-actions,
+.backup-modal .backup-times {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.backup-modal .data-actions select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 160px;
+}
+.backup-modal .data-actions button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.backup-modal :is(.data-capacity, .data-coverage, .data-overview) {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.backup-modal :is(.data-capacity, .data-coverage, .data-overview) small {
+  color: var(--ui-muted);
+  line-height: 1.55;
+}
+.backup-modal .data-capacity progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--ui-accent);
+}
+.backup-modal .data-coverage dl {
+  display: grid;
+  gap: 5px 20px;
+  margin: 4px 0;
+  border-block: 1px solid var(--ui-line);
+  padding-block: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.backup-modal .data-coverage dl div {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+}
+.backup-modal .data-coverage dd {
+  margin: 0;
+  font-weight: 600;
+}
+.backup-modal summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}

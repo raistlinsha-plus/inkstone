@@ -244,7 +244,7 @@ export function TreeTools({ tree: a }: Controller) {
           {t(a.found.length + " 项", a.found.length + " tasks")}
         </span>
         {a.undo && (
-          <button className="tr-undo" disabled={a.locked} onClick={a.undoLast}>
+          <button title={a.undo.label} aria-description={a.undo.label} className="tr-undo" disabled={a.locked} onClick={a.undoLast}>
             <Undo2 size={14} />
             {t("撤销整理", "Undo grouping")}
           </button>
@@ -277,6 +277,7 @@ export function TreeTools({ tree: a }: Controller) {
           >
             {t("全选匹配任务", "Select matches")}
           </button>
+          <small>{a.found.length} · {t("含折叠及尚未展开显示的匹配项","Includes collapsed and not yet displayed matches")}</small>
           <button
             disabled={!a.selectedIds.length}
             onClick={() => a.setPanel({ mode: "pick", ids: a.selectedIds })}
@@ -526,8 +527,8 @@ export function TreeGrip({ tree: a, b }: Controller & { b: Branch }) {
       disabled={a.locked || b.item.row.task.duplicate}
       aria-label={t("移动层级", "Move in tree") + " · " + b.item.row.task.title}
       title={t(
-        "拖动到上方、下方或行中间，或拖入清单。Tab 缩进，Shift+Tab 提升。",
-        "Drop above, below, on a parent or into a list. Tab to indent, Shift+Tab to promote.",
+        "拖动到上方、下方或行中间，或拖入清单。→ 缩进，← 提升。",
+        "Drop above, below, on a parent or into a list. Right to indent, Left to promote.",
       )}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -566,6 +567,7 @@ export function TreePanel({
   const [parent, setParent] = useState("");
   const [inherit, setInherit] = useState(true);
   const [also, setAlso] = useState(false);
+  const [reviewLimit, setReviewLimit] = useState(100);
 
   const [listOrder, setListOrder] = useState(a.tree.lists);
   if (!p) return null;
@@ -617,6 +619,7 @@ export function TreePanel({
             "删除清单及相关筛选，所有任务保留。",
             "Remove this list and related filters. All tasks will remain.",
           )}
+          {a.tree.filters.filter(f=>f.lists.includes(draft.id)).map(f=><span key={f.id}> · {f.name}</span>)}
         </p>
       );
       danger = true;
@@ -951,7 +954,7 @@ export function TreePanel({
         (!Number.isInteger(step) || !step || Math.abs(step) > 3650));
     danger = mode === "delete";
     action = danger
-      ? t("确认删除", "Delete")
+      ? t("确认删除", "Delete") + " · " + targets.length + (whole && hidden > 0 ? t("（含隐藏 " + hidden + " 项）", " (" + hidden + " hidden)") : "")
       : mode === "copy"
         ? t("创建副本", "Create copy")
         : mode === "shift"
@@ -1042,7 +1045,7 @@ export function TreePanel({
           </p>
         )}
         <ul>
-          {targets.slice(0, 100).map((x) => {
+          {targets.slice(0, reviewLimit).map((x) => {
             const plan = x.item.row.task.plan;
             return (
               <li key={x.id}>
@@ -1060,6 +1063,11 @@ export function TreePanel({
             );
           })}
         </ul>
+        {targets.length > reviewLimit && (
+          <button type="button" onClick={() => setReviewLimit(n => n + 100)}>
+            {t("继续核对", "Show more")} · {reviewLimit}/{targets.length}
+          </button>
+        )}
       </>
     );
   }

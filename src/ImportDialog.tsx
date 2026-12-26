@@ -1,3 +1,4 @@
+import { preparePdfReader } from "./library/PageReader";
 import { translate as t, msg } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +13,29 @@ import type {
   ImportResult,
   ImportItem,
 } from "./library";
+export function pendingPdfPages(text:string) {
+  const read = new Set([...text.matchAll(/^## (?:第 (\d+) 页 · 识别文字|Page (\d+) · OCR)\s*$/gm)].map(m=>Number(m[1]||m[2])));
+  return [...text.matchAll(/^## 第 (\d+) 页\r?\n\r?\n本页没有可提取文字，尚未执行 OCR。/gm)].map(m=>Number(m[1])).filter(page=>!read.has(page));
+}
+function ImportedPdf({id,onOpen}:{id:string;onOpen:(id:string)=>void}) {
+  const [pages,setPages]=useState<number[]>();
+  const [busy,setBusy]=useState(false);
+  const [error,fail]=useState("");
+  const read=async()=>{
+    setBusy(true);fail("");
+    try {
+      const {content} = await invoke<{content:string}>("note_source_snapshot",{documentId:id});
+      setPages(pendingPdfPages(content));
+    } catch { fail(t("请在目标空间打开文档后核对未提取页。","Open this document in its destination space to check pages.")); }
+    finally { setBusy(false); }
+  };
+  return <div style={{gridColumn:"1 / -1"}}>
+    {!pages && <button type="button" disabled={busy} onClick={read}>{t("检查待识别页","Check pages needing OCR")}</button>}
+    {error && <small role="alert">{error}</small>}
+    {pages && <small role="status">{t("未提取页 ","Pages needing OCR ")}{pages.length}</small>}
+    {pages?.map(n=><button key={n} type="button" onClick={()=>{preparePdfReader(id,n);onOpen(id);}}>{t("核对第 "+n+" 页","Review page "+n)}</button>)}
+  </div>;
+}
 interface Props {
   view: LibraryView;
   projectId: string;
@@ -436,6 +460,12 @@ export default function ImportDialog({
             {msg("成功")} {imported.length} {msg("· 跳过")} {skipped.length}{" "}
             {msg("· 失败")} {failed.length}
           </strong>
+          {result && preview && <p>
+            {t("本批预检","Original preview")} · {preview.documents} {t("份文档","documents")} · {preview.images} {t("张独立图片","images")} · {preview.attachments} {t("项附件","attachments")} · {preview.skipped} {t("项跳过","skipped")}
+            {t("。附件随原件计入，不单独计作成功文件。"," Attachments are included with the original file.")}
+          </p>}
+          {retryFailed && <p>{t("仅重试失败文件","Retry failed files only")} · {failed.length} · {t("保留成功和跳过记录","Keep successful and skipped entries")}</p>}
+          {result && !complete && !retryFailed && <p>{t("重新检查将使用原始选择。为避免再次导入已有内容，请保留跳过相同内容选项。","The original selection will be rechecked. Keep duplicate skipping enabled to avoid duplicate copies.")}</p>}
           {items.map((i, n) => (
             <div className={"import-item " + i.status} key={i.source + n}>
               <span title={i.source}>{location(i.source)}</span>
@@ -449,6 +479,8 @@ export default function ImportDialog({
                       : msg("打开副本")}
                   </button>
                 )}
+              {!busy && i.documentId && /\.pdf$/i.test(i.source) && <ImportedPdf key={i.documentId} id={i.documentId} onOpen={onOpen}/>}
+              {!busy && i.documentId && /\.docx$/i.test(i.source) && <small>{t("仅提取段落，图片文字未识别。","Paragraphs extracted. Images were not OCR processed.")}</small>}
             </div>
           ))}
           {result?.warnings.map((w, i) => (

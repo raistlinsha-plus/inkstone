@@ -1,0 +1,204 @@
+.workspace-shell .titlebar .desk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  background: transparent;
+  border: 0;
+  color: var(--ui-muted);
+  border-radius: 6px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+.workspace-shell .titlebar .desk-link:hover {
+  background: var(--ui-hover);
+  color: var(--ui-accent);
+}
+.workspace-shell .titlebar button[hidden] {
+  display: none;
+}
+.workspace-shell .main-layout[inert].behind-desk {
+  position: absolute;
+  inset: 44px 0 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+}
+.workspace-shell .study-desk {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ui-paper);
+  color: var(--ui-text);
+}
+.study-page {
+  box-sizing: border-box;
+  max-width: 790px;
+  padding: 22px 40px 50px;
+  margin: auto;
+}
+.study-page button {
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.study-page button:hover:not(:disabled) {
+  color: var(--ui-text);
+  background: var(--ui-hover);
+}
+.study-page button:focus-visible,
+.workspace-shell .titlebar .desk-link:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.study-page button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.study-page svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.8;
+}
+.study-nav,
+.study-line,
+.study-line > div,
+.study-actions,
+.study-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.study-nav,
+.study-line {
+  justify-content: space-between;
+  margin-inline: -10px;
+}
+.study-intro {
+  padding: clamp(34px, 9vh, 98px) 0 clamp(30px, 6vh, 64px);
+}
+.study-kicker {
+  color: var(--ui-accent);
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.study-intro h1 {
+  font-size: clamp(28px, 3.2vw, 38px);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+  margin: 14px 0 8px;
+  color: var(--ui-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.study-intro p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: 15px;
+}
+.study-actions {
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+.study-actions button {
+  min-height: 38px;
+  padding-inline: 14px;
+  color: var(--ui-text);
+}
+.study-page .study-go {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  padding-inline: 20px;
+  font-weight: 600;
+  margin-right: 4px;
+}
+.study-page .study-go:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
+}
+.study-library {
+  border-top: 1px solid var(--ui-line);
+  padding-top: 12px;
+}
+.study-page .study-line button,
+.study-page small {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.study-page .study-row {
+  width: calc(100% + 20px);
+  margin-inline: -10px;
+  min-height: 44px;
+  color: var(--ui-text);
+  gap: 12px;
+}
+.study-page .study-row svg {
+  color: var(--ui-muted);
+}
+.study-page .study-row span,
+.study-pick span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.study-pick button:first-child {
+  min-width: 0;
+  flex: 1;
+  color: var(--ui-accent);
+}
+.study-pick {
+  border-radius: 6px;
+  background: var(--ui-selected);
+  padding: 5px 0;
+  margin-block: 6px;
+}
+.workspace-shell .note-outcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: var(--ui-warning-surface);
+  color: var(--ui-warning-text);
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.note-outcome span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 48vw;
+}
+.note-outcome button {
+  white-space: nowrap;
+}
+@media (max-height: 690px) {
+  .study-intro {
+    padding: 22px 0 26px;
+  }
+  .study-actions {
+    margin-top: 18px;
+  }
+  .study-page {
+    padding-top: 12px;
+  }
+}

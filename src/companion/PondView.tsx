@@ -60,7 +60,7 @@ export function PondJourney({
       </summary>
       <p>
         {t(
-          "保存笔记、完成任务、发起问答或在小书房互动，每个自然日记一次。累计七天即可选择阿霁，不必连续。",
+          "阿霁互动日和经历记录日分别统计。保存笔记、完成任务、发起问答或在小书房互动，每个自然日记一次。累计七天即可选择阿霁，不必连续。",
           "Save a note, finish a task, ask a question or play in the study. Any seven distinct local days unlock Aji.",
         )}
       </p>

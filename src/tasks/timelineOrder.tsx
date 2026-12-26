@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTimelinePointer } from "./useTimelinePointer";
 import { GripVertical } from "lucide-react";
 import { translate as t } from "../i18n";
 import type { ProjectTask } from "./project";
@@ -48,11 +49,12 @@ export function mergeOrder(
   return next.concat(ordered.slice(i));
 }
 type Target = { id: string; after: boolean };
-type Drag = { id: string; pointer: number; host: HTMLElement; firstY: number };
+type Drag = { id: string; title: string; host: HTMLElement; firstY: number };
 export function useRowDrag(
   ids: string[],
   locked: boolean,
   reorder: (from: string, to: string, after: boolean) => void,
+  sameParent?: (from: string, to: string) => boolean,
 ) {
   const drag = useRef<Drag | null>(null);
   const [target, setTarget] = useState<Target>();
@@ -60,22 +62,26 @@ export function useRowDrag(
   const frame = useRef(0);
   const latest = useRef(0);
   function cancel() {
+    pointer.release();
     drag.current = null;
     if (frame.current) cancelAnimationFrame(frame.current);
     frame.current = 0;
     setTarget(undefined);
   }
-  useEffect(() => {
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") cancel();
-    };
-    window.addEventListener("keydown", escape);
-    window.addEventListener("blur", cancel);
-    return () => {
-      window.removeEventListener("keydown", escape);
-      window.removeEventListener("blur", cancel);
-      if (frame.current) cancelAnimationFrame(frame.current);
-    };
+  const pointer = useTimelinePointer((e, finish) => {
+    const current = drag.current;
+    if (!current) return;
+    if (!finish) {
+      latest.current = e.clientY;
+      if (!frame.current) frame.current = requestAnimationFrame(follow);
+      return;
+    }
+    const hit = locate(e.clientY);
+    cancel();
+    if (hit) apply(current.id, hit, current.title);
+  }, cancel);
+  useEffect(() => () => {
+    if (frame.current) cancelAnimationFrame(frame.current);
   }, []);
   useEffect(() => {
     if (locked) cancel();
@@ -88,7 +94,7 @@ export function useRowDrag(
       const box = rows[i].getBoundingClientRect();
       if (box.bottom > y || i === rows.length - 1) {
         const id = rows[i].dataset.rowId!;
-        if (id !== g.id)
+        if (id !== g.id && (!sameParent || sameParent(g.id, id)))
           return {
             id,
             after: y >= box.top + box.height / 2 + (g.firstY < y ? -2 : 2),
@@ -119,6 +125,7 @@ export function useRowDrag(
     if (locked || before < 0 || dest < 0) return;
     const index = dest + Number(hit.after) - Number(before < dest);
     if (index === before) return;
+    if (sameParent && !sameParent(id, hit.id)) return;
     reorder(id, hit.id, hit.after);
     setMessage(
       title +
@@ -134,6 +141,7 @@ export function useRowDrag(
       <button
         type="button"
         className="tl-grip"
+        aria-keyshortcuts="ArrowUp ArrowDown"
         disabled={locked}
         title={t(
           "上下拖动排序，也可用 ↑ ↓ 调整",
@@ -141,30 +149,21 @@ export function useRowDrag(
         )}
         aria-label={t("调整顺序", "Reorder") + " · " + title}
         onPointerDown={(e) => {
-          if (e.button !== 0 || drag.current || locked) return;
+          if (e.button !== 0 || (e.pointerType === "mouse" && e.ctrlKey) || drag.current || locked || (e.pointerType === "touch" && !e.isPrimary)) return;
           const host = e.currentTarget.closest<HTMLElement>(".tl-scroll")!;
-          drag.current = { id, pointer: e.pointerId, host, firstY: e.clientY };
-          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { id, title, host, firstY: e.clientY };
+          pointer.start(e);
+          e.currentTarget.focus({preventScroll:true});
         }}
-        onPointerMove={(e: PointerEvent) => {
-          if (drag.current?.pointer !== e.pointerId) return;
-          latest.current = e.clientY;
-          if (!frame.current) frame.current = requestAnimationFrame(follow);
-        }}
-        onPointerUp={(e) => {
-          if (drag.current?.pointer !== e.pointerId) return;
-          const hit = locate(e.clientY);
-          cancel();
-          if (hit) apply(id, hit, title);
-        }}
-        onPointerCancel={cancel}
-        onLostPointerCapture={cancel}
+        draggable={false}
         onKeyDown={(e) => {
           if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
           e.preventDefault();
           e.stopPropagation();
           const after = e.key === "ArrowDown",
-            dest = ids.indexOf(id) + (after ? 1 : -1);
+            step = after ? 1 : -1;
+          let dest = ids.indexOf(id) + step;
+          while (dest >= 0 && dest < ids.length && sameParent && !sameParent(id, ids[dest])) dest += step;
           if (dest >= 0 && dest < ids.length) {
             const grip = e.currentTarget;
             apply(id, { id: ids[dest], after }, title);

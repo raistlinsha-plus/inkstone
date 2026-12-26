@@ -18,6 +18,7 @@ export default function FormulaDialog({
   const { left, right, display, body } = formulaParts(edit.raw);
   const input = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState(body.trim());
+  const [problem, setProblem]=useState<number>();
   const [valid, setValid] = useState(false);
   const [stale, setStale] = useState(false);
   const raw = useMemo(() => {
@@ -86,7 +87,7 @@ export default function FormulaDialog({
         </button>
       </div>
       <div className="formula-preview" aria-label={t("预览", "Preview")}>
-        <FormulaBlock source={draft} display={display} onValidity={setValid} />
+        <FormulaBlock source={draft} display={display} onValidity={setValid} onProblem={setProblem} />
       </div>
       <div className="formula-samples">
         {samples.map(([symbol, title, value]) => (
@@ -125,6 +126,9 @@ export default function FormulaDialog({
           }
         }}
       />
+      {problem!==undefined && !valid && !stale && <button type="button" className="formula-problem" onClick={()=>{
+        input.current?.focus();input.current?.setSelectionRange(problem,problem+1);
+      }}>{t("定位问题","Locate problem")} · {t("第 "+draft.slice(0,problem).split("\n").length+" 行","Line "+draft.slice(0,problem).split("\n").length)}　<code>{draft.slice(Math.max(0,problem-12),problem+12)}</code></button>}
       <small role="status">
         {stale
           ? t(

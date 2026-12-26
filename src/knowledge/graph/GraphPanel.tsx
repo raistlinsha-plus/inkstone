@@ -16,11 +16,12 @@ import type { AnswerSourceLink } from "../../content/answerSourceLink";
 import type { LibraryDocument as Doc } from "../../library";
 import { type Snapshot, type Graph, conflicts } from "./model";
 import { GraphContext, type Tab } from "./context";
+import { matches } from "./identity";
 import Explore from "./Explore";
 import BatchMapping from "./BatchMapping";
 import Sources from "./Sources";
 import { Review } from "./Review";
-import { Ask } from "./Ask";
+import { Ask, type AskDraft } from "./Ask";
 import SchemaEditor from "./SchemaEditor";
 import "./graph.css";
 import { SourceChanges } from "./SourceChanges";
@@ -56,6 +57,8 @@ export default function GraphPanel({
   const [busy, wait] = useState(true),
     [message, notify] = useState(""),
     [error, warn] = useState("");
+  const cache = useRef<AskDraft | undefined>(undefined);
+  const trail = useRef<{from:string;to:string;edge:string}[]>([]);
   const [prompt, prefill] = useState("");
   const [autoAsk, setAutoAsk] = useState(false);
   const [allowUndo, setAllowUndo] = useState(false);
@@ -154,6 +157,12 @@ export default function GraphPanel({
   const issues = useMemo(() => (g ? conflicts(g) : new Set<string>()), [g]);
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
   const count = g?.facts.filter((f) => f.status === "pending").length ?? 0;
+  const identities = useMemo(()=>g ? matches(g).length : 0,[g]);
+  const mapped = useMemo(()=>{
+    if(!g?.mappedRevision || !saved) return [];
+    const existing=new Set(saved.value.facts.map(f=>f.id));
+    return g.facts.filter(f=>f.method==="sheet"&&!existing.has(f.id));
+  },[g,saved]);
   const tabs = [
     ["explore", t("主体与关系", "Explore"), Network],
     ["sources", t("提取资料", "Sources"), FilePlus2],
@@ -180,6 +189,10 @@ export default function GraphPanel({
     prefill("");
     setAutoAsk(false);
     if (content.current) content.current.scrollTop = 0;
+    if(next!=="explore") trail.current=[];
+    // A detour to Review may return to the same query. Other destinations
+    // start a new context, so old answers must not reappear.
+    if(next!=="review" && next!=="ask") cache.current=undefined;
     setTab(next);
   }
   function jump(id: string) {
@@ -330,6 +343,7 @@ export default function GraphPanel({
               {t("已确认", "Confirmed")}{" "}
               <b>{g.facts.filter((f) => f.status === "accepted").length}</b>
             </span>
+            <span>{t("同名与关联待核","Identity checks")} <b>{identities}{identities>=1000?"+":""}</b></span>
             {!!issues.size && (
               <span className="kg-caution">
                 {t("冲突事实", "Conflicting facts")} <b>{issues.size}</b>
@@ -475,7 +489,14 @@ export default function GraphPanel({
             className="kg-content"
             aria-label={label}
           >
-            {tab === "explore" && <Explore key={focus} focus={focus} />}
+            {tab === "explore" && <Explore key={focus} focus={focus} trail={trail} />}
+            {tab==="review" && !!mapped.length && <small role="status" className="kg-paper">
+              {t("本次映射 ","New mappings ")}{mapped.length}
+              {" · "}{t("待核对 ","Pending ")}{mapped.filter(f=>f.status==="pending").length}
+              {" · "}{t("已确认 ","Confirmed ")}{mapped.filter(f=>f.status==="accepted").length}
+              {" · "}{t("保存后可答 ","Answerable after saving ")}{mapped.filter(f=>f.status==="accepted"&&!issues.has(f.id)&&!stale.has(f.doc)).length}
+              {" → "}{t("保存图谱","Save graph")}
+            </small>}
             {tab === "review" && (
               <Review
                 key={g.refresh ? "batch" : "ordinary"}
@@ -502,7 +523,7 @@ export default function GraphPanel({
             )}
             {tab === "mapping" && <BatchMapping selection={selection} />}
             {tab === "schema" && <SchemaEditor />}
-            {tab === "ask" && <Ask initial={prompt} autoAsk={autoAsk} />}
+            {tab === "ask" && <Ask initial={prompt} autoAsk={autoAsk} cache={cache} />}
           </fieldset>
         </GraphContext.Provider>
       ) : (
@@ -597,7 +618,7 @@ export default function GraphPanel({
             </div>
           )}
           {allowUndo && !dirty && (
-            <button type="button" disabled={busy} onClick={undoUpdate}>
+            <button type="button" disabled={busy} onClick={undoUpdate} title={t("撤销已保存的整批联动","Undo the saved linked batch")}>
               <Undo2 />
               {t("撤销联动", "Undo batch")}
             </button>
@@ -606,6 +627,7 @@ export default function GraphPanel({
             <button
               type="button"
               disabled={busy}
+              title={t("撤销上一步未保存的修改","Undo one unsaved change")}
               onClick={() => {
                 setDraft(past[past.length - 1]);
                 remember(past.slice(0, -1));

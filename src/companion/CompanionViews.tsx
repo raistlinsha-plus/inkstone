@@ -82,7 +82,7 @@ function chapterAvailability(snapshot: Snapshot, stage: number) {
   if (events > 0)
     missing.push(translate(`${events} 条经历`, `${events} more experience(s)`));
   if (days > 0)
-    missing.push(translate(`${days} 个不同记录日`, `${days} distinct day(s)`));
+    missing.push(translate(`${days} 个经历记录日`, `${days} distinct day(s)`));
   if (stage === 2 && snapshot.hasRevision === false)
     missing.push(msg("一次复盘"));
   return missing.length
@@ -144,10 +144,11 @@ export function GrowthOverview({
                         "Try recording a review after your next edit.",
                       )
                     : translate(
-                        "下次读完一篇笔记，留下一条经历吧。",
-                        "Keep a memory after reading your next note.",
+                        "修改并保存一篇笔记，再确认记录本次完成。",
+                        "Edit and save a note, then confirm the experience.",
                       )}
           </p>
+          {snapshot.settings.enabled && next>=0 && snapshot.eligible!==next && <p>{stageNames()[next]} · {chapterAvailability(snapshot,next)}{next===2 && !snapshot.hasRevision && translate(" · 选择已有经历的笔记修改、保存，再记录复盘。"," · Edit and save a previously recorded note, then record a review.")}</p>}
           {onPlay && (
             <button className="growth-visit" type="button" onClick={onPlay}>
               {role === "aji"
@@ -224,6 +225,7 @@ export function AlbumCards({
   return (
     <>
       <p>{msg("读完或跳过「相识」「同行」后，对应的故事插画会收进相册。")}</p>
+      <p>{translate("故事插画只供回看，页边形象可在设置中选择。","View illustrations here. Choose a reading companion outfit in settings.")}</p>
       <div className="companion-album">
         {[1, 2].map((n) => (
           <button
@@ -235,7 +237,7 @@ export function AlbumCards({
             {read.includes(n) ? (
               <img
                 src={cgArt(role, n)}
-                alt={`${characterProfiles()[role].name} ${stageNames()[n]}CG`}
+                alt={`${characterProfiles()[role].name} ${stageNames()[n]}`}
                 loading="lazy"
               />
             ) : (

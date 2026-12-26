@@ -1,7 +1,16 @@
 //! Explicitly enabled public web discovery and direct, read-only page retrieval.
 //! Brave response snippets are deliberately neither read nor persisted.
+#[path = "web_retrieval/direct.rs"]
+mod direct;
 #[path = "web_retrieval/html.rs"]
 mod html;
+pub(crate) use direct::{direct_links, read_links};
+
+/// A local-only preview of exactly the destinations the reader can accept.
+/// Never expose a path, credentials or query parameters in the preview.
+pub(crate) fn preview_links(question: &str) -> Option<(Vec<String>, bool)> {
+    direct_links(question).map(|links| (links.hosts(), links.has_repository()))
+}
 
 use crate::{files, AppState};
 use chrono::Utc;
@@ -475,7 +484,7 @@ pub(crate) fn explicitly_offline(question: &str) -> bool {
             .any(|target| object.starts_with(target))
         })
     });
-    no_web || only_local_chinese || only_local_english
+    no_web || only_local_chinese || only_local_english || direct::forbids_opening(&q)
 }
 
 fn private_work(question: &str) -> bool {
@@ -850,11 +859,20 @@ fn safe_to_dispatch(state: &AppState, cancel: &AtomicBool) -> bool {
     !cancel.load(Ordering::SeqCst) && is_enabled(state)
 }
 
-async fn fetch_page(client: &Client, url: Url, terms: &[String]) -> Option<WebEvidence> {
+/// Direct links and discovered pages share the same transport policy. The
+/// repository endpoint is the only caller allowed to request JSON.
+async fn fetch_body(client: &Client, url: &Url, repository: bool) -> Option<(String, Vec<u8>)> {
     let receipt = crate::request_receipt::begin(crate::request_receipt::Service::WebPage, 0);
     let response = client
         .get(url.clone())
-        .header(header::ACCEPT, "text/html,text/plain")
+        .header(
+            header::ACCEPT,
+            if repository {
+                "application/vnd.github+json"
+            } else {
+                "text/html,text/plain"
+            },
+        )
         .send()
         .await
         .ok()?;
@@ -881,11 +899,33 @@ async fn fetch_page(client: &Client, url: Url, terms: &[String]) -> Option<WebEv
         .next()?
         .trim()
         .to_ascii_lowercase();
-    if !matches!(content_type.as_str(), "text/html" | "text/plain") {
+    let supported = if repository {
+        matches!(
+            content_type.as_str(),
+            "application/json" | "application/vnd.github+json"
+        )
+    } else {
+        matches!(content_type.as_str(), "text/html" | "text/plain")
+    };
+    if !supported {
         return None;
     }
     let body = limited_body(response, MAX_PAGE_BYTES).await.ok()?;
-    let input = std::str::from_utf8(&body)
+    Some((content_type, body))
+}
+
+async fn fetch_page(client: &Client, url: Url, terms: &[String]) -> Option<WebEvidence> {
+    let (content_type, body) = fetch_body(client, &url, false).await?;
+    page_evidence(url, &content_type, &body, Some(terms))
+}
+
+fn page_evidence(
+    url: Url,
+    content_type: &str,
+    body: &[u8],
+    terms: Option<&[String]>,
+) -> Option<WebEvidence> {
+    let input = std::str::from_utf8(body)
         .ok()?
         .trim_start_matches('\u{feff}');
     let page = if content_type == "text/html" {
@@ -900,7 +940,12 @@ async fn fetch_page(client: &Client, url: Url, terms: &[String]) -> Option<WebEv
         page.title
     };
     let content_hash = files::hash(page.blocks.join("\n\n"));
-    let text = excerpt(&page.blocks, terms);
+    let text = match terms {
+        Some(terms) => excerpt(&page.blocks, terms),
+        // A pasted link identifies its own subject. Requiring a keyword from
+        // "summarize this" would throw out every paragraph in many languages.
+        None => direct::opening(&page.blocks),
+    };
     if text.chars().count() < 30 {
         return None;
     }
@@ -1106,12 +1151,13 @@ async fn discover(
     state: &AppState,
     query: &PublicQuery,
     cancel: &AtomicBool,
+    scope: &crate::assistant::web_policy::WebScope,
 ) -> Result<(usize, Vec<Url>), String> {
     let key = crate::read_key(state, KEY_KIND, ENDPOINT, cancel)
         .await?
         .ok_or("尚未配置 Brave Search API 密钥。请在设置中保存，或从旧钥匙串导入。")?;
     validate_key(&key)?;
-    if !safe_to_dispatch(state, cancel) {
+    if !safe_to_dispatch(state, cancel) || !scope.allows(state) {
         return Err("联网搜索已关闭或取消".into());
     }
     BraveClient::new()?
@@ -1132,11 +1178,13 @@ async fn find_pages(
     state: &AppState,
     query: PublicQuery,
     cancel: &AtomicBool,
+    scope: &crate::assistant::web_policy::WebScope,
 ) -> Result<WebResults, String> {
     let deadline = tokio::time::Instant::now() + WEB_TIMEOUT;
-    let (searched, urls) = tokio::time::timeout_at(deadline, discover(state, &query, cancel))
-        .await
-        .map_err(|_| "联网搜索超时，本轮使用已取得的其他来源".to_string())??;
+    let (searched, urls) =
+        tokio::time::timeout_at(deadline, discover(state, &query, cancel, scope))
+            .await
+            .map_err(|_| "联网搜索超时，本轮使用已取得的其他来源".to_string())??;
     if urls.is_empty() {
         return Ok(WebResults {
             discarded: searched,
@@ -1151,7 +1199,7 @@ async fn find_pages(
             let client = &client;
             let terms = &terms;
             async move {
-                let page = if safe_to_dispatch(state, cancel) {
+                let page = if safe_to_dispatch(state, cancel) && scope.allows(state) {
                     fetch_page(client, url, terms).await
                 } else {
                     None
@@ -1184,10 +1232,11 @@ pub(crate) async fn search(
     state: &AppState,
     query: PublicQuery,
     cancel: &AtomicBool,
+    scope: &crate::assistant::web_policy::WebScope,
 ) -> Result<WebResults, String> {
     #[cfg(feature = "desktop-e2e")]
     {
-        let _ = (state, query, cancel);
+        let _ = (state, query, cancel, scope);
         Err("隔离验收环境关闭真实联网搜索".into())
     }
     #[cfg(not(feature = "desktop-e2e"))]
@@ -1203,7 +1252,7 @@ pub(crate) async fn search(
         tokio::select! {
             biased;
             _ = wait_cancel => Err("联网搜索已关闭或取消".into()),
-            result = find_pages(state, query, cancel) => {
+            result = find_pages(state, query, cancel, scope) => {
                 if !safe_to_dispatch(state, cancel) {
                     return Err("联网搜索已关闭或取消".into());
                 }

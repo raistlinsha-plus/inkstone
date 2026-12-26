@@ -1,24 +1,40 @@
 # Inkstone roadmap
 
-**[4.0.0 · Mac build 10341](DELIVERY-v4.0.0.en.md)** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
+**[GitHub release 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · Mac build 10352** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-The current release connects source review, a two-budget comparison, a personal decision and a working note. [Try the local exercise](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench) without a model account.
+The Mac app requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization. [Installation](QUICKSTART.en.md) · [4.7.2 guide](DELIVERY-v4.7.2.en.md)
+
+## What is available in 4.7.2
+
+The previous GitHub release was 4.0.0. The intervening work was developed locally. The table shows where each change entered the product. The [history](HISTORY.md) explains the individual stages.
+
+| Stage | Available now | Boundary to keep in mind |
+| --- | --- | --- |
+| [4.0.0](DELIVERY-v4.0.0.en.md) · GitHub 10341 | Compare two CNY amounts, inspect opposing evidence and prepare a working note with tasks. [Try it offline](USER-MANUAL.en.md#compare-two-proposals-in-the-workbench). | Up to twelve saved notes in one space. Recording a decision requires its own confirmation. |
+| 4.0.1 · Local 10342 | Review individual replacements, choose export contents and keep separate quotations from one note when recording a decision. | The two slots in a budget comparison still require distinct sources. |
+| [4.0.2–4.6](DELIVERY-v4.6.0.en.md) · Local 10349 | Recover from a failed quick note action, return to the desk, annotate a passage, organize a desk group, choose a reading palette, review a rewrite and verify a backup. | Global Quick note on Mac and desk groups remain opt-in. Portable Markdown export omits conversations, settings and full history. |
+| [4.7.0](DELIVERY-v4.7.0.en.md) · Local 10350 | Compare recovery drafts, check the receipt before retrying a save, keep web restrictions across retries and continue past stale search results. | A changed source can require a new review. Leave a PDF scan without appending its results while local processing finishes. |
+| [4.7.1](DELIVERY-v4.7.1.en.md) · Local 10351 | Reschedule in Gantt with the pointer or keyboard. Read up to three supplied public HTTPS links and inspect the sources in chat. | Moving a plan preserves deadlines. Direct reading requires no Brave key. A configured chat model receives selected excerpts and may charge for the response. |
+| [4.7.2](DELIVERY-v4.7.2.en.md) · GitHub 10352 | Rename or delete conversations from the list. Edit a question at its original position. View flowcharts with line breaks in labels. | The earlier branch remains available after editing. Mermaid preview continues to block external resources, callbacks and configuration directives. |
 
 ## Proposed next steps
 
-The priorities below describe what to try and how to evaluate it. They carry no delivery dates. Real-world review time, long-term use and the effect of memory on productivity remain open questions.
+These are open questions and suggested checks. No delivery dates or future version numbers have been assigned here.
 
-| Priority | User need | Approach | What would justify proceeding |
-| --- | --- | --- | --- |
-| First | Trust a revised budget | Highlight conflicting amounts, effective dates and units before comparison. Link each revision to its original passage. | Fewer wrong pairs on revised and ambiguous notes. No reliance on withdrawn passages. |
-| First | Reopen a project without losing edits | Test interrupted saves, out-of-date notes, migrations with duplicate originals and rollback after a local edit. Show exactly what an undo would affect. | Recovery preserves manual changes. Replaying an import creates no duplicate facts, tasks or drafts. |
-| Next | Review less of a large collection | Preview changed evidence by source, keep approvals for unchanged passages where safe and surface ambiguous identities first. | Count confirmations per changed note and minutes per batch. Verify that reduced review does not hide conflicts. |
-| Next | Understand why context appears | Show which branch, card or source contributed to a new draft and make single-turn removal easy to find. | Exercise corrections, expiry, temporary chats, deleted records and space switches. Check both unwanted recall and missed context. |
-| Explore | Bring reviewed work elsewhere | Prototype a readable export linking conclusions, source revisions and human edits. Test moving one category at a time. | Independent inspection and re-import work without carrying credentials or automatic permissions. |
+| Question | Next check | Evidence to collect |
+| --- | --- | --- |
+| Can someone stop writing on one day and resume on another? | Try Mac global capture from several apps with different input methods. Reopen desk groups after renaming or removing a note. | Lost input, wrong focus, stale references and time to resume in multi-day use. |
+| Can a reader trust a change after an interruption? | Interrupt a save, open the note in a second window and rehearse recovery from a full backup. Check changed files before undo. | Both versions remain recoverable. Retrying a completed step creates no duplicate task or note. |
+| Can readers tell which sources support an answer? | Present changed budgets with conflicting dates and units. Try public pages that are incomplete, inaccessible or contain instructions. Check the permission shown before sending and after a retry. | Wrong comparisons, missing citations and any request outside the approved scope. A list of filenames alone cannot verify implementation details. |
+| Can a large collection be reviewed with less repeated work? | Compare ordinary search, on-demand retrieval and prepared topics or graphs on the same unseen material. Review changed quotes and ambiguous names first. | Answer quality, quotation support, missed evidence, requests, initial review time and ongoing maintenance measured separately. |
+| Can someone explain why a prior detail appeared? | Check branch changes, corrected or expired memory, temporary chats, single-turn removal and space switches. | Unwanted recall and missed context recorded separately. |
+| Can another reader verify exported work? | Open the portable export in another editor, then reimport the document folder. Explore how to show human edits and source revisions alongside a conclusion. | Working links and attachments, accurate item counts and clear limits on what the export can restore. Credentials and permissions stay separate. |
 
-**How we would evaluate this.** Use a new held-out collection with free-form prose, similar names and conflicting edits. Compare ordinary search, on-demand lookups and pre-organized material with the same answer model and source budget. Report answer quality, quotations, missed evidence, requests, initial review and maintenance separately. In voluntary multi-week trials, measure whether a new reader can finish unassisted and how long a correction takes. Exercise keyboard-only operation, screen readers, narrow windows and long labels across all eight languages.
+Further checks include screen readers, keyboard-only operation and long labels across the eight interface languages. Distribution work still needs independent device checks. There is no announced date for an Apple-notarized Mac installer or a Windows installer. [Known limitations](KNOWN-LIMITATIONS.md) · [Contributing](../CONTRIBUTING.md)
 
 ## What reached 4.0
+
+The entries below preserve earlier release records and proposals. Dates, trial lengths and acceptance criteria describe their original context.
 
 - **3.8.1–3.8.2, included in 3.9.** Preview a larger organization queue and rehearse knowledge transfer in the destination before writing. Keep conflicting local content.
 - **3.9–3.9.2.** Find previous discussions, choose how to resume work, inspect memory use and check a local briefing before drafting a weekly update.

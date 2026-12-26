@@ -39,6 +39,7 @@ const api = vi.hoisted(() => ({
   invoke: vi.fn(),
   confirm: vi.fn(),
   realLibrary: false,
+  checkDecision: undefined as undefined | (() => Promise<boolean>),
   events: new Map<string, (event: any) => void | Promise<void>>(),
   drop: undefined as
     | undefined
@@ -153,6 +154,15 @@ vi.mock("./Editor", () => ({
     );
   },
 }));
+vi.mock("./space/SpaceManager", async (importOriginal) => {
+  const module = await importOriginal<typeof import("./space/SpaceManager")>();
+  return { ...module, default: (props: ComponentProps<typeof module.default>) => {
+    const check = api.checkDecision;
+    return check ? <button onClick={()=>props.onOpenDocument?.("b.md",1,{
+      project:"p1",hash:"hash-b.md",endLine:1,check,
+    })}>测试核对决策来源</button> : <module.default {...props}/>;
+  }};
+});
 vi.mock("./LibraryBrowser", async () => {
   const { default: ActualLibraryBrowser } =
     await vi.importActual<typeof import("./LibraryBrowser")>(
@@ -189,6 +199,7 @@ vi.mock("./LibraryBrowser", async () => {
       ) : (
         <div aria-label="测试文档库">
           <button onClick={rest.onIndex}>资料与搜索</button>
+          {api.checkDecision && <button onClick={rest.onManage}>测试管理空间</button>}
           {view.projects.map((p) => (
             <button key={p.id} onClick={() => onProject(p.id)}>
               项目 {p.title}
@@ -519,12 +530,13 @@ test("native quit and shortcuts respect an edited practice even when the dialog 
 
 test("an empty library can check two notices and save one real tracked task without a model", async () => {
   const created = libraryDoc("周末拍摄集合安排.md");
-  overrides.set("library_list", () => ({ ...view, documents: disk.has(created.path) ? [created] : [] }));
+  overrides.set("library_list", () => ({ ...view, projects:[view.projects[0]], documents: disk.has(created.path) ? [created] : [] }));
   overrides.set("library_create_document", ({ content }) => {
     disk.set(created.path, file(created.path, content));
     return created;
   });
   render(<App />);
+  fireEvent.click(await screen.findByRole("button", {name:"聊一聊"}));
   await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", { name: "离线练习 · 核对两条通知" }));
   const modal = within(await screen.findByRole("dialog", { name: "双通知练习" }));
@@ -554,7 +566,7 @@ test("the isolated example can disclose missing evidence and preserve a versione
   const sample = await openSampleAndSearch();
   fireEvent.click(screen.getByRole("button", { name: "体验模拟问答" }));
   fireEvent.click(screen.getByRole("button", { name: "满意度怎么样？" }));
-  expect(screen.getByText(/模拟回答：这份资料没有提供满意度结果/)).toBeTruthy();
+  expect(screen.getByText(/模拟回答 · 这份资料没有提供满意度结果/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "查看原文 · 第 11 行" }));
   expect(within(screen.getByRole("region", { name: "离线问答练习" }))
     .getByText(/当前资料没有提供实际到场人数/)).toBeTruthy();
@@ -596,6 +608,23 @@ test("first question setup preserves both the unsent question and current docume
   fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
   await waitFor(() => expect(calls("assistant_ask")).toHaveLength(1));
   expect(calls("assistant_create").at(-1)?.[1]).toMatchObject({ scope: "a.md" });
+});
+
+test("modified sample recovery writes only a new practice copy and keeps the edited original", async () => {
+  const content = bundledSample + "\n自己的新增内容。\n";
+  const original = await openSampleAndSearch(content);
+  fireEvent.click(screen.getByRole("button", { name: "体验模拟问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "计划举办几场阅读活动？" }));
+  expect(screen.getByText("返回我的空间")).toBeTruthy();
+  overrides.set("library_create_document", args => {
+    disk.set(args.title,file(args.title,args.content));
+    return libraryDoc(args.title,original.projectId);
+  });
+  fireEvent.click(screen.getByText("重建一份练习副本"));
+  await waitFor(()=>expect(calls("library_create_document")).toHaveLength(1));
+  expect(calls("library_create_document")[0][1]).toMatchObject({projectId:original.projectId,content:bundledSample});
+  expect(disk.get(original.path)?.content).toBe(content);
+  expect(calls("assistant_ask")).toHaveLength(0);
 });
 
 test("a modified sample cannot reuse fixed answers and the import action returns to personal space first", async () => {
@@ -911,6 +940,7 @@ test("a late summary response cannot replace stats from the newly selected space
 beforeEach(() => {
   api.events.clear();
   api.realLibrary = false;
+  api.checkDecision = undefined;
   localStorage.clear();
   disk.clear();
   overrides.clear();
@@ -993,8 +1023,8 @@ beforeEach(() => {
               mockConversation = {
                 ...c,
                 title: args.question,
-                draft: args.regenerateTurnId ? c.draft : "",
-                draftContext: args.regenerateTurnId ? c.draftContext : args.sources?.topic
+                draft: (args.regenerateTurnId || args.memoryOptions?.editedFrom) ? c.draft : "",
+                draftContext: (args.regenerateTurnId || args.memoryOptions?.editedFrom) ? c.draftContext : args.sources?.topic
                   ? { sources: args.sources, webAccess: "local-only" } : {},
                 revision: c.revision + 2,
                 activeLeafId: turn.id,
@@ -1731,7 +1761,7 @@ test("citation conflicts stay visible and survive saving an answer", async () =>
   expect(checks.getByText("待核对", { exact: true })).toBeTruthy();
   const citation = screen.getByTitle(/查看来源 1：.*有结论与来源不一致/);
   expect(citation.getAttribute("data-review")).toBe("conflict");
-  expect(citation.getAttribute("aria-label")).toBe("查看来源 1，周末规则");
+  expect(citation.getAttribute("aria-label")).toBe("查看来源 1，周末规则 · L1");
   expect(citation.getAttribute("aria-description")).toBe("第 1 行 · 有结论与来源不一致");
   fireEvent.click(citation);
   const source = await screen.findByRole("dialog", { name: "本轮来源预览" });
@@ -1827,7 +1857,7 @@ test("continue reading stops as soon as a different leaf is requested, before th
     return { ...mockConversation, ...args, revision: mockConversation.revision + 1 };
   });
   fireEvent.click(screen.getByText("其他问题分支"));
-  fireEvent.click(screen.getByRole("button", { name: "另一条分支" }));
+  fireEvent.click(screen.getByRole("button", { name: /^另一条分支\s*· #/ }));
   await act(async () => { version.resolve(readingVersion); });
   expect(composer.value).toBe("");
   expect(screen.queryByRole("button", { name: "继续阅读" })).toBeNull();
@@ -1996,7 +2026,7 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
   const settings = within(await screen.findByRole("dialog", {name:/管理此空间/}));
   await settings.findByRole("checkbox", {name:"启用当前空间的 Wiki"});
   fireEvent.click(settings.getByRole("checkbox", { name: "启用当前空间的 Wiki" }));
-  fireEvent.change(settings.getByRole("textbox", { name: "关注主题" }), {
+  fireEvent.change(settings.getByRole("textbox", { name: "关注的知识专题" }), {
     target: { value: "首用样例" },
   });
   fireEvent.click(settings.getByRole("checkbox", { name: "a.md" }));
@@ -2076,6 +2106,8 @@ test("first Wiki setup guides explicitly scoped compilation, review, publication
 
 test("reopening a standalone draft restores its documents and no-web choice", async () => {
   enableTestChat();
+  const { defaults } = await import("./knowledge/SpaceRules");
+  overrides.set("space_answer_rules", () => ({ revision: 1, rules: defaults, previous: null }));
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
   fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
@@ -2092,7 +2124,10 @@ test("reopening a standalone draft restores its documents and no-web choice", as
   });
   fireEvent.click(screen.getByRole("checkbox", { name: "a.md" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "b.md" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "按需搜索网页" }));
+  const web = screen.getByRole<HTMLInputElement>("checkbox", { name: "按需搜索网页" });
+  await waitFor(() => expect(web.disabled).toBe(false));
+  expect(web.checked).toBe(true);
+  fireEvent.click(web);
   const draft = "请比较这两篇";
   const save = deferred<void>();
   overrides.set("assistant_update", async (args) => {
@@ -3038,6 +3073,8 @@ test("file actions close on first outside click and filename edits survive a bac
   const filename = within(dialog).getByRole("textbox");
   fireEvent.change(filename, { target: { value: "新的名字.md" } });
   fireEvent.mouseDown(dialog.parentElement!);
+  // React suppresses selection events until the drag ends, even across tests.
+  fireEvent.mouseUp(dialog.parentElement!);
   expect(screen.getByRole("dialog", { name: "文件名称" })).toBe(dialog);
   expect((filename as HTMLInputElement).value).toBe("新的名字.md");
   fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
@@ -3106,7 +3143,7 @@ async function startGeneratedImage(preview: () => Promise<string> | string) {
   fireEvent.click(screen.getByRole("button", { name: "图片与视频" }));
   await screen.findByText("fixture-image");
   fireEvent.change(screen.getByLabelText("图片描述"), { target: { value: "Synthetic poster" } });
-  fireEvent.click(screen.getByRole("button", { name: "生成预览" }));
+  fireEvent.click(screen.getByRole("button", { name: "发送并生成 1 张" }));
 }
 
 test("native quit keeps or discards an unsaved generated image by explicit choice", async () => {
@@ -3289,7 +3326,7 @@ test("two live conversations keep their stream, draft and cancellation when swit
   await act(async () => release.get("chat-2")!.resolve());
   expect(await screen.findByText("最终回答 chat-2")).toBeTruthy();
   const history = within(screen.getByRole("region",{name:"最近会话"}));
-  fireEvent.click(history.getByRole("button",{name:/chat-1/}));
+  fireEvent.click(history.getByRole("button",{name:/^chat-1/}));
   expect(await screen.findByText("第一个故事正在输出")).toBeTruthy();
   expect(composer.value).toBe("第一篇的下一问");
   fireEvent.click(screen.getByRole("button",{name:"停止生成"}));
@@ -3380,10 +3417,13 @@ test("explicit history continuation makes the selected answer the next prompt’
   expect(calls("assistant_ask").at(-1)?.[1].parentTurnId).toBe(first.id);
 });
 
-test("history continuation refuses a live root-branch edit even when the search preview predates draft persistence", async () => {
+test("history continuation refuses an unsent follow-up on another branch even when the search preview predates draft persistence", async () => {
   await askSynthetic(syntheticAnswer);
   await screen.findByRole("heading", {name:"季度分析"});
   const turn = mockConversation.turns[0];
+  fireEvent.change(await readyComposer("向当前文档提问"), {target:{value:"第二个问题"}});
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(() => expect(mockConversation.turns).toHaveLength(2));
   overrides.set("quick_search_history", () => [{
     id: mockConversation.id, title: "季度会话", general: false,
     turn: turn.id, candidate: turn.selectedCandidateId, excerpt: "季度摘录",
@@ -3391,9 +3431,8 @@ test("history continuation refuses a live root-branch edit even when the search 
   overrides.set("quick_search_answer", () => ({
     question: turn.question, text: "季度回答", historical: false, draftConflict: false,
   }));
-  fireEvent.click(screen.getByRole("button",{name:"修改问题并分支"}));
   const composer = await readyComposer("向当前文档提问");
-  fireEvent.change(composer, {target: {value:"保留根分支上的修改"}});
+  fireEvent.change(composer, {target: {value:"保留当前分支上的修改"}});
   fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
   const search = within(await screen.findByRole("dialog",{name:"搜索与继续"}));
   fireEvent.click(search.getByRole("button",{name:"会话历史"}));
@@ -3405,8 +3444,52 @@ test("history continuation refuses a live root-branch edit even when the search 
   await preview.findByText(/另一分支的未发送草稿/);
   expect(calls("assistant_get")).toHaveLength(before);
   expect(calls("assistant_update").some(([, args]) => args.activeLeafId)).toBe(false);
-  expect(calls("assistant_ask")).toHaveLength(1);
-  expect(composer.value).toBe("保留根分支上的修改");
+  expect(calls("assistant_ask")).toHaveLength(2);
+  expect(composer.value).toBe("保留当前分支上的修改");
+});
+
+test("editing a root question creates a sibling and preserves an independent draft", async () => {
+  await askSynthetic(syntheticAnswer);
+  await screen.findByRole("heading", { name: "季度分析" });
+  const original = mockConversation.turns[0];
+  const composer = await readyComposer("向当前文档提问");
+  fireEvent.change(composer, { target: { value: "未发出的下一问" } });
+  fireEvent.click(screen.getByRole("button", { name: "修改问题并分支" }));
+  const editor = await screen.findByRole("textbox", { name: "修改原问题" });
+  expect((editor as HTMLTextAreaElement).value).toBe(original.question);
+  fireEvent.change(editor, { target: { value: "按月份重新分析" } });
+  expect(composer.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "切换知识侧栏" }));
+  expect(screen.getByRole("textbox", { name: "修改原问题" })).toBe(editor);
+  fireEvent.click(screen.getByRole("button", { name: "重新发送" }));
+  await waitFor(() => expect(calls("assistant_ask")).toHaveLength(2));
+  expect(calls("assistant_ask").at(-1)?.[1]).toMatchObject({
+    question: "按月份重新分析",
+    parentTurnId: null,
+    regenerateTurnId: null,
+    memoryOptions: { editedFrom: original.id },
+  });
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "修改原问题" })).toBeNull());
+  expect(mockConversation.turns[0]).toEqual(original);
+  expect((await readyComposer("向当前文档提问")).value).toBe("未发出的下一问");
+});
+
+test("a rejected edit keeps the original, draft and inline text until cancelled", async () => {
+  await askSynthetic(syntheticAnswer);
+  await screen.findByRole("heading", { name: "季度分析" });
+  const composer = await readyComposer("向当前文档提问");
+  fireEvent.change(composer, { target: { value: "未发送的草稿" } });
+  overrides.set("assistant_ask", () => Promise.reject(Error("原问题已变化，请重新打开会话。")));
+  fireEvent.click(screen.getByRole("button", { name: "修改问题并分支" }));
+  const editor = await screen.findByRole("textbox", { name: "修改原问题" }) as HTMLTextAreaElement;
+  fireEvent.change(editor, { target: { value: "修改的内容" } });
+  fireEvent.keyDown(editor, { key: "Enter", metaKey: true });
+  await waitFor(() => expect(calls("assistant_ask")).toHaveLength(2));
+  await waitFor(() => expect(editor.disabled).toBe(false));
+  expect(editor.value).toBe("修改的内容");
+  fireEvent.keyDown(editor, { key: "Escape" });
+  expect((await readyComposer("向当前文档提问")).value).toBe("未发送的草稿");
+  expect(mockConversation.turns).toHaveLength(1);
 });
 
 test("opening a history search result restores that conversation from the general store", async () => {
@@ -3730,7 +3813,8 @@ test("a declined recovery is never discarded by an unrelated clean flush", async
   await boot();
   disk.set("a.md", { ...file("a.md"), draft: { content: "历史草稿", baseHash: "hash-a.md" } });
   api.confirm.mockResolvedValueOnce(false);
-  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", {name:"打开 a.md"}));
+  expect((await screen.findByLabelText("磁盘版本预览") as HTMLTextAreaElement).readOnly).toBe(true);
   await openDocument("b.md");
   expect(calls("discard_draft")).toHaveLength(0);
   expect(calls("save_draft")).toHaveLength(0);
@@ -3866,4 +3950,481 @@ test("a decision stays out of drafts and goes only to the reviewed model for one
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
   await waitFor(()=>expect(calls("assistant_ask")).toHaveLength(2));
   expect(calls("assistant_ask")[1][1].memoryOptions.decision).toBeUndefined();
+});
+
+test.each(["list_files","read_file"])("quick note retry after %s fails never creates a second note",async failure=>{
+  await boot();
+  const note=libraryDoc("回执.md");
+  overrides.set("library_create_document",({content})=>{
+    disk.set(note.path,file(note.path,content));
+    return note;
+  });
+  overrides.set("library_list",()=>({...view,documents:[...view.documents,note]}));
+  overrides.set(failure,()=>Promise.reject("temporary failure"));
+  fireEvent.click(screen.getByRole("button",{name:"快记"}));
+  fireEvent.change(await screen.findByLabelText("快记正文"),{target:{value:"回执"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存并打开"}));
+  const retry=await screen.findByRole("button",{name:failure==="list_files"?"重新刷新":"重新打开"});
+  expect(calls("library_create_document")).toHaveLength(1);
+  overrides.delete(failure);
+  fireEvent.click(retry);
+  await waitFor(()=>expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toContain("回执"));
+  expect(calls("library_create_document")).toHaveLength(1);
+});
+
+test("the desk suspends a live editor and restores focus without a second read",async()=>{
+  await boot(); await openDocument("a.md");
+  const input=screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  input.focus();input.setSelectionRange(1,3);
+  const last=localStorage.getItem("inkstone:last-work-location");
+  fireEvent.click(screen.getByRole("button",{name:"回到书桌"}));
+  fireEvent.click(await screen.findByRole("button",{name:"继续上次"}));
+  await waitFor(()=>expect(document.activeElement).toBe(input));
+  expect([input.selectionStart,input.selectionEnd]).toEqual([1,3]);
+  expect(calls("read_file")).toHaveLength(1);
+  expect(localStorage.getItem("inkstone:last-work-location")).toBe(last);
+});
+
+
+test("reading notes round trip via the document toolbar while position history is disabled",async()=>{
+  const {webcrypto}=await import("node:crypto");
+  vi.stubGlobal("crypto",webcrypto);
+  localStorage.setItem("inkstone:positions-disabled","1");
+  const original={...libraryDoc("行程.md"),id:"12345678-1111-2222-3333-444444444444"};
+  const note={...libraryDoc("读书笔记.md"),id:"12345678-1111-2222-3333-555555555555"};
+  const hash="a".repeat(64);
+  disk.set(original.path,{...file(original.path,"# 海边\n\n傍晚去灯塔。"), hash});
+  const documents=[...view.documents,original];
+  overrides.set("library_list",()=>({...view,documents:[...documents]}));
+  overrides.set("library_answer_source",({documentId})=>documentId===original.id ?
+    {document:original,hash,archived:false,lines:3}:null);
+  overrides.set("library_create_document",({content})=>{
+    disk.set(note.path,{...file(note.path,content),hash:"b".repeat(64)});
+    documents.push(note);
+    return note;
+  });
+  await boot();
+  await openDocument(original.path);
+  const editor = screen.getByLabelText("测试正文") as HTMLTextAreaElement;
+  fireEvent.click(screen.getByRole("button",{name:"文件操作"}));
+  fireEvent.click(await screen.findByRole("menuitem",{name:"记下想法"}));
+  await screen.findByText(/先在正文中选中一段文字/);
+  editor.focus();
+  editor.setSelectionRange(editor.value.indexOf("傍晚"),editor.value.length);
+  fireEvent.select(editor);
+  const toolbar=await screen.findByRole("button",{name:"记下想法"});
+  expect(screen.getByRole("button",{name:"问选区"})).toBeTruthy();
+  fireEvent.mouseDown(toolbar);
+  fireEvent.mouseUp(toolbar);
+  fireEvent.click(toolbar);
+  const dialog=await screen.findByRole("dialog",{name:"记下想法"});
+  const thought=within(dialog).getByRole("textbox",{name:/想法/});
+  expect(document.activeElement).toBe(thought);
+  fireEvent.change(thought,{target:{value:"提前到达"}});
+  fireEvent.compositionStart(thought);
+  fireEvent.keyDown(thought,{metaKey:true,key:"Enter",isComposing:true});
+  fireEvent.compositionEnd(thought);
+  fireEvent.keyUp(thought,{metaKey:true,key:"Enter"});
+  expect(calls("library_create_document")).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole("button",{name:"保存读书笔记"}));
+  fireEvent.click(await screen.findByRole("button",{name:"打开笔记"}));
+  await waitFor(()=>expect(screen.getByTestId("opened-path").textContent).toBe(note.path+":"));
+  expect(disk.get(note.path)?.content).toContain("摘自《行程.md》 ／ 海边");
+  expect(disk.get(note.path)?.content).toContain("提前到达");
+  fireEvent.click(await screen.findByRole("button",{name:"回到原文"}));
+  await waitFor(()=>expect(screen.getByTestId("opened-path").textContent).toBe(original.path+":3"));
+  expect(localStorage.getItem("inkstone:positions-disabled")).toBe("1");
+  expect(localStorage.getItem("inkstone:session:/library/p1")).toBeNull();
+  expect(calls("ask_question")).toHaveLength(0);
+  expect(calls("library_create_document")).toHaveLength(1);
+});
+
+test.each([false, true])(
+  "review460: automatic chat respects the displayed space web permission (allowWeb=%s)",
+  async (allowWeb) => {
+    const { defaults } = await import("./knowledge/SpaceRules");
+    enableTestChat("https://testing.invalid/v1");
+    overrides.set("space_answer_rules", () => ({
+      revision: 1, rules: { ...defaults, readingMode: "auto", allowWeb },
+    }));
+    // This exact request is a self-contained Summary in document_reading.rs.
+    // Isolate the frontend's conversion of that native preview to assistant_ask.
+    const question = "概括最新新闻。";
+    overrides.set("preview_question_scope", () => "chat");
+    overrides.set("ask_question", () => syntheticAnswer);
+    await boot();
+    await openDocument("a.md");
+    fireEvent.click(screen.getByRole("button", { name: "问这篇文档" }));
+    const input = await readyComposer("向当前文档提问");
+    fireEvent.change(input, { target: { value: question } });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "按需搜索网页" });
+    await waitFor(() => expect(toggle.disabled).toBe(!allowWeb));
+    expect(toggle.checked).toBe(allowWeb);
+    fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+    await waitFor(() => expect(calls("assistant_ask")).toHaveLength(1));
+    expect(calls("preview_question_scope").at(-1)?.[1]).toMatchObject({ scope: "a.md", question });
+    const request = calls("assistant_ask")[0][1];
+    expect(request).toMatchObject({ question, memoryOptions: { readingMode: "general" } });
+    expect(request.general).not.toBe(true);
+    expect({
+      allowWeb, readingMode: request.memoryOptions.readingMode, webAccess: request.webAccess,
+    }).toEqual({
+      allowWeb, readingMode: "general",
+      webAccess: allowWeb ? undefined : "local-only",
+    });
+    await screen.findByRole("heading", { name: "季度分析" });
+    fireEvent.click(screen.getByRole("button", { name: "更多回答操作" }));
+    fireEvent.click(screen.getByRole("button", { name: "重新生成" }));
+    await waitFor(() => expect(calls("assistant_ask")).toHaveLength(2));
+    const retry = calls("assistant_ask")[1][1];
+    expect(retry.regenerateTurnId).toBeTruthy();
+    expect(retry.webAccess).toBe(allowWeb ? undefined : "local-only");
+  },
+);
+
+test("review460: unresolved space permission stays closed even in explicit source-free chat", async () => {
+  enableTestChat("https://testing.invalid/v1");
+  overrides.set("space_answer_rules", () => undefined);
+  overrides.set("ask_question", () => syntheticAnswer);
+  await boot();
+  await openDocument("a.md");
+  fireEvent.click(screen.getByRole("button", { name: "问这篇文档" }));
+  const input = await readyComposer("向当前文档提问");
+  fireEvent.change(screen.getByRole("combobox", { name: "本轮资料范围" }), { target: { value: "general" } });
+  fireEvent.change(input, { target: { value: "概括最新新闻。" } });
+  const web = screen.getByRole<HTMLInputElement>("checkbox", { name: "按需搜索网页" });
+  expect(web.disabled).toBe(true);
+  expect(web.checked).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "发送问题" }));
+  await waitFor(() => expect(calls("assistant_ask")[0]?.[1]).toMatchObject({
+    webAccess: "local-only", memoryOptions: { readingMode: "general" },
+  }));
+});
+
+// All data here is synthetic. No Tauri command reaches a real library.
+test("recovery audit: viewing disk then typing must preserve the declined recovery draft", async () => {
+  const path = "a.md";
+  const original = { content: "历史草稿 A", baseHash: "hash-a.md" };
+  const next = "在磁盘版上独立编辑 B";
+  disk.set(path, { ...file(path, "磁盘正文"), draft: { ...original } });
+  const writes: { previous: string | undefined; incoming: string; baseHash: string }[] = [];
+  // Mirror src-tauri/src/documents.rs::draft: the same root and path
+  // share one slot and a write replaces that slot atomically.
+  overrides.set("save_draft", ({ path, content, baseHash }) => {
+    const old = disk.get(path)!;
+    writes.push({ previous: old.draft?.content, incoming: content, baseHash });
+    disk.set(path, { ...old, draft: { content, baseHash } });
+  });
+  api.confirm.mockResolvedValue(false);
+  await boot();
+  fireEvent.click(screen.getByRole("button", { name:"打开 a.md" }));
+  const editor = await screen.findByLabelText("磁盘版本预览") as HTMLTextAreaElement;
+  expect(editor.readOnly).toBe(true);
+  expect(editor.value).toBe("磁盘正文");
+  expect(screen.queryByLabelText("测试正文")).toBeNull();
+  expect(api.confirm).toHaveBeenCalledWith(expect.any(String),
+    expect.objectContaining({ cancelLabel: "查看磁盘版本" }));
+  expect(disk.get(path)?.draft).toEqual(original);
+  fireEvent.paste(editor, {clipboardData:{getData:()=>next}});
+  fireEvent.change(editor, { target: { value: next } });
+  fireEvent.click(screen.getByRole("button",{name:"旧草稿"}));
+  expect((screen.getByLabelText("旧草稿预览") as HTMLTextAreaElement).value).toBe(original.content);
+  fireEvent.click(screen.getByRole("button",{name:"磁盘版本"}));
+  expect((screen.getByLabelText("磁盘版本预览") as HTMLTextAreaElement).value).toBe("磁盘正文");
+  // Trigger the 400 ms recovery autosave before the 1400 ms document save.
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  expect(writes).toEqual([]);
+  expect(api.confirm).toHaveBeenCalledTimes(1);
+  expect(calls("save_file")).toHaveLength(0);
+  expect(disk.get(path)?.draft).toEqual(original);
+});
+
+test("recovery audit: failed quick-note storage must guard native quit just like Escape", async () => {
+  await boot();
+  const originalSet = Storage.prototype.setItem;
+  const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function(this: Storage, key: string, value: string) {
+    if (key.startsWith("inkstone:quick-note:")) throw new DOMException("Synthetic quota", "QuotaExceededError");
+    return originalSet.call(this, key, value);
+  });
+  try {
+    api.confirm.mockResolvedValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "快记" }));
+    const input = await screen.findByLabelText("快记正文") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "仅存在内存中的快记 C" } });
+    await screen.findByText("本机无法暂存草稿，请先保存。");
+    await act(async () => { fireEvent.keyDown(input, { key: "Escape" }); });
+    expect(api.confirm).toHaveBeenCalledTimes(1);
+    expect(input.isConnected).toBe(true);
+    await waitFor(()=>expect(document.activeElement).toBe(input));
+    input.setSelectionRange(2,6);
+    input.scrollTop=43;
+    api.confirm.mockClear();
+    const quit = api.events.get("request-quit");
+    expect(quit).toBeTypeOf("function");
+    await act(async () => { await quit!({}); });
+    expect(api.confirm).toHaveBeenCalledTimes(1);
+    await waitFor(()=>expect(document.activeElement).toBe(input));
+    expect([input.selectionStart,input.selectionEnd,input.scrollTop]).toEqual([2,6,43]);
+    expect(calls("quit_app")).toHaveLength(0);
+    expect(calls("cancel_app_quit")).toHaveLength(1);
+    expect(input.value).toBe("仅存在内存中的快记 C");
+  } finally { spy.mockRestore(); }
+});
+
+test("recovery audit: cancelling My documents from a suspended conflict must keep the desk", async () => {
+  disk.set("a.md", { ...file("a.md", "外部变更版"), draft: { content: "旧版草稿 D", baseHash: "older" } });
+  api.confirm.mockResolvedValueOnce(true).mockResolvedValue(false);
+  await boot();
+  fireEvent.click(screen.getByRole("button", { name: "打开 a.md" }));
+  await waitFor(() => expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe("旧版草稿 D"));
+  fireEvent.click(screen.getByRole("button", { name: "回到书桌" }));
+  const desk = await screen.findByRole("main", { name: "书桌" });
+  await act(async () => {
+    fireEvent.click(within(desk).getByRole("button", { name: "我的文档" }));
+  });
+  expect(api.confirm).toHaveBeenLastCalledWith(expect.any(String),
+    expect.objectContaining({ title: "保留草稿并继续？" }));
+  expect((screen.getByLabelText("测试正文") as HTMLTextAreaElement).value).toBe("旧版草稿 D");
+  expect(desk.isConnected).toBe(true);
+});
+
+test("recovery audit: copy failure keeps both versions and retrying cleanup never creates another copy", async () => {
+  const path = "a.md", note = libraryDoc("旧稿副本.md");
+  const original = { content:"历史草稿 A", baseHash:"hash-a.md" };
+  disk.set(path, { ...file(path, "磁盘正文"), draft:original });
+  api.confirm.mockResolvedValue(false);
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"打开 a.md"}));
+  const copy = await screen.findByRole<HTMLButtonElement>("button",{name:"另存旧稿后编辑"});
+  overrides.set("library_create_document",()=>Promise.reject("写入失败"));
+  await act(async()=>{fireEvent.click(copy)});
+  expect(calls("discard_draft")).toHaveLength(0);
+  expect(screen.queryByLabelText("测试正文")).toBeNull();
+  expect(disk.get(path)?.draft).toEqual(original);
+  overrides.set("library_create_document",({content})=>{
+    disk.set(note.path,file(note.path,content));
+    return note;
+  });
+  overrides.set("discard_draft",()=>Promise.reject("DRAFT_CHANGED:synthetic failure"));
+  fireEvent.click(copy);
+  const retry = await screen.findByRole<HTMLButtonElement>("button",{name:"继续处理"});
+  await waitFor(()=>expect(retry.disabled).toBe(false));
+  expect(disk.get(note.path)?.content).toBe(original.content);
+  expect(screen.queryByLabelText("测试正文")).toBeNull();
+  expect(calls("discard_draft")[0][1]).toMatchObject({path,expected:original});
+  overrides.set("discard_draft",()=>{disk.set(path,file(path,"磁盘正文"))});
+  fireEvent.click(retry);
+  const input = await screen.findByLabelText<HTMLTextAreaElement>("测试正文");
+  expect(input.value).toBe("磁盘正文");
+  expect(calls("library_create_document")).toHaveLength(2);
+  expect(calls("library_create_document").at(-1)?.[1]).toMatchObject({copyFrom:path,content:original.content});
+  fireEvent.change(input,{target:{value:"新的正文 B"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存文件"}));
+  await waitFor(()=>expect(disk.get(path)?.content).toBe("新的正文 B"));
+  expect(calls("save_draft").at(-1)?.[1]).toMatchObject({expected:null});
+  expect(disk.get(note.path)?.content).toBe(original.content);
+});
+
+test("recovery audit: a stale draft slot cannot be bypassed by saving the file", async () => {
+  await boot();
+  await openDocument("a.md");
+  const input = screen.getByLabelText<HTMLTextAreaElement>("测试正文");
+  overrides.set("save_draft",()=>Promise.reject("DRAFT_CHANGED:foreign slot"));
+  fireEvent.change(input,{target:{value:"新的正文 B"}});
+  await act(async()=>{fireEvent.click(screen.getByRole("button",{name:"保存文件"}))});
+  expect(calls("save_draft")[0][1]).toMatchObject({expected:null,content:"新的正文 B"});
+  expect(calls("save_file")).toHaveLength(0);
+  expect(input.value).toBe("新的正文 B");
+});
+
+test("recovery audit: Escape and repeated native quits do not interrupt a quick note write",async()=>{
+  const save=deferred<LibraryDocument>();
+  await boot();
+  overrides.set("library_create_document",()=>save.promise);
+  fireEvent.click(screen.getByRole("button",{name:"快记"}));
+  const input=await screen.findByLabelText<HTMLTextAreaElement>("快记正文");
+  fireEvent.change(input,{target:{value:"写入中的快记"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存笔记"}));
+  await waitFor(()=>expect(calls("library_create_document")).toHaveLength(1));
+  fireEvent.keyDown(input,{key:"Escape"});
+  const quit=api.events.get("request-quit")!;
+  await act(async()=>{await Promise.all([quit({}),quit({})])});
+  expect(calls("cancel_app_quit")).toHaveLength(1);
+  expect(calls("quit_app")).toHaveLength(0);
+  expect(input.isConnected).toBe(true);
+  expect(input.value).toBe("写入中的快记");
+  await act(async()=>save.resolve(libraryDoc("写入中的快记.md")));
+  await waitFor(()=>expect(input.isConnected).toBe(false));
+  expect(calls("library_create_document")).toHaveLength(1);
+});
+
+async function openRecoveryDesk(conflict=false) {
+  if (conflict) {
+    disk.set("a.md",{...file("a.md","外部版本"),draft:{content:"冲突旧稿",baseHash:"older"}});
+    api.confirm.mockResolvedValueOnce(true).mockResolvedValue(false);
+  }
+  await boot();
+  fireEvent.click(screen.getByRole("button",{name:"打开 a.md"}));
+  await screen.findByLabelText("测试正文");
+  fireEvent.click(screen.getByRole("button",{name:"回到书桌"}));
+  return screen.findByRole("main",{name:"书桌"});
+}
+async function openDeskSearch() {
+  fireEvent.click(screen.getByRole("button",{name:"搜索与继续"}));
+  const search=within(await screen.findByRole("dialog",{name:"搜索与继续"}));
+  fireEvent.change(search.getByRole("combobox",{name:"查找标题或原文"}),{target:{value:"b.md"}});
+  fireEvent.click(await search.findByRole("option",{name:"文档 · b.md"}));
+}
+async function createDeskNote(desk:HTMLElement) {
+  const note=libraryDoc("新快记.md");
+  overrides.set("library_create_document",({content})=>{
+    disk.set(note.path,file(note.path,content));
+    return note;
+  });
+  overrides.set("library_list",()=>({...view,documents:[...view.documents,note]}));
+  fireEvent.click(within(desk).getByRole("button",{name:"写一笔"}));
+  fireEvent.change(await screen.findByLabelText("快记正文"),{target:{value:"新快记"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存并打开"}));
+}
+test.each(["我的文档","聊一聊","搜索","快记"])("recovery audit: successful %s closes the desk",async destination=>{
+  const desk=await openRecoveryDesk();
+  if (destination==="搜索") await openDeskSearch();
+  else if(destination==="快记") await createDeskNote(desk);
+  else fireEvent.click(within(desk).getByRole("button",{name:destination}));
+  await waitFor(()=>expect(desk.isConnected).toBe(false));
+  if(destination==="聊一聊") await readyComposer("向 AI 提问");
+  else if(destination==="搜索"||destination==="快记")
+    expect(screen.getByTestId("opened-path").textContent).toContain(destination==="搜索"?"b.md":"新快记.md");
+  else expect(screen.queryByLabelText("测试正文")).toBeNull();
+});
+
+test.each(["我的文档","聊一聊","搜索","快记"])("recovery audit: failed %s keeps desk and suspended draft",async destination=>{
+  const desk=await openRecoveryDesk(true);
+  const before=calls("save_draft").length;
+  expect(calls("save_draft").at(-1)?.[1]).toMatchObject({
+    baseHash:"older",expected:{baseHash:"older",content:"冲突旧稿"},
+  });
+  overrides.set("save_draft",()=>Promise.reject("DRAFT_CHANGED:stale write"));
+  if (destination==="搜索") await openDeskSearch();
+  else if(destination==="快记") await createDeskNote(desk);
+  else {
+    const origin=within(desk).getByRole<HTMLButtonElement>("button",{name:destination});
+    origin.focus();
+    desk.scrollTop=138;
+    fireEvent.click(origin);
+    await waitFor(()=>expect(origin.disabled).toBe(false));
+    await waitFor(()=>expect(document.activeElement).toBe(origin));
+    expect(desk.scrollTop).toBe(138);
+  }
+  await waitFor(()=>expect(calls("save_draft").length).toBeGreaterThan(before));
+  expect(desk.isConnected).toBe(true);
+  expect(screen.getByLabelText<HTMLTextAreaElement>("测试正文").value).toBe("冲突旧稿");
+  expect(calls("save_file")).toHaveLength(0);
+  if(destination==="快记") await screen.findByRole("button",{name:"重新打开"});
+  if(destination==="搜索") expect(screen.getByRole("dialog",{name:"搜索与继续"})).toBeTruthy();
+});
+
+test.each(["聊一聊","搜索","快记"])("recovery audit: cancelled %s avoids a hidden desk switch",async destination=>{
+  const desk=await openRecoveryDesk(true);
+  if (destination==="搜索") await openDeskSearch();
+  else if(destination==="快记") await createDeskNote(desk);
+  else fireEvent.click(within(desk).getByRole("button",{name:destination}));
+  await waitFor(()=>expect(api.confirm).toHaveBeenLastCalledWith(expect.any(String),
+    expect.objectContaining({title:"保留草稿并继续？"})));
+  expect(desk.isConnected).toBe(true);
+  expect(screen.getByLabelText<HTMLTextAreaElement>("测试正文").value).toBe("冲突旧稿");
+  if(destination==="快记") {
+    await screen.findByRole("button",{name:"重新打开"});
+    expect(calls("library_create_document")).toHaveLength(1);
+    expect(disk.get("新快记.md")?.content).toContain("新快记");
+  }
+});
+
+test("recovery audit: a late quick note refresh cannot replace a resumed document",async()=>{
+  const desk=await openRecoveryDesk();
+  const refresh=deferred<never[]>();
+  const before=calls("list_files").length;
+  overrides.set("list_files",()=>refresh.promise);
+  await createDeskNote(desk);
+  await waitFor(()=>expect(calls("list_files").length).toBeGreaterThan(before));
+  fireEvent.click(within(desk).getByRole("button",{name:"继续上次"}));
+  await waitFor(()=>expect(desk.isConnected).toBe(false));
+  await act(async()=>refresh.resolve([]));
+  await screen.findByRole("button",{name:"重新打开"});
+  expect(screen.getByTestId("opened-path").textContent).toContain("a.md");
+  expect(calls("read_file").some(([,params])=>params.path==="新快记.md")).toBe(false);
+});
+
+test.each([true,false])("recovery audit: decision check cannot replace text typed before debounce (edited=%s)",async edited=>{
+  const check=deferred<boolean>();
+  api.checkDecision=vi.fn(()=>check.promise);
+  await boot();
+  await openDocument("a.md");
+  const input=screen.getByLabelText<HTMLTextAreaElement>("测试正文");
+  fireEvent.click(screen.getByRole("button",{name:"测试管理空间"}));
+  fireEvent.click(await screen.findByRole("button",{name:"测试核对决策来源"}));
+  await waitFor(()=>expect(api.checkDecision).toHaveBeenCalledOnce());
+  if (edited) fireEvent.change(input,{target:{value:"异步核对期间新输入的文字"}});
+  await act(async()=>check.resolve(true));
+  if (edited) {
+    expect(input.isConnected).toBe(true);
+    expect(input.value).toBe("异步核对期间新输入的文字");
+    expect(screen.getByTestId("opened-path").textContent).toBe("a.md:");
+    expect(calls("save_draft")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button",{name:"保存文件"}));
+    await waitFor(()=>expect(disk.get("a.md")?.content).toBe(input.value));
+  } else {
+    await waitFor(()=>expect(screen.getByTestId("opened-path").textContent).toBe("b.md:1"));
+  }
+});
+
+test.each(["missing","changed"])("recovery audit: late %s hash poll never blocks leaving a reopened protected preview",async outcome=>{
+  await boot();
+  await openDocument("a.md");
+  const poll=deferred<void>();
+  overrides.set("file_hash",async()=>{
+    await poll.promise;
+    if (outcome==="missing") throw Error("synthetic missing file");
+    return "earlier-change";
+  });
+  await waitFor(()=>expect(calls("file_hash").length).toBeGreaterThan(0));
+  const original={content:"另一个窗口的恢复草稿",baseHash:"hash-a.md"};
+  disk.set("a.md",{...disk.get("a.md")!,draft:original});
+  api.confirm.mockResolvedValue(false);
+  fireEvent.click(screen.getByRole("button",{name:"打开 a.md"}));
+  await screen.findByLabelText("磁盘版本预览");
+  overrides.delete("file_hash");
+  await act(async()=>poll.resolve());
+  expect(screen.queryByText(/原文件已移走。|磁盘文件已变化。/)).toBeNull();
+  await openDocument("b.md");
+  expect(disk.get("a.md")?.draft).toEqual(original);
+  expect(calls("save_draft")).toHaveLength(0);
+  expect(calls("discard_draft")).toHaveLength(0);
+  expect(api.confirm).toHaveBeenCalledTimes(1);
+});
+
+test.each([true,false])("public link preview is local, and the per-turn switch controls reading (on=%s)", async (enabled) => {
+  enableTestChat("https://testing.invalid/v1");
+  const prompt = "https://github.com/raistlinsha-plus/inkstone，分析下这个项目";
+  overrides.set("preview_public_links", () => ({ hosts: ["github.com"], offline: false }));
+  overrides.set("ask_question", () => syntheticAnswer);
+  overrides.set("web_search_settings", () => ({enabled:false,hasKey:false,provider:"brave"}));
+  await boot();
+  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  const input = await readyComposer("向 AI 提问");
+  fireEvent.change(input, {target:{value: prompt}});
+  expect(await screen.findByText("github.com")).toBeTruthy();
+  expect(calls("assistant_ask")).toHaveLength(0);
+  const checkbox = screen.getByRole<HTMLInputElement>("checkbox",{name:"读取链接"});
+  expect(checkbox.checked).toBe(true);
+  if (!enabled) {
+    fireEvent.click(checkbox);
+    expect(await screen.findByText("本轮不读取链接")).toBeTruthy();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  await waitFor(()=>expect(calls("assistant_ask")).toHaveLength(1));
+  const sent = calls("assistant_ask")[0][1];
+  expect(sent.question).toBe(prompt);
+  expect(sent.webAccess).toBe(enabled ? undefined : "local-only");
+  expect(calls("test_web_search_connection")).toHaveLength(0);
 });

@@ -1,43 +1,59 @@
-# <img src="src-tauri/icons/icon.png" width="44" alt="" align="absmiddle"> Inkstone
+# <img src="src-tauri/icons/icon.png" width="44" alt="" align="absmiddle"> Inkstone · 砚台
 
-**An open-source Mac app for local Markdown notes, AI chat, tasks, and a calendar.**
+**A local-first study for Mac.** Write in Markdown, ask questions across your notes, check the original passages and put the next step on your calendar.
 
-**[Download 4.0.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Try a sample question](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [Screenshots](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens) · [简体中文](docs/README.zh-CN.md)
+**[Download 4.7.2 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10341](docs/DELIVERY-v4.0.0.en.md) · Ad hoc signed, without Apple notarization. [Install guide](docs/QUICKSTART.en.md#install-inkstone-400-for-mac)
+Apple Silicon · macOS 13+ · [Build 10352](docs/DELIVERY-v4.7.2.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
-- **Write and sketch.** Write in Markdown, draw mind maps, lay out photos on a whiteboard, or edit an image with AI.
-- **Ask AI.** Revise a draft or ask about several notes at once. Click a citation to read the original.
-- **Find and organize.** Search by keyword offline. Add semantic search, extract properties, build a knowledge graph, or draft a wiki when you need one.
-- **Plan your week.** Put “charge the camera” on your calendar for Friday night.
-- **Meet Motuan.** A little black cat can keep you company as you write.
+Your notes live on your Mac. **Writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
-[![A weekend photo walk in the Markdown editor, with a packing list and a table of shots](docs/assets/v3/demo-en-editor.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
+[![A Markdown note for a weekend photo walk, with a shot list, packing checklist and insert menu](docs/assets/v3/demo-en-editor.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
 
-## “Are we meeting at three or three thirty?”
+## One project, from the first note to the last task
 
-Select your original plan and the update from your friend, then ask Inkstone.
+**“Are we meeting at three or three thirty?”** Your plan and a friend's update disagree. Select both notes and ask. The answer links back to the line that moved the meeting to 3:30 under the station clock. Open the citation before you change your plan.
 
-> Meet under the station clock at 3:30. We’re still heading to the lighthouse for sunset at 6:10.
+[![The answer compares both meeting times. The original update is open beside it.](docs/assets/v3/demo-en-qa.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo)
 
-[Try these two notes →](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) The browser demo uses fictional notes and preset answers. No API key needed.
+[Try the example](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) with fictional notes and preset answers, or [download the two Markdown files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-photo-en.zip) and ask your own question in the app.
 
-[![An answer compares the two meeting times, with the update open on the right](docs/assets/v3/demo-en-qa.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo)
+**Now plan the shoot.** Sketch the route on a whiteboard, work out the shots in a mind map and add “charge batteries” to Friday's list. Drag a bar to move the whole plan or pull an end to shorten it. Moving a plan leaves its deadline intact.
 
-## Find a note even if you forget the title
+[![Six tasks in Inkstone 4.7.2, from checking tides to editing photos, across a week in Gantt view](docs/assets/v472/gantt-en.png)](docs/USER-MANUAL.en.md#gantt)
 
-Remember the word “lighthouse”? Search locally by keyword (BM25). Only remember a trip to the coast? Add vector search to find notes by meaning.
+## What's new in 4.7.2
 
-Which books on your reading list share an author? Pull titles and authors from your reading notes into a [table of properties](docs/USER-MANUAL.en.md#extract-and-verify-properties). Check the source lines, link writers to their books in a [knowledge graph](docs/USER-MANUAL.en.md#knowledge-graph), or ask AI to draft a [reading wiki](docs/USER-MANUAL.en.md#maintain-knowledge-topics) with references to your notes.
+- **Manage a conversation where you see it.** Rename or delete a chat from its row. Edit a question in place and send it as a new branch, keeping the original answer. Mermaid diagrams in answers support common line breaks. [Edit a question](docs/USER-MANUAL.en.md#edit-question)
+- **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
+- **Reschedule with a preview.** Drag bars, handles or a row grip. Pan the background of a planned row. Use the keyboard, cancel with Escape or undo the last change. [Gantt guide](docs/USER-MANUAL.en.md#gantt)
+- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.7.2.en.md)
 
-## Get started
+## What you can do
 
-- **Write your first note.** Inkstone opens in AI chat. Go to **Documents → My documents** to start writing. Editing, keyword search, tasks, and calendars work offline.
-- **Connect a model when you're ready.** AI chat, vector search, wiki drafts, and AI image editing use the services you configure. Remote providers may receive relevant text or images and charge for usage. [What gets sent](docs/USER-MANUAL.en.md#services-and-privacy)
+| Start with | In Inkstone |
+| --- | --- |
+| A folder of notes | Import copies into spaces or open a folder to edit originals. Bring in text PDFs and Word documents on Mac. Find recent work, organize, archive and restore. |
+| A thought while reading | Capture a quick note, press F8 to focus, save a quote with your own comment and return to its source. Group related notes, boards, maps and chats on an optional desk. |
+| A draft | Switch between source, rich text, split and outline views. Work with tables, checklists, images, links, formulas and code. Compare recovery drafts before saving. |
+| A visual idea | Draw mind maps and whiteboards. Arrange photos, connect ideas, manage images or use a configured image service to generate and edit artwork. |
+| A detail you half remember | Search locally by keyword or add semantic retrieval and reranking. Ask about selected documents, inspect evidence and revisit a conversation branch. |
+| A writing assignment | Rewrite a selection with a diff or draft from one to five notes. Preview the passages and recipient before sending. Save the result when ready. |
+| A growing library | Extract properties, verify facts against lines, navigate a knowledge graph and maintain cited topic wikis. Review changed sources, process batches and transfer selected knowledge. |
+| A decision | Use Workbench to compare proposals, costs and objections. Keep links to evidence, record decisions and create follow-up tasks. Prepare meetings and weekly reports. |
+| A deadline | Manage personal and document tasks with subtasks, lists, boards, Gantt and calendar views. Keep work dates, time slots, deadlines and follow-ups distinct. |
+| A return visit | Resume a discussion, review changes and control optional memory. Choose a reading theme, interface language or a quiet desktop companion. |
+| Your own workflow | Choose model services, [connect a local tool](docs/EXTERNAL-TOOLS.en.md), export a space with attachments, verify backups and rehearse a restore. |
 
-[User guide](docs/USER-MANUAL.en.md#first-steps) · [Features](docs/PRODUCT.en.md#choose-a-workspace) · [Project history](docs/HISTORY.md) · [Changelog](CHANGELOG.md) · [Feedback](https://github.com/raistlinsha-plus/inkstone/issues)
+[Explore every feature](docs/PRODUCT.en.md) · [Step-by-step manual](docs/USER-MANUAL.en.md) · [Known limitations](docs/KNOWN-LIMITATIONS.md)
 
-[Watch the short tour](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-en.mp4) · [Media kit](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
+## Start with one note
+
+1. [Install Inkstone](docs/QUICKSTART.en.md). Use Quick note or import a Markdown file. Keep a verified full backup before upgrading.
+2. Search for a phrase from the note and open the original. Add a task, then place it on the calendar.
+3. If you want AI help, connect a model and select your sources. **Remote services may receive relevant text or images and charge for use.** Opening a public link contacts the site. [Services and privacy](docs/USER-MANUAL.en.md#services-and-privacy)
+
+[Project history](docs/HISTORY.md) · [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Report an issue](https://github.com/raistlinsha-plus/inkstone/issues) · [Short tour](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-en.mp4) · [Media kit](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
 
 <details>
 <summary>Run from source · Development and verification</summary>
@@ -45,7 +61,7 @@ Which books on your reading list share an author? Pull titles and authors from y
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.7.2 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

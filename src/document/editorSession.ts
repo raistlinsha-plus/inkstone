@@ -39,6 +39,19 @@ export function positionsEnabled(): boolean {
   }
 }
 
+export function positionSummary() {
+  try {
+    let count = 0, spaces = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const name = localStorage.key(i);
+      if (!name?.startsWith(prefix)) continue;
+      spaces++;
+      count += sessions(name.slice(prefix.length)).length;
+    }
+    return { count, spaces };
+  } catch { return null; }
+}
+
 export function clearEditorSessions(): boolean {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -54,7 +67,6 @@ export function clearEditorSessions(): boolean {
 export function setPositionsEnabled(enabled: boolean): boolean {
   try {
     if (!enabled) localStorage.setItem(disabledKey, "1");
-    if (!clearEditorSessions()) return false;
     if (enabled) localStorage.removeItem(disabledKey);
     return true;
   } catch {

@@ -7,7 +7,8 @@ import { Sparkles, ClipboardPaste } from "lucide-react";
 import {BookOpen, GitBranch} from "lucide-react";
 import {NoteTools,type OpenTools} from "./library/NoteTools";
 import type {NoteSpace} from "./library/NoteLinks";
-import {pasteNoteImage} from "./library/pasteNoteImage";
+import {isTauri} from "@tauri-apps/api/core";
+import {pasteNoteImage,pasteNoteImagePath,selectLocalImage} from "./library/pasteNoteImage";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { mindName } from "./library/mediaTypes";
 import StandaloneMindmap from "./preview/StandaloneMindmap";
@@ -42,14 +43,18 @@ export interface InsertionTarget {
   selection: ReturnType<TextHandle["captureSelection"]>;
 }
 export interface EditorHandle {
+  dropImage?: (filePath:string,point:{x:number;y:number})=>boolean;
   focus: () => void;
   capturePosition: () => EditorPosition | undefined;
   selectedText: () => string;
   restorePosition: (position: EditorPosition) => void;
+  revealRange?: (start: number, end: number) => void;
   getContent: () => string;
   isComposing?: () => boolean;
   undo: () => void;
   redo: () => void;
+  scopedRevision?: () => number;
+  applyScopedEdit?: (revision:number, base:string, next:string, undo:boolean) => number;
   captureInsertion: () => InsertionTarget;
   insertMarkdown: (text: string, target: InsertionTarget) => void;
 }
@@ -208,12 +213,36 @@ export default function Editor({
   useImperativeHandle(handleRef, () => ({
     getContent: sync,
     isComposing: () => inner.current?.isComposing?.() ?? false,
+    dropImage: (filePath,point) => {
+      if (kind !== "markdown" || mindName(path)) return false;
+      pickImage(filePath,point);
+      return true;
+    },
     focus: () => inner.current?.focus(),
     capturePosition: () => inner.current?.capturePosition(),
     selectedText: () => inner.current?.selectedText() ?? "",
     restorePosition: position => inner.current?.restorePosition(position),
+    revealRange: reveal,
     undo,
     redo,
+    scopedRevision: () => doc.revision,
+    applyScopedEdit: (revision, base, next, undoChange) => {
+      if (!inner.current || inner.current.isComposing?.() || sync() !== base || revision !== doc.revision)
+        throw Error(t("选段已变化，未覆盖原文。","The passage changed. Nothing was overwritten."));
+      if (new TextEncoder().encode(next).byteLength > 32 * 1024 * 1024)
+        throw Error(t("修改后正文超过 32 MiB。","The result exceeds 32 MiB."));
+      if (undoChange) {
+        if (!doc.undo()) throw Error(t("无法撤销，请重新核对。","Cannot undo. Check the note again."));
+        if (doc.content !== next) {
+          doc.redo();
+          throw Error(t("后续修改已保留，未执行撤销。","Later edits were preserved. Undo was blocked."));
+        }
+      } else if (!doc.apply(base,next)) {
+        throw Error(t("内容没有变化。","No changes."));
+      }
+      publishReplacement();
+      return doc.revision;
+    },
     captureInsertion: () => {
       sync();
       if (!inner.current || kind !== "markdown")
@@ -273,11 +302,11 @@ export default function Editor({
       (mode === "visual" && !actualVisual));
   const standaloneMap = mindName(path);
   const [tools,setTools]=useState<OpenTools>()
-  function captureInsertion(){
+  function captureInsertion(point?:{x:number;y:number}){
     const content=sync()
     const editor=inner.current
     if(!editor)throw Error(t("请稍候，编辑器正在打开。","Wait for the editor to load."))
-    const target=editor.captureSelection()
+    const target=editor.captureSelection(point)
     const insert=(text:string)=>{
       if(editor!==inner.current||sync()!==content)throw Error(t("笔记已变化，请重新选择插入点。","The note changed. Select the insertion point again."))
       editor.insertMarkdown(text,target)
@@ -285,15 +314,32 @@ export default function Editor({
     }
     return {content,insert,selection:editor.selectedText().trim()}
   }
-  function pickImage(){
-    if(!noteSpace){inner.current?.runInsertCommand("image");return;}
+  const [imagePending, setImagePending] = useState(false);
+  const imageLock = useRef(false);
+  const canImage = kind==="markdown" && !standaloneMap && (!!noteSpace || isTauri());
+  async function addImage(captured:ReturnType<typeof captureInsertion>,load:()=>Promise<File|undefined>){
+    if(imageLock.current)return;
+    imageLock.current=true;
+    setImagePending(true);
+    try {
+      const file=await load();
+      if (!file) {inner.current?.focus();return}
+      if (!inner.current || sync()!==captured.content) throw Error(t("原文已变化，请重新选择插入点。","Note changed. Select the insertion point again."));
+      captured.insert(await pasteNoteImage(noteSpace?.current.id,file,path));
+    } catch(e){ onError(String(e)) }
+    finally {imageLock.current=false;setImagePending(false)}
+  }
+  function pickImage(filePath?:string,point?:{x:number;y:number}){
+    if(!canImage){inner.current?.runInsertCommand("image");return;}
     try{
-      imageInsertion.current=captureInsertion();
+      const captured=captureInsertion(point);
+      if(isTauri()) { void addImage(captured,()=>selectLocalImage(filePath)); return; }
+      imageInsertion.current=captured;
       imagePicker.current?.click();
     }catch(e){onError(String(e))}
   }
   function runCommand(id:string) {
-    if(id==="image" && noteSpace)pickImage();
+    if(id==="image" && canImage)pickImage();
     else inner.current?.runInsertCommand(id);
     setInsertOpen(false);
   }
@@ -330,6 +376,11 @@ export default function Editor({
       onKeyDownCapture={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
         const target = event.target as HTMLElement;
+        if (object && actualVisual && event.altKey && event.key==="F10" && !isImeEvent(event.nativeEvent)) {
+          const control=event.currentTarget.querySelector<HTMLElement>(".ed-context summary,button.ed-context");
+          if(control){event.preventDefault();event.stopPropagation();control.focus();control.click();}
+          return;
+        }
         if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="f"&&!isImeEvent(event.nativeEvent)&&!canvasOnly){
           event.preventDefault();event.stopPropagation();openFind();return
         }
@@ -384,13 +435,14 @@ export default function Editor({
         }
       }}
     >
-      {noteSpace&&<input type="file" hidden ref={imagePicker} accept="image/png,image/jpeg,image/webp"
+      {imagePending&&<div role="status" className="image-pending">{t("正在插入图片…","Inserting image…")}</div>}
+      {canImage&&<input type="file" hidden ref={imagePicker} accept="image/png,image/jpeg,image/webp"
         onChange={e=>{
           const file=e.target.files?.[0], captured=imageInsertion.current;
           e.target.value="";
           imageInsertion.current=undefined;
           if(!file||!captured)return;
-          void pasteNoteImage(noteSpace.current.id,file).then(captured.insert).catch(reason=>onError(String(reason)));
+          void addImage(captured, async()=>file);
         }}/>}
       {picture&&<PictureDialog path={path} documentId={noteSpace?.current.id} initial={picture.initial} markdown={picture.original}
         close={()=>setPicture(undefined)} save={next=>{
@@ -565,6 +617,15 @@ export default function Editor({
           onPasteCapture={(event)=>{
             if(standaloneMap||kind!=="markdown"||event.defaultPrevented||!(event.target as HTMLElement).closest(".ProseMirror,.cm-content"))return
             const clipboard=event.clipboardData
+            const file=clipboard.files?.[0];
+            if(canImage && file && /^image\//i.test(file.type)){
+              event.preventDefault();event.stopPropagation();
+              if(clipboard.files.length!==1 || !/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+                onError(t("一次请粘贴一张 PNG、JPEG 或 WebP 图片。","Paste one PNG, JPEG or WebP at a time."));return;
+              }
+              try{void addImage(captureInsertion(),async()=>file)}catch(e){onError(String(e))}
+              return;
+            }
             const plain=clipboard.getData("text/plain");
             const web=actualVisual&&plain.trim()&&structuredPaste(clipboard.getData("text/html"));
             if(web&&inner.current&&!(event.target as HTMLElement).closest("pre,code,textarea,input")){
@@ -572,15 +633,6 @@ export default function Editor({
               setWebPaste({...web,plain,original:sync(),anchor:inner.current.captureSelection().head,selection:inner.current.selectedText()});
               return;
             }
-            if(!noteSpace)return;
-            const file=clipboard.files[0]
-            if(clipboard.files.length!==1||!file||!/^image\/(png|jpeg|webp)$/i.test(file.type)||clipboard.getData("text/plain").trim())return
-            event.preventDefault()
-            event.stopPropagation()
-            try{
-              const {insert}=captureInsertion()
-              void pasteNoteImage(noteSpace.current.id,file).then(insert).catch(reason=>onError(String(reason)))
-            }catch(e){onError(String(e))}
           }}
           className="editor-source-pane"
           style={canvasOnly ? { display: "none" } : hasPreview ? { flex: `${ratio} 1 0px` } : undefined}
@@ -596,7 +648,8 @@ export default function Editor({
             line={jump ?? line}
             session={doc}
             onRange={has=>{setSelected(has);onRange?.(has)}}
-            pickImage={noteSpace?pickImage:undefined}
+            pickImage={canImage?pickImage:undefined}
+            uploadImage={canImage ? file=>pasteNoteImagePath(noteSpace?.current.id,file,path) : undefined}
             onObject={setObject}
             onPosition={onPosition}
             onOpenDoc={onOpenDoc}

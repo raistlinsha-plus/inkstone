@@ -386,7 +386,11 @@ fn legacy_format_one_remains_readable_without_fabricating_missing_stores() {
         .any(|w| w.contains("不包含知识会话")));
 
     let restored = out.path().join("legacy-profile");
-    restore_backup(&legacy, &restored, data.path()).unwrap();
+    let checked_hash = validation.manifest_hash.clone();
+    assert_eq!(checked_hash.len(), 64);
+    let report = restore_verified_backup(&legacy, &restored, data.path(), &checked_hash).unwrap();
+    assert_eq!(report.manifest_hash, checked_hash);
+    assert!(report.coverage.is_some());
     assert!(!restored.join("assistant.sqlite3").exists());
     assert!(!restored.join("companion.sqlite3").exists());
     let ws = crate::documents::library_workspace(&restored, "inbox").unwrap();

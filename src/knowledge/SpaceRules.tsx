@@ -1,6 +1,10 @@
+import { chunkApi } from "../space/chunkApi";
+import { useRead } from "../space/state";
+import QuestionPreview, { parseQuestion as checkParts } from "./QuestionPreview";
 import { ModelQuickPick } from "./ModelQuickPick";
 import { useState, useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as invokeOther } from "@tauri-apps/api/core";
+import { invoke } from "../platform/ipc";
 import {
   BookOpen,
   Check,
@@ -68,6 +72,13 @@ export const defaults: Rules = {
   testQuestions: [],
 };
 const fallback: RuleSnapshot = { revision: 0, rules: defaults, previous: null };
+// Keep display-only metadata out of the serialised rule payload. The graph
+// endpoint independently verifies the active space before returning its state.
+const ruleProjects=new WeakMap<Rules,string>();
+export function managedRulesProject(root?:string,selected?:string) {
+  if(selected) return selected;
+  return root?.replaceAll("\\","/").match(/\/library\/projects\/(inbox|[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12})\/?$/i)?.[1];
+}
 export function useSpaceRules(
   enabled: boolean,
   root?: string,
@@ -89,12 +100,16 @@ export function useSpaceRules(
       return;
     }
     let alive = true;
-    invoke<RuleSnapshot>("space_answer_rules", {
+    invoke("space_answer_rules", {
       root: root ?? null,
       projectId: projectId ?? null,
     }).then(
       (value) => {
-        if (alive) set({ key, value: value?.rules ? value : fallback });
+        const scope=managedRulesProject(root,projectId);
+        if(alive && scope && value?.rules) ruleProjects.set(value.rules,scope);
+        if (alive) set({ key, value: value?.rules ? value : {
+          ...fallback, rules: { ...defaults, allowWeb: false },
+        } });
       },
       (err) => {
         if (alive) set({ key, error: String(err) });
@@ -162,10 +177,6 @@ function ChatChoices({settings,value,onChange,disabled}:{settings:Settings;value
 }
 const explain = (e: unknown) =>
   systemMessage(e instanceof Error ? e.message : String(e));
-const checkParts = (value: string) => {
-  const [question, ...rest] = value.split("｜");
-  return { question: question.trim(), expected: rest.join("｜").trim() };
-};
 const lines = (v: string) =>
   v
     .split(/\r?\n/)
@@ -178,6 +189,36 @@ function Service({ url }: { url?: string }) {
     return <>{t("未配置", "Not configured")}</>;
   }
 }
+function InlinePassage({root, hit}:{root:string;hit:SearchResult}) {
+  const [open,setOpen] = useState(false);
+  const page = useRead(open ? JSON.stringify([root,hit.path,hit.hash,hit.startLine,hit.endLine]) : null, async () => {
+    const request = {root,path:hit.path};
+    const list = await chunkApi.page({...request,line:hit.startLine,limit:24});
+    const piece = list.items.find(p=>p.startLine===hit.startLine && p.endLine===hit.endLine && !p.excluded)
+      ?? list.items.find(p=>p.startLine<=hit.startLine && hit.startLine<=p.endLine && !p.excluded);
+    const stale = t("检索结果已变化，请重新试问。","Search results changed. Run the test again.");
+    if(!piece || list.stale || (hit.hash && list.indexedHash !== hit.hash)) throw stale;
+    const [detail, nearby] = await Promise.all([
+      chunkApi.page({...request,detail:piece.index}),
+      chunkApi.page({...request,offset:Math.max(0,piece.index-1),limit:3}),
+    ]);
+    if([detail, nearby].some(p=>p.stale || p.revision!==list.revision)) throw stale;
+    const full = detail.items.find(p=>p.index===piece.index);
+    if(!full?.text) throw stale;
+    return nearby.items.filter(p=>Math.abs(p.index-piece.index)<=1 && !p.excluded).map(p=>({...p,current:p.index===piece.index,text:p.index===piece.index?full.text:p.preview}));
+  });
+  return <>
+    <button type="button" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      {open?t("收起上下文","Hide context"):t("只读预览切片与上下文","Preview chunk and context")}
+    </button>
+    {open && <div className="sr-passages" role="region" aria-label={t("切片上下文","Chunk context")}>
+      {!page ? <small role="status">{t("正在读取…","Loading…")}</small> : page.error ? <small role="status">{page.error}</small> :
+        page.value?.map(p=><div key={p.index}><b>{p.current ? t("命中切片","Matched chunk"):t("相邻摘录","Adjacent excerpt")} · L{p.startLine}–{p.endLine}</b>
+          <div style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"18rem",overflow:"auto"}} tabIndex={0}>{p.text}</div></div>)}
+    </div>}
+  </>;
+}
+
 export function SpaceRulesPanel({
   workspace,
   settings,
@@ -259,7 +300,7 @@ export function SpaceRulesPanel({
     setError("");
     setMessage("");
     try {
-      const result = await invoke<RuleSnapshot>("save_space_answer_rules", {
+      const result = await invokeOther<RuleSnapshot>("save_space_answer_rules", {
         root: workspace.root,
         revision: base.revision,
         rules: pack,
@@ -286,7 +327,7 @@ export function SpaceRulesPanel({
     setError("");
     setReport(undefined);
     const preview = (rules: Rules) =>
-      invoke<SearchResponse>("preview_space_retrieval", {
+      invokeOther<SearchResponse>("preview_space_retrieval", {
         root: workspace.root,
         query: query.trim(),
         rules,
@@ -612,6 +653,7 @@ export function SpaceRulesPanel({
                 }}
               />
             </label>
+            <QuestionPreview rows={lines(tests).slice(0,12).map(checkParts)} />
           </>
         )}
       </fieldset>
@@ -782,6 +824,7 @@ export function SpaceRulesPanel({
                                 .join(" · ")}
                             </small>
                             <p>{hit.text}</p>
+                            {!hit.external && <InlinePassage root={workspace.root} hit={hit}/>}
                             <button
                               type="button"
                               disabled={changed || busy}
@@ -831,6 +874,8 @@ export function SpaceRulesPanel({
 }
 
 export function ReadingBar({
+  webAccess,
+  graphEnabled,
   mode,
   setMode,
   reading,
@@ -852,6 +897,8 @@ export function ReadingBar({
   lockedSource,
   vision,
 }: {
+  webAccess?: "blocked" | "enabled" | "off";
+  graphEnabled?: boolean;
   mode: Mode;
   setMode: (m: Mode) => void;
   reading: ReadingMode;
@@ -874,6 +921,13 @@ export function ReadingBar({
   vision: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const scope=ruleProjects.get(rules);
+  const inspectGraph=open && withSources && reading!=="general" && graphEnabled===undefined && scope;
+  const graph=useRead(inspectGraph ? JSON.stringify([scope,rules.model]) : null,async()=>{
+    const info=await invokeOther<{value:{enabled:boolean}}>("graph_sheet",{projectId:scope});
+    return info.value.enabled;
+  });
+  const graphOn=graphEnabled??graph?.value;
   return (
     <div className="sr-turn">
       <div className="sr-current">
@@ -928,6 +982,14 @@ export function ReadingBar({
       </div>
       {open && (!settings?.modelCatalog||showRetrieval||withSources&&reading!=="general") && (
         <div className="sr-details">
+          <small>
+            {vision ? t("图片模型","Vision model") : modelName(model || (reading==="general" ? "" : rules.model),settings)}
+            {" · "}{model ? t("本轮指定","This turn") : reading!=="general" && rules.model ? t("空间默认","Space default") : t("全局默认","Global default")}
+            {webAccess && <> · {webAccess==="blocked" ? t("规则限制联网","Web blocked by rules") : webAccess==="enabled" ? t("本轮允许联网","Web allowed this turn") : t("本轮关闭联网","Web off this turn")}</>}
+            {graphOn!==undefined && reading!=="general" && <> · {graphOn ? t("空间允许图谱联动","Graph enabled for space"):t("空间关闭图谱联动","Graph disabled for space")}</>}
+            {inspectGraph && graphOn===undefined && <> · {graph ? t("图谱设置暂不可用，请在所属空间查看","Graph settings unavailable. Check in that space."):t("正在核对图谱设置…","Checking graph settings…")}</>}
+          </small>
+          {!!model && <button type="button" disabled={disabled} onClick={()=>setModel("")}>{t("恢复默认模型","Reset model")}</button>}
           {!settings?.modelCatalog&&<label>
             {t("本轮模型 ID", "Model for this turn")} ·{" "}
             <Service url={chatTarget(settings, model || (reading === "general" ? "" : rules.model)).address} />

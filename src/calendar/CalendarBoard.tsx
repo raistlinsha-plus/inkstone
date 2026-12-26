@@ -114,12 +114,17 @@ export function MonthOverflow({
   const { t } = useLocale();
   const [day, setDay] = useState("");
   const locate = useCallback((node: HTMLSpanElement | null) => {
+    if(node){
+      const date=node.closest<HTMLElement>('[role="cell"][data-date]')?.dataset.date;
+      const trigger=node.closest<HTMLElement>('[role="button"],a,button');
+      if(trigger && date)trigger.setAttribute("aria-label",date+" · "+t("查看当天全部事项","Show all events")+" · +"+hidden);
+    }
     if (node)
       setDay(
         node.closest<HTMLElement>('[role="cell"][data-date]')?.dataset.date ??
           "",
       );
-  }, []);
+  }, [hidden,t]);
   let total = 0;
   if (day)
     for (const range of coverage) {
@@ -170,7 +175,11 @@ export default function CalendarBoard({
       row.event.title +
       " · " +
       calendarEventLabel(row.event, timeZone, region, language);
-    element.title = label;
+    const draggable=!readOnly && row.event.status!=="done" && ((mode==="week" && !!onMoveSlot && !!row.slotSourceHash) || (mode!=="embedded" && !!onMovePlan && !!row.planSourceHash));
+    element.title = label+(draggable?t(" · 可拖动或拉伸改期"," · Drag or resize to reschedule"):t(" · 点击查看"," · Click to open"));
+    element.dataset.draggable=String(draggable);
+    if(draggable)element.setAttribute("aria-description",t("可拖动或拉伸，也可回车打开任务改期。","Drag or resize, or press Enter to edit dates."));
+    else element.removeAttribute("aria-description");
     element.dataset.planningKey = id;
     element.setAttribute(
       "aria-label",
@@ -185,7 +194,7 @@ export default function CalendarBoard({
     board.current
       ?.querySelectorAll<HTMLElement>("[data-planning-key]")
       .forEach((el) => labelEvent(el, el.dataset.planningKey!));
-  }, [byKey, timeZone, region, language, readOnly]);
+  }, [byKey, timeZone, region, language, readOnly, mode, onMoveSlot, onMovePlan]);
   const calendar = useRef<CalendarRef>(null);
   const previous = useRef(anchor);
   useEffect(() => {
@@ -336,6 +345,16 @@ export default function CalendarBoard({
           eventDrop={moveSlot}
           eventResize={moveSlot}
           eventClick={(info) => onEdit(info.event.id)}
+          eventContent={({event,timeText})=>{
+            if(!event.id.startsWith("task:"))return true;
+            const text=event.title;
+            const divider=text.indexOf(" · ");
+            return <span className="calendar-marker-caption">
+              {divider>=0 && <span className="calendar-marker-kind">{text.slice(0,divider)} · </span>}
+              {divider>=0?text.slice(divider+3):text}
+              {timeText && " · "+timeText}
+            </span>;
+          }}
           eventTimeFormat={{
             hour: "2-digit",
             minute: "2-digit",

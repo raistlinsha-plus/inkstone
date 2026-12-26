@@ -1,42 +1,77 @@
-import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { invoke } from "../platform/ipc";
 import { ScanText, X } from "lucide-react";
 import { translate as t } from "../i18n";
 import ModalDialog from "../ModalDialog";
 import "./page-reader.css";
 
-export default function PageReader({
-  id,
-  commit,
-}: {
-  id: string;
-  commit: (text: string) => void;
-}) {
-  const [show, setShow] = useState(false),
-    [page, setPage] = useState("1");
+let requestedPage: { id: string; page: number; expires: number } | undefined;
+export function preparePdfReader(id: string, page: number) {
+  requestedPage = { id, page, expires: Date.now() + 30000 };
+}
+// The native Vision call may outlive its dialog. Keep only a busy bit globally, never page content.
+const listeners = new Set<() => void>();
+let outstanding = false;
+function scanPending(value: boolean) {
+  outstanding = value;
+  listeners.forEach((fn) => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+const pending = () => outstanding;
+
+type ReaderProps = { id: string; commit: (text: string) => void };
+export default function PageReader(props: ReaderProps) {
+  return <DocumentReader key={props.id} {...props} />;
+}
+function DocumentReader({ id, commit }: ReaderProps) {
+  const token = useRef(0);
+  const occupied = useSyncExternalStore(subscribe, pending);
+  useEffect(
+    () => () => {
+      token.current++;
+    },
+    [],
+  );
+  const seed =
+    requestedPage?.id === id && Date.now() <= requestedPage.expires
+      ? requestedPage.page
+      : undefined;
+  const [show, setShow] = useState(!!seed),
+    [page, setPage] = useState(String(seed || 1));
   const [scan, setScan] = useState<{ text: string; jpeg: string }>();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const close = () => {
+    token.current++;
+    setBusy(false);
+    requestedPage = undefined;
     setShow(false);
     setScan(undefined);
     setError("");
   };
   async function read() {
-    if (busy) return;
+    if (busy || outstanding) return;
+    const current = ++token.current;
+    scanPending(true);
     setBusy(true);
     setError("");
     setScan(undefined);
     try {
-      const data = await invoke<{ text: string; jpeg: string }>(
-        "library_scan_page",
-        { documentId: id, page: Number(page) },
-      );
-      setScan(data);
+      const data = await invoke("library_scan_page", {
+        documentId: id,
+        page: Number(page),
+      });
+      if (current === token.current) setScan(data);
     } catch (e) {
-      setError(String(e));
+      if (current === token.current) setError(String(e));
     } finally {
-      setBusy(false);
+      scanPending(false);
+      if (current === token.current) setBusy(false);
     }
   }
   return (
@@ -53,7 +88,6 @@ export default function PageReader({
       {show && (
         <ModalDialog
           className="page-reader"
-          busy={busy}
           dismissOnBackdrop={false}
           onClose={close}
           label={t("识别 PDF 页面", "Read PDF page")}
@@ -63,7 +97,6 @@ export default function PageReader({
             <button
               className="icon-button"
               aria-label={t("关闭", "Close")}
-              disabled={busy}
               onClick={close}
             >
               <X size={16} />
@@ -92,16 +125,21 @@ export default function PageReader({
                 }}
               />
             </label>
-            <button className="button" disabled={busy}>
+            <button className="button" disabled={occupied}>
               {busy
                 ? t("识别中…", "Reading…")
                 : t("在本机识别", "Read on device")}
             </button>
-            <small>
-              {t(
-                "仅处理所选一页，原件保留。",
-                "Processes one page locally. The original stays intact.",
-              )}
+            <small role="status">
+              {occupied
+                ? t(
+                    "正在本机识别，关闭后仍会继续处理，但不会写入笔记。",
+                    "Scanning on device. Closing won’t stop the scan or write to your note.",
+                  )
+                : t(
+                    "仅处理所选一页，原件保留。",
+                    "Processes one page locally. The original stays intact.",
+                  )}
             </small>
           </form>
           {error && <p role="alert">{error}</p>}
@@ -123,8 +161,8 @@ export default function PageReader({
             </div>
           )}
           <footer className="modal-actions">
-            <button className="button" disabled={busy} onClick={close}>
-              {t("取消", "Cancel")}
+            <button className="button" onClick={close}>
+              {busy ? t("结束等待", "Stop waiting") : t("取消", "Cancel")}
             </button>
             <button
               className="button primary"

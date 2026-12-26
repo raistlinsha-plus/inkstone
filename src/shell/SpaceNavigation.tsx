@@ -232,8 +232,8 @@ export default function SpaceNavigation({
             aria-haspopup="menu"
             aria-expanded={open}
             aria-controls={open ? menuId : undefined}
-            aria-current={!pinned && companionOpen ? "page" : undefined}
-            className={!pinned && companionOpen ? "active" : undefined}
+            aria-current={(!pinned && companionOpen) || (!showSearch && searchOpen) ? "page" : undefined}
+            className={(!pinned && companionOpen) || (!showSearch && searchOpen) ? "active" : undefined}
             onClick={() => setOpen(!open)}
             onKeyDown={(e) => {
               if (!isImeEvent(e) && ["ArrowDown", "ArrowUp"].includes(e.key)) {
@@ -294,6 +294,8 @@ export default function SpaceNavigation({
                         )}
                   </button>
                 )}
+                <div role="group" aria-label={t("固定与排序","Pins and order")}>
+                  <span className="space-start-label">{t("固定与排序","Pins and order")}</span>
                 <button
                   type="button"
                   role="menuitemcheckbox"
@@ -322,6 +324,7 @@ export default function SpaceNavigation({
                     {t("AI 问答排在首位", "Put AI chat first")}
                   </button>
                 )}
+                </div>
                 <div
                   role="group"
                   aria-label={t("启动时打开", "Open at startup")}
@@ -329,7 +332,8 @@ export default function SpaceNavigation({
                   <span className="space-start-label">
                     {t("启动时打开", "Open at startup")}
                   </span>
-                  {(["resume", "chat", "documents", "tasks", "calendar"] as const).map(
+                  <small className="space-start-hint">{t("上次位置可恢复文档、问答、任务或日历。其他页面返回文档。","Resume documents, chats, tasks or calendar. Other views open Documents.")}</small>
+                  {(["resume", "desk", "chat", "documents", "tasks", "calendar"] as const).map(
                     (d: StartDestination) => (
                       <button
                         type="button"
@@ -345,7 +349,7 @@ export default function SpaceNavigation({
                         <span aria-hidden="true">
                           {startup === d ? "✓" : "　"}
                         </span>
-                        {d === "resume"
+                        {d === "desk" ? t("书桌","Desk") : d === "resume"
                           ? t("上次工作的位置", "Last workspace view")
                           : d === "chat"
                             ? t("AI 问答", "AI chat")

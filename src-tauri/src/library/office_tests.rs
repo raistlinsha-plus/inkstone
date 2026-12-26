@@ -359,6 +359,8 @@ fn retained_office_original_requires_explicit_zip_consent_even_after_link_remova
         }
         let preview = |originals| bundle::plan(app.path(),"inbox",Some(&id), bundle::Options{linked:false,originals}, None).unwrap();
         assert_eq!(preview(false).files, [note.title.clone()]);
+        assert_eq!(preview(false).originals, 0);
+        assert_eq!(preview(true).originals, 1);
         assert!(preview(true).files.iter().any(|n|n.ends_with(".docx")));
     }
 }

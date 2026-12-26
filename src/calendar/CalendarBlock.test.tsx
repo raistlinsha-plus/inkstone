@@ -309,3 +309,29 @@ it("read-only calendar navigation and item inspection never mutate source", () =
   expect(apply).not.toHaveBeenCalled();
   expect(container.querySelector("form")).toBeNull();
 });
+
+it("keeps the original timed range through an all-day round trip, and Escape protects the draft",()=>{
+  const onCancel=vi.fn();
+  render(<EventEditor timeZone="Asia/Shanghai" date="2026-10-28" initialTime="23:30" onCancel={onCancel} onSave={vi.fn()}/>);
+  const toggle=screen.getByLabelText("全天事项");
+  fireEvent.click(toggle);fireEvent.click(toggle);
+  expect(screen.getByLabelText<HTMLInputElement>("事项开始").value).toBe("2026-10-28 23:30");
+  expect(screen.getByLabelText<HTMLInputElement>("事项结束").value).toBe("2026-10-29 00:30");
+  const title=screen.getByLabelText("事项标题");
+  fireEvent.change(title,{target:{value:"跨日"}});
+  fireEvent.keyDown(title,{key:"Escape"});
+  expect(onCancel).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("继续编辑"));
+  expect(screen.getByDisplayValue("跨日")).toBeTruthy();
+  fireEvent.click(screen.getByText("取消"));
+  fireEvent.click(screen.getByText("放弃修改"));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+});
+it("does not write the note until default view is explicitly requested",()=>{
+  const apply=vi.fn();
+  render(<CalendarBlock source={initial()} onApply={apply}/>);
+  fireEvent.click(screen.getByRole("button",{name:"月历"}));
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"设为本文默认视图"}));
+  expect(apply).toHaveBeenCalledOnce();
+});

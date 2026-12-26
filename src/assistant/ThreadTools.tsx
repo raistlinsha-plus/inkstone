@@ -56,6 +56,7 @@ export function ThreadFind({
   pause: () => void;
   restore: (top: number) => void;
 }) {
+  const [searchUnavailable,setSearchUnavailable] = useState(false);
   const [previous, setPrevious] = useState<number>(),
     [query, setQuery] = useState(""),
     [cursor, setCursor] = useState(0),
@@ -149,6 +150,15 @@ export function ThreadFind({
         maxLength={120}
         onChange={(e) => setQuery(e.target.value)}
       />
+      {!matches.length && query.trim() && <button type="button"
+        title={t("当前分支无结果，搜索其他讨论","No result in this branch. Search other discussions.")}
+        onClick={() => {
+          const handled = !window.dispatchEvent(new CustomEvent("inkstone-search-discussions",{
+            cancelable:true,detail:{conversation,query:query.slice(0,90)}
+          }));
+          if (handled) close(true);
+          else setSearchUnavailable(true);
+        }}>{searchUnavailable ? t("请先开启记忆搜索","Enable memory search") : t("搜讨论","Search discussions")}</button>}
       <small role="status">
         {matches.length ? String(index + 1) + "/" + matches.length : "0"}
       </small>

@@ -92,7 +92,7 @@ it("saves a reviewable candidate in the source space and restores it after closi
   const view = render(<ImageGeneration {...props} />);
   await screen.findByText("image");
   change("图片描述", "a lantern");
-  await click("生成预览");
+  await click("发送并生成 1 张");
   await screen.findByText(/已留在本机/);
   const saved = calls("creation_put")[0][1] as {
     id: string;
@@ -158,7 +158,7 @@ it("lets the user step through a reusable image and motion template with no impl
     "Wide shot",
   );
   expect(calls("image_generation_preview")).toHaveLength(0);
-  await click("生成预览");
+  await click("发送并生成 1 张");
   await click("让这版动起来");
   expect((screen.getByLabelText("视频描述") as HTMLTextAreaElement).value).toBe(
     "An owl blinks",
@@ -336,4 +336,23 @@ it("routes a matching queued shot back to its job without generating another",as
   await click(/查看同参数记录/);
   expect(calls("video_create")).toHaveLength(0);
   expect(calls("video_check")).toHaveLength(0);
+});
+
+it("reviews template fields before replacing a custom workflow and supports undo without requests", async()=>{
+  render(<ImageGeneration {...props}/>);
+  await click("创作流程");
+  change("流程图片描述","my unique image");
+  const choose = () => fireEvent.change(screen.getByText("选择创作模板…").closest("select")!, {target:{value:"preset/0"}});
+  choose();
+  expect(screen.getByText("需重选参考图")).toBeTruthy();
+  expect(screen.getByText(defaults()[0].image)).toBeTruthy();
+  await click("保留当前描述");
+  expect(screen.getByDisplayValue("my unique image")).toBeTruthy();
+  choose();
+  await click("确认套用");
+  expect(screen.getByDisplayValue(defaults()[0].image)).toBeTruthy();
+  await click("撤销套用");
+  expect(screen.getByDisplayValue("my unique image")).toBeTruthy();
+  expect(calls("image_generation_preview")).toHaveLength(0);
+  expect(calls("video_create")).toHaveLength(0);
 });

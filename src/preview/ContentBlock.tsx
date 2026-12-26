@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg,translate as t } from "../i18n";
 import { lazy, Suspense } from "react";
 import JsonTree from "./JsonTree";
 import Mindmap from "./Mindmap";
@@ -17,6 +17,7 @@ export interface ContentBlockProps {
   readOnly?: boolean;
   onEditingChange?: (active: boolean) => void;
   startLine?: number;
+  documentPath?: string;
   sourceRefs?: string[];
   toolbarHost?: HTMLElement | null;
   toolbarExtras?: React.ReactNode;
@@ -73,6 +74,10 @@ export default function ContentBlock(props: ContentBlockProps) {
         }
       >
         <CalendarBlock
+          location={
+            (props.documentPath?.split(/[\\/]/).pop() || t("当前笔记","This note")) +
+            (props.startLine ? " · " + t("第" + startLine + "行", "Line " + startLine) : "")
+          }
           source={source}
           readOnly={readOnly}
           onApply={onApply}

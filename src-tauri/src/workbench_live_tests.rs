@@ -76,6 +76,67 @@ async fn evaluate(vision: bool) {
 }
 
 #[tokio::test]
+#[ignore = "Opt-in: one public GitHub repository and one authorized chat completion, isolated store"]
+async fn live_public_repository_answer() {
+    use std::io::Write;
+    assert_eq!(std::env::var("INKSTONE_PUBLIC_LINK_LIVE").as_deref(), Ok("1"));
+    assert!(!cfg!(feature = "desktop-e2e"));
+    let report = std::env::var("INKSTONE_PUBLIC_LINK_REPORT").expect("new receipt file");
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(report)
+        .unwrap();
+    let mut config = evaluation_v086::saved_settings().expect("saved settings");
+    crate::model_catalog::hydrate(&mut config);
+    assert!(config.chat.enabled);
+    config.embedding.enabled = false;
+    config.rerank.enabled = false;
+    config.candidate_reading = false;
+    let data = tempfile::tempdir().unwrap();
+    let state = evaluation_v086::isolated_state(
+        data.path(),
+        config,
+        credentials::CredentialReader::default(),
+    ).unwrap();
+    assert!(!crate::web_retrieval::is_enabled(&state));
+    let owner = assistant::GENERAL_OWNER;
+    let c = assistant::create(data.path(), owner, None, "公开链接验收".into(), None).unwrap();
+    let question = "https://github.com/raistlinsha-plus/inkstone，分析下这个项目";
+    let request = "public-link-acceptance";
+    let started = assistant::begin_with_sources(
+        data.path(), owner, &c.id, c.revision, question, None, None, request, "keyword",
+        Some(Selection::default()), Some(WebAccess::Auto),
+    ).unwrap();
+    let attempts = eval_trace::Trace::new(1, 60);
+    let credentials = evaluation_v086::saved_credential_directory().unwrap();
+    let answer = evaluation_v086::CREDENTIAL_DIRECTORY.scope(
+        credentials,
+        eval_trace::TRACE.scope(
+            attempts.clone(),
+            assistant_runtime::general(None, &state, &started, request, "keyword", &Default::default()),
+        ),
+    ).await;
+    let mut receipt = json!({"publicFixtureOnly":true, "searchEnabled":false,
+        "transport":attempts.snapshot(),"question":question,"passed":false});
+    if let Ok(value) = &answer {
+        let cited = crate::answer_validation::cited_numbers(&value.text);
+        receipt["finish"] = json!(value.finish_reason);
+        receipt["answer"] = json!(value.text);
+        receipt["warning"] = json!(value.warning);
+        receipt["trace"] = json!(value.trace);
+        receipt["sources"] = json!(value.external_sources);
+        receipt["passed"] = json!(value.finish_reason == "stop" && value.sources.is_empty()
+            && value.external_sources.iter().any(|s| s.kind == "web" && cited.contains(&s.citation))
+            && value.trace.as_ref().is_some_and(|t| t.route == "web")
+            && attempts.snapshot()["httpAttempts"] == 1);
+    }
+    file.write_all(&serde_json::to_vec_pretty(&receipt).unwrap()).unwrap();
+    assistant::finish(data.path(), owner, &started, answer.as_ref().map_err(String::as_str), false).unwrap();
+    assert_eq!(receipt["passed"], true, "check the isolated public-link receipt");
+}
+
+#[tokio::test]
 #[ignore = "Uses an explicitly authorized chat model, up to two HTTP attempts"]
 async fn live_workbench_notes() {
     evaluate(false).await;

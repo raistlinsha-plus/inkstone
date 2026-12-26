@@ -274,3 +274,24 @@ test("a catalog selection confirms provider, role and picture together",async()=
  fireEvent.click(screen.getByRole("button",{name:"发送图片"}));
  expect(confirm).toHaveBeenCalledWith("shared","digest",{address:services[2].address,reference:"ink:model:C",model:"shared",name:"C"});
 });
+
+test("adding the editor document preserves other files, deduplicates, and respects the five document limit", async () => {
+  invoke.mockResolvedValue([]);
+  const change = vi.fn();
+  const docs = ["a","b","c","d","e","f"].map(id => ({...note, id, title:id + ".md"}));
+  const draw = (ids:string[], index:number) => <QuestionSources
+    view={{projects:[{id:"work", title:"Work"}],documents:docs, pendingImports:[]}}
+    currentProjectId="work" currentDocument={docs[index]} selected={{projectId:"work",documentIds:ids}}
+    ensureConversation={vi.fn()} onBusy={vi.fn()} disabled={false} onChange={change}/>;
+  const {rerender} = render(draw(["a","b"],2));
+  fireEvent.click(screen.getByRole("button",{name:"添加资料"}));
+  fireEvent.click(screen.getByText(/添加当前文档/));
+  expect(change.mock.calls[0][0].documentIds).toEqual(["a","b","c"]);
+  rerender(draw(["a","b","c"],2));
+  fireEvent.click(screen.getByText(/添加当前文档/));
+  expect(change.mock.calls[1][0].documentIds).toEqual(["a","b","c"]);
+  rerender(draw(["a","b","c","d","e"],5));
+  fireEvent.click(screen.getByText(/添加当前文档/));
+  expect(change).toHaveBeenCalledTimes(2);
+  expect(screen.getByText(/请先移除一篇/)).toBeTruthy();
+});

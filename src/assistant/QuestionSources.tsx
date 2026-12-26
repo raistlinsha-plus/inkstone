@@ -61,6 +61,7 @@ export default function QuestionSources({
   type Topic = { id:string; title:string; revision:number; stale:boolean };
   const [topicList,setTopicList]=useState<{project:string;rows:Topic[]}>();
   const [replacement, setReplacement] = useState<{ previous: string; next: AssistantSourcePlan; conversation?: string }>();
+  const [deleting, setDeleting] = useState<AssistantAttachment>();
   const selectedTitle = publishedTopic?.title;
   const selectionKey = JSON.stringify(selected);
   const [topicQuery,setTopicQuery]=useState("");
@@ -176,7 +177,28 @@ export default function QuestionSources({
     };
   }, [conversationId, revision]);
 
-  useEffect(() => setShowRemovalHistory(false), [conversationId]);
+  useEffect(() => {
+    setDeleting(undefined);
+    setShowRemovalHistory(false);
+  }, [conversationId]);
+
+  function describe(plan: AssistantSourcePlan) {
+    const space = view.projects.find(p => p.id === plan.projectId)?.title;
+    return [
+      space,
+      plan.topic && ((plan.topic.pageId === selected.topic?.pageId ? selectedTitle : topicList?.rows.find(row => row.id === plan.topic?.pageId)?.title) || translate("专题","Topic")) + " v" + plan.topic.revision,
+      !plan.topic && space && !plan.documentIds?.length && translate("整个空间","Entire space"),
+      ...plan.documentIds?.map(id => view.documents.find(doc => doc.id === id)?.path ?? id) ?? [],
+      ...plan.attachments?.map(id => files.find(f => f.id === id)?.title ?? id) ?? [],
+    ].filter(Boolean).join(" · ");
+  }
+  const scopeLifetime = selected.topic
+    ? publishedTopic && !publishedTopic.valid
+      ? translate("请重新选择有效的专题版本。","Select a current topic publication. ")
+      : translate("后续提问沿用"+(selectedTitle?"《"+selectedTitle+"》":"已选专题")+" v"+selected.topic.revision+"，持续沿用至移除。","Following questions keep this topic at v"+selected.topic.revision+" until removed. ")
+    : documentIds.length && !selected.image && !attachedIds.length
+      ? translate("本轮使用 "+documentIds.length+" 篇，发送后清空。","Using "+documentIds.length+" document(s) for this turn only. ")
+      : translate("仅本轮，发送后清除选择。","This turn only. Selection clears on send. ");
 
   function onChange(next: AssistantSourcePlan) {
     if(next.topic===selected.topic && next.topic && (next.projectId!==selected.projectId || next.documentIds?.length || next.attachments?.length || next.image)) {
@@ -184,8 +206,12 @@ export default function QuestionSources({
       next=remaining.attachments?.length && !remaining.documentIds?.length && !remaining.image
         ? {...remaining,projectId:null} : remaining;
     }
-    if (selected.topic && (next.topic?.pageId !== selected.topic.pageId || next.topic.revision !== selected.topic.revision)
-      && (next.projectId || next.attachments?.length || next.documentIds?.length || next.image)) {
+    const changesScope = (next.projectId && selected.projectId && next.projectId !== selected.projectId)
+      || (next.topic && !selected.topic && (selected.projectId || attachedIds.length))
+      || (next.projectId && !next.documentIds?.length && documentIds.length)
+      || (next.image && selected.image && next.image.documentId !== selected.image.documentId);
+    if (changesScope || (selected.topic && (next.topic?.pageId !== selected.topic.pageId || next.topic.revision !== selected.topic.revision)
+      && (next.projectId || next.attachments?.length || next.documentIds?.length || next.image))) {
       setReplacement({ previous: selectionKey, next, conversation: conversationId });
       return;
     }
@@ -212,7 +238,7 @@ export default function QuestionSources({
       if (files.length >= 12 || attachedIds.length >= 5)
         throw Error("本轮最多 5 个附件，会话最多保留 12 个。");
       const path = await open({
-        multiple: false,
+        multiple: true,
         directory: false,
         filters: [
           {
@@ -221,18 +247,27 @@ export default function QuestionSources({
           },
         ],
       });
-      if (typeof path !== "string") return;
-      const id = conversationId ?? (await ensureConversation());
-      const file = await invoke<AssistantAttachment>(
-        "assistant_attachment_add",
-        { conversationId: id, path },
+      if (!path) return;
+      const paths = [...new Set(Array.isArray(path) ? path : [path])];
+      if (!paths.length) return;
+      const limit = Math.min(12 - files.length, 5 - attachedIds.length);
+      if (paths.length > limit) throw Error(
+        translate("未添加文件，请减少选择。超额项", "No files added. Select fewer files. Over limit") +
+        " · " + paths.slice(limit).map(p => p.split(/[\\/]/).pop()).join("、")
       );
-      if (!file?.id) throw Error("附件未保存");
-      setFiles((old) => [...old.filter((item) => item.id !== file.id), file]);
-      onChange({
-        ...selected,
-        attachments: [...new Set([...attachedIds, file.id])],
-      });
+      const id = conversationId ?? (await ensureConversation());
+      const added = new Set(attachedIds);
+      const errors: string[] = [];
+      for (const path of paths) {
+        try {
+          const file = await invoke<AssistantAttachment>("assistant_attachment_add", { conversationId: id, path });
+          if (!file?.id) throw Error(translate("附件未保存", "Attachment not saved"));
+          setFiles(old => [...old.filter(item => item.id !== file.id), file]);
+          added.add(file.id);
+        } catch (e) { errors.push(path.split(/[\\/]/).pop() + " · " + String(e)); }
+      }
+      if (errors.length) setError(errors.join(" · "));
+      if (added.size !== attachedIds.length) onChange({ ...selected, attachments: [...added] });
       refresh((n) => n + 1);
     } catch (e) {
       setError(String(e));
@@ -293,7 +328,7 @@ export default function QuestionSources({
             [translate("本轮", "This turn"), modelName || translate("未设置模型", "No model"),
              localOnly ? translate("网页关闭", "Web off") : translate("按需联网", "Web as needed")].join(" · ")}
         </span>
-        <span>{translate("发送后清除选择", "Selection clears on send")}</span>
+        <span>{scopeLifetime}</span>
         {project && supportsLookup && !conflict && !local && <button type="button" disabled={disabled || working}
           onClick={() => lookup(project.id)}
           title={translate("仅在本机逐行匹配，输入编号或短语", "Match a code or phrase locally, line by line")}>
@@ -511,13 +546,23 @@ export default function QuestionSources({
                 onClick={() => {
                   setBrowsingId(currentDocument.projectId);
                   setDocumentQuery("");
+                  const sameSpace = currentDocument.projectId === selected.projectId;
+                  const isImage = imageName(currentDocument.path);
+                  const keep = sameSpace ? documentIds.filter(id => !isImage || selected.image?.documentId !== id) : [];
+                  const ids = [...new Set([...keep, currentDocument.id])];
+                  if (ids.length > 5) {
+                    setError(translate("最多 5 篇，请先移除一篇再添加。","Remove a document first. You can select up to five."));
+                    return;
+                  }
+                  setError("");
                   onChange({
                     ...selected,
                     projectId: currentDocument.projectId,
-                    documentIds: [currentDocument.id],
-                    image: imageName(currentDocument.path)
-                      ? { documentId: currentDocument.id, mode: "ocr" }
-                      : undefined,
+                    documentIds: ids,
+                    image: isImage
+                      ? sameSpace && selected.image?.documentId === currentDocument.id
+                        ? selected.image : { documentId: currentDocument.id, mode: "ocr" }
+                      : sameSpace ? selected.image : undefined,
                   });
                 }}
               >
@@ -561,32 +606,34 @@ export default function QuestionSources({
                     : msg("本轮使用整个空间。勾选文档可缩小范围。")
                   : msg("选择文档或整个空间后才会加入本轮。")}
               </small>
-              <button
-                type="button"
-                className="button small"
-                disabled={
-                  disabled ||
-                  working ||
-                  !browsingDocs.length ||
-                  (browsingId === project?.id && !documentIds.length && !selected.topic)
-                }
-                onClick={() =>
-                  onChange({
-                    ...selected,
-                    projectId: browsing.id,
-                    topic: undefined,
-                    documentIds: [],
-                    image: undefined,
-                  })
-                }
-              >
-                {msg("使用整个空间")}
-              </button>
-              {supportsLookup && !local && !conflict && onFill && (!selected.projectId || selected.projectId === browsing.id) &&
-                <button type="button" className="button small" disabled={disabled || working || !browsingDocs.length}
-                  onClick={() => lookup(browsing.id)}>
-                  <Search size={13} aria-hidden /> {translate("本机查原文", "Find text locally")}
-                </button>}
+              <div className="turn-scope-actions">
+                <button
+                  type="button"
+                  className="button small"
+                  disabled={
+                    disabled ||
+                    working ||
+                    !browsingDocs.length ||
+                    (browsingId === project?.id && !documentIds.length && !selected.topic)
+                  }
+                  onClick={() =>
+                    onChange({
+                      ...selected,
+                      projectId: browsing.id,
+                      topic: undefined,
+                      documentIds: [],
+                      image: undefined,
+                    })
+                  }
+                >
+                  {msg("使用整个空间")}
+                </button>
+                {supportsLookup && !local && !conflict && onFill && (!selected.projectId || selected.projectId === browsing.id) &&
+                  <button type="button" className="button small" disabled={disabled || working || !browsingDocs.length}
+                    onClick={() => lookup(browsing.id)}>
+                    <Search size={13} aria-hidden /> {translate("本机查原文", "Find text locally")}
+                  </button>}
+              </div>
               {browsingDocs.length > 5 && (
                 <input
                   type="search"
@@ -635,6 +682,10 @@ export default function QuestionSources({
               ))}
             </div>
           )}
+          <div className="turn-scope-counts">
+            <small>{translate("附件 · 本轮","Attachments · This turn")} {attachedIds.length}/5 · {translate("本会话","Conversation")} {files.length}/12</small>
+            {!project && !attachedIds.length && <small>{msg("未添加资料")}</small>}
+          </div>
           {!!files.length && (
             <div className="question-source-documents">
               {files.map((file) => (
@@ -656,7 +707,7 @@ export default function QuestionSources({
                   <button
                     type="button"
                     disabled={disabled || working}
-                    onClick={() => void remove(file)}
+                    onClick={() => setDeleting(file)}
                   >
                     {msg("删除附件")}
                   </button>
@@ -664,18 +715,9 @@ export default function QuestionSources({
               ))}
             </div>
           )}
-          {!project && !attachedIds.length && (
-            <small>{msg("未添加资料")}</small>
-          )}
           <small>
             {translate("所选资料可发送给已配置的聊天模型。","Selected sources may be sent to the configured model. ")}
-            {selected.topic
-              ? publishedTopic && !publishedTopic.valid
-                ? translate("请重新选择有效的专题版本。","Select a current topic publication. ")
-                : translate("后续提问沿用"+(selectedTitle?"《"+selectedTitle+"》":"已选专题")+" v"+selected.topic.revision+"，可随时移除。","Following questions keep this topic at v"+selected.topic.revision+" until removed. ")
-              : documentIds.length && !selected.image && !attachedIds.length
-                ? translate("本轮使用 "+documentIds.length+" 篇，发送后清空。","Using "+documentIds.length+" document(s) for this turn only. ")
-                : translate("本轮发送后将清除资料选择。","Sources are cleared after sending. ")}
+            {scopeLifetime}
             {localOnly ? translate("网页搜索已关闭。","Web search is off.") : translate("允许按需搜索网页，受联网设置限制。","Web search is allowed if enabled in settings.")}
           </small>
         </div>
@@ -725,12 +767,22 @@ export default function QuestionSources({
           />,
           document.body,
         )}
-      {replacement && selected.topic && replacement.previous === selectionKey && replacement.conversation === conversationId && createPortal(
+      {deleting && createPortal(
+        <ModalDialog label={msg("删除附件")} onClose={() => setDeleting(undefined)}>
+          <h2>{msg("删除附件")} · {deleting.title}</h2>
+          <p>{translate("从本会话删除附件，已发送的内容无法撤回。仅取消本轮选择请取消勾选。","Remove this attachment from the conversation. Already sent content cannot be recalled. Uncheck to exclude for one turn.")}</p>
+          <div className="modal-actions">
+            <button type="button" data-autofocus onClick={() => setDeleting(undefined)}>{msg("取消")}</button>
+            <button type="button" className="button danger" onClick={() => { setDeleting(undefined); void remove(deleting); }}>{translate("确认删除","Confirm deletion")}</button>
+          </div>
+        </ModalDialog>, document.body)}
+      {replacement && replacement.previous === selectionKey && replacement.conversation === conversationId && createPortal(
         <ModalDialog label={translate("更换本轮资料？", "Change sources for this turn?")} onClose={() => setReplacement(undefined)}>
           <h2>{translate("更换本轮资料？", "Change sources for this turn?")}</h2>
-          <p>{translate("当前固定到已发布专题。更换后，本轮将使用新选择的资料。", "This turn is pinned to a published topic. Switching will use the newly selected sources.")}</p>
+          <p>{translate("当前资料","Current sources")} · {describe(selected)}</p>
+          <p>{translate("更换后","After switching")} · {describe(replacement.next)}</p>
           <div className="modal-actions">
-            <button className="button" data-autofocus type="button" onClick={() => setReplacement(undefined)}>{translate("保留当前专题", "Keep current topic")}</button>
+            <button className="button" data-autofocus type="button" onClick={() => setReplacement(undefined)}>{selected.topic ? translate("保留当前专题", "Keep current topic") : translate("保留当前资料","Keep current sources")}</button>
             <button className="button primary" type="button" onClick={() => { applySelection(replacement.next); setReplacement(undefined); }}>{translate("确认更换", "Switch sources")}</button>
           </div>
         </ModalDialog>, document.body)}

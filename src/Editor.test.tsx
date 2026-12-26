@@ -188,6 +188,6 @@ test("long note preview navigates in bounded parts and source replacements requi
   fireEvent.change(screen.getByLabelText("替换为"),{target:{value:"末尾"}});
   fireEvent.click(screen.getByText("预览全部"));
   expect(onChange).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("全部替换"));
+  fireEvent.click(screen.getByText("全部替换 · 1"));
   expect(onChange).toHaveBeenCalledWith(text.replace("尾部","末尾"));
 });

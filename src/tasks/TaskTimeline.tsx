@@ -1,14 +1,17 @@
+import type {PlanningSession} from "../calendar/planningSession";
 import type { TaskTree } from "./useTaskTree";
 import { BranchToggle } from "./TaskTreeUI";
 import { pathLabel } from "./tree";
 import PlanningHint from "../calendar/PlanningHint";
 import { rowId, useRowDrag, mergeOrder } from "./timelineOrder";
+import { useTimelinePointer } from "./useTimelinePointer";
 import {
   Fragment,
   useEffect,
   useRef,
   useState,
   type PointerEvent,
+  type KeyboardEvent as KeyEvent,
 } from "react";
 import {
   CalendarDays,
@@ -28,6 +31,7 @@ import "./task-timeline.css";
 
 type Props = {
   initialDay?: string;
+  session?:PlanningSession;
   tree?: TaskTree;
   order?: string[];
   onOrder?: (ids: string[]) => void;
@@ -44,11 +48,14 @@ type Scale = "day" | "week" | "month";
 type Adjustment = "start" | "end" | "move" | "new";
 type Gesture = {
   origin: ProjectTask;
-  action: Adjustment;
+  action: Adjustment | "pan";
+  track: HTMLDivElement;
+  start: string;
   x: number;
+  y: number;
   day: string;
   dayWidth: number;
-  pointer: number;
+  moved?: boolean;
   plan?: TaskPlan;
 };
 const short = (d: string) => Number(d.slice(5, 7)) + "/" + Number(d.slice(-2));
@@ -57,12 +64,12 @@ const days = (a: string, b: string) =>
 const keyOf = ({ document, task }: ProjectTask) =>
   document.documentId + ":" + task.id + ":" + task.line;
 
-export function timeAxis(anchor: string, scale: Scale) {
+export function timeAxis(anchor: string, scale: Scale, freeDay = false) {
   const date = Temporal.PlainDate.from(anchor);
   const first =
     scale === "month"
       ? date.with({ day: 1 })
-      : date.subtract({ days: date.dayOfWeek - 1 });
+      : scale === "day" && freeDay ? date : date.subtract({ days: date.dayOfWeek - 1 });
   const count = scale === "day" ? 7 : scale === "week" ? 4 : 3;
   const step = (i: number) =>
     scale === "month"
@@ -105,6 +112,7 @@ export function adjustPlan(
 
 export default function TaskTimeline({
   initialDay,
+  session,
   tree,
   order = [],
   onOrder,
@@ -119,15 +127,41 @@ export default function TaskTimeline({
 }: Props) {
   const { language } = useLocale();
   const statuses = statusItems();
-  const [anchor, setAnchor] = useState(initialDay ?? today);
-  const [scale, setScale] = useState<Scale>("day");
-  const [limit, setLimit] = useState(80);
+  const [anchor, setAnchor] = useState(initialDay ?? session?.gantt?.anchor ?? today);
+  const [scale, setScale] = useState<Scale>(session?.gantt?.scale ?? "day");
+  const [limit, setLimit] = useState(session?.gantt?.limit ?? 80);
+  const scroll = useRef<HTMLDivElement>(null);
+  const remembered=useRef(session?.gantt?.row);
+  const [keys,setKeys]=useState<"grip" | "bar" | null>(null);
+  const [freeDay, setFreeDay] = useState(!initialDay && !!session?.gantt?.freeDay);
+  const [pan, setPan] = useState<string>();
+  useEffect(()=>{
+    if(session)session.gantt={anchor,scale,limit,freeDay,row:session.gantt?.row};
+  },[anchor,scale,session,limit,freeDay]);
+  useEffect(()=>{
+    if(!remembered.current || !scroll.current || locked || !rows.length)return;
+    const active=Array.from(scroll.current.querySelectorAll<HTMLElement>("[data-row-id]")).find(n=>n.dataset.rowId===remembered.current);
+    if(!active)return;
+    remembered.current=undefined;
+    active.scrollIntoView?.({block:"nearest"});
+    if(document.activeElement===document.body)active.querySelector<HTMLElement>(".tl-title")?.focus({preventScroll:true});
+  },[rows,locked]);
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<{
     key: string;
+    origin: ProjectTask;
     plan: TaskPlan;
+    keyboard?: boolean;
+    action: Adjustment;
   } | null>(null);
-  const axis = timeAxis(anchor, scale);
+  const axis = timeAxis(pan ?? anchor, scale, freeDay || !!pan);
+  const keyHelp = t("← → 移动 · ⌥ 调开始 · ⇧ 调结束 · 回车确认 · Esc 取消",
+    "← → move · Alt start · Shift end · Enter to apply · Esc to cancel");
+  const panHelp = t("拖动空白平移时间轴", "Drag empty space to pan the timeline");
+  function locatePlan(start: string) {
+    setFreeDay(false);
+    setAnchor(start);
+  }
   const x = (day: string) => days(axis.start, day);
   const percent = (n: number) => (100 * n) / axis.length + "%";
   const todayX = x(today);
@@ -159,30 +193,24 @@ export default function TaskTimeline({
         (rank.get(rowId(b.row)) ?? Infinity),
     );
   const ids = ordered.map(({ row }) => rowId(row));
-  const sortRows = useRowDrag(ids, locked, (from, to, after) =>
+  const sortRows = useRowDrag(ids, locked || !!tree?.locked, (from, to, after) =>
     tree
       ? tree.move(from, to, after ? "after" : "before")
       : onOrder?.(mergeOrder(order, ids, from, to, after)),
+    tree ? (from, to) => tree.data.index.get(from)?.parent?.id === tree.data.index.get(to)?.parent?.id : undefined,
   );
   const outside = planned.filter(
     ({ row: { task } }) =>
       task.plan!.end < axis.start || task.plan!.start >= axis.end,
   );
+  const pointer = useTimelinePointer(drag, cancel);
   function cancel() {
+    pointer.release();
+    gesture.current?.track.style.removeProperty("--tl-offset");
     gesture.current = null;
+    setPan(undefined);
     setPreview(null);
   }
-  useEffect(() => {
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") cancel();
-    };
-    window.addEventListener("keydown", escape);
-    window.addEventListener("blur", cancel);
-    return () => {
-      window.removeEventListener("keydown", escape);
-      window.removeEventListener("blur", cancel);
-    };
-  }, []);
   useEffect(() => {
     cancel();
   }, [anchor, scale, locked]);
@@ -214,72 +242,103 @@ export default function TaskTimeline({
     el.dataset.day = short(addDays(axis.start, cell));
   }
   function begin(e: PointerEvent<HTMLDivElement>, row: ProjectTask) {
-    if (
-      e.button !== 0 ||
-      locked ||
-      gesture.current ||
-      row.task.duplicate ||
-      row.task.planConflict
-    )
-      return;
-    const action = (e.target as HTMLElement).closest<HTMLElement>(
-      "[data-adjust]",
-    )?.dataset.adjust as Adjustment | undefined;
-    if (!action && (row.task.plan || (e.target as Element).closest("button")))
-      return;
-    const track = e.currentTarget.getBoundingClientRect(),
-      dayWidth = track.width / axis.length;
-    if (!dayWidth) return;
-    const startCell = cellAt(e.clientX, track);
-    const day = addDays(axis.start, startCell);
-    delete e.currentTarget.dataset.hint;
+    if (e.button !== 0 || (e.pointerType === "mouse" && e.ctrlKey) || locked || gesture.current || row.task.duplicate ||
+        row.task.planConflict || (e.pointerType === "touch" && !e.isPrimary)) return;
+    const target = e.target as HTMLElement;
+    const adjust = target.closest<HTMLElement>("[data-adjust]")?.dataset.adjust as Adjustment | undefined;
+    if (!adjust && target.closest("button")) return;
+    const track = e.currentTarget;
+    const rect = track.getBoundingClientRect();
+    if (!rect.width) return;
+    const action = adjust ?? (row.task.plan ? "pan" : "new");
+    if (preview?.keyboard) cancel();
+    delete track.dataset.hint;
+    const day = addDays(axis.start, cellAt(e.clientX, rect));
     gesture.current = {
-      origin: row,
-      x: e.clientX,
-      day,
-      action: action ?? "new",
-      dayWidth,
-      pointer: e.pointerId,
+      origin: row, action, track, x: e.clientX, y: e.clientY, day,
+      start: axis.start, dayWidth: rect.width / axis.length,
     };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    pointer.start(e);
+    target.closest("button")?.focus({preventScroll:true});
   }
-  function drag(e: PointerEvent<HTMLDivElement>, finish = false) {
+  function commit(origin: ProjectTask, plan: TaskPlan) {
+    cancel();
+    if (!locked && validTaskPlan(plan) &&
+        (plan.start !== origin.task.plan?.start || plan.end !== origin.task.plan?.end))
+      onPlan(origin, plan);
+  }
+  function drag(e: MouseEvent, finish: boolean) {
     const active = gesture.current;
-    if (!active || active.pointer !== e.pointerId) return;
-    const { origin, day, x, action, dayWidth } = active;
-    // A new range is anchored to calendar cells, even if the press was
-    // right next to a boundary. Existing bars move by the pointer delta.
-    const delta =
-      action === "new"
-        ? cellAt(e.clientX, e.currentTarget.getBoundingClientRect()) -
-          days(axis.start, day)
-        : Math.round((e.clientX - x) / dayWidth);
-    if (action !== "new" && !active.plan && Math.abs(e.clientX - x) < 4) {
+    if (!active) return;
+    if (locked) return cancel();
+    const { origin, day, x, action, dayWidth, track, start } = active;
+    const distance = e.clientX - x;
+    const vertical = Math.abs(e.clientY - active.y);
+    // A narrow day can be shorter than a row. Let a diagonal drag cross
+    // rows, but never interpret a predominantly vertical slip as a click.
+    if (!active.moved && vertical >= 8 && vertical > 2 * Math.abs(distance)) return cancel();
+    if (Math.abs(distance) >= 4) active.moved = true;
+    if (action !== "new" && !active.moved) {
       if (finish) {
         cancel();
-        if (!locked) onEdit(origin);
+        if (action !== "pan") onEdit(origin);
       }
       return;
     }
+    if (action === "pan") {
+      const cell = dayWidth * (scale === "month" ? 30 : scale === "week" ? 7 : 1);
+      // A long month column should not require dragging half a window.
+      const count = Math.abs(distance) < Math.min(28, cell / 2) ? 0 :
+        -Math.sign(distance) * Math.max(1, Math.round(Math.abs(distance) / cell));
+      const next = scale === "month"
+        ? Temporal.PlainDate.from(start).add({ months: count }).toString()
+        : addDays(start, count * (scale === "week" ? 7 : 1));
+      if (!validDate(next)) return cancel();
+      if (!finish) setPan(next);
+      else {
+        cancel();
+        if (count) {
+          setAnchor(next);
+          setFreeDay(scale === "day");
+        }
+      }
+      return;
+    }
+    const delta = action === "new"
+      ? cellAt(e.clientX, track.getBoundingClientRect()) - days(start, day)
+      : Math.sign(distance) * Math.round(Math.abs(distance) / dayWidth);
     const plan = adjustPlan(origin.task.plan, day, delta, action);
-    if (!validTaskPlan(plan)) {
-      cancel();
+    if (!validTaskPlan(plan)) return cancel();
+    if (finish) return commit(origin, plan);
+    // Keep the bar under the pointer between snapped dates. The ghost and
+    // date label show the exact interval that will be written on release.
+    const limited = (action === "start" && distance > 0 || action === "end" && distance < 0)
+      && plan.start === plan.end;
+    const offset = limited || action === "new" ? 0 : distance - delta * dayWidth;
+    track.style.setProperty("--tl-offset", offset + "px");
+    if (plan.start !== active.plan?.start || plan.end !== active.plan?.end) {
+      active.plan = plan;
+      setPreview({ key: keyOf(origin), origin, plan, action });
+    }
+  }
+  function adjustByKey(e: KeyEvent<HTMLButtonElement>, row: ProjectTask) {
+    if (gesture.current || locked || e.metaKey || e.ctrlKey || !row.task.plan) return;
+    const key = keyOf(row);
+    const current = preview?.keyboard && preview.key === key ? preview : undefined;
+    if (current && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) commit(current.origin, current.plan);
       return;
     }
-    if (!finish) {
-      if (plan.start !== active.plan?.start || plan.end !== active.plan?.end) {
-        active.plan = plan;
-        setPreview({ key: keyOf(origin), plan });
-      }
-      return;
-    }
-    cancel();
-    if (
-      !locked &&
-      (plan.start !== origin.task.plan?.start ||
-        plan.end !== origin.task.plan?.end)
-    )
-      onPlan(origin, plan);
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const action = e.altKey ? "start" : e.shiftKey ? "end" : "move";
+    const plan = adjustPlan(current?.plan ?? row.task.plan, row.task.plan.start,
+      e.key === "ArrowRight" ? 1 : -1, action);
+    if (validTaskPlan(plan))
+      setPreview({key, origin: current?.origin ?? row, plan, keyboard:true, action});
   }
 
   function entry({ row }: { row: ProjectTask }) {
@@ -292,6 +351,9 @@ export default function TaskTimeline({
       right = plan ? x(plan.end) + 1 : 0;
     const inFrame = left < axis.length && right > 0;
     const duration = right - left;
+    const visibleLeft = percent(Math.max(0,Math.min(axis.length,left)));
+    const visibleWidth = percent(Math.max(0,Math.min(axis.length,right) - Math.max(0,left)));
+    const keyboard = dragging && preview.keyboard;
     const inactive = locked || task.duplicate || !!task.planConflict;
     const desc = plan
       ? plan.start + " – " + plan.end
@@ -351,6 +413,12 @@ export default function TaskTimeline({
       <div
         className="tl-row"
         data-row-id={rowId(row)}
+        onFocusCapture={e=>{
+          const el = e.target as HTMLElement;
+          setKeys(!el.matches(":focus-visible") ? null : el.closest(".tl-grip") ? "grip" : el.closest(".tl-bar") ? "bar" : null);
+          if(session?.gantt)session.gantt.row=rowId(row);
+        }}
+        onBlurCapture={()=>setKeys(null)}
         data-drop={sortRows.mark(rowId(row))}
         data-sorting={sortRows.moving(rowId(row)) || undefined}
         key={key}
@@ -430,15 +498,14 @@ export default function TaskTimeline({
           className="tl-track"
           data-scale={scale}
           onPointerDown={(e) => begin(e, row)}
-          onPointerMove={(e) =>
-            !gesture.current && !plan && !inactive ? hint(e) : drag(e)
-          }
+          data-pan={!!task.plan && !inactive ? true : undefined}
+          data-changing={dragging ? preview.action : undefined}
+          onPointerMove={(e) => {
+            if (!gesture.current && !plan && !inactive) hint(e);
+          }}
           onPointerLeave={(e) => {
             delete e.currentTarget.dataset.hint;
           }}
-          onPointerCancel={cancel}
-          onLostPointerCapture={cancel}
-          onPointerUp={(e) => drag(e, true)}
         >
           {axis.ticks.map((tick) => (
             <span
@@ -478,13 +545,13 @@ export default function TaskTimeline({
             >
               {t("点选一天，拖选多天", "Click a day or drag a range")}
             </button>
-          ) : !inFrame ? (
+          ) : !inFrame && !keyboard ? (
             <button
               type="button"
               className="tl-locate"
               title={desc}
               style={left >= axis.length ? { right: 6 } : { left: 6 }}
-              onClick={() => setAnchor(plan.start)}
+              onClick={() => locatePlan(plan.start)}
             >
               {right <= 0 && <ChevronLeft size={12} />}
               {short(plan.start)} – {short(plan.end)}
@@ -496,6 +563,12 @@ export default function TaskTimeline({
               data-adjust="move"
               className="tl-bar"
               data-drag={dragging}
+              data-keyboard={keyboard || undefined}
+              draggable={false}
+              aria-keyshortcuts="ArrowLeft ArrowRight Alt+ArrowLeft Alt+ArrowRight Shift+ArrowLeft Shift+ArrowRight Enter Escape"
+              aria-description={keyHelp}
+              onKeyDown={(e) => adjustByKey(e,row)}
+              onBlur={() => { if (keyboard && !gesture.current) cancel(); }}
               disabled={inactive}
               title={
                 desc +
@@ -504,10 +577,10 @@ export default function TaskTimeline({
               }
               aria-label={task.title + " · " + desc}
               style={{
-                left: percent(Math.max(0, left)),
-                width: percent(
-                  Math.min(axis.length, right) - Math.max(0, left),
-                ),
+                left: inFrame ? visibleLeft : right <= 0 ? 0 : "calc(100% - 8px)",
+                width: !inFrame ? "8px" : dragging && (preview.action === "start" || preview.action === "end")
+                  ? "calc("+visibleWidth+(preview.action === "start" ? " - " : " + ")+"var(--tl-offset, 0px))"
+                  : visibleWidth,
                 borderTopLeftRadius: left < 0 ? 0 : undefined,
                 borderBottomLeftRadius: left < 0 ? 0 : undefined,
                 borderTopRightRadius: right > axis.length ? 0 : undefined,
@@ -517,14 +590,22 @@ export default function TaskTimeline({
                 if (!e.detail) onEdit(row);
               }}
             >
-              {left >= 0 && <i data-adjust="start" />}
+              {left >= 0 && <i data-adjust="start" title={t("计划开始日","Plan start") + " · " + plan.start} />}
               <span>
                 {duration}
                 {t(" 天", " d")}
               </span>
-              {right <= axis.length && <i data-adjust="end" />}
+              {right <= axis.length && <i data-adjust="end" title={t("计划结束日","Plan end") + " · " + plan.end} />}
             </button>
           )}
+          {dragging && plan && <>
+            {inFrame && !keyboard && <span className="tl-snap" aria-hidden="true"
+              style={{ left:visibleLeft, width:visibleWidth }}/>}
+            <span className="tl-date-preview" role="status"
+              style={{left:"clamp(76px, "+percent((left+right)/2)+", calc(100% - 76px))"}}>
+              {short(plan.start)} – {short(plan.end)} · {duration}{t(" 天"," d")}
+            </span>
+          </>}
           {summary && summary.end >= axis.start && summary.start < axis.end && (
             <span
               className="tr-range"
@@ -569,6 +650,7 @@ export default function TaskTimeline({
   return (
     <section
       className="task-timeline"
+      data-panning={pan ? true : undefined}
       aria-label={t("个人甘特图", "Personal Gantt chart")}
     >
       <PlanningHint selector=".tl-track [title], .tl-title[title]" />
@@ -586,7 +668,7 @@ export default function TaskTimeline({
           >
             <ChevronLeft size={15} />
           </button>
-          <button type="button" onClick={() => setAnchor(today)}>
+          <button type="button" onClick={() => locatePlan(today)}>
             {t("今天", "Today")}
           </button>
           <button
@@ -607,7 +689,7 @@ export default function TaskTimeline({
               " · " +
               outside[0].row.task.plan!.start
             }
-            onClick={() => setAnchor(outside[0].row.task.plan!.start)}
+            onClick={() => locatePlan(outside[0].row.task.plan!.start)}
           >
             <LocateFixed size={15} />
             {t(
@@ -631,7 +713,7 @@ export default function TaskTimeline({
             <button
               key={k}
               type="button"
-              onClick={() => setScale(k)}
+              onClick={() => { if(k !== scale) { setFreeDay(false); setScale(k); } }}
               aria-pressed={scale === k}
             >
               {label}
@@ -640,9 +722,9 @@ export default function TaskTimeline({
         </div>
       </div>
       <span className="tl-sr" role="status">
-        {sortRows.message}
+        {tree ? tree.message : sortRows.message}
       </span>
-      <div className="tl-scroll">
+      <div className="tl-scroll" ref={scroll}>
         <div className="tl-row tl-head">
           <div className="tl-task">
             {t("任务", "Tasks")}
@@ -703,17 +785,21 @@ export default function TaskTimeline({
       <footer>
         {preview ? (
           <strong>
+            {preview.origin.task.plan &&
+              (preview.origin.task.plan.start !== preview.plan.start || preview.origin.task.plan.end !== preview.plan.end) &&
+              preview.origin.task.plan.start+" – "+preview.origin.task.plan.end+" → "}
             {preview.plan.start} – {preview.plan.end} ·{" "}
             {days(preview.plan.start, preview.plan.end) + 1}
-            {t(" 天　Esc 取消", " days · Esc to cancel")}
+            {preview.keyboard ? t(" 天"," d")+" · "+keyHelp : t(" 天 · 截止、执行和跟进不变 · Esc 取消", " days · Due, slot and follow-up unchanged · Esc to cancel")}
           </strong>
         ) : (
           <>
             <span>
-              {t(
-                "拖动行首排序，拖动计划条或两端改期",
-                "Drag a grip to reorder, or a bar to reschedule",
+              {keys === "bar" ? keyHelp : t(
+                keys==="grip"?"↑ ↓ 调整顺序 · Tab 到标题，回车编辑日期":"拖动行首排序，拖动计划条或两端改期",
+                keys==="grip"?"↑ ↓ reorder · Tab to title, Enter to edit dates":"Drag a grip to reorder, or a bar to reschedule",
               )}
+              {!keys && planned.length > 0 && " · "+panHelp}
             </span>
             <span className="tl-legend">
               <i className="due" />

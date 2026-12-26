@@ -98,7 +98,7 @@ export default function Storyboard({
     s = shots[index],
     duration = shots.reduce((a, b) => a + b.duration, 0);
   const frame = images.find((i) => i.id === s?.frame);
-  const existing = s?.prompt.trim()
+  const matches = (s: Shot | undefined) => s?.prompt.trim()
     ? jobs
         .filter(
           (j) =>
@@ -110,13 +110,14 @@ export default function Storyboard({
         )
         .sort((a, b) => b.createdAt - a.createdAt)
     : [];
+  const existing = matches(s);
   const pending = existing.find((job) =>
     ["queued", "in_progress", "unknown", "completed"].includes(job.status),
   );
   const previous = pending ?? existing[0];
   function edit(next: Reel, structural = false, to = index) {
     if (structural && draft) remember({ reel: draft, index });
-    else remember(undefined);
+    else if (undo && undo.reel.shots.length <= next.shots.length) remember(undefined);
     set(next);
     select(Math.max(0, Math.min(to, next.shots.length - 1)));
     fail("");
@@ -242,6 +243,10 @@ export default function Storyboard({
               aria-label={t("镜头顺序", "Shot order")}
             >
               {shots.map((x, i) => {
+                const runs = matches(x);
+                const state = runs.some(r => r.status === "downloaded") ? t("本机成片","On device")
+                  : runs.some(r => r.status === "completed") ? t("待下载","Download")
+                  : runs[0] ? runStatus(runs[0]) : t("未生成","Not generated");
                 const thumb = images.find((f) => f.id === x.frame)?.thumb;
                 return (
                   <button
@@ -252,7 +257,7 @@ export default function Storyboard({
                     {thumb ? <img alt="" src={thumb} /> : <Film size={19} />}
                     <span>
                       <small>
-                        #{String(i + 1).padStart(2, "0")} · {x.duration}s
+                        #{String(i + 1).padStart(2, "0")} · {x.duration}s · {state}
                       </small>
                       <b>{x.prompt || t("新镜头", "New shot")}</b>
                     </span>
@@ -391,8 +396,8 @@ export default function Storyboard({
         )}
         <small>
           {t(
-            "分镜单独保存在本机。导出 ZIP 含描述和所选首帧，请单独备份。只有在视频页确认后才发送。",
-            "Saved locally. Back up separately with the ZIP containing prompts and selected frames. Only Video confirmation sends a request.",
+            "分镜单独保存在本机。ZIP 为分镜资料包，含描述和所选首帧，不含成片。只有在视频页确认后才发送。",
+            "Saved locally. ZIP includes prompts and selected frames, without rendered clips. Only Video confirmation sends a request.",
           )}
         </small>
       </fieldset>
@@ -405,7 +410,14 @@ export default function Storyboard({
         {undo && (
           <button
             disabled={busy}
-            onClick={() => edit(undo.reel, false, undo.index)}
+            onClick={() => {
+              if (undo.reel.shots.length === shots.length + 1) {
+                const restored = [...shots];
+                restored.splice(undo.index, 0, undo.reel.shots[undo.index]);
+                edit({...draft, shots:restored}, false, undo.index);
+              } else edit(undo.reel, false, undo.index);
+              remember(undefined);
+            }}
           >
             <Undo2 size={14} />
             {t("撤销", "Undo")}
@@ -419,7 +431,7 @@ export default function Storyboard({
           onClick={() => void action("export")}
         >
           <Download size={15} />
-          {t("导出分镜包", "Export ZIP")}
+          {t("导出分镜资料包", "Export storyboard ZIP")}
         </button>
         <button
           className="primary"

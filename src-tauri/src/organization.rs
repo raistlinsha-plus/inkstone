@@ -230,19 +230,48 @@ pub(crate) fn check_destination(
     Ok(())
 }
 
-/// Order the file replacement against archival, including requests from another process.
+pub(crate) struct FileVersion<'a> {
+    pub project: &'a str,
+    pub document: &'a str,
+    pub relative: &'a str,
+    pub hash: &'a str,
+    pub clean_draft: Option<&'a std::path::Path>,
+}
+
+/// Lock order: canonical file, SQLite writer, optional draft lock.
+/// Use that same connection for every catalogue lookup.
+/// Other app processes must re-read both identity and bytes after waiting.
+/// Editors outside Inkstone do not participate in this lock.
 pub(crate) fn write_project_file(
     catalog: &mut rusqlite::Connection,
-    project: &str,
+    data: &std::path::Path,
+    version: FileVersion<'_>,
     path: &std::path::Path,
     content: &[u8],
 ) -> Result<(), String> {
     let tx = catalog
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
-    check_destination(&tx, project, "")?;
-    // No catalog changes in this transaction. Its drop releases the writer lock.
-    crate::files::write_atomic(path, content)
+    check_destination(&tx, version.project, "")?;
+    let ready: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM documents WHERE project=?1 AND id=?2 AND path=?3 AND status='ready')",
+        params![version.project, version.document, version.relative],
+        |row| row.get(0),
+    ).map_err(|e| e.to_string())?;
+    if !ready {
+        return Err("CONFLICT:文档身份或状态已变化，请核对原文或另存为。".into());
+    }
+    let root = library::existing_project_root(&tx, data, version.project)?;
+    let changed = "CONFLICT:磁盘文件已被其他应用修改，请核对原文或另存为。";
+    crate::files::validate_relative(version.relative)?;
+    if root.join(version.relative) != path
+        || crate::files::resolve(&root, version.relative, false).as_deref() != Ok(path)
+    {
+        return Err(changed.into());
+    }
+    // No catalogue changes. Dropping the transaction releases the writer
+    // before any indexing, calendar projection or metadata refresh.
+    crate::documents::commit_text(path, content, version.hash, version.clean_draft)
 }
 
 // Journal the destination with the pending document, so startup recovery can publish both together.

@@ -73,7 +73,7 @@ test("cache cannot reuse failures, changed environment or outputs", () => {
 });
 
 test("App wire commands remain registered on the native boundary; shell has no direct IPC", async () => {
-  const { readFile, readdir } = await import("node:fs/promises");
+  const { readFile } = await import("node:fs/promises");
   const ts = (await import("typescript")).default;
   const ipc = ts.createSourceFile(
     "ipc.ts",
@@ -97,13 +97,72 @@ test("App wire commands remain registered on the native boundary; shell has no d
   assert.ok(registered);
   for (const cmd of commands)
     assert.match(registered, new RegExp("(?:^|::|\\s)" + cmd + "(?:,|\\s|$)"));
-  for (const file of await readdir(
-    new URL("../../src/shell/", import.meta.url),
-  )) {
-    const source = await readFile(
-      new URL("../../src/shell/" + file, import.meta.url),
-      "utf8",
-    );
-    assert.doesNotMatch(source, /@tauri-apps|platform\/ipc|localStorage/);
+  const { fileURLToPath } = await import("node:url");
+  const { scan } = await import("./boundaries.mjs");
+  const { violations, calls } = await scan(
+    fileURLToPath(new URL("../../src", import.meta.url)),
+  );
+  assert.deepEqual(violations, []);
+  const legacy = JSON.parse(
+    await readFile(new URL("./legacy-ipc.json", import.meta.url), "utf8"),
+  );
+  for (const path of registered.replace(/\/\/.*$/gm, "").split(",")) {
+    const name = path.trim().split("::").at(-1);
+    if (name)
+      assert.ok(
+        commands.includes(name) || legacy.registeredBefore47.includes(name),
+        "Declare new command in platform/ipc.ts: " + name,
+      );
   }
+  for (const { file, kind, name, expression } of calls) {
+    if (kind === "typed") continue;
+    const allowed = legacy.callsBefore47[file] ?? [];
+    const index = allowed.indexOf(name ?? expression);
+    assert.notEqual(
+      index,
+      -1,
+      "Route native call through platform/ipc.ts: " +
+        file +
+        " " +
+        (name ?? expression),
+    );
+    allowed.splice(index, 1);
+  }
+  for (const command of [
+    "configure_quick_capture",
+    "return_quick_capture_focus",
+    "desk_groups",
+    "desk_update",
+    "library_backup_estimate",
+    "library_scan_page",
+    "scoped_sources",
+    "scoped_generate",
+    "scoped_save_note",
+    "assistant_ask",
+    "space_answer_rules",
+  ]) {
+    assert.ok(commands.includes(command), command + " must have a declaration");
+    assert.ok(
+      calls.some((c) => c.kind === "typed" && c.name === command),
+      command + " needs a typed caller",
+    );
+  }
+});
+
+test("shell boundary rejects direct access in production even via a renamed import", async () => {
+  const { inspectModule } = await import("./boundaries.mjs");
+  const inspect = (source) =>
+    inspectModule("shell/subdirectory/Example.tsx", source).violations;
+  for (const example of [
+    'import {invoke as unsafe} from "@tauri-apps/api/core"',
+    'export {invoke} from "../../platform/ipc"',
+    'void import("@tauri-apps/api/event")',
+    "window.localStorage.clear()",
+    'globalThis["localStorage"].clear()',
+  ])
+    assert.ok(inspect(example).length, example);
+  assert.deepEqual(
+    inspect('// localStorage is forbidden\nconst message="localStorage";'),
+    [],
+  );
 });

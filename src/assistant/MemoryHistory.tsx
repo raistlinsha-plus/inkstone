@@ -51,7 +51,9 @@ export function MemoryHistory({
   open,
   attach,
   locked,
+  initialQuery = "",
 }: {
+  initialQuery?: string;
   workspaceRoot?: string;
   general: boolean;
   conversation?: string;
@@ -65,9 +67,9 @@ export function MemoryHistory({
   const { language } = useLocale();
   const label = (key: Parameters<typeof recallCopy>[1]) =>
     recallCopy(language, key);
-  const [query, setQuery] = useState(""),
+  const [query, setQuery] = useState(initialQuery),
     [offset, setOffset] = useState(0),
-    [here, setHere] = useState(!!conversation && !used);
+    [here, setHere] = useState(!!conversation && !used && !initialQuery);
   const [page, setPage] = useState<Page>(),
     [error, setError] = useState("");
   const branch = here ? conversation : undefined;
@@ -175,7 +177,9 @@ export function MemoryHistory({
       ) : !page ? (
         <p role="status">{label("waiting")}</p>
       ) : rows.length === 0 ? (
-        <p role="status">{t("没有匹配的结果", "No matches")}</p>
+        <div role="status">{t("没有匹配的结果", "No matches")} · {branch ? label("branch") : t("各会话当前分支的问题、回答和资料名","Questions, answers and source names in each active branch")}
+          {branch && <button type="button" onClick={() => {setHere(false);setOffset(0);}}>{t("扩大至所有讨论","Search across discussions")}</button>}
+        </div>
       ) : (
         <div className="recall-results" key={[query, offset, branch].join("/")}>
           {branch && !query && !used && !offset && (

@@ -402,8 +402,9 @@ test("creating a scoped external connection and revoking it preserves the separa
   expect(
     ((await ui.findByLabelText("连接凭据")) as HTMLInputElement).value,
   ).toBe("synthetic-credential");
-  fireEvent.click(await ui.findByRole("button", { name: "撤销 周报" }));
+  fireEvent.click(await ui.findByRole("button", { name: "撤销 周报 · 计划" }));
   await waitFor(() => expect(ui.queryByLabelText("连接凭据")).toBeNull());
+  expect(ui.getByText("已撤销 · 周报 · 计划")).toBeTruthy();
   expect(invoke).toHaveBeenCalledWith("external_grant_revoke", { id: "grant" });
   fireEvent.click(ui.getByRole("button", { name: "完成" }));
   expect(ui.getByRole("tab", { name: /向量化模型/ })).toBeTruthy();

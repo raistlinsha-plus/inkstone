@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ChevronDown,
   ClipboardPaste,
   FileText,
   Folder,
@@ -199,46 +200,58 @@ export function CreateEntry({
             <X size={17} />
           </button>
         </div>
-        <label htmlFor={field}>
-          {kind === "folder"
-            ? t("文件夹名称", "Folder name")
-            : t("标题", "Title")}
-        </label>
         <div className="ce-title">
-          <input
-            id={field}
-            ref={nameInput}
-            data-autofocus
-            autoComplete="off"
-            readOnly={busy}
-            spellCheck={false}
-            value={name}
-            placeholder={example}
-            aria-invalid={!!issue}
-            aria-describedby={error || issue ? field + "-error" : undefined}
-            onChange={(e) => {
-              const value = e.target.value;
-              setName(value);
-              const suffix = value.match(/\.(md|markdown|mmd|txt|json)$/i);
-              if (kind === "note" && suffix) setFormat(suffix[1].toLowerCase());
-            }}
-          />
-          {kind === "note" && (
-            <select
-              aria-label={t("文档格式", "File format")}
-              value={format}
-              disabled={busy}
+          <div className="ce-field">
+            <label htmlFor={field}>
+              {kind === "folder"
+                ? t("文件夹名称", "Folder name")
+                : t("标题", "Title")}
+            </label>
+            <input
+              id={field}
+              ref={nameInput}
+              data-autofocus
+              autoComplete="off"
+              readOnly={busy}
+              spellCheck={false}
+              value={name}
+              placeholder={example}
+              aria-invalid={!!issue}
+              aria-describedby={error || issue ? field + "-error" : undefined}
               onChange={(e) => {
-                setFormat(e.target.value);
-                setName(name.replace(/\.(md|markdown|mmd|txt|json)$/i, ""));
+                const value = e.target.value;
+                setName(value);
+                const suffix = value.match(/\.(md|markdown|mmd|txt|json)$/i);
+                if (kind === "note" && suffix)
+                  setFormat(suffix[1].toLowerCase());
               }}
-            >
-              {formats().map(([ext, caption]) => (
-                <option key={ext} value={ext}>
-                  {caption}
-                </option>
-              ))}
-            </select>
+            />
+          </div>
+          {kind === "note" && (
+            <div className="ce-field">
+              <label htmlFor={field + "-format"}>
+                {t("文档格式", "File format")}
+              </label>
+              <div className="ce-select">
+                <select
+                  id={field + "-format"}
+                  aria-label={t("文档格式", "File format")}
+                  value={format}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setFormat(e.target.value);
+                    setName(name.replace(/\.(md|markdown|mmd|txt|json)$/i, ""));
+                  }}
+                >
+                  {formats().map(([ext, caption]) => (
+                    <option key={ext} value={ext}>
+                      {caption}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden size={15} />
+              </div>
+            </div>
           )}
         </div>
         {kind === "paste" && (
@@ -252,8 +265,7 @@ export function CreateEntry({
           />
         )}
         <label htmlFor={field + "-folder"}>{t("创建位置", "Create in")}</label>
-        <div className="ce-location">
-          <Folder size={15} aria-hidden />
+        <div className="ce-select">
           <select
             id={field + "-folder"}
             disabled={busy}
@@ -270,7 +282,13 @@ export function CreateEntry({
               </option>
             ))}
           </select>
+          <ChevronDown aria-hidden size={15} />
         </div>
+        {!issue && !error && kind !== "folder" && name.trim() && (
+          <p className="ce-filename" title={title}>
+            {t("文件名", "File name")}　<bdi>{title}</bdi>
+          </p>
+        )}
         {(issue || error) && (
           <p role="alert" id={field + "-error"}>
             {issue || error}

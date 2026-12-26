@@ -10,7 +10,9 @@ export function paintFormula(
   host: HTMLElement,
   body: string,
   display: boolean,
+  problem?: (position:number|undefined)=>void,
 ) {
+  problem?.(undefined);
   host.replaceChildren();
   try {
     if (!body.trim() || body.length > formulaLimit) return false;
@@ -24,7 +26,9 @@ export function paintFormula(
       strict: "ignore",
     });
     return true;
-  } catch {
+  } catch (cause) {
+    const position = (cause as {position?:number})?.position;
+    if(typeof position==="number"&&Number.isFinite(position))problem?.(Math.max(0,Math.min(body.length,position)));
     host.replaceChildren();
     return false;
   }
@@ -34,18 +38,19 @@ export default function FormulaBlock({
   source,
   display = true,
   raw = source,
-  onValidity,
+  onValidity,onProblem,
 }: {
   source: string;
   display?: boolean;
   raw?: string;
+  onProblem?: (position:number|undefined)=>void;
   onValidity?: (valid: boolean) => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [invalid, setInvalid] = useState(false);
   useLayoutEffect(() => {
     const host = ref.current!;
-    const valid = paintFormula(host, source, display);
+    const valid = paintFormula(host, source, display,onProblem);
     if (!valid) host.textContent = raw;
     setInvalid(!valid);
     onValidity?.(valid);
@@ -70,7 +75,7 @@ export default function FormulaBlock({
       if (host.firstElementChild) observer.observe(host.firstElementChild);
       return () => observer.disconnect();
     }
-  }, [source, display, raw, onValidity]);
+  }, [source, display, raw, onValidity,onProblem]);
   return (
     <span
       ref={ref}

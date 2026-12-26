@@ -2,10 +2,8 @@
 .ink-graph .kg-ready {
   display: grid;
   gap: 12px;
-  border: 1px solid color-mix(in srgb, var(--ui-accent) 26%, var(--ui-line));
-  border-radius: 12px;
-  padding: 16px;
-  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-paper));
+  border-bottom: 1px solid var(--ui-line);
+  padding-block: 6px 14px;
 }
 .ink-graph .kg-try svg,
 .ink-graph .kg-ready svg {

@@ -13,6 +13,11 @@ export default function ContextReceipt({
   const { t } = useLocale();
   const receipt = candidate.contextReceipt;
   const response = candidate.response;
+  const count = receipt ? receipt.attempts.length + receipt.overflow : 0;
+  const summary = !receipt ? t("无记录","No record") : count > 0
+    ? t("已尝试外部请求","External request attempted") : t("仅本机","On device only");
+  const webError = receipt?.attempts.find(row =>
+    (row.service === "webSearch" || row.service === "webPage") && (!row.httpStatus || row.httpStatus >= 400));
   const labels = {
     answer: t("生成回答", "Generate answer"),
     webPlan: t("判断是否搜索网页", "Plan web lookup"),
@@ -34,7 +39,7 @@ export default function ContextReceipt({
   return (
     <details className="assistant-evidence context-receipt">
       <summary>
-        {t("本轮上下文", "Context used")}
+        {t("本轮上下文", "Context used")} · {summary}
         {receipt && (
           <>
             {" "}
@@ -48,6 +53,9 @@ export default function ContextReceipt({
           </>
         )}
       </summary>
+      {webError && <p>{webError.httpStatus === 429
+        ? t("网页服务限流或额度不足，请稍后重试。","Web quota or rate limit reached. Retry later.")
+        : t("网页请求未成功，请检查联网设置和密钥。","Web request failed. Check web settings and credentials.")}</p>}
       {!receipt ? (
         <p>
           {t(

@@ -69,6 +69,7 @@ struct Job {
     wiki_revision: i64,
     done: usize,
     calls: usize,
+    request_state: HashMap<String, String>,
     applied: bool,
     selected: Vec<String>,
     notes: Vec<String>,
@@ -344,7 +345,7 @@ fn view(state: &AppState, p: &str, j: Job, is_preview: bool) -> Res<Value> {
         })
         .unwrap_or((j.done, j.calls));
     Ok(
-        json!({"token":token,"queue":j.queue.as_ref().map(|q|q.stats(&j)),"columns":columns,"changed":j.changed,"prior":j.prior,"carry":j.carry,"aliases":j.aliases,"watching":j.watching,"includeImports":j.include_imports,"paused":j.paused,"busy":busy,"done":done,"total":docs.len(),"calls":calls,
+        json!({"token":token,"queue":j.queue.as_ref().map(|q|q.stats(&j)),"columns":columns,"changed":j.changed,"prior":j.prior,"carry":j.carry,"aliases":j.aliases,"watching":j.watching,"includeImports":j.include_imports,"paused":j.paused,"busy":busy,"done":done,"total":docs.len(),"calls":calls,"requestState":j.request_state,
  "limit":j.limit,"canUndo":can_undo&&!is_preview&&!stale&&j.applied,"model":model,"host":host,"docs":docs,"skipped":j.ids.len()-docs.len(),
  "goals":j.goals,"remote":j.remote,"applied":j.applied,"selected":j.selected,"stale":stale,"notes":j.notes,"result":result}),
     )
@@ -358,6 +359,7 @@ async fn generate(
     progress: &Progress,
 ) -> Res<Draft> {
     let mut responses = HashMap::new();
+    j.request_state.clear();
     let provider = crate::settings(state)?.chat;
     if j.remote {
         if !provider.enabled
@@ -376,6 +378,7 @@ async fn generate(
             }
             let (system, user) = engine::prompt(doc, &j.goals);
             if user.chars().count() + system.chars().count() > provider.context_chars {
+                j.request_state.insert(doc.id.clone(), "contextLimit".into());
                 j.notes.push("contextLimit".into());
                 progress.done.fetch_add(1, Ordering::Relaxed);
                 continue;
@@ -384,6 +387,7 @@ async fn generate(
                 q.charge()?
             }
             j.calls += 1;
+            j.request_state.insert(doc.id.clone(), "unknown".into());
             store(&library::conn(&state.data_dir)?, p, j)?;
             progress.calls.store(j.calls, Ordering::Relaxed);
             let reply = crate::providers::json_completion(
@@ -404,10 +408,15 @@ async fn generate(
             }
             match reply {
                 Ok(v) if engine::validate_reply(doc, &v, &j.goals).is_ok() => {
+                    j.request_state.insert(doc.id.clone(), "validated".into());
                     responses.insert(doc.id.clone(), v);
                 }
-                Ok(_) => j.notes.push("invalidModel".into()),
+                Ok(_) => {
+                    j.request_state.insert(doc.id.clone(), "invalidModel".into());
+                    j.notes.push("invalidModel".into());
+                }
                 Err(_) => {
+                    j.request_state.insert(doc.id.clone(), "modelFailed".into());
                     j.notes.push("modelFailed".into());
                     break;
                 }

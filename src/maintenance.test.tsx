@@ -275,7 +275,7 @@ test("recovery diagnostics retain mixed results and retry only through the recov
     />,
   );
   expect(screen.getByText("正文已保存，元数据待恢复")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "重试可恢复项" }));
+  fireEvent.click(screen.getByRole("button", { name: "重试 1 项" }));
   await screen.findByText("已恢复");
   expect(api.invoke).toHaveBeenCalledWith("library_retry_recovery");
 });

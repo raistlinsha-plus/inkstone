@@ -5,7 +5,7 @@ import type { LibraryDocument, LibraryView } from "../library";
 import { isTaskNote } from "../library/mediaTypes";
 
 interface Preview {
-  noteHash: string;
+  noteHash: string; tail?: string;
   imageHash: string;
   markdown: string;
   attachment: string;
@@ -18,6 +18,7 @@ interface Receipt {
 }
 export const NoteImageContext = createContext<{
   library: LibraryView;
+  open?: (note: LibraryDocument) => void;
   check(note: LibraryDocument): void;
   saved(note: LibraryDocument, preview: Pick<Preview, "noteHash">, result: Receipt): void;
 } | null>(null);
@@ -25,11 +26,15 @@ export const NoteImageContext = createContext<{
 export default function InsertSavedImage({
   photo,
   documents,
+  onInserted,
 }: {
   photo: LibraryDocument;
+  onInserted?: (note: LibraryDocument) => void;
   documents: LibraryDocument[];
 }) {
   const host = useContext(NoteImageContext);
+  const [query, setQuery] = useState("");
+  const [inserted, setInserted] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   const [space, setSpace] = useState(photo.projectId);
   const [noteId, setNoteId] = useState("");
@@ -45,7 +50,9 @@ export default function InsertSavedImage({
       d.status === "ready" &&
       isTaskNote(d.path),
   );
-  const target = notes.find((d) => d.id === noteId);
+  const matches = notes.filter(d => (d.title + " " + d.path).toLowerCase().includes(query.trim().toLowerCase()));
+  const savedNote = notes.find(d => d.id === inserted);
+  const target = matches.find((d) => d.id === noteId);
   if (!host) return null;
   const spaces = host.library.projects.filter((p) => !p.archived);
   async function act() {
@@ -64,6 +71,8 @@ export default function InsertSavedImage({
           approved: preview,
         });
         host.saved(target, preview, result);
+        setInserted(target.id);
+        onInserted?.(target);
         setMessage(
           result.warning ||
             t(`已插入《${target.title}》`, `Inserted in ${target.title}`),
@@ -96,6 +105,7 @@ export default function InsertSavedImage({
               value={space}
               disabled={busy}
               onChange={(e) => {
+                setQuery("");
                 setSpace(e.target.value);
                 setNoteId("");
                 setPreview(undefined);
@@ -108,6 +118,14 @@ export default function InsertSavedImage({
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            {t("搜索笔记", "Search notes")}
+            <input type="search" value={query} disabled={busy} onChange={e => {
+              setQuery(e.target.value);
+              setPreview(undefined);
+              setNoteId("");
+            }}/>
           </label>
           <label>
             {t("目标笔记", "Destination note")}
@@ -123,15 +141,16 @@ export default function InsertSavedImage({
               <option value="">
                 {t("选择 Markdown 笔记", "Choose a Markdown note")}
               </option>
-              {notes.map((d) => (
+              {matches.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.title}
+                  {d.title} · {d.path}
                 </option>
               ))}
             </select>
           </label>
           {preview && target && (
             <p>
+              {target.path} · {t("末段","End")} · {preview.tail || t("空笔记","Empty note")}<br/>
               {t(
                 `将「${photo.title}」作为本地附件插到《${target.title}》末尾。原文保留。`,
                 `Append “${photo.title}” to “${target.title}” as a local attachment. The existing text is preserved.`,
@@ -140,9 +159,10 @@ export default function InsertSavedImage({
           )}
           <button type="button" disabled={busy || !target} onClick={act}>
             {preview
-              ? t("确认插入", "Confirm insertion")
+              ? t("追加到笔记末尾", "Append to end of note")
               : t("预览插入", "Preview insertion")}
           </button>
+          {savedNote && host.open && <button type="button" disabled={busy} onClick={() => host.open?.(savedNote)}>{t("打开笔记","Open note")} · {savedNote.path}</button>}
           {message && <p role="status">{message}</p>}
         </>
       )}

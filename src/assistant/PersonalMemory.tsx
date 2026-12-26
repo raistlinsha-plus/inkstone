@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { BookMarked, History, MessageCircleDashed, X } from "lucide-react";
@@ -80,6 +81,11 @@ function PrivateChat({
   commandSend: boolean;
   close: () => void;
 }) {
+  const [discard, setDiscard] = useState<"end" | "clear">();
+  function requestClose() {
+    if (busy || history.length || question) setDiscard("end");
+    else close();
+  }
   type TemporaryReply = { text: string; finishReason: string };
   const [history, setHistory] = useState<[string, TemporaryReply][]>([]),
     [question, setQuestion] = useState(""),
@@ -144,19 +150,27 @@ function PrivateChat({
       className="memory-dialog private-dialog"
       label={t("临时聊天", "Temporary chat")}
       dismissOnBackdrop={false}
-      onClose={() => {
-        stop();
-        close();
-      }}
+      onClose={requestClose}
     >
+      {discard && createPortal(
+        <ModalDialog label={t("清空临时聊天？","Clear temporary chat?")} onClose={() => setDiscard(undefined)} dismissOnBackdrop={false}>
+          <h2>{t("清空临时聊天？","Clear temporary chat?")}</h2>
+          <p>{discard === "end"
+            ? t("将停止请求并清空本次消息与草稿，无法恢复。","This stops any request and permanently clears messages and drafts.")
+            : t("仅清空本次消息，保留输入框中的草稿。","Clear messages and keep your draft.")}</p>
+          <div className="modal-actions">
+            <button data-autofocus onClick={() => setDiscard(undefined)}>{t("继续聊天","Continue chat")}</button>
+            <button className="danger" onClick={() => {
+              if (discard === "end") { stop(); close(); }
+              else { setHistory([]); setError(""); setDiscard(undefined); }
+            }}>{discard === "end" ? t("结束并清空","End and clear") : t("确认清空","Confirm clear")}</button>
+          </div>
+        </ModalDialog>, document.body)}
       <div className="modal-heading">
         <h2>{t("临时聊天", "Temporary chat")}</h2>
         <button
           type="button"
-          onClick={() => {
-            stop();
-            close();
-          }}
+          onClick={requestClose}
         >
           {t("结束并清空", "End and clear")}
         </button>
@@ -228,10 +242,7 @@ function PrivateChat({
         <button
           className="button"
           disabled={busy || !history.length}
-          onClick={() => {
-            setHistory([]);
-            setError("");
-          }}
+          onClick={() => setDiscard("clear")}
         >
           {t("清空本次对话", "Clear messages")}
         </button>
@@ -320,6 +331,15 @@ export function usePersonalMemory({
   const scope = (global: boolean) =>
     global ? t("所有问答", "All chats") : local;
   const cards = collection?.cards ?? [];
+  const filteredCards = cards.filter(c => c.body.toLowerCase().includes(search.trim().toLowerCase()));
+  const exportCards = (list: typeof cards) => JSON.stringify(list.map(({body, global, progress, expires, enabled}) =>
+    ({body, global, progress, expires, enabled})), null, 2);
+  const copyCards = async (list: typeof cards) => {
+    try {
+      await navigator.clipboard.writeText(exportCards(list));
+      setNote(t("已复制 JSON", "JSON copied") + " · " + list.length);
+    } catch { setNote(t("复制失败", "Copy failed")); }
+  };
   const mode = collection?.mode ?? "manual";
   const intent = active ? memoryIntent(question, cards) : undefined;
   const noMemory = skip || intent?.op === "skip";
@@ -354,7 +374,22 @@ export function usePersonalMemory({
         : []),
       ...(!card.formatOnly && inPeriod.has(card.id) ? [text("when")] : []),
     ].join(" · ");
+  const [historyQuery,setHistoryQuery] = useState("");
+  useEffect(() => {
+    if (!canSearch || locked || !conversation) return;
+    const search = (event: Event) => {
+      const data = (event as CustomEvent<{conversation:string; query:string}>).detail;
+      if (data.conversation !== conversation) return;
+      event.preventDefault();
+      showUses(undefined);
+      setHistoryQuery(data.query);
+      setModal("history");
+    };
+    window.addEventListener("inkstone-search-discussions",search);
+    return () => window.removeEventListener("inkstone-search-discussions",search);
+  }, [canSearch,locked,conversation]);
   const history = (card?: Card) => {
+    setHistoryQuery("");
     showUses(card);
     setModal("history");
   };
@@ -643,6 +678,7 @@ export function usePersonalMemory({
           </summary>
           <div className="memory-candidates">
             <small>{copy("capacity")}</small>
+            <small>{t("排除仅本轮生效，仍保存对话，所选资料仍可使用。下轮恢复记忆设置。临时聊天不保存历史，不读记忆和资料。","Excluding memories affects one turn. History and selected sources remain available. Memory settings resume next turn. Temporary chat saves no history and uses no memory or sources.")}</small>
             {destination && selected.length > 0 && (
               <small>
                 {destination.model} · {destination.address}
@@ -758,6 +794,7 @@ export function usePersonalMemory({
   const dialog =
     modal === "history" && canSearch ? (
       <MemoryHistory
+        initialQuery={historyQuery}
         workspaceRoot={workspaceRoot}
         general={general}
         conversation={conversation}
@@ -1102,10 +1139,7 @@ export function usePersonalMemory({
                   )}
                 </p>
               )}
-              {cards
-                .filter((c) =>
-                  c.body.toLowerCase().includes(search.trim().toLowerCase()),
-                )
+              {filteredCards
                 .map((c) => (
                   <section key={c.id}>
                     <strong>{c.body}</strong>
@@ -1221,7 +1255,7 @@ export function usePersonalMemory({
             {clear != null ? (
               <div className="memory-tools">
                 <span>
-                  {t("永久清空", "Permanently clear")} · {scope(clear)}
+                  {t("永久清空", "Permanently clear")} · {scope(clear)} · {cards.filter(c => c.global === clear).length} {t("条，含筛选外记录","items, including filtered-out entries")}
                   {!clear && <small>{copy("reset")}</small>}
                 </span>
                 <button onClick={() => setClear(undefined)}>
@@ -1245,33 +1279,17 @@ export function usePersonalMemory({
                     {t("清空", "Clear")} · {scope(global)}
                   </button>
                 ))}
-                <button
-                  disabled={!cards.length}
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(
-                        JSON.stringify(
-                          cards.map(
-                            ({ body, global, progress, expires, enabled }) => ({
-                              body,
-                              global,
-                              progress,
-                              expires,
-                              enabled,
-                            }),
-                          ),
-                          null,
-                          2,
-                        ),
-                      )
-                      .then(
-                        () => setNote(t("已复制 JSON", "JSON copied")),
-                        () => setNote(t("复制失败", "Copy failed")),
-                      )
-                  }
-                >
-                  {t("复制导出", "Copy JSON")}
+                <button disabled={!filteredCards.length} onClick={() => void copyCards(filteredCards)}>
+                  {t("复制当前结果", "Copy matches")} {filteredCards.length} {t("条","items")}
                 </button>
+                <details>
+                  <summary>{t("预览全部记忆", "Preview all memories")} · {cards.length}</summary>
+                  <p>{t("包括当前范围和所有问答中的记忆，忽略筛选。", "Includes local and global memories regardless of filters.")}</p>
+                  <textarea aria-label={t("全部记忆 JSON","All memories JSON")} readOnly rows={5} value={exportCards(cards)}/>
+                  <button disabled={!cards.length} onClick={() => void copyCards(cards)}>
+                    {t("复制全部", "Copy all")} {cards.length} {t("条","items")}
+                  </button>
+                </details>
               </div>
             )}
             {note && <small role="status">{note}</small>}

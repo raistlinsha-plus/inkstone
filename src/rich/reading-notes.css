@@ -1,0 +1,98 @@
+.reading-note :is(summary, blockquote, p, small, .reading-origin) {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.reading-note blockquote {
+  white-space: pre-wrap;
+  margin: 8px 0 0;
+  padding: 4px 14px;
+  border-inline-start: 3px solid var(--ui-line);
+  max-height: 20vh;
+  overflow: auto;
+}
+.reading-note summary {
+  cursor: pointer;
+  color: var(--ui-muted);
+}
+.reading-note .modal-actions {
+  flex-wrap: wrap;
+}
+.reading-note .reading-origin {
+  display: grid;
+  gap: 6px;
+  text-align: start;
+  color: var(--ui-accent);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  padding: 10px;
+}
+.reading-origin small {
+  color: var(--ui-muted);
+}
+.reading-note .reading-matches {
+  max-height: 24vh;
+  overflow: auto;
+}
+.reading-matches label {
+  padding: 6px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.reading-matches label:has(:checked) {
+  background: var(--ui-selected);
+}
+.reading-matches input[type="radio"] {
+  width: 15px;
+  height: 15px;
+}
+.reading-trash-hint {
+  display: block;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: normal;
+  padding: 4px 9px;
+  color: var(--ui-muted);
+  max-width: 220px;
+}
+.editor-toolbar .reading-action {
+  white-space: nowrap;
+  color: var(--ui-accent);
+}
+@container note-header (max-width: 740px) {
+  .editor-toolbar .file-actions:has(.reading-action, .ask-selection) {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    column-gap: 2px;
+  }
+  .editor-toolbar
+    .file-actions:has(.reading-action)
+    .ask-selection
+    ~ .ask-whole-document {
+    display: none;
+  }
+  .editor-toolbar .file-actions > :is(.reading-action, .ask-selection) {
+    padding-inline: 6px;
+  }
+}
+@container note-header (max-width: 420px) {
+  .editor-toolbar .file-actions > :is(.reading-action, .ask-selection) svg {
+    display: none;
+  }
+  .editor-toolbar .file-actions > .reading-action {
+    white-space: normal;
+  }
+}
+.editor-toolbar .file-actions .dropdown:has([aria-keyshortcuts*="Shift+J"]) {
+  min-width: min(215px, 70vw);
+  max-height: min(370px, 58vh);
+  overflow-y: auto;
+}
+.editor-toolbar .dropdown [aria-keyshortcuts*="Shift+J"] kbd {
+  margin-inline-start: auto;
+  font: inherit;
+  color: var(--ui-muted);
+  white-space: nowrap;
+}

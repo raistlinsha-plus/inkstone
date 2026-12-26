@@ -405,6 +405,7 @@ export function SpaceManager({
             <div key={p.id} className="space-record">
               <button
                 className="space-name"
+                aria-description={p.archived ? t("已归档，只读。打开后可恢复空间。","Archived and read only. Open to restore.") : undefined}
                 disabled={unavailable}
                 onClick={() =>
                   archived ? setBrowsing(p.id) : onEnter(p.id)
@@ -412,6 +413,7 @@ export function SpaceManager({
               >
                 <FolderOpen />
                 <span>{p.title}</span>
+                {p.archived && <small aria-hidden="true">{t("只读","Read only")}</small>}
                 {p.pinned && <Pin aria-label={t("已置顶", "Pinned")} />}
               </button>
               <small>{stats.get(p.id)?.count ?? 0}</small>

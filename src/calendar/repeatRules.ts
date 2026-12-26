@@ -61,7 +61,8 @@ export function repeatHint(day: string, rule: number, count: number) {
         : rule === 31
           ? t("短月取月末", "Shorter months use their last day")
           : t("含本次", "Including this occurrence");
-    return text + " · " + day + " → " + end.toString();
+    const examples=Array.from({length:Math.min(count-1,3)},(_,i)=>base.add({days:offset(day,rule,i)}).toString());
+    return text + " · " + count + t(" 次 · "," occurrences · ") + examples.join(" / ") + (count>4?" … ":" → ") + end.toString();
   } catch {
     return "";
   }

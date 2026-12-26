@@ -69,6 +69,26 @@
   border-radius: 12px;
   gap: 10px;
 }
+.sm-cover .org-grid .org-box {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+}
+.sm-cover .org-grid > :nth-child(2) {
+  border-inline-start: 1px solid var(--ui-line);
+  padding-inline-start: 14px;
+}
+.sm-cover .org-grid .org-stack .org-box + .org-box {
+  border-block-start: 1px solid var(--ui-line);
+  padding-top: 14px;
+}
+.sm-cover .org :is(.org-actions,.org-tabs,.org-method) button {
+  flex-shrink: 0;
+  max-width: 100%;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
 .sm-cover .org h4 span {
   font-size: 12px;
   font-weight: 500;
@@ -323,6 +343,12 @@
   .sm-cover .org-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .sm-cover .org-grid > :nth-child(2) {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-top: 1px solid var(--ui-line);
+    padding-top: 14px;
+  }
   .sm-cover .org-pick {
     max-height: 200px;
   }
@@ -335,51 +361,13 @@
   .sm-cover .org-actions {
     bottom: -15px;
   }
-  .sm-cover .sm-nav:has(.sm-tool) {
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-  }
-  .sm-cover .sm-nav button::after {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    max-width: 100%;
-    line-height: 1.26;
-    text-align: center;
-  }
-}
-@media (max-width: 760px) {
-  .sm-cover .sm-nav:has(.sm-tool) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
 }
 @media (max-width: 480px) {
-  .sm-cover .sm-nav:has(.sm-tool) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .sm-cover .sm-nav:has(.sm-tool) button {
-    flex-direction: row;
-    gap: 4px;
-    min-height: 32px;
-    padding-block: 3px;
-  }
-  .sm-cover .sm-nav:has(.sm-tool) button::after {
-    max-width: calc(100% - 21px);
-  }
   .sm-cover .org-actions {
     bottom: -12px;
   }
 }
 @media (max-height: 500px) and (max-width: 990px) {
-  .sm-cover .sm-nav:has(.sm-tool) {
-    display: flex;
-    overflow: auto;
-    flex-direction: row;
-    scrollbar-width: thin;
-    gap: 8px;
-  }
-  .sm-cover .sm-nav:has(.sm-tool) button {
-    min-width: 74px;
-    max-width: 140px;
-  }
   .sm-cover .org-actions {
     position: static;
   }

@@ -31,12 +31,13 @@ test.each(["visual", "source"] as const)("restoring the %s editor preserves the 
   expect(onRange).toHaveBeenLastCalledWith(false);
 });
 
-test("visual editor opens a preserved source reference only on an explicit click", async () => {
+test.each(["answer", "reading"])("visual editor opens a preserved %s source reference only on an explicit click", async kind => {
   const source = {
     documentId: "93ecb94d-5701-4f61-a6e4-683fea2f3d43",
     hash: "c".repeat(64),
     startLine: 2,
     endLine: 5,
+    ...(kind === "reading" ? {reading: {offset:10, length:8, quote:"d".repeat(64), before:"e".repeat(64), after:"f".repeat(64)}} : {}),
   };
   const url = answerSourceUrl(source);
   const content = `[核对原文](${url})`;

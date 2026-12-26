@@ -17,10 +17,13 @@ import { Evidence } from "./Review";
 import { followUp } from "./follow";
 
 type Turn = { q: string; reply: Reply; revision: string; chosen?: string };
+export type AskDraft = { q:string; turns:Turn[]; following:boolean };
 export function Ask({
+  cache,
   initial,
   autoAsk = false,
 }: {
+  cache?: {current: AskDraft | undefined};
   initial: string;
   autoAsk?: boolean;
 }) {
@@ -37,10 +40,12 @@ export function Ask({
     go,
   } = useGraph();
   const input = useRef<HTMLInputElement>(null);
-  const [q, fill] = useState(initial),
-    [turns, remember] = useState<Turn[]>([]),
-    [following, follow] = useState(false),
+  const restored = initial ? undefined : cache?.current;
+  const [q, fill] = useState(restored?.q ?? initial),
+    [turns, remember] = useState<Turn[]>(restored?.turns ?? []),
+    [following, follow] = useState(restored?.following ?? false),
     [limit, more] = useState(30);
+  useEffect(()=>{if(cache) cache.current={q,turns,following};},[q,turns,following,cache]);
   const last = turns[turns.length - 1],
     turn = last?.revision === revision && !dirty ? last : undefined;
   const base = following ? turn : undefined;
@@ -97,6 +102,9 @@ export function Ask({
     },
   );
   const rows = (ambiguous ? result?.candidates : result?.ids) ?? [];
+  const includedIds=new Set(rows);
+  const includedFacts=result?.aggregate ? g.facts.filter(f=>includedIds.has(f.id)) : [];
+  const includedDates=[...new Set(includedFacts.map(f=>f.date).filter(Boolean))].sort();
   const labels: Record<string, string> = {
     full: t("已找到依据", "Verified sources"),
     conflict: t("依据冲突", "Conflicting sources"),
@@ -232,6 +240,7 @@ export function Ask({
           {t("查询图谱", "Query graph")}
         </button>
       </form>
+      {last && last.revision !== revision && <small role="status">{t("图谱版本已更新，已隐藏旧答案。请重新查询。","This graph changed. Run the query again for a current answer.")}</small>}
       {dirty && (
         <div className="kg-alert">
           {t(
@@ -332,6 +341,13 @@ export function Ask({
                 </div>
               )}
               <div>{result.text}</div>
+              {result.aggregate && <div className="kg-paper">
+                <small>{t("全图证据口径 · 本次引用 ","Graph evidence · Cited ")}{includedFacts.length}
+                  {" · "}{t("未引用 ","Not cited ")}{g.facts.length-includedFacts.length}
+                  {" · "}{t("其中待核 ","Pending among uncited ")}{g.facts.filter(f=>!includedIds.has(f.id)&&f.status==="pending").length}
+                </small>
+                <div>{t("所引事实生效日 ","Effective dates of cited facts ")}{includedDates.join(" · ")||t("未标明","Unspecified")}</div>
+              </div>}
               <div className="kg-line">
                 {ok &&
                   result.ids.length > 0 &&

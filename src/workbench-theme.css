@@ -84,3 +84,23 @@
 .settings-utilities small {
   color: var(--ui-muted);
 }
+
+/* Optional reading palettes share contrast mode with embedded native previews. */
+:root[data-appearance="paper"] {
+  --ui-paper:#faf5e8; --ui-surface:#f2ecdd; --ui-field:#fffdf6; --ui-overlay:#fffdf7;
+  --ui-text:#302c23; --ui-muted:#665f50; --ui-placeholder:#756b59; --ui-line:#ded5c1;
+  --ui-control-line:#847760; --ui-hover:#ece5d4; --ui-selected:#dee8d5; --ui-accent:#395742;
+  --ui-action:#395742; --ui-action-hover:#293f31; --ui-focus:#325539; --ui-shadow:#3c2c1226;
+}
+:root[data-appearance="rain"] {
+  --ui-paper:#19202b; --ui-surface:#1e2836; --ui-field:#141c27; --ui-overlay:#242f40;
+  --ui-text:#e4eaf1; --ui-muted:#b3c2d4; --ui-placeholder:#9cadc5; --ui-line:#3c4a60;
+  --ui-control-line:#7e90ac; --ui-hover:#2a394d; --ui-selected:#304763; --ui-accent:#a7d4ed;
+  --ui-action:#9ecde6; --ui-action-hover:#b8def1; --ui-on-action:#132335; --ui-focus:#9ecde6;
+}
+.companion-pet-anchor[data-writing="true"] .companion-pet-avatar:not(:focus-visible) {opacity:.56}
+.companion-pet-anchor[data-writing="true"] .companion-pet-avatar *,
+.companion-pet-anchor[data-writing="true"] .companion-pet-avatar {animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){
+  .companion-pet-anchor *, .study-desk * {animation:none!important;transition:none!important}
+}

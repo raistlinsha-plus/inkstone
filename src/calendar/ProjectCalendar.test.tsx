@@ -232,6 +232,8 @@ it("resets form state when imported copies share event IDs in different document
   fireEvent.click(screen.getByRole("button", { name: "B事项1" }));
   expect((screen.getByLabelText("事项标题") as HTMLInputElement).value).toBe("A的未保存草稿");
   fireEvent.click(screen.getByRole("button", {name:"取消"}));
+  expect(screen.getByLabelText<HTMLInputElement>("事项标题").value).toBe("A的未保存草稿");
+  fireEvent.click(screen.getByRole("button", {name:"放弃修改"}));
   fireEvent.click(screen.getByRole("button", {name:"B事项1"}));
   expect((screen.getByLabelText("事项标题") as HTMLInputElement).value).toBe(
     "B事项1",
@@ -584,6 +586,7 @@ it("keeps each space's pending event, target and calendar filters until cancelle
     screen.getByLabelText<HTMLSelectElement>("新事项所属日历块").value,
   ).toBe(secondBlock);
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  fireEvent.click(screen.getByRole("button", {name:"放弃修改"}));
   mounted.unmount();
 
   open(firstSpace, "2027-05-04");
@@ -733,7 +736,7 @@ it("can schedule an undated item from the calendar without mutating the task fir
       onPatch={patch}
     />,
   );
-  fireEvent.click(screen.getByText(/待安排/, { selector: "summary" }));
+  fireEvent.click(screen.getByText(/未安排执行时段/, { selector: "summary" }));
   fireEvent.click(screen.getByText("周五核对来宾通知"));
   expect(screen.getByText("安排执行时段").closest("details")?.open).toBe(true);
   expect(patch).not.toHaveBeenCalled();
@@ -759,7 +762,7 @@ function monthWithQueue() {
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "月历" }));
-  fireEvent.click(screen.getByText(/待安排/, { selector: "summary" }));
+  fireEvent.click(screen.getByText(/未安排执行时段/, { selector: "summary" }));
   const item = screen.getByRole("button", { name: /^确认名单/ });
   const drop = (date: string | Date) =>
     act(() => board().onSchedule!(item.dataset.taskKey!, date));
@@ -903,7 +906,7 @@ it("clears the queue search before collapsing and restores keyboard focus", () =
       />
     </div>,
   );
-  const summary = screen.getByText(/待安排/, { selector: "summary" });
+  const summary = screen.getByText(/未安排执行时段/, { selector: "summary" });
   const queue = summary.closest("details")!;
   expect(queue.open).toBe(false);
   fireEvent.click(summary);

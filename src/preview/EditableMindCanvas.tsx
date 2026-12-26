@@ -238,6 +238,8 @@ export default function EditableMindCanvas({
       return kept.length === old.size ? old : new Set(kept);
     });
   }, [branchInfo]);
+  const [lastDelete,setLastDelete]=useState<{source:string;count:number}>();
+  const branchSize=(id:string)=>(branchInfo.get(id)?.count??0)+1;
   const current = scene.byId.get(selected) || scene.byId.get(tree.id)!;
   const editBox =
     draft &&
@@ -429,6 +431,7 @@ export default function EditableMindCanvas({
               id: draft.id,
               label: draft.value.trim(),
             });
+      if(draft.action==="delete")setLastDelete({source:updated.source,count:branchSize(draft.id)});
       const id = updated.selection || (draft.action === "delete"
         ? current.parent?.node.id || tree.id
         : draft.id);
@@ -781,6 +784,9 @@ export default function EditableMindCanvas({
         role="group"
         aria-label={t("节点操作", "Node actions")}
       >
+        {!draft && lastDelete && lastDelete.source===source && <button type="button" onClick={()=>{setLastDelete(undefined);onHistory(true)}}>
+          {t("撤销删除","Undo deletion")} · {lastDelete.count}
+        </button>}
         {onReviewChanges&&<button type="button" disabled={!!draft} onClick={onReviewChanges}><FileText/>{t("查看变化","Review changes")}</button>}
         {remainingSlots === 0 && <span role="status">{t("已达 500 个节点上限。删除节点后可继续新增。", "500-node limit reached. Delete a node to add another.")}</span>}
         <button
@@ -1052,7 +1058,7 @@ export default function EditableMindCanvas({
             }}
           >
             {draft.action === "delete" ? (
-              <span>{t("删除此节点及子节点？", "Delete this branch?")}</span>
+              <span>{t("删除此节点及子节点？", "Delete this branch?")} {current.node.label} · {branchSize(draft.id)} {t("个节点（含折叠项）","nodes, including folded nodes")}</span>
             ) : (
               <input
                 ref={input}

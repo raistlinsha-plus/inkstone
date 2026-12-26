@@ -11,9 +11,13 @@ export default function SpaceReview({
   onSummarize,
   onCheck,
   history,
+  provider,
+  excerptCount,
   onAggregate,
 }: {
   trace: RetrievalTrace;
+  provider?: {model:string; baseUrl:string};
+  excerptCount?: number;
   disabled: boolean;
   history?: Turn[];
   onAggregate?: () => void;
@@ -38,6 +42,11 @@ export default function SpaceReview({
     : preview
       ? t("准备第一批", "Prepare first batch")
       : t("准备下一批", "Prepare next batch");
+  const recipient = <span className="review-receiver">
+    {provider?.model ? <>
+      {t("当前接收模型","Current recipient")} · {provider.model} · {provider.baseUrl}
+    </> : t("总结需先接入问答模型","Connect a chat model to summarize")}
+  </span>;
   const batches =
     !local && page.job && page.batch > 1 && !more
       ? (history ?? []).flatMap((turn) => {
@@ -88,7 +97,13 @@ export default function SpaceReview({
             {page.characters.toLocaleString()} {t("字", "characters")}
           </span>
         )}
-        {local && onSummarize && (
+        {local && onSummarize && <>
+          <div className="review-scope">
+            <span>{t("仅总结本页原句","This page only")} · {excerptCount ?? page.shown}
+              {" · "}{t("尚未展示","Not yet shown")} {Math.max(0,(page.matches ?? 0)-page.shown)}
+              {" · "}{t("跳过或失败","Skipped or failed")} {issues}</span>
+            {recipient}
+          </div>
           <button
             type="button"
             disabled={disabled}
@@ -100,7 +115,7 @@ export default function SpaceReview({
           >
             {t("AI 总结本页原句", "Summarize this page")}
           </button>
-        )}
+        </>}
         {more && onNext && (
           <button
             type="button"
@@ -149,6 +164,10 @@ export default function SpaceReview({
                   "Citation numbers restart each batch. Synthesis rechecks and resends the original passages, which may cost money. Up to 32 passages within the model budget.",
                 )}
               </p>
+              <div className="review-scope">
+                <span>{t("汇总批次","Batches")} {batches.length} · {t("跳过或失败","Skipped or failed")} {issues}</span>
+                {recipient}
+              </div>
               <button type="button" disabled={disabled} onClick={onAggregate}>
                 {t("准备跨批汇总", "Prepare synthesis")}
               </button>

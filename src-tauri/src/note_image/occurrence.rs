@@ -23,6 +23,7 @@ pub struct Selection {
 pub struct Entry {
     selection: Selection,
     line: usize,
+    context: String,
     name: String,
     path: String,
 }
@@ -154,6 +155,9 @@ fn gallery(data: &Path, note: &str) -> Result<Gallery, String> {
                     start: img.span.start,
                 },
                 line,
+                context: format!("{} [⋯] {}",
+                    file.content[..img.span.start].trim_end().chars().rev().take(28).collect::<String>().chars().rev().collect::<String>(),
+                    file.content[img.span.end..].trim_start().chars().take(28).collect::<String>()),
                 name: img.name,
                 path: img.path,
             }

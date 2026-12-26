@@ -758,3 +758,85 @@
     max-width: 110px;
   }
 }
+
+/* The classic provider dialog also appears before a service is registered. */
+.modal.settings-modal:not(.model-services-modal) > .modal-heading {
+  align-items: center;
+  padding-block: 6px;
+}
+.modal.settings-modal:not(.model-services-modal) > .modal-heading h2 {
+  margin: 0;
+}
+.modal.settings-modal > .modal-heading + .muted {
+  margin: 6px 0 14px;
+  line-height: 1.55;
+}
+.modal.settings-modal > .settings-utilities {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr)) auto;
+  align-items: center;
+  gap: 8px 12px;
+}
+.modal.settings-modal > .settings-utilities label {
+  min-width: 0;
+  gap: 5px;
+}
+.modal.settings-modal > .settings-utilities select {
+  flex: 1 1 80px;
+  min-width: 0;
+}
+.modal.settings-modal > .settings-utilities [role="alert"] {
+  grid-column: 1 / -1;
+}
+.modal.settings-modal > .settings-utilities button {
+  justify-self: start;
+  white-space: nowrap;
+}
+.modal.settings-modal > .settings-tabs { margin-block: 12px; }
+:root .modal.settings-modal .settings-tabs button[aria-selected="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  border-color: var(--ui-accent);
+  font-weight: 600;
+}
+.modal.settings-modal .provider-fields label.clear-key {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  min-height: 28px;
+  margin: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.modal.settings-modal .provider-fields .clear-key input[type="checkbox"] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+.modal.settings-modal #candidate-reading-help {
+  display: block;
+  margin-inline-start: 22px;
+  line-height: 1.55;
+}
+.modal.settings-modal .privacy-note,
+.modal.settings-modal .web-search-diagnostic {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  color: var(--ui-muted);
+}
+.modal.settings-modal .web-search-diagnostic [role="status"] {
+  background: none;
+  color: var(--ui-text);
+}
+@media (max-width: 640px) {
+  .modal.settings-modal > .settings-utilities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .modal.settings-modal > .settings-utilities small { grid-column: 1 / -1; }
+  .modal.settings-modal > .settings-utilities button { white-space: normal; }
+}

@@ -2,6 +2,12 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { EditorHandle } from "../Editor";
 import { invoke } from "../platform/ipc";
 import type { Workspace } from "../types";
+import { translate as t } from "../i18n";
+export type RecoveryDraft = { content: string; baseHash: string };
+export const draftChanged = () => t("恢复草稿已变化，请保留当前输入并重新核对。", "The recovery draft changed. Keep your edits and review it again.");
+class DraftChangedError extends Error {}
+export const staleDraft = (e: unknown) => e instanceof DraftChangedError ||
+  (e instanceof Error ? e.message : String(e)).startsWith("DRAFT_CHANGED:");
 
 interface DocumentState {
   path: string;
@@ -13,6 +19,8 @@ interface DocumentState {
   recovered: boolean;
   missing?: boolean;
   draftSaved?: string;
+  draftBase?: string;
+  protectedDraft?: RecoveryDraft;
 }
 interface Options {
   workspaceRef: RefObject<Workspace | null>;
@@ -44,13 +52,13 @@ export function useDocumentPersistence({
     path: string;
     revision: number;
     root: string | undefined;
-    content: string;
-    baseHash: string;
+    value: RecoveryDraft | null;
   } | null>(null);
   const dirty = document !== null && document.content !== document.saved;
 
   function syncEditor() {
     const doc = docRef.current;
+    if (doc?.protectedDraft) return doc;
     const live = editorHandle.current?.getContent();
     if (doc && live !== undefined && live !== doc.content) {
       const next = { ...doc, content: live };
@@ -65,10 +73,18 @@ export function useDocumentPersistence({
     return workspaceRef.current?.root === root &&
       docRef.current?.path === doc.path && docRef.current.revision === doc.revision;
   }
+  function ownedDraft(doc: DocumentState): RecoveryDraft | null {
+    const owned = lastDraft.current;
+    if (owned && owned.path === doc.path && owned.revision === doc.revision &&
+        owned.root === workspaceRef.current?.root)
+      return owned.value;
+    return doc.draftSaved !== undefined
+      ? { content: doc.draftSaved, baseHash: doc.draftBase ?? doc.hash } : null;
+  }
   async function persistDraft() {
     const doc = syncEditor(),
       root = workspaceRef.current?.root;
-    if (!doc) {
+    if (!doc || doc.protectedDraft) {
       await draftInFlight.current.catch(() => {});
       return;
     }
@@ -77,45 +93,42 @@ export function useDocumentPersistence({
       await previous;
       try {
         if (!sameDocument(doc, root)) return;
+        const expected = ownedDraft(doc);
+        const baseHash = doc.conflict ? doc.draftBase ?? doc.hash : doc.hash;
         let draftSaved: string | undefined;
         if (doc.content === doc.saved && !doc.conflict) {
           // Wait for any pending write before checking ownership. Undo may
           // have arrived before save_draft had a chance to update React.
-          const owned = lastDraft.current;
-          const expected =
-            owned?.path === doc.path && owned.root === root && owned.revision === doc.revision
-              ? { content: owned.content, baseHash: owned.baseHash }
-              : doc.recovered && doc.draftSaved !== undefined
-                ? { content: doc.draftSaved, baseHash: doc.hash }
-                : null;
           if (!expected || docRef.current?.content !== doc.saved || docRef.current.conflict)
             return;
           await invoke("discard_draft", { path: doc.path, workspaceRoot: root, expected });
-          lastDraft.current = null;
+          lastDraft.current = {root, path: doc.path, revision: doc.revision, value: null};
         } else {
           await invoke("save_draft", {
             path: doc.path,
             content: doc.content,
-            baseHash: doc.hash,
+            baseHash,
+            expected,
             workspaceRoot: root,
           });
           draftSaved = doc.content;
           lastDraft.current = {
             path: doc.path, revision: doc.revision, root,
-            content: doc.content, baseHash: doc.hash,
+            value: { content: doc.content, baseHash },
           };
         }
         if (sameDocument(doc, root)) {
           setDocument((old) =>
             old?.path === doc.path && old.revision === doc.revision
-              ? { ...old, draftSaved, recovered: draftSaved !== undefined && old.recovered }
+              ? { ...old, draftSaved, draftBase: draftSaved === undefined ? undefined : baseHash, recovered: draftSaved !== undefined && old.recovered }
               : old,
           );
           setDraftError("");
         }
       } catch (e) {
-        if (sameDocument(doc, root)) setDraftError(formatError(e));
-        throw e;
+        const error = staleDraft(e) ? new DraftChangedError(draftChanged()) : e;
+        if (sameDocument(doc, root)) setDraftError(formatError(error));
+        throw error;
       }
     })();
     draftInFlight.current = pending;
@@ -127,7 +140,7 @@ export function useDocumentPersistence({
       return saveCurrent();
     }
     const doc = syncEditor(), root = workspaceRef.current?.root;
-    if (!doc) return;
+    if (!doc || doc.protectedDraft) return;
     if (doc.conflict) {
       await persistDraft();
       throw new Error(
@@ -142,8 +155,11 @@ export function useDocumentPersistence({
       try {
         try {
           await persistDraft();
-        } catch {
-          /* A successful file save remains sufficient. */
+        } catch (e) {
+          // A stale slot belongs to another editing session. Never turn that
+          // refusal into permission to overwrite the corresponding document.
+          if (staleDraft(e)) throw e;
+          /* A successful file save remains sufficient for an I/O failure. */
         }
         if (!sameDocument(doc, root)) return;
         const result = await invoke("save_file", {
@@ -156,8 +172,8 @@ export function useDocumentPersistence({
         // save_file removes a matching draft. Keep ownership of a later edit.
         const owned = lastDraft.current;
         if (owned?.root === root && owned?.revision === doc.revision &&
-            owned.path === doc.path && owned.content === doc.content)
-          lastDraft.current = null;
+            owned.path === doc.path && owned.value?.content === doc.content)
+          lastDraft.current = { ...owned, value: null };
         const hash = result.hash;
         setSaveWarning(result.warning ?? "");
 
@@ -172,6 +188,7 @@ export function useDocumentPersistence({
                 conflict: false,
                 missing: false,
                 draftSaved: undefined,
+                draftBase: undefined,
               }
             : old,
         );
@@ -181,6 +198,8 @@ export function useDocumentPersistence({
             saved: doc.content,
             hash,
             recovered: false,
+            draftSaved: undefined,
+            draftBase: undefined,
           };
         onSaved(result.warning);
       } catch (e) {
@@ -198,7 +217,7 @@ export function useDocumentPersistence({
     return promise;
   }
   useEffect(() => {
-    if (libraryMutationBusy || !document) return;
+    if (libraryMutationBusy || !document || document.protectedDraft) return;
     if (!dirty && !document.conflict) {
       if (document.draftSaved !== undefined && !saveInFlight.current)
         void persistDraft().catch(onError);
@@ -235,6 +254,7 @@ export function useDocumentPersistence({
     saveInFlight,
     draftInFlight,
     syncEditor,
+    ownedDraft,
     persistDraft,
     saveCurrent,
   };

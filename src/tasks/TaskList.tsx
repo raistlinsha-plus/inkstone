@@ -1,3 +1,4 @@
+import {useUndoLabel,type UndoSource} from "../calendar/undoLabel";
 import { useSeriesMove, RescheduleCancelled } from "../tasks/SeriesMove";
 import { useTaskTree } from "./useTaskTree";
 import {
@@ -18,6 +19,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
+  Check,
   ChevronDown,
   ChartGantt,
   CornerDownLeft,
@@ -104,6 +106,7 @@ interface Props {
   onOpen: (target: PlanningSource) => void;
   onCalendar: (day: string) => void;
   onUndo: () => void;
+  undoSource?:UndoSource;
   canUndo: boolean;
   onRefresh: () => void;
   onPersonalChanges?: (changes: PersonalRecord[]) => void;
@@ -124,6 +127,7 @@ export default function TaskList({
   onOpen,
   onCalendar,
   onUndo,
+  undoSource,
   canUndo,
   onRefresh,
   onPersonalChanges,
@@ -157,13 +161,14 @@ export default function TaskList({
   }, [sort, spaceId]);
   const [title, setTitle] = useState(session?.task?.title ?? "");
   const titleInput = useRef<HTMLInputElement>(null);
-  const [target, setTarget] = useState(session?.task?.target ?? "");
+  const [target, setTarget] = useState(session?.task?.title ? session.task.target : "");
   const [detail, setDetail] = useState<TaskEditing | null>(
     session?.taskDetail?.form.changed ? session.taskDetail : null,
   );
   useEffect(() => {
     if (session) session.taskDetail = detail;
   }, [session, detail]);
+  const undoLabel=useUndoLabel(undoSource);
   const [error, setError] = useState("");
   const [writing, setWriting] = useState(false);
   const pending = useRef(false);
@@ -397,7 +402,6 @@ export default function TaskList({
       await tree.createTask(draft, tree.focus?.id ?? null, tree.selected);
     } else await onQuickAdd(draft);
     retry.current = undefined;
-    setTarget("");
     setTitle("");
   }
   function closeDetail() {
@@ -514,7 +518,8 @@ export default function TaskList({
               type="button"
               disabled={locked || !canUndo}
               aria-label={t("撤销上次修改", "Undo last change")}
-              title={t("撤销上次修改", "Undo last change")}
+              title={undoLabel??t("撤销上次修改", "Undo last change")}
+              aria-description={undoLabel}
               onClick={onUndo}
             >
               <Undo2 size={16} />
@@ -532,6 +537,7 @@ export default function TaskList({
               <RefreshCw size={16} />
             </button>
             <select
+              title={t("日期与名称在同级排序，手排保留父子层级。","Date and name sort siblings. Manual order preserves hierarchy.")}
               aria-label={t("任务排序", "Sort tasks")}
               value={manual ? "manual" : sort}
               onChange={(e) => {
@@ -598,9 +604,11 @@ export default function TaskList({
                   <CornerDownLeft size={13} aria-hidden="true" />
                 </button>
               </div>
-              {view !== "personal" && (title || target) && (
+              {view !== "personal" && (
                 <label>
-                  {t("保存到", "Save to")}{" "}
+                  <span title={t("连续录入沿用此位置。重新打开或切换空间后，空白输入默认存到个人任务。", "Keep this destination for consecutive entries. A new session defaults to personal tasks.")}>
+                    {t("保存到", "Save to")}
+                  </span>{" "}
                   <select
                     aria-label={t("新增任务保存到", "Save new tasks to")}
                     disabled={locked}
@@ -641,7 +649,7 @@ export default function TaskList({
                     ? t("今天截止", "Due today")
                     : view === "upcoming"
                       ? t("明天截止", "Due tomorrow")
-                      : ""}
+                      : t("无截止日", "No due date")}
                 </label>
               )}
             </form>
@@ -653,6 +661,7 @@ export default function TaskList({
           )}
           {timeline && (
             <TaskTimeline
+              session={session}
               key={spaceId}
               initialDay={initialGanttDay}
               tree={tree}
@@ -744,12 +753,18 @@ export default function TaskList({
                   </button>
                 </>
               ) : (
-                t("这里还没有任务。", "No tasks in this view.")
+                <>
+                  {t("这里还没有任务。", "No tasks in this view.")}
+                  <button type="button" className="task-inline-action" onClick={()=>{tree.reset();changeView("all");}}>
+                    {t("清除筛选并查看全部任务","Clear filters and show all tasks")}
+                  </button>
+                </>
               )}
             </p>
           )}
           {sections.map(([heading, items]) => (
-            <section className="task-group" key={heading}>
+            <section className="task-group" key={heading}
+              data-branches={items.some(({row})=>tree.get(row)?.children.length)||undefined}>
               <h3>
                 {heading} <small>{items.length}</small>
               </h3>
@@ -788,6 +803,7 @@ export default function TaskList({
                       {selection ? (
                         <input
                           type="checkbox"
+                          className="task-batch-choice"
                           aria-label={t("选择", "Select") + " · " + task.title}
                           disabled={locked || task.duplicate}
                           checked={selection.has(b.id)}
@@ -801,6 +817,8 @@ export default function TaskList({
                         <TreeGrip tree={tree} b={b} />
                       )}
                       <BranchToggle tree={tree} b={b} />
+                      <label className="task-completion" data-state={status}
+                        title={task.done?t("重新打开任务","Reopen task"):t("标记为已完成","Mark complete")}>
                       <input
                         type="checkbox"
                         aria-label={task.title}
@@ -810,7 +828,9 @@ export default function TaskList({
                           changeStatus(task.done ? "open" : "done")
                         }
                       />
-                      <div>
+                      <span aria-hidden="true"><Check size={13} strokeWidth={2.6}/></span>
+                      </label>
+                      <div className="task-row-content">
                         {edit?.id === b.id ? (
                           <input
                             className="tr-inline"
@@ -821,38 +841,40 @@ export default function TaskList({
                             onChange={(e) =>
                               setEdit({ ...edit, name: e.target.value })
                             }
-                            onBlur={() => setEdit(undefined)}
+                            title={t("回车或移开焦点保存，Esc 取消", "Enter or leave to save, Esc to cancel")}
+                            readOnly={writing}
+                            onBlur={() => {
+                              if (!edit.name.trim()) {
+                                setError(t("请填写任务标题，或按 Esc 取消。", "Enter a title or press Esc to cancel."));
+                                return;
+                              }
+                              if (edit.name.trim() === task.title) { setEdit(undefined); return; }
+                              void write(async () => {
+                                await onPatch({
+                                  documentId: doc.documentId,
+                                  expectedHash: doc.hash,
+                                  content: changeTrackedTask(doc.content, task, { ...task, title: edit.name.trim() }),
+                                });
+                                setEdit(old => old?.id === b.id ? undefined : old);
+                              });
+                            }}
                             onKeyDown={(e) => {
                               if (isImeEvent(e.nativeEvent)) return;
-                              if (e.key === "Tab") {
-                                e.preventDefault();
-                                tree.indent(b, e.shiftKey);
-                              }
                               if (e.key === "Escape") {
                                 e.preventDefault();
+                                e.stopPropagation();
                                 setEdit(undefined);
-                              }
-                              if (e.key === "Enter" && edit.name.trim()) {
+                              } else if (e.key === "Enter") {
                                 e.preventDefault();
-                                void write(async () => {
-                                  if (edit.name.trim() !== task.title)
-                                    await onPatch({
-                                      documentId: doc.documentId,
-                                      expectedHash: doc.hash,
-                                      content: changeTrackedTask(
-                                        doc.content,
-                                        task,
-                                        { ...task, title: edit.name.trim() },
-                                      ),
-                                    });
-                                  setEdit(undefined);
-                                });
+                                if (edit.name.trim()) e.currentTarget.blur();
                               }
                             }}
                           />
                         ) : (
                           <button
                             className="task-row-title"
+                            title={t("回车打开详情 · F2 改名 · Alt+Enter 新建同级", "Enter opens details · F2 renames · Alt+Enter creates a sibling")}
+                            aria-keyshortcuts="F2 Alt+Enter"
                             onKeyDown={(e) => {
                               if (
                                 isImeEvent(e.nativeEvent) ||
@@ -865,16 +887,12 @@ export default function TaskList({
                                 setEdit({ id: b.id, name: task.title });
                               }
                               if (
-                                e.key === "Enter" &&
+                                e.key === "Enter" && e.altKey &&
                                 !e.metaKey &&
                                 !e.ctrlKey
                               ) {
                                 e.preventDefault();
                                 tree.child(b, true);
-                              }
-                              if (e.key === "Tab" && e.altKey) {
-                                e.preventDefault();
-                                tree.indent(b, e.shiftKey);
                               }
                             }}
                             type="button"
@@ -917,7 +935,7 @@ export default function TaskList({
                           </button>
                         )}
                       </div>
-                      <TaskDates task={task} state={state} zone={zone} />
+                      <TaskDates task={task} state={state} zone={zone} view={view} today={today} />
                       <label className="task-row-status" data-state={status}>
                         {statuses[status][1]}
                         <ChevronDown aria-hidden="true" size={12} />
@@ -963,6 +981,7 @@ export default function TaskList({
           onClose={() => dismiss.current?.()}
         >
           <TaskForm
+              onRefresh={onRefresh}
             branch={
               currentBranch && !currentBranch.item.row.task.duplicate ? (
                 <BranchFields tree={tree} b={currentBranch} />

@@ -84,6 +84,7 @@ test("new users can reach the companion via More, navigate by keyboard, and pin 
   expect(document.getElementById("companion-entry")).toBe(trigger());
   fireEvent.click(trigger());
   fireEvent.click(screen.getByRole("menuitem", { name: "固定书房同伴到侧栏" }));
+  expect(document.activeElement).toBe(trigger());
   expect(document.getElementById("companion-entry")).toBe(
     screen.getByRole("button", { name: "书房同伴" }),
   );
@@ -97,6 +98,7 @@ test("new users can reach the companion via More, navigate by keyboard, and pin 
   fireEvent.click(screen.getByRole("menuitem", { name: "取消固定书房同伴" }));
   expect(screen.queryByRole("button", { name: "书房同伴" })).toBeNull();
   expect(trigger().getAttribute("aria-current")).toBe("page");
+  expect(document.activeElement).toBe(trigger());
   expect(ipc).toHaveBeenCalledWith("companion_state", undefined);
 });
 test("enabled companions keep a visible shortcut and an explicit unpin wins on reopening", async () => {
@@ -171,7 +173,7 @@ test("2.0 empty-library layout keeps search and indexing off the main rail and r
     within(screen.getByRole("navigation"))
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["AI 问答", "文档", "任务", "日历", "更多"]);
+  ).toEqual(["文档", "AI 问答", "任务", "日历", "更多"]);
   fireEvent.click(trigger());
   expect(screen.queryByRole("menuitem", { name: /资料索引/ })).toBeNull();
   rememberAiFirst(false);

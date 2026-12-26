@@ -1,5 +1,5 @@
 import { KnowledgeSelect } from "../KnowledgeSelect";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
   ArrowLeft,
@@ -365,13 +365,22 @@ function Resolve({ e, done }: { e: Entity; done: () => void }) {
   );
 }
 
-function Neighbors({ e, edges }: { e: Entity; edges: Fact[] }) {
+type Trail = {current:{from:string;to:string;edge:string}[]; restore?:string};
+function Neighbors({ e, edges, trail }: { e: Entity; edges: Fact[]; trail:Trail }) {
   const { fields, entities, jump, conflicts } = useGraph();
-  const [preview, inspect] = useState(""),
-    [limit, show] = useState(12);
+  const [preview, inspect] = useState(trail.restore || ""),
+    [limit, show] = useState(Math.max(12,edges.findIndex(edge=>edge.id===trail.restore)+1));
+  const selected = useRef<HTMLButtonElement>(null);
+  const previous = trail.current.at(-1);
+  useEffect(()=>{
+    if(trail.restore){ selected.current?.focus(); delete trail.restore; }
+  }, [trail]);
   return (
     <section className="kg-stack">
       <div className="kg-line">
+        {previous?.to===e.id && <button type="button" onClick={()=>{
+          trail.current.pop(); trail.restore=previous.edge; jump(previous.from);
+        }}>{t("返回 ","Back to ")}{entities.get(previous.from)?.name}</button>}
         <Network />
         <strong>
           {t("关系路径", "Connections")} · {edges.length}
@@ -402,7 +411,10 @@ function Neighbors({ e, edges }: { e: Entity; edges: Fact[] }) {
                 <button
                   type="button"
                   className="kg-edge"
-                  aria-pressed={preview === f.id}
+                  ref={preview===f.id ? selected : undefined}
+                  aria-expanded={preview === f.id}
+                  aria-controls={preview===f.id ? "relation-"+f.id : undefined}
+                  aria-label={[reverse?other?.name:e.name,fieldName(field),reverse?e.name:other?.name,pending?t("待核","Review"):"",f.date].filter(Boolean).join(" → ")}
                   onClick={() => inspect(f.id === preview ? "" : f.id)}
                 >
                   {reverse && <ArrowLeft />}
@@ -415,12 +427,16 @@ function Neighbors({ e, edges }: { e: Entity; edges: Fact[] }) {
                   <button
                     className="kg-node"
                     type="button"
-                    onClick={() => jump(other.id)}
+                    onClick={() => {
+                      trail.current=[...trail.current.slice(-19),{from:e.id,to:other.id,edge:f.id}];
+                      jump(other.id);
+                    }}
                   >
                     <small>{typeName(other.kind)}</small>
                     {other.name}
                   </button>
                 )}
+                {preview===f.id && <div id={"relation-"+f.id} style={{gridColumn:"1 / -1",minWidth:0}}><Evidence f={f} actions /></div>}
               </div>
             );
           })}
@@ -431,15 +447,10 @@ function Neighbors({ e, edges }: { e: Entity; edges: Fact[] }) {
           {t("更多关系", "More connections")}
         </button>
       )}
-      {edges
-        .filter((f) => f.id === preview)
-        .map((f) => (
-          <Evidence key={f.id} f={f} actions />
-        ))}
     </section>
   );
 }
-export default function Explore({ focus }: { focus: string }) {
+export default function Explore({ focus,trail }: { focus: string;trail:Trail }) {
   const { g, jump, go, askAbout, fields } = useGraph();
   const [query, search] = useState(""),
     [filter, pick] = useState("");
@@ -603,7 +614,7 @@ export default function Explore({ focus }: { focus: string }) {
             {panel === "manual" && <Manual subject={e} done={done} />}
             {panel === "edit" && <EditEntity entity={e} done={done} />}
             {panel === "resolve" && <Resolve e={e} done={done} />}
-            {!panel && !!edges.length && <Neighbors e={e} edges={edges} />}
+            {!panel && !!edges.length && <Neighbors e={e} edges={edges} trail={trail} />}
             <h3>
               {t("事实与出处", "Facts and sources")} · {facts.length}
             </h3>

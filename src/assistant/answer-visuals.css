@@ -60,26 +60,15 @@
   padding: clamp(10px, 2.5cqi, 22px);
 }
 .av-layout article {
-  --v: #4281bd;
   display: flex;
   flex-direction: column;
   gap: 9px;
   min-width: 0;
   position: relative;
   border: 1px solid var(--ui-line);
-  border-inline-start: 4px solid var(--v);
   background: var(--ui-field);
   padding: 14px;
   border-radius: 10px;
-}
-.av-layout article:nth-child(4n + 2) {
-  --v: #319579;
-}
-.av-layout article:nth-child(4n + 3) {
-  --v: #d47746;
-}
-.av-layout article:nth-child(4n) {
-  --v: #9382c9;
 }
 .av-layout small,
 .av-layout footer {
@@ -104,10 +93,6 @@
 .av .av-ref {
   padding: 0 3px;
   text-decoration: underline;
-}
-.av-layout[data-view="steps"] article {
-  border-inline-start-width: 1px;
-  border-top: 3px solid var(--v);
 }
 .av-layout article header b {
   font-variant-numeric: tabular-nums;

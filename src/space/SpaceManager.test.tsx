@@ -439,6 +439,9 @@ test("English, read-only mode and keyboard navigation do not expose mutation con
   ).toBeNull();
   click("Overview");
   fireEvent.keyDown(btn("Overview"), { key: "ArrowDown" });
+  expect(btn("Overview").getAttribute("aria-current")).toBe("page");
+  expect(document.activeElement).toBe(btn("Documents & chunks"));
+  fireEvent.click(document.activeElement!);
   await screen.findByText("甲😀乙丙丁");
   expect(screen.queryByRole("button", { name: "Split" })).toBeNull();
   click("Try splitting");
@@ -574,6 +577,8 @@ test("rules guard also protects sub-tabs and keyboard selection without promptin
   click("检索规则与试问");
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
   fireEvent.keyDown(btn("切片与检索"), { key: "ArrowRight" });
+  expect(screen.queryByText("继续编辑")).toBeNull();
+  fireEvent.click(document.activeElement!);
   click("继续编辑");
   expect(screen.getByText("检索草案")).toBeTruthy();
   click("切片策略与试切");

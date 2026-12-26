@@ -346,6 +346,7 @@ export default function MeetingFollowup({
                     {names[k]} ·{" "}
                     {snapshot.review!.items.filter((i) => i.kind === k).length}
                   </h3>
+                  {k==="action" && snapshot.review!.items.some(i=>i.kind==="action") && <small>{t("逐项核对后再写入。接续只列出未完成任务，可不创建任务。","Review each action before saving. Only open tasks can be linked. You may skip task creation.")}</small>}
                   {snapshot.review!.items.map((i, n) => {
                     if (i.kind !== k) return null;
                     const receipt = snapshot.receipts.find(

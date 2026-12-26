@@ -154,23 +154,25 @@
 .attr-start > div {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
-  margin: 28px auto 12px;
+  margin: 20px auto 12px;
   gap: 12px;
+  border-block: 1px solid var(--ui-line);
 }
 .attr-start > div button {
   flex-direction: column;
   text-align: left;
   align-items: start !important;
-  background: var(--ui-surface) !important;
-  border-color: var(--ui-line) !important;
-  padding: 18px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 14px 10px !important;
   justify-content: start !important;
 }
 .attr-start > div button:hover {
-  border-color: var(--ui-accent) !important;
+  background: var(--ui-hover) !important;
 }
 .attr-start b {
-  color: var(--ui-accent);
+  color: var(--ui-text);
   font-size: 15px;
 }
 .attr-grid table {
@@ -372,3 +374,11 @@
 .attr-query-group{padding:12px 0;border-top:1px solid var(--ui-line)}
 .attr-query-group strong{color:var(--ui-accent);font-weight:600}
 .attr-query-group button{overflow-wrap:anywhere;max-width:100%;text-align:left}
+
+.modal.attribute-workspace :is(.attr-tools,.attr-tabs,footer) button {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

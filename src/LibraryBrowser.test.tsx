@@ -355,6 +355,9 @@ test("all ready notes remain searchable beyond the first page and old list limit
   expect(more.textContent).toContain("60 / 2001");
   fireEvent.click(more);
   expect(more.textContent).toContain("120 / 2001");
+  fireEvent.click(screen.getByRole("button",{name:"定位末项"}));
+  expect(screen.queryByText(/加载更多/)).toBeNull();
+  expect(screen.getByText(/加载前面的文档/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText("查找文档"), { target: { value: "资料2001" } });
   expect(screen.getByText("资料2001.md")).toBeTruthy();
   expect(screen.queryByText(/加载更多/)).toBeNull();

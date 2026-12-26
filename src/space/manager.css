@@ -662,13 +662,21 @@
   }
   .sm-cover .sm-nav button::after {
     content: attr(data-short);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    line-height: 1.3;
+    text-align: center;
   }
   .sm-cover .sm-nav:has(.sm-tool) {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+  .sm-cover .sm-nav .sm-tool {position:relative;}
   .sm-cover .sm-nav .sm-launch {
-    display: none;
+    position:absolute;
+    top:3px;
+    right:3px;
+    width:11px;
   }
 }
 @media (max-width: 740px) {
@@ -740,5 +748,58 @@
   }
   .sm-cover .sm-nav:has(.sm-tool) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.sm-cover .sr-parsed {
+  max-height: 170px;
+  overflow: auto;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+}
+.sm-cover .sr-parsed > small {display: block; padding: 8px;}
+.sm-cover .sr-parsed table {width: 100%; border-collapse: collapse; table-layout: fixed;}
+.sm-cover .sr-parsed :is(th,td) {text-align: start; overflow-wrap: anywhere; padding: 6px 8px; border-block-start: 1px solid var(--ui-line);}
+.sm-cover .sr-parsed th {background:var(--ui-surface); position:sticky; top:0;}
+
+@media (min-width:991px) {
+  .sm-cover .sm-nav button[data-start-group] {margin-top: 10px;}
+}
+
+.sm-cover :is(.sm-sub,.sm-footer,.sm-row,.sm-between,.sm-shortcuts) > :is(.sm-btn,.sm-link,button) {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+@media (min-width: 700px) and (max-width: 990px), (max-width: 410px) {
+  .sm-cover .sm-nav:has(.sm-tool) button {
+    flex-direction: row;
+    gap: 5px;
+    min-height: 36px;
+    padding-inline: 5px;
+  }
+  .sm-cover .sm-nav:has(.sm-tool) button::after {
+    max-width: calc(100% - 24px);
+  }
+}
+@media (max-width: 410px) {
+  .sm-cover .sm-nav:has(.sm-tool) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-height: 500px) and (max-width: 990px) {
+  .sm-cover .sm-nav:has(.sm-tool) {
+    display: flex;
+    overflow: auto;
+    flex-direction: row;
+    scrollbar-width: thin;
+    gap: 8px;
+  }
+  .sm-cover .sm-nav:has(.sm-tool) button {
+    min-width: 90px;
+    max-width: 140px;
   }
 }

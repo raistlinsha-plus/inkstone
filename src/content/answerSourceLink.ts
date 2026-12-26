@@ -1,4 +1,13 @@
+export interface ReadingAnchor {
+  offset: number;
+  length: number;
+  quote: string;
+  before: string;
+  after: string;
+}
+
 export interface AnswerSourceLink {
+  reading?: ReadingAnchor;
   documentId: string;
   hash: string;
   startLine: number;
@@ -25,6 +34,13 @@ export function answerSourceUrl(source: AnswerSourceLink): string | undefined {
     endLine > maxLine
   )
     return;
+  if (source.reading) {
+    const { offset, length, quote, before, after } = source.reading;
+    if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 ||
+        length < 1 || length > 16000 || offset + length > 32 * 1024 * 1024 ||
+        ![quote, before, after].every(value => hashPattern.test(value))) return;
+    return `inkstone-source:v2/${documentId}/${hash}/${startLine}-${endLine}/${offset}-${length}/${quote}/${before}/${after}`;
+  }
   return `${prefix}${documentId}/${hash}/${startLine}-${endLine}`;
 }
 
@@ -35,6 +51,15 @@ export function usesAnswerSourceProtocol(url: string): boolean {
 export function parseAnswerSourceUrl(
   url: string,
 ): AnswerSourceLink | undefined {
+  if (url.length > 400) return;
+  if (url.startsWith("inkstone-source:v2/")) {
+    const [, documentId, hash, range, span, quote, before, after] = url.split("/");
+    if (!documentId || !hash || !range || !span || !quote || !before || !after) return;
+    const [startLine, endLine] = range.split("-").map(Number);
+    const [offset, length] = span.split("-").map(Number);
+    const source = { documentId, hash, startLine, endLine, reading: { offset, length, quote, before, after } };
+    return answerSourceUrl(source) === url ? source : undefined;
+  }
   if (!url.startsWith(prefix)) return;
   const [documentId, hash, range] = url.slice(prefix.length).split("/");
   const lines = range?.match(/^(\d{1,8})-(\d{1,8})$/);

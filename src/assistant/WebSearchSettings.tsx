@@ -1,4 +1,4 @@
-import { msg, systemMessage } from "../i18n";
+import { msg, systemMessage, translate as t } from "../i18n";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "../ModalDialog";
@@ -137,6 +137,8 @@ export default function WebSearchSettings({
       onClose={onClose}
     >
       <h2>{msg("自动联网")}</h2>
+      <p>{t("直接贴入公开 HTTPS 链接即可读取，无需 Brave 密钥。可在发送前关闭「读取链接」。",
+        "Paste a public HTTPS link to read it without a Brave key. Turn off Read links before sending to skip it.")}</p>
       <p>
         {msg("配置 Brave Search 后，模型按问题判断是否查公开资料。搜索接口可使用系统代理，候选网页只允许安全直连。")}
       </p>

@@ -26,3 +26,61 @@ if (false) {
   // @ts-expect-error request identity is required for cancellation
   void invoke("cancel_search", {});
 }
+
+test("new desktop commands preserve wire keys and typed receipts", async () => {
+  wire.mockReset();
+  const groups = [
+    {
+      id: "g",
+      name: "Desk",
+      items: [{ kind: "document" as const, id: "n" }],
+      active: null,
+    },
+  ];
+  const updated = {
+    groups,
+    entries: [],
+    readOnly: false,
+    choices: [],
+    revision: 3,
+  };
+  wire.mockResolvedValueOnce(updated);
+  expect(
+    await invoke("desk_update", { projectId: "p", groups, revision: 2 }),
+  ).toEqual(updated);
+  expect(wire).toHaveBeenLastCalledWith("desk_update", {
+    projectId: "p",
+    groups,
+    revision: 2,
+  });
+  await invoke("desk_groups", { projectId: "p", query: "doc" });
+  expect(wire).toHaveBeenLastCalledWith("desk_groups", {
+    projectId: "p",
+    query: "doc",
+  });
+  await invoke("configure_quick_capture", { shortcut: null });
+  expect(wire).toHaveBeenLastCalledWith("configure_quick_capture", {
+    shortcut: null,
+  });
+  await invoke("return_quick_capture_focus", { stay: false });
+  expect(wire).toHaveBeenLastCalledWith("return_quick_capture_focus", {
+    stay: false,
+  });
+  await invoke("library_backup_estimate");
+  expect(wire).toHaveBeenLastCalledWith("library_backup_estimate", undefined);
+});
+if (false) {
+  // @ts-expect-error revisions are mandatory
+  void invoke("desk_update", { projectId: "p", groups: [] });
+  // @ts-expect-error explicit window-focus choice required
+  void invoke("return_quick_capture_focus", {});
+  // @ts-expect-error never guess the caller's permission by accepting an empty question
+  void invoke("assistant_ask", { question: "x" });
+  // @ts-expect-error a note needs its operation ID
+  void invoke("scoped_save_note", {
+    projectId: "p",
+    title: "Note",
+    content: "x",
+    sources: [],
+  });
+}

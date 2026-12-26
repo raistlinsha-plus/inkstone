@@ -676,7 +676,14 @@ pub(super) fn replace_with_guard(
     guard()?;
     if let Err(e) = crate::organization::write_project_file(
         &mut c,
-        &d.project_id,
+        data,
+        crate::organization::FileVersion {
+            project: &d.project_id,
+            document: &d.id,
+            relative: &d.path,
+            hash: &files::hash(&current.text),
+            clean_draft: None,
+        },
         &current.path,
         text.as_bytes(),
     ) {
@@ -742,6 +749,52 @@ pub fn apply_source_update(
         )
     })
 }
+fn read_version(data: &Path, id: &str, version_id: &str) -> Result<(PathBuf, Snapshot), String> {
+    uuid::Uuid::parse_str(version_id).map_err(|_| "历史版本标识无效")?;
+    let expected = history(data, id)?.into_iter().find(|v| v.id == version_id)
+        .ok_or("此历史版本不属于当前文档")?;
+    let parent = history_root(data, id)?;
+    let version = parent.join(version_id).canonicalize().map_err(err)?;
+    if !version.starts_with(parent) {
+        return Err("历史版本目录越界".into());
+    }
+    let meta = version.join("snapshot.json").canonicalize().map_err(err)?;
+    if !meta.starts_with(&version) {
+        return Err("历史元数据路径越界".into());
+    }
+    if fs::metadata(&meta).map_err(err)?.len() > 6 * files::MAX_FILE + 1024 * 1024 {
+        return Err("历史记录超过读取限制".into());
+    }
+    let bytes = fs::read(meta).map_err(err)?;
+    let record: Snapshot = serde_json::from_slice(&bytes).map_err(|_| "历史记录损坏")?;
+    if record.content.len() as u64 > files::MAX_FILE
+        || expected.content_hash != record.content_hash
+        || files::hash(&record.content) != record.content_hash
+    {
+        return Err("历史正文校验失败，当前文档未变化".into());
+    }
+    Ok((version, record))
+}
+
+pub fn preview_version(data: &Path, id: &str, version_id: &str, expected: &str) -> Result<serde_json::Value, String> {
+    let d = get(data, id)?;
+    let current = managed(data, &d)?;
+    if current.fingerprint != expected {
+        return Err("CONFLICT:空间副本已变化，请重新打开历史记录".into());
+    }
+    let (_, snapshot) = read_version(data, id, version_id)?;
+    let mut old: Vec<_> = snapshot.assets.iter().map(|asset| asset.hash.clone()).collect();
+    let mut live: Vec<_> = current.assets.iter().map(|(_, bytes)| files::hash(bytes)).collect();
+    old.sort();
+    live.sort();
+    Ok(serde_json::json!({
+        "content": snapshot.content,
+        "currentCount": live.len(),
+        "versionCount": old.len(),
+        "attachmentsChanged": live != old
+    }))
+}
+
 pub fn restore_version(
     data: &Path,
     id: &str,
@@ -756,29 +809,7 @@ pub fn restore_version(
         if current.fingerprint != expected_managed_fingerprint {
             return Err("CONFLICT:空间副本已变化，请重新打开历史记录".into());
         }
-        uuid::Uuid::parse_str(version_id).map_err(|_| "历史版本标识无效")?;
-        if !history(data, id)?.iter().any(|v| v.id == version_id) {
-            return Err("此历史版本不属于当前文档".into());
-        }
-        let parent = history_root(data, id)?;
-        let version = parent.join(version_id).canonicalize().map_err(err)?;
-        if !version.starts_with(parent) {
-            return Err("历史版本目录越界".into());
-        }
-        let meta = version.join("snapshot.json").canonicalize().map_err(err)?;
-        if !meta.starts_with(&version) {
-            return Err("历史元数据路径越界".into());
-        }
-        if fs::metadata(&meta).map_err(err)?.len() > 6 * files::MAX_FILE + 1024 * 1024 {
-            return Err("历史记录超过读取限制".into());
-        }
-        let bytes = fs::read(meta).map_err(err)?;
-        let record: Snapshot = serde_json::from_slice(&bytes).map_err(|_| "历史记录损坏")?;
-        if record.content.len() as u64 > files::MAX_FILE
-            || files::hash(&record.content) != record.content_hash
-        {
-            return Err("历史正文校验失败，当前文档未变化".into());
-        }
+        let (version, record) = read_version(data, id, version_id)?;
         let mut assets = vec![];
         let mut names = HashMap::new();
         let mut total = 0;
@@ -1053,6 +1084,11 @@ mod tests {
         let expected = check_source_update(data.path(), &d.id)
             .unwrap()
             .managed_fingerprint;
+        let preview = preview_version(data.path(), &d.id, &versions[0].id, &expected).unwrap();
+        assert!(preview["content"].as_str().unwrap().contains("第一版"));
+        assert_eq!(preview["attachmentsChanged"], true);
+        assert!(preview_version(data.path(), &d.id, &versions[0].id, "stale").is_err());
+        assert_eq!(history(data.path(), &d.id).unwrap().len(), 1);
         let restored = restore_version(data.path(), &d.id, &versions[0].id, &expected).unwrap();
         assert_eq!(restored.document.id, d.id);
         assert_eq!(restored.document.path, original_path);

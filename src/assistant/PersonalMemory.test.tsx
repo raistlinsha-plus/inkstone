@@ -119,6 +119,10 @@ test("temporary dialog never creates a conversation, never passes memory and dis
   });
   expect(JSON.stringify(invoke.mock.calls[1][1])).not.toContain("blue-marker");
   fireEvent.click(screen.getByText("结束并清空"));
+  fireEvent.click(screen.getByText("继续聊天"));
+  expect(screen.getByText("synthetic reply")).toBeTruthy();
+  fireEvent.click(screen.getByText("结束并清空"));
+  fireEvent.click(screen.getAllByText("结束并清空").at(-1)!);
   fireEvent.click(screen.getByText("临时聊天"));
   expect(screen.queryByText("synthetic reply")).toBeNull();
 });
@@ -346,5 +350,27 @@ test("changing branch or restricting context revokes a manual choice", async () 
     expect(screen.getByTestId("sent").textContent).toBe("");
     rerender(<App />);
     expect(screen.getByTestId("sent").textContent).toBe("");
+  }
+});
+
+test("copying a filtered memory excludes other cards and zero matches cannot be copied", async () => {
+  invoke.mockResolvedValue({cards:[a,b],suggestions:false});
+  render(<App/>);
+  await screen.findByText("blue-marker");
+  fireEvent.click(screen.getByText("管理记忆"));
+  const find = await screen.findByLabelText("搜索记忆");
+  fireEvent.change(find, {target:{value:"blue-marker"}});
+  const clipboard = vi.fn().mockResolvedValue(undefined);
+  const old = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {configurable:true, value:{writeText:clipboard}});
+  try {
+    fireEvent.click(screen.getByText("复制当前结果 1 条"));
+    expect(JSON.parse(clipboard.mock.calls[0][0]).map((card:Card) => card.body)).toEqual(["blue-marker"]);
+    expect(screen.getByText("复制全部 2 条")).toBeTruthy();
+    fireEvent.change(find,{target:{value:"no matches"}});
+    expect((screen.getByText("复制当前结果 0 条") as HTMLButtonElement).disabled).toBe(true);
+  } finally {
+    if (old) Object.defineProperty(navigator,"clipboard",old);
+    else Reflect.deleteProperty(navigator,"clipboard");
   }
 });

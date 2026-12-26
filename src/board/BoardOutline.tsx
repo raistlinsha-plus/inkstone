@@ -1,5 +1,5 @@
 import { plainLabel as plainTitle } from "../content/noteSnapshot";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowUp,
@@ -55,6 +55,7 @@ export function BoardOutline({
   const [target, setTarget] = useState<FileData>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitting=useRef(false);
   const [done, setDone] = useState(new Set<string>());
   const notes = docs.filter((d) => isTaskNote(d.path));
   const doc = notes.find((d) => d.id === id);
@@ -98,7 +99,8 @@ export function BoardOutline({
     setRows(list);
   }
   async function submit() {
-    if (busy || !checked.length) return;
+    if (busy || submitting.current || !checked.length) return;
+    submitting.current=true;
     setBusy(true);
     setError("");
     try {
@@ -141,7 +143,7 @@ export function BoardOutline({
     } catch (error) {
       setError(String(error));
       setBusy(false);
-    }
+    } finally {submitting.current=false}
   }
   const title = t("整理白板", "Organize board");
   const all = rows.every((row) => row.checked);
@@ -289,6 +291,7 @@ export function BoardOutline({
           );
         })}
       </ol>
+      {isTasks && done.size>0 && <p role="status">{t("已创建","Created")} {done.size} · {t("重试只创建剩余勾选项","Retry adds only remaining checked cards")} {checked.length}</p>}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button className="button" disabled={busy} onClick={close}>

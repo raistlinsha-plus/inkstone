@@ -174,7 +174,46 @@
   min-width: 0;
   border-radius: 12px;
 }
-.agent-composer .assistant-composer-options > div { width: min(100%, 252px); }
+.agent-composer .question-source-documents {
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  gap: 6px;
+}
+.agent-composer .question-source-documents > label {
+  align-items: center;
+  flex-wrap: nowrap;
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+.agent-composer .turn-scope-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 8px;
+}
+.agent-composer .question-source-picker > small {
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.agent-composer .turn-scope-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.agent-composer .turn-scope-actions > button {
+  min-height: 30px;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.agent-composer .assistant-composer-options .memory-tools > button {
+  white-space: nowrap;
+  padding-inline: 6px;
+}
 .agent-composer .send-button {
   flex: none;
   width: 32px;

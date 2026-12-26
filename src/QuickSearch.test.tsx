@@ -97,11 +97,14 @@ test("visible scope, keyboard open, no stale result during space switch and titl
     expect(api).toHaveBeenCalledWith("quick_search_passages", {
       projectId: "a",
       query: "plan",
+      withBudget: true, requestId: expect.any(String),
     }),
   );
   fireEvent.change(screen.getByRole("combobox", { name: "Search in space" }), {
     target: { value: "b" },
   });
+  const id = api.mock.calls.find(([name]) => name === "quick_search_passages")![1].requestId;
+  expect(api).toHaveBeenCalledWith("cancel_search", { requestId: id });
   await act(async () =>
     finish([{ id: 2, title: "STALE", path: "private", text: "past" }]),
   );
@@ -155,7 +158,7 @@ test("history preserves ownership and search dismissal restores the composer", a
   composer.remove();
 });
 test("new and returning installs, explicit startup and saved chat selection", () => {
-  expect(restoreLocation(false)).toEqual({ destination: "chat" });
+  expect(restoreLocation(false)).toEqual({ destination: "desk" });
   expect(restoreLocation(true)).toEqual({ destination: "documents" });
   rememberLocation({ destination: "chat", project: "a", conversation: "B" });
   expect(restoreLocation(true).conversation).toBe("B");
@@ -170,7 +173,7 @@ test("local lookup uses the current space and keeps a query distinct from full s
   render(<QuickSearch workspace={workspace} library={library} onClose={vi.fn()} onOpen={open} />);
   fireEvent.change(screen.getByRole("combobox", {name:"Search in space"}), {target:{value:"b"}});
   fireEvent.change(screen.getByRole("combobox", {name:"Find a title or passage"}), {target:{value:"A-017"}});
-  fireEvent.click(screen.getByRole("button", {name:"Find text locally"}));
+  fireEvent.click(screen.getByRole("button", {name:"Prepare local lookup in Chat"}));
   await waitFor(() => expect(open).toHaveBeenCalledWith({kind:"lookup",query:"A-017"}, "b"));
 });
 
@@ -232,7 +235,10 @@ test("answer search previews a historical branch without navigating until explic
     projectId: "a", conversation: "c", general: false, turn: "side", candidate: "selected",
   });
   expect(open).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("Back to results"));
+  fireEvent.keyDown(screen.getByText("Back to results"), {key:"Escape"});
+  const restored = await screen.findByRole<HTMLInputElement>("combobox", { name:"Find a chat or question" });
+  expect(restored.value).toBe("answer");
+  await waitFor(()=>expect(document.activeElement).toBe(restored));
   expect(open).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Excerpt"));
   fireEvent.click(await screen.findByText("Continue from here"));
@@ -271,12 +277,19 @@ test("reading position controls clear only session data and can prevent future w
   render(<QuickSearch workspace={workspace} library={library} onOpen={vi.fn()} onClose={vi.fn()} />);
   fireEvent.click(screen.getByText("Reading positions and privacy"));
   fireEvent.click(screen.getByRole("button", {name:"Clear all reading positions"}));
+  expect(readEditorSession("a")?.path).toBe("first.md");
+  fireEvent.click(screen.getByRole("button", {name:"Cancel"}));
+  expect(readEditorSession("a")?.path).toBe("first.md");
+  fireEvent.click(screen.getByRole("button", {name:"Clear all reading positions"}));
+  fireEvent.click(screen.getByRole("button", {name:"Confirm clear positions"}));
   expect(readEditorSession("a")).toBeUndefined();
   saveEditorSession("a", "second.md", "source");
   expect(readEditorSession("a")?.path).toBe("second.md");
   fireEvent.click(screen.getByRole("checkbox", {name:"Remember reading positions"}));
   saveEditorSession("a", "third.md", "source");
   expect(readEditorSession("a")).toBeUndefined();
+  fireEvent.click(screen.getByRole("checkbox", {name:"Remember reading positions"}));
+  expect(readEditorSession("a")?.path).toBe("second.md");
 });
 
 test("a delayed history item cannot change the note selected for resume", async () => {
@@ -299,4 +312,13 @@ test("a delayed history item cannot change the note selected for resume", async 
   expect(field.getAttribute("aria-activedescendant")).toBe(selected.id);
   fireEvent.keyDown(field, {key:"Enter"});
   await waitFor(() => expect(open).toHaveBeenCalledWith({kind:"file",path:"Second.md"},"a"));
+});
+
+test("a bounded search keeps title hits and distinguishes partial results from no matches", async () => {
+  api.mockImplementation(async(cmd) => cmd === "quick_search_passages"
+    ? {results:[],warning:"budget"} : []);
+  render(<QuickSearch workspace={workspace} library={library} onClose={vi.fn()} onOpen={vi.fn()}/>);
+  fireEvent.change(screen.getByRole("combobox",{name:"Find a title or passage"}),{target:{value:"plan"}});
+  expect(await screen.findByText(/Search limit reached/)).toBeTruthy();
+  expect(screen.getByRole("option",{name:"Documents · Plan"})).toBeTruthy();
 });

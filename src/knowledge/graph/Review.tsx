@@ -27,10 +27,21 @@ export function Evidence({
       else ids.delete(f.id);
       next.refresh = { ...next.refresh, sync: [...ids] };
     }
+    const trigger=document.activeElement;
+    const root=trigger?.closest(".kg-wrap");
+    const card=trigger?.closest<HTMLElement>(".kg-evidence");
+    const row=card && root ? Array.from(root.querySelectorAll(".kg-evidence")).indexOf(card) : -1;
     change(next);
+    if(!g.refresh && root && row>=0) requestAnimationFrame(()=>{
+      if(!root.isConnected || (document.activeElement!==trigger && document.activeElement!==document.body)) return;
+      const list=root.querySelectorAll<HTMLElement>(".kg-evidence");
+      const target=card?.isConnected ? card : list[Math.min(row,list.length-1)] ?? root.querySelector<HTMLElement>(".kg-review-tools select");
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView?.({block:"nearest"});
+    });
   };
   return (
-    <article className="kg-evidence">
+    <article className="kg-evidence" tabIndex={-1} aria-label={subject?.name+" · "+fieldName(field)}>
       <div className="kg-line">
         {number !== undefined && <small>[{number}]</small>}
         {g.refresh ? (
@@ -138,7 +149,7 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
   const scope = useRef<HTMLElement>(null);
   const entered = useRef(false);
   const prevRemaining = useRef(0);
-  const { g, busy, entities, fields, docs, change, conflicts, go } = useGraph();
+  const { g, busy, entities, fields, docs, change, conflicts, go, stale } = useGraph();
   const [onlyBatch, focusBatch] = useState(Boolean(g.refresh));
   const active = onlyBatch && g.refresh ? new Set(g.refresh.focus) : null;
   const remaining = g.facts.filter(
@@ -203,6 +214,7 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
   if (!active && filter === "pending" && !text.trim())
     for (const id of groups.keys()) relevant.add(id);
   const showGroups = Array.from(relevant);
+  const confirmed = g.facts.filter(f=>f.status==="accepted");
   const ordinary = rows.filter((f) => !conflicts.has(f.id));
   const page = ordinary.slice(0, limit);
   const linkable = new Set(g.refresh?.linkable?.ids);
@@ -221,6 +233,11 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
   );
   return (
     <div className="kg-wrap kg-stack">
+      <small>
+        {t("图谱已确认 ","Graph confirmed ")}{confirmed.length}
+        {" · "}{t("可用于回答 ","Eligible for answers ")}{confirmed.filter(f=>!stale.has(f.doc)&&!conflicts.has(f.id)).length}
+        {" · "}{t("仅人工判断 ","Judgment only ")}{g.facts.filter(f=>f.status==="note").length}
+      </small>
       {g.refresh ? (
         <section ref={scope} className="kg-update-summary kg-review-scope">
           <div>
@@ -378,7 +395,7 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
       </div>
       {!active &&
         (filter === "all" || filter === "pending") &&
-        !text.trim() && <IdentityQueue />}
+        <IdentityQueue search={text} />}
       {showGroups.slice(0, limit).map((id) => (
         <Conflict key={id} rows={groups.get(id)!} />
       ))}
@@ -389,6 +406,8 @@ export function Review({ cancelBatch }: { cancelBatch?: () => void }) {
               "批量确认仅含已显示且无冲突的本地属性。请先核对下方原句，关系和模型候选需逐条确认。",
               "Bulk review applies to listed, conflict-free local properties only. Check the quotes first. Review all relations and model candidates individually.",
             )}
+            {" "}{t("本页另核关系 ","Other relations ")}{page.filter(f=>f.status==="pending"&&f.object).length}
+            {" · "}{t("模型属性 ","Model properties ")}{page.filter(f=>f.status==="pending"&&f.method==="ai"&&!f.object).length}
           </small>
           <button
             type="button"

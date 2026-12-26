@@ -611,18 +611,30 @@
   flex: none;
   width: auto;
 }
-.answer-preference-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px 12px;
+.assistant-history-dialog .answer-preference-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--ui-line);
 }
-.answer-preference-row > p,
-.answer-preference-actions {
-  grid-column: 1 / -1;
+.assistant-history-dialog .answer-preference-row > p {
+  flex-basis: 100%;
   overflow-wrap: anywhere;
+  margin: 0;
+}
+.assistant-history-dialog .answer-preference-row > label {
+  margin: 0;
+  min-width: 0;
+}
+.assistant-history-dialog .answer-preference-row > label:first-of-type {
+  flex: 1 1 170px;
+  gap: 5px;
+}
+.assistant-history-dialog .answer-preference-row select {
+  width: 100%;
+  min-width: 0;
 }
 .answer-preference-actions,
 .assistant-first-use {
@@ -630,12 +642,34 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.answer-preference-enabled,
+.assistant-history-dialog .answer-preference-actions > button {
+  min-height: var(--control-height, 32px);
+  white-space: nowrap;
+}
+.assistant-history-dialog label.answer-preference-enabled,
+.assistant-history-dialog label.memory-check,
 .assistant-skip-preference {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
+  min-height: var(--control-height, 32px);
   gap: 6px;
   font-size: 12px;
+}
+.modal.assistant-history-dialog .modal-actions:has(> button[aria-pressed]) {
+  margin: 0;
+  padding-top: 0;
+  border: 0;
+}
+:root .modal.assistant-history-dialog .modal-actions > button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  border-color: var(--ui-accent);
+  font-weight: 600;
+}
+.modal.assistant-history-dialog .modal-actions:not(:has(button[aria-pressed])) {
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 .assistant-background-chip {
   display: grid;
@@ -907,4 +941,99 @@
 .v06-shell:not(.sidebar-closed) .sidebar-compact .main-nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.agent-composer .assistant-composer-options > div {
+  max-height: min(56vh, 28rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.chat-services {
+  border-block: 1px solid var(--ui-line, var(--line));
+  padding-block: 6px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.agent-composer .chat-services summary {
+  display: list-item;
+  padding: 6px 0;
+  font-weight: 600;
+  color: var(--ui-accent);
+}
+.agent-composer .chat-services p { margin: 3px 0; }
+.agent-composer .chat-services button { min-height: 30px; color: var(--ui-accent); }
+.chat-services ul { margin: 4px 0; padding-inline-start: 16px; }
+
+/* Keep secondary controls distinguishable from the message, on both surfaces. */
+.assistant-history-row .history-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+.assistant-history-list .history-record-actions button {
+  width: auto;
+  min-height: 28px;
+  padding: 3px 7px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.assistant-history-list .history-record-actions button:is(:focus-visible,:hover),
+.assistant-fork, .selection-actions > button {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.assistant-fork {
+  display: block;
+  max-width: min(100%, 52ch);
+  margin: 4px 0 8px auto;
+  padding: 5px 9px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.assistant-turn:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+.assistant-branch-list button small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+.selection-actions[hidden] { display: none !important; }
+.selection-actions > button {
+  margin-block: 6px;
+  min-height: 30px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  padding: 4px 12px;
+}
+.memory-tools details { min-width: 0; }
+.memory-tools details[open] { flex-basis: 100%; }
+.memory-tools details textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  margin-block: 8px;
+}
+
+.modal.answer-reading-modal:has(.answer-file-label, .modal-actions > .primary) {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+}
+.modal.answer-reading-modal .modal-heading h2 { color: var(--ui-text); }
+.modal.answer-reading-modal > .muted { color: var(--ui-muted); }
+.modal.answer-reading-modal .answer-file-label :is(select, input) {
+  min-width: 0;
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border-color: var(--ui-control-line);
+}
+.modal.answer-reading-modal > .modal-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  border-color: var(--ui-line);
 }

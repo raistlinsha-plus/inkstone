@@ -1,3 +1,4 @@
+import {createPortal} from "react-dom";
 import { useRef, useState } from "react";
 import type { LibraryProject } from "../library";
 import { X } from "lucide-react";
@@ -25,12 +26,15 @@ export default function NoticePractice({
   const destination = spaces.find((p) => !p.archived && p.id === projectId);
   const [source, setSource] = useState<number>();
   const [revised, setRevised] = useState(false);
-  const [task, setTask] = useState(
-    t(
-      "把新的集合时间和地点发给摄影师",
-      "Send the new time and meeting point to the photographer",
-    ),
-  );
+  const defaultTask = t("把新的集合时间和地点发给摄影师","Send the new time and meeting point to the photographer");
+  const [task, setTask] = useState(defaultTask);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const changed = revised || task !== defaultTask;
+  function requestExit() {
+    if (saving.current) return;
+    if (changed) setConfirmExit(true);
+    else close();
+  }
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -86,18 +90,27 @@ export default function NoticePractice({
       className="notice-practice"
       label={heading}
       busy={busy}
-      onClose={close}
+      onClose={requestExit}
       dismissOnBackdrop={false}
     >
+      {confirmExit && createPortal(
+        <ModalDialog label={t("放弃本次练习？","Discard this practice?")} onClose={() => setConfirmExit(false)} dismissOnBackdrop={false}>
+          <h2>{t("放弃本次练习？","Discard this practice?")}</h2>
+          <p>{t("修订和任务尚未保存。放弃后不会创建笔记，当前修改将丢失。","Your edits and task are unsaved. Discarding loses these changes without creating a note.")}</p>
+          <div className="modal-actions">
+            <button type="button" className="button" data-autofocus onClick={() => setConfirmExit(false)}>{t("继续练习","Keep practicing")}</button>
+            <button type="button" className="button danger" onClick={close}>{t("放弃练习","Discard practice")}</button>
+          </div>
+        </ModalDialog>, document.body)}
       <div
         className="modal-heading"
-        data-workspace-dirty={revised || undefined}
+        data-workspace-dirty={changed || undefined}
         data-workspace-busy={busy || undefined}
       >
         <h2>{heading}</h2>
         <button
           className="icon-button"
-          onClick={close}
+          onClick={requestExit}
           disabled={busy}
           aria-label={t("关闭练习", "Close practice")}
         >
@@ -208,6 +221,8 @@ export default function NoticePractice({
           </label>
           {destination ? (
             <p>
+              <strong>{destination.title} · {title}.md</strong><br/>
+              {t("将在此空间写入 1 篇笔记和 1 项任务。","This creates one note and one task in this space.")}
               {t(
                 "新笔记将保留两条通知和任务，不设置提醒。",
                 "The new note includes both notices and a task without a reminder.",

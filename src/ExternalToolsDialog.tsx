@@ -1,4 +1,4 @@
-import { msg } from "./i18n";
+import { msg, translate as t } from "./i18n";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "./ModalDialog";
@@ -14,6 +14,8 @@ export default function ExternalToolsDialog({
   onClose: () => void;
 }) {
   const [grants, setGrants] = useState<Grant[]>([]);
+  const [notice, setNotice] = useState("");
+  const spaceName = (id: string) => projects.find(p => p.id === id)?.title ?? msg("空间不可用");
   const [space, setSpace] = useState("");
   const [name, setName] = useState("");
   const [issued, setIssued] = useState<{ token: string; space: string }>();
@@ -40,6 +42,7 @@ export default function ExternalToolsDialog({
   }, []);
 
   async function create() {
+    setNotice("");
     setBusy(true);
     setError("");
     try {
@@ -47,6 +50,7 @@ export default function ExternalToolsDialog({
         space,
         name: name.trim(),
       });
+      setNotice(t("已授权，请在工具中完成配对并试读。","Authorized. Finish pairing and test reading from the tool."));
       setReveal(false);
       setIssued({ token, space });
       setName("");
@@ -59,11 +63,14 @@ export default function ExternalToolsDialog({
   }
 
   async function revoke(id: string) {
+    setNotice("");
     setBusy(true);
     setError("");
     try {
       await invoke("external_grant_revoke", { id });
       setGrants((old) => old.filter((g) => g.id !== id));
+      const grant = grants.find(g => g.id === id);
+      if (grant) setNotice(t("已撤销","Revoked") + " · " + grant.name + " · " + spaceName(grant.space));
       setIssued(undefined);
     } catch (reason) {
       setError(String(reason));
@@ -80,6 +87,8 @@ export default function ExternalToolsDialog({
       onClose={onClose}
     >
       <h2>{msg("外部工具")}</h2>
+      <p>{t("授权含后续就绪文档。授权列表不代表已配对。可在工具中搜索一个已知标题，再读取首段核对。","Access includes documents that become ready later. Authorization does not confirm pairing. Test in the tool by searching for a title and reading its first paragraph.")}</p>
+      {notice && <p role="status">{notice}</p>}
       <p>
         {msg("允许一个本机工具搜索所选空间、读取原文片段。检索在本机完成，工具取得的内容可能会发送给它自己的模型。")}
       </p>
@@ -168,7 +177,7 @@ export default function ExternalToolsDialog({
               className="button small"
               disabled={busy}
               onClick={() => void revoke(g.id)}
-              aria-label={`撤销 ${g.name}`}
+              aria-label={t("撤销 ","Revoke ") + g.name + " · " + spaceName(g.space)}
             >
               {msg("撤销")}
             </button>

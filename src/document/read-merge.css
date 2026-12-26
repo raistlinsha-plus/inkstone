@@ -11,3 +11,13 @@
 .doc-review .review-pair pre,.doc-review details pre{max-height:28vh;margin-top:8px}
 .doc-review summary{cursor:pointer}
 @media(max-width:620px){.doc-review .review-pair{grid-template-columns:minmax(0,1fr)}}
+
+.doc-review .doc-merge-final label {display:grid;gap:6px;font-weight:550}
+.doc-review .doc-merge-final textarea {
+  width:100%;min-height:8rem;resize:vertical;
+  font:13px/1.6 var(--font-mono,monospace);color:var(--ui-text);
+  padding:12px;border:1px solid var(--ui-line);border-radius:8px;
+  background:var(--ui-paper);
+}
+.doc-review .doc-merge-final .doc-review-nav {margin-top:6px}
+.doc-review > * {flex-shrink:0}

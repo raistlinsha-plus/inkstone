@@ -88,6 +88,8 @@ export default function StudioWorks({
   const [query, search] = useState("");
   const [all, expand] = useState(false);
   const [limit, more] = useState(20);
+  const [pending, setPending] = useState<VideoRun[]>([]);
+  const [substitute, setSubstitute] = useState<string>();
   const [compare, setCompare] = useState<string[]>([]);
   const live = useRef(false);
   const sequence = useRef(0);
@@ -126,6 +128,7 @@ export default function StudioWorks({
     const list = rows(groups, t("作品", "works"));
     const images = rows(frames, t("图片", "images"));
     const clips = rows(videos, t("视频", "videos"));
+    setPending(clips.filter(clip => clip.status !== "downloaded"));
     if (summary.status === "rejected")
       warnings.push(t("创作清单", "studio inventory"));
     showCoverage(
@@ -167,6 +170,7 @@ export default function StudioWorks({
     expand(!chosen && !include);
     search("");
     setCompare([]);
+    setSubstitute(undefined);
     more(20);
   }
   useEffect(() => {
@@ -202,6 +206,7 @@ export default function StudioWorks({
     select(id);
     expand(!chosen);
     setCompare([]);
+    setSubstitute(undefined);
     search("");
     more(20);
   }
@@ -260,10 +265,11 @@ export default function StudioWorks({
       assets: draft.assets.filter((i) => i !== id),
       adopted: id === draft.adopted ? null : draft.adopted,
     });
+    setSubstitute(undefined);
     setCompare((prev) => prev.filter((i) => i !== id));
   }
-  async function open(item: CreationRecord, branch = false, other?: string) {
-    if (dirty) return;
+  async function open(item: CreationRecord, branch = false, other?: string, saved = false) {
+    if (dirty && !saved) return;
     if (item.kind === "video") {
       onVideo(item);
       return;
@@ -321,6 +327,14 @@ export default function StudioWorks({
         disabled={dirty}
         coverage={coverage}
         issues={issues}
+        names={Object.fromEntries([...works.map(w=>[w.id,w.name]),...records.map(r=>[r.id,r.prompt])])}
+        pending={pending.map(run=>({id:run.id,label:run.prompt,reason:run.status}))}
+        inspect={id => {
+          const clip = pending.find(c => c.id === id);
+          if (clip) onVideo(clip);
+          else if (works.some(w => w.id === id)) void act(() => switchWork(id));
+          else if (byId.has(id)) void act(() => open(byId.get(id)!));
+        }}
         onReload={async (restored) => {
           fail("");
           notice("");
@@ -374,6 +388,20 @@ export default function StudioWorks({
             more(20);
           }}
         />
+      </div>
+      <div className="studio-compare-slots" aria-label={t("图片对照","Image comparison")}>
+        {["A","B"].map((label,i) => {
+          const item = byId.get(compare[i]);
+          return <button key={label} type="button" disabled={busy || !item} onClick={() => {
+            setCompare(old => substitute ? old.map((id,j)=>i===j ? substitute : id) : old.filter((_,j)=>j!==i));
+            setSubstitute(undefined);
+          }}>
+            {substitute ? t("替换","Replace") : ""} {label}
+            {item?.kind === "image" && item.thumb?.startsWith("data:image/jpeg;base64,") && <img alt="" width="36" height="36" src={item.thumb}/>}
+            <span>{item?.prompt || t("选择图片","Choose image")}</span>
+          </button>;
+        })}
+        {substitute && <button type="button" onClick={() => setSubstitute(undefined)}>{t("取消","Cancel")}</button>}
       </div>
       {incomplete && (
         <small className="studio-notice">
@@ -481,13 +509,13 @@ export default function StudioWorks({
                         <button
                           disabled={busy}
                           aria-pressed={compare.includes(item.id)}
-                          onClick={() =>
-                            setCompare((old) =>
-                              old.includes(item.id)
-                                ? old.filter((i) => i !== item.id)
-                                : [...old.slice(-1), item.id],
-                            )
-                          }
+                          onClick={() => {
+                            if (compare.length === 2 && !compare.includes(item.id)) setSubstitute(item.id);
+                            else {
+                              setSubstitute(undefined);
+                              setCompare(old => old.includes(item.id) ? old.filter(i=>i!==item.id) : [...old,item.id]);
+                            }
+                          }}
                         >
                           <Columns2 size={13} />
                           {t("对照", "Compare")}
@@ -565,13 +593,19 @@ export default function StudioWorks({
         )}
         {compare.length > 0 && (
           <button
-            disabled={busy || dirty || compare.length !== 2}
-            onClick={() =>
-              void act(() => open(byId.get(compare[1])!, false, compare[0]))
-            }
+            disabled={busy || (dirty && !valid) || compare.length !== 2 || !!substitute}
+            onClick={() => void act(async () => {
+              if (dirty) {
+                const saved = await call<Work>("save", draft);
+                change(saved);
+                select(saved.id);
+                setWorks([saved, ...works.filter(w => w.id !== saved.id)]);
+                unsaved.current = false;
+              }
+              await open(byId.get(compare[1])!, false, compare[0], true);
+            })}
           >
-            <Columns2 size={14} />
-            {t("并排查看", "Compare")} {compare.length}/2
+            {dirty ? t("保存并比较","Save and compare") : t("并排查看", "Compare")} {compare.length}/2
           </button>
         )}
         <button

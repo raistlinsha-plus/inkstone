@@ -67,8 +67,18 @@ pub fn companion_reset(
     companion::reset(&state.data_dir, context)
 }
 #[tauri::command]
-pub fn companion_export(state: State<'_, AppState>) -> Result<String, String> {
-    companion::export(&state.data_dir)
+pub async fn companion_export(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<bool, String> {
+    let Some(target) =
+        crate::export_destination::choose(&app, "Inkstone-同伴数据.json", "JSON", "json").await?
+    else {
+        return Ok(false);
+    };
+    let raw = companion::export(&state.data_dir)?;
+    crate::files::write_atomic(&target, raw.as_bytes())?;
+    Ok(true)
 }
 
 #[tauri::command]

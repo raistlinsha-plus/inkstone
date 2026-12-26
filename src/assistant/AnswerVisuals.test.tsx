@@ -54,7 +54,8 @@ it("shares local branch choices with the keyboard-accessible enlarged view", () 
   fireEvent.click(modal.getAllByRole("button", { name: "乙" })[1]);
   expect(modal.getByText("原文 [1] → 待定")).toBeTruthy();
   fireEvent.click(modal.getByRole("button", { name: "关闭" }));
-  expect(container.querySelector("footer")?.textContent).toBe(
+  expect(container.querySelector("footer")?.textContent).toContain("仅预览");
+  expect(container.querySelector("footer")?.textContent).toContain(
     "原文 [1] → 待定",
   );
 });

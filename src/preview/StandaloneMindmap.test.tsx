@@ -172,3 +172,28 @@ test.each(["markdown", "mermaid"] as const)("enforces the 500-node boundary and 
   expect(app.container.querySelectorAll('[role="treeitem"]')).toHaveLength(499);
   expect(tool("新增子节点").disabled).toBe(false);
 }, 30000);
+
+test("composition does not add a node, Escape abandons, and branch deletion offers undo",()=>{
+  let source="# 思路\n\n- 甲\n  - 乙\n";
+  const onHistory=vi.fn(),onApply=vi.fn((_:string,next:string)=>{source=next});
+  const view=()=> <StandaloneMindmap source={source} title="思路" viewKey="delete-undo" onHistory={onHistory} onError={vi.fn()} onApply={onApply}/>;
+  const app=render(view());
+  fireEvent.click(screen.getByRole("button",{name:"新增子节点"}));
+  const field=screen.getByRole("textbox");
+  fireEvent.change(field,{target:{value:"草稿"}});
+  fireEvent.compositionStart(field);
+  fireEvent.keyDown(field,{key:"Enter",isComposing:true,shiftKey:true});
+  fireEvent.compositionEnd(field);
+  fireEvent.keyDown(field,{key:"Enter",keyCode:229});
+  fireEvent.keyUp(field,{key:"Enter"});
+  expect(onApply).not.toHaveBeenCalled();
+  fireEvent.keyDown(field,{key:"Escape"});
+  expect(screen.queryByRole("textbox")).toBeNull();
+  const node=app.container.querySelector('[role="treeitem"][aria-label="甲"]')!;
+  fireEvent.keyDown(node,{key:"Delete"});
+  expect(screen.getByText(/2 个节点（含折叠项）/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"确认删除"}));
+  app.rerender(view());
+  fireEvent.click(screen.getByRole("button",{name:/撤销删除.*2/}));
+  expect(onHistory).toHaveBeenCalledWith(true);
+});

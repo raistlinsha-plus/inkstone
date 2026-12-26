@@ -1,0 +1,74 @@
+.draft-review {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  overflow:auto;
+  flex:1;
+  container-type:inline-size;
+  color:var(--ui-text);
+  background:var(--ui-paper);
+}
+.draft-review .editor-toolbar strong {
+  flex:1 1 140px;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.draft-review .editor-toolbar > span { color:var(--ui-muted); font-size:12px; }
+.draft-review-choice {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  padding:12px var(--page-inset,16px);
+  border-bottom:1px solid var(--ui-line);
+  background:var(--ui-surface);
+}
+.draft-review-choice p { margin:0; flex-basis:100%; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+:root .workspace-shell .draft-review-choice .text-button {color:var(--ui-danger);}
+:root .workspace-shell .draft-review-choice .text-button:hover:not(:disabled) {
+  background:var(--ui-danger-surface);
+}
+@container (max-width: 570px) {
+  .draft-review-choice {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));
+    align-items:stretch;
+    gap:6px;
+    padding:10px 12px;
+  }
+  .draft-review-choice p {grid-column:1/-1;}
+  .draft-review-choice :is(.button,.text-button) {
+    white-space:normal;
+    overflow-wrap:anywhere;
+    justify-content:center;
+    height:auto;
+    min-height:34px;
+    line-height:1.35;
+    padding:6px 8px;
+  }
+}
+.draft-review > textarea {
+  display:block;
+  border:0;
+  box-sizing:border-box;
+  flex:1 0 140px;
+  resize:none;
+  color:inherit;
+  background:transparent;
+  font: 14px/1.8 var(--font-mono,monospace);
+  padding:20px max(16px, calc((100% - 800px)/2));
+  overflow-wrap:anywhere;
+  white-space:pre-wrap;
+}
+:root .workspace-shell .draft-review > textarea[readonly]:focus-visible {
+  outline:1px solid color-mix(in srgb, var(--ui-focus) 48%, transparent);
+  outline-offset:-5px;
+  box-shadow:inset 3px 0 0 var(--ui-focus);
+}
+@media (forced-colors: active) {
+  :root .workspace-shell .draft-review > textarea[readonly]:focus-visible {
+    outline:2px solid Highlight;
+  }
+}

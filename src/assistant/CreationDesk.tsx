@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import ModalDialog from "../ModalDialog";
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { confirm } from "@tauri-apps/plugin-dialog";
@@ -135,6 +137,8 @@ export function Recipes({
   apply: () => void;
 }) {
   const [error, setError] = useState("");
+  const [prior, setPrior] = useState<Recipe>();
+  const [pendingRecipe, setPendingRecipe] = useState<Recipe>();
   const [saved, setSaved] = useState<Recipe[] | undefined>();
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -199,7 +203,7 @@ export function Recipes({
               const value = (section === "preset" ? defaults() : saved)?.[
                 Number(n)
               ];
-              if (value) patch(value);
+              if (value) setPendingRecipe(value);
             }}
           >
             <option value="" disabled>
@@ -223,6 +227,18 @@ export function Recipes({
             )}
           </select>
         </label>
+        {pendingRecipe && createPortal(<ModalDialog label={t("核对模板内容","Review template")} onClose={()=>setPendingRecipe(undefined)}>
+          <h2>{t("核对模板内容","Review template")} · {pendingRecipe.name}</h2>
+          <p>{t("确认后将替换模板名称、图片与视频描述、尺寸和时长，不会提交生成请求。","Applying replaces the name, prompts, size and duration. No generation request will be sent.")}</p>
+          <p><strong>{pendingRecipe.edit ? t("需重选参考图","Reselect a reference image") : t("文字生图","Text to image")}</strong></p>
+          <blockquote>{pendingRecipe.image}</blockquote>
+          <p><strong>{t("视频","Video")} · {pendingRecipe.size} · {pendingRecipe.duration}s</strong></p>
+          <blockquote>{pendingRecipe.video || t("仅生成图片","Image only")}</blockquote>
+          <div className="modal-actions">
+            <button type="button" className="button" data-autofocus onClick={()=>setPendingRecipe(undefined)}>{t("保留当前描述","Keep current prompts")}</button>
+            <button type="button" className="button primary" onClick={() => {setPrior(recipe);patch(pendingRecipe);setPendingRecipe(undefined);}}>{t("确认套用","Apply template")}</button>
+          </div>
+        </ModalDialog>,document.body)}
         <label>
           {t("模板名称", "Template name")}
           <input
@@ -314,6 +330,9 @@ export function Recipes({
         </span>
       )}
       <footer>
+        {prior && <button type="button" onClick={() => { setRecipe(prior); setPrior(undefined); }}>
+          {t("撤销套用","Undo template")}
+        </button>}
         {saved?.some((s) => s.name === recipe.name.trim()) && (
           <button type="button" onClick={() => void persist(true)}>
             <Trash2 size={15} />
@@ -332,6 +351,7 @@ export function Recipes({
           type="button"
           className="primary"
           disabled={!recipe.image.trim() || !recipe.name.trim()}
+          title={recipe.edit ? t("带入描述和格式，需重选参考图，不会自动发送","Use prompts and format. Reselect a reference. No request is sent.") : t("仅带入描述和格式，不会自动发送","Use prompts and format only. No request is sent.")}
           onClick={apply}
         >
           {t("设置第一步", "Prepare first step")}
@@ -397,32 +417,16 @@ export function RecentCreations({
       alive.current = false;
     };
   }, [projectId, reload]);
+  const [deleting, setDeleting] = useState<CreationRecord>();
+  const list = useRef<HTMLUListElement>(null);
   async function act(item: CreationRecord, remove = false) {
     if (busy) return;
     setBusy(true);
     const args = { projectId, id: item.id };
     try {
       if (remove) {
-        if (
-          !(await confirm(
-            item.kind === "video"
-              ? t(
-                  "删除这条本机记录和已下载的视频？已导出的文件不受影响。",
-                  "Delete the local record and cached video? Exports are kept.",
-                )
-              : t(
-                  "删除这张本机候选图及其描述？已保存到空间的图片不受影响。",
-                  "Delete this local candidate and prompt? Images saved to a space are kept.",
-                ),
-            {
-              kind: "warning",
-              okLabel: t("删除", "Delete"),
-              cancelLabel: t("取消", "Cancel"),
-            },
-          )) ||
-          !alive.current
-        )
-          return;
+        setDeleting(undefined);
+        const index = Math.max(0, matches?.indexOf(item) ?? 0);
         await invoke(
           item.kind === "image" ? "creation_remove" : "video_remove",
           args,
@@ -430,6 +434,11 @@ export function RecentCreations({
         if (item.kind === "image") onRemoveImage(item.id);
         else onRemoveVideo(item.id);
         setItems((old) => old?.filter((x) => x !== item) ?? []);
+        requestAnimationFrame(() => {
+          const buttons = list.current?.querySelectorAll<HTMLButtonElement>("li > button:first-child");
+          if (buttons?.length) buttons[Math.min(index, buttons.length - 1)]?.focus();
+          else document.querySelector<HTMLInputElement>(".studio-bar input[type=search]")?.focus();
+        });
       } else if (item.kind === "image") {
         const version = await invoke("creation_get", args);
         if (alive.current) onOpenImage(item, version);
@@ -491,7 +500,19 @@ export function RecentCreations({
         <p role="status">{t("读取本机记录…", "Loading local records…")}</p>
       ) : matches?.length ? (
         <>
-          <ul className="studio-list">
+          {deleting && createPortal(<ModalDialog label={t("删除记录","Delete record")} onClose={() => setDeleting(undefined)}>
+            <h2>{t("删除记录","Delete record")} · {deleting.model}</h2>
+            {deleting.kind === "image" && deleting.thumb?.startsWith("data:image/jpeg;base64,") &&
+              <img width="80" height="80" alt="" src={deleting.thumb}/>}
+            <p>{deleting.prompt}</p>
+            <p>{deleting.kind === "video" ? t("删除本机记录和已下载的视频。导出文件和笔记副本保留。","Remove the local record and downloaded clip. Exports and notebook copies remain.")
+              : t("删除本机候选图及描述。已保存的空间文件、导出文件和笔记副本保留。","Remove this local candidate and prompt. Saved files, exports and note copies remain.")}</p>
+            <div className="modal-actions">
+              <button type="button" data-autofocus onClick={() => setDeleting(undefined)}>{t("取消","Cancel")}</button>
+              <button type="button" className="danger" onClick={() => void act(deleting, true)}>{t("删除","Delete")}</button>
+            </div>
+          </ModalDialog>,document.body)}
+          <ul className="studio-list" ref={list}>
             {matches.slice(0, limit).map((item) => (
               <li key={item.kind + item.id}>
                 <button
@@ -516,6 +537,8 @@ export function RecentCreations({
                     <small>
                       {item.model} · {new Date(item.createdAt).toLocaleString()}
                       {item.kind === "video" && " · " + runStatus(item)}
+                      {item.kind === "video" && ["queued","completed","unknown","in_progress"].includes(item.status) &&
+                        t(" · 订单待核实或取回，暂不能删除"," · Check or download the pending job before deleting")}
                     </small>
                   </span>
                 </button>
@@ -536,7 +559,7 @@ export function RecentCreations({
                         item.status === "queued" ||
                         item.status === "in_progress"))
                   }
-                  onClick={() => void act(item, true)}
+                  onClick={() => setDeleting(item)}
                 >
                   <Trash2 size={15} />
                 </button>

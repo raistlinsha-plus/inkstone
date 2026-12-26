@@ -120,14 +120,10 @@ export function Card({
           ))}
       {v.kind === "branches" && (
         <footer aria-live="polite">
-          {v.rows
-            .map((r, i) => (selected[i] >= 0 ? r[selected[i] + 1] : ""))
-            .filter(Boolean)
-            .join(" → ") ||
-            t(
-              "逐行选择，预览组合。仅在此卡片中有效。",
-              "Choose one per row to preview a path. Local to this card.",
-            )}
+          {selected.some(i => i >= 0) ? <>
+            {t("仅预览","Preview only")} · <span>{v.rows.map((r,i)=>r[selected[i]+1]).filter(Boolean).join(" → ")}</span>
+            <CopyTextButton label={t("复制当前组合","Copy current choices")} text={v.rows.map((r,i)=>r[selected[i]+1]).filter(Boolean).join(" → ")}/>
+          </> : t("逐行选择，预览组合。仅在此卡片中有效。","Choose one per row to preview a path. Local to this card.")}
         </footer>
       )}
     </div>

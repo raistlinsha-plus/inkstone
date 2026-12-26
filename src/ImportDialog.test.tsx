@@ -256,6 +256,7 @@ test("opens existing copies and retries only failed selected files, including af
   fireEvent.click(start);
   fireEvent.click(await screen.findByRole("button", { name: "打开已有副本" }));
   expect(onOpen).toHaveBeenCalledWith("old");
+  expect(screen.getByText(/仅重试失败文件.*1/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "重试失败文件" }));
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "重试失败文件" }));
@@ -470,4 +471,10 @@ test("organize is opt-in and scoped to this import's new text notes, never exist
   expect(onOrganize).not.toHaveBeenCalled();
   fireEvent.click(organize);
   expect(onOrganize).toHaveBeenCalledWith("p", ["fresh"]);
+});
+
+test("mixed PDF reports only pages without text and skips completed OCR",async()=>{
+  const {pendingPdfPages}=await import("./ImportDialog");
+  const missing="本页没有可提取文字，尚未执行 OCR。";
+  expect(pendingPdfPages(["## 第 1 页","","文字","## 第 2 页","",missing,"## 第 3 页","",missing,"## Page 3 · OCR","","结果"].join("\n"))).toEqual([2]);
 });

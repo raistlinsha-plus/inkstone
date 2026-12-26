@@ -11,7 +11,7 @@ import {
   ListChecks,
   ShieldCheck,
 } from "lucide-react";
-import { useLocale } from "../i18n";
+import { translate, useLocale } from "../i18n";
 import { transferCopy } from "./transferCopy";
 import "./transfer.css";
 
@@ -43,12 +43,11 @@ type Action = "inspect" | "export" | "preview" | "apply";
 export default function KnowledgeTransfer({ project }: { project: string }) {
   const t = transferCopy(useLocale().language);
   const [incoming, setIncoming] = useState(false);
-  const [selection, select] = useState<Record<Kind, boolean>>({
-    properties: true,
-    graph: true,
-    wiki: true,
-    decisions: false,
-  });
+  const defaults = {properties:true,graph:true,wiki:true,decisions:false};
+  const [outgoing,setOutgoing] = useState<Record<Kind,boolean>>(defaults);
+  const [importing,setImporting] = useState<Record<Kind,boolean>>(defaults);
+  const selection = incoming ? importing : outgoing;
+  const select = incoming ? setImporting : setOutgoing;
   const [result, show] = useState<Result>();
   const [done, finish] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -92,7 +91,7 @@ export default function KnowledgeTransfer({ project }: { project: string }) {
     }
   }
   return (
-    <section className="sm-stack kt-panel" aria-busy={busy}>
+    <section className="sm-stack kt-panel" aria-busy={busy} data-rules-busy={busy}>
       <div className="sm-between">
         <h3>{t("title")}</h3>
         <div className="sm-sub">
@@ -119,7 +118,7 @@ export default function KnowledgeTransfer({ project }: { project: string }) {
           ))}
         </div>
       </div>
-      <p>{t("guide")}</p>
+      {(incoming || !report) && <p>{t("guide")}</p>}
       <div role="group" aria-label={t("choose")} className="kt-grid">
         {kinds.map((kind) => {
           const Icon = icons[kind];
@@ -161,6 +160,14 @@ export default function KnowledgeTransfer({ project }: { project: string }) {
         <ShieldCheck size={17} />
         <p>{t(incoming ? "rules" : "protect")}</p>
       </div>
+      {report && !busy && !done && <div>
+        {translate("本次预演 15 分钟内有效。切换模式或修改范围后请重新预演。","Valid for 15 minutes. Preview again after changing mode or scope.")}
+        {!incoming && <div>
+          <strong>{translate("决定 ","Decisions ")}{selection.decisions?report.decisions.ready:0} · {translate("涉及来源 ","Sources ")}{report.sources}</strong>
+          <p>{translate("含原文摘录，摘录数量未单独统计。原始文件请另行备份。","May contain excerpts. Individual excerpts are not counted. Back up originals separately.")}</p>
+          <p>{translate("未携带 ","Excluded ")}{kinds.filter(k=>!selection[k]).map<string>(k=>t(k)).concat(translate("原件、记忆、密钥和持续授权","Originals, memories, keys and ongoing permissions")).join(" · ")}</p>
+        </div>}
+      </div>}
       <div role="status" className="kt-status">
         {busy
           ? t("busy")
@@ -186,7 +193,8 @@ export default function KnowledgeTransfer({ project }: { project: string }) {
         !busy &&
         (report.unmatched.length > 0 ||
           active.some((k) => report[k].examples.length > 0)) && (
-          <div className="kt-skips">
+          <details className="kt-skips" open>
+            <summary>{translate("查看跳过的资料和冲突示例","Inspect skipped sources and conflict examples")}</summary>
             {report.unmatched.length > 0 && (
               <p>
                 <b>{t("missing")}</b> · {report.unmatched.join(" · ")}
@@ -203,7 +211,7 @@ export default function KnowledgeTransfer({ project }: { project: string }) {
                   </p>
                 ),
             )}
-          </div>
+          </details>
         )}
       {failure && (
         <p className="sm-warning" role="alert">

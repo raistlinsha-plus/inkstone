@@ -1,4 +1,6 @@
-use crate::{db, files, models::*};
+use crate::{files, models::*};
+#[cfg(test)]
+use crate::db;
 use std::collections::{HashMap, HashSet};
 
 /// Only consume an explicit leading rendering request. A format name elsewhere
@@ -1037,13 +1039,14 @@ mod tests {
     }
 }
 
-/// Every failure in the semantic path, including credentials and vector SQL, is recoverable independently of BM25.
+/// Fetch the query vector once, before opening the local candidate snapshot.
+/// Credentials and embedding errors still permit a local BM25 search.
 pub async fn semantic_fallback<F>(
     attempt: F,
     cancel: &std::sync::atomic::AtomicBool,
-) -> Result<(Vec<db::RankedHit>, bool, Option<String>), String>
+) -> Result<(Vec<f32>, bool, Option<String>), String>
 where
-    F: std::future::Future<Output = Result<Vec<db::RankedHit>, String>>,
+    F: std::future::Future<Output = Result<Vec<f32>, String>>,
 {
     use std::sync::atomic::Ordering;
     if cancel.load(Ordering::SeqCst) {
@@ -1090,7 +1093,7 @@ mod fallback_tests {
             cancel.store(true, Ordering::SeqCst);
         };
         let pending = semantic_fallback(
-            std::future::pending::<Result<Vec<db::RankedHit>, String>>(),
+            std::future::pending::<Result<Vec<f32>, String>>(),
             &cancel,
         );
         let (_, result) = tokio::join!(stop, pending);

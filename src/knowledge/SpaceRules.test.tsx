@@ -213,3 +213,11 @@ test("lookup explains why a saved preference cannot run in keyword-only mode", (
   fireEvent.click(screen.getByRole("checkbox",{name:"在本机查找跨篇关系和比较项目"}));
   expect(screen.queryByText(/当前设置会跳过补查/)).toBeNull();
 });
+
+test("graph setting scope follows explicit source choices and only recognised managed roots",async()=>{
+  const {managedRulesProject}=await import("./SpaceRules");
+  expect(managedRulesProject("/foo/library/projects/inbox")).toBe("inbox");
+  expect(managedRulesProject("/foo/library/projects/inbox","another")).toBe("another");
+  expect(managedRulesProject("/foo/library/projects/inbox/nested")).toBeUndefined();
+  expect(managedRulesProject("/external/inbox")).toBeUndefined();
+});

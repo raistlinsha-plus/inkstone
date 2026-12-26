@@ -5,27 +5,27 @@
 .kt-panel .kt-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0 18px;
+  border-block: 1px solid var(--ui-line);
 }
 .kt-kind {
   display: grid;
   align-content: start;
   min-width: 0;
   gap: 6px;
-  padding: 13px 15px;
+  padding: 10px 6px;
   cursor: pointer;
-  border-radius: 10px;
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-line);
 }
-.kt-kind[data-active="true"] {
-  background: var(--ui-selected);
+.kt-kind[data-active="true"] > span {
   color: var(--ui-accent);
-  border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-line));
 }
 .kt-kind:hover,
 .kt-kind:focus-within {
-  border-color: var(--ui-accent);
+  background: var(--ui-hover);
+}
+.kt-kind:focus-within {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
 }
 .kt-kind > span,
 .kt-kind small,
@@ -69,9 +69,8 @@
   display: none;
 }
 .kt-skips {
-  background: var(--ui-surface);
-  padding: 10px 14px;
-  border-radius: 9px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ui-line);
   overflow-wrap: anywhere;
 }
 .kt-panel .sm-btn {

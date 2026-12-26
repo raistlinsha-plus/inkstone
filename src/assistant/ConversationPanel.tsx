@@ -1,3 +1,4 @@
+import { WebReadReceipt } from "./WebLinks";
 import { recallCopy } from "./recallCopy";
 import { useLocale } from "../i18n";
 import { writingActions } from "./WritingStart";
@@ -5,6 +6,7 @@ import { draftSources } from "./DraftEvidence";
 import RevisionDesk from "./RevisionDesk";
 import { revisionTarget } from "./revisionDraft";
 import "./transcript.css";
+import { InlineQuestionEditor, type EditQuestion } from "./InlineQuestionEditor";
 import { ThreadFind, CompareAnswers } from "./ThreadTools";
 import LookupReceipt from "./LookupReceipt";
 import SpaceReview from "./SpaceReview";
@@ -178,7 +180,7 @@ export function ConversationTimeline({
   root,
   mode,
   busy,
-  switching = false,
+  switching: navigating = false,
   progress,
   live,
   onOpen: openPreview,
@@ -193,6 +195,7 @@ export function ConversationTimeline({
   prepareTopic,
   prepareDecision,
   revisionProvider,
+  reviewProvider,
   onIllustrate,
   onContinue,
   onNextBatch,
@@ -206,6 +209,8 @@ export function ConversationTimeline({
   onModelSettings,
   retryModels = [],
   onEdit,
+  editLocalOnly,
+  onQuestionEditChange,
   onSelect,
   onBranch,
   onRemember,memoryCards,
@@ -239,6 +244,7 @@ export function ConversationTimeline({
   prepareTopic?: (turn: Turn, choices:SearchResult[]) => (()=>void) | undefined;
   onOrganize?: (turn: Turn, candidate: Candidate, record: AnswerRecord) => void;
   revisionProvider?: RevisionProvider;
+  reviewProvider?: RevisionProvider;
   onIllustrate?: (text: string) => void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
@@ -251,7 +257,9 @@ export function ConversationTimeline({
   onRecoverDraft?: (instruction: string, answer: string) => void;
   onModelSettings?: (reference?: string) => void;
   retryModels?: { reference: string; label: string }[];
-  onEdit: (turn: Turn) => void;
+  onEdit: EditQuestion;
+  editLocalOnly?: boolean;
+  onQuestionEditChange?: (dirty: boolean) => void;
   onSelect: (turn: Turn, c: Candidate) => void;
   onBranch: (turn: Turn) => void;
   onRemember?:(turn:Turn)=>void;
@@ -264,6 +272,27 @@ export function ConversationTimeline({
     lastScroll = useRef(0),
     [unread, setUnread] = useState(false);
   const path = conversation ? branchTurns(conversation) : [];
+  const [edit, setEdit] = useState<{ conversation: string; turn: Turn } | null>(null);
+  const activeEdit = edit && conversation?.id === edit.conversation &&
+    path.some(item => item.id === edit.turn.id) ? edit.turn : null;
+  const switching = navigating || !!activeEdit;
+  useLayoutEffect(() => {
+    if (!edit || activeEdit) return;
+    // A newly accepted branch can replace the edited row before the send
+    // promise resolves. Follow it, but never move a different conversation.
+    if (conversation?.id === edit.conversation) atBottom.current = true;
+    setEdit(null);
+  }, [conversation?.id, edit, activeEdit]);
+  const requestedBranch = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!conversation || requestedBranch.current !== conversation.activeLeafId) return;
+    const target = document.getElementById("review-turn-" + requestedBranch.current);
+    if (!target) return;
+    requestedBranch.current = undefined;
+    atBottom.current = false;
+    target.focus({preventScroll:true});
+    target.scrollIntoView?.({block:"nearest"});
+  }, [conversation?.activeLeafId]);
   useLayoutEffect(() => {
     const position = conversation && timelinePositions.get(conversation.id);
     atBottom.current = position == null;
@@ -302,6 +331,8 @@ export function ConversationTimeline({
     const choices = citations.filter((source): source is SearchResult =>
       Boolean(source),
     );
+    const directRead = record.trace?.steps?.some(step => /^(读取链接|读取仓库) · /.test(step));
+    const linkedPages = directRead && !active && choices.some(s => s.external?.kind === "web");
     const steps = writingActions(turn?.question ?? "");
     const draftEvidence = draftSources(citations, record.citationChecks);
     const transferGroundedDraft = (kind: "save" | "insert", text: string, selected?: number[]) => {
@@ -411,12 +442,14 @@ export function ConversationTimeline({
           <section aria-label={msg("本轮查阅")}>
             <p>{msg("本轮查阅")}</p>
             <small>{retrievalLabel(record.trace.route, !!record.trace.reading)}</small>
-            {record.trace.steps.map((step, index) => (
-              <small key={index}>{step}</small>
+            {record.trace.steps?.map((step, index) => (
+              <small key={index}>{/^(读取链接|读取仓库) · 已取得 [0-9]+ 份资料$/.test(step)
+                ? msg(step.replace(/[0-9]+/, "{0}") as Message).replace("{0}", step.match(/[0-9]+/)![0])
+                : systemMessage(step)}</small>
             ))}
-            {record.trace.unread.map((step, index) => (
+            {record.trace.unread?.map((step, index) => (
               <small key={`unread-${index}`}>
-                {msg("未核验 ·")} {step}
+                {msg("未核验 ·")} {systemMessage(step)}
               </small>
             ))}
           </section>
@@ -459,7 +492,10 @@ export function ConversationTimeline({
         data-notice-only={useNoticeAsAnswer || undefined}
         data-comparison={compare || undefined}
       >
-        {basis && (
+        {linkedPages && (
+          <WebReadReceipt sources={choices} onOpen={(source, trigger) => onOpen(source, choices, trigger)} />
+        )}
+        {basis && (!linkedPages || choices.some(s => s.external?.kind !== "web")) && (
           <div
             className="assistant-answer-basis"
             data-missing={basis.missing || undefined}
@@ -502,6 +538,7 @@ export function ConversationTimeline({
         </details>}
         {!active && record.trace?.inventory && (
           <SpaceReview trace={record.trace}
+            provider={reviewProvider} excerptCount={choices.length}
             history={path}
             onAggregate={onNextBatch && turn && candidate?.id===turn.selectedCandidateId && reviewContinuation(conversation,general,turn.id,true)
               ? ()=>onNextBatch(turn.id,true): undefined} disabled={busy || switching || !!conversation?.archived}
@@ -519,14 +556,24 @@ export function ConversationTimeline({
         {!active && !!record.trace?.reading?.sentChars && <div className="sr-progress">
           <span>{translate("本轮读取","Read this turn")} {record.trace.reading.sentChars.toLocaleString()} / {record.trace.reading.totalChars.toLocaleString()} {translate("字","characters")}</span>
           {record.trace.outline && (
-            <span title={record.trace.outline.gaps.length
-              ? translate("本轮未涉及的章节起始行（前四处）", "First four untouched section offsets") + " · " + record.trace.outline.gaps.join(", ")
-              : undefined}>
-              {translate("本轮涉及章节", "Sections touched")} {record.trace.outline.reached}/{record.trace.outline.total}
-            </span>
+            <details>
+              <summary>{translate("本轮涉及章节", "Sections touched")} {record.trace.outline.reached}/{record.trace.outline.total}</summary>
+              {record.trace.outline.gaps.length > 0 && <>
+                {translate("本轮未涉及的章节起始行（前四处）", "First four untouched section offsets")}
+                <ul>{record.trace.outline.gaps.map(line => <li key={line}>L{line}</li>)}</ul>
+                {record.trace.outline.total - record.trace.outline.reached > record.trace.outline.gaps.length && <small>
+                  {translate("本轮记录只保留部分未读起始行，列表未覆盖全部未读章节。","The record contains only some starting lines. More sections remain unread.")}
+                </small>}
+              </>}
+            </details>
           )}
           {record.trace.reading.lines && <span>{translate("原文行号", "Source lines")} {record.trace.reading.lines[0]}–{record.trace.reading.lines[1]}</span>}
           {record.trace.reading.nextHeading && <span>{translate("接着读", "Next passage")} · {record.trace.reading.nextHeading}</span>}
+          {record.trace.reading.next != null && !busy && !switching && !onContinue && <small>
+            {turn?.id !== conversation?.activeLeafId
+              ? translate("此处为历史断点，可从当前分支最后一轮继续。","Historical reading point. Resume from the last turn in this branch.")
+              : translate("请先保留草稿并核对原文版本和资料范围，必要时重新选择文档。","Keep your draft and check the source version and scope. Reselect the document if it changed.")}
+          </small>}
           {record.trace.reading.next!=null && turn?.id===conversation?.activeLeafId && onContinue &&
             <button type="button" disabled={busy||switching} onClick={onContinue}>{translate("继续阅读","Continue reading")}</button>}
         </div>}
@@ -534,7 +581,9 @@ export function ConversationTimeline({
           <Answer
             startTable={compare}
             visualQuestion={!active && record.complete && record.snapshot?.finishReason==="stop" && !record.citationChecks?.length && !record.rejectedCharts.length ? record.question:undefined}
-            text={pathStart > 0 ? record.text.slice(0, pathStart) : record.text}
+            text={directRead && record.trace?.route === "web-unavailable"
+              ? systemMessage(record.text)
+              : pathStart > 0 ? record.text.slice(0, pathStart) : record.text}
             sources={record.sources}
             externalSources={record.externalSources}
             citationChecks={record.citationChecks}
@@ -643,6 +692,7 @@ export function ConversationTimeline({
                         key={number}
                         type="button"
                         className="assistant-check-source"
+                        aria-label={msg("查看引用")+" "+number+" · "+(source.title||source.path)+" L"+source.startLine}
                         title={source.title ?? undefined}
                         onClick={(event) =>
                           onOpen(source, choices, event.currentTarget)
@@ -802,48 +852,84 @@ export function ConversationTimeline({
       )}
       {path.map((turn, index) => {
         const candidate = selectedCandidate(turn);
+        const siblings = conversation?.turns.filter(x=>x.parentTurnId===turn.parentTurnId) ?? [];
+        const parent = conversation?.turns.find(x=>x.id === turn.parentTurnId);
         if (candidate?.requestId && candidate.requestId === live?.snapshot?.id) return null;
         return (
-          <section className="assistant-turn" id={"review-turn-"+turn.id} key={turn.id}>
-            <div className="chat-question-group">
-              <div
-                className="assistant-question"
-                role="group"
-                aria-label={`${msg("你 · 第")}${index + 1}${msg("轮")}`}
-              >
-                <p>{turn.question}</p>
-              </div>
-              <div className="chat-question-actions">
-                <CopyTextButton text={turn.question} label={translate("复制问题", "Copy question")} />
-                {onRemember&&<button type="button" title={translate("记住这条","Remember this")} aria-label={translate("记住这条","Remember this")} disabled={busy||switching} onClick={()=>onRemember(turn)}><BookMarked size={14}/></button>}
-                <button
-                  type="button"
-                  title={msg("修改问题并分支")}
-                  aria-label={msg("修改问题并分支")}
-                  disabled={busy || switching || conversation?.archived}
-                  onClick={() => onEdit(turn)}
+          <section className="assistant-turn" tabIndex={-1} id={"review-turn-"+turn.id} key={turn.id}>
+            {siblings.length > 1 && <small className="assistant-fork">
+              {translate("问题分支","Question branch")} {siblings.indexOf(turn)+1}/{siblings.length}
+              {parent && " · " + parent.question.slice(0,42)}
+              {candidate && " · " + translate("回答版本","Answer version") + " " + (turn.candidates.indexOf(candidate)+1) + "/" + turn.candidates.length}
+            </small>}
+            {activeEdit?.id === turn.id ? (
+              <InlineQuestionEditor
+                turn={activeEdit}
+                localOnly={editLocalOnly}
+                locked={busy || navigating || !!conversation?.archived}
+                onEdit={onEdit}
+                onDirty={onQuestionEditChange}
+                onClose={sent => {
+                  setEdit(null);
+                  if (sent) {
+                    atBottom.current = true;
+                    scroll.current?.scrollTo?.({ top: scroll.current.scrollHeight });
+                  } else {
+                    requestAnimationFrame(() => {
+                      const action = document.getElementById("review-turn-" + turn.id)
+                        ?.querySelector<HTMLButtonElement>(".chat-edit-trigger");
+                      action?.focus({ preventScroll: true });
+                      action?.scrollIntoView?.({ block: "nearest" });
+                    });
+                  }
+                }}
+              />
+            ) : (
+              <div className="chat-question-group">
+                <div
+                  className="assistant-question"
+                  role="group"
+                  aria-label={translate(`你 · 第${index + 1}轮`, `You · Turn ${index + 1}`)}
                 >
-                  <Pencil size={14} aria-hidden="true" />
-                </button>
-                {onCreateTasks && (
+                  <p>{turn.question}</p>
+                </div>
+                <div className="chat-question-actions has-edit-trigger">
+                  <CopyTextButton text={turn.question} label={translate("复制问题", "Copy question")} />
+                  {onRemember&&<button type="button" title={translate("记住这条","Remember this")} aria-label={translate("记住这条","Remember this")} disabled={busy||switching} onClick={()=>onRemember(turn)}><BookMarked size={14}/></button>}
                   <button
                     type="button"
-                    title={msg("将原话转为任务")}
-                    aria-label={msg("将原话转为任务")}
-                    disabled={busy || switching}
-                    onClick={() =>
-                      onCreateTasks(
-                        turn,
-                        null,
-                        window.getSelection()?.toString() ?? "",
-                      )
-                    }
+                    title={msg("修改问题并分支")}
+                    aria-label={msg("修改问题并分支")}
+                    disabled={busy || switching || conversation?.archived}
+                    className="chat-edit-trigger"
+                    onClick={() => {
+                      atBottom.current = false;
+                      setEdit({ conversation: conversation!.id, turn });
+                    }}
                   >
-                    <ListTodo size={15} aria-hidden="true" />
+                    <Pencil size={14} aria-hidden="true" />
+                    {translate("修改问题", "Edit question")}
                   </button>
-                )}
+                  {onCreateTasks && (
+                    <button
+                      type="button"
+                      title={msg("将原话转为任务")}
+                      aria-label={msg("将原话转为任务")}
+                      disabled={busy || switching}
+                      onClick={() =>
+                        onCreateTasks(
+                          turn,
+                          null,
+                          window.getSelection()?.toString() ?? "",
+                        )
+                      }
+                    >
+                      <ListTodo size={15} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
             {candidate &&
               renderAnswer(
                 answerRecord(conversation!, turn, candidate, root, mode),
@@ -948,14 +1034,15 @@ export function ConversationTimeline({
                 <button
                   key={t.id}
                   disabled={busy || switching}
-                  onClick={() => onBranch(t)}
+                  onClick={() => { requestedBranch.current = t.id; onBranch(t); }}
                 >
                   {t.question}
+                  <small> · #{conversation.turns.indexOf(t)+1} · {conversation.turns.find(x=>x.id===t.parentTurnId)?.question.slice(0,42) ?? translate("起点","Start")}</small>
                 </button>
               ))}
           </details>
         )}
-      {unread && (
+      {unread && !activeEdit && (
         <button
           className="assistant-latest"
           onClick={() => {
@@ -1030,6 +1117,21 @@ function ReplyActions({
     );
   }, [expanded]);
 
+  const [passageReady, setPassageReady] = useState(false);
+  useEffect(() => {
+    const reply = holder.current?.closest(".chat-reply");
+    const answer = reply?.querySelector(".answer-text");
+    if (!answer) return;
+    function selected() {
+      const range = window.getSelection();
+      const inside = !!range && !range.isCollapsed && !!answer?.contains(range.anchorNode) && !!answer.contains(range.focusNode);
+      if (inside) passage.current = capturePassage(answer ?? null, source);
+      setPassageReady(inside);
+    }
+    document.addEventListener("selectionchange",selected);
+    return () => document.removeEventListener("selectionchange",selected);
+  },[source]);
+
   // Native button focus can clear the selected passage before a click fires.
   function rememberPassage() {
     const answer = holder.current?.closest(".chat-reply")?.querySelector(".answer-text");
@@ -1053,6 +1155,9 @@ function ReplyActions({
         }
       }}
     >
+      <div hidden={!passageReady} className="selection-actions" onMouseDown={e=>e.preventDefault()}>
+        {followup(() => passage.current)}
+      </div>
       <div
         className="chat-action-row"
         role="group"
@@ -1068,7 +1173,7 @@ function ReplyActions({
             <button
               type="button"
               aria-label={msg("保存为文档")}
-              title={msg("保存为文档")}
+              title={translate("整篇保存为文档，保留来源","Save full answer with sources")}
               onClick={onSave}
             >
               <FilePlus2 size={16} aria-hidden="true" />
@@ -1091,7 +1196,8 @@ function ReplyActions({
                 onCreateTask(passage.current.insideAnswer ? passage.current.text : "");
                 passage.current = {text:""};
               }}><ListTodo size={15} aria-hidden /></button>}
-            {!onInspect && revision}
+            {Array.from(source).length > 12000 && <small>{translate("长文请选段后定向改写","Select a passage to revise a long answer")}</small>}
+            {revision}
             {onOrganize && (
               <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
                 <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
@@ -1101,7 +1207,7 @@ function ReplyActions({
               <button
                 type="button"
                 aria-label={msg("重新生成")}
-                title={msg("重新生成")}
+                title={translate("重新生成 · 将再次请求服务","Regenerate · Sends another request")}
                 disabled={retryDisabled}
                 onClick={onRetry}
               >
@@ -1135,6 +1241,7 @@ function ReplyActions({
                 {translate("复制 Markdown 与来源", "Copy Markdown with sources")}
               </button>
             )}
+            {hasText && (onDecision || onTopic || onCreateTask) && <small>{translate("保存到…","Save to…")}</small>}
             {hasText && onDecision && <button type="button" disabled={taskDisabled} onClick={()=>choose(onDecision)}>
               {translate("记下这次决定","Record a decision")}
             </button>}
@@ -1147,7 +1254,7 @@ function ReplyActions({
                 {msg("插入正文")}
               </button>
             )}
-            {onInspect && revision}
+
             {!onInspect && onCreateTask && (
               <button
                 type="button"

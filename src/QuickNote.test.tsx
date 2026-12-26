@@ -84,3 +84,44 @@ test("no space is created until save, even two clicks create one", async () => {
   );
   expect(invoke).toHaveBeenCalledTimes(2);
 });
+
+test("recovered quick notes never silently switch an archived space to a new empty library", async () => {
+  const p = props();
+  const {unmount} = render(<QuickNote {...p}/>);
+  type("新任务");
+  unmount();
+  render(<QuickNote {...p} projects={[]}/>);
+  expect(screen.getByText(/已恢复此设备.*手记/)).toBeTruthy();
+  const save = screen.getByRole<HTMLButtonElement>("button",{name:"保存笔记"});
+  expect(save.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"改存新空间「我的笔记」"}));
+  expect(save.disabled).toBe(false);
+  fireEvent.keyDown(screen.getByLabelText("快记正文"),{key:"Enter",metaKey:true,repeat:true});
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("an interrupted write blocks accidental second submission",async()=>{
+  const p=props();render(<QuickNote {...p}/>);
+  type("不要重复");
+  vi.mocked(invoke).mockRejectedValueOnce("文档创建中断，请核对文档库");
+  fireEvent.click(screen.getByText("保存笔记"));
+  await screen.findByText("已核对，继续编辑");
+  cleanup();
+  render(<QuickNote {...p}/>);
+  fireEvent.keyDown(screen.getByLabelText("快记正文"),{key:"Enter",metaKey:true});
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect((screen.getByText("保存笔记") as HTMLButtonElement).disabled).toBe(true);
+});
+test("a failed draft removal cannot revive a committed note",async()=>{
+  const p=props();render(<QuickNote {...p}/>);
+  type("已保存在本地");
+  const remove=vi.spyOn(Storage.prototype,"removeItem").mockImplementation(()=>{throw Error("blocked")});
+  try {
+    vi.mocked(invoke).mockResolvedValueOnce({id:"written"});
+    fireEvent.click(screen.getByText("保存笔记"));
+    await waitFor(()=>expect(p.saved).toHaveBeenCalledTimes(1));
+    cleanup();
+    render(<QuickNote {...p}/>);
+    expect((screen.getByLabelText("快记正文") as HTMLTextAreaElement).value).toBe("");
+  } finally { remove.mockRestore(); }
+});

@@ -578,6 +578,11 @@ fn ambient_topic(
     {
         return Ok(false);
     }
+    // A pasted public link is its own subject. Merely having an editor
+    // open must not send the document alongside it.
+    if web_retrieval::direct_links(question).is_some() {
+        return Ok(true);
+    }
     match classify(question, previous) {
         // The operation ("summarize", "say in one sentence") alone is NOT
         // a source reference. A self-contained topic stays in ordinary chat
@@ -650,6 +655,7 @@ pub(crate) async fn plain_answer(
     request: &str,
     options: &Options,
     access: WebAccess,
+    web_scope: &assistant::web_policy::WebScope,
 ) -> Result<ChatResponse, String> {
     // Only source-free turns collected by brief::load may cross this boundary.
     let mut free = assistant::Started {
@@ -662,7 +668,8 @@ pub(crate) async fn plain_answer(
         prompt_question: question.into(),
         scope: None,
         sources: Some(Selection::default()),
-        web_access: if generic(question) || plain_followup(question) {
+        web_access: if (generic(question) || plain_followup(question))
+            && web_retrieval::direct_links(question).is_none() {
             WebAccess::LocalOnly
         } else {
             access
@@ -678,7 +685,7 @@ pub(crate) async fn plain_answer(
     if free.drafting_requests.is_empty() && previous.is_some_and(generic) && branch.is_none() {
         free.drafting_requests.push(previous.unwrap().to_owned());
     }
-    let mut response = super::general_inner(app, state, &free, request, "keyword", options).await?;
+    let mut response = super::general_inner(app, state, &free, request, "keyword", options, web_scope).await?;
     if response.external_sources.is_empty() {
         if let Some(t) = response.trace.as_mut() {
             t.steps.push("普通问答 · 未使用资料".into());

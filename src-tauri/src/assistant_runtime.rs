@@ -8,6 +8,7 @@ use crate::{
 };
 use std::{collections::HashSet, sync::atomic::Ordering, time::Duration};
 use tauri::Emitter;
+use assistant::web_policy::WebScope;
 
 #[path = "document_reading.rs"]
 pub(crate) mod reading;
@@ -21,6 +22,8 @@ pub(crate) mod local_lookup;
 mod general_prompt;
 #[path = "nearest.rs"]
 mod nearest;
+#[path = "assistant_runtime/direct_links.rs"]
+pub(crate) mod direct_links;
 
 #[derive(Default)]
 pub struct WebTurn {
@@ -29,6 +32,7 @@ pub struct WebTurn {
     pub expected: bool,
     pub warning: Option<String>,
     examined: Option<usize>,
+    direct: Option<direct_links::Kind>,
 }
 
 pub fn progress(app: &tauri::AppHandle, request_id: &str, stage: &str, detail: &str) {
@@ -124,6 +128,9 @@ fn revises_draft(request: &str) -> bool {
 /// Only an explicit request for public information can add the web planner.
 /// Ignore quoted instructions from the material itself.
 pub(crate) fn scoped_web_requested(question: &str) -> bool {
+    if web_retrieval::direct_links(question).is_some() {
+        return true;
+    }
     let (request, _) = request_text(question);
     !web_retrieval::explicitly_offline(question)
         && [
@@ -249,7 +256,49 @@ pub async fn web(
     question: &str,
     request_id: &str,
     access: WebAccess,
+    scope: &WebScope,
 ) -> WebTurn {
+    // Only the current raw question reaches this point. A failed, cancelled
+    // or forbidden direct read must never become a planner or search request.
+    if let Some(read) = direct_links::read(app, state, question, request_id, access, scope).await {
+        return read;
+    }
+    // A link present only inside an example, code or quoted passage is not
+    // a search instruction. Never send that passage to a web planner.
+    if question.to_ascii_lowercase().contains("http://") || question.to_ascii_lowercase().contains("https://") {
+        return WebTurn::default();
+    }
+    let cancel = &crate::chat_runs::cancel(state);
+    let plan = async {
+        let key = crate::model_catalog::chat_key(state, &config, cancel).await?;
+        if !web_retrieval::is_enabled(state) || !scope.allows(state) {
+            return Err("本轮未搜索公开网页，公开信息未核验。".into());
+        }
+        providers::complete_json(&state.client, config, key.as_deref(),
+            r#"只根据当前问题判断是否需要查询公开网页。时效性公开事实、官网核对和明确要求的公开来源需要查。仅因要求排名或比较不需要查。稳定常识、规划、文学、写作、翻译、概念解释和内部材料问题通常不需要。用户限定仅用指定材料或不联网时返回 false。仅输出 JSON {"search":true,"query":"可公开查询的短语"} 或 {"search":false,"query":""}。查询词应取自用户当前问题，去除私人信息、路径和标识；无法提取安全的公开目标时返回 false。"#,
+            &question.chars().take(1500).collect::<String>(), cancel).await
+    };
+    dispatch_web(app, state, question, request_id, access, scope, plan, |query| {
+        web_retrieval::search(state, query, cancel, scope)
+    }).await
+}
+
+// Inject only the two transports. Planning and search have separate permission
+// checks because a space rule can change during an outstanding model request.
+async fn dispatch_web<P, F>(
+    app: Option<&tauri::AppHandle>,
+    state: &AppState,
+    question: &str,
+    request_id: &str,
+    access: WebAccess,
+    scope: &WebScope,
+    plan: P,
+    search: impl FnOnce(web_retrieval::PublicQuery) -> F,
+) -> WebTurn
+where
+    P: std::future::Future<Output = Result<serde_json::Value, String>>,
+    F: std::future::Future<Output = Result<web_retrieval::WebResults, String>>,
+{
     let expected = match web_route(question, access) {
         WebRoute::Skip => return WebTurn::default(),
         WebRoute::Blocked => {
@@ -266,19 +315,15 @@ pub async fn web(
         warning: expected.then(|| reason.to_string()),
         ..Default::default()
     };
+    if !scope.allows(state) {
+        return unavailable("本轮未搜索公开网页，公开信息未核验。");
+    }
     if !web_retrieval::is_enabled(state) {
         return unavailable("自动联网尚未配置或已关闭，公开时效资料未核验。");
     }
     if let Some(app) = app {
         progress(app, request_id, "planning", "正在判断本轮需要哪些来源");
     }
-    let cancel = &crate::chat_runs::cancel(state);
-    let plan = async {
-        let key = crate::model_catalog::chat_key(state, &config, cancel).await?;
-        providers::complete_json(&state.client, config, key.as_deref(),
-            r#"只根据当前问题判断是否需要查询公开网页。时效性公开事实、官网核对和明确要求的公开来源需要查。仅因要求排名或比较不需要查。稳定常识、规划、文学、写作、翻译、概念解释和内部材料问题通常不需要。用户限定仅用指定材料或不联网时返回 false。仅输出 JSON {"search":true,"query":"可公开查询的短语"} 或 {"search":false,"query":""}。查询词应取自用户当前问题，去除私人信息、路径和标识；无法提取安全的公开目标时返回 false。"#,
-            &question.chars().take(1500).collect::<String>(), cancel).await
-    };
     let plan = crate::request_receipt::structured(crate::request_receipt::Service::WebPlan, plan);
     let plan = match tokio::time::timeout(Duration::from_secs(5), plan).await {
         Ok(Ok(value)) => value,
@@ -297,10 +342,13 @@ pub async fn web(
             }
         }
     };
+    if !web_retrieval::is_enabled(state) || !scope.allows(state) {
+        return unavailable("本轮未搜索公开网页，公开信息未核验。");
+    }
     if let Some(app) = app {
         progress(app, request_id, "web_search", "正在搜索网页并核对公开来源");
     }
-    finish_web_search(web_retrieval::search(state, query, cancel).await, expected)
+    finish_web_search(search(query).await, expected)
 }
 
 fn finish_web_search(result: Result<web_retrieval::WebResults, String>, expected: bool) -> WebTurn {
@@ -710,6 +758,10 @@ fn selected_note_lines(
 }
 
 pub fn record_web_search(trace: &mut Trace, web: &WebTurn) {
+    if let Some(kind) = web.direct {
+        trace.steps.push(kind.step(web.evidence.len()));
+        return;
+    }
     if let Some(examined) = web.examined {
         trace
             .steps
@@ -768,7 +820,11 @@ pub async fn general(
 ) -> Result<ChatResponse, String> {
     let selection = started.sources.as_ref().ok_or("本轮资料范围未保存")?;
     let standalone = selection.is_empty();
+    let web_scope = WebScope::for_turn(assistant::GENERAL_OWNER, Some(started), memory.reading_mode);
     let q=&started.grounded_question;
+    if let Some(blocked) = direct_links::preflight(state, q, started.web_access, &web_scope)? {
+        return Ok(blocked);
+    }
     if !standalone && crate::candidate_reading::knowledge::excluded(q) && !reading::explicitly_chat(q) {
         return Ok(reading::blocked(crate::candidate_reading::knowledge::EXCLUSION_NOTICE,None));
     }
@@ -861,11 +917,12 @@ pub async fn general(
                 request,
                 memory,
                 access,
+                &web_scope,
             )
             .await;
         }
     }
-    general_inner(app, state, started, request, mode, memory).await
+    general_inner(app, state, started, request, mode, memory, &web_scope).await
 }
 
 async fn general_inner(
@@ -875,6 +932,7 @@ async fn general_inner(
     request: &str,
     mode: &str,
     memory: &assistant::memory::Options,
+    web_scope: &WebScope,
 ) -> Result<ChatResponse, String> {
     let generation = crate::chat_runs::generation(state);
     let settings = crate::chat_runs::settings(state)?;
@@ -1383,7 +1441,7 @@ async fn general_inner(
             // A public lookup cannot resolve a missing or stale local referent.
             WebTurn::default()
         } else {
-            web(app, state, &config, question, request, access).await
+            web(app, state, &config, question, request, access, web_scope).await
         })
     })?;
     let (
@@ -1404,7 +1462,10 @@ async fn general_inner(
     };
     crate::space_rules::record(&mut trace,revision);
     record_web_search(&mut trace, &web);
-    if let Some(warning) = web.warning {
+    if let Some(blocked) = web.unavailable(state, &trace.steps)? {
+        return Ok(blocked);
+    }
+    if let Some(warning) = web.warning.clone() {
         notices.push(warning);
     }
     let selected_scope = !selection.is_empty();
@@ -1414,7 +1475,10 @@ async fn general_inner(
         && (reading::editing_followup(&request_body) || transforms_text(&request_body));
     let matching = !grounded && !revision && nearest::requested(&request_body);
     let plain_system;
-    let system = if grounded {
+    let system = if web.direct.is_some() {
+        plain_system = format!("{}\n{}", providers::ANSWER_SYSTEM, direct_links::GUIDANCE);
+        plain_system.as_str()
+    } else if grounded {
         providers::ANSWER_SYSTEM
     } else {
         plain_system = if matching {
@@ -1506,7 +1570,7 @@ async fn general_inner(
             excerpted: history.shortened,
         });
     }
-    if (grounded && topic.is_none() && selected_scope && (transform || revises_draft(&request_body)))
+    if (grounded && web.direct.is_none() && topic.is_none() && selected_scope && (transform || revises_draft(&request_body)))
         || (!grounded && history.messages.is_empty() && started.previous_answer.is_none()
             && (started.conversation_id.is_empty() || revises_draft(&request_body)
                 || reading::editing_followup(&request_body))) {
@@ -1663,6 +1727,9 @@ async fn general_inner(
         budget.saturating_sub(note_reserve),
         &mut trace.unread,
     );
+    if web.direct.is_some() && !selected_scope {
+        direct_links::fit_input(&web.evidence, &mut external, &mut trace.unread, budget);
+    }
     if (read_selected || !facet_refs.is_empty()) && !used_related {
         let complete: Vec<_> = facet_refs
             .iter()
@@ -1702,6 +1769,9 @@ async fn general_inner(
     }
     let has_local = external.iter().any(|e| e.metadata.kind != "web");
     let has_web = external.iter().any(|e| e.metadata.kind == "web");
+    if web.direct.is_some() && !has_web {
+        return Ok(direct_links::no_evidence(direct_links::NO_ROOM, &trace.steps));
+    }
     if adaptive && has_local {
         if let Some(reason)=knowledge::literal_gap(question,external.iter().filter(|s|s.metadata.kind!="web").map(|s|s.text.as_str())){
             return Ok(reading::blocked(&reason,None));
@@ -1781,7 +1851,12 @@ async fn general_inner(
     let remaining = config.context_chars.saturating_sub(
         conversation_cost + prompt.chars().count() + context.chars().count() + 120,
     );
-    let (preferences, usage) = assistant::memory::compose(data, &owner, None, memory, remaining.saturating_sub(decision_len));
+    let (preferences, usage) = if web.direct.is_some() && !selected_scope {
+        (String::new(), None)
+    } else {
+        let (preferences, usage) = assistant::memory::compose(data, &owner, None, memory, remaining.saturating_sub(decision_len));
+        (preferences, Some(usage))
+    };
     prompt.push_str(&preferences);
     let mut user = if grounded { format!("资料开始\n{context}\n资料结束\n\n问题：{prompt}") } else { prompt };
     let partial = if !has_web {
@@ -1795,7 +1870,8 @@ async fn general_inner(
         None
     };
     check_topic()?;
-    if (adaptive || memory.decision.is_some()) && !approval.current(state,&config)? {
+    web.verify_read(state, web_scope)?;
+    if (adaptive || web.direct.is_some() || memory.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -1868,14 +1944,15 @@ async fn general_inner(
             pixels.as_ref().map(|(bytes, _)| bytes.as_str()),
             if grounded { providers::ReplyKind::Grounded } else { providers::ReplyKind::General },
             &crate::chat_runs::cancel(state),
-            app.filter(|_| !matching && !check_numbers && topic.is_none() && memory.decision.is_none()),
+            app.filter(|_| web.direct.is_none() && !matching && !check_numbers && topic.is_none() && memory.decision.is_none()),
             request,
         ),
     )
     .await?;
     check_topic()?;
     if let Some(decision)=&memory.decision { decision.block(state,&owner,&config)?; }
-    if (adaptive || memory.decision.is_some()) && !approval.current(state,&config)? {
+    web.verify_read(state, web_scope)?;
+    if (adaptive || web.direct.is_some() || memory.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !crate::candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -1935,6 +2012,7 @@ async fn general_inner(
             external.get(id - 1).map(|e| e.text.clone())
         });
     }
+    web.verify_citations(&output.text, &external)?;
     Ok(response(
         finish,
         output.text,
@@ -1942,7 +2020,7 @@ async fn general_inner(
         external,
         trace,
         notices,
-        Some(usage),
+        usage,
         &local_mode,
         &rank_used,
     ))
