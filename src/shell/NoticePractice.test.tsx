@@ -55,3 +55,22 @@ test("an archived practice destination requires a new choice, preserving the use
     ),
   );
 });
+
+test("browsing exits directly, edited tasks survive Escape and only an explicit discard ends practice", async () => {
+  const close = vi.fn(), save = vi.fn();
+  render(<NoticePractice spaces={[{id:"a", title:"手记"}]} initialProject="a" close={close} save={save}/>);
+  fireEvent.click(screen.getByLabelText("关闭练习"));
+  expect(close).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:/周五/}));
+  fireEvent.click(screen.getByText("应用这处修订"));
+  fireEvent.change(screen.getByRole("textbox"), {target:{value:"保留的练习任务"}});
+  fireEvent.keyDown(screen.getByRole("textbox"),{key:"Escape"});
+  fireEvent.click(await screen.findByRole("button",{name:"继续练习"}));
+  expect(screen.getByDisplayValue("保留的练习任务")).toBeTruthy();
+  expect(close).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("撤销修订"));
+  fireEvent.click(screen.getByLabelText("关闭练习"));
+  fireEvent.click(screen.getByRole("button",{name:"放弃练习"}));
+  expect(close).toHaveBeenCalledTimes(2);
+  expect(save).not.toHaveBeenCalled();
+});

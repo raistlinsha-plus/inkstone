@@ -1,0 +1,105 @@
+.modal.desk-groups {
+  width: min(610px, calc(100vw - 24px));
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 18px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.desk-groups :is(header, .dg-line, li, label, .text-button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.desk-groups :is(header, .dg-line) {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.desk-groups header {
+  border-bottom: 1px solid var(--ui-line);
+  padding-bottom: 10px;
+}
+.desk-groups
+  :is(header strong, .dg-line span, .dg-line input, .dg-line select) {
+  flex: 1 1 155px;
+  min-width: 0;
+  max-width: 100%;
+}
+.desk-groups fieldset {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  gap: 10px;
+}
+.desk-groups .dg-members,
+.desk-groups .dg-choices {
+  padding: 0;
+  margin: 0;
+  max-height: clamp(120px, 24vh, 218px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--ui-line);
+  scroll-padding-block: 6px;
+}
+.desk-groups .dg-choices label,
+.desk-groups .dg-members li {
+  min-height: 36px;
+  padding: 5px 8px;
+}
+.desk-groups .dg-members li[aria-current="true"] {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.desk-groups .dg-members :is(span, .dg-open) {
+  flex: 1;
+  min-width: 0;
+}
+.desk-groups :is(svg, input[type="checkbox"], .icon-button) {
+  flex: none;
+}
+.desk-groups input[type="checkbox"] {
+  accent-color: var(--ui-accent);
+}
+.desk-groups .dg-open {
+  text-align: start;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.desk-groups .dg-choices label:has(input:enabled),
+.desk-groups .dg-open:enabled {
+  cursor: pointer;
+}
+.desk-groups :is(.dg-choices label, .dg-members li):hover {
+  background: var(--ui-hover);
+}
+.desk-groups button:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+.desk-groups button[aria-pressed="true"] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk-groups :is(small, p) {
+  color: var(--ui-muted);
+  line-height: 1.6;
+  margin: 0;
+}
+.desk-groups .button {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

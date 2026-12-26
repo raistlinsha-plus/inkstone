@@ -120,7 +120,12 @@ fn check(d: &Draft) -> Result<(), String> {
                 || !matches!(a.role.as_str(), "support" | "against" | "context")
                 || d.anchors[..i]
                     .iter()
-                    .any(|b| b.document_id == a.document_id)
+                    .any(|b| {
+                        b.document_id == a.document_id
+                            && (d.comparison
+                                || b.hash != a.hash
+                                || (b.start_line == a.start_line && b.end_line == a.end_line))
+                    })
         })
     {
         return Err(INVALID.into());
@@ -548,6 +553,29 @@ mod tests {
                 anchors: vec![self.add("甲.md", "项目：北岸阅读计划（P-17）\n预算：1200元")],
             }
         }
+    }
+    #[test]
+    fn same_note_can_supply_distinct_decision_evidence_but_not_two_comparison_slots() {
+        let f = Fixture::new();
+        let mut d = f.draft();
+        d.anchors[0].end_line = 1;
+        d.anchors[0].role = "support".into();
+        let mut next = d.anchors[0].clone();
+        next.start_line = 2;
+        next.end_line = 2;
+        next.role = "against".into();
+        d.anchors.push(next);
+        let record = put(&f.state, "inbox", d.clone()).unwrap();
+        assert_eq!(record.references.len(), 2);
+        assert_eq!(record.references[1].quote, "预算：1200元");
+        assert_eq!(record.draft.anchors[1].role, "against");
+        validate_snapshot(&store(&f.state.data_dir).unwrap()).unwrap();
+        d.comparison = true;
+        assert!(check(&d).is_err());
+        d.comparison = false;
+        d.anchors[1].start_line = 1;
+        d.anchors[1].end_line = 1;
+        assert!(check(&d).is_err());
     }
     #[test]
     fn decision_reopen_conflict_reanchor_and_validate_backup() {

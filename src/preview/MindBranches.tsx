@@ -39,7 +39,7 @@ export default function MindBranches({tree,open}:{tree:CanvasNode;open?:()=>void
    <button disabled={page+1>=pages} onClick={()=>setPage(page+1)}>{t("下一组","Next")}</button>
    {open&&<button onClick={open}>{t("打开源码","Open source")}</button>}
   </div>
-  <small>{t("大图分组只读 · 点击节点聚焦，导出只包含当前画面","Read-only groups · Select a node to focus. Export includes only this view.")}</small>
-  {term&&!pages?<p>{t("没有匹配的节点","No matching topics")}</p>:<Graph key={JSON.stringify([root.id,page,term])} canvas kind="mindmap" tree={root} source={root.label} onNode={enter}/>}
+  <small>{t("大图已分组以保持流畅 · 当前分组只读，点击节点聚焦，导出只包含当前画面","Read-only groups · Select a node to focus. Export includes only this view.")}</small>
+  {term&&!pages?<p>{t("没有匹配的节点","No matching topics")}</p>:<Graph key={JSON.stringify([root.id,page,term])} exportNodes={1+root.children.length} canvas kind="mindmap" tree={root} source={root.label} onNode={enter}/>}
  </section>;
 }

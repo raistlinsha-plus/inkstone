@@ -263,3 +263,62 @@
 .image-gen-recolor { display: flex; gap: .8rem; align-items: center; }
 .image-gen-recolor button { flex: none; color: var(--ui-accent); border: 1px solid var(--ui-line); border-radius: 7px; padding: .4rem .65rem; }
 .image-gen-recolor small { line-height: 1.6; }
+
+.studio-compare-slots, .studio-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  margin-block: 6px;
+}
+.studio-compare-slots > button {
+  display: flex;
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-muted);
+}
+.studio-compare-slots > button:enabled {
+  border-style: solid;
+  color: var(--ui-accent);
+}
+.studio-compare-slots > button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.studio-compare-slots img, .ink-note-thumbnail img {
+  object-fit: cover;
+  border-radius: 6px;
+}
+.ink-note-thumbnail {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  min-height: 46px;
+}
+.studio-steps > span {
+  flex: 1 1 auto;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  border-block-start: 2px solid var(--ui-line);
+  padding-block-start: 5px;
+}
+.studio-steps > span[data-done="true"] {
+  color: var(--ui-accent);
+  border-color: currentColor;
+}
+.image-region-fields input[aria-invalid="true"] { border-color: var(--ui-danger, #b84432); }
+.image-region [role="alert"] { color: var(--ui-danger, #b84432); }
+.image-generation .studio-submit-scope, .note-image-target p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  line-height: 1.5;
+}

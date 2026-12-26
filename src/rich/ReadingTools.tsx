@@ -8,6 +8,8 @@ import {
   GripVertical,
   Search,
   SlidersHorizontal,
+  Maximize2,
+  Minimize2,
   X,
 } from "lucide-react";
 import { translate as t, msg } from "../i18n";
@@ -225,6 +227,22 @@ export function SectionList({
     count: number;
   }>();
   const drag = useRef<number | null>(null);
+  const destination=useRef<{text:string;index:number}|null>(null);
+  useEffect(()=>{
+    const pending=destination.current;
+    if(!pending || text!==pending.text || !titles[pending.index])return;
+    destination.current=null;
+    jump(titles[pending.index].line);
+  },[text,titles,jump]);
+  function pathAt(index:number){
+    const path=[titles[index].label];
+    let depth=titles[index].depth;
+    for(let i=index-1;i>=0 && depth>1;i--){
+      if(titles[i].depth>=depth)continue;
+      path.unshift(titles[i].label);depth=titles[i].depth;
+    }
+    return path.join(" › ")+" · L"+titles[index].line;
+  }
   const preview = (from: number, to: number) => {
     const r = moveSection(text, titles, from, to);
     if (r) setMove({ ...r, from, to, base: text });
@@ -285,6 +303,8 @@ export function SectionList({
         </button>
         <button
           className="ed-grip"
+          aria-label={t("移动整节","Move section")+" · "+h.label+" · L"+h.line}
+          aria-keyshortcuts="ArrowUp ArrowDown"
           title={t(
             "拖动同级整节，或按 ↑ ↓ 移动",
             "Drag a sibling section or use ↑ ↓",
@@ -325,7 +345,7 @@ export function SectionList({
         >
           <h3>{t("移动整节", "Move section")}</h3>
           <p>
-            {titles[move.from]?.label} → {titles[move.to]?.label}{" "}
+            {titles[move.from] && pathAt(move.from)} → {titles[move.to] && pathAt(move.to)}{" "}
             {move.from < move.to ? t("之后", "after") : t("之前", "before")}
           </p>
           <p>
@@ -342,6 +362,13 @@ export function SectionList({
               className="primary"
               disabled={move.base !== text}
               onClick={() => {
+                let index=move.to;
+                if(move.from<move.to){
+                  index++;
+                  while(index<titles.length && titles[index].depth>titles[move.to].depth)index++;
+                  index-=move.count;
+                }
+                destination.current={text:move.next,index};
                 apply(move.base, move.next);
                 fold([]);
                 setMove(undefined);
@@ -355,6 +382,8 @@ export function SectionList({
     </nav>
   );
 }
+
+import ReplaceReview from "./ReplaceReview";
 
 export function FindPanel({
   text,
@@ -457,6 +486,7 @@ export function FindPanel({
       </button>
       <button
         disabled={!results.length || limited}
+        title={limited ? t("超过 10000 处，请缩小搜索范围", "Over 10,000 matches. Narrow your search.") : undefined}
         onClick={() => setReview(text)}
       >
         {t("预览全部", "Preview all")}
@@ -464,55 +494,8 @@ export function FindPanel({
       <button aria-label={msg("关闭")} onClick={close}>
         <X size={16} />
       </button>
-      {review !== undefined && (
-        <ModalDialog
-          label={t("替换预览", "Preview replacements")}
-          className="ed-move"
-          onClose={() => setReview(undefined)}
-        >
-          <h3>
-            {t("替换预览", "Preview replacements")} · {results.length}
-          </h3>
-          <p>
-            {term} → {replace || t("删除", "Remove")}
-          </p>
-          <div>
-            {results.slice(0, 30).map((at) => (
-              <p key={at}>
-                {text.slice(Math.max(0, at - 26), at)}
-                <del>{term}</del> <mark>{replace}</mark>
-                {text.slice(at + term.length, at + term.length + 26)}
-              </p>
-            ))}
-          </div>
-          {results.length > 30 && (
-            <small>{t("仅展示前 30 处", "First 30 shown")}</small>
-          )}
-          <footer>
-            <button className="secondary" onClick={() => setReview(undefined)}>
-              {msg("取消")}
-            </button>
-            <button
-              className="primary"
-              disabled={
-                review !== text ||
-                text.length + (replace.length - term.length) * results.length >
-                  32 * 1024 * 1024
-              }
-              onClick={() => {
-                apply(
-                  text,
-                  text.replaceAll(term, () => replace),
-                );
-                setReview(undefined);
-                setActive(0);
-              }}
-            >
-              {t("全部替换", "Replace all")}
-            </button>
-          </footer>
-        </ModalDialog>
-      )}
+      {review !== undefined && <ReplaceReview original={review} current={text} term={term} replacement={replace}
+        close={() => setReview(undefined)} onApply={next => {apply(review,next);setReview(undefined);setActive(0)}}/>}
     </div>
   );
 }
@@ -526,6 +509,28 @@ export function WritingMenu({
 }) {
   const [open, toggle] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Keep the surrounding panels mounted, including unsettled forms and scroll positions.
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    const editor = root.current;
+    if (!editor) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "F8" || event.repeat || event.defaultPrevented || event.altKey ||
+          event.metaKey || event.shiftKey || event.ctrlKey || isImeEvent(event) ||
+          document.querySelector('[aria-modal="true"]') || editor.closest("[hidden],[inert]")) return;
+      event.preventDefault();
+      setReading(value => !value);
+      toggle(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [root]);
+  useEffect(() => {
+    const editor = root.current;
+    if (!editor || !reading) return;
+    editor.dataset.readingFocus = "true";
+    return () => { delete editor.dataset.readingFocus; };
+  }, [root, reading]);
   const [pref, set] = useState(() => {
     try {
       return (
@@ -538,6 +543,7 @@ export function WritingMenu({
   useEffect(() => {
     if (!root.current) return;
     const el = root.current;
+    el.dataset.noteFont = pref.font === "serif" || pref.font === "sans" ? pref.font : "default";
     el.dataset.typewriter = pref.follow ? "true" : "false";
     el.dataset.focusWriting = pref.focus ? "true" : "false";
     el.style.setProperty(
@@ -576,6 +582,14 @@ export function WritingMenu({
       >
         <SlidersHorizontal size={16} />
       </button>
+      <button type="button" className="ed-reading-toggle"
+        aria-label={reading ? t("恢复周边面板","Restore panels") : t("专注阅读","Focus reading")}
+        title={(reading ? t("恢复周边面板","Restore panels") : t("专注阅读","Focus reading"))+" · F8"}
+        aria-keyshortcuts="F8" aria-pressed={reading}
+        onClick={() => { setReading(value => !value); toggle(false); }}>
+        {reading ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+      </button>
+      {pref.focus && <button type="button" className="ed-exit-focus" onClick={()=>{set({...pref,focus:false});toggle(false)}}>{t("退出专注","Exit focus")}</button>}
       {open && (
         <div className="ed-view-menu">
           <button
@@ -585,7 +599,7 @@ export function WritingMenu({
             }}
           >
             <Search size={14} />
-            {t("查找与替换", "Find and replace")} <kbd>⌘F</kbd>
+            {t("查找与替换", "Find and replace")} <kbd>{/Mac/i.test(navigator.platform) ? "⌘F" : "Ctrl + F"}</kbd>
           </button>
           <label>
             {t("阅读宽度", "Page width")}
@@ -602,6 +616,14 @@ export function WritingMenu({
               <option value="narrow">{t("窄", "Narrow")}</option>
               <option value="">{t("标准", "Standard")}</option>
               <option value="wide">{t("宽", "Wide")}</option>
+            </select>
+          </label>
+          <label>
+            {t("正文字体", "Text font")}
+            <select value={pref.font ?? ""} onChange={event => set({ ...pref, font: event.target.value })}>
+              <option value="">{t("默认", "Default")}</option>
+              <option value="sans">{t("无衬线", "Sans serif")}</option>
+              <option value="serif">{t("衬线", "Serif")}</option>
             </select>
           </label>
           <label>

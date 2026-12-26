@@ -11,12 +11,72 @@ import { afterEach, expect, test, vi } from "vitest";
 import { useState } from "react";
 import { chartTemplate } from "../content/chart";
 import Chart from "./Chart";
-import Graph from "./Graph";
+import Graph, { diagramProblem } from "./Graph";
+import Markdown from "./Markdown";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   delete document.documentElement.dataset.theme;
 });
+test("a completed answer previews retrieval labels as SVG text without changing Mermaid code", () => {
+  const source = [
+    "flowchart TD",
+    "A[用户提问<br>Query] --> B[多路检索 (Hybrid)]",
+    "B --> C[关键词检索<br/>BM25]",
+    'B --> D["向量检索<br />Embedding (语义)"]',
+    "B --> E[图谱<BR  />关系（实体）]",
+    "E -->|合并<br>RRF| F{重排 (Rerank)}",
+    "F --> G[(资料库)] --> H((已完成))",
+    "H --> I([问题 (Query)]) --> J[\"\x60第一行<br>第二行\x60\"]",
+  ].join("\n");
+  const answer = `~~~mermaid\n${source}\n~~~`;
+  const { rerender } = render(<Markdown readOnly path="" source={answer} pending />);
+  expect(screen.queryByTitle("Mermaid 本地预览")).toBeNull();
+  expect(document.querySelector("code")?.textContent).toContain(source);
+  rerender(<Markdown readOnly path="" source={answer} />);
+  const iframe = screen.getByTitle("Mermaid 本地预览") as HTMLIFrameElement;
+  expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+  const posted = vi.spyOn(iframe.contentWindow!, "postMessage");
+  fireEvent.load(iframe);
+  expect(posted.mock.calls[0][0].source).toBe([
+    "flowchart TD",
+    'A[用户提问\\nQuery] --> B["多路检索 (Hybrid)"]',
+    "B --> C[关键词检索\\nBM25]",
+    'B --> D["向量检索\\nEmbedding (语义)"]',
+    "B --> E[图谱\\n关系（实体）]",
+    'E -->|合并\\nRRF| F{"重排 (Rerank)"}',
+    "F --> G[(资料库)] --> H((已完成))",
+    'H --> I(["问题 (Query)"]) --> J["\x60第一行\n第二行\x60"]',
+  ].join("\n"));
+});
+
+test("only literal line breaks within flowchart labels are accepted", () => {
+  expect(diagramProblem("graph LR\nA[输入<br />检索] --> B[完成]")).toBeNull();
+  for (const bad of [
+    "<br onclick=x>", "<BR style='x'/>", "<br / >", "</br>", "<break>",
+    "<br/><script>x</script>", "<br><img src=x>", "<br />https://example.test",
+    "<br>url(x)", "<br>@import x", "<br />click A callback", "<br>%%{init:{}}%%",
+  ]) expect(diagramProblem("graph LR\nA[问题" + bad + "] --> B")).toContain("HTML");
+  expect(diagramProblem("graph LR\nA --> B<br>")).toContain("HTML");
+  expect(diagramProblem("graph LR\nA[\"\x60首行<br>---<br>正文\x60\"]")).toContain("HTML");
+  expect(diagramProblem("sequenceDiagram\nA->>B: [内容<br>正文]")).toContain("HTML");
+  expect(diagramProblem("graph LR\nA[" + "<br>".repeat(200) + "]")).toContain("200 行");
+});
+
+test("repairing a rejected diagram never posts the blocked draft during debounce", async () => {
+  vi.useFakeTimers();
+  const view = render(<Graph kind="mermaid" source={"graph LR\nA[<img src=x>]"} />);
+  expect(screen.queryByTitle("Mermaid 本地预览")).toBeNull();
+  view.rerender(<Graph kind="mermaid" source={"graph LR\nA[问题<br>答案]"} />);
+  const iframe = screen.getByTitle("Mermaid 本地预览") as HTMLIFrameElement;
+  const posted = vi.spyOn(iframe.contentWindow!, "postMessage");
+  fireEvent.load(iframe);
+  expect(posted).not.toHaveBeenCalled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  expect(posted).toHaveBeenCalledTimes(1);
+  expect(posted.mock.calls[0][0].source).toBe("graph LR\nA[问题\\n答案]");
+});
+
 test("load and ready handshakes send one render and ignore stale revisions", async () => {
   vi.useFakeTimers();
   const rendered = render(<Graph kind="mindmap" source="- 原始" />);

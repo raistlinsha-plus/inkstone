@@ -65,6 +65,13 @@ test("history queries older titles on the backend, paginates and applies archive
   });
   expect(screen.getByText("older-201").closest("button")).not.toBeNull();
   expect(search).toHaveBeenLastCalledWith(false, "", 200);
+  api.invoke.mockResolvedValueOnce(undefined);
+  const pin = screen.getByLabelText("置顶会话 · older-201");
+  await act(async () => {fireEvent.click(pin);});
+  await advanceSearch(1);
+  await advanceSearch(20);
+  expect(search.mock.calls.slice(-2).map(call=>call[2])).toEqual([0,200]);
+  expect(document.activeElement).toBe(screen.getByText("older-201").closest("button"));
   fireEvent.change(screen.getByRole("textbox", { name: "查找会话" }), {
     target: { value: "旧专题" },
   });
@@ -112,6 +119,11 @@ test("export defaults to the current branch and explicitly switches to all recor
     (screen.getByRole("textbox", { name: "Markdown" }) as HTMLTextAreaElement)
       .value,
   ).toBe("全部分支与候选内容");
+  expect(screen.queryByText("下载 JSON")).toBeNull();
+  fireEvent.click(screen.getByText("备份完整会话"));
+  expect((screen.getByLabelText("JSON") as HTMLTextAreaElement).value).toBe("{}");
+  expect(screen.queryByText("下载 Markdown")).toBeNull();
+  expect(screen.getByText("下载 JSON")).toBeTruthy();
 });
 
 test("document questions share one header while named and archived threads keep their context", () => {
@@ -201,4 +213,30 @@ test("conversation actions dismiss on non-focusable space and keep edited titles
   fireEvent.mouseDown(screen.getByRole("dialog").parentElement!);
   expect((title as HTMLInputElement).value).toBe("编辑中的标题");
   expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+test("history previews count Unicode characters, disclose truncation and open the exact question without attaching", async () => {
+  const question = "云".repeat(399) + "☀️" + "尾";
+  const row = {id:"chat",title:"Earlier",turnCount:1,activeLeafId:"original",turns:[{
+    id:"original",parentTurnId:null,question,createdAt:"2026-01-01",selectedCandidateId:null,candidates:[]
+  }]};
+  const controller = {
+    workspaceKey:"space", search:vi.fn().mockResolvedValue([row]), conversation:null,
+    flushForNavigation:vi.fn().mockResolvedValue(undefined), load:vi.fn().mockResolvedValue(row)
+  } as unknown as AssistantController;
+  const attach=vi.fn(), activate=vi.fn();
+  api.invoke.mockResolvedValueOnce(row).mockResolvedValueOnce({
+    excerpt:Array.from(question).slice(0,400).join(""),
+    createdAt:"2026-01-01",title:row.title, reference:{conversationId:row.id,turnId:"original",digest:"hash"}
+  });
+  render(<ConversationHeader controller={controller} disabled={false} expanded={false}
+    onExpand={vi.fn()} onNew={vi.fn()} onActivate={activate} onError={vi.fn()} onUseHistory={attach}/>);
+  fireEvent.click(screen.getByRole("button",{name:"会话"}));
+  fireEvent.click(await screen.findByText("选作背景"));
+  fireEvent.change(await screen.findByRole("combobox"),{target:{value:"original"}});
+  expect(await screen.findByText(/仅作背景.*400.*已截断/)).toBeTruthy();
+  await act(async()=>{fireEvent.click(screen.getByText("打开原轮，不加入本轮"));});
+  expect(controller.flushForNavigation).toHaveBeenCalledOnce();
+  expect(activate).toHaveBeenCalledWith(row);
+  expect(attach).not.toHaveBeenCalled();
 });

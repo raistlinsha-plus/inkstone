@@ -180,3 +180,34 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.task-board .task-lane {
+  border-radius: 8px;
+  min-width: 0;
+  min-height: 164px;
+}
+/* Leave the entire column available as a drop target. */
+.task-board .task-lane:not([data-target="true"]):not(:has(.task-card)) {
+  background: transparent;
+  border-color: var(--ui-line);
+  border-style: dashed;
+}
+.task-board .task-card { padding: 10px 12px 7px; border-radius: 7px; }
+.task-board .task-card .task-row-dates {
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 5px;
+}
+.task-board .task-card .task-row-dates small[data-date-kind] {
+  display: block;
+  color: var(--ui-muted);
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  text-wrap: pretty;
+  font-size: 12px;
+}
+.task-board .task-card .task-row-dates small[data-late] {color:var(--ui-danger)}
+.task-board .task-card .task-row-dates small[data-date-kind]::before {display:none}
+.task-board .task-card footer {margin-top: 6px; gap: 10px}
+.task-board .task-card .task-card-move {white-space: nowrap; min-height: 28px}

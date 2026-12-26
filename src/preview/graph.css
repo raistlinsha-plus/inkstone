@@ -134,7 +134,13 @@
   .diagram-block:not(:hover, :focus-within, .is-editing, .expanded, :has([data-frame-hover]))
     > .inline-block-bar,
   .diagram-preview:not(:hover, :focus-within, [data-frame-hover], [data-editing], :has([data-frame-hover])) > .diagram-tools {
-    opacity: 0;
+    box-shadow:none;
+    background:transparent;
+    border-color:transparent;
+  }
+  .diagram-block:not(:hover, :focus-within, .is-editing,.expanded,:has([data-frame-hover])) > .inline-block-bar :is(.diagram-tool-slot, .block-actions > button),
+  .diagram-preview:not(:hover,:focus-within,[data-frame-hover],[data-editing],:has([data-frame-hover])) > .diagram-tools > :not(.block-label, button:last-of-type) {
+    opacity:0;
   }
   .inkstone-node-view.selected > .diagram-block > .inline-block-bar {
     opacity: 1;

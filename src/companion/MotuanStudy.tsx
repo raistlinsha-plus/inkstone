@@ -1,6 +1,6 @@
 import { played, type Pond } from "./pond";
 import { PondJourney, RainDrops } from "./PondView";
-import type { CharacterId } from "./types";
+import { characterProfiles, type CharacterId } from "./types";
 import AjiSprite from "./AjiSprite";
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -30,7 +30,7 @@ function read(): Study {
 }
 const canFloat = () => /Mac/i.test(navigator.platform);
 function panel(
-  action: "show" | "hide" | "refresh",
+  action: "show" | "hide" | "refresh" | "visible",
   { item, sill }: Study,
   english: boolean,
   dragon = false,
@@ -42,6 +42,13 @@ function panel(
     english,
     ...(dragon ? { dragon: true } : {}),
   });
+}
+export const desktopAvailable=canFloat;
+export async function desktopState(action:"visible"|"hide"|"show"="visible",dragon=false,english=false) {
+  if(!canFloat())return false;
+  const value=await panel(action,read(),english,dragon);
+  if(typeof value!=="boolean")throw Error("Desktop companion unavailable");
+  return value;
 }
 export function closeStudy(reset = false) {
   const saved = reset || stopDelivery();
@@ -162,7 +169,7 @@ function WindowScene() {
 
 export default function MotuanStudy({
   animate,
-  role,
+  role="motuan",
   pond,
   onCloud,
   onChoose,
@@ -287,6 +294,7 @@ export default function MotuanStudy({
           : t("墨团的小书房", "Motuan’s study")
       }
     >
+      {!dragon && role!=="motuan" && <p>{t("共享书房 · 墨团来访","Shared study · Motuan visiting")} · {t("当前陪读","Reading companion")} {characterProfiles()[role].name}</p>}
       <div
         className="study-stage"
         data-dusk={dusk}

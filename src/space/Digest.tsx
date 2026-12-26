@@ -7,7 +7,9 @@ import {
   CheckCheck,
   RefreshCw,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
+import ModalDialog from "../ModalDialog";
 import CopyTextButton from "../CopyTextButton";
 import { useLocale, systemMessage } from "../i18n";
 import type { LibraryDocument } from "../library";
@@ -35,11 +37,15 @@ type Report = {
   checked?: number;
   skipped?: number;
 };
+export type DigestPosition = { filter: boolean; limit: number; focusId?: string };
 type Props = {
+  initial?: DigestPosition;
+  remember?: (position: DigestPosition) => void;
+  onSaved?: () => void;
   project: string;
   documents: LibraryDocument[];
   open?: (path: string, line: number) => void;
-  review?: () => void;
+  review?: (id: string) => void;
   onStart?: (ids: string[]) => void;
   compact?: boolean;
   expand?: () => void;
@@ -47,6 +53,9 @@ type Props = {
 };
 export default function Digest({
   project,
+  initial,
+  remember,
+  onSaved,
   documents,
   open,
   review,
@@ -58,8 +67,14 @@ export default function Digest({
   const { t, region } = useLocale();
   const [report, setReport] = useState<Report>();
   const [watch, setWatch] = useState("");
-  const [filter, setFilter] = useState(false);
-  const [limit, setLimit] = useState(12);
+  const [filter, setFilter] = useState(initial?.filter ?? false);
+  const [limit, setLimit] = useState(initial?.limit ?? 12);
+  const [choosing, select] = useState<string[]>();
+  const [discard, askDiscard] = useState(false);
+  const [saved, setSaved] = useState<LibraryDocument>();
+  const original = useRef("");
+  const focusId = useRef(initial?.focusId);
+  const list = useRef<HTMLUListElement>(null);
   const [draft, edit] = useState<string>();
   const [working, wait] = useState(false);
   const [error, fail] = useState("");
@@ -87,6 +102,29 @@ export default function Digest({
       active = false;
     };
   }, [project, version]);
+  useEffect(() => {
+    if (!report || !focusId.current) return;
+    const row = Array.from(list.current?.querySelectorAll<HTMLLIElement>("li") ?? [])
+      .find((el) => el.dataset.id === focusId.current);
+    row?.querySelector("button")?.focus();
+    focusId.current = undefined;
+  }, [report]);
+  async function saveDraft() {
+    if (!draft?.trim() || working || busy) return;
+    wait(true);
+    fail("");
+    try {
+      const title = t("周报", "Weekly report") + " " + new Date().toLocaleDateString("sv-SE") + ".md";
+      const row = await invoke<LibraryDocument>("library_create_document", { projectId: project, title, content: draft });
+      setSaved(row);
+      edit(undefined);
+      onSaved?.();
+    } catch (e) {
+      fail(systemMessage(String(e)));
+    } finally {
+      wait(false);
+    }
+  }
   async function apply(action: string, rows: Item[] = []) {
     if (working || busy || !report) return;
     wait(true);
@@ -128,6 +166,9 @@ export default function Digest({
     );
   const rows = filter ? all.filter((r) => r.match || r.impact) : all;
   const visible = rows.slice(0, limit);
+  const eligible = visible.filter((r) => /\.(md|markdown|txt)$/i.test(dict.get(r.id)!.path));
+  const scope = choosing?.filter((id) => eligible.some((r) => r.id === id)) ?? [];
+  const cache = (id?: string) => remember?.({filter, limit, focusId: id});
   const title = t("自上次以来", "Since last check-in");
   if (compact)
     return report?.enabled && all.length ? (
@@ -172,7 +213,7 @@ export default function Digest({
     <section
       className="desk"
       data-rules-busy={working && !!report}
-      data-rules-dirty={draft !== undefined}
+      data-rules-dirty={draft !== undefined && draft !== original.current}
     >
       <div className="dk-row">
         <h3>
@@ -194,6 +235,10 @@ export default function Digest({
           {error}
         </div>
       )}
+      {saved && <div role="status" className="dk-row">
+        {t("周报已保存", "Report saved")} · {saved.title}
+        {open && <button className="sm-link" onClick={() => open(saved.path, 1)}>{t("打开笔记", "Open note")}</button>}
+      </div>}
       {draft !== undefined ? (
         <div className="dk-card">
           <div className="dk-row">
@@ -203,21 +248,28 @@ export default function Digest({
           <textarea
             rows={10}
             autoFocus
+            disabled={lock}
             aria-label={t("周报草稿", "Weekly draft")}
             value={draft}
             onChange={(e) => edit(e.target.value)}
           />
           <div className="dk-row">
-            <span>
-              {t(
-                "只在此处编辑，请复制后再关闭。",
-                "Copy your draft before closing.",
-              )}
-            </span>
-            <button className="sm-btn" onClick={() => edit(undefined)}>
+            <span>{t("另存为当前空间中的笔记，已读状态不变。", "Save a new note in this space without marking anything read.")}</span>
+            <button className="sm-btn" disabled={lock} onClick={() => draft === original.current ? edit(undefined) : askDiscard(true)}>
               {t("放弃草稿", "Discard draft")}
             </button>
+            <button className="sm-btn sm-primary" disabled={lock || !draft.trim()} onClick={() => void saveDraft()}>
+              {t("保存到空间", "Save to space")}
+            </button>
           </div>
+          {discard && createPortal(<ModalDialog label={t("放弃草稿？","Discard draft?")} className="sm-review sm-discard" backdropClassName="sm-cover sm-review-cover" onClose={() => askDiscard(false)}>
+            <header className="sm-header"><h2>{t("放弃草稿？","Discard draft?")}</h2></header>
+            <p className="sm-body">{t("手动修改的周报尚未保存。", "Your edits to the weekly report have not been saved.")}</p>
+            <footer className="sm-footer">
+              <button className="sm-btn sm-primary" data-autofocus onClick={() => askDiscard(false)}>{t("继续编辑","Keep editing")}</button>
+              <button className="sm-btn sm-destructive" onClick={() => { askDiscard(false); edit(undefined); }}>{t("放弃更改","Discard changes")}</button>
+            </footer>
+          </ModalDialog>, document.body)}
         </div>
       ) : (
         report && (
@@ -311,7 +363,8 @@ export default function Digest({
                     <div className="dk-row">
                       <button
                         className="sm-btn sm-primary"
-                        onClick={() => edit(reportText())}
+                        disabled={lock}
+                        onClick={() => { original.current = reportText(); setSaved(undefined); edit(original.current); }}
                       >
                         <FilePenLine size={14} />
                         {t("起草周报", "Draft update")} · {visible.length}
@@ -320,7 +373,10 @@ export default function Digest({
                         <button
                           className="sm-btn"
                           disabled={lock}
-                          onClick={() => onStart(visible.map((r) => r.id))}
+                          onClick={() => {
+                            if (visible.length > 12 || eligible.length !== visible.length) select([]);
+                            else { cache(); onStart(visible.map((r) => r.id)); }
+                          }}
                         >
                           {t("比较资料", "Compare sources")}
                         </button>
@@ -334,11 +390,31 @@ export default function Digest({
                         {t("本页已读", "Mark shown as read")} · {visible.length}
                       </button>
                     </div>
-                    <ul className="dk-list">
+                    {choosing && onStart && createPortal(
+                      <ModalDialog label={t("选择比较资料","Choose comparison sources")} className="sm-review" backdropClassName="sm-cover sm-review-cover" onClose={() => select(undefined)}>
+                        <header className="sm-header"><h2>{t("选择比较资料","Choose comparison sources")}</h2></header>
+                        <div className="sm-body sm-stack">
+                          <p role="status">{t("当前","Shown")} {visible.length} · {t("最多选 12 篇，按勾选顺序比较","Choose up to 12 in comparison order")} · {t("已选","Selected")} {scope.length} · {t("未纳入","Excluded")} {visible.length - scope.length}</p>
+                          {visible.map(({id}) => {
+                            const allowed = eligible.some((row) => row.id === id);
+                            const selected = scope.includes(id);
+                            return <label key={id} className="sm-row"><input type="checkbox" checked={selected} disabled={!allowed || (!selected && scope.length >= 12)}
+                              onChange={() => select(selected ? scope.filter((i) => i !== id) : [...scope, id])}/>
+                              {dict.get(id)!.title} {selected && " · #" + (scope.indexOf(id) + 1)}
+                              {!allowed && t("仅支持 Markdown 或 TXT", "Markdown or TXT only")}
+                            </label>;
+                          })}
+                        </div>
+                        <footer className="sm-footer">
+                          <button className="sm-btn" onClick={() => select(undefined)}>{t("取消","Cancel")}</button>
+                          <button className="sm-btn sm-primary" disabled={!scope.length || lock} onClick={() => { cache(scope[0]); select(undefined); onStart(scope); }}>{t("比较所选","Compare selected")} · {scope.length}</button>
+                        </footer>
+                      </ModalDialog>, document.body)}
+                    <ul className="dk-list" ref={list}>
                       {visible.map((r) => {
                         const doc = dict.get(r.id)!;
                         return (
-                          <li key={r.id}>
+                          <li key={r.id} data-id={r.id}>
                             <div>
                               <button
                                 className="sm-link"
@@ -354,7 +430,7 @@ export default function Digest({
                               <button
                                 disabled={lock}
                                 className="sm-link"
-                                onClick={review}
+                                onClick={() => {cache(r.id); review?.(r.id);}}
                               >
                                 {t("复核决定", "Review decisions")}
                               </button>

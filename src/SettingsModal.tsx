@@ -1,5 +1,7 @@
-import { isLanguage, languageNames, msg, systemMessage, useLocale } from "./i18n";
+import { translate as t, isLanguage, languageNames, msg, systemMessage, useLocale } from "./i18n";
 import { isImeEvent } from "./platform/ime";
+import PositionPrivacy from "./shell/PositionPrivacy";
+import { GlobalQuickNoteSetting } from "./shell/GlobalQuickNote";
 import { getAppearance, setAppearance } from "./platform/appearance";
 import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -57,7 +59,7 @@ export default function SettingsModal({
   onKeyImported?: (value: Settings) => void;
   projects?: LibraryProject[];
 }) {
-  const { preference, setPreference, t } = useLocale();
+  const { preference, setPreference, t, pendingLanguage, localeError } = useLocale();
   const [form, setForm] = useState<Settings>(() => ({
     ...structuredClone(value),
     chat: { ...value.chat, enabled: chatSetupOnly || value.chat.enabled },
@@ -80,6 +82,7 @@ export default function SettingsModal({
     || JSON.stringify(form.rerank) !== JSON.stringify({ ...defaultRerankProvider, ...value.rerank });
   const [busy, setBusy] = useState("");
   const [externalOpen, setExternalOpen] = useState(false);
+  const [appearanceSaved, setAppearanceSaved] = useState(true);
   const [appearance, setAppearanceChoice] = useState(getAppearance);
   const testGeneration = useRef(0);
   const [message, setMessage] = useState("");
@@ -240,20 +243,22 @@ export default function SettingsModal({
             value={appearance}
             onChange={(event) => {
               const next = event.target.value;
-              if (next !== "system" && next !== "light" && next !== "dark")
+              if (next !== "system" && next !== "light" && next !== "dark" && next !== "paper" && next !== "rain")
                 return;
               setAppearanceChoice(next);
-              setAppearance(next);
+              setAppearanceSaved(setAppearance(next));
             }}
           >
             <option value="system">{msg("跟随系统")}</option>
             <option value="light">{msg("浅色")}</option>
             <option value="dark">{msg("深色")}</option>
+            <option value="paper">{t("宣纸","Rice paper")}</option>
+            <option value="rain">{t("雨夜","Rainy night")}</option>
           </select>
         </label>
         <label>
           {t("语言 / Language", "Language / 语言")}
-          <select value={preference} onChange={(event) => {
+          <select value={pendingLanguage ?? preference} aria-busy={!!pendingLanguage} onChange={(event) => {
             const next = event.target.value;
             if (next === "system" || isLanguage(next)) setPreference(next);
           }}>
@@ -263,7 +268,11 @@ export default function SettingsModal({
             ))}
           </select>
         </label>
-        <small>{msg("即时生效")}</small>
+        {localeError ? <small role="alert">
+          {t("语言包暂时无法加载，已保留当前语言。","Language unavailable. Kept the current language.")}
+          <button type="button" className="text-button" onClick={()=>void setPreference(preference)}>{t("重试","Retry")}</button>
+        </small> : <small role="status">{pendingLanguage ? t("正在加载语言…","Loading language…") : msg("即时生效")}</small>}
+        {!appearanceSaved && <small role="alert">{t("外观仅在当前窗口生效，请检查本机存储。","Appearance applies to this window only. Check local storage.")}</small>}
         {projects && (
           <button type="button" className="button small" disabled={!!busy} onClick={() => setExternalOpen(true)}>
             {msg("外部工具")}
@@ -280,6 +289,7 @@ export default function SettingsModal({
           </button>
         )}
       </div>}
+      {!chatSetupOnly && <><PositionPrivacy/><GlobalQuickNoteSetting/></>}
     </>
   );
   const parameters = (
@@ -675,13 +685,13 @@ export default function SettingsModal({
               : msg("远程向量化发送所选文本，问答发送问题与命中的片段。")}{" "}
             {windows
               ? msg("API 密钥由当前 Windows 用户加密保存在本机。更换服务地址后需重新填写。")
-              : msg("API 密钥保存在当前 Mac 用户的本地配置中。更换服务地址后需重新填写。")}
+              : t("密钥以明文保存在本机，当前 Mac 账户可读。空间备份不含密钥。更换地址后需重填。","Keys are stored as plain text, readable by this Mac account. Space backups exclude keys. Enter a new key after changing the URL.")}
             {canImport && (
               <div>
                 <button type="button" className="button small" onClick={importLegacyKey}>
                   {msg("从旧钥匙串导入")}
                 </button>{" "}
-                {msg("仅导入时可能弹出 macOS 授权提示。")}
+                {msg("仅导入时可能弹出 macOS 授权提示。")} {t("导入立即生效，取消设置不会撤销。","Import takes effect immediately, even if you cancel settings.")}
               </div>
             )}
           </div>

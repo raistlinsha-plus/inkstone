@@ -1,24 +1,36 @@
 # Get started with Inkstone on Mac
 
-**[Download 4.0.0 for Mac · Build 10341](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [Release notes](DELIVERY-v4.0.0.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 4.7.2 for Mac · Build 10352](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)** · [Release notes](DELIVERY-v4.7.2.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
-You can write, draw mind maps, make checklists and search your notes offline. For an early look, try the [weekend photo walk](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) in your browser. The demo uses prepared answers and needs no installation or API key.
+Inkstone is a local study for reading, writing and planning. Start with a note, quote a passage and schedule a task offline. Connect a model only when you want help with a question or draft.
 
-[Install](#install-inkstone-400-for-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Run from source](#run-the-400-source) · [Project history](HISTORY.md)
+[Install](#install-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Read a link](#read-a-public-link) · [Run from source](#run-the-472-source) · [Project history](HISTORY.md)
 
-## Install Inkstone 4.0.0 for Mac
+<a id="install-inkstone-400-for-mac"></a>
+<a id="install-mac"></a>
 
-Requires **Apple Silicon and macOS 13 or later**. Windows support is experimental and source only.
+<a id="install-inkstone-471-for-mac"></a>
 
-1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0), download `Inkstone-v4.0.0-macos-arm64.dmg` and `SHA256SUMS.txt` to the same folder.
-2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS.txt`. Look for `OK` after the disk image name. If verification fails, stop and check both downloads.
-3. Upgrading? Save your work, [back up your notes](USER-MANUAL.en.md#back-up-and-recover) and quit the previous version first. Open the disk image, drag Inkstone into Applications and launch it there.
+## Install Inkstone 4.7.2 for Mac
 
-The app is ad hoc signed, has no Developer ID signature and has not been notarized by Apple. macOS may block the first launch. For the meaning of the alert shown on your Mac, see Apple’s guidance. [Safely open apps on your Mac](https://support.apple.com/en-us/102445)
+Requires **Apple Silicon and macOS 13 or later**. The Mac app has an ad hoc signature, no Developer ID signature and no Apple notarization. Windows support is experimental and source only.
+
+1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2), download `Inkstone-v4.7.2-macos-arm64.dmg` and `SHA256SUMS.txt` to the same folder.
+2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
+3. If upgrading, save edits and quick notes, [verify a library backup](USER-MANUAL.en.md#my-data), keep a copy of the previous app and quit with ⌘Q. Closing the window can leave Inkstone running.
+4. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
+
+Want a preview first? Try the [weekend photo walk](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) in your browser. It uses prepared answers and needs no installation or key.
+
+## Start at the desk
+
+An empty library opens at the **Desk**. Click **Write a note**, type a few lines, check **Save to** and press ⌘Return. With a blank title, the first line supplies the name. **Save and open** takes you to the new note. If saving succeeds but the list stays stale, refresh it before trying anything else. [Recover a draft or check an interrupted save](USER-MANUAL.en.md#draft-safety)
+
+Click **Inkstone** at the top left to return to the desk. **Resume** or Esc takes you back to work. To change where Inkstone opens, choose **More → Open at startup**. An existing library can open in a different view.
 
 ## Write your first note
 
-Inkstone opens in **AI chat** on first launch. You can skip model setup. Click **Documents** on the left and open **My documents**.
+For a named Markdown note, open **My documents** from the desk or choose **Documents** in the sidebar. No model is needed.
 
 1. Choose **New → Document**, name it “Chasing the sunset”, leave the format at Markdown and click **Create**.
 2. Switch to **Source**, paste these lines and press ⌘S.
@@ -39,6 +51,12 @@ Meet at the station’s south exit on Saturday at 3 pm. Walk along the boardwalk
 
 In **Editor**, click **Track as task** beside “Charge the camera” and press ⌘S. Open **Calendar** in the sidebar. In **Week**, expand **Unscheduled** and drag the task to Friday evening. Check the start and end times and save. Mark it done in Tasks and the checkbox in your note updates too. [More about the calendar](USER-MANUAL.en.md#tasks-and-calendar)
 
+### Keep an excerpt and set a plan
+
+1. In the saved note, select the sentence about the meeting place. Press ⇧⌘J, choose a new note, add “Check the station entrance on Friday” and save. Open the new note and follow **Back to source**. F8 toggles focused reading.
+2. Open **Tasks → Gantt**. On a task without a plan, drag across Thursday and Friday. Drag the middle of the bar one day right. It should preview Friday through Saturday. Esc cancels before release. Undo restores the previous plan after saving. The calendar time slot stays where you scheduled it.
+3. Press ⌘⇧F. In **Search & resume**, find the note by a word from its text. You can also try [Desk groups](USER-MANUAL.en.md#desk-groups) to keep related items together without duplicating them.
+
 ## Ask your own question
 
 **Optional.** In the same space as “Chasing the sunset”, create a second note called “Meeting update”. Save this message in it.
@@ -51,11 +69,23 @@ In **Editor**, click **Track as task** beside “Charge the camera” and press 
 
 [See an answer with citations](assets/v3/demo-en-qa.png) · [Ask a follow-up](USER-MANUAL.en.md#ask-a-follow-up-about-your-notes) · [Try another pair of notes](../examples/v0.7.3/README.md)
 
+### Revise an earlier question
+
+Under a previous question, choose **Edit question**, change a detail and select **Resend**. The new question starts a branch. Your original exchange stays available. In the conversation list, use the row menu to rename a discussion. Review the title before confirming a deletion. [Branches, drafts and diagrams](USER-MANUAL.en.md#edit-question)
+
 ## More things to try
 
 Pick one that interests you. Budget comparison, local rules and the sample graph work offline. AI revision, topic generation and regular chat use the services you choose.
 
 [Offline examples](#try-it-without-a-model-key) · [Notes and graphs](#ask-your-own-notes-first) · [Drafting](#try-a-draft-with-your-own-model) · [Updating a brief](#bring-a-new-deadline-into-an-existing-brief)
+
+## Read a public link
+
+In **AI chat**, paste a public HTTPS address as plain text and ask a question on the same line. Try this example.
+
+> https://github.com/raistlinsha-plus/inkstone What does this project do? Which files would you inspect next?
+
+Check the domains above the message before sending. **Read links** controls this turn. The reader needs no Brave key. A model is required to answer and may charge for the request. In **Pages read**, check the repository information, README and root listing. A filename alone cannot confirm how a feature works. [Limits, privacy and missing pages](USER-MANUAL.en.md#direct-links)
 
 ## Try it without a model key
 
@@ -100,7 +130,7 @@ None of these exercises needs an API key. [Compare properties, graph queries and
 
 ## Check the scope of a question
 
-A new empty library opens in AI chat. Connect a chat service and select or enter a model ID, or open Documents for the offline exercise. Try a general question beside an open note, then ask for a summary of the note. Review the source indicator before sending each turn. [User guide](USER-MANUAL.en.md)
+Open **AI chat** in the sidebar. Connect a chat service and select or enter a model ID, or open Documents for the offline exercise. Try a general question beside an open note, then ask for a summary of the note. Review the source indicator before sending each turn. [User guide](USER-MANUAL.en.md)
 
 ## Try a draft with your own model
 
@@ -127,19 +157,23 @@ Generating a revision or suggestion sends the draft or selected passages, instru
 - **Schedule work.** Open **Tasks → Today**, enter a title and press Enter. Open the new task and schedule a time slot. Inspect the block in **Calendar**, then open its source note.
 - **Maintain a topic.** In a note, choose **Create a topic → Review excerpts**. Inspect the sections or lines you plan to send, then confirm to generate a draft. Review quotations under **Documents → Knowledge topics** before publishing. On later runs you can select unsent passages.
 - **Read with a companion.** Open **Study companion**, choose a character and show the desk pet. Confirm an experience after saving a note to begin the character’s journal.
-- **Verify a backup.** Open **Backup and restore rehearsal** in the space home, create and verify the archive, then restore a rehearsal copy to an empty destination.
+- **Verify a backup.** Open **My data and backups** in the space tools. Estimate the size, create and verify the archive, then rehearse a restore in a new directory. [Choose a backup or export](USER-MANUAL.en.md#my-data)
 
 For a reproducible issue, include the tag, macOS version, chip, steps and a small fictional sample. [Known limitations](KNOWN-LIMITATIONS.md) · [Issue tracker](https://github.com/raistlinsha-plus/inkstone/issues)
 
-## Run the 4.0.0 source
+<a id="run-the-400-source"></a>
+
+<a id="run-the-471-source"></a>
+
+## Run the 4.7.2 source
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.7.2 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)

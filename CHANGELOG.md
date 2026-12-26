@@ -1,10 +1,70 @@
 # Changelog
 
+## v4.7.2 · GitHub release · Mac build 10352
+
+[Download 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [Release guide](docs/DELIVERY-v4.7.2.en.md) · [中文指南](docs/DELIVERY-v4.7.2.md) · [Development history](docs/HISTORY.md) · [开发历程](docs/HISTORY.zh-CN.md)
+
+**Apple Silicon · macOS 13 or later.** The Mac app is ad hoc signed without Apple notarization. macOS may block first launch. Keep a verified full backup and the previous app before upgrading.
+
+**Apple Silicon · macOS 13 或更高版本。** Mac 应用采用 ad hoc 临时签名，未经 Apple 公证，首次启动可能受系统拦截。升级前请保留已校验的整库备份和旧版应用。
+
+- **Conversation list.** Rename a conversation or delete it from the list. Edit a question where it appears in the conversation and keep the original branch available.
+- **Mermaid in answers.** A label such as `A[关键词检索<br/>BM25 (词法)]` displays on two lines and keeps its parentheses. Copying returns the original code. HTML attributes, external resources, callbacks and configuration directives remain blocked.
+- **会话管理。** 在会话列表里重命名或删除会话。可以直接在原位置修改问题，原有分支仍可查看。
+- **问答里的 Mermaid。** 流程图标签如 `A[关键词检索<br/>BM25 (词法)]` 会分两行显示，保留括号。复制时仍能得到原始代码。带属性的 HTML、外部资源、回调和配置指令仍受拦截。
+
+**Release sequence.** The preceding GitHub release was [4.0.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0). The following local changes first reached GitHub together in 4.7.2. Stages 4.0.2 through 4.6 were combined in a single local upgrade.
+
+**发布顺序。** 上一版 GitHub 正式版是 4.0.0。下列本机迭代随 4.7.2 一并公开，其中 4.0.2 至 4.6 合并为一次本机升级。
+
+## v4.7.1 · Local Mac build 10351 · 本机构建
+
+[Gantt and link reading](docs/DELIVERY-v4.7.1.en.md) · [甘特图与链接读取](docs/DELIVERY-v4.7.1.md)
+
+| Area | Changes in 4.7.1 | 4.7.1 变化 |
+| --- | --- | --- |
+| Gantt · 甘特图 | Drag the middle to move a plan, including a one-day task. Drag either end to resize it. Check the dates, cancel with Escape or undo the last saved change. | 拖动计划条中间可整体改期，单日计划也适用。拖两端可调起止日。预览时按 Esc 取消，保存后可撤销上次改动。 |
+| Timeline · 时间轴 | Pan from an empty part of a planned row, schedule an empty row or reorder siblings with the grip. Keyboard adjustments preserve deadlines, execution slots and follow-ups just as dragging does. | 拖动已有计划行的空白处平移时间轴，在未排期的空行拖选日期，用行首把手调整同级顺序。键盘和拖动改期都保留截止日、执行时段与跟进日。 |
+| Links · 链接 | Preview destinations locally. On send, read up to three explicit public HTTPS links without a Brave key. The chosen chat service receives the question and excerpts and may charge for the call. Turn and space restrictions apply. | 在本机预览域名，发送后直接读取最多三个明确提供的公开 HTTPS 链接，无需 Brave 密钥。所选问答服务接收问题和摘录，可能计费。本轮和空间的联网限制仍然有效。 |
+| Sources · 出处 | Expand the sources used in the answer. For a GitHub repository homepage, Inkstone can request metadata, the README and root entries from api.github.com. Partial reads carry a warning. If no evidence is available, retry or supply the text. | 可以展开核对回答使用的出处。对 GitHub 仓库首页，可通过 api.github.com 取得仓库信息、README 和根目录条目。读取不全时会有提示，未能取证时可重试或粘贴正文。 |
+
+## v4.7.0 · Local Mac build 10350 · 本机构建
+
+[Recovery and search](docs/DELIVERY-v4.7.0.en.md) · [草稿与搜索](docs/DELIVERY-v4.7.0.md)
+
+- Compare a recovery draft with the disk version in a read-only view. Keep both by saving a draft copy. Recheck file identity and content at save time. Guard unsaved work during navigation and quit.
+- Check an uncertain writing receipt before retrying. A changed draft has its own save action. Keep turn restrictions across retries and model changes.
+- Refill stale search results within a bounded scan. Leave PDF text recognition without appending a late result. Load secondary panels and six additional interface languages on demand. Reuse verified project roots within a backup snapshot.
+- **中文**　在只读视图里对照恢复草稿和磁盘版，另存草稿副本可两份都留。保存时复核文档身份与内容，切换和退出前检查未保存的输入。
+- 写作保存结果不明时可先查回执再重试，修改后的新稿另行保存。换模型和重答继续遵从原问题的联网限制。
+- 在检索上限内补查失效结果。离开 PDF 文字识别后，迟到的结果不会追加到笔记。次要面板和另六种界面语言按需加载。同一备份快照中复用已核验的空间目录。
+
+## v4.6.0 · Local Mac build 10349 · 本机构建
+
+[Desk, reading and export](docs/DELIVERY-v4.6.0.en.md) · [书桌、阅读与离库导出](docs/DELIVERY-v4.6.0.md)
+
+| Local stage · 本机阶段 | Changes included in 10349 | 合并改动 |
+| --- | --- | --- |
+| 4.6 | Estimate and verify backup coverage. Rehearse a restore separately. Export Markdown and attachments with a reading index. | 预估并校验备份覆盖范围，隔离演练恢复。离库导出包含 Markdown、附件和阅读目录。 |
+| 4.5 | Check the recipient and selected text before rewriting. Preview the diff and reject stale replacements. Prepare a separate sourced note from one to five notes in a single space. | 改写前核对接收方和选段，替换前预览差异，原文变化时拦截。可用同一空间一至五篇资料整理一份带出处的新笔记。 |
+| 4.4 | Choose Rice paper or Rainy night, collapse the companion into a bookmark and revisit local notes on demand. | 新增宣纸、雨夜主题。可把同伴收为书签，在书桌主动翻旧稿。 |
+| 4.3 | Opt into ordered desk groups of references in one space. Disband a group without deleting originals. | 案头组合默认关闭。开启后可排列同一空间的引用，解散组合保留原件。 |
+| 4.2 | Save a quote and a comment, review changed passages, toggle focus reading with F8 and opt into global quick capture on Mac. | 选中原句记录想法，复查变动的出处，按 F8 进入专注阅读。Mac 全局快记默认关闭。 |
+| 4.1 | Start from the desk or resume recent work. Control recent items and reading positions independently. | 可从书桌启动或接续上次工作。最近项目和阅读位置分别控制。 |
+| 4.0.2 | Keep unsaved input after a failed write. Retry refresh or open separately when the note is already saved. | 写入失败保留输入。快记已经保存时，可只重试刷新列表或打开笔记。 |
+
+## v4.0.1 · Local Mac build 10342 · 本机构建
+
+- Page through replacement matches, exclude individual changes and check the final count. In exports, review linked documents and originals separately.
+- Keep distinct quotations from the same note when recording a decision. Choose the comparison set when a briefing contains more than twelve notes.
+- **中文**　批量替换可翻页、逐项排除并核对最终数量。导出时分别核对关联文档和原件。同篇资料的不同引文可以随决定一起保留。简报超过十二篇时可自行选择比较范围。
+
 ## v4.0.0 · Stable release · 10341
 
 - Workbench reads up to 12 saved notes in one space, compares two explicit CNY amounts and groups source lines about objections, support and follow-up work.
 - Review selected quotes and dated tasks in a Markdown preview. Create a separate note once, move the untouched note to Trash from the receipt, or record a decision in its own review dialog.
-- [Mac release and limits](docs/DELIVERY-v4.0.0.en.md) · [中文说明](docs/DELIVERY-v4.0.0.md) · [Project history](docs/HISTORY.md). The previous public download was 3.7.0. The following local milestones first ship together in 4.0.0.
+- [Mac release and limits](docs/DELIVERY-v4.0.0.en.md) · [中文说明](docs/DELIVERY-v4.0.0.md) · [Project history](docs/HISTORY.md). The previous public download was 3.7.0. The local milestones from 3.7.1 through 3.9.2 first shipped together in 4.0.0.
+- **中文**　工作台支持同空间最多十二篇笔记。可比较两笔人民币预算、查看支持和反对意见，另存带任务的工作笔记。记录决定需要单独确认。3.7.1 至 3.9.2 的本机迭代合并在这一版公开。
 
 ## v3.9.2 · Quality review · 10337
 

@@ -80,3 +80,13 @@ test("a busy write preserves the original preview and retries using the same tic
   expect(invoke.mock.calls[2][1].request.token).toBe("shared-ticket");
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("decisions and document selection do not leak between import and export",()=>{
+  render(<KnowledgeTransfer project="p"/>);
+  const boxes=()=>screen.getAllByRole("checkbox") as HTMLInputElement[];
+  fireEvent.click(boxes()[3]); fireEvent.click(boxes()[0]);
+  fireEvent.click(screen.getByRole("button",{name:"导入"}));
+  expect(boxes().map(box=>box.checked)).toEqual([true,true,true,false]);
+  fireEvent.click(screen.getByRole("button",{name:"导出"}));
+  expect(boxes().map(box=>box.checked)).toEqual([false,true,true,true]);
+});

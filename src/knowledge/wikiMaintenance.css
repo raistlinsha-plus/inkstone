@@ -49,16 +49,14 @@
 .wm-editor .wm-modes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 0 16px;
+  border-block: 1px solid var(--ui-line);
 }
 .wm-editor .wm-modes label {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 9px;
-  background: var(--ui-field);
-  border: 1px solid var(--ui-line);
-  padding: 12px;
-  border-radius: 9px;
+  padding: 12px 4px;
   align-items: start;
   cursor: pointer;
 }
@@ -71,12 +69,11 @@
   font-size: 12px;
   color: var(--ui-muted);
 }
-.wm-editor .wm-modes label:hover {
-  border-color: var(--ui-accent);
+.wm-editor .wm-modes label:hover,
+.wm-editor .wm-modes label:focus-within {
+  background: var(--ui-hover);
 }
 .wm-editor .wm-modes label[data-current="true"] {
-  background: var(--ui-selected);
-  border-color: var(--ui-accent);
   color: var(--ui-accent);
 }
 .wm-editor .wm-destination,
@@ -199,4 +196,12 @@
 }
 .wm-editor .wm-preview strong {
   color: var(--ui-accent);
+}
+
+.wm-editor footer button {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }

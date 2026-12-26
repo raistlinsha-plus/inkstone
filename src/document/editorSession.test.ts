@@ -109,9 +109,10 @@ test("external folders use scoped paths, cap retention and can clear or opt out"
   saveEditorSession("other", "secret.md", "source");
   expect(setPositionsEnabled(false)).toBe(true);
   saveEditorSession("s", "secret.md", "source");
-  expect(localStorage.getItem("inkstone:session:s")).toBeNull();
-  expect(localStorage.getItem("inkstone:session:other")).toBeNull();
+  expect(readEditorSession("s")).toBeUndefined();
+  expect(localStorage.getItem("inkstone:session:other")).toContain("secret.md");
   expect(localStorage.getItem("inkstone:draft")).toBe("unsaved");
   expect(setPositionsEnabled(true)).toBe(true);
-  expect(readEditorSession("s")).toBeUndefined();
+  expect(readEditorSession("s")?.path).not.toBe("secret.md");
+  expect(readEditorSession("other")?.path).toBe("secret.md");
 });

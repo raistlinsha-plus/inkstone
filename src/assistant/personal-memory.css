@@ -447,3 +447,18 @@
 .recall-results details[open] summary span {
   display: none;
 }
+
+.modal.private-dialog .modal-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-top: 12px;
+  border-color: var(--ui-line);
+}
+.modal.private-dialog .modal-actions > small {
+  margin-inline-end: auto;
+  color: var(--ui-muted);
+}
+.modal.private-dialog .modal-actions > button {
+  white-space: nowrap;
+}

@@ -20,6 +20,7 @@ export class ContentBlockView implements NodeView {
     readonly getPos: () => number | undefined,
     readonly changed: (structure: boolean) => void,
     readonly scope: string,
+    readonly documentPath?: string,
   ) {
     this.node = node;
     this.identity =
@@ -46,6 +47,7 @@ export class ContentBlockView implements NodeView {
   render() {
     this.root.render(
       <InlineBlock
+        documentPath={this.documentPath}
         viewKey={`${this.scope}:block:${this.identity}`}
         key={String(this.node.attrs.language)}
         language={String(this.node.attrs.language ?? "")}
@@ -113,9 +115,10 @@ export class ContentBlockView implements NodeView {
 export const contentBlockPlugin = (
   changed: (structure: boolean) => void,
   scope = "",
+  documentPath?: string,
 ) =>
   $view(
     codeBlockSchema.node,
     () => (node, view, getPos) =>
-      new ContentBlockView(node, view, getPos, changed, scope),
+      new ContentBlockView(node, view, getPos, changed, scope, documentPath),
   );

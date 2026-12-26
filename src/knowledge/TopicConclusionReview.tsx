@@ -106,6 +106,7 @@ export function TopicConclusionReview({
           </span>
         </label>
       ))}
+      <small role="status">{t("本次发布 ","Publishing ")}{keys.length} · {t("保留待核 ","Still pending ")}{items.length-keys.length} · {t("原文有变化 ","Outdated ")}{items.filter(row=>!row.available).length}</small>
       <button
         type="button"
         disabled={!keys.length}

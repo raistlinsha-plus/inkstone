@@ -7,7 +7,7 @@ use crate::{
 
 #[tauri::command]
 pub fn local_version_question(question: &str) -> bool {
-    if question.chars().count() > 320 {
+    if question.chars().count() > 320 || crate::web_retrieval::direct_links(question).is_some() {
         return false;
     }
     if version_grammar(question) {

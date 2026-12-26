@@ -1,10 +1,9 @@
 import {saveEvents} from "./eventSeries";
 import type {Scope} from "./repeatRules";
-import { msg } from "../i18n";
+import { msg,translate as t } from "../i18n";
 import { useEffect, useMemo, useState } from "react";
 import {
   addDays,
-  calendarIcs,
   currentTimeZone,
   dateInZone,
   deleteCalendarEvent,
@@ -18,11 +17,12 @@ import {
 import CalendarBoard, { CalendarAgenda } from "./CalendarBoard";
 import CalendarTools from "./CalendarTools";
 import EventEditor from "./EventEditor";
-import { exportCalendar } from "./export";
+import ExportReview from "./ExportReview";
 import { useCalendarFocus } from "./useCalendarFocus";
 import "./calendar.css";
 interface Props {
   source: string;
+  location?:string;
   onApply?: (base: string, next: string) => void;
   readOnly?: boolean;
   onError?: (message: string) => void;
@@ -30,6 +30,7 @@ interface Props {
 }
 export default function CalendarBlock({
   source,
+  location,
   onApply,
   onError,
   onEditingChange,
@@ -48,6 +49,7 @@ export default function CalendarBlock({
   );
   const [inspecting, setInspecting] = useState<CalendarEvent | null>(null);
   const [error, setError] = useState("");
+  const [review,setReview] = useState(false);
   const focus = useCalendarFocus();
   const finishEditing = () => {
     setEditing(null);
@@ -91,7 +93,13 @@ export default function CalendarBlock({
     "",
     zone,
   );
+  const canStart = () => {
+    if(!editing) return true;
+    setError(t("请先保存或关闭当前事项。","Save or close the current event first."));
+    return false;
+  };
   const edit = (id: string) => {
+    if(!canStart())return;
     focus.remember();
     const event = data.events.find((e) => e.id === id);
     if (event) {
@@ -114,12 +122,8 @@ export default function CalendarBlock({
       aria-label={msg("正文日程日历")}
     >
       <CalendarTools
-        view={readOnly ? (readingView ?? data.view) : data.view}
-        onView={(view) => {
-          if (readOnly) setReadingView(view);
-          else if (view !== data.view)
-            apply(source, setCalendarView(source, view));
-        }}
+        view={readingView ?? data.view}
+        onView={setReadingView}
         anchor={anchor}
         onAnchor={setAnchor}
         timeZone={zone}
@@ -127,25 +131,17 @@ export default function CalendarBlock({
           readOnly
             ? undefined
             : () => {
+                if(!canStart())return;
                 focus.remember();
                 setEditing({ base: source, date: anchor });
               }
         }
-        onExport={
-          readOnly
-            ? undefined
-            : () => {
-                void exportCalendar(
-                  calendarIcs(
-                    data.events.map((event) => ({ ...event, uid: event.id })),
-                  ),
-                ).catch((e) => {
-                  setError(String(e));
-                  onError?.(String(e));
-                });
-              }
-        }
+        onExport={readOnly?undefined:()=>setReview(true)}
       />
+      {review && <ExportReview rows={data.events.map(event=>({event,id:event.id,key:event.id,source:location??t("本文日历块","Calendar block")}))} scope={t("当前日历块 · 全部月份","This block · All months")} zone={zone} onClose={()=>setReview(false)}/>}
+      {!readOnly && readingView && readingView!==data.view && <div className="calendar-range-description"><span>{location} · {t("仅临时查看","Temporary view")}</span>
+        <button type="button" disabled={!!editing} onClick={()=>{if(apply(source,setCalendarView(source,readingView)))setReadingView(null)}}>{t("设为本文默认视图","Set as default for this note")}</button>
+      </div>}
       <div className="calendar-range-description">
         <span>
           {rows.length} {msg("个事项 ·")} {zone}
@@ -158,6 +154,7 @@ export default function CalendarBlock({
         <EventEditor
           key={editing.event?.id ?? editing.date ?? "new"}
           event={editing.event}
+          siblings={data.events}
           date={editing.date}
           timeZone={zone}
           stale={editing.base !== source}
@@ -191,7 +188,7 @@ export default function CalendarBlock({
           <button onClick={() => setInspecting(null)}>{msg("关闭详情")}</button>
         </section>
       )}
-      {(readOnly ? (readingView ?? data.view) : data.view) === "month" ? (
+      {(readingView ?? data.view) === "month" ? (
         <CalendarBoard
           rows={rows}
           anchor={anchor}
@@ -202,6 +199,7 @@ export default function CalendarBlock({
               setAnchor(date);
               return;
             }
+            if(!canStart())return;
             focus.remember();
             setEditing({ base: source, date });
           }}

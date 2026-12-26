@@ -1,3 +1,5 @@
+import {BoardOutline} from "./BoardOutline";
+import {blankBoard,newCard,subBoard} from "./board";
 // @vitest-environment jsdom
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { afterEach, test, expect, vi } from "vitest";
@@ -59,4 +61,21 @@ test("handing the excerpt to chat does not contact a provider", () => {
   fireEvent.click(screen.getByText("转到问答草稿"));
   expect(onDraft).toHaveBeenCalledWith(expect.stringContaining("3 · 末班车"));
   expect(invoke).not.toHaveBeenCalled();
+});
+
+test("outline retry adds only unfinished cards from the selection",async()=>{
+  const board=blankBoard("白板");
+  board.cards=["甲","乙","丙"].map((label,i)=>newCard("text",{x:0,y:i*120},label));
+  const chosen=subBoard(board,board.cards.slice(0,2).map(c=>c.id));
+  const task=vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error("interrupted")).mockResolvedValueOnce(undefined);
+  const close=vi.fn();
+  render(<BoardOutline board={chosen} docs={[]} actions={{path:"work.board.md",create:vi.fn(),append:vi.fn(),complete:vi.fn(),task}} close={close}/>);
+  expect(screen.queryByText("丙")).toBeNull();
+  fireEvent.click(screen.getByText("个人任务"));
+  fireEvent.click(screen.getByText("添加任务"));
+  await screen.findByText("Error: interrupted");
+  fireEvent.click(screen.getByText("添加任务"));
+  await vi.waitFor(()=>expect(close).toHaveBeenCalledOnce());
+  expect(task.mock.calls.map(([,title])=>title)).toEqual(["甲","乙","乙"]);
+  expect(task.mock.calls[1][0]).toBe(task.mock.calls[2][0]);
 });

@@ -111,7 +111,9 @@
 .library-title-search > button:hover {
   background: var(--ui-hover);
 }
-.workspace-shell .sidebar .library-title-search .library-search {
+/* Both the full document list and the sidebar have a leading icon and a
+   trailing clear action. Keep the text and focus area clear of both. */
+.workspace-shell .library-controls .library-title-search > .library-search {
   margin: 0;
   padding-inline: 32px 30px;
   min-height: 34px;
@@ -211,11 +213,10 @@
 }
 
 .modal.space-name-dialog.create-entry {
-  width: min(416px, 100%);
+  width: min(472px, 100%);
 }
 .create-entry .ce-header,
-.create-entry .ce-title,
-.create-entry .ce-location {
+.create-entry .ce-title {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -244,28 +245,86 @@
 .ce-header button:hover:not(:disabled) {
   background: var(--ui-hover);
 }
-.create-entry .ce-title {
-  margin-bottom: 6px;
+.modal.create-entry form {
+  grid-template-columns: minmax(0, 1fr);
 }
-.create-entry .ce-title input {
+.modal.create-entry .ce-title {
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+.modal.create-entry .ce-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
   flex: 1;
+}
+.modal.create-entry .ce-field + .ce-field {
+  flex: 0 0 138px;
+}
+.modal.create-entry .ce-select {
+  position: relative;
   min-width: 0;
 }
-.create-entry .ce-location {
-  position: relative;
-}
-.create-entry .ce-location svg {
-  position: absolute;
-  left: 10px;
-  color: var(--ui-muted);
+.modal.create-entry .ce-select svg {
   pointer-events: none;
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ui-muted);
 }
-.modal.create-entry .ce-location select {
+:root .modal.space-name-dialog.create-entry :is(select, input, textarea) {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  display: block;
   width: 100%;
-  padding-inline-start: 32px;
+  min-width: 0;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: 400 14px/22px var(--font-sans);
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border: 1px solid
+    color-mix(in srgb, var(--ui-control-line) 65%, var(--ui-line));
+}
+:root .modal.space-name-dialog.create-entry select {
+  padding-inline-end: 32px;
+  cursor: pointer;
   text-overflow: ellipsis;
 }
-.modal.create-entry textarea {
+:root .modal.space-name-dialog.create-entry :is(select, input, textarea):focus {
+  border-color: var(--ui-focus);
+  outline: 3px solid color-mix(in srgb, var(--ui-focus) 16%, transparent);
+  outline-offset: 0;
+}
+:root .modal.space-name-dialog.create-entry input[aria-invalid="true"] {
+  border-color: var(--ui-danger);
+}
+.modal.create-entry .ce-filename {
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.modal.create-entry .ce-icon {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.modal.create-entry .space-name-dialog-actions button {
+  min-width: 76px;
+}
+@media (max-width: 440px) {
+  .modal.create-entry .ce-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+:root .modal.space-name-dialog.create-entry textarea {
   resize: vertical;
   min-height: min(24vh, 132px);
   margin-bottom: 6px;

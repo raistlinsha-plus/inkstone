@@ -44,6 +44,7 @@ export type Seed = {
   question: string;
   answer: string;
   hints: TopicHint[];
+  evidenceRoles?: Anchor["role"][];
   workingDraft?: string;
   earlier?: Discussion[];
   askedAt?: string;
@@ -136,7 +137,7 @@ function empty(seed: Seed): Draft {
     tracking: false,
     expires: 0,
     comparison: seed.comparison,
-    anchors: seed.hints.map((h) => ({ ...h, role: "context" })),
+    anchors: seed.hints.map((h, i) => ({ ...h, role: seed.evidenceRoles?.[i] ?? "context" })),
   };
 }
 export function DecisionDialog({
@@ -317,10 +318,10 @@ export function DecisionDialog({
             refs.length > 0 &&
             !previous && (
               <small>
-                {t(
-                  "每篇资料只保留首段可用引用。",
-                  "Only the first available citation from each document is kept.",
-                )}
+                {seed.evidenceRoles
+                  ? t("逐条核对引用，可修改支持、反对或背景。", "Review each citation and its role.") + " " +
+                    t("将保存", "To save") + " " + (refs.length - remove.length) + " / " + refs.length
+                  : t("每篇资料只保留首段可用引用。", "Only the first available citation from each document is kept.")}
               </small>
             )
           )}
@@ -675,11 +676,15 @@ function Fold({ label, children }: { label: ReactNode; children: ReactNode }) {
   );
 }
 export function Decisions({
+  initialSource,
+  backToDigest,
   project,
   open,
   onCreated,
 }: {
   onCreated?: () => Promise<void>;
+  initialSource?: string;
+  backToDigest?: () => void;
   project: string;
   open?: OpenSource;
 }) {
@@ -689,7 +694,7 @@ export function Decisions({
     [query, search] = useState(""),
     [deleting, forget] = useState("");
   const [state, edit] = useState<Entry | "new">();
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(initialSource ? "digest" : "");
   const [busy, wait] = useState(false);
   const serial = useRef(0);
   async function run(fn: (current: () => boolean) => Promise<void>) {
@@ -744,6 +749,7 @@ export function Decisions({
   const sourceId = (r: Ref) => r.current?.documentId ?? "unavailable";
   function matchesSource(entry: Entry, key: string) {
     if (!key) return true;
+    if (key === "digest") return entry.draft.anchors.some((a) => a.documentId === initialSource);
     return entry.references.some(
       (r) =>
         r.status !== "current" && (key === "changed" || sourceId(r) === key),
@@ -800,10 +806,16 @@ export function Decisions({
       </header>
       <small>
         {t(
-          "这里保留当时的判断。打开或刷新时核对来源，不会自动改写结论。",
-          "Your original decisions stay intact. Opening or refreshing checks their sources.",
+          "固定范围比较可在日后重查。临时评审请到工作台写入工作笔记。打开或刷新时核对来源，不会自动改写结论。",
+          "Recheck a fixed set of sources later. Use Workbench to write a one-off review to a note. Opening or refreshing checks their sources.",
         )}
       </small>
+      {initialSource && <div className="ink-source-picks">
+        <button aria-pressed={filter === "digest"} onClick={() => setFilter(filter === "digest" ? "" : "digest")}>
+          {filter === "digest" ? t("仅此来源 · 查看全部决定","This source only · Show all decisions") : t("只看本次简报对应来源","Filter by this briefing source")}
+        </button>
+        <button onClick={backToDigest}>{t("返回变化简报", "Back to briefing")}</button>
+      </div>}
       {changes.length > 0 && (
         <section className="ink-source-review">
           <header>

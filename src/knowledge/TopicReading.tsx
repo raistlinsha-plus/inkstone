@@ -64,6 +64,20 @@ const equal = (a: Span, b: Span) =>
   a.startChar === b.startChar &&
   a.endChar === b.endChar;
 
+// Textarea offsets count UTF-16 code units. The local reader counts Unicode
+// scalar values, one-based and inclusive, with character spans on one line.
+export function excerptSelection(text:string, base:Span, start:number,end:number): Span | undefined {
+  if(end<=start || !text.slice(start,end).trim()) return;
+  while(text[start]==="\n") start++;
+  while(text[end-1]==="\n") end--;
+  const prefix = text.slice(0,start).split("\n");
+  const startLine = base.startLine + prefix.length-1;
+  const value = text.slice(start,end);
+  const endLine = startLine + value.split("\n").length-1;
+  if(startLine!==endLine) return {startLine,endLine};
+  const startChar = (base.startChar || 1) + Array.from(prefix.at(-1) || "").length;
+  return {startLine,endLine,startChar,endChar:startChar+Array.from(value).length-1};
+}
 function SourceExcerpt({
   doc,
   busy,
@@ -267,6 +281,24 @@ function SourceExcerpt({
       {editing && (
         <fieldset disabled={busy} className="topic-custom-range">
           <legend>{t("自定节选", "Custom excerpt")}</legend>
+          <small>{t("在下方拖选，或按住 Shift 用方向键选字。跨行选择按整行纳入，预览后生效。","Drag or use Shift + arrows. Multi-line selections include whole lines. Preview to apply.")}</small>
+          <textarea readOnly aria-label={t("选取原文范围","Select source text")} value={doc.text}
+            rows={5} style={{width:"100%",resize:"vertical",whiteSpace:"pre-wrap"}}
+            onSelect={e=>{
+              const el=e.currentTarget;
+              const span=excerptSelection(el.value,selected,el.selectionStart,el.selectionEnd);
+              if(span) setInput(span);
+            }}/>
+          <small aria-live="polite">
+            {[...new Set([input.startLine,input.endLine])].filter(n=>n>=selected.startLine && n<=selected.endLine).map(n=>{
+              const text=Array.from(doc.text.split("\n")[n-selected.startLine] ?? "");
+              const first = n===input.startLine ? Math.max(0,(input.startChar||1)-(selected.startChar||1)) : 0;
+              const last = n===input.endLine && input.endChar ? input.endChar-(selected.startChar||1)+1 : text.length;
+              return <span key={n} style={{display:"block",overflowWrap:"anywhere"}}>L{n} · {text.slice(Math.max(0,first-16),first).join("")}
+                <mark>{text.slice(first,Math.min(first+40,last)).join("")}{last-first>40 && <> … {text.slice(Math.max(first+40,last-24),last).join("")}</>}</mark>
+                {text.slice(last,last+16).join("")}</span>
+            })}
+          </small>
           <div>
             {field("startLine", t("起始行", "First line"), doc.lineCount)}
             {field("endLine", t("结束行", "Last line"), doc.lineCount)}

@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import ContentBlock from "../preview/ContentBlock";
@@ -7,6 +7,7 @@ interface Props {
   language: string;
   source: string;
   viewKey?: string;
+  documentPath?: string;
   sourceReveal?: { request: number; line: number; showCode: boolean };
   apply: (base: string, next: string, structure?: boolean) => void;
   action: (
@@ -17,6 +18,7 @@ export default function InlineBlock({
   language,
   source,
   viewKey,
+  documentPath,
   sourceReveal,
   apply,
   action,
@@ -98,7 +100,7 @@ export default function InlineBlock({
       )
         throw Error("请先应用或取消当前块的编辑，再调整内容块。");
       action(name);
-      setError("");
+      setError(name==="duplicate"?t("已在下方创建副本","Duplicated below"):"");
       if (menu.current) menu.current.open = false;
     } catch (e) {
       setError(String(e));
@@ -170,7 +172,7 @@ export default function InlineBlock({
               >
                 {msg("下移")}
               </button>
-              <button onClick={() => run("duplicate")}>{msg("复制块")}</button>
+              <button onClick={() => run("duplicate")}>{t("在下方创建副本","Duplicate below")}</button>
               <button
                 onClick={() => {
                   void navigator.clipboard
@@ -182,7 +184,7 @@ export default function InlineBlock({
                   if (menu.current) menu.current.open = false;
                 }}
               >
-                {msg("复制内容")}
+                {t("复制内容到剪贴板","Copy content to clipboard")}
               </button>
               <button
                 onClick={() => {
@@ -261,6 +263,7 @@ export default function InlineBlock({
             kind={kind}
             source={source}
             viewKey={viewKey}
+            documentPath={documentPath}
             onApply={write}
             onLocate={locate}
             onError={setError}

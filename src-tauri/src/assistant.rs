@@ -17,6 +17,8 @@ use uuid::Uuid;
 
 pub(crate) const SCHEMA: i64 = 5;
 pub const GENERAL_OWNER: &str = "general";
+#[path = "assistant_web_policy.rs"]
+pub(crate) mod web_policy;
 #[path = "assistant_attachments.rs"]
 pub mod attachments;
 #[path = "assistant_brief.rs"]
@@ -420,6 +422,7 @@ fn read_versioned(
     }
     Ok(out)
 }
+#[cfg(any(test, feature = "desktop-e2e"))]
 pub fn list(
     data: &Path,
     workspace: &str,
@@ -495,6 +498,23 @@ pub fn get(data: &Path, workspace: &str, id: &str) -> Result<Conversation, Strin
     let _permit = maintenance::mutation(data)?;
     read(&open(data)?, workspace, id)
 }
+// A background conversation can still be streaming after another chat opens.
+// Check inside the same transaction as the edit so a request cannot start
+// between the revision check and removal of its candidate.
+fn require_idle(c: &Connection, id: &str) -> Result<(), String> {
+    let running: bool = c
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM turns t JOIN candidates a ON a.turn_id=t.id
+             WHERE t.conversation_id=?1 AND a.status='generating' AND a.process_id=?2)",
+            params![id, process_id()],
+            |row| row.get(0),
+        )
+        .map_err(err)?;
+    if running {
+        return Err("此会话正在生成，请等待结束后再操作。".into());
+    }
+    Ok(())
+}
 pub fn update(
     data: &Path,
     workspace: &str,
@@ -512,6 +532,9 @@ pub fn update(
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
     revision(&tx, workspace, id, expected)?;
+    if title.is_some() || archived.is_some() {
+        require_idle(&tx, id)?;
+    }
     if let Some(title) = title {
         tx.execute(
             "UPDATE conversations SET title=? WHERE id=?",
@@ -633,15 +656,49 @@ fn owned_turn(c: &Connection, conversation: &str, turn: &str) -> Result<(), Stri
 }
 #[cfg(test)]
 pub fn delete(data: &Path, workspace: &str, id: &str, expected: i64) -> Result<(), String> {
-    delete_with_cards(data,workspace,id,expected,false)
+    delete_with_cards(data,workspace,id,expected,false,None)
 }
-pub fn delete_with_cards(data: &Path, workspace:&str, id:&str, expected:i64, keep:bool) -> Result<(), String> {
+// Count rows using the same foreign keys that cascade on deletion.
+fn impact_counts(db: &Connection, id: &str) -> Result<[i64; 3], String> {
+    let mut counts = db.query_row(
+        "SELECT count(*) FILTER (WHERE progress=0), count(*) FILTER (WHERE progress<>0)
+         FROM personal_memories WHERE source IN (SELECT id FROM turns WHERE conversation_id=?)",
+        [id], |r| Ok([r.get(0)?, r.get(1)?, 0]),
+    ).map_err(err)?;
+    let has_drafts: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='revision_drafts')",
+        [], |r| r.get(0),
+    ).map_err(err)?;
+    if has_drafts {
+        counts[2] = db.query_row(
+            "SELECT count(*) FROM revision_drafts WHERE branch IN (SELECT id FROM turns WHERE conversation_id=?)",
+            [id], |r| r.get(0),
+        ).map_err(err)?;
+    }
+    Ok(counts)
+}
+
+pub fn delete_impact(data: &Path, workspace: &str, id: &str, expected: i64) -> Result<[i64; 3], String> {
+    let mut db = open(data)?;
+    let tx = db.transaction().map_err(err)?;
+    revision(&tx, workspace, id, expected)?;
+    require_idle(&tx, id)?;
+    impact_counts(&tx, id)
+}
+
+pub fn delete_with_cards(data: &Path, workspace:&str, id:&str, expected:i64, keep:bool, impact:Option<[i64;3]>) -> Result<(), String> {
     let _permit = maintenance::mutation(data)?;
     let mut c = open(data)?;
     let tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
     revision(&tx, workspace, id, expected)?;
+    require_idle(&tx, id)?;
+    if let Some(preview) = impact {
+        if preview != impact_counts(&tx, id)? {
+            return Err("关联记忆或改稿已变化，请重新核对后删除。".into());
+        }
+    }
     if keep {
         tx.execute("UPDATE personal_memories SET source=NULL,revision=revision+1 WHERE source IN (SELECT id FROM turns WHERE conversation_id=?)",[id]).map_err(err)?;
     }
@@ -844,7 +901,34 @@ pub fn begin_with_reading(
     if archived {
         return Err("请取消归档后继续此会话".into());
     }
-    let matching_draft: DraftContext = if regenerate.is_none() && draft.trim() == question.trim() {
+    // An edit is a sibling of the original, even if its text happens to
+    // match a separate composer draft. Verify ancestry and scope atomically.
+    let edited = options.edited_from.take();
+    let original = regenerate.or(edited.as_deref());
+    let mut requested_web_access = requested_web_access;
+    if let Some(turn) = edited.as_deref() {
+        owned_turn(&tx, id, turn)?;
+        let (previous, permission): (Option<String>, String) = tx
+            .query_row(
+                "SELECT parent_turn_id,web_access FROM turns WHERE id=?",
+                [turn],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(err)?;
+        if regenerate.is_some() || options.decision.is_some() || previous.as_deref() != parent {
+            return Err("原问题已变化，请重新打开会话。".into());
+        }
+        if WebAccess::from_stored(&permission)? == WebAccess::LocalOnly {
+            requested_web_access = Some(WebAccess::LocalOnly);
+        }
+        options.allow_personal = false;
+        options.cards.clear();
+        memory::bind_policy(&tx, turn, true, options)?;
+        // A manually attached excerpt from another chat was approved only
+        // for the original question. An edit is a new turn.
+        options.history = None;
+    }
+    let matching_draft: DraftContext = if original.is_none() && draft.trim() == question.trim() {
         let context: DraftContext = serde_json::from_str(&draft_context).map_err(err)?;
         context.validate(&tx, workspace, id)?;
         context
@@ -925,10 +1009,10 @@ pub fn begin_with_reading(
         (turn, question, parent.map(str::to_string), access)
     };
     memory::bind_policy(&tx, &turn_id, regenerate.is_some(), options)?;
-    if regenerate.is_some() {
+    if let Some(previous_turn) = original {
         let previous: Option<String> = tx.query_row(
             "SELECT m.model_reference FROM candidate_models m JOIN turns t ON t.selected_candidate_id=m.candidate_id WHERE t.id=?",
-            [&turn_id], |r| r.get(0)
+            [previous_turn], |r| r.get(0)
         ).optional().map_err(err)?;
         if let Some(replacement) = options.retry_model.take() {
             if !crate::model_catalog::valid_reference(&replacement) {
@@ -950,9 +1034,12 @@ pub fn begin_with_reading(
     let requested_turns = brief::cited_turns(&question);
     let branch_history = brief::load(&tx, id, parent.as_deref(), &requested_turns)?;
     let mut previous_local_sources = Vec::new();
+    let mut missing_original_scope = false;
     if workspace == GENERAL_OWNER {
-        let selection = if regenerate.is_some() {
-            attachments::selection(&tx, &turn_id)?.unwrap_or_default()
+        let selection = if let Some(previous_turn) = original {
+            let saved = attachments::selection(&tx, previous_turn)?;
+            missing_original_scope = saved.is_none();
+            saved.unwrap_or_default()
         } else {
             if let (Some(draft), Some(requested)) = (&matching_draft.sources, &selected_sources) {
                 // Empty selection is the legacy signal to restore a saved
@@ -1014,6 +1101,20 @@ pub fn begin_with_reading(
     } else {
         history = prior_questions(&tx, id, parent.as_deref(), None)?;
     }
+    // Bind after both turn policy and any inherited draft sources have been
+    // restored. The UI can tighten an old turn but can never reopen it.
+    let mut web_scope = web_policy::WebScope::new(workspace, Some(&turn_id), sources.as_ref(), options.reading_mode);
+    let direct = crate::web_retrieval::direct_links(&question).is_some();
+    if direct {
+        web_scope = web_scope.for_link();
+    }
+    let limit = if missing_original_scope || requested_web_access == Some(WebAccess::LocalOnly)
+        || (direct && crate::web_retrieval::explicitly_offline(&question)) {
+        WebAccess::LocalOnly
+    } else {
+        web_access
+    };
+    let web_access = web_scope.restrict(&tx, limit)?;
     let clock = grounding::followup_clock(&question, history.last().map(String::as_str));
     let (grounded_question, prompt_question) = queries(&question, &history);
     let scope: Option<String> = tx
@@ -1053,7 +1154,7 @@ pub fn begin_with_reading(
          title=CASE WHEN title='新会话' THEN ?3 ELSE title END WHERE id=?4",
         params![
             turn_id,
-            regenerate.is_some(),
+            original.is_some(),
             question.chars().take(32).collect::<String>(),
             id, next_draft
         ],

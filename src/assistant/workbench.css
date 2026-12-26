@@ -698,7 +698,7 @@
     .ask-form,
     .assistant-turn-actions button,
     .assistant-branches button,
-    .question-source-documents > .button,
+    .turn-scope-actions > .button,
     .question-source-picker-actions button,
     .assistant-first-use button,
     .panel-empty > .button
@@ -710,7 +710,7 @@
 .workspace-shell
   .knowledge-panel
   :is(
-    .question-source-documents > .button,
+    .turn-scope-actions > .button,
     .question-source-picker-actions button,
     .assistant-first-use button,
     .panel-empty > .button,
@@ -797,7 +797,7 @@
 .workspace-shell
   .knowledge-panel
   .answer-text
-  :is(pre, code, .block-label, .graph-actions, .preview-table thead tr) {
+  :is(pre, code, .block-label, .graph-preview, .code-preview-block, .graph-actions, .preview-table thead tr) {
   color: var(--ui-text);
   background: var(--ui-surface);
   border-color: var(--ui-line);
@@ -1125,4 +1125,83 @@
   font-size: 0.76rem;
   line-height: 1.4;
   font-weight: normal;
+}
+/* Keep each row a single line, with a separate target for actions. */
+.workbench-history .conversation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 2px;
+}
+.workspace-shell .sidebar .workbench-history .conversation-row > button:first-child {
+  min-width: 0;
+  padding-inline-end: 4px;
+}
+.workspace-shell .sidebar .workbench-history .conversation-more {
+  justify-content: center;
+  padding: 4px;
+  min-height: 28px;
+}
+.workbench-history .conversation-more svg {
+  opacity: .72;
+}
+.workbench-history .conversation-row:is(:hover,:focus-within) .conversation-more svg {
+  opacity: 1;
+}
+.workbench-history .conversation-more[aria-expanded="true"] {
+  background: var(--ui-selected);
+}
+.conversation-row-menu {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  padding: 4px;
+  min-width: 156px;
+  max-width: calc(100vw - 16px);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  box-shadow: 0 6px 22px var(--ui-shadow);
+}
+.conversation-row-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  text-align: start;
+}
+.conversation-row-menu button:is(:focus-visible,:hover) {
+  background: var(--ui-selected);
+}
+.conversation-row-menu button.conversation-delete,
+.modal.assistant-history-dialog .assistant-history-list .history-record-actions button.conversation-delete {
+  color: var(--ui-danger);
+}
+.conversation-row-menu button.conversation-delete:is(:hover,:focus-visible),
+.modal.assistant-history-dialog .assistant-history-list .history-record-actions button.conversation-delete:is(:hover,:focus-visible) {
+  background: var(--ui-danger-surface);
+}
+.modal.assistant-history-dialog.conversation-action-dialog {
+  width: min(456px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+.conversation-action-dialog .conversation-delete-title {
+  display: block;
+  margin-block: 12px 6px;
+}
+.conversation-action-dialog p {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.assistant-history-list .assistant-history-row {
+  flex-wrap: wrap;
+}
+.assistant-history-list .assistant-history-row > :first-child {
+  flex-basis: min(190px, 66%);
+}
+.assistant-history-list .assistant-history-row > .history-record-actions {
+  gap: 4px;
 }

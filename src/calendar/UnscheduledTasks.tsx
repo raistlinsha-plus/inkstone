@@ -66,7 +66,7 @@ export default function UnscheduledTasks({
       }}
     >
       <summary>
-        <CalendarClock size={16} aria-hidden /> {t("待安排", "Unscheduled")}
+        <CalendarClock size={16} aria-hidden /> {t("未安排执行时段", "No time slot")}
         <span className="schedule-count">{items.length}</span>
         <span className="schedule-hint">
           {view === "week"
@@ -101,13 +101,14 @@ export default function UnscheduledTasks({
             }
             disabled={locked || !!row.task.duplicate}
             data-task-key={unscheduledKey(row)}
+            title={[row.task.title, row.document.title, row.task.due && t("截止 ","Due ")+row.task.due].filter(Boolean).join(" · ")}
             onClick={() => onSelect(unscheduledKey(row))}
           >
             {view !== "agenda" && <GripVertical size={14} aria-hidden />}
             <strong>{row.task.title}</strong>
             <small>
               {row.document.title}
-              {row.task.due && " · " + row.task.due}
+              {row.task.due && t(" · 截止 "," · Due ") + row.task.due}
               {row.task.duplicate && t(" · 标记重复", " · Duplicate ID")}
             </small>
           </button>

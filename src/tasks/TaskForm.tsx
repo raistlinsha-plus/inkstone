@@ -32,6 +32,7 @@ import {
   type CalendarDocument,
 } from "../content/calendar";
 import {
+  scanTrackedTasks,
   appendTrackedTasks,
   changeTrackedTask,
   taskStatus,
@@ -66,7 +67,9 @@ export default function TaskForm({
   openSourceLabel,
   branch,
   onRemoveBranch,
+  onRefresh,
 }: {
+  onRefresh?:()=>void;
   form?: TaskEditing["form"];
   scheduleAt?: Date | true;
   showPlan?: boolean;
@@ -187,6 +190,7 @@ export default function TaskForm({
   ]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmRemove,setConfirmRemove]=useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Escape and backdrop close use the same dirty check in the modal and inspector.
   function dismissDraft() {
@@ -197,6 +201,13 @@ export default function TaskForm({
   useImperativeHandle(dismiss, () => dismissDraft);
   const submitting = useRef(false);
   const stale = !current || current.hash !== doc.hash;
+  const updated = stale && current ? scanTrackedTasks(current.content).find(r=>r.id===id):null;
+  const reminderAt = () => {
+    if(done) return t("已完成，不再提醒","Completed, no reminder");
+    if(!start) return (due || planStart) ? (due || planStart)+" 09:00" : t("请先选择日期","Select a date");
+    try{return dateTimeInput(zonedInput(start,zone),currentTimeZone()).replace("T"," ")}
+    catch{return t("请核对执行时段和时区","Check time and zone")}
+  };
   async function write(
     action: "save" | "calendar" | "untrack" | "rekey" | "help",
   ) {
@@ -413,7 +424,7 @@ export default function TaskForm({
       onKeyDown={(e) => {
         if (e.key === "Escape" && !isImeEvent(e.nativeEvent) && !saving) {
           e.preventDefault();
-          dismissDraft();
+          if(confirmRemove)setConfirmRemove(false);else dismissDraft();
         }
       }}
     >
@@ -481,6 +492,13 @@ export default function TaskForm({
               "原文已更改，请重开任务后核对。",
               "The source changed. Reopen this task to review it.",
             )}
+            <br/>{t("打开时","At opening")} · {task?.title} {task?.due} {task?.slot?.start}
+            <br/>{t("最新原文","Latest source")} · {updated?.title ?? t("任务已移除或不可用","Removed or unavailable")} {updated?.due} {updated?.slot?.start}
+            <br/><button type="button" onClick={async()=>{try{
+              await navigator.clipboard.writeText(JSON.stringify({title,done,inProgress,due,planStart,planEnd,waiting,followOn,start,end,zone,repeat,count,alert},null,2));
+              setError(t("当前输入已复制","Draft copied"));
+            }catch{setError(t("无法写入剪贴板，请手动复制。","Clipboard unavailable. Copy manually."))}}}>{t("复制当前输入","Copy draft")}</button>
+            {onRefresh && <button type="button" onClick={onRefresh}>{t("重读原文","Refresh source")}</button>}
           </p>
         )}
         {task?.duplicate ? (
@@ -504,6 +522,7 @@ export default function TaskForm({
             </label>
             {branch}
             {scheduleAt && scheduleFields}
+            {scheduleAt && <small role="status">{t("确认前不会排入日历","Only scheduled after confirmation")} · {start.replace("T"," ")} – {end.replace("T"," ")} · {zone}{due && t(" · 截止日保留 "," · Due date kept ")+due}</small>}
             <div
               role="radiogroup"
               aria-label={t("任务状态", "Task status")}
@@ -539,7 +558,7 @@ export default function TaskForm({
                 <button
                   type="button"
                   className="task-detail-untrack"
-                  onClick={onRemoveBranch ?? (() => void write("untrack"))}
+                  onClick={onRemoveBranch ?? (() => setConfirmRemove(true))}
                 >
                   {doc.personal
                     ? series
@@ -549,6 +568,11 @@ export default function TaskForm({
                 </button>
               )}
             </div>
+            {confirmRemove && <div role="alert">
+              {title} · {doc.personal ? series?t("仅跳过本次，其他日期保留。","Skip only this occurrence.") : t("仅删除此任务，不删除子任务。","Only this task will be deleted. Children are kept.") : t("原勾选项保留，任务与日历标记将移除。","Keep the source checkbox. Remove task and calendar markers.")}
+              <button type="button" autoFocus onClick={()=>setConfirmRemove(false)}>{t("保留任务","Keep task")}</button>
+              <button type="button" onClick={()=>void write("untrack")}>{t("确认移除","Confirm removal")}</button>
+            </div>}
             <div className="task-detail-dates">
               <label className="task-detail-field">
                 {t("截止日", "Due date")}
@@ -571,6 +595,8 @@ export default function TaskForm({
                 </label>
               )}
             </div>
+            <small>{t("计划是工作日期，执行时段是何时做，截止是最晚完成日，跟进是何时追问。","Plan work dates, schedule a time, set a deadline and decide when to follow up.")}</small>
+            {!doc.personal && <small>{t("仅个人任务可设置重复和应用内提醒。","Repeat and in-app reminders are available for personal tasks.")}</small>}
             {doc.personal && (
               <div className="personal-repeat">
                 {series ? (
@@ -636,7 +662,8 @@ export default function TaskForm({
                   {t("应用内提醒", "In-app reminder")}
                 </label>
                 {alert && (
-                  <small>
+                  <small role="status">
+                    {t("本地提醒时间","Local reminder")} · {reminderAt()} · {currentTimeZone()}<br/>
                     {t(
                       "在执行时段开始时提醒。未排时段则在截止日或计划首日的上午 9 点提醒，限当天打开应用时。",
                       "At start time or 9 am on the due or first planned day, while the app is open that day.",
@@ -725,7 +752,8 @@ export default function TaskForm({
             {!scheduleAt && scheduleFields}
           </fieldset>
         )}
-        {task && !doc.personal && (
+        {task && !task.duplicate && onAskForHelp && <small>{t("保存并拆解将打开问答草稿，由你确认发送。","Save and break down opens a chat draft for you to send.")}</small>}
+        {task && !doc.personal && doc.chatTaskIds?.includes(task.id) && (
           <TaskOrigin documentId={doc.documentId} taskId={task.id} />
         )}
         {error && (

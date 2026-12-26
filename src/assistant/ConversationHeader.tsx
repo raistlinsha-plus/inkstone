@@ -21,6 +21,7 @@ import {
   type ConversationSummary,
   type HistoryPreview,
 } from "./types";
+import ConversationActionDialog, { actionFor, type ConversationAction } from "./ConversationActionDialog";
 import type { AssistantController } from "./useAssistant";
 export function ConversationHeader({
   controller,
@@ -56,13 +57,13 @@ export function ConversationHeader({
   onUseHistory?: (preview: HistoryPreview) => void;
   scope?: string | null;
 }) {
-  const [eraseMemories,setEraseMemories]=useState(true);
+  const [action, setAction] = useState<ConversationAction>();
+  const [fullBackup, setFullBackup] = useState(false);
   const [dialog, setDialog] = useState<
-      "history" | "background" | "rename" | "delete" | "export" | null
+      "history" | "background" | "export" | null
     >(null),
     [filter, setFilter] = useState(""),
     [archived, setArchived] = useState(false),
-    [title, setTitle] = useState(""),
     [exportText, setExportText] = useState(""),
     [working, setWorking] = useState(false);
   const [background, setBackground] = useState<Conversation>();
@@ -71,6 +72,25 @@ export function ConversationHeader({
   const [exportJson, setExportJson] = useState("");
   const [exportData, setExportData] = useState({ current: "", all: "" });
   const [exportScope, setExportScope] = useState("current");
+  const [refreshHistory, setRefreshHistory] = useState(0);
+  const historyList = useRef<HTMLDivElement>(null);
+  const retained = useRef<{key:string; count:number; id:string; index:number} | undefined>(undefined);
+  const historyKey = JSON.stringify([controller.workspaceKey,archived,filter]);
+  function returnToHistory(id:string) {
+    retained.current = {key:historyKey,count:rows.length,id,index:rows.findIndex(r=>r.id===id)};
+    setRefreshHistory(i=>i+1);
+    setDialog("history");
+  }
+  async function changeHistory(row: ConversationSummary, attrs: {title?: string; archived?: boolean}) {
+    if (row.id === controller.conversation?.id) await controller.update(attrs);
+    else {
+      await invoke("assistant_update", {
+        conversationId: row.id, expectedRevision: row.revision, general: controller.general, ...attrs,
+      });
+      await controller.list();
+    }
+    returnToHistory(row.id);
+  }
   const [rows, setRows] = useState<ConversationSummary[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -79,29 +99,52 @@ export function ConversationHeader({
   useEffect(() => {
     const sequence = ++searchSequence.current;
     if (dialog !== "history") return;
+    const restore = retained.current?.key === historyKey ? retained.current : undefined;
+    retained.current = undefined;
     setSearching(true);
     setRows([]);
     setSearchError("");
-    const timer = setTimeout(() => {
-      void controller
-        .search(archived, filter, 0)
-        .then((next) => {
+    setHasMore(false);
+    async function search() {
+      const seen = new Map<string, ConversationSummary>();
+      let offset = 0;
+      try {
+        // A pin or an archive can reorder every page. Re-read the loaded range
+        // from the start and restore the edited row or its nearest neighbour.
+        do {
+          const page = await controller.search(archived, filter, offset);
           if (sequence !== searchSequence.current) return;
-          setRows(next);
-          setHasMore(next.length === 200);
-        })
-        .catch((e) => {
-          if (sequence === searchSequence.current) setSearchError(String(e));
-        })
-        .finally(() => {
-          if (sequence === searchSequence.current) setSearching(false);
-        });
-    }, 200);
+          for (const row of page) seen.set(row.id,row);
+          offset += page.length;
+          setHasMore(page.length === 200);
+          if (page.length < 200) break;
+        } while (offset < (restore?.count ?? 0));
+      } catch (e) {
+        if (sequence === searchSequence.current) setSearchError(String(e));
+      } finally {
+        if (sequence === searchSequence.current) {
+          const loaded = Array.from(seen.values());
+          setRows(loaded);
+          setSearching(false);
+          if (restore && loaded.length) {
+            const found = loaded.findIndex(r=>r.id===restore.id);
+            const index = found >= 0 ? found : Math.max(0,Math.min(restore.index,loaded.length-1));
+            requestAnimationFrame(() => {
+              if (sequence !== searchSequence.current) return;
+              const button = historyList.current?.children[index]?.querySelector("button");
+              button?.focus({preventScroll:true});
+              button?.scrollIntoView?.({block:"nearest"});
+            });
+          }
+        }
+      }
+    }
+    const timer = setTimeout(() => void search(), restore ? 0 : 200);
     return () => {
       clearTimeout(timer);
       ++searchSequence.current;
     };
-  }, [dialog, filter, archived, controller.search, controller.workspaceKey]);
+  }, [dialog, historyKey, filter, archived, controller.search, refreshHistory]);
   async function loadMore() {
     const sequence = searchSequence.current;
     setSearching(true);
@@ -121,6 +164,8 @@ export function ConversationHeader({
     }
   }
   const c = controller.conversation;
+  const parents = new Set(c?.turns?.map(turn => turn.parentTurnId));
+  const branchCount = c?.turns?.filter(turn => !parents.has(turn.id)).length ?? 0;
   const firstQuestion = c?.turns?.[0]?.question ?? "";
   const autoTitle = Array.from(firstQuestion).slice(0, 32).join("");
   const namedTitle =
@@ -134,7 +179,27 @@ export function ConversationHeader({
     setBackground(undefined);
     setPreview(undefined);
     setDialog(null);
+    setAction(undefined);
   }, [controller.workspaceKey]);
+  const backgroundTurn = preview && background?.turns.find(turn => turn.id === preview.reference.turnId);
+  async function openBackgroundTurn() {
+    if (!backgroundTurn || !background) return;
+    const targetId = backgroundTurn.id;
+    await (controller.flushForNavigation ?? controller.flushDraft)();
+    const next = await controller.load(background.id);
+    if (!next) return;
+    onActivate(next);
+    setDialog(null);
+    if (!branchTurns(next).some(turn=>turn.id===targetId)) {
+      onError(t("原分支已变化，请从会话中重新选择。","The original branch changed. Select a question again."));
+      return;
+    }
+    requestAnimationFrame(() => {
+      const target = document.getElementById("review-turn-"+targetId);
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView?.({block:"center"});
+    });
+  }
   async function previewQuestion(turnId: string) {
     if (!background) return;
     setPreview(undefined);
@@ -286,10 +351,7 @@ export function ConversationHeader({
                   <>
                     <button
                       disabled={disabled || generating}
-                      onClick={() => {
-                        setTitle(c.title);
-                        setDialog("rename");
-                      }}
+                      onClick={() => setAction(actionFor(controller, c, "rename"))}
                     >
                       {msg("重命名会话")}
                     </button>
@@ -321,6 +383,7 @@ export function ConversationHeader({
                             all: data.allMarkdown,
                           });
                           setExportScope("current");
+                          setFullBackup(false);
                           setExportJson(data.json);
                           setDialog("export");
                         })
@@ -329,8 +392,8 @@ export function ConversationHeader({
                       {msg("导出会话")}
                     </button>
                     <button
-                      disabled={disabled || generating}
-                      onClick={() => {setEraseMemories(true);setDialog("delete");}}
+                      disabled={disabled || generating || working}
+                      onClick={() => setAction(actionFor(controller, c, "delete"))}
                     >
                       {msg("删除会话…")}
                     </button>
@@ -370,6 +433,16 @@ export function ConversationHeader({
           )}
         </div>
       )}
+      {action && <ConversationActionDialog
+        action={action}
+        controller={controller}
+        disabled={disabled || (action.target.active && generating)}
+        onNew={onNew}
+        onClose={committed => {
+          setAction(undefined);
+          if (committed && dialog === "history") returnToHistory(action.target.id);
+        }}
+      />}
       {dialog && (
         <ModalDialog
           label={
@@ -377,15 +450,10 @@ export function ConversationHeader({
               ? msg("选择历史背景")
               : dialog === "history"
                 ? msg("问答会话")
-                : dialog === "rename"
-                  ? msg("重命名会话")
-                  : dialog === "delete"
-                    ? msg("删除问答会话")
-                    : msg("导出问答会话")
+                : msg("导出问答会话")
           }
           className="assistant-history-dialog"
           busy={working}
-          dismissOnBackdrop={dialog !== "rename" || title === c?.title}
           onClose={() => setDialog(null)}
         >
           <div className="modal-heading">
@@ -394,11 +462,7 @@ export function ConversationHeader({
                 ? msg("选择历史背景")
                 : dialog === "history"
                   ? msg("问答会话")
-                  : dialog === "rename"
-                    ? msg("重命名会话")
-                    : dialog === "delete"
-                      ? msg("删除这段会话？")
-                      : msg("导出会话 Markdown")}
+                  : msg("导出会话 Markdown")}
             </h2>
             <button
               aria-label={msg("关闭会话管理")}
@@ -415,6 +479,7 @@ export function ConversationHeader({
                 <input
                   autoFocus
                   maxLength={200}
+                  disabled={working}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder={t("搜索会话标题或提问…","Search titles or questions…")}
@@ -423,12 +488,13 @@ export function ConversationHeader({
               <label className="assistant-archive-toggle">
                 <input
                   type="checkbox"
+                  disabled={working}
                   checked={archived}
                   onChange={(e) => setArchived(e.target.checked)}
                 />
                 {msg("显示已归档会话")}
               </label>
-              <div className="assistant-history-list">
+              <div className="assistant-history-list" ref={historyList} aria-busy={searching}>
                 {rows.map((row) => (
                   <div className="assistant-history-row" key={row.id}>
                     <button
@@ -457,12 +523,28 @@ export function ConversationHeader({
                       disabled={working || searching}
                       onClick={()=>void run(async()=>{
                         await invoke("assistant_pin",{conversationId:row.id,pinned:!row.pinned,general:controller.general});
-                        ++searchSequence.current;
-                        const refreshed=await controller.search(archived,filter,0);
-                        setRows(refreshed);setHasMore(refreshed.length===200);
+                        returnToHistory(row.id);
                       })}>
                       {row.pinned?<PinOff size={14}/>:<Pin size={14}/>}
                     </button>
+                    <div className="history-record-actions">
+                      <button type="button" disabled={working || searching || generating || controller.isRunning?.(row.id)}
+                        title={t("改名","Rename")} aria-label={t("改名","Rename") + " · " + row.title}
+                        onClick={e => setAction(actionFor(controller, row, "rename", e.currentTarget))}>
+                        {t("改名","Rename")}
+                      </button>
+                      <button type="button" disabled={working || searching || generating || controller.isRunning?.(row.id)}
+                        aria-label={(row.archived ? t("恢复","Restore") : t("归档","Archive")) + " · " + row.title}
+                        onClick={() => void run(() => changeHistory(row, {archived: !row.archived}))}>
+                        {row.archived ? t("恢复","Restore") : t("归档","Archive")}
+                      </button>
+                      <button type="button" className="conversation-delete"
+                        disabled={working || searching || generating || controller.isRunning?.(row.id)}
+                        aria-label={msg("删除会话…") + " · " + row.title}
+                        onClick={e => setAction(actionFor(controller, row, "delete", e.currentTarget))}>
+                        {t("删除", "Delete")}
+                      </button>
+                    </div>
                     {onUseHistory &&
                       !row.archived &&
                       row.turnCount > 0 &&
@@ -493,6 +575,7 @@ export function ConversationHeader({
                     {controller.general
                       ? msg("暂无匹配的通用会话。")
                       : msg("本空间暂无匹配会话。")}
+                    {!archived && <button type="button" onClick={() => setArchived(true)}>{t("包含已归档会话","Include archived")}</button>}
                   </p>
                 )}
               </div>
@@ -538,13 +621,22 @@ export function ConversationHeader({
                     {new Date(preview.createdAt).toLocaleString()} {msg("· 最多 400 字")}
                   </p>
                   <blockquote>{preview.excerpt}</blockquote>
+                  <p className="muted">
+                    {t("仅作背景","Background only")} · {Array.from(preview.excerpt).length}
+                    {backgroundTurn && Array.from(backgroundTurn.question).length > Array.from(preview.excerpt).length
+                      ? t(" 字，已截断"," characters, truncated") : t(" 字，完整问题"," characters, full question")}
+                  </p>
+                  {backgroundTurn && <button type="button" disabled={working || generating}
+                    className="text-button" onClick={() => void run(openBackgroundTurn)}>
+                    {t("打开原轮，不加入本轮","Open original turn without attaching")}
+                  </button>}
                 </>
               )}
               <p className="muted">
                 {msg("确认后，预览片段会随下一次问答发给聊天模型，作为理解问题的背景。检索仍使用你当前输入的问题。")}
               </p>
               <div className="modal-actions">
-                <button disabled={working} onClick={() => setDialog("history")}>
+                <button disabled={working} onClick={() => returnToHistory(background.id)}>
                   {msg("返回会话")}
                 </button>
                 <button
@@ -561,61 +653,16 @@ export function ConversationHeader({
               </div>
             </>
           )}
-          {dialog === "rename" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run(async () => {
-                  await controller.update({ title: title.trim() });
-                  setDialog(null);
-                });
-              }}
-            >
-              <label>
-                {msg("会话标题")}
-                <input
-                  autoFocus
-                  maxLength={80}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-              <div className="modal-actions">
-                <button className="primary" disabled={working || !title.trim()}>
-                  {msg("保存标题")}
-                </button>
-              </div>
-            </form>
-          )}
-          {dialog === "delete" && (
-            <>
-              <p>
-                {msg("将删除此会话、问题、回答候选、来源快照和草稿。工作文档与角色进度保留。你自行保存的导出文件或旧备份仍可能含有历史内容。")}
-              </p>
-              <label className="memory-check"><input type="checkbox" checked={eraseMemories} onChange={e=>setEraseMemories(e.target.checked)}/>{t("同时删除从此会话保存的记忆和进度","Also forget memories and progress saved from this chat")}</label>
-              <div className="modal-actions">
-                <button disabled={working} onClick={() => setDialog(null)}>
-                  {msg("保留会话")}
-                </button>
-                <button
-                  className="danger"
-                  disabled={working}
-                  onClick={() =>
-                    void run(async () => {
-                      await controller.remove(!eraseMemories);
-                      setEraseMemories(true);
-                      onNew();
-                      setDialog(null);
-                    })
-                  }
-                >
-                  {msg("删除此会话")}
-                </button>
-              </div>
-            </>
-          )}
           {dialog === "export" && (
             <>
+              <div className="modal-actions">
+                <button aria-pressed={!fullBackup} onClick={() => setFullBackup(false)}>{t("导出选定内容","Export selected content")}</button>
+                <button aria-pressed={fullBackup} onClick={() => setFullBackup(true)}>{t("备份完整会话","Back up full conversation")}</button>
+              </div>
+              {fullBackup ? <>
+                <p>{t("全部分支", "All branches")} {branchCount} · {t("全部候选及来源快照，含当前未选中的内容。","Includes every candidate and source snapshot, even when unselected.")}</p>
+                <label>JSON<textarea className="assistant-export" readOnly value={exportJson} rows={12}/></label>
+              </> : <>
               <label>
                 {msg("导出范围")}
                 <select
@@ -634,9 +681,6 @@ export function ConversationHeader({
                   <option value="all">{msg("全部分支与全部候选")}</option>
                 </select>
               </label>
-              <p className="muted">
-                {msg("Markdown按所选范围导出；JSON包含完整会话、全部分支与来源快照。")}
-              </p>
               <label>
                 Markdown
                 <textarea
@@ -646,7 +690,9 @@ export function ConversationHeader({
                   rows={12}
                 />
               </label>
+              </>}
               <div className="modal-actions">
+                {!fullBackup ? <>
                 <button
                   onClick={() =>
                     void navigator.clipboard
@@ -671,6 +717,7 @@ export function ConversationHeader({
                 >
                   {msg("下载 Markdown")}
                 </button>
+                </> :
                 <button
                   onClick={() => {
                     const blob = new Blob([exportJson], {
@@ -685,7 +732,7 @@ export function ConversationHeader({
                   }}
                 >
                   {msg("下载 JSON")}
-                </button>
+                </button>}
               </div>
             </>
           )}

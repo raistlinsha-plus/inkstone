@@ -111,6 +111,7 @@ export function DeskStories({
             ? t("阿霁 · 雨过青山", "Aji · After rain")
             : t("墨团 · 叶脉灯", "Motuan · Leaf light")}
         </strong>
+        <small>{t("纸签章节","Bookmark chapter")} · {Math.min(3,step+1)}/3</small>
         <p>{lines[Math.min(3, step + 1)]}</p>
         {step > 0 && (
           <details>

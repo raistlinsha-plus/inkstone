@@ -213,7 +213,8 @@ export default function Markdown({
           aria-label={t(
             "查看来源 " + (index + 1) + "，" + (citation.title || citation.path),
             "View source " + (index + 1) + ", " + (citation.title || citation.path),
-          )}
+          ) + (citation.startLine > 0 && citation.external?.kind !== "web" ? " · L" + citation.startLine +
+            (citation.startLine !== citation.endLine ? "–" + citation.endLine : "") : "")}
           aria-description={[
             citation.startLine > 0 && citation.external?.kind !== "web"
               ? citation.startLine === citation.endLine
@@ -594,6 +595,7 @@ export default function Markdown({
                 source={block.text}
                 viewKey={`${viewKey}:block:${identities[blocks.indexOf(block)] ?? block.id}`}
                 readOnly={readOnly}
+                documentPath={path}
                 startLine={block.line}
                 onLocate={readOnly ? undefined : onLocate}
                 onError={onError}

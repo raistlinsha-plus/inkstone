@@ -283,19 +283,30 @@ export default function Attributes({
     );
   const scope = checked.size ? rows.filter((d) => checked.has(d.id)) : rows;
   const max = ai ? 10 : 200;
-  function start(sample: boolean) {
+  const [processed, setProcessed] = useState(new Set<string>());
+  const remaining = scope.filter(d=>!processed.has(d.id));
+  const affected = field ? Object.values(sheet.rows).flatMap(row => row.cells[field.id] ? [row.cells[field.id]] : []) : [];
+  const previousView = sheet.view;
+  const viewLabel = (view: typeof previousView) => [
+    view?.query || t("无搜索","No search"),
+    ({changed:t("新增或变更","Changed"), pending:t("待核对","For review"), partial:t("未读完","Partial"),failed:t("未能处理","Failed")} as Record<string,string>)[view?.filter || ""] || t("全部文档","All documents"),
+    sheet.fields.find(f=>f.id===view?.sort)?.name || t("默认排序","Default order")
+  ].join(" · ");
+  const viewChanged = query !== (previousView?.query || "") || filter !== (previousView?.filter || "") || sort !== (previousView?.sort || "");
+  function start(sample: boolean, targets = scope, append = false) {
     void guard(async () => {
       closeSide();
       const count = sample ? 3 : max;
+      if(!append) setProcessed(new Set());
       if (!ai) {
-        await run(scope.slice(0, count));
+        await run(targets.slice(0, count), undefined, undefined, append);
         return;
       }
       const batch: Item[] = [];
       const failed = { ...errors },
         latest = { ...hashes };
       pause.current = false;
-      for (const d of scope) {
+      for (const d of targets) {
         if (
           pause.current ||
           !alive.current ||
@@ -340,7 +351,7 @@ export default function Attributes({
       confirm(batch);
     });
   }
-  async function run(queue: Doc[], previous?: Continuation, prepared?: Item[]) {
+  async function run(queue: Doc[], previous?: Continuation, prepared?: Item[], append = true) {
     if (!queue.length) return;
     const next = { ...sheet, rows: { ...sheet.rows } },
       failed = { ...errors },
@@ -412,7 +423,10 @@ export default function Attributes({
         );
         return;
       }
-      if (ok) await save(next);
+      if (ok) {
+        await save(next);
+        setProcessed(prev=>new Set([...(append ? prev : []), ...queue.filter(d=>!failed[d.id] && (!previous?.remote || previous.ready.has(d.id))).map(d=>d.id)]));
+      }
       await session.clear(token);
       done = true;
       say(
@@ -582,6 +596,12 @@ export default function Attributes({
   const active = nodes.find((n) => n.entity === focus) ?? nodes[0],
     neighbors = edges.filter((e) => e.entity === active?.entity);
   const options = nodes.filter((n) => n.entity !== currentLink);
+  const unlinked = graph ? docs.flatMap(doc => sheet.fields.flatMap(field=>{
+    const c=sheet.rows[doc.id]?.cells[field.id];
+    return c?.accepted && !c.entity && countable(c,hashes[doc.id]) && !errors[doc.id]
+      ? [{doc,field,value:c.accepted}] : [];
+  })) : [];
+  const [unlinkedLimit,showUnlinked]=useState(20);
   const blank = () => {
     closeSide();
     edit(newField(""));
@@ -806,6 +826,12 @@ export default function Attributes({
             <option value="partial">{t("未读完", "Partial")}</option>
             <option value="failed">{t("未能处理", "Failed")}</option>
           </KnowledgeSelect>
+          <small>{checked.size ? t("本次所选","Selection") : t("当前视图","Current view")} · {scope.length}
+            {previousView && <> · {viewChanged ? t("将替换上次保存","Replacing saved view"):t("上次保存","Saved view")} · {viewLabel(previousView)}</>}
+          </small>
+          {previousView && (viewChanged || checked.size>0) && <button disabled={!available} onClick={()=>{
+            search(previousView.query||""); setFilter(previousView.filter||""); order(previousView.sort||""); select(new Set()); more(60);
+          }}>{t("恢复上次视图","Restore saved view")}</button>}
           <button
             disabled={!available}
             onClick={() =>
@@ -834,7 +860,7 @@ export default function Attributes({
             disabled={!available || !scope.length}
             onClick={() => start(true)}
           >
-            {t("试三篇", "Sample 3")}
+            {t("试提取 ","Sample ")}{Math.min(3,scope.length)}{t(" 篇","")}
           </button>
           <button
             className="attr-primary"
@@ -844,6 +870,10 @@ export default function Attributes({
             {ai ? t("预览发送", "Preview") : t("提取", "Extract")} ·{" "}
             {Math.min(scope.length, max)}
           </button>
+          {scope.length>max && <small>{t("本批最多 ","Batch limit ")}{max} · {t("余 ","Remaining ")}{scope.length-max}</small>}
+          {processed.size>0 && remaining.length>0 && remaining.length<scope.length && <button disabled={!available} onClick={()=>start(false, remaining,true)}>
+            {ai ? t("仅预览剩余 ","Preview remaining ") : t("仅提取剩余 ","Extract remaining ")}{Math.min(remaining.length,max)} / {remaining.length}
+          </button>}
         </div>
       )}
       <div className="attr-body">
@@ -918,6 +948,14 @@ export default function Attributes({
         ) : graph ? (
           <section className="attr-network">
             <h2>{t("已确认的关系", "Confirmed relations")}</h2>
+            <small>{t("表内关联可用于分组和追溯。要参与图谱问答，请在表格页映射、核对并保存图谱。","Links group values in this table. For graph answers, map from the table, review and save the graph.")}</small>
+            {!!unlinked.length && <details>
+              <summary>{t("已确认但未关联的值","Confirmed values without links")} · {unlinked.length}</summary>
+              {unlinked.slice(0,unlinkedLimit).map(({doc,field,value})=><article key={doc.id+"_"+field.id}>
+                <button disabled={!available} onClick={()=>open({doc,field})}>{t("补充关联","Add link")} · {title(doc)} · {field.name} · {value}</button>
+              </article>)}
+              {unlinked.length>unlinkedLimit && <button onClick={()=>showUnlinked(n=>n+20)}>{t("显示更多","Show more")}</button>}
+            </details>}
             {!active ? (
               <p>
                 {t(
@@ -1228,6 +1266,7 @@ export default function Attributes({
             {sheet.fields.some((f) => f.id === field.id) && (
               <details>
                 <summary>{t("删除此列", "Remove column")}</summary>
+                <p>{sheet.fields.find(f=>f.id===field.id)?.name} · {t("全部视图受影响行数 ","Rows affected across views ")}{affected.length} · {t("已锁定 ","Locked ")}{affected.filter(c=>c.locked).length}</p>
                 <button
                   disabled={!available}
                   onClick={() => {
@@ -1276,6 +1315,9 @@ export default function Attributes({
                   "原文已更新。请查看原文后重新填写，或先解锁再提取。",
                   "Source changed. Check the text and enter a new value or unlock and extract again.",
                 )}
+                {!cell.locked && <button disabled={!available} onClick={()=>start(false,[point.doc])}>
+                  {ai?t("预览此篇重提","Preview this document"):t("仅重提此篇","Re-extract this document")}
+                </button>}
               </p>
             ) : (
               cell?.hits.map((h) => (
@@ -1449,6 +1491,12 @@ export default function Attributes({
                 {t("批量核对", "Review matches")} · {reviewed.length}
               </button>
             )}
+            {onMap && !graph && !preview.length && !!sheet.fields.length && !canMap && <>
+              <button disabled>{t("映射到图谱","Map to graph")}</button>
+              <small>{t("先锁定有原文证据的值，映射后需核对并保存图谱。","Lock a sourced value, then map, review and save the graph.")}</small>
+              {reviewed[0] && <button disabled={!available} onClick={()=>open({doc:reviewed[0].d,field:reviewed[0].f})}>{t("核对首项","Review first")}</button>}
+            </>}
+            {canMap && !graph && !preview.length && <small>{t("属性关联仅在表中生效。映射后待核对 → 保存图谱","Table links stay local. Map → Review → Save graph")}</small>}
             {canMap && !graph && !preview.length && (
               <button
                 disabled={!available}

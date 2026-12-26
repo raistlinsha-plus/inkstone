@@ -148,7 +148,7 @@ export default function WikiMaintenance({
         )
       )}
       <label className="wm-topic">
-        {msg("关注主题")}
+        {t("关注的知识专题","Knowledge topics to follow")}
         <input
           type="text"
           maxLength={120}

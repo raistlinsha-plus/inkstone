@@ -295,15 +295,11 @@
   color: var(--ui-accent);
 }
 .sr-lookup {
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  padding: 12px 14px;
-  background: var(--ui-paper);
+  border-block: 1px solid var(--ui-line);
+  padding: 12px 0;
 }
 .sr-lookup > div {
   margin-block-start: 10px;
-  border-block-start: 1px solid var(--ui-line);
-  padding-block-start: 10px;
 }
 .sr-lookup small {
   margin: 4px 0 0 23px;
@@ -322,4 +318,12 @@
   margin-inline-start: 0;
   background: var(--ui-warning-surface);
   color: var(--ui-warning-text);
+}
+
+.sr-actions button, .sr-probe button {
+  flex-shrink: 0;
+  max-width: 100%;
+  height: auto;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }

@@ -130,7 +130,7 @@ export interface EditorHandle {
   editPicture?: (before:Picture,after:Picture) => void;
   pasteWeb?: (text:string, html?:string)=>void;
   closeMenus: () => void;
-  captureSelection: () => { mode: "visual" | "source"; head: number };
+  captureSelection: (point?: {x:number;y:number}) => { mode: "visual" | "source"; head: number };
   insertMarkdown: (
     text: string,
     target: { mode: "visual" | "source"; head: number },
@@ -151,6 +151,7 @@ interface Props {
   onPosition?: (selection: number, scroll: number) => void;
   onRange?: (selected: boolean) => void;
   pickImage?: () => void;
+  uploadImage?: (file:File) => Promise<string>;
   onObject?: (object?:EditorObject)=>void;
   onOpenDoc?: (path: string,boardCard?:string) => void;
   onOpenTask?: (id: string) => void;
@@ -170,7 +171,7 @@ export default function TextEditor({
   session,
   onPosition,
   onRange,
-  pickImage,onObject,
+  pickImage,onObject,uploadImage,
   onOpenDoc,
   onOpenTask,
   onOpenAnswerSource,
@@ -184,7 +185,7 @@ export default function TextEditor({
     content,
     onPosition,
     onRange,
-    pickImage,onObject,
+    pickImage,onObject,uploadImage,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -194,7 +195,7 @@ export default function TextEditor({
     content,
     onPosition,
     onRange,
-    pickImage,onObject,
+    pickImage,onObject,uploadImage,
     onError,
     onOpenDoc,
     onOpenAnswerSource,
@@ -289,16 +290,16 @@ export default function TextEditor({
           });
         }
       },
-      captureSelection: () => {
+      captureSelection: (point) => {
         if (visual.current?.editor.status === "Created")
           return visual.current.editor.action((ctx) => ({
             mode: "visual" as const,
-            head: ctx.get(editorViewCtx).state.selection.head,
+            head: (point && ctx.get(editorViewCtx).posAtCoords({left:point.x,top:point.y})?.pos) ?? ctx.get(editorViewCtx).state.selection.head,
           }));
         if (source.current)
           return {
             mode: "source",
-            head: source.current.state.selection.main.head,
+            head: (point && source.current.posAtCoords(point)) ?? source.current.state.selection.main.head,
           };
         throw Error("编辑器尚未就绪，请稍后再试。");
       },
@@ -786,7 +787,8 @@ export default function TextEditor({
               return "";
             }
           },
-          onUpload: async () => {
+          onUpload: async (file) => {
+            if(latest.current.uploadImage) return latest.current.uploadImage(file);
             throw new Error("请使用工作区内图片的相对路径");
           },
           inlineUploadPlaceholderText: "输入本地图片相对路径",
@@ -816,7 +818,7 @@ export default function TextEditor({
         const href = String(mark.attrs.href ?? "");
         return {
           ...previous(mark),
-          ...(usesAnswerSourceProtocol(href) && href.length <= 140
+          ...(usesAnswerSourceProtocol(href) && href.length <= 400
             ? { "data-answer-source": href }
             : {}),
         };
@@ -885,6 +887,7 @@ export default function TextEditor({
       contentBlockPlugin(
         (structure) => publishStructure.current(structure),
         viewKey,
+        path,
       ),
     );
     visual.current = crepe;

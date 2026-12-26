@@ -1,4 +1,6 @@
-import { clearEditorSessions, positionsEnabled, setPositionsEnabled } from "../document/editorSession";
+import { recentDocuments, openedAt, recentKey } from "./deskActivity";
+import PositionPrivacy from "./PositionPrivacy";
+import DeskGroups from "./DeskGroups";
 import {runStatus} from "../assistant/creationFlow";
 import type { CreationRecord } from "../assistant/creationFlow";
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
@@ -8,6 +10,7 @@ import { CircleCheck, Image as Picture, Play } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   searchPassages,
+  cancelPassages,
   searchHistory,
   previewAnswer,
   type HistoryPreview,
@@ -37,7 +40,7 @@ export const historyDraftWarning = (t: (zh: string, en: string) => string) => t(
 );
 
 export type SearchDestination =
-  | { kind: "file"; path: string; passage?: SearchResult }
+  | { kind: "file"; path: string; passage?: SearchResult; documentId?: string }
   | {
       kind: "history";
       id: string;
@@ -86,21 +89,12 @@ export default function QuickSearch({
 }: Props) {
   const { t } = useLocale();
   const [project, setProject] = useState(workspace.managedProjectId || "");
+  const [deskOpen, setDeskOpen] = useState(false);
   const [tab, setTab] = useState<"files" | "history" | "tasks" | "works">(
     "files",
   );
-  const [remember, setRemember] = useState(positionsEnabled);
-  const [positionMessage, setPositionMessage] = useState("");
-  function changePositions(enabled?: boolean) {
-    const ok = enabled === undefined ? clearEditorSessions() : setPositionsEnabled(enabled);
-    setRemember(positionsEnabled());
-    setPositionMessage(!ok
-      ? t("无法更新位置记录，请检查本机存储。", "Could not update positions. Check local storage.")
-      : enabled
-        ? t("已开启位置记录。", "Saving positions is on.")
-        : t("已清除所有空间的阅读位置。", "Reading positions cleared in all spaces."));
-  }
-  const pref = "inkstone:recent-hidden";
+  const pref = recentKey;
+  const [,privacyChanged]=useState(0);
   const [hideRecent, setHideRecent] = useState(
     () => readLayoutSetting(pref) === "1",
   );
@@ -141,6 +135,7 @@ export default function QuickSearch({
   const [result, setResult] = useState<{
     key: string;
     passages?: SearchResult[];
+    warning?: string | null;
     history?: HistoryHit[];
     error?: string;
   }>();
@@ -148,6 +143,9 @@ export default function QuickSearch({
   const resultsId = useId();
   const term = value.trim(),
     key = JSON.stringify([tab, project, term]);
+  const [page, setPage] = useState({key,extra:0});
+  const allowance = page.key===key ? page.extra : 0;
+  const limit=(tab==="files"?12:100)+allowance;
   const showResume = tab==="files" && !term && !hideRecent;
   useEffect(()=>{
     resume(undefined);
@@ -189,8 +187,8 @@ export default function QuickSearch({
           d.title.toLowerCase().includes(lower) ||
           (project ? readablePath(d) : d.path).toLowerCase().includes(lower),
       )
-      .slice(0, 12);
-  }, [tab, term, project, folders, library.documents, library.projects, workspace.files]);
+      .slice(0, limit+1);
+  }, [limit, tab, term, project, folders, library.documents, library.projects, workspace.files]);
   useEffect(() => {
     setSelected(undefined);
     setFailure("");
@@ -201,20 +199,25 @@ export default function QuickSearch({
     )
       return;
     let live = true;
+    let requestId: string | undefined;
     const timer = setTimeout(async () => {
       try {
         const args = { projectId: project || null, query: term };
+        if (tab === "files" && term) requestId = crypto.randomUUID();
         const next =
-          tab === "files" && term
-            ? { passages: await searchPassages(args) }
+          requestId
+            ? await searchPassages(args, requestId)
             : { history: await searchHistory(args) };
         if (live) setResult({ key, ...next });
       } catch (e) {
         if (live) setResult({ key, error: displayError(e) });
+      } finally {
+        requestId = undefined;
       }
     }, 160);
     return () => {
       live = false;
+      if (requestId) void cancelPassages(requestId).catch(() => {});
       clearTimeout(timer);
     };
   }, [key, tab, project, term, hideRecent]);
@@ -226,7 +229,7 @@ export default function QuickSearch({
     group: string;
     target: SearchDestination;
   };
-  const rows: Row[] = titles.map((d) => ({
+  const rows: Row[] = titles.slice(0,limit).map((d) => ({
     key: "file" + d.path,
     title: d.title,
     detail: readablePath(d),
@@ -263,9 +266,7 @@ export default function QuickSearch({
       row,
       at: Date.parse(current?.history?.[i]?.updatedAt ?? "") || 0,
     }));
-    for (const d of library.documents) {
-      if (d.projectId !== project || d.status !== "ready" || !d.opened)
-        continue;
+    for (const d of recentDocuments(library,project)) {
       recent.push({
         row: {
           key: "recent:" + d.id,
@@ -274,7 +275,7 @@ export default function QuickSearch({
           target: { kind: "file", path: d.path },
           group: "",
         },
-        at: d.opened < 1e12 ? d.opened * 1000 : d.opened,
+        at: openedAt(d),
       });
     }
     rows.length = 0;
@@ -327,7 +328,7 @@ export default function QuickSearch({
         group: t("个人任务", "Personal tasks"),
         target: { kind: "task", id: r.id },
       });
-      if (rows.length === 100) break;
+      if (rows.length > limit) break;
     }
   if (tab === "works" && extra?.project === project)
     for (const item of extra.works ?? []) {
@@ -344,8 +345,10 @@ export default function QuickSearch({
         group: t("最近创作", "Recent creations"),
         target: { kind: "creation", record: item },
       });
-      if (rows.length === 100) break;
+      if (rows.length > limit) break;
     }
+  const more = titles.length>limit || ((tab==="tasks"||tab==="works")&&rows.length>limit);
+  if (more && tab!=="files") rows.length=limit;
   // Late history results can move an explicitly selected note down the list.
   // Never let Enter follow its old row number to a different destination.
   const active = selected === undefined ? (rows.length ? 0 : -1) : rows.findIndex(row => row.key === selected);
@@ -392,6 +395,11 @@ export default function QuickSearch({
       : tab === "works"
         ? t("查找图片或视频", "Find images or video")
         : null;
+  if (deskOpen && project) {
+    return <DeskGroups key={project} library={library} project={project}
+      returnFocus={returnFocus} onOpen={onOpen} onClose={onClose}
+      onBack={() => setDeskOpen(false)} />;
+  }
   if (preview?.key === key) {
     const back = () => { setPreview(undefined); setFailure(""); };
     return (
@@ -503,6 +511,8 @@ export default function QuickSearch({
                       : t("会话历史", "Chat history")}
               </button>
             ))}
+          {project && <button type="button" disabled={opening} aria-haspopup="dialog"
+            onClick={() => setDeskOpen(true)}>{t("案头", "Desk groups")}</button>}
         </div>
         <select
           hidden={tab === "tasks"}
@@ -573,19 +583,7 @@ export default function QuickSearch({
         ))}
       </div>
       {tab === "files" && !term && (
-        <details className="quick-search-privacy">
-          <summary>{t("阅读位置与隐私", "Reading positions and privacy")}</summary>
-          <p>{t(
-            "每个空间在本机保留最近 20 篇的位置和版本信息。关闭会清除所有空间的位置，下次启动不再自动打开文档。最近列表可单独隐藏。",
-            "Keep positions and version details for 20 notes per space on this device. Turning this off clears all positions and stops reopening notes at launch. Hide recent items separately.",
-          )}</p>
-          <label><input type="checkbox" checked={remember} onChange={() => changePositions(!remember)} />
-            {t("记住阅读位置", "Remember reading positions")}</label>
-          <button type="button" className="text-button" onClick={() => changePositions()}>
-            {t("清除所有阅读位置", "Clear all reading positions")}
-          </button>
-          <div role="status">{positionMessage}</div>
-        </details>
+        <PositionPrivacy onChange={()=>privacyChanged(i=>i+1)} />
       )}
       <div className="quick-search-status" role="status">
         {tab === "files" && !term && (
@@ -603,14 +601,21 @@ export default function QuickSearch({
               : t("隐藏最近", "Hide recent")}
           </button>
         )}
+          {tab==="tasks" && <span>{t("个人任务 · 跨空间","Personal tasks · All spaces")}</span>}
+        {more && <button type="button" className="text-button" disabled={opening}
+          onClick={()=>setPage({key,extra:allowance+50})}>
+          {tab==="files"?t("更多文档","More documents"):t("查看更多","Show more")}
+        </button>}
         {failure ||
           ((tab === "tasks" || tab === "works") &&
             extra?.project === project &&
             extra.failure) ||
           current?.error ||
+          (current?.warning && t("部分结果可能未显示，请缩小范围或更新索引。", "Search limit reached. Results may be incomplete. Narrow the scope or refresh the index.")) ||
           (showResume && resumable?.project===project && resumable.partial && t("部分任务或作品暂时无法读取","Some tasks or creations are unavailable")) ||
           (loading
             ? t("正在本机查找…", "Searching locally…")
+            : more ? t("已显示前 "+limit+(tab==="files"?" 篇标题匹配":" 项"),"Showing first "+limit+(tab==="files"?" matching titles":" results"))
             : rows.length
               ? t("找到 " + rows.length + " 项", rows.length + " results")
               : !term && tab === "files"
@@ -626,7 +631,7 @@ export default function QuickSearch({
           title={t("在 AI 问答中准备本机精确查找，不调用模型", "Prepare a local search in Chat without calling a model")}
           disabled={opening || Array.from(term).length > 100}
           onClick={() => void enter({kind:"lookup", query:term})}>
-          {t("本机查原文", "Find text locally")} <ArrowRight size={15} />
+          {Array.from(term).length>100 ? t("精确查找限 100 字","Exact search supports 100 characters") : t("去问答准备本机查原文","Prepare local lookup in Chat")} <ArrowRight size={15} />
         </button>}
         <button
           type="button"

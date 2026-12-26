@@ -1,6 +1,6 @@
 import type { AnswerSourceLink } from "./content/answerSourceLink";
 import SpaceSheet, {eligibleNotes, type Sheet} from "./space/SpaceSheet";
-import { Sparkles, TableProperties } from "lucide-react";
+import { Sparkles, TableProperties, RotateCcw } from "lucide-react";
 import TopicSpaceTabs from "./knowledge/TopicSpaceTabs";
 import ImageGeneration from "./assistant/ImageGeneration";
 import DirectImagePreview from "./library/DirectImagePreview";
@@ -92,6 +92,7 @@ interface Props {
   onOrganize?: (ids: string[]) => void;
   onChunks?: (path:string) => void;
   onTopics?: (ids?: string[]) => void;
+  onCompose?: (id:string, ids:string[]) => void;
   firstUseGuide?: ReactNode;
 }
 export default function LibraryBrowser({
@@ -122,7 +123,7 @@ export default function LibraryBrowser({
   onPin,
   onIndex,
   onBackup,
-  onTopics, onManage, onOrganize, onChunks,
+  onTopics, onManage, onOrganize, onChunks, onCompose,
   firstUseGuide,
 }: Props) {
   const [sheet, setSheet] = useState<{id:string; kind:Sheet}>();
@@ -475,6 +476,12 @@ export default function LibraryBrowser({
       onError(e);
     }
   };
+  const renameExt=rename?.path.match(/\.[^.\/]+$/)?.[0] ?? "";
+  const renamePreview=title.trim()+(/\.[^.\/]+$/.test(title.trim())?"":renameExt);
+  const cancelRename=()=>{
+    setRename(null);
+    menuTrigger.current?.focus({preventScroll:true});
+  };
   const renderRows = (scopedDocs: LibraryDocument[], key="") => {
     const step = tab === "recent" ? 50 : 60;
     const focus = selected ? scopedDocs.findIndex(d=>d.path===selected) : -1;
@@ -574,13 +581,18 @@ export default function LibraryBrowser({
               <>
                 <button
                   disabled={busy || project?.archived || d.status === "purging"}
-                  aria-label={"恢复 " + d.title}
+                  className="library-restore"
+                  title={msg("恢复")+" · "+d.title}
+                  aria-label={msg("恢复")+" " + d.title}
                   onClick={() => void onTrash(d, true).catch(onError)}
                 >
-                  {msg("恢复")}
+                  <RotateCcw size={15} aria-hidden="true" />
+                  <span>{msg("恢复")}</span>
                 </button>
                 <button
-                  aria-label={"回收站操作 " + d.title}
+                  className={d.status==="purging"?"library-purge-pending":"library-row-more"}
+                  title={t("回收站操作","Trash actions")}
+                  aria-label={t("回收站操作","Trash actions")+" " + d.title}
                   disabled={busy || project?.archived}
                   onClick={() => setTrashDetail(d)}
                 >
@@ -593,7 +605,9 @@ export default function LibraryBrowser({
               </>
             ) : (
               <button
-                aria-label={"文档操作 " + d.title}
+                className="library-row-more"
+                title={t("文档操作","Document actions")}
+                aria-label={t("文档操作","Document actions")+" " + d.title}
                 aria-expanded={menu === d.id}
                 aria-haspopup="menu"
                 onKeyDown={(e) => {
@@ -686,6 +700,7 @@ export default function LibraryBrowser({
                   tabIndex={-1}
                   disabled={busy || project?.archived}
                   onClick={() => {
+                    setMenu("");
                     setRename(d);
                     setTitle(d.title);
                   }}
@@ -774,6 +789,8 @@ export default function LibraryBrowser({
                   <Trash2 size={12} />
                   {msg("移到回收站")}
                 </button>
+                {/\.m(?:d|arkdown)$/i.test(d.path) && !imageName(d.path) && !mindName(d.path) && !boardName(d.path) &&
+                  <small className="reading-trash-hint">{t("另存的摘录仍会保留，可搜索原文标题查看。", "Saved quotes remain. Search for the source title to find them.")}</small>}
               </div>
             )}
           </div>
@@ -783,6 +800,16 @@ export default function LibraryBrowser({
     {scopedDocs.length>limit && <button type="button" className="library-more"
       onClick={()=>setPages(prev=>({...prev,[key]:{start,limit:limit+step}}))}>
       {t("加载更多", "Load more")} · {limit} / {scopedDocs.length}
+    </button>}
+    {scopedDocs.length>limit && <button type="button" className="library-more"
+      onClick={()=>{
+        const id=scopedDocs.at(-1)!.id;
+        const lastPage=Math.floor((scopedDocs.length-1)/step)*step;
+        setPages(prev=>({...prev,[key]:{start:lastPage,limit:scopedDocs.length}}));
+        if(tab==="all" && preferences.pinnedCollapsed && pins.includes(id)) updateView({...preferences,pinnedCollapsed:false});
+        requestAnimationFrame(()=>Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("[data-nav-key]")??[]).find(b=>b.dataset.navKey===id)?.focus());
+      }}>
+      {t("定位末项","Jump to last")}
     </button>}
     </>;
   };
@@ -798,6 +825,7 @@ export default function LibraryBrowser({
       }}
       importDoc={() => onImport(undefined, destination)}
       openImages={() => void pickImages()}
+      compose={onCompose && projectId ? () => onCompose(projectId, selectedNotes) : undefined}
       topics={compact && onTopics ? () => onTopics() : undefined}
     />
   );
@@ -1044,7 +1072,7 @@ export default function LibraryBrowser({
                     <Download size={15} /> {msg("导出空间")}
                   </button>
                   <button type="button" role="menuitem" tabIndex={-1} disabled={busy || !onBackup} onClick={onBackup}>
-                    <Archive size={15} /> {msg("备份与恢复预演")}
+                    <Archive size={15} /> {msg("我的数据与备份")}
                   </button>
                 </>
               )}
@@ -1095,13 +1123,14 @@ export default function LibraryBrowser({
           />
         )}
         {compact && creation}
-        {compact && (
+        <span aria-live="polite" style={{position:"absolute",width:1,height:1,overflow:"hidden",clipPath:"inset(50%)"}}>{t("当前空间 ","Current space ")}{project?.title}</span>
+        {project?.archived && <small>{t("已归档 · 只读","Archived · read only")}{onSpaces && <button type="button" onClick={onSpaces}>{t("前往我的空间恢复","Restore in My spaces")}</button>}</small>}
           <div className="library-title-search">
             <Search size={15} aria-hidden />
             <input
               className="library-search"
-              aria-label={msg("查找文档")}
-              placeholder={msg("查找文档标题…")}
+              aria-label={compact?msg("查找文档"):t("筛选当前列表","Filter current list")}
+              placeholder={compact?msg("查找文档标题…"):t("按标题筛选当前列表…","Filter this list by title…")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -1113,23 +1142,15 @@ export default function LibraryBrowser({
               <X size={14} />
             </button>}
           </div>
-        )}
         {!compact && onTopics && projectId && <TopicSpaceTabs projectId={projectId} count={topicDocs.length}
           open={create=>onTopics(create?topicDocs:undefined)} />}
         <div className="library-tabs">
-          {(compact
-            ? [
-                ["all", msg("空间文档")],
-                ["recent", msg("最近")],
-                ["trash", msg("回收站")],
-              ]
-            : [
-                ["recent", msg("最近")],
-                ["pinned", msg("置顶")],
-                ["all", msg("全部资料")],
-                ["trash", msg("回收站")],
-              ]
-          ).map(([id, label]) => (
+          {[
+              ["all",msg("全部资料")],
+              ["recent",msg("最近")],
+              ["pinned",msg("置顶")],
+              ["trash",msg("回收站")],
+          ].map(([id,label]) => (
             <button
               key={id}
               className={tab === id ? "active" : ""}
@@ -1146,7 +1167,8 @@ export default function LibraryBrowser({
         <div className="library-list-meta">
           <span>
             {documentCount(docs.length, tab === "trash")}
-            {query && <> · {msg("匹配")}</>}
+            {filtered && <> · {msg("匹配")}</>}
+            {!compact && typeFilter!=="all" && <button type="button" onClick={()=>setTypeFilter("all")}>{t("清除类型","Clear type")}</button>}
           </span>
           {!compact && <label className="library-format-filter">
             {t("筛选", "Filter")}
@@ -1191,6 +1213,11 @@ export default function LibraryBrowser({
           role="group"
           aria-label={t("处理已选笔记", "Selected note actions")}
         >
+          {onCompose && project.id === projectId && (
+            <button className="attr-entry" disabled={busy} type="button" onClick={() => onCompose(projectId, selectedNotes)}>
+              <FileText size={15} /> {t("选资料写笔记","Write from sources")} · {selectedNotes.length}
+            </button>
+          )}
           {onOrganize && project.id === projectId && (
             <button className="attr-entry" disabled={busy} type="button" onClick={() => onOrganize(selectedNotes)}>
               <Sparkles size={15} />
@@ -1349,6 +1376,7 @@ export default function LibraryBrowser({
         <TrashDialog
           key={trashDetail.id}
           document={trashDetail}
+          spaceTitle={view.projects.find(p=>p.id===trashDetail.projectId)?.title}
           onClose={() => setTrashDetail(null)}
           onRestore={() => onTrash(trashDetail, true)}
           onRefresh={onRefresh}
@@ -1407,10 +1435,16 @@ export default function LibraryBrowser({
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
-          <button type="button" onClick={() => setRename(null)}>
+          <p style={{overflowWrap:"anywhere"}} aria-live="polite">
+            {t("新显示名 ","New display name ")}{renamePreview}
+            {!renamePreview.toLowerCase().endsWith(renameExt.toLowerCase()) ? t(" · 请保留原格式"," · Keep the original extension") : ""}
+          </p>
+          <small>{t("仅更新资料库标题。正文标题、原文件和内部路径保持不变。","Only the library title changes. The heading, original file and internal path stay unchanged.")}</small>
+          <div/>
+          <button type="button" onClick={cancelRename}>
             {msg("取消")}
           </button>
-          <button type="submit">{msg("保存标题")}</button>
+          <button type="submit" disabled={!title.trim()||!renamePreview.toLowerCase().endsWith(renameExt.toLowerCase())}>{msg("保存标题")}</button>
         </form>
       )}
     </section>

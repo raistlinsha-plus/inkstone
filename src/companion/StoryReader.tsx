@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import {msg,translate as t} from "../i18n";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { characterArt, cgArt } from "./art";
@@ -115,6 +115,7 @@ export default function StoryReader({
           {option && <p role="status">{option.result}</p>}
         </div>
       )}
+      {!read && canFinish && <small>{t("跳过也会推进解锁，之后可以重看本章。","Skipping also advances unlocks. You can revisit this chapter.")}</small>}
       <div className="companion-reader-controls">
         <button
           type="button"

@@ -1,7 +1,14 @@
 //! Local quick search reads the selected space without changing the active workspace.
 use crate::{assistant, db, library, models::Workspace, AppState};
 use serde::Serialize;
-use std::path::Path;
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, LazyLock, Mutex,
+    },
+};
 use tauri::State;
 
 #[derive(Serialize)]
@@ -40,44 +47,117 @@ fn check_query(query: &str) -> Result<&str, String> {
     Ok(text)
 }
 
+// Passage previews can run alongside a regular search. A superseded request
+// may finish after its replacement, so deregister only our own token.
+static QUICK: LazyLock<Mutex<HashMap<String, Arc<AtomicBool>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+struct QuickGuard {
+    id: String,
+    token: Arc<AtomicBool>,
+}
+
+impl QuickGuard {
+    fn start(id: Option<String>) -> Result<Self, String> {
+        let id = id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let token = Arc::new(AtomicBool::new(false));
+        let mut active = QUICK.lock().map_err(|_| "快捷检索状态不可用")?;
+        if let Some(old) = active.insert(id.clone(), token.clone()) {
+            old.store(true, Ordering::Release);
+        }
+        Ok(Self { id, token })
+    }
+}
+
+impl Drop for QuickGuard {
+    fn drop(&mut self) {
+        if let Ok(mut active) = QUICK.lock() {
+            if active.get(&self.id).is_some_and(|t| Arc::ptr_eq(t, &self.token)) {
+                active.remove(&self.id);
+            }
+        }
+    }
+}
+
+pub(crate) fn cancel_quick(id: &str) -> bool {
+    QUICK.lock().ok().and_then(|active| active.get(id).cloned()).is_some_and(|token| {
+        token.store(true, Ordering::Release);
+        true
+    })
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum PassageReply {
+    Legacy(Vec<crate::models::SearchResult>),
+    Detailed {
+        results: Vec<crate::models::SearchResult>,
+        warning: Option<&'static str>,
+    },
+}
+
+impl PassageReply {
+    fn new(results: Vec<crate::models::SearchResult>, limited: bool, with_budget: Option<bool>) -> Self {
+        if with_budget == Some(true) {
+            Self::Detailed {
+                results,
+                warning: limited.then_some(db::candidates::LIMIT_WARNING),
+            }
+        } else {
+            Self::Legacy(results)
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn quick_search_passages(
     state: State<'_, AppState>,
     project_id: Option<String>,
     query: String,
-) -> Result<Vec<crate::models::SearchResult>, String> {
+    with_budget: Option<bool>,
+    request_id: Option<String>,
+) -> Result<PassageReply, String> {
     let query = check_query(&query)?.to_owned();
     if query.is_empty() {
-        return Ok(vec![]);
+        return Ok(PassageReply::new(vec![], false, with_budget));
     }
+    let guard = QuickGuard::start(request_id)?;
+    let token = guard.token.clone();
     let ws = target(&state, project_id.as_deref())?;
     let data = state.data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || passages(&data, &ws, &query))
+    let batch = tauri::async_runtime::spawn_blocking(move || passage_batch(&data, &ws, &query, &token))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+    if guard.token.load(Ordering::Acquire) {
+        return Err("操作已取消".into());
+    }
+    Ok(PassageReply::new(batch.results, batch.limited, with_budget))
 }
 
+fn passage_batch(
+    data: &Path,
+    ws: &Workspace,
+    query: &str,
+    cancel: &AtomicBool,
+) -> Result<db::candidates::Batch, String> {
+    let catalogue = crate::managed_sources(data, ws)?;
+    db::candidates::Query {
+        text: query,
+        scope: None,
+        recall: 16,
+        vector: None,
+        catalogue: catalogue.as_ref(),
+        cancel,
+    }.collect(ws)
+}
+
+#[cfg(test)]
 fn passages(
     data: &Path,
     ws: &Workspace,
     query: &str,
 ) -> Result<Vec<crate::models::SearchResult>, String> {
-    let conn = db::inspect(&ws.db)?;
-    let ranked = db::lexical_scored(&conn, query, None)?;
-    let mut hits = db::merge_candidates(&conn, ws, &ranked, &[])?;
-    hits.retain(|hit| crate::chunk_manager::active_hit(&conn, hit));
-    if let Some(live) = crate::managed_sources(data, ws)? {
-        hits.retain_mut(|h| {
-            let Some((id, title)) = live.get(&h.path) else {
-                return false;
-            };
-            h.title = Some(title.clone());
-            h.document_id = Some(id.clone());
-            true
-        });
-    }
-    hits.truncate(16);
-    Ok(hits)
+    Ok(passage_batch(data, ws, query, &AtomicBool::new(false))?.results)
 }
 
 #[tauri::command]
@@ -391,3 +471,6 @@ mod tests {
         assert!(check_query(&"字".repeat(201)).is_err());
     }
 }
+
+#[cfg(test)]
+mod refill_tests;

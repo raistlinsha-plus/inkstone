@@ -476,6 +476,8 @@ test("template preview does not transfer data or override existing fields", asyn
     }),
   );
   click("预览新增定义");
+  expect(screen.getByText(/伪装.*字段 ID 重复/)).toBeTruthy();
+  expect(button(/定位字段/)).toBeTruthy();
   expect(button("保存图谱").disabled).toBe(true);
   click("添加到当前本体");
   click("保存图谱");
@@ -666,6 +668,11 @@ test("same-name suggestions can be deferred, suppressed and explicitly linked", 
   setup();
   await screen.findByText("事实与出处", { exact: false });
   click(/核对 · 2/);
+  change("查找事实","许青");
+  expect(button("同一主体")).toBeTruthy();
+  change("查找事实","不匹配");
+  expect(screen.queryByRole("button",{name:"同一主体"})).toBeNull();
+  change("查找事实","");
   click("稍后再看");
   click(/查看暂缓的关联/);
   click("不同主体");
@@ -842,6 +849,10 @@ test("entity action previews a question, keyboard navigation and explicit follow
   });
   click("查询图谱");
   await screen.findByText("负责人为许青。");
+  click(/^核对(?: · \d+)?$/);
+  click("问图谱");
+  expect(screen.getByText("负责人为许青。")).toBeTruthy();
+  expect((screen.getByLabelText("图谱问题") as HTMLInputElement).value).toContain("砚台的负责人");
   click("继续追问");
   expect(document.activeElement).toBe(screen.getByLabelText("图谱问题"));
   change("图谱问题", "那另一个呢？");

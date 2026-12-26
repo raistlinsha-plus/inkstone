@@ -150,3 +150,38 @@ test("inspect sources in place and preserve edited tasks until explicitly remove
   expect(selected.checked).toBe(false);
   expect(ipc).toHaveBeenCalledTimes(1);
 });
+
+test("decision preserves distinct passages and opposing evidence from one source", async () => {
+  setLanguagePreference("en");
+  ipc.mockResolvedValueOnce({
+    sources: [{ ...docs[0], hash: "hash" }],
+    token: "R",
+    rows: [
+      { doc: "a", quote: "Budget: CNY 100", kind: "budget", fen: "10000", line: 2 },
+      { doc: "a", quote: "Risk: rain", kind: "against", fen: null, line: 4 },
+      { doc: "a", quote: "Support: indoors", kind: "support", fen: null, line: 5 },
+    ],
+  }).mockResolvedValueOnce({references: []});
+  render(<Workbench project="s" documents={docs} initial={["a"]} busy={false} refresh={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", {name:/Read & compare/}));
+  fireEvent.click(await screen.findByRole("button", {name:"Record decision"}));
+  await waitFor(() => expect(ipc).toHaveBeenCalledTimes(2));
+  expect(ipc.mock.calls[1][1].draft.anchors.map((a: any) => [a.documentId, a.startLine, a.role]))
+    .toEqual([["a",2,"context"],["a",4,"against"],["a",5,"support"]]);
+});
+
+test("reordering source chips changes the submitted order and same-note budgets require review",async()=>{
+  setLanguagePreference("en");
+  ipc.mockResolvedValueOnce({sources:docs.slice(0,2),token:"R",rows:[1,2].map(line=>({
+    doc:"b",quote:"CNY "+line,kind:"budget",fen:String(line*100),line
+  }))});
+  render(<Workbench project="s" documents={docs} initial={["a","b"]} busy={false} refresh={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button",{name:"Move up b.md"}));
+  fireEvent.click(screen.getByRole("button",{name:/Read & compare/}));
+  const check=await screen.findByRole("checkbox",{name:/Both amounts are from the same note/});
+  expect(ipc.mock.calls[0][1].request.ids).toEqual(["b","a"]);
+  const preview=screen.getAllByRole("button",{name:"Preview work note"})[0] as HTMLButtonElement;
+  expect(preview.disabled).toBe(true);
+  fireEvent.click(check);
+  expect(preview.disabled).toBe(false);
+});

@@ -448,3 +448,29 @@ body:has([aria-modal="true"]) .task-reminder-toast {
 .task-reminder-toast small {
   color: var(--ui-warning-text);
 }
+
+.task-detail-form .task-detail-fields > small,
+.task-detail-form .task-detail-body > small {
+  font-size:12px;
+  line-height:1.55;
+  color:var(--ui-muted);
+  overflow-wrap:anywhere;
+}
+.task-detail-form .task-detail-body > small {
+  display:block;
+  padding:0 24px 14px;
+}
+.task-detail-form .task-detail-fields > small + small {margin-top:-6px}
+.task-detail-sheet .task-detail-fields {padding-block:14px 10px;gap:11px}
+.task-detail-sheet .task-detail-heading {padding-block:14px 10px}
+.task-detail-sheet .task-detail-actions {padding-block:10px}
+.task-detail-form .task-detail-actions button {white-space:nowrap}
+.task-detail-form .task-detail-submit {flex-wrap:wrap;justify-content:flex-end}
+.task-detail-form .task-detail-schedule {
+  border-radius:0;
+  padding:3px 0;
+  background:transparent;
+  border-top:1px solid var(--ui-line);
+}
+.task-detail-form .personal-repeat label {flex-wrap:wrap}
+.task-detail-form .task-detail-body {scroll-padding-block:12px}

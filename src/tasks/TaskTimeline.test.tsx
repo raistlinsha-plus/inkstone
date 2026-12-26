@@ -218,3 +218,136 @@ it("shows malformed or duplicate date records as a conflict without offering a d
   expect(screen.getByRole("alert").textContent).toContain("计划记录重复");
   expect(onPatch).not.toHaveBeenCalled();
 });
+
+function plannedTimeline() {
+  const start = addDays(timeAxis(dateInZone(),"day").start, 2);
+  const dates = {start, end:addDays(start,2)};
+  const content = setTaskPlan(doc.content, task.id, dates);
+  const context = setup(content);
+  const bar = document.querySelector<HTMLButtonElement>(".tl-bar")!;
+  const track = bar.parentElement!;
+  track.getBoundingClientRect = () => new DOMRect(0,0,700,58);
+  track.setPointerCapture = () => { throw new DOMException("No capture"); };
+  return { ...context, dates, content, bar, track };
+}
+
+it.each(["move","start","end"])("keeps %s tracking outside the source row if capture fails",async action=>{
+  const {dates,content,bar,track,onPatch}=plannedTimeline();
+  const target = action === "move" ? bar : bar.querySelector('[data-adjust="'+action+'"]')!;
+  const e = {pointerId:3,pointerType:"mouse",button:0,clientX:350};
+  const step = action === "start" ? -100 : 100;
+  fireEvent.pointerDown(target,e);
+  fireEvent.pointerMove(window,{...e,clientX:371});
+  expect(track.style.getPropertyValue("--tl-offset")).toBe("21px");
+  fireEvent.pointerMove(window,{...e,clientX:e.clientX+step});
+  const next = {start:action==="end"?dates.start:addDays(dates.start,step/100),
+    end:action==="start"?dates.end:addDays(dates.end,1)};
+  expect(bar.getAttribute("aria-label")).toContain(next.start+" – "+next.end);
+  expect(track.querySelector(".tl-date-preview")).not.toBeNull();
+  fireEvent.pointerUp(window,{...e,pointerId:99});
+  expect(onPatch).not.toHaveBeenCalled();
+  await act(async()=>{
+    fireEvent.pointerUp(window,{...e,clientX:e.clientX+step});
+    fireEvent.mouseUp(window,{button:0,clientX:e.clientX+step});
+  });
+  expect(onPatch).toHaveBeenCalledExactlyOnceWith({
+    documentId:doc.documentId, expectedHash:doc.hash, content:setTaskPlan(content,task.id,next),
+  });
+  expect(track.querySelector(".tl-date-preview")).toBeNull();
+});
+
+it("uses a mouse release when WebKit supplies no matching pointerup",async()=>{
+  const {bar,onPatch}=plannedTimeline();
+  fireEvent.pointerDown(bar,{pointerType:"mouse",pointerId:4,button:0,clientX:350});
+  fireEvent.pointerMove(window,{pointerType:"mouse",pointerId:4,clientX:450});
+  await act(async()=>{fireEvent.mouseUp(window,{clientX:450,button:0})});
+  expect(onPatch).toHaveBeenCalledTimes(1);
+});
+
+it("cancels a pointer edit on Escape, pointercancel or blur without opening details",()=>{
+  const {bar,track,onPatch}=plannedTimeline();
+  const e={pointerType:"mouse",pointerId:3,button:0,clientX:350};
+  for(const interrupt of [
+    ()=>fireEvent.keyDown(window,{key:"Escape"}),
+    ()=>fireEvent.pointerCancel(window,e),
+    ()=>fireEvent.blur(window),
+  ]) {
+    fireEvent.pointerDown(bar,e);
+    fireEvent.pointerMove(window,{...e,clientX:450});
+    interrupt();
+    fireEvent.pointerUp(window,{...e,clientX:450});
+    expect(track.querySelector(".tl-date-preview")).toBeNull();
+    expect(screen.queryByLabelText("计划开始日")).toBeNull();
+  }
+  expect(onPatch).not.toHaveBeenCalled();
+});
+
+it("previews separate keyboard changes and only saves on Enter",async()=>{
+  const {bar,dates,content,onPatch}=plannedTimeline();
+  bar.focus();
+  fireEvent.keyDown(bar,{key:"ArrowLeft"});
+  fireEvent.keyDown(bar,{key:"Escape"});
+  expect(bar.getAttribute("aria-label")).toContain(dates.start+" – "+dates.end);
+  fireEvent.keyDown(bar,{key:"ArrowRight"});
+  fireEvent.keyDown(bar,{key:"ArrowLeft",altKey:true});
+  fireEvent.keyDown(bar,{key:"ArrowRight",shiftKey:true});
+  expect(onPatch).not.toHaveBeenCalled();
+  await act(async()=>{fireEvent.keyDown(bar,{key:"Enter"})});
+  expect(onPatch).toHaveBeenCalledExactlyOnceWith({
+    documentId:doc.documentId,expectedHash:doc.hash,
+    content:setTaskPlan(content,task.id,{start:dates.start,end:addDays(dates.end,2)}),
+  });
+});
+
+it.each(["日","周","月"])("pans a planned row's empty %s background without editing a task", scale=>{
+  const {track,onPatch}=plannedTimeline();
+  fireEvent.click(button(scale));
+  const first=()=>document.querySelector<HTMLButtonElement>(".tl-head .tl-cell")!.title;
+  const initial=first(), down={pointerId:5,button:0,clientX:20};
+  fireEvent.pointerDown(track,down);
+  fireEvent.pointerMove(window,{...down,clientX:180});
+  expect(first()).not.toBe(initial);
+  fireEvent.keyDown(window,{key:"Escape"});
+  expect(first()).toBe(initial);
+  fireEvent.pointerDown(track,down);
+  fireEvent.pointerUp(window,{...down,clientX:180});
+  expect(first()).not.toBe(initial);
+  expect(onPatch).not.toHaveBeenCalled();
+});
+
+it("uses a WKWebView press with a zero buttons mask until primary release",async()=>{
+  const {bar,track,onPatch}=plannedTimeline();
+  const down={pointerType:"mouse",pointerId:1,button:0,buttons:0,clientX:350,clientY:20};
+  fireEvent.pointerDown(bar,down);
+  fireEvent.pointerMove(window,{...down,button:-1});
+  fireEvent.pointerMove(window,{...down,button:-1,clientX:450});
+  fireEvent.mouseUp(window,{button:2,clientX:450});
+  expect(track.querySelector(".tl-date-preview")).not.toBeNull();
+  expect(onPatch).not.toHaveBeenCalled();
+  await act(async()=>{fireEvent.pointerUp(window,{...down,clientX:450})});
+  expect(onPatch).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a diagonal drag when a date column is narrower than the row",async()=>{
+  const {bar,track,onPatch}=plannedTimeline();
+  track.getBoundingClientRect = () => new DOMRect(0,0,413,60);
+  const press={pointerType:"mouse",pointerId:1,button:0,buttons:1,clientX:207,clientY:20};
+  fireEvent.pointerDown(bar,press);
+  fireEvent.pointerMove(window,{...press,clientX:219,clientY:33});
+  await act(async()=>{fireEvent.pointerUp(window,{...press,buttons:0,clientX:266,clientY:83})});
+  expect(onPatch).toHaveBeenCalledTimes(1);
+});
+
+it("rejects control-click, vertical slips and lost primary presses",()=>{
+  const {bar,onPatch}=plannedTimeline();
+  const down={pointerType:"mouse",pointerId:1,button:0,buttons:1,clientX:350,clientY:20};
+  fireEvent.pointerDown(bar,{...down,ctrlKey:true});
+  fireEvent.pointerUp(window,{...down,clientX:450});
+  fireEvent.pointerDown(bar,down);
+  fireEvent.pointerUp(window,{...down,clientY:88});
+  expect(screen.queryByLabelText("计划开始日")).toBeNull();
+  fireEvent.pointerDown(bar,down);
+  fireEvent.pointerMove(window,{...down,buttons:0,clientX:450});
+  fireEvent.pointerUp(window,{...down,clientX:450});
+  expect(onPatch).not.toHaveBeenCalled();
+});

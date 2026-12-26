@@ -25,7 +25,8 @@ import { parseMarkdown, type MarkdownNode } from "../content/blocks";
 import { decodeLocalImageUrl } from "../content/urls";
 import ModalDialog from "../ModalDialog";
 import type { EditorObject, Picture, TableAction } from "./objectCommands";
-import { pasteNoteImagePath } from "../library/pasteNoteImage";
+import { isTauri } from "@tauri-apps/api/core";
+import { selectLocalImage, pasteNoteImagePath } from "../library/pasteNoteImage";
 import { isImeEvent } from "../platform/ime";
 
 export function ObjectTools({
@@ -43,7 +44,7 @@ export function ObjectTools({
         className="ed-context"
         type="button"
         aria-label={t("编辑图片", "Edit image")}
-        title={t("编辑图片", "Edit image")}
+        aria-keyshortcuts="Alt+F10" title={t("编辑图片", "Edit image")+" · Alt+F10"}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => image(object.picture)}
       >
@@ -90,7 +91,7 @@ export function ObjectTools({
       <summary
         role="button"
         aria-label={t("编辑表格", "Edit table")}
-        title={t("编辑表格", "Edit table")}
+        aria-keyshortcuts="Alt+F10" title={t("编辑表格", "Edit table")+" · Alt+F10"}
       >
         <TableProperties size={16} />
         <span className="toolbar-label">{t("表格", "Table")}</span>
@@ -292,7 +293,13 @@ export function PictureDialog({
               type="button"
               className="button small"
               disabled={busy}
-              onClick={() => picker.current?.click()}
+              onClick={async () => {
+                if (!isTauri()) return picker.current?.click();
+                try {
+                  const next = await selectLocalImage();
+                  if(next){ setError(""); setFile(next); setZoom(false); }
+                } catch (e) { setError(String(e)); }
+              }}
             >
               <Replace size={15} />
               {t("替换图片", "Replace")}
@@ -324,6 +331,7 @@ export function PictureDialog({
       ) : (
         <p>{active.caption || active.alt}</p>
       )}
+      {file && <p role="status">{t("替换后请核对替代文字和图注。","Check the alt text and caption after replacing the image.")}</p>}
       {error && <p role="alert">{error}</p>}
       <footer>
         <button

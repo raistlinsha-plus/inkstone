@@ -1059,6 +1059,7 @@ export default function WikiPanel({
                 <small>
                   {msg("版本")} {item.revision} · {item.sourceCount} {msg("处来源")}
                   {item.stale && msg(" · 出处待更新")}
+                  {" · "}{translate("待审稿 ","Drafts ")}{pending.filter(change=>change.pageId===item.id).length}
                 </small>
                 {item.summary && <small>{item.summary}</small>}
               </button>
@@ -1069,6 +1070,7 @@ export default function WikiPanel({
             {inline && <button type="button" aria-pressed={pinned.has(page.id)} disabled={!!busy} onClick={()=>togglePin(page.id)}>
               {pinned.has(page.id) ? translate("取消固定","Unpin topic") : translate("固定专题","Pin topic")}
             </button>}
+            {onAskTopic && <small>{translate("知识专题 · 生效版本 ","Knowledge topic · Published version ")}{page.revision} · {translate("待审稿 ","Drafts ")}{pending.filter(change=>change.pageId===page.id).length} {page.stale && msg(" · 出处待更新")}</small>}
             {onAskTopic && <button className="primary" disabled={page.stale||!page.refs.length||!!busy} onClick={()=>onAskTopic(page.id,page.revision)}>{translate("问这个专题","Ask about this topic")}</button>}
             {inline && <button onClick={()=>{setCreateTarget(page.id);setCreating(true);}} disabled={!!busy}>{translate("用资料更新专题","Update topic from sources")}</button>}
             <WikiPageView

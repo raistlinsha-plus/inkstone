@@ -8,9 +8,14 @@ export function readLayoutSetting(key: string): string | null {
   }
 }
 
+/** Callers with user-visible settings must surface failures instead of silently ignoring them. */
+export function persistPreference(key: string, value: string) {
+  localStorage.setItem(key, value);
+}
+
 export function writeLayoutSetting(key: string, value: string) {
   try {
-    localStorage.setItem(key, value);
+    persistPreference(key, value);
   } catch {
     /* Layout preferences are optional; document persistence is independent. */
   }

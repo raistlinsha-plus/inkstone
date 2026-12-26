@@ -286,6 +286,7 @@ function Scene({
   const all =
     selection.length === 0 || edge ? scene.cards.map((c) => c.id) : selection;
   const target = subBoard(scene, edge ? [edge.from, edge.to] : all);
+  const scopeLabel=(send:boolean)=>" · "+target.cards.length+" · "+(send?t("发送前预览","Review before sending"):t("本机","Local"));
   const askText =
     target.cards.some((c) => c.text.trim() || c.ref) || target.links.length > 0;
   const editingCard = cards.get(editing);
@@ -1024,7 +1025,7 @@ function Scene({
             edit(c);
         }}
       >
-        {(c.locked||c.collapsed)&&<span className="wb-badge">{[c.locked&&t("位置锁定","Pinned"), c.collapsed&&t("已折叠","Folded")].filter(Boolean).join(" · ")}</span>}
+        {(c.locked||c.collapsed)&&<span className="wb-badge">{[c.locked&&t("已锁定位置与尺寸，仍可编辑内容和样式","Position and size locked. Content and style remain editable."), c.collapsed&&t("已折叠","Folded")].filter(Boolean).join(" · ")}</span>}
         {c.kind === "ink" ? (
           <svg width={c.w} height={c.h}>
             <polyline
@@ -1087,6 +1088,8 @@ function Scene({
                     autoFocus
                     rows={1}
                     aria-label={t("卡片内容", "Card text")}
+                    aria-describedby="wb-edit-keys"
+                    aria-keyshortcuts="Meta+Enter Control+Enter Escape"
                     value={c.text}
                     onFocus={(e) => {
                       if (c.kind === "frame") e.target.select();
@@ -1116,6 +1119,7 @@ function Scene({
                 ))
               )}
             </div>
+            {editing===c.id && <small className="wb-edit-keys" id="wb-edit-keys">{t("Enter 换行 · ⌘ / Ctrl + Enter 或 Esc 完成","Enter for a new line · ⌘ / Ctrl + Enter or Esc to finish")}</small>}
             {mode === "select" &&
               !editing &&
               !space &&
@@ -1221,6 +1225,8 @@ function Scene({
     [t("按住平移", "Hold to pan"), "Space"],
     [t("选择 / 移动", "Select / Pan"), "V / H"],
     [t("便签 / 文字", "Note / Text"), "N / T"],
+    [t("在画面中心放置","Place in center"),"Enter"],
+    [t("完成文字编辑","Finish editing"),"⌘ / Ctrl + Enter"],
     [t("矩形 / 椭圆", "Rectangle / Ellipse"), "R / O"],
     [t("画笔 / 连线", "Draw / Connect"), "P / L"],
     [t("复制一份", "Duplicate"), "⌘ D"],
@@ -1231,7 +1237,7 @@ function Scene({
     [t("复制并移动", "Drag a copy"), t("⌥ 拖动", "⌥ Drag")],
   ];
   const canClipboard = (el: EventTarget) =>
-    !(el as Element).closest("input,textarea,[role=dialog]");
+    !(el as Element).closest("input,textarea,select,[contenteditable=true],[role=dialog]");
   function copySelection(e: React.ClipboardEvent) {
     if (!canClipboard(e.target) || !selected.length) return;
     const source = subBoard(scene, selection),
@@ -1275,6 +1281,8 @@ function Scene({
           select(scene.cards.map((c) => c.id));
         } else if (cmd && key === "d" && selected.length) copyGroup();
         else if (key === "delete" || key === "backspace") removeSelection();
+        else if(key==="enter" && isInsert && e.target===area.current)
+          add(makeShape(mode as Shape,middle()),true);
         else if (key === "enter" && picked && e.target === area.current)
           edit(picked);
         else if (key === " " && !(e.target as Element).closest("button,select"))
@@ -1487,8 +1495,8 @@ function Scene({
         <Tool
           name={
             selection.length || edge
-              ? t("问选区文字", "Ask about text")
-              : t("问白板文字", "Ask about text")
+              ? t("问选区文字", "Ask about text")+scopeLabel(true)
+              : t("问白板文字", "Ask about text")+scopeLabel(true)
           }
           disabled={!askText}
           run={() => {
@@ -1500,7 +1508,7 @@ function Scene({
           <Sparkles />
         </Tool>
         <Tool
-          name={t("看图提问", "Ask about image")}
+          name={t("看图提问", "Ask about image")+scopeLabel(true)}
           disabled={!target.cards.length}
           run={() => ask(true)}
           caption
@@ -1511,8 +1519,8 @@ function Scene({
           <Tool
             name={
               selection.length
-                ? t("整理选区", "Organize selection")
-                : t("整理白板", "Organize board")
+                ? t("整理选区", "Organize selection")+scopeLabel(false)
+                : t("整理白板", "Organize board")+scopeLabel(false)
             }
             disabled={!target.cards.some((c) => c.text.trim() || c.ref)}
             run={() => {
@@ -1750,6 +1758,7 @@ function Scene({
           <SelectionTools
             key={selection.join(",")}
             selected={selected}
+            candidates={edge?scene.cards:[]}
             edge={edge}
             bounds={contextRect}
             obstacles={scene.cards
@@ -1935,7 +1944,7 @@ function Scene({
           <Keyboard />
         </Tool>
         <span>
-          {tail.trim() ? (
+          {isInsert ? t("按 Enter 在画面中心放置，或在白板点击放置。","Press Enter to place at the center, or click on the board.") : tail.trim() ? (
             <button onClick={onSource}>
               {t("查看附加原文", "Additional text")}
             </button>

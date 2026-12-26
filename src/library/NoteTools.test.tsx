@@ -167,3 +167,17 @@ test("gallery scopes thumbnails, shows captions and jumps to a verified source l
     expect.objectContaining({ startLine: 7, hash: "fixture" }),
   );
 });
+
+test("source review reaches heading 101 without accepting any of the first hundred",async()=>{
+  const saved=makeMap("日记",another.id,materialForMap("# 已有关联",""));
+  const apply=vi.fn();
+  request.mockResolvedValue({hash:"h",content:"# 已有关联\n"+Array.from({length:101},(_,i)=>"# 新增"+(i+1)).join("\n")});
+  render(<StandaloneMindmap noteSpace={{current,documents:[current,another],open:vi.fn(),createMap:vi.fn()}} title="日记" source={saved} viewKey="review-101" onApply={apply} onError={vi.fn()} onHistory={vi.fn()} />);
+  click("查看变化");
+  fireEvent.click(await screen.findByRole("button",{name:"末页"}));
+  expect(screen.getByText(/新增101/)).toBeTruthy();
+  expect(apply).not.toHaveBeenCalled();
+  click("加入脑图");
+  expect(apply).toHaveBeenCalledOnce();
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});

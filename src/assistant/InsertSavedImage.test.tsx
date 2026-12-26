@@ -65,7 +65,7 @@ it("previews another space, then checks the editor again before writing", async 
     target: { value: "agenda" },
   });
   fireEvent.click(screen.getByText("预览插入"));
-  fireEvent.click(await screen.findByText("确认插入"));
+  fireEvent.click(await screen.findByText("追加到笔记末尾"));
   await screen.findByText(/请先保存目标文档/);
   expect(invoke).toHaveBeenCalledTimes(1);
   expect(invoke).toHaveBeenCalledWith("note_image_preview", {

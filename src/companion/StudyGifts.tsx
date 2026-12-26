@@ -1,3 +1,4 @@
+import {addDays} from "../content/calendar";
 import { DeskStories, type Pages } from "./DeskStories";
 import { createContext, useContext, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -62,6 +63,8 @@ function clearLetter() {
 }
 // Dismissing the window is independent of opting out of deliveries.
 // Dropping queued notices prevents an old gift resurfacing on return.
+export function deliveryEnabled() {return shelf().delivery===true}
+export function restoreDelivery(dragon:boolean){return write({delivery:true,dragon})}
 export function stopDelivery() {
   const ok = shelf().delivery !== true || write({ delivery: false });
   clearLetter();
@@ -264,6 +267,7 @@ export function StudyGifts({ dragon = false }: { dragon?: boolean } = {}) {
               : t("墨团的纸船", "Paper boats")}{" "}
             · {boats}
           </strong>
+          <small>{t("全书房共享","Shared study")} {date && " · "+t("可收日期 ","Collect from ")+addDays(date,1)}</small>
           <p>
             {ready
               ? t(
@@ -285,11 +289,12 @@ export function StudyGifts({ dragon = false }: { dragon?: boolean } = {}) {
           type="button"
           className="button small"
           disabled={!!date && !ready}
-          onClick={() =>
-            save(
-              ready ? { date: undefined, boats: boats + 1 } : { date: day() },
-            )
-          }
+          onClick={() => {
+            const current=shelf();
+            if(current.date!==date || (current.boats??0)!==boats)return;
+            if(ready && (!current.date || current.date>=day()))return;
+            save(ready ? { date: undefined, boats: boats + 1 } : { date: day() });
+          }}
         >
           {ready
             ? t("收下小船", "Collect boat")

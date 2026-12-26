@@ -226,7 +226,7 @@
   height: 15px;
   flex-shrink: 0;
 }
-.v06-shell .sidebar-compact .library-document > button:not(.library-open) {
+.v06-shell .sidebar-compact .library-document > button.library-row-more {
   width: 28px;
   min-width: 28px;
   height: 28px;

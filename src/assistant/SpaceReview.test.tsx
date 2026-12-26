@@ -42,7 +42,11 @@ test("local search distinguishes document count from hit count and can check eac
     ...trace.inventory!, batch: 1, failed: 9, remaining: 0, read: 61, matches: 15, shown: 12,
     matchingDocuments: 7, issueIds: Array.from({ length: 9 }, (_, i) => "note" + i),
   }};
-  render(<SpaceReview trace={partial} disabled={false} onCheck={onCheck} onSummarize={onSummarize} />);
+  render(<SpaceReview trace={partial} disabled={false} onCheck={onCheck} onSummarize={onSummarize}
+    excerptCount={5} provider={{model:"summary-model", baseUrl:"https://summary.invalid/v1"}}/>);
+  expect(screen.getByText(/(当前接收模型|Current recipient).*summary-model.*summary.invalid/)).toBeTruthy();
+  expect(screen.getByText(/仅总结本页原句.*5.*尚未展示.*3.*跳过或失败.*9/)).toBeTruthy();
+  expect(onSummarize).not.toHaveBeenCalled();
   expect(screen.getByText(/命中文档 7|Matching documents 7/)).toBeTruthy();
   fireEvent.click(screen.getByText(/AI 总结本页原句|Summarize this page/));
   expect(onSummarize).toHaveBeenCalledOnce();

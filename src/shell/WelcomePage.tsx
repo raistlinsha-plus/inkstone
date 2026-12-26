@@ -13,6 +13,26 @@ import type { Stats, Workspace } from "../types";
 import { appVersion } from "../version";
 import "./onboarding.css";
 
+export function StarterActions({disabled,onPractice,onQuickNote,onImport}: {
+  disabled:boolean;onPractice?:()=>void;onQuickNote?:()=>void;onImport:()=>void;
+}) {
+  return <>
+    {onQuickNote && <button type="button" className="button primary" disabled={disabled} onClick={onQuickNote}>
+      <PenLine size={16}/> {t("先记一笔","Write a note")}
+    </button>}
+    {onPractice && <button type="button" className="button" disabled={disabled} onClick={onPractice}>
+      {t("离线练习 · 核对两条通知","Offline practice · Compare two notices")}
+    </button>}
+    <button type="button" className="button" disabled={disabled} onClick={onImport}>
+      <FolderOpen size={16}/> {msg("导入我的资料")}
+    </button>
+    <small className="starter-description">
+      {t("快记、练习与导入可离线使用。练习可另存笔记和任务，生成回答需连接模型。",
+         "Work offline with notes, practice or imports. Save practice as notes and tasks. AI answers require a model.")}
+    </small>
+  </>;
+}
+
 export function FirstUseGuide({
   hasWorkspace,
   hasDocuments,
@@ -36,16 +56,7 @@ export function FirstUseGuide({
 }) {
   const actions = (
     <div className="first-use-actions">
-      {!hasDocuments && onQuickNote && (
-        <button className="button primary" disabled={disabled} onClick={onQuickNote}>
-          <PenLine size={16} /> {t("先记一笔","Write a note")}
-        </button>
-      )}
-      {onPractice && (
-        <button className="button" disabled={disabled} onClick={onPractice}>
-          {t("离线练习 · 核对两条通知", "Offline practice · Compare two notices")}
-        </button>
-      )}
+      <StarterActions disabled={disabled} onPractice={onPractice} onQuickNote={onQuickNote} onImport={onImport}/>
       {!hasDocuments && onChat && (
         <button className="button" disabled={disabled} onClick={onChat}>
           <Sparkles size={16} /> {t("开始聊天","Start a chat")}
@@ -66,9 +77,6 @@ export function FirstUseGuide({
         onClick={onExample}
       >
         <Sparkles size={16} /> {msg("用示例体验")}
-      </button>
-      <button className="button" disabled={disabled} onClick={onImport}>
-        <FolderOpen size={16} /> {msg("导入我的资料")}
       </button>
     </div>
   );

@@ -6,6 +6,8 @@ use std::{
     sync::Once,
 };
 
+pub(crate) mod candidates;
+
 static INIT: Once = Once::new();
 pub fn open(path: &Path) -> Result<Connection, String> {
     open_with_timeout(path, std::time::Duration::from_secs(5))
@@ -817,6 +819,16 @@ pub fn lexical_scored(
     query: &str,
     scope: Option<&str>,
 ) -> Result<Vec<RankedHit>, String> {
+    lexical_page(conn, query, scope, 0, 60)
+}
+
+fn lexical_page(
+    conn: &Connection,
+    query: &str,
+    scope: Option<&str>,
+    offset: usize,
+    count: usize,
+) -> Result<Vec<RankedHit>, String> {
     let mut tokens = query_terms(query);
     for alias in crate::evidence::lexical_aliases(query) {
         for token in query_terms(&alias) {
@@ -833,10 +845,10 @@ pub fn lexical_scored(
     if terms.is_empty() {
         return Ok(vec![]);
     }
-    let sql="SELECT chunk_fts.rowid,bm25(chunk_fts,5.0,3.0,2.0,1.0),c.hash FROM chunk_fts JOIN chunks c ON c.id=chunk_fts.rowid WHERE chunk_fts MATCH ?1 AND (?2 IS NULL OR c.path=?2) ORDER BY bm25(chunk_fts,5.0,3.0,2.0,1.0),chunk_fts.rowid LIMIT 60";
+    let sql="SELECT chunk_fts.rowid,bm25(chunk_fts,5.0,3.0,2.0,1.0),c.hash FROM chunk_fts JOIN chunks c ON c.id=chunk_fts.rowid WHERE chunk_fts MATCH ?1 AND (?2 IS NULL OR c.path=?2) ORDER BY bm25(chunk_fts,5.0,3.0,2.0,1.0),chunk_fts.rowid LIMIT ?3 OFFSET ?4";
     conn.prepare(sql)
         .and_then(|mut q| {
-            q.query_map(params![terms, scope], |r| {
+            q.query_map(params![terms, scope, count, offset], |r| {
                 Ok(RankedHit {
                     id: r.get(0)?,
                     score: r.get(1)?,
@@ -860,16 +872,25 @@ pub fn nearest_scored(
     vector: &[f32],
     scope: Option<&str>,
 ) -> Result<Vec<RankedHit>, String> {
+    nearest_window(conn, vector, scope, 60)
+}
+
+fn nearest_window(
+    conn: &Connection,
+    vector: &[f32],
+    scope: Option<&str>,
+    k: usize,
+) -> Result<Vec<RankedHit>, String> {
     if !has_vectors(conn) {
         return Ok(vec![]);
     }
     let json = serde_json::to_string(vector).map_err(|e| e.to_string())?;
     let (sql, bindings): (&str, Vec<rusqlite::types::Value>) = if let Some(scope) = scope {
-        ("SELECT vectors.rowid,vectors.distance,chunks.hash FROM vectors JOIN chunks ON chunks.id=vectors.rowid WHERE embedding MATCH ? AND k=60 AND doc_path=? ORDER BY distance",vec![json.into(),scope.to_string().into()])
+        ("SELECT vectors.rowid,vectors.distance,chunks.hash FROM vectors JOIN chunks ON chunks.id=vectors.rowid WHERE embedding MATCH ? AND k=? AND doc_path=? ORDER BY distance",vec![json.into(),(k as i64).into(),scope.to_string().into()])
     } else {
         (
-            "SELECT vectors.rowid,vectors.distance,chunks.hash FROM vectors JOIN chunks ON chunks.id=vectors.rowid WHERE embedding MATCH ? AND k=60 ORDER BY distance",
-            vec![json.into()],
+            "SELECT vectors.rowid,vectors.distance,chunks.hash FROM vectors JOIN chunks ON chunks.id=vectors.rowid WHERE embedding MATCH ? AND k=? ORDER BY distance",
+            vec![json.into(), (k as i64).into()],
         )
     };
     conn.prepare(sql)
@@ -892,6 +913,21 @@ pub fn nearest(conn: &Connection, vector: &[f32], scope: Option<&str>) -> Result
         .map(|x| x.id)
         .collect())
 }
+const CANDIDATE_ROW: &str = "SELECT c.path,c.text,c.heading,c.start_line,c.end_line,c.hash,d.title
+    FROM chunks c JOIN documents d ON d.path=c.path WHERE c.id=?";
+
+fn candidate_row(stmt: &mut rusqlite::Statement<'_>, id: i64) -> rusqlite::Result<SearchResult> {
+    stmt.query_row([id], |r| {
+        Ok(SearchResult {
+            id, path: r.get(0)?, text: r.get(1)?, heading: r.get(2)?,
+            start_line: r.get(3)?, end_line: r.get(4)?, hash: r.get(5)?,
+            title: r.get(6)?, document_id: None, score: 0.0,
+            bm25_score: None, vector_distance: None, bm25_rank: None, vector_rank: None,
+            rerank_score: None, evidence: false, match_kind: String::new(),
+        })
+    })
+}
+
 pub fn merge_candidates(
     conn: &Connection,
     workspace: &Workspace,
@@ -908,36 +944,9 @@ pub fn merge_candidates(
     scored.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut valid = HashMap::<String, bool>::new();
     let mut results = vec![];
-    let mut stmt=conn.prepare("SELECT c.path,c.text,c.heading,c.start_line,c.end_line,c.hash,d.title FROM chunks c JOIN documents d ON d.path=c.path WHERE c.id=?").map_err(|e|e.to_string())?;
-    for (id, score) in scored {
-        let bm25_rank = lexical.iter().position(|h| h.id == id).map(|i| i + 1);
-        let vector_rank = vectors.iter().position(|h| h.id == id).map(|i| i + 1);
-        let result = stmt.query_row([id], |r| {
-            Ok(SearchResult {
-                id,
-                path: r.get(0)?,
-                text: r.get(1)?,
-                heading: r.get(2)?,
-                start_line: r.get(3)?,
-                end_line: r.get(4)?,
-                hash: r.get(5)?,
-                score,
-                title: r.get::<_, Option<String>>(6)?,
-                document_id: None,
-                bm25_score: lexical.iter().find(|h| h.id == id).map(|h| h.score),
-                vector_distance: vectors.iter().find(|h| h.id == id).map(|h| h.score),
-                bm25_rank,
-                vector_rank,
-                rerank_score: None,
-                evidence: bm25_rank.is_some(),
-                match_kind: if bm25_rank.is_some() {
-                    "keyword".into()
-                } else {
-                    "candidate".into()
-                },
-            })
-        });
-        if let Ok(mut result) = result {
+    let mut stmt = conn.prepare(CANDIDATE_ROW).map_err(|e| e.to_string())?;
+    for (id, _) in scored {
+        if let Ok(mut result) = candidate_row(&mut stmt, id) {
             let valid_hit = |hit: &&RankedHit| {
                 hit.id == id && hit.hash.as_ref().is_none_or(|hash| hash == &result.hash)
             };

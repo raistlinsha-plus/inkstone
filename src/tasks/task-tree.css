@@ -441,3 +441,99 @@
     flex-wrap: wrap;
   }
 }
+
+/* Align the completion target to the first line. Keep reordering in the
+   existing gutter, and reserve a disclosure column only for real trees. */
+.task-workspace .task-group li.tr-row {
+  align-items: flex-start;
+  padding-block: 9px;
+  column-gap: 7px;
+  border-color: color-mix(in srgb, var(--ui-line) 80%, transparent);
+}
+.task-workspace .task-group li.tr-row > .tr-grip {
+  position:absolute;
+  inset-inline-start:-22px;
+  top:9px;
+  width:24px;
+  height:28px;
+  color:var(--ui-muted);
+}
+.task-group:not([data-branches]) .tr-row > .tr-indent {display:none;}
+.task-group[data-branches] .tr-row > :is(.tr-toggle,.tr-indent) {width:24px;}
+.task-group .tr-row .task-row-title {
+  display:block;
+  text-align:start;
+  font-size:14px;
+  line-height:22px;
+  min-height:28px;
+  padding-block:3px;
+}
+.task-workspace .task-group li.tr-row > :is(.tr-actions,.task-row-status) {align-self:flex-start;min-height:28px;}
+.task-group .tr-row .task-completion {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  flex:none;
+  cursor:pointer;
+}
+.task-workspace .task-group li.tr-row .task-completion input[type="checkbox"] {
+  position:absolute;
+  z-index:1;
+  inset:0;
+  margin:0;
+  opacity:0;
+  width:100%;
+  height:100%;
+}
+.task-workspace .task-group li.tr-row > .task-batch-choice {margin:5px 5px 0 3px;}
+.task-completion > span {
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  border:1.5px solid var(--ui-control-line);
+  background:var(--ui-paper);
+  color:var(--ui-accent);
+}
+.task-completion svg {visibility:hidden;}
+.task-completion[data-state="active"] span {border-color:var(--ui-accent);background:var(--ui-selected);}
+.task-completion[data-state="active"] span::before {content:"";width:6px;height:6px;position:absolute;background:currentColor;border-radius:50%;}
+.task-completion input:checked + span {border-color:var(--ui-action);color:var(--ui-on-action);background:var(--ui-action);}
+.task-completion input:checked + span svg {visibility:visible;}
+.task-completion input:focus-visible + span {outline:2px solid var(--ui-focus);outline-offset:3px;}
+.task-completion input:disabled {cursor:not-allowed;}
+.task-completion input:disabled + span {opacity:.55;}
+@media (hover:hover) {
+ .task-completion:hover input:enabled:not(:checked) + span {border-color:var(--ui-accent);background:var(--ui-selected);}
+ .task-completion:hover input:enabled + span::before {display:none;}
+ .task-completion:hover input:enabled + span svg {visibility:visible;}
+}
+@media (forced-colors:active) {
+ .task-workspace .task-group li.tr-row .task-completion input[type="checkbox"] {opacity:1;appearance:auto;}
+ .task-completion > span {visibility:hidden;}
+}
+.task-workspace .tr-row .task-row-dates {
+  gap:1px; padding-block:3px; margin-inline-end:10px;
+}
+.task-workspace .tr-row .task-row-dates small[data-date-kind] {
+  padding:0; line-height:21px; background:none; color:var(--ui-muted);
+}
+.task-workspace .tr-row .task-row-dates small[data-late] {color:var(--ui-danger);}
+.task-workspace .tr-row .task-row-dates [data-date-kind]::before {display:none;}
+.task-match-reason {
+  position:absolute; width:1px; height:1px;
+  clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+}
+.task-workspace .task-quick-entry > label {padding-block:6px 0;gap:8px;min-height:32px;}
+.task-workspace .task-quick-entry > label select {
+  font:inherit; min-height:28px; color:var(--ui-text); border-radius:6px;
+  background-color:var(--ui-surface); border:1px solid var(--ui-line); padding:3px 6px;
+}
+@media(max-width:980px){
+ .task-workspace .tr-row .task-row-dates {margin-inline-start:35px;gap:2px 14px;align-items:baseline;padding-block:0;}
+ .task-workspace .task-group[data-branches] .tr-row .task-row-dates {margin-inline-start:66px;}
+}

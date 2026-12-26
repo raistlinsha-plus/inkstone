@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChartColumn, Code2, Pencil, Table2 } from "lucide-react";
@@ -143,6 +143,9 @@ export default function Chart({
     }
   };
   const shown = editing && tab === "data" ? fields : checked.data;
+  const values=checked.data?.series.flatMap(s=>s.values)??[];
+  const missing=values.filter(v=>v===null).length;
+  const zeroes=values.filter(v=>v===0).length;
   const tools = (
     <div className="graph-actions diagram-tools chart-tools">
       {toolbarExtras}
@@ -305,7 +308,7 @@ export default function Chart({
               )}
             </div>
           )}
-          <div className="chart-table-wrap">
+          <div className="chart-table-wrap" tabIndex={0} role="region" aria-label={t("图表数据，可横向滚动","Chart data, horizontally scrollable")}>
             <table className="chart-table" aria-label={`${shown.title}数据表`}>
               <thead>
                 <tr>
@@ -553,13 +556,18 @@ export default function Chart({
           {msg("AI 生成，请核对类别、数值与单位；保存为文档后可编辑。")}
         </p>
       )}
-      {checked.data && (
+      {checked.data && !editing && tab!=="source" && (missing>0 || zeroes>0 || checked.data.x.values.some(v=>v.length>12)) && (
+        <p className="chart-source-note">
+          {t("零值","Zero values")} {zeroes} · {t("缺失","Missing")} {missing} · {t("完整分类及数值见数据表和文字说明。","Full labels and values are in the table and text description.")}
+        </p>
+      )}
+      {checked.data && !editing && (
         <details className="chart-description">
           <summary>{msg("图表文字说明")}</summary>
           <p className="chart-summary">
             {checked.data.series.length} {msg("个系列 ·")} {checked.data.x.values.length} {msg("个分类")}
           </p>
-          <pre>{chartText(checked.data)}</pre>
+          <pre tabIndex={0}>{chartText(checked.data)}</pre>
         </details>
       )}
     </section>

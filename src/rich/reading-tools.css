@@ -180,3 +180,32 @@
 .document-editor[data-typewriter="true"] .cm-content {
   padding-bottom: 40vh !important;
 }
+
+.document-editor .ed-view .ed-exit-focus {
+  color:var(--ui-accent);
+  background:var(--ui-hover);
+  white-space:nowrap;
+}
+@media(prefers-reduced-motion:reduce) {
+  .document-editor[data-typewriter="true"] :is(.editor-surface,.cm-scroller) {
+    scroll-behavior:auto !important;
+  }
+}
+
+/* Focus changes visibility only. Leaving the note reveals the user's exact prior layout. */
+.main-layout:not(.assistant-expanded, .ask-workbench):has(> .main-content .document-editor[data-reading-focus="true"])
+  > :is(.workspace-rail, .sidebar, .sidebar-resizer, .knowledge-panel),
+.document-editor[data-reading-focus="true"] .document-outline {
+  display: none !important;
+}
+.document-editor .ed-view .ed-reading-toggle[aria-pressed="true"] {
+  color:var(--ui-accent);
+  background:var(--ui-hover);
+}
+.document-editor[data-note-font="serif"] { --reading-face: Georgia, "Songti SC", "Noto Serif CJK SC", serif; }
+.document-editor[data-note-font="sans"] { --reading-face: system-ui, "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+.document-editor:is([data-note-font="serif"], [data-note-font="sans"])
+  :is(.editor-surface.visual .ProseMirror, .markdown-preview, .cm-content) {
+  font-family:var(--reading-face);
+}
+.document-editor .ed-view-menu { max-height:min(390px, 60vh); overflow:auto; }

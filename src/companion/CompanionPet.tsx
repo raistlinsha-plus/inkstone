@@ -161,7 +161,26 @@ export default function CompanionPet({
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState(readPetPlacement);
   const latestPlacement = useRef(placement);
-  const area = usePetArea(anchor);
+  const measured = usePetArea(anchor);
+  const compactKey="inkstone:companion:bookmark";
+  const [compact,setCompact]=useState(()=>{try{return localStorage.getItem(compactKey)==="1"}catch{return false}});
+  const area=compact?{...measured,compact:true}:measured;
+  const [writing,setWriting]=useState(false);
+  useEffect(()=>{
+    let timer:number|undefined;
+    let composing=false;
+    function pause(e:Event){
+      if(!(e.target instanceof Element) || !e.target.closest(".editor-container,.editor-panes,.main-content") || e.target.closest(".companion-pet-anchor"))return;
+      if(e.type==="compositionstart")composing=true;
+      if(e.type==="compositionend" || e.type==="focusout")composing=false;
+      clearTimeout(timer);
+      setWriting(true);
+      if(!composing)timer=window.setTimeout(()=>setWriting(false),1500);
+    }
+    const events=["compositionstart","compositionend","focusout","beforeinput","scroll"];
+    events.forEach(type=>document.addEventListener(type,pause,true));
+    return ()=>{clearTimeout(timer);events.forEach(type=>document.removeEventListener(type,pause,true))};
+  },[]);
   const pointer = useRef<{
     id: number;
     x: number;
@@ -183,7 +202,7 @@ export default function CompanionPet({
       globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ??
       false,
   );
-  const animate = moving && !quiet && !reduceMotion;
+  const animate = moving && !quiet && !reduceMotion && !writing && !compact;
   const name = characterProfiles()[role].name;
   const frame = petFrame(area, dragging?.placement ?? placement);
   const panelStyle = petPanelFrame(area, placement);
@@ -321,7 +340,7 @@ export default function CompanionPet({
     <div
       ref={anchor}
       className="companion-pet-anchor"
-      data-side={placement.side}
+      data-side={placement.side} data-writing={writing || undefined}
       data-form={area.compact ? "bookmark" : "sprite"}
       style={{
         left: dragging?.x ?? frame.x,
@@ -491,6 +510,12 @@ export default function CompanionPet({
                   onClick={onQuiet}
                 >
                   <Moon size={14} /> {quiet ? msg("恢复陪伴") : msg("专注")}
+                </button>
+                <button type="button" aria-pressed={compact} onClick={()=>{
+                  setCompact(!compact);
+                  try {localStorage.setItem(compactKey,compact?"0":"1")}catch{/* session only */}
+                }}>
+                  <BookOpen size={14}/> {compact?translate("自动大小","Auto size"):translate("收为书签","Use bookmark")}
                 </button>
                 <button type="button" onClick={onStories}>
                   <BookOpen size={14} /> {msg("故事")}

@@ -1,21 +1,23 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useState } from "react";
 import bundledSample from "../../examples/v0.8.5/离线体验：社区阅读活动.md?raw";
 import type { AnswerRecord } from "../assistant/ConversationPanel";
 import type { LibraryDocument } from "../library";
 import type { SearchResult } from "../types";
 
-const exercises = [
+export { bundledSample };
+
+const sampleExercises = () => [
   {
-    question: "计划举办几场阅读活动？",
-    answer: "计划举办 4 场阅读活动。3 场在社区阅览室，1 场在河畔公园。",
+    question: t("计划举办几场阅读活动？","How many reading events are planned?"),
+    answer: t("计划举办 4 场阅读活动。3 场在社区阅览室，1 场在河畔公园。","Four reading events are planned. Three are in the community reading room and one in Riverside Park."),
     quote:
       "河畔社区读书会计划开展 4 场阅读活动，其中 3 场在社区阅览室举行，1 场在河畔公园举行。",
     heading: "活动安排",
   },
   {
-    question: "满意度怎么样？",
-    answer: "这份资料没有提供满意度结果，只说明活动结束后打算收集反馈。",
+    question: t("满意度怎么样？","How satisfied were participants?"),
+    answer: t("这份资料没有提供满意度结果，只说明活动结束后打算收集反馈。","The document only mentions plans to collect feedback after the event. It gives no satisfaction results."),
     quote:
       "社区读书会打算在活动结束后收集满意度反馈。当前资料没有提供实际到场人数或满意度结果。",
     heading: "活动复盘",
@@ -30,7 +32,11 @@ export default function OfflineExample({
   onOpenSource,
   onSave,
   onImport,
+  onCopy,
+  onReturn,
 }: {
+  onCopy?: () => void;
+  onReturn?: () => void;
   document: LibraryDocument;
   /** Only current, saved, unchanged Markdown can support a fixed sample answer. */
   content: string | null;
@@ -40,6 +46,7 @@ export default function OfflineExample({
   onSave: (record: AnswerRecord) => void;
   onImport: () => void;
 }) {
+  const exercises = sampleExercises();
   const [started, setStarted] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [showSource, setShowSource] = useState(false);
@@ -101,9 +108,14 @@ export default function OfflineExample({
             <div className="offline-example-answer">
               <p aria-live="polite">
                 {source
-                  ? `模拟回答：${exercise.answer}`
+                  ? `${t("模拟回答","Sample answer")} · ${exercise.answer}`
                   : msg("样例正文已改动，固定回答无法引用这份正文。")}
               </p>
+              {!source && <div className="offline-example-actions">
+                <p>{t("保留当前文档，在离线体验空间另建一份原始样例。","The edited file is kept. A fresh sample is created in the practice space.")}</p>
+                {onCopy && <button type="button" disabled={disabled} className="button small" onClick={onCopy}>{t("重建一份练习副本","Create a new practice copy")}</button>}
+                {onReturn && <button type="button" disabled={disabled} className="button small" onClick={onReturn}>{t("返回我的空间","Return to my space")}</button>}
+              </div>}
               {source && (
                 <>
                   <div className="offline-example-actions">
@@ -122,7 +134,7 @@ export default function OfflineExample({
                       onClick={() =>
                         onSave({
                           question: exercise.question,
-                          text: `> 离线体验 · 模拟回答\n\n${exercise.answer} [S1]`,
+                          text: `> ${t("离线体验 · 模拟回答","Offline practice · Sample answer")}\n\n${exercise.answer} [S1]`,
                           sources: [source],
                           snapshot: null,
                           complete: true,

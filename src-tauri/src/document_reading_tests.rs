@@ -16,6 +16,11 @@ const QUESTIONS: [&str; 3] = ["总结一下这篇文档", "最新的版本是哪
 #[path = "document_reading/long_tests.rs"]
 mod long_document_reading;
 
+#[path = "document_reading/web_policy_tests.rs"]
+mod web_policy_tests;
+#[path = "document_reading/direct_link_tests.rs"]
+mod direct_link_tests;
+
 fn loopback(listener: &TcpListener) -> std::thread::JoinHandle<Value> {
     respond(listener, 200)
 }

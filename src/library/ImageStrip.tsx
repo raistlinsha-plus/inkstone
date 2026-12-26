@@ -151,7 +151,9 @@ export function ImageStrip({
           />
         </label>
         <small role="status">
-          {(!locations && !all) || (q && !result) ? "…" : rows.length}
+          {t("筛选结果 ","Results ")}{(!locations && !all) || (q && !result) ? "…" : rows.length}
+          {rows.some(d=>d.id===photo.id) ? t(" · 当前第 "," · Current ")+(rows.findIndex(d=>d.id===photo.id)+1) : (locations||all) && (!q||result) ? t(" · 当前图不在结果内"," · Current image outside results") : ""}
+          {t(" · 上方按空间切换"," · Arrows above browse the space")}
         </small>
         {pages > 1 && (
           <div>

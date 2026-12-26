@@ -448,3 +448,19 @@ test("space queue confirms the full estimate, keeps control of each batch and di
     token: "resume",
   });
 });
+
+test("queue separates unread, skipped and saved, and keeps undo when next batch is cancelled",async()=>{
+  const {QueuePanel}=await import("./OrganizeQueue");
+  const run=vi.fn();
+  render(<QueuePanel job={{...job,canUndo:true,queue:{
+    size:21,scanned:21,total:21,pending:1,reviewed:19,skipped:2,paused:false,scanning:false,failed:["bad"],active:false,used:0,budget:0,price:0,watch:true,imports:false
+  }}} busy={false} title={id=>id} run={run} model={vi.fn()} />);
+  expect(screen.getByText(/已保存批次覆盖 17/)).toBeTruthy();
+  expect(screen.getByText(/未能读取 1/)).toBeTruthy();
+  await click(/核对下一批/);
+  await click("取消");
+  expect(run).not.toHaveBeenCalled();
+  await click(/核对下一批/);
+  await click("结束上批撤销并继续");
+  expect(run).toHaveBeenCalledWith("queueNext");
+});

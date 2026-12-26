@@ -75,6 +75,10 @@ mod local_credentials;
 #[cfg(test)]
 mod local_provider_key_tests;
 mod maintenance;
+mod desks;
+mod scoped_writing;
+mod reading_notes;
+mod quick_capture;
 mod model_catalog;
 mod models;
 mod providers;
@@ -1197,12 +1201,13 @@ async fn save_draft(
     content: String,
     base_hash: String,
     workspace_root: String,
+    expected: Option<Draft>,
 ) -> Result<(), String> {
     let ws = workspace(&state)?;
     if ws.root != PathBuf::from(workspace_root) {
         return Err("工作区已变化，请保留当前编辑并另存。".into());
     }
-    documents::draft(&ws, &state.data_dir, &path, content, base_hash)
+    documents::draft_checked(&ws, &state.data_dir, &path, content, base_hash, expected)
 }
 #[tauri::command]
 async fn discard_draft(
@@ -1219,11 +1224,8 @@ async fn discard_draft(
         &state.data_dir,
         maintenance::is_managed_root(&state.data_dir, &ws.root),
     )?;
-    documents::remove_draft(
-        files::draft_path(&state.data_dir, &ws, &path),
-        expected.as_ref().map(|draft| draft.content.as_str()),
-        expected.as_ref().map(|draft| draft.base_hash.as_str()),
-    )
+    let expected = expected.ok_or(documents::DRAFT_CHANGED)?;
+    documents::discard_draft_checked(files::draft_path(&state.data_dir, &ws, &path), &expected)
 }
 #[tauri::command]
 async fn create_file(
@@ -1347,11 +1349,14 @@ async fn library_validate_backup(path: String) -> Result<maintenance::BackupVali
 async fn library_restore_backup(
     state: State<'_, AppState>,
     path: String,
+    manifest_hash: String,
     target: String,
 ) -> Result<maintenance::BackupReport, String> {
     let data = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        maintenance::restore_backup(&PathBuf::from(path), &PathBuf::from(target), &data)
+        maintenance::restore_verified_backup(
+            &PathBuf::from(path), &PathBuf::from(target), &data, &manifest_hash,
+        )
     })
     .await
     .map_err(|_| "恢复预演未完成，当前资料库未切换".to_string())?
@@ -1658,24 +1663,23 @@ async fn search_with_rules(
     let config = settings.embedding;
     let profile = providers::fingerprint(&config);
     let catalogue = managed_sources(&state.data_dir, &ws)?;
-    let (mut lexical, ready) = {
+    let ready = {
         let conn = db::open(&ws.db)?;
         if let Some(documents) = &catalogue {
             for (path, (_, title)) in documents {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err("操作已取消".into());
+                }
                 db::update_title(&conn, path, title)?;
             }
         }
-        (
-            db::lexical_scored(&conn, query, scope)?,
-            db::stats(&conn, &profile).embedding_ready,
-        )
+        db::stats(&conn, &profile).embedding_ready
     };
-    let mut vectors = vec![];
+    let mut query_vector = None;
     let mut warnings = vec![];
     if query_adjusted {
         warnings.push("已将输出格式要求与知识查询分离；生成仍使用完整问题。".into());
     }
-    let mut used = false;
     if requested_mode == Some("rerank") && !settings.rerank.enabled {
         warnings.push("重排服务尚未启用，本次未执行重排。".into());
     }
@@ -1691,15 +1695,13 @@ async fn search_with_rules(
                 cancel,
             )
             .await?;
-            let conn = db::open(&ws.db)?;
-            if db::meta(&conn, "vector_dim").as_deref() != Some(&vecs[0].len().to_string()) {
-                return Err("模型返回维度与知识库不符，请重建索引".to_string());
-            }
-            db::nearest_scored(&conn, &vecs[0], scope)
+            vecs.into_iter().next().filter(|v| !v.is_empty())
+                .ok_or_else(|| "模型未返回查询向量".to_owned())
         };
-        let (hits, semantic_used, warning) = retrieval::semantic_fallback(attempt, cancel).await?;
-        vectors = hits;
-        used = semantic_used;
+        let (embedding, semantic_used, warning) = retrieval::semantic_fallback(attempt, cancel).await?;
+        if semantic_used {
+            query_vector = Some(embedding);
+        }
         if let Some(warning) = warning {
             warnings.push(warning);
         }
@@ -1717,9 +1719,29 @@ async fn search_with_rules(
     {
         return Err("项目已切换，已忽略旧检索".into());
     }
-    lexical.truncate(rules.recall);
-    vectors.truncate(rules.recall);
-    let mut results = db::merge_candidates(&db::open(&ws.db)?, &ws, &lexical, &vectors)?;
+    // Refresh managed membership after a network round-trip. Do not retain
+    // an index snapshot across the request or repeat the embedding on refill.
+    let catalogue = if catalogue.is_some() && semantic && config.enabled && ready {
+        managed_sources(&state.data_dir, &ws)?
+    } else {
+        catalogue
+    };
+    let batch = db::candidates::Query {
+        text: query,
+        scope,
+        recall: rules.recall,
+        vector: query_vector.as_deref().map(|v| (v, profile.as_str())),
+        catalogue: catalogue.as_ref(),
+        cancel,
+    }.collect(&ws)?;
+    if batch.limited {
+        warnings.push(db::candidates::LIMIT_WARNING.into());
+    }
+    if let Some(warning) = batch.vector_warning {
+        warnings.push(warning);
+    }
+    let used = batch.semantic;
+    let mut results = batch.results;
     if rules.wiki && catalogue.is_some() {
         match wiki::recall(&state.data_dir, &ws, query, scope) {
             Ok(wiki_hits) => retrieval::merge_wiki(&mut results, wiki_hits),
@@ -1949,6 +1971,9 @@ async fn search(
 }
 #[tauri::command]
 fn cancel_search(state: State<'_, AppState>, request_id: Option<String>) {
+    if request_id.as_deref().is_some_and(workspace_search::cancel_quick) {
+        return;
+    }
     if let Ok(active) = state.search_request.lock() {
         if let Some((id, token)) = active.as_ref() {
             if request_id.as_ref().is_none_or(|requested| requested == id) {
@@ -1967,6 +1992,29 @@ impl Drop for BusyGuard<'_> {
         self.0.store(false, Ordering::SeqCst);
     }
 }
+// Mirror the exact send-time parser in the composer. This command has no
+// network, credentials or storage access and returns hostnames only.
+#[derive(serde::Serialize)]
+struct PublicLinkPreview {
+    hosts: Vec<String>,
+    offline: bool,
+    github: bool,
+}
+
+#[tauri::command]
+fn preview_public_links(question: String) -> Option<PublicLinkPreview> {
+    let question = question.trim();
+    if question.chars().count() > 8000 {
+        return None;
+    }
+    let (hosts, github) = web_retrieval::preview_links(question)?;
+    Some(PublicLinkPreview {
+        hosts,
+        github,
+        offline: web_retrieval::explicitly_offline(question),
+    })
+}
+
 #[tauri::command]
 async fn ask_question(
     app: tauri::AppHandle,
@@ -2038,6 +2086,12 @@ async fn ask_pipeline(
         assistant::workspace_id(&state.data_dir, &workspace(state)?)
     };
     let original = web_question.unwrap_or(retrieval_question);
+    let web_scope = assistant::web_policy::WebScope::for_turn(
+        &owner, options.branch.as_deref(), options.reading_mode,
+    );
+    if let Some(blocked) = assistant_runtime::direct_links::preflight(state, original, web_access, &web_scope)? {
+        return Ok(blocked);
+    }
     if candidate_reading::knowledge::excluded(original) && !reading::explicitly_chat(original) {
         return Ok(reading::blocked(candidate_reading::knowledge::EXCLUSION_NOTICE, scope));
     }
@@ -2081,6 +2135,8 @@ async fn ask_pipeline(
             settings.rerank.enabled,
         )?
         .rerank;
+    // Chat can drop all document material. It still owes the original
+    // conversation its web policy, even after waiting in the queue.
     let web_access = if rules.allow_web && policy != ReadingMode::Grounded {
         web_access
     } else {
@@ -2131,6 +2187,7 @@ async fn ask_pipeline(
             request_id,
             options,
             web_access,
+            &web_scope,
         )
         .await;
     }
@@ -2223,7 +2280,7 @@ async fn ask_pipeline(
         async {
             match web_question.filter(|q| !weekday_continuation && assistant_runtime::scoped_web_requested(q)) {
                 Some(question) => {
-                    assistant_runtime::web(app, state, &config, question, request_id, web_access)
+                    assistant_runtime::web(app, state, &config, question, request_id, web_access, &web_scope)
                         .await
                 }
                 None => assistant_runtime::WebTurn::default(),
@@ -2238,6 +2295,13 @@ async fn ask_pipeline(
     }
     if generation != chat_runs::generation(state) {
         return Err("资料空间已变化，已撤回旧回答".into());
+    }
+    if web.is_direct() && web.evidence.is_empty() {
+        let mut trace = assistant_sources::Trace::default();
+        assistant_runtime::record_web_search(&mut trace, &web);
+        if let Some(blocked) = web.unavailable(state, &trace.steps)? {
+            return Ok(blocked);
+        }
     }
     if let Some(gate) = followup_gate {
         assistant::grounding::tighten(gate, &mut found.results);
@@ -2290,6 +2354,11 @@ async fn ask_pipeline(
         ),
         &mut trace.unread,
     );
+    if web.is_direct() && external.is_empty() {
+        return Ok(assistant_runtime::direct_links::no_evidence(
+            assistant_runtime::direct_links::NO_ROOM, &trace.steps,
+        ));
+    }
     let route = AnswerRoute::from_context(
         true,
         web.expected,
@@ -2311,7 +2380,7 @@ async fn ask_pipeline(
     });
     let warnings = search_warning
         .into_iter()
-        .chain(web.warning)
+        .chain(web.warning.clone())
         .chain(reviewed.warning.clone())
         .collect::<Vec<_>>();
     if route == AnswerRoute::NoLocalEvidence {
@@ -2371,7 +2440,8 @@ async fn ask_pipeline(
     if cancel.load(Ordering::SeqCst) {
         return Err("已停止生成".into());
     }
-    if (grouped || options.decision.is_some()) && !approval.current(state,&config)? {
+    web.verify_read(state, &web_scope)?;
+    if (grouped || web.is_direct() || options.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -2494,12 +2564,13 @@ async fn ask_pipeline(
         providers::ANSWER_SYSTEM,
         &prompt,
         &cancel,
-        app.filter(|_| !check_numbers && options.decision.is_none()),
+        app.filter(|_| !web.is_direct() && !check_numbers && options.decision.is_none()),
         request_id,
     ))
     .await;
     if let Some(decision)=&options.decision { decision.block(state,&owner,&config)?; }
-    if (grouped || options.decision.is_some()) && !approval.current(state,&config)? {
+    web.verify_read(state, &web_scope)?;
+    if (grouped || web.is_direct() || options.decision.is_some()) && !approval.current(state,&config)? {
         return Err("本轮问答服务已变化，请确认后重新提问".into());
     }
     if provider_reviewed && !candidate_reading::provider_allowed(state, &config, Some(&approval))? {
@@ -2540,6 +2611,7 @@ async fn ask_pipeline(
             sources.get(id - 1).map(|s| s.text.clone())
         });
     }
+    web.verify_citations(&output.text, &external)?;
     let chart_sources = sources
         .iter()
         .cloned()
@@ -2934,7 +3006,8 @@ mod v05_io_tests {
             doc.path.clone(),
             "不能写入草稿".into(),
             expected.clone(),
-            workspace_root.clone()
+            workspace_root.clone(),
+            None
         )
         .await
         .is_err());
@@ -3266,6 +3339,15 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            desks::desk_groups,
+            desks::desk_update,
+            maintenance::portable_data::library_backup_estimate,
+            scoped_writing::scoped_sources,
+            scoped_writing::scoped_generate,
+            scoped_writing::scoped_save_note,
+            reading_notes::reading_note_update,
+            quick_capture::configure_quick_capture,
+            quick_capture::return_quick_capture_focus,
             external_access::grants::external_grants,
             external_access::grants::external_grant_create,
             external_access::grants::external_grant_revoke,
@@ -3357,6 +3439,7 @@ pub fn run() {
             library_commands::library_check_source_update,
             library_commands::library_apply_source_update,
             library_commands::library_history,
+            library_commands::library_preview_version,
             library_commands::library_restore_version,
             library_commands::library_recovery_report,
             library_commands::library_retry_recovery,
@@ -3412,6 +3495,7 @@ pub fn run() {
             assistant_commands::assistant_get,
             assistant_commands::assistant_update,
             assistant_commands::assistant_save_running_draft,
+            assistant_commands::assistant_delete_impact,
             assistant_commands::assistant_delete,
             assistant_commands::assistant_export,
             assistant_commands::assistant_select_candidate,
@@ -3433,6 +3517,7 @@ pub fn run() {
             answer_revision::assistant_cancel_revision,
             note_tools::note_context,
             note_tools::note_source_snapshot,
+            note_tools::note_selected_image,
             note_tools::note_paste_image,
             note_image::note_image_preview,
             note_image::note_image_append,
@@ -3481,6 +3566,7 @@ pub fn run() {
             assistant::attachments::assistant_attachment_list,
             assistant::attachments::assistant_attachment_read,
             assistant::attachments::assistant_attachment_delete,
+            preview_public_links,
             web_retrieval::web_search_settings,
             web_retrieval::save_web_search_settings,
             web_retrieval::test_web_search_connection,
@@ -3543,7 +3629,9 @@ pub fn run() {
                 api.prevent_close();
                 #[cfg(target_os = "macos")]
                 if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.minimize();
+                    if w.minimize().is_ok() {
+                        let _ = app.emit("inkstone-close-minimized", ());
+                    }
                 }
                 #[cfg(not(target_os = "macos"))]
                 let _ = app.emit("request-quit", ());

@@ -248,10 +248,36 @@ fn save_clip(file: &Path, bytes: &[u8]) -> Result<String, String> {
     Ok(format!("assets/{name}"))
 }
 
+// Only dialog selections and OS drops granted to this specific WebView may
+// be decoded. Pass bytes to the same bounded re-encoder as clipboard images.
+#[tauri::command]
+pub async fn note_selected_image(app: tauri::AppHandle, path: PathBuf) -> Result<tauri::ipc::Response, String> {
+    use tauri::Manager;
+    use std::io::Read;
+    let path = path.canonicalize().map_err(|_| "无法打开图片，请重新选择")?;
+    if !app.asset_protocol_scope().is_allowed(&path) {
+        return Err("请通过系统选图窗口选择图片".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let max = 8 * 1024 * 1024;
+        if !path.is_file() { return Err("请选择图片文件".to_string()); }
+        let mut bytes = Vec::new();
+        fs::File::open(path).map_err(|_| "图片已不可用")?.take(max+1)
+            .read_to_end(&mut bytes).map_err(|_| "无法读取图片")?;
+        if bytes.len() as u64 > max { return Err("图片超过 8 MB".to_string()); }
+        if !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(b"\xff\xd8\xff")
+            || (bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..]))) {
+            return Err("请选择 PNG、JPEG 或 WebP 图片".to_string());
+        }
+        Ok(tauri::ipc::Response::new(bytes))
+    }).await.map_err(|_| "读取图片失败".to_string())?
+}
+
 #[tauri::command]
 pub async fn note_paste_image(
     state: State<'_, AppState>,
-    document_id: String,
+    document_id: Option<String>,
+    document_path: Option<String>,
     png: String,
 ) -> Result<String, String> {
     let ws = crate::workspace(&state)?;
@@ -263,12 +289,22 @@ pub async fn note_paste_image(
             return Err("粘贴图片最多 8 MB".into());
         }
         documents::with_write_lock(&ws.root, || {
-            let doc = checked(&data, &ws.root, &document_id)?;
-            if !crate::assistant::tasks::is_task_note(&doc.path) {
-                return Err("请在普通笔记中粘贴".into());
+            let path = if let Some(id) = document_id {
+                let doc = checked(&data, &ws.root, &id)?;
+                organization::check_destination(&library::conn(&data)?, &doc.project_id, "")?;
+                doc.path
+            } else {
+                if library::project_at_root(&data, &ws.root).is_some() {
+                    return Err("笔记还未就绪，请稍后重试".into());
+                }
+                document_path.ok_or("请先保存 Markdown 文档")?
+            };
+            if !crate::assistant::tasks::is_task_note(&path) {
+                return Err("请在普通 Markdown 笔记中插入图片".into());
             }
-            organization::check_destination(&library::conn(&data)?, &doc.project_id, "")?;
-            save_clip(&files::resolve(&ws.root, &doc.path, false)?, &bytes)
+            let file = files::resolve(&ws.root, &path, false)?;
+            if !file.is_file() { return Err("请先保存 Markdown 文档".into()); }
+            save_clip(&file, &bytes)
         })
     })
     .await

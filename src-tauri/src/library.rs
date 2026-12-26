@@ -25,7 +25,7 @@ pub use links::{relink_apply, relink_preview, RelinkChoice, RelinkPreview};
 pub(crate) use media_assets::is_sidecar as is_image_sidecar;
 pub use recovery::{recovery_report, RecoveryItem, RecoveryReport};
 pub use updates::{
-    apply_source_update, check_source_update, history, restore_version, HistoryVersion,
+    apply_source_update, check_source_update, history, preview_version, restore_version, HistoryVersion,
     SourceUpdatePreview, UpdateResult,
 };
 fn now() -> i64 {
@@ -270,7 +270,12 @@ pub fn set_view(data: &Path, project: &str, p: &ViewPreferences) -> Result<(), S
     Ok(())
 }
 pub fn list(data: &Path) -> Result<LibraryView, String> {
-    let c = conn(data)?;
+    list_from_catalog(&conn(data)?)
+}
+
+/// A snapshot already holds its initialized catalogue. Reading it must not
+/// reopen a connection or run schema setup for every space or document.
+pub(crate) fn list_from_catalog(c: &Connection) -> Result<LibraryView, String> {
     let projects = c
         .prepare("SELECT id,title,(id='inbox' AND EXISTS (SELECT 1 FROM preferences WHERE key='library.inbox-title.v1' AND value='system')),coalesce(json_extract(p.value,'$.archived'),0),coalesce(json_extract(p.value,'$.pinned'),0) FROM projects LEFT JOIN preferences p ON p.key='workspace.layout.v1:'||projects.id ORDER BY created,id")
         .map_err(err)?
@@ -294,7 +299,20 @@ pub fn list(data: &Path) -> Result<LibraryView, String> {
     })
 }
 pub fn project_root(data: &Path, id: &str) -> Result<PathBuf, String> {
-    let c = conn(data)?;
+    checked_project_root(&conn(data)?, data, id, true)
+}
+
+/// Resolve without creating directories or opening a second writer. Suitable
+/// inside a catalogue transaction and during a portable snapshot.
+pub(crate) fn existing_project_root(
+    c: &Connection, data: &Path, id: &str,
+) -> Result<PathBuf, String> {
+    checked_project_root(c, data, id, false)
+}
+
+fn checked_project_root(
+    c: &Connection, data: &Path, id: &str, create: bool,
+) -> Result<PathBuf, String> {
     let exists: bool = c
         .query_row(
             "SELECT EXISTS(SELECT 1 FROM projects WHERE id=?)",
@@ -310,12 +328,16 @@ pub fn project_root(data: &Path, id: &str) -> Result<PathBuf, String> {
         return Err("项目标识无效".into());
     }
     let parent = base(data).join("projects");
-    fs::create_dir_all(&parent).map_err(err)?;
+    if fs::symlink_metadata(&parent).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err("文档库项目目录不能是符号链接".into());
+    }
     let root = parent.join(id);
     if fs::symlink_metadata(&root).is_ok_and(|m| m.file_type().is_symlink()) {
         return Err("文档库项目目录不能是符号链接".into());
     }
-    fs::create_dir_all(&root).map_err(err)?;
+    if create {
+        fs::create_dir_all(&root).map_err(err)?;
+    }
     let root = root.canonicalize().map_err(err)?;
     if !root.starts_with(parent.canonicalize().map_err(err)?) {
         return Err("文档库路径越界".into());
@@ -470,6 +492,7 @@ fn unique_title(c: &Connection, project: &str, name: &str) -> String {
     }
     wanted
 }
+#[cfg(any(test, feature = "desktop-e2e"))]
 pub fn create_document(
     data: &Path,
     project: &str,
@@ -485,6 +508,7 @@ pub(crate) enum RememberedNote<'a> {
     OfflineExample,
     TaskList,
     OfficeAnswer(&'a str),
+    ScopedWriting(ScopedReceipt<'a>),
     Decision(&'a str),
     Recovered(&'a str),
 }
@@ -494,10 +518,58 @@ impl RememberedNote<'_> {
             Self::Recovered(operation) => format!("backup.recovered-note.v1:{project}:{operation}"),
             Self::Decision(version) => format!("decision.note.v1:{project}:{version}"),
             Self::OfficeAnswer(candidate) => format!("office.answer-note.v1:{project}:{candidate}"),
+            Self::ScopedWriting(receipt) => format!("office.answer-note.v1:{project}:scoped-{}", receipt.operation),
             Self::Workbench(receipt) => format!("desk.work.v1:{project}:{receipt}"),
             Self::OfflineExample => format!("library.local-example.v1:{project}"),
             Self::TaskList => format!("tasks.default-note.v1:{project}"),
         }
+    }
+}
+
+/// Keep the old operation-to-document mapping. A second preference, committed
+/// with it, binds the frozen inputs and the actual (possibly suffixed) name.
+/// A plain legacy mapping cannot attest to the content of a later request.
+#[derive(Clone, Copy)]
+pub(crate) struct ScopedReceipt<'a> {
+    pub operation: &'a str,
+    pub payload: &'a str,
+}
+impl ScopedReceipt<'_> {
+    fn proof_key(self) -> String {
+        format!("writing.receipt.v1:{}", self.operation)
+    }
+    fn proof(self, id: &str, path: &str, title: &str) -> String {
+        files::hash(format!("{}\0{id}\0{path}\0{title}", self.payload))
+    }
+    pub(crate) fn verify(
+        self, c: &Connection, root: &Path, project: &str, content: &str,
+    ) -> Result<Option<Document>, String> {
+        const CONFLICT: &str = "SCOPED_NOTE_CONFLICT";
+        let read = |key: String| c.query_row(
+            "SELECT value FROM preferences WHERE key=?", [key], |row| row.get::<_, String>(0)
+        ).optional().map_err(err);
+        let saved = read(RememberedNote::ScopedWriting(self).key(project))?;
+        let proof = read(self.proof_key())?;
+        let (id, proof) = match (saved, proof) {
+            (None, None) => return Ok(None),
+            (Some(id), Some(proof)) => (id, proof),
+            _ => return Err(CONFLICT.into()),
+        };
+        let doc = c.query_row(
+            &format!("SELECT {DOC_COLS} FROM documents WHERE project=? AND id=?"),
+            params![project, id], doc_row,
+        ).optional().map_err(err)?.ok_or(CONFLICT)?;
+        if doc.status == "pending" {
+            return Err("笔记仍在保存中，请稍后核对。 / Save in progress. Check again shortly.".into());
+        }
+        if doc.status != "ready" || proof != self.proof(&doc.id, &doc.path, &doc.title) {
+            return Err(CONFLICT.into());
+        }
+        let path = files::resolve(root, &doc.path, false).map_err(|_| CONFLICT)?;
+        if files::read_text(&path).map_err(|_| CONFLICT)? != content {
+            return Err(CONFLICT.into());
+        }
+        Ok(Some(doc))
     }
 }
 
@@ -555,7 +627,11 @@ fn commit_note(
         }
     }
     let preference_key = remembered.map(|kind| kind.key(project));
-    if let Some(key) = &preference_key {
+    if let Some(RememberedNote::ScopedWriting(receipt)) = remembered {
+        if let Some(existing) = receipt.verify(&tx, &root, project, content)? {
+            return Ok((existing, false));
+        }
+    } else if let Some(key) = &preference_key {
         let existing = tx.query_row(
             &format!("SELECT {} FROM documents WHERE project=? AND id=(SELECT value FROM preferences WHERE key=?)", DOC_COLS),
             params![project, key],
@@ -584,6 +660,12 @@ fn commit_note(
     let path = format!("documents/{id}/{name}");
     tx.execute("INSERT INTO documents(id,project,path,title,original_hash,source,updated,status,import_fingerprint) VALUES(?,?,?,?,?,'',?,'pending',?)",params![id,project,path,name,files::hash(content),now(),assets.map_or("",|a|a.1)]).map_err(err)?;
     crate::organization::remember_destination(&tx, project, &id, folder)?;
+    if let Some(RememberedNote::ScopedWriting(receipt)) = remembered {
+        tx.execute(
+            "INSERT INTO preferences(key,value) VALUES(?,?)",
+            params![receipt.proof_key(), receipt.proof(&id, &path, &name)],
+        ).map_err(err)?;
+    }
     if let Some(key) = &preference_key {
         tx.execute(
             "INSERT OR REPLACE INTO preferences(key,value) VALUES(?,?)",
@@ -1321,6 +1403,7 @@ fn read_attachment(path: &Path) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
+#[cfg(any(test, feature = "desktop-e2e"))]
 pub fn import(
     data: &Path,
     project: &str,

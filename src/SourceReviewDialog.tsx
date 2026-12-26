@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { History, RefreshCw, X } from "lucide-react";
 import { changedPassages } from "./assistant/revisionDraft";
+import {useRead} from "./space/state";
 import ModalDialog from "./ModalDialog";
 import type { LibraryDocument } from "./library";
 
@@ -61,6 +62,15 @@ export default function SourceReviewDialog({
   const [error, setError] = useState("");
   const [committed, setCommitted] = useState(false);
   const [restore, setRestore] = useState<string | null>(null);
+  const selected = versions.find(v => v.id === restore);
+  const versionDate = (v:Version) => new Date(v.created * (v.created < 1e12 ? 1000 : 1)).toLocaleString();
+  const historyState = useRead(restore && preview ? JSON.stringify([document.id, restore, preview.managedFingerprint]) : null,
+    () => invoke<{content:string;currentCount:number;versionCount:number;attachmentsChanged:boolean}>("library_preview_version", {
+      id: document.id, versionId: restore, expectedManagedFingerprint: preview?.managedFingerprint,
+    }));
+  const historical = historyState?.value;
+  const versionChanges = useMemo(() => !historical || !preview ? [] :
+    changedPassages(preview.currentContent, historical.content), [preview,historical]);
   const [changesOnly, setChangesOnly] = useState(true);
   const differences = useMemo(() => {
     if (!preview || preview.sourceContent == null || preview.sourceContent === preview.currentContent) return [];
@@ -102,7 +112,7 @@ export default function SourceReviewDialog({
     };
   }, [document.id]);
   const mutate = async (kind: "update" | "copy" | "restore") => {
-    if (!preview || inFlight.current || busy || committed) return;
+    if (!preview || inFlight.current || busy || committed || (kind === "restore" && !historical)) return;
     inFlight.current = true;
     setBusy(true);
     onBusy(true);
@@ -245,6 +255,7 @@ export default function SourceReviewDialog({
               />
             </label>
           </div>}
+          {preview.canUpdate && <p className="muted">{t("更新会替换整个空间副本，预览筛选不改变写入范围。","Updating replaces the entire space copy regardless of the preview filter.")} {t("正文差异组","Text change groups")} {differences.length} · {t("附件变更提示","Attachment notices")} {preview.attachmentChanges.length}</p>}
           <div className="modal-actions">
             <button className="button" onClick={onClose} disabled={busy}>
               {msg("取消")}
@@ -279,8 +290,9 @@ export default function SourceReviewDialog({
           {!busy && !versions.length && (
             <p>{msg("尚无历史版本。首次更新后会在这里保留旧版本。")}</p>
           )}
+          <div className="version-list">
           {versions.map((v) => (
-            <div className="source-version" key={v.id}>
+            <div className="source-version" key={v.id} data-selected={restore === v.id}>
               <span>
                 <strong>
                   {new Date(
@@ -294,14 +306,30 @@ export default function SourceReviewDialog({
               <button
                 className="button"
                 disabled={busy || committed || !preview}
+                aria-pressed={restore === v.id}
+                aria-description={versionDate(v)}
                 onClick={() => setRestore(v.id)}
               >
                 {msg("选择恢复")}
               </button>
             </div>
           ))}
-          {restore && (
-            <div className="panel-warning">
+          </div>
+          {selected && (
+            <section className="version-preview">
+              <strong role="status">{t("所选版本","Selected version")} · {versionDate(selected)} · {selected.reason}</strong>
+              {!historyState && <p>{t("正在读取版本…","Loading version…")}</p>}
+              {historyState?.error && <p role="alert">{historyState.error}</p>}
+              {historical && <>
+                <p>{historical.attachmentsChanged ? t("附件已变化","Attachments changed") : t("附件相同","Same attachments")} · {historical.currentCount} → {historical.versionCount}</p>
+                <div className="source-differences" tabIndex={0}>
+                  {versionChanges.length ? versionChanges.map((part,index) => <div key={index} className="source-diff-pair">
+                    <div><b>{msg("当前副本")}</b><pre>{part.before || "—"}</pre></div>
+                    <div><b>{t("恢复后","After restoring")}</b><pre>{part.after || "—"}</pre></div>
+                  </div>) : <p>{t("两版正文相同","Identical note text")}</p>}
+                  <details><summary>{t("查看所选版本全文","Read the selected version")}</summary><pre>{historical.content}</pre></details>
+                </div>
+              </>}
               <p>{msg("将恢复所选版本，当前副本先保留为另一历史版本。")}</p>
               <button
                 className="button"
@@ -312,12 +340,12 @@ export default function SourceReviewDialog({
               </button>
               <button
                 className="button primary"
-                disabled={busy || committed || !preview}
+                disabled={busy || committed || !preview || !historical}
                 onClick={() => void mutate("restore")}
               >
-                {msg("确认恢复此版本")}
+                {msg("确认恢复此版本")} · {versionDate(selected)}
               </button>
-            </div>
+            </section>
           )}
         </div>
       )}

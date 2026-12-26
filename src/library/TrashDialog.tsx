@@ -27,6 +27,7 @@ export interface PurgeResult {
 }
 export default function TrashDialog({
   document,
+  spaceTitle,
   onClose,
   onRestore,
   onRefresh,
@@ -34,6 +35,7 @@ export default function TrashDialog({
   onBusy,
 }: {
   document: LibraryDocument;
+  spaceTitle?:string;
   onClose: () => void;
   onRestore: () => Promise<void>;
   onRefresh: () => Promise<void>;
@@ -62,6 +64,7 @@ export default function TrashDialog({
     })
       .then((d) => {
         if (alive.current) {
+          if(d.documentId!==document.id || d.projectId!==document.projectId)throw Error(t("回收站条目已变化，请重新打开。","This trash entry changed. Reopen it."));
           setDetail(d);
           if (d.operationId) {
             operation.current = d.operationId;
@@ -107,6 +110,8 @@ export default function TrashDialog({
         documentId: document.id,
       });
       if (alive.current) {
+        if(p.detail.documentId!==document.id || p.detail.projectId!==document.projectId)throw Error(t("删除范围已变化，请重新打开核对。","The deletion target changed. Reopen to review."));
+        setDetail(p.detail);
         setPreview(p);
         setConfirm("");
         operation.current = crypto.randomUUID();
@@ -192,6 +197,8 @@ export default function TrashDialog({
           <FileText size={18} />
           <div>
             <strong>{document.title}</strong>
+            <small>{t("所属空间","Space")} · {spaceTitle??document.projectId}</small>
+            <small style={{overflowWrap:"anywhere"}}>{document.path}</small>
             <small>
               {detail?.trashedAt
                 ? new Date(detail.trashedAt * 1000).toLocaleDateString(

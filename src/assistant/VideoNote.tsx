@@ -5,7 +5,7 @@ import { translate as t, systemMessage } from "../i18n";
 import { isTaskNote } from "../library/mediaTypes";
 import { FilePlus } from "lucide-react";
 
-type Preview = { noteHash: string; markdown: string; bytes: number };
+type Preview = { noteHash: string; tail?: string; markdown: string; bytes: number };
 type Receipt = {
   before: string;
   after: string;
@@ -26,6 +26,8 @@ export function VideoNote({
 }) {
   const host = useContext(NoteImageContext);
   const lock = useRef(false);
+  const [query, setQuery] = useState("");
+  const [inserted, setInserted] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   const [dest, setDest] = useState(projectId);
   const [note, setNote] = useState("");
@@ -38,7 +40,9 @@ export function VideoNote({
     (d) =>
       d.projectId === space?.id && d.status === "ready" && isTaskNote(d.path),
   );
-  const target = notes.find((d) => d.id === note);
+  const matches = notes.filter(d => (d.title + " " + d.path).toLowerCase().includes(query.trim().toLowerCase()));
+  const savedNote = notes.find(d => d.id === inserted);
+  const target = matches.find((d) => d.id === note);
   function reset() {
     setPreview(undefined);
     setStatus("");
@@ -57,6 +61,7 @@ export function VideoNote({
           approved: preview,
         });
         host.saved(target, preview, result);
+        setInserted(target.id);
         setStatus(
           result.warning ||
             t(
@@ -106,6 +111,7 @@ export function VideoNote({
                 value={space?.id ?? ""}
                 onChange={(e) => {
                   reset();
+                  setQuery("");
                   setDest(e.target.value);
                   setNote("");
                 }}
@@ -118,7 +124,15 @@ export function VideoNote({
               </select>
             </label>
             <label>
-              {t("目标笔记", "Destination note")}
+              {t("搜索笔记", "Search notes")}
+            <input type="search" value={query} disabled={busy} onChange={e => {
+              setQuery(e.target.value);
+              setPreview(undefined);
+              setNote("");
+            }}/>
+          </label>
+          <label>
+            {t("目标笔记", "Destination note")}
               <select
                 disabled={busy}
                 value={target?.id ?? ""}
@@ -135,15 +149,16 @@ export function VideoNote({
                         "No compatible notes in this space",
                       )}
                 </option>
-                {notes.map((d) => (
+                {matches.map((d) => (
                   <option value={d.id} key={d.id}>
-                    {d.title}
+                    {d.title} · {d.path}
                   </option>
                 ))}
               </select>
             </label>
           </div>
           <div className="studio-service">
+          {savedNote && host.open && <button type="button" disabled={busy} onClick={() => host.open?.(savedNote)}>{t("打开笔记","Open note")} · {savedNote.path}</button>}
             <small role="status">
               {preview && target
                 ? t(
@@ -156,7 +171,7 @@ export function VideoNote({
                   ) +
                   " · " +
                   (preview.bytes / 1048576).toFixed(2) +
-                  " MB"
+                  " MB · " + target.path + " · " + t("笔记末尾","End of note") + " · " + (preview.tail || t("空笔记","Empty note"))
                 : status}
             </small>
             <button
@@ -165,7 +180,7 @@ export function VideoNote({
               onClick={() => void insert()}
             >
               {preview
-                ? t("确认插入", "Confirm insertion")
+                ? t("追加到笔记末尾", "Append to end of note")
                 : t("预览插入", "Preview insertion")}
             </button>
           </div>

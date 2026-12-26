@@ -40,3 +40,15 @@
 .review-outputs { max-height: min(40vh, 370px); overflow: auto; overscroll-behavior: contain; }
 .review-outputs > div { border-bottom: 1px solid var(--ui-line); padding: 6px; }
 .assistant-timeline .review-outputs p { white-space: pre-wrap; font-size: 13px; color: var(--ui-text); margin: 4px 8px; }
+
+.space-review .review-scope {
+  display: grid;
+  flex-basis: 100%;
+  gap: 3px;
+  border-inline-start: 2px solid var(--ui-line);
+  padding-inline-start: 10px;
+  margin-block: 4px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.space-review .review-receiver { color: var(--ui-muted); overflow-wrap: anywhere; }

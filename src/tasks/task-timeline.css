@@ -475,3 +475,97 @@ body:has(.task-timeline .tl-bar[data-drag="true"], .tl-row[data-sorting])
   .toast {
   visibility: hidden;
 }
+
+.task-timeline .tl-tools {gap:8px 12px}
+.task-timeline footer {row-gap:6px;column-gap:14px;line-height:1.6}
+.task-timeline footer strong {font-weight:550;text-wrap:pretty;overflow-wrap:anywhere}
+.task-timeline footer .tl-legend {gap:6px;white-space:nowrap}
+.task-timeline footer .tl-calendar {white-space:nowrap;min-height:30px}
+.task-timeline .tl-title {text-align:start;min-width:0}
+.task-timeline .tl-task .tl-grip {opacity:.75}
+
+.task-timeline .tl-scroll, .task-timeline .tl-scroll button {
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+}
+.tl-track[data-pan] {cursor:grab;touch-action:pan-y}
+.task-timeline[data-panning] .tl-track[data-pan],
+.task-timeline[data-panning] .tl-track[data-pan] * {cursor:grabbing}
+.task-timeline .tl-task .tl-grip {width:26px;height:34px}
+.task-timeline .tl-task .tl-grip:enabled:is(:hover,:focus-visible) {
+  opacity:1;
+  color:var(--ui-accent);
+  background:var(--ui-selected);
+}
+.tl-track .tl-bar {
+  top:8px;
+  height:26px;
+  overflow:visible;
+}
+.tl-bar i {
+  width:15px;
+  z-index:1;
+  touch-action:none;
+}
+.tl-bar i::after {
+  width:3px;
+  height:13px;
+  opacity:.3;
+  border-radius:2px;
+}
+.tl-track .tl-bar:enabled:is(:hover,:focus-visible,[data-drag="true"]) i::after {
+  opacity:1;
+}
+.tl-track .tl-bar:enabled i:hover {
+  border-radius:4px;
+  background:color-mix(in srgb,currentColor 16%,transparent);
+}
+/* Keep the true width of a short plan. Give its edges their own hit area
+   instead of making the user aim at a fraction of a single day. */
+@container (width < 47px) {
+  .tl-bar span {visibility:hidden}
+  .tl-bar i[data-adjust="start"] {left:auto;right:100%}
+  .tl-bar i[data-adjust="end"] {right:auto;left:100%}
+  .tl-bar i::after {opacity:0}
+  .tl-track:hover .tl-bar:enabled i::after {opacity:.7}
+}
+@container (width < 16px) {
+  .tl-bar span {
+    visibility:visible;
+    font-size:0;
+    position:absolute;
+    inset:0 -5px;
+    pointer-events:auto;
+  }
+  .tl-bar i[data-adjust="start"] {right:calc(100% + 5px)}
+  .tl-bar i[data-adjust="end"] {left:calc(100% + 5px)}
+}
+.tl-track[data-changing] {overflow:clip;cursor:grabbing}
+.tl-track[data-changing="start"],
+.tl-track[data-changing="end"] {cursor:ew-resize}
+.tl-track[data-changing="move"] .tl-bar,
+.tl-track[data-changing="start"] .tl-bar {transform:translateX(var(--tl-offset,0px))}
+.tl-track[data-changing] .tl-marker {visibility:hidden}
+.tl-snap {
+  position:absolute;
+  top:8px;
+  height:26px;
+  border-radius:5px;
+  outline:1px dashed var(--ui-accent);
+  outline-offset:-1px;
+  background:var(--ui-selected);
+  pointer-events:none;
+}
+.tl-date-preview {
+  position:absolute;
+  z-index:2;
+  top:36px;
+  transform:translateX(-50%);
+  line-height:20px;
+  color:var(--ui-accent);
+  font-size:12px;
+  font-weight:600;
+  white-space:nowrap;
+  pointer-events:none;
+}

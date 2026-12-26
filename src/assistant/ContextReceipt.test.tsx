@@ -67,7 +67,7 @@ test("legacy absence, measured zero and a failed attempt have distinct explanati
       parent={{ ...turn, id: "a", sources: { attachments: ["old"] } }}
     />,
   );
-  expect(screen.getByText("Context used · 1 request")).toBeTruthy();
+  expect(screen.getByText("Context used · External request attempted · 1 request")).toBeTruthy();
   expect(screen.getByText(/Attempted · no response headers/)).toBeTruthy();
   expect(
     screen.getByText(/Passages included in the final request/).textContent,

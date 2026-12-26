@@ -64,7 +64,7 @@ it.each([false, true])(
       target: { value: "n" },
     });
     fireEvent.click(screen.getByText("预览插入"));
-    fireEvent.click(await screen.findByText("确认插入"));
+    fireEvent.click(await screen.findByText("追加到笔记末尾"));
     await screen.findByText(changed ? /请先保存目标笔记/ : /已插入/);
     expect(check).toHaveBeenCalledTimes(2);
     expect(invoke).toHaveBeenCalledTimes(changed ? 1 : 2);

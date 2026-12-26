@@ -625,6 +625,12 @@ export default function BriefWorkbench(props: Props) {
         ) : hasReceipts ? (
           <>
             <div className="brief-body">
+              {noteReceipt && props.tasksEnabled && <small>
+                {t("正文变动 ","Note changes ")}{noteReceipt.changes.length} · {t("已应用改期 ","Applied date changes ")}{receipts.filter(r=>r.kind==="tasks" && r.status==="applied").reduce((n,r)=>n+r.changes.length,0)}
+                {receipts.some(r=>r.kind==="tasks" && r.status==="applied") && noteReceipt.status==="applied" &&
+                  t(" · 完整回退请先撤销下方改期，再撤销正文。"," · For a full rollback, undo the date changes below before undoing the note.")}
+                {receipts.some(r=>r.kind==="tasks" && r.status==="uncertain") && t(" · 请先核实改期回执。"," · Check the date receipt first.")}
+              </small>}
               {noteReceipt && (
                 <Receipt
                   receipt={noteReceipt}

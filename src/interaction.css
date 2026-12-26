@@ -1,0 +1,472 @@
+/* Shared keyboard and pointer states. Keep platform menus and accessibility. */
+:root {
+  --control-small: 28px;
+  --control-height: 32px;
+  --field-height: 36px;
+  --control-radius: 8px;
+}
+:root
+  :is(
+    button,
+    summary,
+    a[href],
+    select,
+    [role="button"],
+    [role="option"]
+  ):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+:root :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--ui-action);
+}
+:root
+  :is(.modal, .drawer, .settings-utilities)
+  select:not([multiple]):not([size]) {
+  min-height: var(--control-height);
+  max-width: 100%;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+:root
+  .modal
+  :is(.modal-actions, .space-name-dialog-actions, footer)
+  > button:is(.button, .primary, .secondary, [type="submit"]) {
+  min-height: var(--field-height);
+  border-radius: var(--control-radius);
+  padding-inline: 14px;
+}
+:root .modal button:disabled {
+  cursor: not-allowed;
+}
+:root .modal [role="alert"] {
+  overflow-wrap: anywhere;
+}
+:root .editor-status {
+  min-height: 28px;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+:root .editor-status button {
+  min-height: 24px;
+  font-size: 12px;
+}
+:root .error-banner {
+  background: var(--ui-danger-surface);
+  color: var(--ui-danger);
+  font-size: 13px;
+}
+:root .image-pending {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 6px 12px;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px var(--ui-shadow);
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  font-size: 13px;
+}
+/* Paragraph spacing belongs between blocks, not around the first cell line. */
+:root .document-editor :is(.ProseMirror, .preview-table) table :is(td, th) {
+  padding: 5px 10px !important;
+  height: auto;
+  min-height: 0;
+  vertical-align: top;
+  line-height: 1.5;
+}
+:root .document-editor :is(.ProseMirror, .preview-table) table :is(td, th) > p {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0;
+  line-height: 1.5 !important;
+}
+:root
+  .document-editor
+  :is(.ProseMirror, .preview-table)
+  table
+  :is(td, th)
+  > p
+  + p {
+  margin-top: 4px !important;
+}
+:root .document-editor :is(.ProseMirror, .preview-table) table th {
+  background: var(--ui-surface);
+  font-weight: 600;
+}
+:root .document-editor .ProseMirror table :is(td, th):focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--ui-focus);
+}
+:root .mindmap-preview {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+:root .mindmap-preview .mind-picker {
+  position: absolute;
+  z-index: 1;
+  bottom: 8px;
+  inset-inline-start: 10px;
+  font: 500 12px/1.4 var(--font-sans);
+  width: 100px;
+  max-width: 50%;
+  min-height: 28px;
+  color: var(--ui-muted);
+  background: var(--ui-paper);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+:root .mindmap-preview .mind-pop {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: min(304px, calc(100% - 12px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-overlay);
+  box-shadow: 0 4px 18px var(--ui-shadow);
+  color: var(--ui-text);
+  font: 400 13px/1.5 var(--font-sans);
+}
+:root .mindmap-preview .mind-pop button {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  min-width: 28px;
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--ui-text);
+}
+:root .mindmap-preview .mind-pop button:hover {
+  background: var(--ui-hover);
+}
+:root .mindmap-preview .mind-pop .danger {
+  color: var(--ui-danger);
+}
+:root .mindmap-preview .mind-pop .accept {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+:root .mindmap-preview .mind-pop input {
+  flex: 1;
+  font: inherit;
+  padding: 5px 8px;
+  width: 172px;
+  min-width: 70px;
+  height: 30px;
+  border: 1px solid var(--ui-focus);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--ui-field);
+}
+:root .mindmap-preview .mind-pop small {
+  flex-basis: 100%;
+  color: var(--ui-muted);
+  padding: 4px;
+  font-size: 12px;
+}
+.mind-receipt {
+  position: absolute;
+  bottom: 9px;
+  right: 10px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  background: var(--ui-paper);
+}
+.version-list {
+  max-height: 25vh;
+  overflow: auto;
+}
+.version-preview {
+  border-top: 1px solid var(--ui-line);
+  padding-top: 12px;
+}
+.version-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.modal.replace-review > div {
+  max-height: 45vh;
+  overflow: auto;
+}
+.modal.replace-review > div label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.modal.replace-review > div label:hover {
+  background: var(--ui-hover);
+}
+.modal.replace-review > div label input {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  align-self: center;
+}
+.modal.replace-review > nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.modal.replace-review > nav button {
+  min-height: 32px;
+  color: var(--ui-accent);
+}
+.quick-search-privacy summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding-block: 6px;
+}
+.quick-search-privacy button {
+  min-height: 28px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root *,
+  :root *::before,
+  :root *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.titlebar .app-version:hover {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+:root .modal.release-guide {
+  width: min(490px, 100%);
+  background: var(--ui-overlay);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.release-guide p,
+.recovery-path {
+  overflow-wrap: anywhere;
+  color: var(--ui-muted);
+  margin-block: 8px;
+}
+.release-guide h3 {
+  margin: 14px 0 4px;
+  font-size: 14px;
+}
+.settings-hint {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
+  color: var(--ui-muted);
+  margin-top: 4px;
+}
+:root .document-title .document-boundary {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  border-radius: 4px;
+  padding-inline: 5px;
+}
+:root .document-boundary:focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+:root .quick-search-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 1120px) {
+  :root .document-title .document-project {
+    max-width: 7em;
+  }
+}
+:root .formula-problem,
+:root .editor-status .save-caution {
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-surface);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 26px;
+}
+.formula-problem code {
+  word-break: break-word;
+}
+:root .sm-cover .wk-line .sm-link,
+:root .sm-cover .wk-context summary {
+  min-height: 28px;
+  box-sizing: border-box;
+}
+:root .document-title .topic-from-editor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 28px;
+}
+:root .document-title .topic-from-editor > svg {
+  display: none;
+}
+:root .document-title .workbench-page-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container note-header (max-width: 915px) {
+  :root .document-title .topic-from-editor > svg {
+    display: block;
+  }
+  :root .document-title .topic-from-editor > span {
+    display: none;
+  }
+  :root .document-title .topic-from-editor {
+    min-width: 28px;
+    padding: 4px;
+  }
+  :root .editor-toolbar .document-title .document-project,
+  :root .document-title > .lucide-chevron-right {
+    display: none;
+  }
+  :root .editor-toolbar .file-actions .ask-document-label {
+    display: none;
+  }
+}
+@container note-header (max-width: 790px) {
+  :root:not(:lang(zh)) .editor-toolbar .document-title {
+    flex-basis: 100%;
+  }
+  :root .editor-toolbar .mode-switch button {
+    padding-inline: 6px;
+  }
+}
+:root:not(:lang(zh)) .compact .library-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+}
+:root:not(:lang(zh)) .compact .library-tabs button {
+  min-width: 0;
+  min-height: 28px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 3px;
+}
+:root .modal .quick-search-privacy {
+  margin-block: 6px;
+}
+:root .modal .quick-search-privacy > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+:root .modal .quick-search-privacy p {
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+:root .modal .quick-search-privacy .text-button {
+  color: var(--ui-accent);
+  padding-inline: 8px;
+}
+:root .modal .quick-search-privacy > label > input {
+  width: 16px;
+  min-height: 16px;
+}
+
+@container note-header (max-width: 1120px) {
+  :root:not(:lang(zh)) .document-title .topic-from-editor > svg { display:block; }
+  :root:not(:lang(zh)) .document-title .topic-from-editor > span,
+  :root:not(:lang(zh)) .editor-toolbar .document-title .document-project,
+  :root:not(:lang(zh)) .document-title > .lucide-chevron-right { display:none; }
+  :root:not(:lang(zh)) .document-title .topic-from-editor { min-width:28px; padding:4px; }
+}
+
+/* Keep action labels intact. Only user-provided titles may shrink. */
+:root .library-document > :is(.library-restore, .library-purge-pending, .library-row-more) {
+  box-sizing:border-box; flex:none; display:inline-flex; align-items:center; justify-content:center;
+  white-space:nowrap; word-break:keep-all; overflow-wrap:normal; min-height:28px;
+  height:auto; font:500 12px/1.5 var(--font-sans); border-radius:6px;
+}
+:root .library-document .library-row-more {padding:4px; width:28px; color:var(--ui-muted);}
+:root .library-document > :is(.library-restore,.library-purge-pending) {
+  width:auto; min-width:max-content; padding:4px 8px; color:var(--ui-accent);
+}
+:root .library-document .library-restore:hover:not(:disabled) {background:var(--ui-selected);}
+:root .library-document .library-purge-pending {color:var(--ui-danger);}
+:root .library-document:has(.library-purge-pending) { flex-wrap:wrap; }
+:root .library-document:has(.library-purge-pending) > .library-open {flex-basis:100%;}
+:root .library-document .library-open {min-height:28px;}
+:root .library-document .library-open svg {flex-shrink:0;}
+:root .library-document .library-open small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+:root .titlebar button.app-version {min-height:24px;line-height:18px;}
+:root .inline-content-block .inline-block-bar button.block-title {min-height:28px; padding-inline:6px; white-space:nowrap;}
+:root .space-footer {flex-wrap:wrap;gap:4px;min-width:0;}
+:root .space-footer > span {white-space:nowrap;flex-shrink:0;}
+:root .space-footer summary {overflow-wrap:anywhere;}
+:root .modal .modal-actions {flex-wrap:wrap;row-gap:8px;}
+:root .modal .modal-actions > button {flex-shrink:0;max-width:100%;word-break:normal;overflow-wrap:break-word;}
+
+:root:lang(zh) .compact .library-tabs {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1.35fr) repeat(2, 1fr) minmax(max-content, 1.2fr);
+  gap: 2px;
+}
+:root:lang(zh) .compact .library-tabs button {
+  padding-inline: 2px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+.library-restore > svg { display: none; }
+.compact .library-document:has(.library-restore) {
+  container: trash-row / inline-size;
+}
+@container trash-row (max-width: 255px) {
+  :root:is(:lang(de), :lang(fr), :lang(es)) .library-document > .library-restore {
+    width: 28px;
+    padding: 4px;
+  }
+  :root:is(:lang(de), :lang(fr), :lang(es)) .library-restore > svg { display: block; }
+  :root:is(:lang(de), :lang(fr), :lang(es)) .library-restore > span { display: none; }
+}
+
+.deferred-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px;
+  min-height: 96px;
+  color: var(--ui-muted);
+}
+.modal.deferred-dialog { width: min(360px, 90vw); }

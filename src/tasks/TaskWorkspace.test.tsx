@@ -1,3 +1,5 @@
+import {TreePanel} from "./TaskTreeUI";
+import type {TaskTree} from "./useTaskTree";
 import { resolvePlanningLine } from "./project";
 // @vitest-environment jsdom
 import {
@@ -493,4 +495,47 @@ it("relocates a task in the reopened text and skips a deleted or duplicated mark
   expect(resolvePlanningLine("- [ ] 确认通知", source)).toBeUndefined();
   expect(resolvePlanningLine(row + "\n" + row, source)).toBeUndefined();
   expect(resolvePlanningLine(row, {path: source.path, line: 1})).toBe(1);
+});
+
+it("keeps the selected note across consecutive quick adds",async()=>{
+  const patch=vi.fn().mockResolvedValue(undefined);
+  const doc={documentId:"note",path:"notes.md",title:"笔记",hash:"1",content:""};
+  render(<TaskList {...taskProps} documents={[doc]} onOpen={vi.fn()} onPatch={patch}/>);
+  const target=screen.getByLabelText<HTMLSelectElement>("新增任务保存到"),title=screen.getByLabelText<HTMLInputElement>("任务标题");
+  fireEvent.change(target,{target:{value:"note"}});
+  for(const name of ["第一条","第二条"]){
+    fireEvent.change(title,{target:{value:name}});
+    fireEvent.submit(title.form!);
+    await waitFor(()=>expect(title.value).toBe(""));
+    expect(target.value).toBe("note");
+  }
+  expect(patch.mock.calls.map(([p])=>p.documentId)).toEqual(["note","note"]);
+});
+it("Enter on a title uses the native button and F2 blur saves the edited title",async()=>{
+  const patch=vi.fn().mockResolvedValue(undefined);
+  const doc={documentId:"note",path:"notes.md",title:"笔记",hash:"1",content:taskLine({id:crypto.randomUUID(),title:"原标题",due:dateInZone()})};
+  render(<TaskList {...taskProps} documents={[doc]} onOpen={vi.fn()} onPatch={patch}/>);
+  const button=await screen.findByRole("button",{name:"原标题"});
+  expect(fireEvent.keyDown(button,{key:"Enter"})).toBe(true);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.keyDown(button,{key:"F2"});
+  const input=screen.getByDisplayValue("原标题");
+  fireEvent.change(input,{target:{value:"完整标题"}});
+  fireEvent.keyDown(input,{key:"Enter",isComposing:true});
+  expect(patch).not.toHaveBeenCalled();
+  fireEvent.blur(input);
+  await waitFor(()=>expect(patch).toHaveBeenCalledOnce());
+  expect(patch.mock.calls[0][0].content).toContain("完整标题");
+});
+
+it("reviews every item in a 101 task branch and blocks mixed-document deletion",()=>{
+  const rows=Array.from({length:101},(_,i)=>({id:String(i),children:[] as unknown[],item:{row:{task:{title:"entry-"+i},document:{personal:i!==100}}}}));
+  rows[0].children=rows.slice(1);
+  const tree={panel:{id:"0",mode:"delete"},tree:{lists:[]},data:{index:new Map([["0",rows[0]]])},affected:()=>({all:rows,missing:false,hidden:98})} as unknown as TaskTree;
+  render(<TreePanel tree={tree} today="2026-01-01" closeDetail={vi.fn()}/>);
+  fireEvent.click(screen.getByLabelText(/删除整支/));
+  expect(screen.queryByText("entry-100")).toBeNull();
+  fireEvent.click(screen.getByText(/继续核对/));
+  expect(screen.getByText("entry-100")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:/确认删除.*101.*98/}).disabled).toBe(true);
 });

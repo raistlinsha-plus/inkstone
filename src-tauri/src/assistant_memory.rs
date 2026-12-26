@@ -57,6 +57,7 @@ fn instruction(key: &str, value: &str) -> Option<&'static str> {
         ("length", "short") => "使用精简回答，保留必要条件与引用。",
         ("length", "standard") => "",
         ("length", "detailed") => "展开关键判断和依据。",
+        ("language", "ja") => "若本轮没有明确指定目标语言，以日语回答，引文保留原文。",
         ("language", "en") => "若本轮没有明确指定目标语言，以英语回答，引文保留原文。",
         ("language", "zh-CN") => "若本轮没有明确指定目标语言，以简体中文回答，引文保留原文。",
         ("original_units", "explicit") => "显式标注资料原有单位。",
@@ -271,6 +272,8 @@ pub struct Range {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Options {
+    /// Original turn for a sibling question. Never part of TurnPolicy.
+    pub edited_from: Option<String>,
     pub reading_mode: Option<ReadingMode>,
     pub retrieval_override: Option<String>,
     pub selection: Option<Range>,

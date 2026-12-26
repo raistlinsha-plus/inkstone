@@ -45,7 +45,7 @@ import ReviewChanges from "./ReviewChanges";
 import WikiPanel from "../knowledge/WikiPanel";
 import "./manager.css";
 import Workbench from "./Workbench";
-import Digest from "./Digest";
+import Digest, { type DigestPosition } from "./Digest";
 import KnowledgeTransfer from "./KnowledgeTransfer";
 import Organize from "./Organize";
 
@@ -138,6 +138,8 @@ function Manager({
       t("属性", "Fields"),
     ],
   ] as const;
+  const [digestPosition, setDigestPosition] = useState<DigestPosition>();
+  const [decisionSource, setDecisionSource] = useState<string>();
   const [workIds,setWorkIds]=useState<string[]|undefined>(initialTab==="work"?initialIds:undefined);
   const [selectedTab, setTab] = useState<SpaceTab>(initialTab);
   const tab = (readOnly && selectedTab === "answers") || (!project && ["organize", "decisions", "transfer", "digest", "work"].includes(selectedTab)) ? "overview" : selectedTab;
@@ -186,7 +188,10 @@ function Manager({
       if (!project || locks) return false;
       if (discard) setTab("overview");
       setTool(to.sheet);
-    } else if ("tab" in to) setTab(to.tab);
+    } else if ("tab" in to) {
+      if (tab === "decisions") setDecisionSource(undefined);
+      setTab(to.tab);
+    }
     else {
       setBatch(false);
       setSub(to.sub);
@@ -231,7 +236,7 @@ function Manager({
   const labels: Record<SpaceTab, string> = {
     overview: t("概览", "Overview"),
     work: t("工作台","Work"),
-    digest: t("简报","Brief"),
+    digest: t("变化简报","Briefing"),
     transfer: t("迁移", "Transfer"),
     organize: t("整理", "Organize"),
     chunks: t("文档", "Chunks"),
@@ -337,6 +342,8 @@ function Manager({
             </small>
             <div className="sm-title-line">
               <h2 title={name}>{name}</h2>
+              {library?.view.projects.some(p=>p.id===workspace.managedProjectId && p.archived) &&
+                <small>{t("已归档 · 在我的空间中恢复","Archived · Restore in My spaces")}</small>}
               {project && (
                 <button
                   type="button"
@@ -387,24 +394,17 @@ function Manager({
             );
             const i = items.indexOf(e.target as HTMLButtonElement);
             if (i < 0) return;
-            const step =
-              e.key === "ArrowLeft" || e.key === "ArrowUp"
-                ? -1
-                : e.key === "ArrowRight" || e.key === "ArrowDown"
-                  ? 1
-                  : 0;
-            if (!step && e.key !== "Home" && e.key !== "End") return;
+            const style = getComputedStyle(e.currentTarget);
+            const columns = style.display === "grid" ? style.gridTemplateColumns.trim().split(/\s+/).length : 1;
+            const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
+            if (!vertical && !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
             e.preventDefault();
-            const next =
-              e.key === "Home"
-                ? 0
-                : e.key === "End"
-                  ? items.length - 1
-                  : (i + step + items.length) % items.length;
-            // Arrowing through actions moves focus only. Opening a sheet needs
-            // an explicit click, Enter or Space.
-            if (next >= pages.length || navigate({ tab: pages[next][0] }))
-              items[next].focus();
+            // Native buttons activate on Enter/Space. Browsing must never discard drafts.
+            const column = vertical ? items.filter((_, n) => n % columns === i % columns) : items;
+            const offset = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+            const next = e.key === "Home" ? 0 : e.key === "End" ? column.length - 1
+              : (column.indexOf(items[i]) + offset + column.length) % column.length;
+            column[next]?.focus();
           }}
         >
           {pages.map(([id, Icon, label]) => (
@@ -413,6 +413,7 @@ function Manager({
               key={id}
               aria-label={label}
               data-short={labels[id]}
+              data-start-group={id==="chunks" || id==="wiki" || undefined}
               data-autofocus={tab === id ? "" : undefined}
               aria-current={tab === id ? "page" : undefined}
               onClick={() => navigate({ tab: id })}
@@ -444,6 +445,9 @@ function Manager({
         </nav>
         <div className="sm-body sm-stack" ref={body}>
           {readOnly && readOnlyNote}
+          {!workspace.managedProjectId && tab==="overview" && <p className="sm-note">
+            {t("外部目录支持本机索引与切片。工作台、自动整理、知识图谱和属性表需使用本机空间。","External folders support local indexing and splitting. Workbench, auto organize, graph and properties require a local space.")}
+          </p>}
           {tab === "chunks" && trialQuestion && onReturnToTrial && (
             <div className="sm-between sm-note">
               <span>{trialQuestion}</span>
@@ -555,6 +559,9 @@ function Manager({
               </button>
             </div>
           )}
+          {tab === "retrieval" && !readOnly && sub !== "trial" && <small>
+            {t("测试搜索结果 · 对比当前与未保存规则","Test search results · Compare saved and draft rules")}
+          </small>}
           {needData &&
             !snapshot &&
             (!data ? (
@@ -575,8 +582,10 @@ function Manager({
           {project && library && (tab === "digest" || tab === "overview") &&
             <Digest key={project.id+tab} project={project.id} documents={library.view.documents}
              compact={tab==="overview"} busy={locks} open={onOpenDocument}
-             onStart={ids=>{setWorkIds(ids.slice(0,12));navigate({tab:"work"})}}
-             expand={()=>navigate({tab:"digest"})} review={()=>navigate({tab:"decisions"})} />}
+             initial={tab === "digest" ? digestPosition : undefined} remember={setDigestPosition}
+             onSaved={()=>{void library.onRefresh();onChanged?.()}}
+             onStart={ids=>{setWorkIds(ids);navigate({tab:"work"})}}
+             expand={()=>navigate({tab:"digest"})} review={id=>{setDecisionSource(id);navigate({tab:"decisions"})}} />}
           {tab === "transfer" && project && <KnowledgeTransfer key={project.id} project={project.id} />}
           {tab === "organize" && project && library && (
             <Organize
@@ -593,7 +602,7 @@ function Manager({
               onChanged={onChanged}
             />
           )}
-          {tab==="decisions" && project && <Decisions key={project.id} project={project.id} open={onOpenDocument} onCreated={library?.onRefresh}/>}
+          {tab==="decisions" && project && <Decisions initialSource={decisionSource} backToDigest={() => navigate({tab:"digest"})} key={project.id} project={project.id} open={onOpenDocument} onCreated={library?.onRefresh}/>}
           {tab === "overview" && project && library && (
             <SourceImpacts
               key={project.id}
@@ -897,7 +906,7 @@ function Manager({
                       "资料范围或维护方式尚未保存。",
                       "Changes to topic access or maintenance are not saved.",
                     )
-                  : tab==="work" ? t("离开会丢失未保存的修改。","Leaving discards unsaved changes.") : tab==="digest" ? t("只在此处编辑，请复制后再关闭。","Copy your draft before closing.") : t(
+                  : tab==="work" ? t("离开会丢失未保存的修改。","Leaving discards unsaved changes.") : tab==="digest" ? t("周报草稿尚未保存。可返回编辑，复制或保存到空间。","Return to the draft to copy it or save it in this space.") : t(
                       "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
                       "Leaving will discard this draft. Saved settings will stay unchanged.",
                     )}

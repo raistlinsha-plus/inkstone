@@ -1,7 +1,7 @@
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 
 export type Destination = "documents" | "chat" | "tasks" | "calendar";
-export type StartDestination = "resume" | Destination;
+export type StartDestination = "resume" | "desk" | Destination;
 export type WorkLocation = {
   destination: Destination;
   conversation?: string;
@@ -21,7 +21,7 @@ export function rememberCompanionPin(pinned: boolean) {
 }
 export function startupPreference(): StartDestination {
   const v = readLayoutSetting(startKey);
-  return v === "documents" || v === "chat" || v === "tasks" || v === "calendar" ? v : "resume";
+  return v === "desk" || v === "documents" || v === "chat" || v === "tasks" || v === "calendar" ? v : "resume";
 }
 export function rememberStartup(v: StartDestination) {
   writeLayoutSetting(startKey, v);
@@ -29,8 +29,9 @@ export function rememberStartup(v: StartDestination) {
 export function rememberLocation(v: WorkLocation) {
   writeLayoutSetting(lastKey, JSON.stringify(v));
 }
-export function restoreLocation(hasExistingWork: boolean): WorkLocation {
-  const preference = startupPreference();
+export type StartupLocation = WorkLocation | {destination:"desk";project?:string;conversation?:undefined};
+export function restoreLocation(hasExistingWork: boolean, resume = false): StartupLocation {
+  const preference = resume ? "resume" : startupPreference();
   let saved: WorkLocation | undefined;
   try {
     const v = JSON.parse(readLayoutSetting(lastKey) || "null");
@@ -44,6 +45,7 @@ export function restoreLocation(hasExistingWork: boolean): WorkLocation {
   } catch {
     /* Ignore old or incomplete layout values. */
   }
+  if(preference==="desk")return {destination:"desk"};
   if (preference !== "resume")
     return {
       ...saved,
@@ -51,7 +53,9 @@ export function restoreLocation(hasExistingWork: boolean): WorkLocation {
       conversation:
         saved?.destination === preference ? saved.conversation : undefined,
     };
-  return saved ?? { destination: hasExistingWork ? "documents" : "chat" };
+  if (saved) return saved;
+  if (hasExistingWork || resume) return {destination:"documents"};
+  return { destination: aiFirstPreference() ? "chat" : "desk" };
 }
 export function searchPinned() {
   return readLayoutSetting(pinKey) !== "false";
@@ -76,8 +80,6 @@ export function initializeFreshRail() {
   )
     return;
   if (readLayoutSetting(pinKey) === null) rememberSearchPin(false);
-  if (readLayoutSetting("inkstone:rail:ai-first") === null)
-    rememberAiFirst(true);
   if (companionPinned() === null) rememberCompanionPin(false);
   writeLayoutSetting("inkstone:rail:v2", "true");
 }

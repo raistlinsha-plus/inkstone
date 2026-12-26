@@ -121,3 +121,23 @@
   background: var(--ui-action-hover);
   border-color: var(--ui-action-hover);
 }
+
+.first-use-actions .starter-description {
+  flex: 1 0 100%;
+  line-height: 1.55;
+  color: var(--ui-muted);
+  font-size: 12px;
+  text-align: start;
+}
+.startup-state .startup-target {
+  max-width: min(52ch, 100%);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.startup-state > button { margin: 4px; }
+.startup-state pre { text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.example-searches.first-use-actions .starter-description {
+  text-align: center;
+  text-wrap: balance;
+}

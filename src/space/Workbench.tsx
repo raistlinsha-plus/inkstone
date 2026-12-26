@@ -3,11 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   ArrowUpRight,
   Check,
   ClipboardCheck,
   FilePlus2,
   FolderOpen,
+  LockKeyhole,
   Plus,
   Search,
   Undo2,
@@ -99,6 +102,7 @@ export default function Workbench({
   const [error, fail] = useState("");
   const [loading, wait] = useState(false);
   const [chosen, choose] = useState<number[]>([]);
+  const [sameSourceAccepted, setSameSourceAccepted] = useState(false);
   const [pair, compare] = useState<number[]>([]);
   const [title, rename] = useState(t("方案评审", "Proposal review"));
   const [custom, edit] = useState<string>();
@@ -109,6 +113,7 @@ export default function Workbench({
   const [dirty, mark] = useState(false);
   const [seed, decide] = useState<Seed>();
   const [recorded, record] = useState(false);
+  const [decisionRows, setDecisionRows] = useState<number[]>();
   const [leave, ask] = useState(false);
   const [go, follow] = useState<{ path: string; line: number }>();
   const lock = loading || busy || leave || !!go;
@@ -137,6 +142,17 @@ export default function Workbench({
       ? BigInt(v!.rows[pair[1]].fen!) - BigInt(v!.rows[pair[0]].fen!)
       : null;
   const picked = unique([...pair, ...chosen]);
+  const sameSource = !!v && pair.length === 2 && v.rows[pair[0]].doc === v.rows[pair[1]].doc;
+  const setPair = (next: number[]) => {
+    if (unique([...next, ...chosen]).length > 48) {
+      fail(t("最多带入 48 条原句，请先取消其它引用。","Remove another quote before adding more than 48."));
+      return;
+    }
+    fail("");
+    compare(next);
+    setSameSourceAccepted(false);
+    mark(true);
+  };
   const step = done ? 3 : preview ? 2 : v ? 1 : 0;
   const heading = useRef<HTMLHeadingElement>(null);
   const notice = useRef<HTMLDivElement>(null);
@@ -162,8 +178,11 @@ export default function Workbench({
     restore(false);
     fail("");
     record(false);
+    setDecisionRows(undefined);
+    rename(t("方案评审", "Proposal review"));
     mark(false);
     ask(false);
+    setSameSourceAccepted(false);
     compare([]);
     choose([]);
     update([]);
@@ -248,27 +267,25 @@ export default function Workbench({
       pending.current = false;
     }
   }
+  const decisionSelection = decisionRows
+    ? picked.filter((i) => decisionRows.includes(i))
+    : picked.length <= 12 ? picked : [];
   function newDecision() {
-    const docs = new Set<string>();
-    const hints = picked.flatMap((i) => {
-      const r = v!.rows[i];
-      if (docs.has(r.doc)) return [];
-      docs.add(r.doc);
-      return [
-        {
-          documentId: r.doc,
-          hash: source(r).hash,
-          startLine: r.line,
-          endLine: r.line,
-        },
-      ];
-    });
+    if (!decisionSelection.length || decisionSelection.length > 12) return;
+    const passages = decisionSelection.map((i) => v!.rows[i]);
     decide({
       project,
       question: title.trim(),
       answer: "",
       workingDraft: summary,
-      hints,
+      hints: passages.map((r) => ({
+        documentId: r.doc,
+        hash: source(r).hash,
+        startLine: r.line,
+        endLine: r.line,
+      })),
+      evidenceRoles: passages.map((r) =>
+        r.kind === "against" || r.kind === "support" ? r.kind : "context"),
       comparison: false,
     });
   }
@@ -309,11 +326,20 @@ export default function Workbench({
     if (dirty) follow(dest);
     else open?.(dest.path, dest.line);
   }
-  const canPreview =
-    picked.length > 0 &&
-    picked.length <= 48 &&
-    !!title.trim() &&
-    !tasks.some((a) => !a.title.trim());
+  const incomplete = tasks.findIndex((a) => !a.title.trim());
+  const blocker = !picked.length ? t("请至少选择一条原句。", "Select at least one passage.")
+    : sameSource && !sameSourceAccepted ? t("请先确认同一来源的两笔预算可以比较。","Confirm the two amounts from this source are comparable.")
+    : !title.trim() || /[/:\\]/.test(title) ? t("请输入有效标题，不能包含 /、反斜线或半角冒号。","Enter a title without slashes or a colon.")
+    : incomplete >= 0 ? t("请填写任务名称", "Enter a task title") + " · #" + (incomplete + 1)
+    : "";
+  const canPreview = !blocker;
+  const feedback = blocker ? <small role="status">{blocker}</small> : null;
+  const move = (i: number, delta: number) => {
+    const next = ids.slice();
+    const destination = i + delta;
+    [next[i],next[destination]] = [next[destination],next[i]];
+    pick(next);
+  };
   const next = t("预览工作笔记", "Preview work note");
   const stages = [
     t("选择资料", "Select sources"),
@@ -420,8 +446,8 @@ export default function Workbench({
             <p>
               {unused}{" "}
               {t(
-                "选择 1–12 篇，按勾选顺序比较。",
-                "Pick 1–12 notes in comparison order.",
+                "临时评审可选 1–12 篇。按所选顺序取前两笔人民币预算作为 A、B，结果可改选。",
+                "For a one-time review choose 1–12 notes. The first two CNY amounts in selection order become A and B. You can change them later.",
               )}
             </p>
           </div>
@@ -456,18 +482,15 @@ export default function Workbench({
           </div>
           {ids.length > 0 && (
             <div className="wk-chips">
-              {ids.map((id, i) => (
-                <button
-                  className="sm-btn"
-                  key={id}
-                  disabled={lock}
-                  onClick={() => pick(ids.filter((x) => x !== id))}
-                >
-                  <b>{i + 1}</b>
-                  {docs.find((d) => d.id === id)?.title || "?"}
-                  <X size={13} />
-                </button>
-              ))}
+              {ids.map((id, i) => {
+                const name = docs.find((d) => d.id === id)?.title || "?";
+                return <div key={id} className="wk-order" role="group" aria-label={name}>
+                  <b>{i+1}</b><span>{name}</span>
+                  <button type="button" className="sm-icon" disabled={lock || !i} aria-label={t("上移","Move up")+" "+name} onClick={() => move(i,-1)}><ArrowUp size={14}/></button>
+                  <button type="button" className="sm-icon" disabled={lock || i+1===ids.length} aria-label={t("下移","Move down")+" "+name} onClick={() => move(i,1)}><ArrowDown size={14}/></button>
+                  <button type="button" className="sm-icon" disabled={lock} aria-label={remove+" "+name} onClick={() => pick(ids.filter((x) => x !== id))}><X size={14}/></button>
+                </div>
+              })}
             </div>
           )}
           {!filtered.length && (
@@ -550,13 +573,16 @@ export default function Workbench({
               </>
             )}
             <button className="sm-link" disabled={lock} onClick={reset}>
-              {t("重新开始", "Start over")}
+              {t("复用资料", "Reuse sources")}
+            </button>
+            <button className="sm-btn" disabled={lock} onClick={() => {reset();pick([]);query("");more(8);}}>
+              {t("新建评审", "New review")}
             </button>
           </div>
           {!undone && (
             <p>
               {t(
-                "撤回仅适用于未修改的笔记。决定单独保存。",
+                "仅在此页可撤回未修改的新笔记。离开前请核对，已保存的决定仍保留。",
                 "Undo works for unedited notes. Decisions are saved separately.",
               )}
             </p>
@@ -618,8 +644,15 @@ export default function Workbench({
               <ArrowRight size={14} />
             </button>
           </div>
+          {feedback}
           {v.sources.some((s) => s.partial) && (
-            <div className="sm-warning">{partial}</div>
+            <div className="sm-warning">
+              {partial} {t("可能包含长行、同类超过 6 条或已跟踪的任务。", "Long lines, more than six matches per category or previously tracked tasks may be omitted.")}
+              {v.sources.filter((s) => s.partial).map((s) =>
+                <div key={s.id}>{s.title} · {open ? <button className="sm-link" disabled={lock} onClick={() => {
+                  if (dirty) follow({path:s.path,line:1}); else open(s.path,1);
+                }}>{t("核对全文","Check full source")}</button> : t("部分","Partial")}</div>)}
+            </div>
           )}
           {!v.rows.length ? (
             <div className="dk-card">
@@ -657,12 +690,16 @@ export default function Workbench({
                 </div>
               ) : (
                 <small>
-                  {t(
-                    "请选择两条明确的人民币预算。",
-                    "Select two explicit CNY budgets to compare.",
-                  )}
+                  {amounts.length >= 2 ? t("已关闭预算比较。可随时重新开启。","Budget comparison is off. You can enable it again.")
+                    : v.rows.some((r) => r.kind === "budget" && r.fen == null)
+                    ? t("部分预算无法识别为人民币。仅保留原句，不换算。","Some amounts could not be read as CNY. Quotes are kept without currency conversion.")
+                    : t("不足两笔明确的人民币预算，可继续核对原句。","Fewer than two CNY amounts. You can still review the sources.")}
                 </small>
               )}
+              {sameSource && <label className="sm-warning">
+                <input type="checkbox" checked={sameSourceAccepted} disabled={lock} onChange={(e) => setSameSourceAccepted(e.target.checked)} />
+                {t("A、B 来自同一篇。已确认口径一致","Both amounts are from the same note. I checked that they are comparable")} · L{v.rows[pair[0]].line} / L{v.rows[pair[1]].line}
+              </label>}
               {amounts.length >= 2 && (
                 <div className="dk-row wk-pair">
                   {[0, 1].map((slot) => (
@@ -678,8 +715,7 @@ export default function Workbench({
                           : amounts.slice(0, 2);
                         if (copy[1 - slot] === idx) copy.reverse();
                         else copy[slot] = idx;
-                        compare(copy);
-                        mark(true);
+                        setPair(copy);
                       }}
                     >
                       <option disabled value="">
@@ -695,10 +731,8 @@ export default function Workbench({
                   ))}
                   <button
                     className="sm-link"
-                    onClick={() => {
-                      compare(pair.length ? [] : amounts.slice(0, 2));
-                      mark(true);
-                    }}
+                    disabled={lock}
+                    onClick={() => setPair(pair.length ? [] : amounts.slice(0, 2))}
                   >
                     {pair.length
                       ? t("不比较", "Skip comparison")
@@ -706,57 +740,84 @@ export default function Workbench({
                   </button>
                 </div>
               )}
-              <div className="wk-evidence">
-                {(
-                  ["against", "support", "decision", "task", "budget"] as const
-                ).map((kind) => {
-                  const list = v.rows
-                    .map((r, i) => ({ r, i }))
-                    .filter((row) => row.r.kind === kind);
-                  if (!list.length) return null;
+              {picked.length >= 48 && <small role="status">{t("已选满 48 条。请先取消一条原句再添加。","48 quotes selected. Deselect one to add another.")}</small>}
+              <div className="wk-evidence" role="group" aria-label={labels[0]}>
+                {([["against", "support"], ["decision"], ["task", "budget"]] as const).map((kinds) => {
+                  const columns = kinds.flatMap((kind) => {
+                    const entries = v.rows.flatMap((r, i) => r.kind === kind ? [{ r, i }] : []);
+                    return entries.length ? [{ kind, entries }] : [];
+                  });
+                  if (!columns.length) return null;
                   return (
-                    <div key={kind} className="dk-card" data-kind={kind}>
-                      <h4>
-                        {headings[kind]} · {list.length}
-                      </h4>
-                      {list.map(({ r, i }) => (
-                        <div key={i} className="wk-line">
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={picked.includes(i)}
-                              disabled={
-                                pair.includes(i) ||
-                                tasks.some((task) => task.source === i) ||
-                                lock
-                              }
-                              onChange={() => select(i)}
-                            />
-                            <span>{r.quote}</span>
-                          </label>
-                          {excerpt(r)}
-                          {kind === "task" &&
-                            !tasks.some((a) => a.source === i) && (
-                              <button
-                                className="sm-link"
-                                disabled={lock || tasks.length >= 12}
-                                onClick={() => {
-                                  update([
-                                    ...tasks,
-                                    {
-                                      title: taskName(r.quote),
-                                      due: "",
-                                      source: i,
-                                    },
-                                  ]);
-                                  choose(unique([...chosen, i]));
-                                  mark(true);
-                                }}
-                              >
-                                <Plus size={13} />
-                                {t("加入任务", "Add task")}
-                              </button>
-                            )}
+                    <div className="wk-evidence-row" key={kinds[0]}>
+                      {columns.map(({ kind, entries }) => (
+                        <div key={kind} data-kind={kind} className="wk-evidence-group">
+                          <h4>{headings[kind]} <span>{entries.length}</span></h4>
+                          <ul aria-label={headings[kind]}>
+                            {entries.map(({ r, i }) => {
+                              const selected = picked.includes(i);
+                              const budgetSlot = pair.indexOf(i);
+                              const taskIndex = tasks.findIndex((task) => task.source === i);
+                              const locked = budgetSlot >= 0 || taskIndex >= 0;
+                              const capped = !selected && picked.length >= 48;
+                              const target = budgetSlot >= 0
+                                ? t("定位预算", "Go to amount") + (budgetSlot ? " B" : " A")
+                                : t("定位任务", "Go to task") + " " + (taskIndex + 1);
+                              const hint = budgetSlot >= 0
+                                ? t("改选预算或关闭比较可解锁。", "Change the amount or stop comparing to unlock.")
+                                : t("移除关联任务可解锁。", "Remove the linked task to unlock.");
+                              return (
+                                <li key={i} className="wk-line">
+                                  <label>
+                                    <input
+                                      type="checkbox"
+                                      checked={selected}
+                                      disabled={lock || locked || capped}
+                                      onChange={() => select(i)}
+                                    />
+                                    <span>{r.quote}</span>
+                                  </label>
+                                  <div className="wk-evidence-meta">
+                                    {excerpt(r)}
+                                    {locked ? (
+                                      <button
+                                        type="button"
+                                        className="sm-link wk-lock"
+                                        title={hint}
+                                        aria-description={hint}
+                                        disabled={lock}
+                                        onClick={(e) => {
+                                          const root = e.currentTarget.closest(".work");
+                                          if (budgetSlot >= 0) {
+                                            root?.querySelectorAll<HTMLSelectElement>(".wk-pair select")[budgetSlot]?.focus();
+                                          } else {
+                                            root?.querySelectorAll<HTMLInputElement>(".wk-task input:first-child")[taskIndex]?.focus();
+                                          }
+                                        }}
+                                      >
+                                        <LockKeyhole size={12} aria-hidden />
+                                        {target}
+                                      </button>
+                                    ) : kind === "task" ? (
+                                      <button
+                                        type="button"
+                                        className="sm-link"
+                                        disabled={lock || tasks.length >= 12 || capped}
+                                        onClick={() => {
+                                          update([...tasks, { title: taskName(r.quote), due: "", source: i }]);
+                                          choose(unique([...chosen, i]));
+                                          mark(true);
+                                        }}
+                                      >
+                                        <Plus size={13} aria-hidden />
+                                        {t("加入任务", "Add task")}
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
                         </div>
                       ))}
                     </div>
@@ -839,6 +900,28 @@ export default function Workbench({
                     </button>
                   </div>
                 ))}
+                {feedback}
+                {!recorded && picked.length > 0 && (
+                  <details className="wk-decision-scope" key={picked.length > 12 ? "over" : "within"} open={picked.length > 12 || undefined}>
+                    <summary>
+                      {t("决定引用", "Decision citations")} · {t("已选", "Selected")} {picked.length} · {t("带入", "Included")} {decisionSelection.length} · {t("未带入", "Excluded")} {picked.length - decisionSelection.length}
+                    </summary>
+                    <p>{t("决定可带入 1–12 条。此处调整不改变工作笔记。", "Choose 1–12 quotes for this decision. The work note stays unchanged.")}</p>
+                    {picked.map((i) => {
+                      const r = v.rows[i];
+                      const take = decisionSelection.includes(i);
+                      return <label key={i}>
+                        <input type="checkbox"
+                          aria-label={t("决定引用", "Decision citation") + " " + source(r).title + " L" + r.line}
+                          checked={take}
+                          disabled={lock || (!take && decisionSelection.length >= 12)}
+                          onChange={() => setDecisionRows(take ? decisionSelection.filter((row) => row !== i) : [...decisionSelection, i])}
+                        />
+                        <span><b>{source(r).title}</b> · L{r.line} · {headings[r.kind]} · {r.quote}</span>
+                      </label>;
+                    })}
+                  </details>
+                )}
                 <div className="dk-row">
                   <small>
                     {t("已选", "Selected")} {picked.length}/48 ·{" "}
@@ -846,7 +929,7 @@ export default function Workbench({
                   </small>
                   <button
                     className="sm-btn"
-                    disabled={!canPreview || lock || recorded}
+                    disabled={!title.trim() || (sameSource && !sameSourceAccepted) || !decisionSelection.length || lock || recorded}
                     onClick={newDecision}
                   >
                     {recorded

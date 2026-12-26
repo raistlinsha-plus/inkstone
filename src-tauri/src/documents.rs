@@ -81,12 +81,56 @@ pub fn read(ws: &Workspace, data_dir: &Path, path: &str) -> Result<FileData, Str
         }
     }
 }
+// The lock file is deliberately outside drafts/. Backup and restore must continue
+// to see only the existing 4.6 JSON draft format. The OS releases it on exit.
+fn with_draft_lock<T>(target: &Path, action: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    with_lock_key(target.to_owned(), || {
+        let parent = target.parent().ok_or("草稿目录不可用")?;
+        let data = if parent.ends_with("drafts") {
+            parent.parent().ok_or("草稿目录不可用")?
+        } else {
+            parent
+        };
+        let file = fs::OpenOptions::new().read(true).write(true).create(true)
+            .truncate(false).open(data.join(".inkstone-drafts.lock")).map_err(|e| e.to_string())?;
+        file.lock().map_err(|e| e.to_string())?;
+        action()
+    })
+}
+
+pub(crate) const DRAFT_CHANGED: &str = "DRAFT_CHANGED:恢复草稿已变化，请保留当前输入并重新核对。";
+
+fn read_draft_slot(target: &Path) -> Result<Option<Draft>, String> {
+    match fs::read(target) {
+        Ok(bytes) => serde_json::from_slice::<Draft>(&bytes)
+            .map(Some).map_err(|_| DRAFT_CHANGED.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+// Existing native fixtures intentionally replace a previous synthetic draft.
+#[cfg(test)]
 pub fn draft(
     ws: &Workspace,
     data_dir: &Path,
     path: &str,
     content: String,
     base_hash: String,
+) -> Result<(), String> {
+    let previous = read_draft_slot(&files::draft_path(data_dir, ws, path))?;
+    draft_checked(ws, data_dir, path, content, base_hash, previous)
+}
+
+/// None means the editor observed an empty slot. A different draft is never
+/// permission to overwrite it, even when it was made from the same disk bytes.
+pub fn draft_checked(
+    ws: &Workspace,
+    data_dir: &Path,
+    path: &str,
+    content: String,
+    base_hash: String,
+    expected: Option<Draft>,
 ) -> Result<(), String> {
     let _permit = crate::maintenance::mutation_scope(
         data_dir,
@@ -102,19 +146,40 @@ pub fn draft(
     }
     let target = files::draft_path(data_dir, ws, path);
     fs::create_dir_all(target.parent().ok_or("草稿目录不可用")?).map_err(|e| e.to_string())?;
-    with_lock_key(target.clone(), || {
+    with_draft_lock(&target, || {
+        let actual = read_draft_slot(&target)?;
+        match (actual.as_ref(), expected.as_ref()) {
+            (None, None) => {}
+            (Some(a), Some(b)) if a.content == b.content && a.base_hash == b.base_hash => {}
+            // read() suppresses an obsolete draft identical to the saved document.
+            // The check must still hold now, with the draft lock acquired.
+            (Some(a), None) if files::hash(&a.content) == base_hash
+                && files::resolve(&ws.root, path, false).and_then(|p| files::read_text(&p))
+                    .is_ok_and(|disk| disk == a.content) => {}
+            _ => return Err(DRAFT_CHANGED.to_string()),
+        }
         files::write_atomic(
             &target,
             &serde_json::to_vec(&Draft { content, base_hash }).map_err(|e| e.to_string())?,
         )
     })
 }
+pub fn discard_draft_checked(target: PathBuf, expected: &Draft) -> Result<(), String> {
+    with_draft_lock(&target, || {
+        let Some(current) = read_draft_slot(&target)? else { return Ok(()) };
+        if current.base_hash != expected.base_hash || current.content != expected.content {
+            return Err(DRAFT_CHANGED.to_string());
+        }
+        fs::remove_file(&target).map_err(|e| e.to_string())
+    })
+}
+
 pub fn remove_draft(
     target: PathBuf,
     content: Option<&str>,
     base_hash: Option<&str>,
 ) -> Result<(), String> {
-    with_lock_key(target.clone(), || {
+    with_draft_lock(&target, || {
         if let Some(content) = content {
             let bytes = match fs::read(&target) {
                 Ok(bytes) => bytes,
@@ -126,7 +191,7 @@ pub fn remove_draft(
                 return Ok(());
             }
         }
-        match fs::remove_file(target) {
+        match fs::remove_file(&target) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(error) => Err(error.to_string()),
@@ -152,6 +217,42 @@ pub fn save_if_clean(
 ) -> Result<SaveResult, String> {
     save_inner(ws, data_dir, path, content, expected, true)
 }
+
+/// Last step of a write, after catalogue checks. Never open a database or
+/// re-enter the draft lock here. A clean-only action must hold the same OS
+/// lock as draft_checked until the body has actually been replaced.
+pub(crate) fn commit_text(
+    path: &Path,
+    content: &[u8],
+    expected: &str,
+    clean_draft: Option<&Path>,
+) -> Result<(), String> {
+    let commit = || {
+        let changed = "CONFLICT:磁盘文件已被其他应用修改，请核对原文或另存为。";
+        let original = files::read_text(path).map_err(|_| changed)?;
+        if files::hash(&original) != expected {
+            return Err(changed.into());
+        }
+        if let Some(slot) = clean_draft {
+            match read_draft_slot(slot) {
+                Ok(None) => {}
+                // This exact duplicate is hidden by read(). Retire it while
+                // the original is still on disk so it cannot reappear as an
+                // apparent recovery draft after the clean-only write.
+                Ok(Some(draft)) if draft.content == original => {
+                    fs::remove_file(slot).map_err(|e| e.to_string())?;
+                }
+                _ => return Err("原文有待恢复的编辑草稿，请先打开并保存。".into()),
+            }
+        }
+        files::write_atomic(path, content)
+    };
+    match clean_draft {
+        Some(slot) => with_draft_lock(slot, commit),
+        None => commit(),
+    }
+}
+
 fn save_inner(
     ws: &Workspace,
     data_dir: &Path,
@@ -160,44 +261,44 @@ fn save_inner(
     expected: &str,
     require_clean: bool,
 ) -> Result<SaveResult, String> {
-    let _permit = crate::maintenance::mutation_scope(
-        data_dir,
-        crate::maintenance::is_managed_root(data_dir, &ws.root),
-    )?;
-    library::lifecycle::require_ready(data_dir, ws, path)?;
+    let managed = crate::maintenance::is_managed_root(data_dir, &ws.root);
+    let _permit = crate::maintenance::mutation_scope(data_dir, managed)?;
+    let document = if managed {
+        let (id, _) = library::title_for(data_dir, &ws.root, path)
+            .ok_or("SOURCE_UNAVAILABLE:文档不在当前空间、已移入回收站或正在彻底删除")?;
+        Some(id)
+    } else {
+        None
+    };
     if content.len() as u64 > files::MAX_FILE {
         return Err("内容超过 32 MiB，无法保存".into());
     }
     let p = files::resolve(&ws.root, path, false)?;
     with_write_lock(&p, || {
-        let original = files::read_text(&p)?;
-        if require_clean {
-            let draft_path = files::draft_path(data_dir, ws, path);
-            with_lock_key(draft_path.clone(), || match fs::read(&draft_path) {
-                Ok(bytes)
-                    if serde_json::from_slice::<Draft>(&bytes)
-                        .map(|d| d.content == original)
-                        .unwrap_or(false) =>
-                {
-                    Ok(())
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-                _ => Err("原文有待恢复的编辑草稿，请先打开并保存。".into()),
-            })?;
-        }
-        if files::hash(&original) != expected {
-            return Err("CONFLICT:磁盘文件已被其他应用修改，请核对原文或另存为。".into());
-        }
-        if crate::maintenance::is_managed_root(data_dir, &ws.root) {
+        let draft_path = files::draft_path(data_dir, ws, path);
+        let clean_draft = require_clean.then_some(draft_path.as_path());
+        if let Some(document) = document {
+            if files::hash(files::read_text(&p)?) != expected {
+                return Err("CONFLICT:磁盘文件已被其他应用修改，请核对原文或另存为。".into());
+            }
             let project = library::project_at_root(data_dir, &ws.root).ok_or("文档不在当前空间")?;
+            #[cfg(test)]
+            managed_write_tests::pause_before_commit();
             crate::organization::write_project_file(
                 &mut library::conn(data_dir)?,
-                &project,
+                data_dir,
+                crate::organization::FileVersion {
+                    project: &project,
+                    document: &document,
+                    relative: path,
+                    hash: expected,
+                    clean_draft,
+                },
                 &p,
                 content.as_bytes(),
             )?;
         } else {
-            files::write_atomic(&p, content.as_bytes())?;
+            commit_text(&p, content.as_bytes(), expected, clean_draft)?;
         }
         // File persistence is authoritative. A disposable index cannot turn success into failure.
         let invalidation = refresh_local(ws, data_dir, path, content);
@@ -207,9 +308,10 @@ fn save_inner(
         } else {
             None
         };
-        let draft_path = files::draft_path(data_dir, ws, path);
-        // A newer autosave may already contain text typed while this save was pending.
-        let _ = remove_draft(draft_path, Some(content), None);
+        if !require_clean {
+            // A newer autosave may already contain text typed while this save was pending.
+            let _ = remove_draft(draft_path, Some(content), Some(expected));
+        }
         library::saved(data_dir, &ws.root, path);
         Ok(SaveResult {
             hash: files::hash(content),
@@ -337,6 +439,35 @@ pub fn reconcile(data:&Path,project:&str,cancelled:impl Fn()->bool)->Result<usiz
 mod tests {
     use super::*;
     #[test]
+    fn draft_slot_requires_the_exact_observed_text_and_base_after_restart() {
+        let data = tempfile::tempdir().unwrap();
+        let doc = library::create_document(data.path(), "inbox", "A.md", "disk").unwrap();
+        let ws = library_workspace(data.path(), "inbox").unwrap();
+        let store = |text: &str, previous: Option<Draft>| {
+            draft_checked(&ws, data.path(), &doc.path, text.into(), "base".into(), previous)
+        };
+        let read_back = || read(&ws, data.path(), &doc.path).unwrap().draft.unwrap();
+        store("old", None).unwrap();
+        let old = read_back();
+        let wrong = Draft { base_hash: "different".into(), ..old.clone() };
+        assert!(store("lost", None).is_err());
+        assert!(store("lost", Some(wrong.clone())).is_err());
+        let slot = files::draft_path(data.path(), &ws, &doc.path);
+        assert!(discard_draft_checked(slot.clone(), &wrong).is_err());
+        assert_eq!(read_back().content, "old");
+        store("new", Some(old.clone())).unwrap();
+        assert!(store("lost", Some(old.clone())).is_err());
+        assert!(discard_draft_checked(slot.clone(), &old).is_err());
+        let new = read_back();
+        assert_eq!(new.content, "new");
+        discard_draft_checked(slot.clone(), &new).unwrap();
+        assert!(store("stale", Some(new)).is_err());
+        fs::write(&slot, "not JSON").unwrap();
+        assert!(store("lost", None).is_err());
+        assert_eq!(fs::read_to_string(slot).unwrap(), "not JSON");
+    }
+
+    #[test]
     fn copied_draft_is_removed_only_when_its_text_and_base_still_match() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("draft.json");
@@ -460,3 +591,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod managed_write_tests;

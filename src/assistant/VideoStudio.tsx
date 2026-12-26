@@ -89,6 +89,7 @@ export default function VideoStudio({
     "loading",
   );
   const [reload, setReload] = useState(0);
+  const [exported, setExported] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loadingImage, setLoadingImage] = useState(false);
@@ -181,8 +182,10 @@ export default function VideoStudio({
     await perform(async () => {
       const args = { projectId, id: run.id };
       if (action === "video_export") {
-        if (await invoke<boolean>(action, args))
+        if (await invoke<boolean>(action, args)) {
+          setExported(list => [...new Set([...list, run.id])]);
           setNotice(t("已导出 MP4", "MP4 exported"));
+        }
       } else {
         const result = await invoke<VideoRun>(action, args);
         if (action === "video_download") {
@@ -346,6 +349,11 @@ export default function VideoStudio({
                   )}
             </small>
           )}
+          {(run.status === "completed" || run.status === "downloaded") && <div className="studio-steps" role="status">
+            <span data-done="true">{t("服务端完成","Rendered")}</span>
+            <span data-done={!!preview && !missing}>{preview && !missing ? t("本机预览就绪","Local preview ready") : t("待取回","Pending download")}</span>
+            <span data-done={exported.includes(run.id)}>{exported.includes(run.id) ? t("本次已导出","Exported this session") : t("本次未导出","No export this session")}</span>
+          </div>}
           {run.status === "downloaded" && preview && (
             <video
               aria-label={t("短片预览", "Clip preview")}

@@ -384,6 +384,16 @@ export default function SchemaEditor() {
                   )}
                 </small>
               )}
+              {draft.name.trim() && <div className="kg-paper" role="status">
+                <strong>{t("示例原句","Example text")}</strong>
+                <div>{typeName(draft.from)} A · {draft.temporal && "2026-05-01 · "}{draft.name} · {
+                  draft.kind==="relation" ? typeName(draft.to || t("目标","Target"))+" B"
+                    : draft.kind==="date" ? "2026-05-01" : draft.kind==="number" ? "12 "+draft.unit : draft.identity ? "A-012" : t("示例值","Sample")
+                }</div>
+                <small>{draft.kind==="relation" ? typeName(draft.from)+" A → "+typeName(draft.to || t("目标","Target"))+" B"
+                  : draft.identity ? t("用作识别键 · 同类主体按全部识别键核对","Identity · Match all keys within the type")
+                    : draft.temporal ? t("此值从 2026-05-01 生效","Effective from 2026-05-01") : t("记录在主体 A","Stored on A")}</small>
+              </div>}
               <label>
                 {t("模型提取提示", "Model extraction hint")}
                 <textarea
@@ -438,6 +448,7 @@ export default function SchemaEditor() {
             <button
               type="button"
               key={f.id}
+              data-schema-id={f.id}
               className="kg-entry"
               onClick={() => edit(f)}
             >
@@ -465,7 +476,11 @@ export default function SchemaEditor() {
           ))}
         </section>
       </div>
-      <Template />
+      <Template locate={field=>{
+        select(field.from);
+        requestAnimationFrame(()=>Array.from(document.querySelectorAll<HTMLButtonElement>(".ink-graph [data-schema-id]"))
+          .find(b=>b.dataset.schemaId===field.id)?.focus());
+      }}/>
     </div>
   );
 }

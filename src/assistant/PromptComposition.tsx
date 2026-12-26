@@ -43,7 +43,7 @@ export default function PromptComposition({
       role="group"
       aria-label={t("补充构图描述", "Add composition instructions")}
     >
-      <small>{t("写入描述", "Add to prompt")}</small>
+      <small>{t("构图建议，实际尺寸可能不同", "Prompt suggestion. Actual size may vary.")}</small>
       {styles.map((item) => {
         const next =
           active === item ? body : body + (body ? "\n" : "") + item.hint;

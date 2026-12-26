@@ -73,12 +73,15 @@ function PairSide({ e, rows }: { e: Entity; rows: Fact[] }) {
     </div>
   );
 }
-export function IdentityQueue() {
+export function IdentityQueue({search=""}:{search?:string}) {
   const { g, change, notify, entities } = useGraph();
   const suggestions = useMemo(() => matches(g), [g]);
   const [deferred, defer] = useState<Set<string>>(new Set());
   const [confirm, set] = useState("");
-  const list = suggestions.filter((m) => !deferred.has(m.id));
+  const query = search.trim().toLocaleLowerCase();
+  const list = suggestions.filter(m=>!deferred.has(m.id) &&
+    (!query || [m.left,m.right].some(e=>[e.name,...e.aliases].some(v=>v.toLocaleLowerCase().includes(query)))));
+
   const pair = list[0];
   const apart =
     g.schema.separate?.filter(([a, b]) => entities.has(a) && entities.has(b)) ??
@@ -111,7 +114,8 @@ export function IdentityQueue() {
   }
   return (
     <>
-      {!!suggestions.length && (
+      <small>{t("同名与关联待核 ","Identity checks ")}{suggestions.length} · {t("匹配 ","Matching ")}{list.length}</small>
+      {!!suggestions.length && (list.length>0 || !query) && (
         <section className="kg-decision kg-pair">
           <header className="kg-line">
             <GitMerge />
@@ -124,6 +128,7 @@ export function IdentityQueue() {
           </header>
           {pair && (
             <>
+              <small>{t("标为不同主体会保留两边事实。合并只调整当前图谱，保存前可逐步撤销。","Keeping both preserves their facts. Merging changes this graph. Undo is available before saving.")}</small>
               <div className="kg-sides">
                 <PairSide e={pair.left} rows={pair.a} />
                 <PairSide e={pair.right} rows={pair.b} />

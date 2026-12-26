@@ -1,43 +1,59 @@
 # <img src="../src-tauri/icons/icon.png" width="44" alt="" align="absmiddle"> 砚台 Inkstone
 
-**Mac 上的开源 Markdown 笔记应用，内置 AI 问答、任务和日历。笔记保存在本机。**
+**Mac 上的本地书房。** 用 Markdown 写笔记，让 AI 对照几篇资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.0.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.0.0)** · [免安装试问](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [看应用截图](https://raistlinsha-plus.github.io/inkstone/zh.html#screens) · [English](../README.md)
+**[下载 Mac 版 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10341](DELIVERY-v4.0.0.md) · 临时签名，未经 Apple 公证。[安装说明](QUICKSTART.md#安装-400-正式版-mac-应用)
+Apple Silicon · macOS 13+ · [构建 10352](DELIVERY-v4.7.2.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
-- **写笔记，画脑图。** 插入表格和公式，把照片摆上白板，也能用 AI 改图。
-- **AI 问答。** 聊想法、改稿，或选几篇笔记一起问。点开引用就能读原文。
-- **整理和搜索。** 在本机搜关键词。向量检索、属性提取、知识图谱和 Wiki 按需启用。
-- **任务和日历。** 把笔记里的「给相机充电」排到周五晚上，充完打个勾。
-- **还有桌宠。** 写累了，摸摸小黑猫墨团。
+笔记保存在你的 Mac 上。**写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
 [![在砚台里写《周末去海边拍日落》，同一页有装备清单、拍摄时间表和插入菜单](assets/v3/demo-editor.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#screens)
 
-## 「周六到底是三点，还是三点半？」
+## 从一篇笔记到一次周末拍摄
 
-朋友改了集合时间。选中原来的行程和新通知，问一句就知道了。
+**「周六到底是三点，还是三点半？」** 原来的行程和朋友的新通知写得不一样。选中两篇笔记一起问，点开引用，就能看到改时间的那句话。确认三点半在车站大厅的钟下集合，再改行程。
 
-> 三点半，在车站大厅的钟下等。傍晚六点十分，照旧去灯塔拍日落。
+[![问答并排列出两份安排，右侧打开了改时间和地点的原文](assets/v3/demo-qa.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)
 
-[用这两篇笔记试一下 →](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)　网页使用虚构笔记和预设回答，无需密钥。
+[在网页里试一下](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)，用虚构笔记和预设回答体验核对过程。也可以[下载这两篇 Markdown](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-photo-zh-CN.zip)，导入砚台自己提问。
 
-[![问答把两份安排并排列出，并在右侧显示改时间和地点的原文](assets/v3/demo-qa.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)
+**接下来安排拍摄。** 在白板上画路线，用脑图列镜头，把「给相机充电」放到周五。要多留一天踩点，拖动计划条的末端。要把整段行程后移，拖中间。截止日期仍保持原样。
 
-## 笔记攒多了，怎么找？
+[![砚台 4.7.2 甘特图中的六项任务，从查潮汐时间到选片调色](assets/v472/gantt-zh-CN.png)](USER-MANUAL.zh-CN.md#gantt)
 
-还记得「灯塔」这个词？直接用本地关键词搜索（BM25）。只记得「有一次去海边拍照」？可以加上向量检索，按意思找。
+## 4.7.2 正式版更新
 
-写了几年读书笔记，想看看自己读过哪些作家的书？用[属性表](USER-MANUAL.zh-CN.md#提取与核对属性)提取书名和作者。核对后，在[知识图谱](USER-MANUAL.zh-CN.md#知识图谱)里把作家和作品连起来。还可以让 AI 把几篇读后感整理成带出处的[专题 Wiki](USER-MANUAL.zh-CN.md#维护知识专题)。
+- **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
+- **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
+- **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.7.2.md)
 
-## 开始使用
+## 砚台可以做什么
 
-- **先写一篇。** 第一次打开会进入「AI 问答」。点「文档 → 我的文档」就能新建笔记。离线也能写作、搜关键词、管理任务和日历。
-- **需要 AI 时。** 在「模型与设置」连接服务。问答、向量检索、Wiki 起草和 AI 改图会按需使用相应模型。远程服务可能收到相关文字或图片并计费。[查看发送范围](USER-MANUAL.zh-CN.md#服务与隐私)
+| 从什么开始 | 可以怎样用 |
+| --- | --- |
+| 一批已有文件 | 分空间导入副本，或打开本地目录直接编辑原件。在 Mac 上从文字 PDF、Word 导入可编辑内容，管理最近文档、归档和回收站。 |
+| 阅读时的一个想法 | 用快记收下灵感，按 F8 专注阅读。选一段话，写下自己的理解，日后回到原文。可开启案头实验，把文档、脑图、白板和会话放在一起。 |
+| 一篇长文 | 在源码、正文、分栏和大纲视图间切换，插入表格、清单、图片、链接、公式和代码。发现旧草稿时先对照，再选择恢复或另存。 |
+| 一张草图 | 用脑图梳理层次，在白板摆照片、连思路。整理图片，按需接入图像服务生成或修改图片。 |
+| 一条记不清的线索 | 本机按关键词查找，也可加上向量检索和重排。选定文档提问，核对引用，回到对应的对话分支。 |
+| 一份写作任务 | 只改选中的文字，对照前后差异，或从一至五篇笔记起草。发送前核对段落和接收方，看过结果再保存。 |
+| 越积越多的资料 | 提取属性，按原文核对事实，用知识图谱看关系，维护带引用的专题 Wiki。复查变化、分批整理、迁移选定的知识。 |
+| 一次讨论或决定 | 在工作台比较方案、预算和不同意见，保留依据，记录决定，创建跟进任务。准备会议、整理纪要和周报。 |
+| 一个截止日期 | 个人任务与文档待办都能管理。清单、子任务、看板、甘特图和日历各有用途，计划、执行时段、截止日与跟进日分开记录。 |
+| 上次没做完的事 | 从书桌继续，回顾资料变动，选择是否使用记忆。切换阅读主题、界面语言，或让书房同伴安静地待在旁边。 |
+| 自己的工具和资料 | 选择模型服务，[连接本地工具](EXTERNAL-TOOLS.zh-CN.md)，导出带附件的空间，校验备份并预演恢复。 |
 
-[使用手册](USER-MANUAL.zh-CN.md#首次使用) · [功能一览](PRODUCT.md#主要工作区) · [开发历程](HISTORY.zh-CN.md) · [更新记录](../CHANGELOG.md) · [反馈](https://github.com/raistlinsha-plus/inkstone/issues)
+[完整功能与使用条件](PRODUCT.md) · [分步用户手册](USER-MANUAL.zh-CN.md) · [已知限制](KNOWN-LIMITATIONS.md)
 
-[看一段短片](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-zh-CN.mp4) · [分享素材包](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
+## 第一次用，从一篇笔记开始
+
+1. [安装砚台](QUICKSTART.md)，点「快记」或导入一篇 Markdown。已有旧版的用户，请先做好整库备份并验证可恢复。
+2. 搜索笔记里的一句话，回到原文，加一条待办，再排进日历。
+3. 想用 AI 时，连接模型，选好资料再提问。**远程服务可能收到相关文字或图片，并按用量收费。** 读取公开链接会访问对应网站。[服务与隐私](USER-MANUAL.zh-CN.md)
+
+[一路走来的开发历程](HISTORY.zh-CN.md) · [更新日志](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md) · [问题反馈](https://github.com/raistlinsha-plus/inkstone/issues) · [短片](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-zh-CN.mp4) · [推广素材](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-press.zip)
 
 <details>
 <summary>从源码运行 · 开发与验证</summary>
@@ -45,7 +61,7 @@ Apple Silicon · macOS 13+ · [构建 10341](DELIVERY-v4.0.0.md) · 临时签名
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.0.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.7.2 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

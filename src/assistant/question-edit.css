@@ -1,0 +1,80 @@
+/* Leave the edit affordance visible without requiring a precise hover. */
+.assistant-timeline
+  .chat-question-group
+  .chat-question-actions.has-edit-trigger {
+  opacity: 1;
+}
+.assistant-timeline .chat-question-actions > button.chat-edit-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  inline-size: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.assistant-timeline .chat-question-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  inline-size: min(100%, 40rem);
+  margin: 0 0 16px auto;
+  scroll-margin-block: 12px;
+}
+.assistant-timeline .chat-question-editor textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  resize: vertical;
+  border-radius: 10px;
+  border: 1px solid var(--ui-control-line);
+  color: var(--ui-text);
+  background: var(--ui-field);
+  padding: 9px 12px;
+  font: inherit;
+  line-height: 1.55;
+  min-block-size: 5.5em;
+  max-block-size: 45vh;
+}
+.assistant-timeline .chat-question-editor small {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.chat-question-editor [role="alert"],
+.chat-question-editor [data-limit="true"] {
+  color: var(--ui-danger);
+  font-size: 13px;
+}
+.chat-question-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chat-question-editor-actions small {
+  margin-inline-end: auto;
+}
+.assistant-timeline .chat-question-editor-actions button {
+  min-block-size: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 7px;
+}
+.assistant-timeline .chat-question-editor-actions .question-resend {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  border-color: transparent;
+}
+.assistant-timeline
+  .chat-question-editor-actions
+  .question-resend:hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+@media (any-pointer: coarse) {
+  .assistant-timeline .chat-question-editor-actions button {
+    min-block-size: 44px;
+  }
+}

@@ -201,6 +201,18 @@ pub async fn library_history(
         .await
         .map_err(|_| "历史读取未完成".to_string())?
 }
+#[tauri::command]
+pub async fn library_preview_version(
+    state: State<'_, AppState>,
+    id: String,
+    version_id: String,
+    expected_managed_fingerprint: String,
+) -> Result<serde_json::Value, String> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        library::preview_version(&data, &id, &version_id, &expected_managed_fingerprint)
+    }).await.map_err(|_| "历史预览未完成".to_string())?
+}
 fn refresh_update(
     data: &std::path::Path,
     mut result: library::UpdateResult,
@@ -700,6 +712,13 @@ pub async fn library_scan_page(state:State<'_,AppState>, document_id:String, pag
     let data=state.data_dir.clone();
     let root=workspace(&state)?.root;
     tauri::async_runtime::spawn_blocking(move || {
+        // Closing the page reader detaches the UI. Limit concurrent native decodes as well.
+        static SCAN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = match SCAN.try_lock() {
+            Ok(lock) => lock,
+            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return Err("正在识别其他页面，请稍后重试。".into()),
+        };
         let doc=library::get(&data,&document_id)?;
         if doc.status!="ready" || library::project_root(&data,&doc.project_id)?.canonicalize().map_err(|_|"无法读取资料")? !=root{
             return Err("请在当前空间打开原笔记。".to_string());

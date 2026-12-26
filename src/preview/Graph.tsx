@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, systemMessage, translate as t } from "../i18n";
 import {
   useCallback,
   useEffect,
@@ -23,17 +23,21 @@ import type { MindNode } from "../content/mindmap";
 import { graphViewport, loadViewport, saveViewport } from "./viewport";
 import { parseChart } from "../content/chart";
 import { lightGraphExport, previewTheme } from "./theme";
+import { mermaidPreview } from "./mermaidSource";
 import "./graph.css";
 export type MapAction = "child" | "sibling" | "rename" | "delete" | "undo" | "redo";
 interface Props {
   kind: "mermaid" | "mindmap" | "chart";
   source: string;
   tree?: MindNode;
+  exportNodes?: number;
   selectedNode?: string;
   focusRequest?: number;
   canvas?: boolean;
   onNodeAction?: (id: string, action: MapAction) => void;
   onNode?: (id: string) => void;
+  onNodeBounds?: (x:number,y:number,top:number)=>void;
+  onNodeClear?: ()=>void;
   onError?: (message: string) => void;
   onLocate?: (line: number) => void;
   startLine?: number;
@@ -42,33 +46,7 @@ interface Props {
   toolbarExtras?: React.ReactNode;
 }
 export function diagramProblem(source: string): string | null {
-  if (source.length > 50000) return "图表超过 50 KB，请缩小内容后预览。";
-  if (
-    /%%\{|^---\s*$|\bclick\s+|<\/?[a-zA-Z]|url\s*\(|@import|\bhttps?:\/\//im.test(
-      source,
-    )
-  )
-    return "图表包含 HTML、外部资源、回调或配置指令，请移除后预览。";
-  if ((source.match(/[\[({]/g) ?? []).length > 200)
-    return "图表结构超过保护上限，请缩小内容后预览。";
-  const type = source.trim().split(/\s/)[0];
-  if (
-    ![
-      "flowchart",
-      "graph",
-      "sequenceDiagram",
-      "classDiagram",
-      "stateDiagram-v2",
-      "mindmap",
-    ].includes(type)
-  )
-    return "本版预览支持流程图、时序图、类图、状态图和 mindmap。源码仍可编辑。";
-  if (
-    source.split("\n").filter((s) => s.trim() && !s.trim().startsWith("%%"))
-      .length > 201
-  )
-    return "图表超过 200 行保护上限，请精简后手动预览。";
-  return null;
+  return mermaidPreview(source).problem;
 }
 export async function exportSvg(svg: string, format: "svg" | "png" = "svg") {
   const clean = DOMPurify.sanitize(svg, {
@@ -149,8 +127,8 @@ export default function Graph({
   kind,
   source,
   tree,
-  onNode,
-  selectedNode,
+  onNode, onNodeBounds, onNodeClear,
+  selectedNode,exportNodes,
   focusRequest = 0,
   canvas = false,
   onNodeAction,
@@ -187,8 +165,12 @@ export default function Graph({
   const [failed, setFailed] = useState(false);
   const [errorLine, setErrorLine] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState<number | null>(null);
+  const mermaid = useMemo(
+    () => kind === "mermaid" ? mermaidPreview(source) : null,
+    [kind, source],
+  );
   const problem = useMemo(() => {
-    if (kind === "mermaid") return diagramProblem(source);
+    if (mermaid) return mermaid.problem;
     if (kind === "chart") {
       try {
         parseChart(source);
@@ -197,7 +179,7 @@ export default function Graph({
       }
     }
     return null;
-  }, [kind, source]);
+  }, [kind, source, mermaid]);
   const [debounced, setDebounced] = useState({ source, tree });
   const [theme, setTheme] = useState(() =>
     previewTheme(document.documentElement.dataset.theme),
@@ -213,11 +195,12 @@ export default function Graph({
     readTheme();
     return () => observer.disconnect();
   }, []);
-  const callbacks = useRef({ onNode, onNodeAction, selectedNode, onError, onLocate, startLine, source });
-  callbacks.current = { onNode, onNodeAction, selectedNode, onError, onLocate, startLine, source };
+  const callbacks = useRef({ onNode, onNodeBounds, onNodeClear, onNodeAction, selectedNode, onError, onLocate, startLine, source });
+  callbacks.current = { onNode, onNodeBounds, onNodeClear, onNodeAction, selectedNode, onError, onLocate, startLine, source };
   const focusPending = useRef(false);
   const lastFocus = useRef(focusRequest);
   const stale = source !== debounced.source;
+  const pendingMermaid = !!mermaid && stale;
   const active = useRef({ id: "", revision: 0 });
   const lastRender = useRef<{
     content: typeof debounced;
@@ -266,7 +249,9 @@ export default function Graph({
     };
   }, [frameHover]);
   useEffect(() => {
-    if (problem) return;
+    // A previously blocked draft may still be in the debounce buffer. Only
+    // send the exact Mermaid revision that passed validation.
+    if (problem || pendingMermaid) return;
     const id = crypto.randomUUID();
     active.current = { id, revision: active.current.revision + 1 };
     setFailed(false);
@@ -291,7 +276,7 @@ export default function Graph({
       send({
         type: "render",
         kind,
-        source: debounced.source,
+        source: mermaid ? mermaid.source : debounced.source,
         tree: debounced.tree,
         interactiveNodes: !!callbacks.current.onNodeAction,
         canvas,
@@ -338,6 +323,11 @@ export default function Graph({
             saveViewport(viewKey, next);
           }
         }
+      } else if (data.type === "clear-node") {
+        callbacks.current.onNodeClear?.();
+      } else if (data.type === "node-bounds" && data.id === callbacks.current.selectedNode &&
+        [data.x,data.y,data.top].every(Number.isFinite)) {
+        callbacks.current.onNodeBounds?.(data.x,data.y,data.top);
       } else if (data.type === "node-focused") {
         focusPending.current = false;
       } else if (data.type === "ready") {
@@ -389,7 +379,7 @@ export default function Graph({
       renderWhenLoaded.current = () => {};
       window.removeEventListener("message", handler);
     };
-  }, [debounced, kind, token, attempt, problem, theme, canvas]);
+  }, [debounced, kind, token, attempt, problem, theme, canvas, mermaid, pendingMermaid]);
   const toolbar = (
     <div
       className={
@@ -453,12 +443,13 @@ export default function Graph({
       )}
       <button
         disabled={stale || !!status || !!problem}
-        title={msg("导出 SVG")}
-        aria-label={msg("导出 SVG")}
+        title={exportNodes ? t("导出当前分组","Export current group")+" · "+exportNodes+" · SVG" : msg("导出 SVG")}
+        aria-label={exportNodes ? t("导出当前分组","Export current group")+" · "+exportNodes+" · SVG" : msg("导出 SVG")}
         onClick={() => send({ type: "command", action: "export" })}
       >
         <Download size={15} aria-hidden="true" />
         {kind === "chart" && "SVG"}
+        {exportNodes && <span>{t("导出当前分组","Export current group")} · {exportNodes}</span>}
       </button>
       {kind === "chart" && (
         <button
@@ -504,7 +495,7 @@ export default function Graph({
           role="status"
           className={problem || failed ? "preview-error" : "preview-status"}
         >
-          {problem || status}
+          {systemMessage(problem || status)}
           {errorLine !== null && onLocate && (
             <button onClick={() => onLocate(startLine + errorLine - 1)}>
               {msg("定位源码第")} {startLine + errorLine - 1} {msg("行")}

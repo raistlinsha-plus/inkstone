@@ -105,6 +105,36 @@ fn spaces_are_authorized_and_scope_draft_identity_survive_reopen() {
     .is_err());
 }
 #[test]
+fn conversation_row_actions_protect_running_chats_and_reject_stale_previews() {
+    let data = tempfile::tempdir().unwrap();
+    let path = data.path();
+    let chat = make(path, "space-a");
+    let other = make(path, "space-a");
+    let rename = |rev| update(
+        path, "space-a", &chat.id, rev, Some("Revised".into()),
+        None, None, None, None,
+    );
+    let started = start(path, &chat, "First question", None);
+    let running = get(path, "space-a", &chat.id).unwrap();
+    assert!(rename(running.revision).is_err());
+    assert!(delete_impact(path, "space-a", &chat.id, running.revision).is_err());
+    assert!(delete(path, "space-a", &chat.id, running.revision).is_err());
+
+    let completed = finish(path, "space-a", &started, Ok(&response("answer")), false).unwrap();
+    let counts = delete_impact(path, "space-a", &chat.id, completed.revision).unwrap();
+    let renamed = rename(completed.revision).unwrap();
+    assert_eq!(renamed.title, "Revised");
+    assert_eq!(renamed.turns[0].question, "First question");
+    assert!(delete_with_cards(
+        path, "space-a", &chat.id, completed.revision, true, Some(counts)
+    ).is_err());
+    assert!(delete_impact(path, "space-b", &chat.id, renamed.revision).is_err());
+    let counts = delete_impact(path, "space-a", &chat.id, renamed.revision).unwrap();
+    delete_with_cards(path, "space-a", &chat.id, renamed.revision, true, Some(counts)).unwrap();
+    assert!(get(path, "space-a", &chat.id).is_err());
+    assert!(get(path, "space-a", &other.id).is_ok());
+}
+#[test]
 fn running_draft_is_durable_and_cannot_follow_a_finished_or_foreign_request() {
     let data = tempfile::tempdir().unwrap();
     let path = data.path();
@@ -203,6 +233,75 @@ fn local_lookup_cannot_replace_explicit_selection_with_saved_whole_space() {
     assert_eq!(latest.revision, saved.revision);
     assert_eq!(latest.draft, saved.draft);
     assert!(latest.turns.is_empty());
+}
+
+#[test]
+fn edited_question_is_a_sibling_with_original_scope_and_independent_draft() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let owner = GENERAL_OWNER;
+    let c = make(data, owner);
+    let root = begin(data, owner, &c.id, 0, "开场", None, None, "a").unwrap();
+    let c = finish(data, owner, &root, Ok(&response("答")), false).unwrap();
+    let doc = library::create_document(data, "inbox", "样例.md", "合成资料").unwrap();
+    let scope = Selection {
+        project_id: Some("inbox".into()),
+        document_ids: vec![doc.id],
+        ..Selection::default()
+    };
+    let mut original = memory::Options {
+        history: Some(memory::HistoryRef {
+            conversation_id: c.id.clone(),
+            turn_id: root.turn_id.clone(),
+            digest: "a".repeat(64),
+        }),
+        skip_preferences: true,
+        retrieval_override: Some("keyword".into()),
+        ..Default::default()
+    };
+    let old = begin_with_reading(
+        data, owner, &c.id, c.revision, "原问题", Some(&root.turn_id), None, "b",
+        "hybrid", Some(scope.clone()), Some(WebAccess::LocalOnly), &mut original,
+    ).unwrap();
+    let c = finish(data, owner, &old, Ok(&response("原回答")), false).unwrap();
+    let context = DraftContext {
+        branch: Some(DraftBranch { parent_turn_id: None }),
+        ..Default::default()
+    };
+    let c = update(data, owner, &c.id, c.revision, None, None, Some("修改后".into()),
+        None, Some(context.clone())).unwrap();
+    let edit = |turn: &str, parent: Option<&str>, opts: &mut memory::Options| {
+        opts.edited_from = Some(turn.into());
+        begin_with_reading(
+            data, owner, &c.id, c.revision, "修改后", parent, None, "c", "hybrid",
+            Some(Selection::default()), Some(WebAccess::Auto), opts,
+        )
+    };
+    let mut options = memory::Options::default();
+    assert!(edit(&old.turn_id, None, &mut options).is_err());
+    let other = make(data, owner);
+    let foreign = begin(data, owner, &other.id, 0, "另一会话", None, None, "d").unwrap();
+    assert!(edit(&foreign.turn_id, None, &mut options).is_err());
+    let new = edit(&old.turn_id, Some(&root.turn_id), &mut options).unwrap();
+    assert_eq!(new.web_access, WebAccess::LocalOnly);
+    assert_eq!(new.sources.as_ref(), Some(&scope));
+    assert!(options.skip_preferences);
+    assert!(options.history.is_none());
+    assert_eq!(options.retrieval_override.as_deref(), Some("keyword"));
+    finish(data, owner, &new, Ok(&response("新回答")), false).unwrap();
+    let saved = get(data, owner, &c.id).unwrap();
+    assert_eq!(saved.turns.len(), 3);
+    assert_eq!(saved.draft, "修改后");
+    assert_eq!(saved.draft_context, context);
+    assert_eq!(saved.active_leaf_id, Some(new.turn_id.clone()));
+    for (turn, question) in [(&old.turn_id, "原问题"), (&new.turn_id, "修改后")] {
+        let item = saved.turns.iter().find(|t| t.id == *turn).unwrap();
+        assert_eq!(item.question, question);
+        assert_eq!(item.parent_turn_id.as_ref(), Some(&root.turn_id));
+        assert_eq!(item.candidates.len(), 1);
+        assert_eq!(item.sources.as_ref(), Some(&scope));
+        assert_eq!(item.web_access, WebAccess::LocalOnly);
+    }
 }
 
 #[test]
@@ -551,11 +650,32 @@ fn candidates_retry_and_draft_edit_are_independent() {
     validate_snapshot(&data.path().join("assistant.sqlite3")).unwrap();
 }
 #[test]
+fn deletion_impact_checks_revision_and_detaches_memories() {
+    let data = tempfile::tempdir().unwrap();
+    let c = make(data.path(), "space-a");
+    let first = start(data.path(), &c, "删除范围", None);
+    let c = finish(data.path(), "space-a", &first, Ok(&response("已完成")), false).unwrap();
+    let db = open(data.path()).unwrap();
+    assert!(delete_impact(data.path(), "space-b", &c.id, c.revision).is_err());
+    assert_eq!(delete_impact(data.path(), "space-a", &c.id, c.revision).unwrap(), [0,0,0]);
+    for progress in [0,1] {
+        db.execute("INSERT INTO personal_memories VALUES(?1,'space-a','body',?1,1,NULL,'now',1,?2)",
+            rusqlite::params![progress,first.turn_id]).unwrap();
+    }
+    assert_eq!(delete_impact(data.path(), "space-a", &c.id, c.revision).unwrap(), [1,1,0]);
+    assert!(delete_with_cards(data.path(), "space-a", &c.id, c.revision, false, Some([0,0,0])).is_err());
+    delete_with_cards(data.path(), "space-a", &c.id, c.revision, true, Some([1,1,0])).unwrap();
+    let detached: i64 = db.query_row("SELECT count(*) FROM personal_memories WHERE source IS NULL", [], |r| r.get(0)).unwrap();
+    assert_eq!(detached, 2);
+}
+#[test]
 fn deleting_conversation_prevents_late_results_and_removes_snapshots() {
     let data = tempfile::tempdir().unwrap();
     let c = make(data.path(), "space-a");
     let first = start(data.path(), &c, "删除竞争", None);
     let c = get(data.path(), "space-a", &c.id).unwrap();
+    assert!(delete(data.path(), "space-a", &c.id, c.revision).is_err());
+    let c = finish(data.path(), "space-a", &first, Err("已停止"), true).unwrap();
     delete(data.path(), "space-a", &c.id, c.revision).unwrap();
     assert!(finish(
         data.path(),

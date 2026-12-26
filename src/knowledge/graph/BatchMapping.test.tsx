@@ -224,8 +224,10 @@ test("selected notes only, recheck before queue, review and save with both revis
   expect(screen.queryByText("b.md")).toBeNull();
   fireEvent.click(queue);
   const save = await screen.findByRole("button", { name: /确认这些本地属性/ });
+  expect(screen.getByText(/本次映射 1.*待核对 1.*保存后可答 0/)).toBeTruthy();
   expect(saved()).toBeUndefined();
   fireEvent.click(save);
+  expect(screen.getByText(/本次映射 1.*已确认 1.*保存后可答 1/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "保存图谱" }));
   await waitFor(() => expect(saved()).toBeTruthy());
   expect(calls).toEqual([["a"], ["a"]]);

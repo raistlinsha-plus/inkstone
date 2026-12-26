@@ -960,3 +960,28 @@
 .wb .wb-bend::after{border-radius:2px;transform:rotate(45deg);background:var(--ui-overlay);border-color:var(--wb-handle)}
 .wb-card[data-locked]{cursor:default}
 .wb-card[data-locked] .wb-grip{display:none}
+
+.wb .wb-edit-keys {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: 290px;
+  padding: 5px 9px;
+  font: 12px/1.5 system-ui;
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  pointer-events: none;
+  transform-origin: top left;
+  transform: scale(var(--wb-scale));
+}
+.wb .wb-connection-end {
+  display: flex;
+  flex-basis: 100%;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+}
+.wb .wb-connection-end select {flex:1;min-width:0;max-width:170px;}

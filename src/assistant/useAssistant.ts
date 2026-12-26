@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as invokeOther } from "@tauri-apps/api/core";
+import { invoke } from "../platform/ipc";
+import { translate as t } from "../i18n";
 import { detachTaskLinks } from "../tasks/TaskChat";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -7,6 +9,11 @@ import type {
   ConversationSummary,
   StartQuestion,
 } from "./types";
+
+export type ConversationTarget = Pick<ConversationSummary, "id" | "title" | "revision"> & {
+  workspaceKey?: string;
+  active: boolean;
+};
 
 type Draft = {
   scope: string | null;
@@ -45,10 +52,15 @@ export function useAssistant(
   general = false,
 ) {
   const root = general ? "general:" : workspaceRoot;
-  const request = useCallback(
-    <T>(command: string, args: Record<string, unknown>) =>
-      invoke<T>(command, general ? { ...args, general: true } : args),
+  const withOwner = useCallback(
+    <T extends object>(args: T) => general ? { ...args, general: true } : args,
     [general],
+  );
+  const request = useCallback(
+    <T>(command: "assistant_list" | "assistant_get" | "assistant_create" | "assistant_update" |
+      "assistant_save_running_draft" | "assistant_select_candidate",
+      args: Record<string, unknown>) => invokeOther<T>(command, withOwner(args)),
+    [withOwner],
   );
   const [conversation, setConversation] = useState<Conversation | null>(null),
     [summaries, setSummaries] = useState<ConversationSummary[]>([]),
@@ -71,15 +83,17 @@ export function useAssistant(
       lastGeneralConversation.current = next.id;
     setConversation(next);
   }, []);
+  const listRequest = useRef(0);
   const list = useCallback(
     async (includeArchived = true, query = "") => {
       const epoch = generation.current;
       if (!rootRef.current) return;
+      const requestId = ++listRequest.current;
       const rows = await request<ConversationSummary[]>("assistant_list", {
         includeArchived,
         query,
       });
-      if (epoch === generation.current)
+      if (epoch === generation.current && requestId === listRequest.current)
         setSummaries(Array.isArray(rows) ? rows : []);
     },
     [request],
@@ -228,7 +242,8 @@ export function useAssistant(
       }),
     [serial, install, list, request],
   );
-  const flushDraftOnce = useCallback(async () => {
+  const flushDraftOnce = useCallback(async (assertOwner?: () => void) => {
+    assertOwner?.();
     const epoch = generation.current;
     const run = current.current && runs.current.get(current.current.id);
     if (run) await run.finished;
@@ -246,6 +261,7 @@ export function useAssistant(
       // Read the latest pending value when this job runs. A draft may already
       // have been written during generation while this job waited in the queue.
       await serial(async () => {
+        assertOwner?.();
         const draft = pendingDraft.current;
         if (!draft) return;
         if (
@@ -273,7 +289,9 @@ export function useAssistant(
             ...(contextChanged ? { draftContext: draft.context } : {}),
           });
           if (epoch !== generation.current) throw Error("空间已变化");
-          install(next);
+          // The write already committed. Do not put its text back in a
+          // different chat on the next flush if navigation won the race.
+          if (current.current?.id === c.id) install(next);
         }
         if (pendingDraft.current === draft) pendingDraft.current = null;
       });
@@ -289,10 +307,11 @@ export function useAssistant(
   }, [serial, install, list, request]);
   // A slower write may finish after a newer keystroke or source selection.
   // Explicit flushes must drain those edits before switching owner or quitting.
-  const flushDraft = useCallback(async () => {
+  const flushDraft = useCallback(async (assertOwner?: () => void) => {
     const epoch = generation.current;
     do {
-      await flushDraftOnce();
+      await flushDraftOnce(assertOwner);
+      assertOwner?.();
       if (generation.current !== epoch) throw Error("空间已变化");
     } while (rootRef.current && pendingDraft.current);
   }, [flushDraftOnce]);
@@ -398,12 +417,22 @@ export function useAssistant(
       isStopped?: () => boolean,
       onBound?: (conversationId: string) => void,
     ) => {
-      await flushDraft();
-      if (
-        !current.current ||
-        current.current.archived ||
-        current.current.scope !== scope
-      )
+      // Editing a turn must never fall through to ordinary chat creation.
+      // A draft write can finish after navigation, even within the same scope.
+      const ownerId = current.current?.id;
+      const ownerEpoch = generation.current;
+      const assertEditOwner = () => {
+        const value = current.current;
+        if (!ownerId || ownerEpoch !== generation.current || value?.id !== ownerId ||
+            value.archived || value.scope !== scope ||
+            (pendingDraft.current && pendingDraft.current.scope !== scope))
+          throw Error(t("会话已切换，请重新核对。", "Conversation changed. Review again."));
+      };
+      const editing = input.memoryOptions?.editedFrom !== undefined;
+      if (editing) assertEditOwner();
+      await flushDraft(editing ? assertEditOwner : undefined);
+      if (editing) assertEditOwner();
+      else if (!current.current || current.current.archived || current.current.scope !== scope)
         await create(scope);
       {
         if (isStopped?.()) throw Error("已停止生成，问题未发送。");
@@ -426,7 +455,7 @@ export function useAssistant(
         setError("");
         let next: Conversation;
         try {
-          next = await request<Conversation>("assistant_ask", {
+          next = await invoke("assistant_ask", withOwner({
             ...input,
             conversationId: c.id,
             expectedRevision: c.revision,
@@ -435,7 +464,7 @@ export function useAssistant(
                 ? c.activeLeafId
                 : input.parentTurnId,
             regenerateTurnId: input.regenerateTurnId ?? null,
-          });
+          }));
         } catch (e) {
           // A transport/finish failure may follow durable begin. Reconcile the
           // accepted revision before a queued draft retries; never invent one.
@@ -462,7 +491,7 @@ export function useAssistant(
         return next;
       }
     },
-    [create, install, list, flushDraft, request],
+    [create, install, list, flushDraft, request, withOwner],
   );
   const select = useCallback(
     (turnId: string, candidateId: string) =>
@@ -480,27 +509,94 @@ export function useAssistant(
       }),
     [serial, install, request],
   );
-  const remove = useCallback(
-    (keepMemories=false) =>
+  const isRunning = useCallback((id: string) => runs.current.has(id), []);
+  const checkTarget = useCallback((target: ConversationTarget) => {
+    const active = current.current;
+    if (target.workspaceKey !== rootRef.current ||
+        (target.id === active?.id) !== target.active ||
+        (target.active && active?.title !== target.title))
+      throw Error(t("会话已切换，请重新核对。", "Conversation changed. Review again."));
+    if (isRunning(target.id))
+      throw Error(t("此会话正在生成，请等待结束后再操作。", "Wait for this conversation to finish generating."));
+  }, [isRunning]);
+  // List refresh is ancillary. Never repeat a committed rename or deletion if
+  // the read fails, and never reinstall a row from an earlier list request.
+  const refreshRows = useCallback(async (epoch: number) => {
+    if (epoch !== generation.current) return;
+    await list().catch((e) => {
+      if (epoch === generation.current) setError(String(e));
+    });
+  }, [list]);
+  const rename = useCallback(
+    (target: ConversationTarget, title: string) =>
       serial(async () => {
-        if (draftTimer.current) clearTimeout(draftTimer.current);
-        pendingDraft.current = null;
-        const c = current.current;
-        if (!c) return;
+        checkTarget(target);
         const epoch = generation.current;
-        await request("assistant_delete", {
-          ...(keepMemories?{keepMemories}:{}),
-          conversationId: c.id,
-          expectedRevision: c.revision,
+        const next = await request<Conversation>("assistant_update", {
+          conversationId: target.id,
+          // Own draft saves may have completed while the rename field was open.
+          expectedRevision: target.active ? current.current!.revision : target.revision,
+          title: title.trim(),
         });
-        detachTaskLinks(c.id);
-        if (epoch === generation.current) {
+        if (epoch !== generation.current) return;
+        if (target.active && current.current?.id === target.id) install(next);
+        setSummaries(rows => rows.map(row => row.id === target.id
+          ? {...row, title: next.title, revision: next.revision} : row));
+        await refreshRows(epoch);
+      }),
+    [checkTarget, install, refreshRows, request, serial],
+  );
+
+  const reviewRemoval = useCallback(async (target: ConversationTarget) => {
+    checkTarget(target);
+    if (target.active) {
+      // Freeze the revision *after* any pending local draft, not at confirmation.
+      // The review must never create a different chat for a changed scope.
+      await flushDraft(() => {
+        checkTarget(target);
+        const c = current.current!;
+        if (pendingDraft.current && (c.archived || pendingDraft.current.scope !== c.scope))
+          throw Error(t("请先保存当前会话草稿", "Save the current chat draft first."));
+      });
+      checkTarget(target);
+    }
+    const reviewed = target.active ? {...target, revision: current.current!.revision} : target;
+    const counts = await invoke("assistant_delete_impact", withOwner({
+      conversationId: reviewed.id,
+      expectedRevision: reviewed.revision,
+    }));
+    checkTarget(reviewed);
+    if (!Array.isArray(counts) || counts.length !== 3 ||
+        counts.some(count => !Number.isSafeInteger(count) || count < 0))
+      throw Error(t("无法核对删除范围，请重试。", "Could not verify what will be deleted. Try again."));
+    return { target: reviewed, counts };
+  }, [checkTarget, flushDraft, withOwner]);
+
+  const remove = useCallback(
+    (keepMemories: boolean, impact: [number, number, number], target: ConversationTarget) =>
+      serial(async () => {
+        checkTarget(target);
+        if (target.active && (current.current?.revision !== target.revision || pendingDraft.current))
+          throw Error(t("会话已变化，请重新预览。", "The conversation changed. Open the preview again."));
+        const epoch = generation.current;
+        await invoke("assistant_delete", withOwner({
+          keepMemories, impact,
+          conversationId: target.id,
+          expectedRevision: target.revision,
+        }));
+        detachTaskLinks(target.id);
+        if (epoch !== generation.current) return false;
+        setSummaries(rows => rows.filter(row => row.id !== target.id));
+        const removedActive = target.active && current.current?.id === target.id;
+        if (removedActive) {
           if (general) lastGeneralConversation.current = null;
           install(null);
+          setDraftError("");
         }
-        await list();
+        await refreshRows(epoch);
+        return removedActive && epoch === generation.current && !current.current && !pendingDraft.current;
       }),
-    [general, serial, install, list, request],
+    [checkTarget, general, install, refreshRows, withOwner, serial],
   );
   const clear = useCallback(() => {
     if (draftTimer.current) clearTimeout(draftTimer.current);
@@ -528,6 +624,9 @@ export function useAssistant(
     start,
     select,
     remove,
+    rename,
+    reviewRemoval,
+    isRunning,
     clear,
     saveDraft,
     flushDraft,

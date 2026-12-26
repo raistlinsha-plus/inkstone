@@ -5,11 +5,24 @@ import RecoverBackupNote, {
 import { msg, translate as t } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { invoke as call } from "./platform/ipc";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, X } from "lucide-react";
 import ModalDialog from "./ModalDialog";
 import { BackupStudio, type TransferProject } from "./assistant/StudioTransfer";
-interface BackupReport {
+import BundleDialog from "./library/BundleDialog";
+import { recover } from "./space/quickNote";
+import {
+  latestCheck,
+  recordCheck,
+  CheckTimes,
+  DataCoverage,
+  Capacity,
+  type Estimate,
+  type Checked,
+} from "./library/DataCoverage";
+import "./library/my-data.css";
+interface BackupReport extends Checked {
   path: string;
   files: number;
   totalBytes: number;
@@ -18,7 +31,7 @@ interface BackupReport {
   mode: "backup" | "restore-preview";
   warnings: string[];
 }
-interface BackupValidation {
+interface BackupValidation extends Checked {
   notes?: BackupNote[];
   valid: boolean;
   path: string;
@@ -32,6 +45,8 @@ interface BackupValidation {
 }
 export default function BackupDialog({
   projects,
+  libraryId,
+  currentRoot,
   documentCount,
   target,
   onClose,
@@ -39,6 +54,8 @@ export default function BackupDialog({
   onBusy,
 }: {
   projects?: TransferProject[];
+  libraryId?: string;
+  currentRoot?: string;
   documentCount?: number;
   target?: RecoverTarget;
   onClose: () => void;
@@ -56,6 +73,13 @@ export default function BackupDialog({
     [report, setReport] = useState<BackupReport | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [estimate, setEstimate] = useState<Estimate>();
+  const [recent, setRecent] = useState(() => latestCheck(libraryId));
+  const [exportSpace, chooseSpace] = useState(
+    target?.projectId ?? projects?.[0]?.id ?? "",
+  );
+  const [exporting, setExporting] = useState<TransferProject>();
+  const quickDraft = libraryId ? recover(libraryId, projects ?? []) : undefined;
   const flight = useRef(false),
     active = useRef(true);
   useEffect(() => {
@@ -88,23 +112,45 @@ export default function BackupDialog({
   };
   const validName = (value: string) =>
     !!value.trim() && !/[\\/]/.test(value) && !/^\.{1,2}$/.test(value.trim());
-  const run = async (kind: "create" | "validate" | "restore") => {
+  const run = async (
+    kind: "create" | "validate" | "restore" | "estimate" | "export",
+  ) => {
     if (flight.current) return;
     flight.current = true;
     setBusy(true);
     onBusy(true);
     setError("");
-    setReport(null);
+    if (kind !== "estimate" && kind !== "export") setReport(null);
     try {
-      if (kind === "create") {
+      if (kind === "estimate") {
+        setEstimate(undefined);
+        const next = await call("library_backup_estimate");
+        if (active.current) setEstimate(next);
+      } else if (kind === "export") {
+        const space = projects?.find((p) => p.id === exportSpace);
+        if (space && (await onPrepare()) && active.current) setExporting(space);
+      } else if (kind === "create") {
         if (!parent || !validName(name) || !/\.zip$/i.test(name.trim()))
           throw Error("请选择父目录并填写新的 ZIP 备份文件名");
         if (!(await onPrepare())) return;
+        if (projects) {
+          const next = await call("library_backup_estimate");
+          if (!active.current) return;
+          setEstimate(next);
+          if (next.issues.length)
+            throw Error(
+              t(
+                "预检发现缺件或超限，请核对上方清单。已有备份保留。",
+                "Review missing files or size limits above. Existing backups were kept.",
+              ),
+            );
+        }
         const result = await invoke<BackupReport>("library_create_backup", {
           target: parent.replace(/\/$/, "") + "/" + name.trim(),
         });
         if (active.current) {
           setReport(result);
+          setRecent(recordCheck(libraryId, result));
           setPath(result.path);
           setValidation(null);
         }
@@ -114,7 +160,10 @@ export default function BackupDialog({
           "library_validate_backup",
           { path },
         );
-        if (active.current) setValidation(result);
+        if (active.current) {
+          setValidation(result);
+          if (result.valid) setRecent(recordCheck(libraryId, result));
+        }
       } else {
         if (!validation?.valid || validation.path !== path)
           throw Error("请先校验所选备份");
@@ -123,9 +172,13 @@ export default function BackupDialog({
         if (!(await onPrepare())) return;
         const result = await invoke<BackupReport>("library_restore_backup", {
           path,
+          manifestHash: validation.manifestHash,
           target: parent.replace(/\/$/, "") + "/" + restoreName.trim(),
         });
-        if (active.current) setReport(result);
+        if (active.current) {
+          setReport(result);
+          setRecent(recordCheck(libraryId, result));
+        }
       }
     } catch (e) {
       if (active.current) setError(String(e));
@@ -135,22 +188,30 @@ export default function BackupDialog({
       if (active.current) setBusy(false);
     }
   };
+  if (exporting)
+    return (
+      <BundleDialog
+        projectId={exporting.id}
+        documentId={null}
+        title={exporting.title}
+        onClose={() => setExporting(undefined)}
+      />
+    );
   return (
     <ModalDialog
-      label={msg("备份与恢复预演")}
+      label={msg("我的数据与备份")}
       className="backup-modal"
       onClose={onClose}
       busy={busy}
     >
       <div className="modal-heading">
         <div>
-          <span className="eyebrow">LOCAL BACKUP</span>
-          <h2>{msg("备份与恢复预演")}</h2>
+          <h2>{msg("我的数据与备份")}</h2>
         </div>
         <button
           className="icon-button"
           disabled={busy}
-          aria-label={msg("关闭备份与恢复预演")}
+          aria-label={msg("关闭我的数据与备份")}
           onClick={onClose}
         >
           <X size={18} />
@@ -172,18 +233,123 @@ export default function BackupDialog({
           )}
         </strong>
       )}
-      <p className="muted">
-        {t(
-          "资料库备份包含全部空间的正文、附件、目录、历史、恢复草稿与个人任务。请先应用或取消正在编辑的内容块。",
-          "The library backup includes documents, attachments, folders, revisions, recovery drafts and personal tasks in all spaces. Finish or cancel pending block edits first.",
+      <section className="data-overview">
+        {currentRoot && (
+          <small>
+            {target
+              ? t("当前受管空间", "Current managed space")
+              : t(
+                  "外部目录 · 不在整库备份内",
+                  "External folder · outside library backup",
+                )}{" "}
+            · {currentRoot}
+          </small>
         )}
-      </p>
-      <p className="muted">
-        {t(
-          "创作素材按空间另存。外部原件、系统设置、API 密钥、口令、快记草稿、创作模板、摆设和任务对话链接留在本机。索引可重建。",
-          "Export studio assets separately for each space. External originals, settings, API keys, passwords, quick drafts, recipes, decorations and task links stay on this device. Indexes can be rebuilt.",
+        {recent ? (
+          <div>
+            <strong>{t("上次校验通过的备份", "Last verified archive")}</strong>
+            <CheckTimes value={recent} />
+            <small title={recent.manifestHash}>
+              SHA-256 · {recent.manifestHash.slice(0, 16)}… ·{" "}
+              {t(
+                "仅本机记录，恢复前请重新校验。",
+                "Local receipt. Verify again before restoring.",
+              )}
+            </small>
+          </div>
+        ) : (
+          <small>
+            {t(
+              "本机尚无成功校验记录",
+              "No successful check recorded on this device",
+            )}
+          </small>
         )}
-      </p>
+        {!!(quickDraft?.text || quickDraft?.title) && (
+          <div role="status" className="panel-warning">
+            {t(
+              "有一份仅存本机的随手记，请先保存为文档再备份。",
+              "A quick draft exists only on this device. Save it as a note before backup.",
+            )}
+          </div>
+        )}
+        <div className="data-actions">
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => void run("estimate")}
+          >
+            {t("预估备份容量", "Estimate backup size")}
+          </button>
+          <small>
+            {t(
+              "上限 2 GiB · 单项 128 MiB · 50,000 个文件",
+              "Limits: 2 GiB · 128 MiB per file · 50,000 files",
+            )}
+          </small>
+        </div>
+        {estimate && <Capacity estimate={estimate} />}
+        <details>
+          <summary>
+            {t("备份范围和本机保留项", "Backup scope and device-only data")}
+          </summary>
+          <p>
+            {t(
+              "整库备份包含全部受管空间，按校验清单确认。未应用的表单请先保存。单篇找回只另存正文与所属附件，知识迁移用于匹配现有原文。",
+              "Verify managed spaces against the archive report. Apply form edits first. Single-note recovery copies text and its assets. Knowledge transfer matches existing originals.",
+            )}
+          </p>
+          <p>
+            {t(
+              "外部原件和创作素材另存。设置、密钥、口令、随手记草稿、阅读位置、翻旧稿排除项、布局、创作模板、摆设和任务对话链接仅留本机。",
+              "Save external originals and studio files separately. Settings, keys, passwords, quick drafts, reading positions, rediscovery exclusions, layout, templates, decorations and task-chat links stay on this device.",
+            )}
+          </p>
+          <p>
+            {t(
+              "日历与关键词索引可在本机重建。重新生成向量可能使用远程服务并产生费用。",
+              "Calendar and keyword indexes can be rebuilt locally. Rebuilding embeddings may use paid remote services.",
+            )}
+          </p>
+        </details>
+        {!!projects?.length && (
+          <details>
+            <summary>
+              {t(
+                "离库导出 · 文档和附件",
+                "Portable export · notes and attachments",
+              )}
+            </summary>
+            <p>
+              {t(
+                "导出所选空间的可用文档和相对路径附件。解压后可用普通编辑器阅读，不含历史版本或会话。原件可在清单里另选。",
+                "Export available notes and relative attachments. Read them in any text editor after extraction. No history or chats. Choose retained originals at review.",
+              )}
+            </p>
+            <div className="data-actions">
+              <select
+                aria-label={t("导出空间", "Export space")}
+                disabled={busy}
+                value={exportSpace}
+                onChange={(e) => chooseSpace(e.currentTarget.value)}
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                className="button"
+                disabled={busy || !exportSpace}
+                onClick={() => void run("export")}
+              >
+                {t("核对导出内容", "Review export")}
+              </button>
+            </div>
+          </details>
+        )}
+      </section>
       {projects?.length ? (
         <BackupStudio
           projects={projects}
@@ -272,14 +438,23 @@ export default function BackupDialog({
               {(validation.totalBytes / 1024 / 1024).toFixed(2)} MB · schema{" "}
               {validation.schemaVersion}
             </p>
+            {validation.valid && <DataCoverage value={validation} />}
             {validation.valid && (
               <small title={validation.manifestHash}>
                 SHA-256 · {validation.manifestHash.slice(0, 16)}…
               </small>
             )}
-            {[...validation.issues, ...validation.warnings].map((i, n) => (
+            {validation.issues.map((i, n) => (
               <p key={n}>{i}</p>
             ))}
+            {!!validation.warnings.length && (
+              <details>
+                <summary>{t("查看恢复限制", "Review recovery limits")}</summary>
+                {validation.warnings.map((i, n) => (
+                  <p key={n}>{i}</p>
+                ))}
+              </details>
+            )}
           </div>
         )}
       </section>
@@ -294,6 +469,7 @@ export default function BackupDialog({
               target.projectId,
             ])}
             target={target}
+            projects={projects}
             path={path}
             manifestHash={validation.manifestHash}
             notes={validation.notes}
@@ -360,7 +536,17 @@ export default function BackupDialog({
               ? msg("备份已生成并校验")
               : msg("恢复预演已完成，当前库保持原样")}
           </strong>
-          <p>{report.path}</p>
+          <p>
+            {report.mode === "backup"
+              ? t("备份包", "Backup archive")
+              : t("预演目录", "Preview folder")}{" "}
+            · {report.path}
+          </p>
+          <p>
+            {t("仍在使用当前资料库", "Current library remains active")}
+            {target && " · " + target.name}
+          </p>
+          <DataCoverage value={report} />
           <p>
             {report.files} {msg("个文件 ·")}{" "}
             {(report.totalBytes / 1024 / 1024).toFixed(2)} MB
@@ -368,9 +554,14 @@ export default function BackupDialog({
           <small title={report.manifestHash}>
             SHA-256 · {report.manifestHash.slice(0, 16)}…
           </small>
-          {report.warnings.map((w, i) => (
-            <p key={i}>{w}</p>
-          ))}
+          {!!report.warnings.length && (
+            <details>
+              <summary>{t("查看恢复限制", "Review recovery limits")}</summary>
+              {report.warnings.map((w, i) => (
+                <p key={i}>{w}</p>
+              ))}
+            </details>
+          )}
         </div>
       )}
     </ModalDialog>

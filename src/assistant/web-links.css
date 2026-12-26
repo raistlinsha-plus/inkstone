@@ -1,0 +1,98 @@
+.agent-composer > .web-link-preview {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 3px 7px;
+  padding: 3px 6px 7px;
+  border-bottom: 1px solid var(--ui-line);
+  font-size: 12px;
+  color: var(--ui-muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.web-link-preview[data-paused="false"] svg,
+.web-link-preview .web-link-hosts {
+  color: var(--ui-accent);
+}
+.web-link-preview .web-link-hosts {
+  font-weight: 550;
+  max-width: min(100% - 30px, 35ch);
+}
+.chat-reply .web-read-receipt {
+  margin: 0 0 9px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ui-muted);
+}
+.web-read-receipt > summary,
+.chat-reply .web-read-receipt button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  padding: 4px 6px;
+  min-height: 28px;
+  max-width: 100%;
+  text-align: start;
+  cursor: pointer;
+}
+.web-read-receipt > summary {
+  margin-inline-start: -6px;
+  list-style: none;
+  width: fit-content;
+}
+.web-read-receipt > summary::-webkit-details-marker {
+  display: none;
+}
+.web-read-receipt svg {
+  flex: none;
+}
+.web-read-receipt > summary svg:first-child {
+  color: var(--ui-accent);
+}
+.web-read-receipt > summary span {
+  flex: none;
+}
+.web-read-receipt[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.web-read-receipt > div {
+  margin: 4px 0 10px 6px;
+  border-inline-start: 1px solid var(--ui-line);
+  padding-inline-start: 8px;
+}
+.chat-reply .web-read-receipt button {
+  width: 100%;
+  min-height: 32px;
+}
+.web-link-preview .web-link-hosts,
+.web-read-receipt bdi,
+.web-read-receipt button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.web-read-receipt button span {
+  flex: 1;
+  color: var(--ui-text);
+}
+.web-read-receipt button bdi {
+  max-width: 37%;
+}
+.chat-reply .web-read-receipt :is(summary, button):hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.chat-reply .web-read-receipt :is(summary, button):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}

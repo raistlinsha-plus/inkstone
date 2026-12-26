@@ -310,3 +310,16 @@ test("the map shortcut only passes the selected scope with current, confirmed ev
   click("映射到图谱");
   expect(onMap).toHaveBeenCalledWith(["doc"]);
 });
+
+test("relation view opens an unlinked confirmed value without writing it",async()=>{
+  const state=fixture();
+  state.hash="old";
+  delete state.value.rows.doc.cells.lead.entity;
+  setup();
+  await screen.findByText("旧负责人");
+  click("关系");
+  fireEvent.click(await screen.findByText(/已确认但未关联的值/));
+  click(/补充关联/);
+  await screen.findByLabelText("核对值");
+  expect(state.writes).toBe(0);
+});

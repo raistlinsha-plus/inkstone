@@ -1,21 +1,25 @@
-# Inkstone desktop user guide · v4.0.0
+# Inkstone desktop user guide · v4.7.2
 
-**4.0.0 · Build 10341**　[Release notes](DELIVERY-v4.0.0.en.md) · [Installation and first run](QUICKSTART.en.md) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10352** · [Download 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [Release notes](DELIVERY-v4.7.2.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
-Just installed? [Write a note offline](#first-steps). Have Markdown files already? [Import a copy](#import-files-and-check-for-changes). Connect a model when you want AI help.
+Inkstone is a local study for reading, writing and planning. Work on your Mac and connect services when you need them. The public build requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization.
+
+Just installed? [Write offline](#first-steps). Have Markdown files? [Import a copy](#import-files-and-check-for-changes). Upgrading? [Check a backup](#my-data), then explore [the desk](#local-study).
 
 | I want to… | Go to |
 | --- | --- |
+| Resume work | [Desk and quick notes](#local-study) · [Reading notes](#reading-notes) · [Desk groups](#desk-groups) · [Recovery drafts](#draft-safety) |
+| Research and draft | [Public links and GitHub](#direct-links) · [Write from selected text](#scoped-writing) |
 | Write or draw | [Markdown](#edit-markdown-and-charts) · [Formulas](#write-formulas-and-explore-answer-cards) · [Mind maps](#edit-a-standalone-mind-map) · [Whiteboards](#sketch-a-route-on-a-whiteboard) · [Images](#view-and-create-images) |
-| Chat or ask about notes | [Connect a model](#services-and-privacy) · [Ask about sources](#ask-about-sources) · [Revise a draft](#draft-and-revise-without-sources) · [Memory](#find-a-discussion-and-control-memory) |
+| Chat or ask about notes | [Connect a model](#services-and-privacy) · [Ask about sources](#ask-about-sources) · [Revise a draft](#draft-and-revise-without-sources) · [Edit a question](#edit-question) · [Memory](#find-a-discussion-and-control-memory) |
 | Search and organize | [Search settings](#tune-space-search) · [Properties](#extract-and-verify-properties) · [Graph](#knowledge-graph) · [Wiki](#maintain-knowledge-topics) · [Batch review](#organize-an-existing-collection) |
-| Plan my week | [Tasks and calendar](#tasks-and-calendar) · [Companions](#read-with-a-companion) |
+| Plan my week | [Tasks and calendar](#tasks-and-calendar) · [Gantt](#gantt) · [Companions](#read-with-a-companion) |
 | Compare notes and catch up | [Workbench](#compare-two-proposals-in-the-workbench) · [Source changes](#catch-up-on-changes) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
 | Look after my files | [Back up](#back-up-and-recover) · [Move knowledge](#move-knowledge-between-spaces) · [Connect a tool](#connect-a-local-tool) · [Troubleshoot](#when-a-result-looks-wrong) |
 
 ## First steps
 
-A new, empty installation opens in **AI chat**. Choose **Documents** on the left and open **My documents** to try local files first. Hover over a navigation icon or Tab to it to read the label. Upgrades preserve existing layouts and custom space names.
+An empty library opens at the **Desk**. Choose **Write a note** to start typing, or choose **My documents** on the desk or **Documents** on the left for the steps below. Hover over a navigation icon or Tab to it to read the label. Upgrades preserve existing layouts and custom space names.
 
 1. In **My documents**, choose **New → Document**. Enter “Chasing the sunset”, leave the format at Markdown and select **Create**.
 2. In **Editor**, type “Saturday at 3 pm by the south exit. Bring the tripod.” Press ⌘S, then search for “tripod” with ⌘⇧F. Pick the passage to return to the note.
@@ -25,15 +29,44 @@ A new, empty installation opens in **AI chat**. Choose **Documents** on the left
 
 ### Try a prepared answer offline
 
-Open **My documents → From sources to your first answer → Try the example**. If the section is collapsed, expand its heading. This creates a separate sample space. Its notes contain Chinese text. Search for `阅读活动` (reading activity) and open a result to jump to the original passage. In **Offline chat walkthrough**, choose **Try sample chat**, open a citation and save the sample answer. This exercise uses a prepared answer and works without a model key. Switch back to your own space when you are ready.
+Open **My documents → From sources to your first answer → Try the example**. If the section is collapsed, expand its heading. This creates a separate sample space. Its notes contain Chinese text. Search for `阅读活动` (reading activity) and open a result to jump to the original passage. In **Offline chat walkthrough**, choose **Try sample chat**, open a citation and save the sample answer. This exercise uses a prepared answer and works without a model key. If you change the example, **Create a new practice copy** lets you start over and keep your edits. Switch back to your own space when you are ready.
 
 ### Find your way around
 
-Use search in the top bar or press ⌘⇧F to search note text. In the left sidebar, open **More** to toggle **Put AI chat first** and **Pin search to sidebar**. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
+Use search in the top bar or press ⌘⇧F to search note text. In the left sidebar, open **More → Pins and order** to toggle **Put AI chat first** and **Pin search to sidebar**. The document list and task filters share a divider you can drag to resize. Use the sidebar button at the top left of the window to hide either list. Each remembers its own setting. Calendar opens at full width.
 
 Closing the main window minimizes it to the Dock. Click the Dock icon to resume. Save drafts, forms and image candidates before choosing **Quit** from the Dock menu or pressing ⌘Q.
 
 These steps use the English interface on Mac. The app stores your notes on this computer. When you connect a service for AI features, [review what it receives](#check-what-a-service-receives) before sending.
+
+<a id="local-study"></a>
+
+## Pick up where you left off
+
+Click **Inkstone** at the top left to visit the desk. Your work stays open. Select **Resume** or press Esc to return. Under **More → Open at startup**, choose Desk, Last workspace view, AI chat, Documents, Tasks or Calendar. Last workspace view restores documents, chats, tasks and the calendar. Other views reopen in Documents.
+
+### Keep a quick note
+
+1. Select **Write a note**, check **Save to**, then enter the text. Leave the title blank to use the first line. Press ⌘Return to save, or choose **Save and open** to keep writing. Closing a blank form creates no document.
+2. Reopen Quick note on the same Mac to resume a locally stored draft. If local draft storage fails, save the note or choose **Copy note** and paste it somewhere safe. If a warning appears when closing or quitting, cancel to keep writing. Wait for a pending save before quitting.
+3. If the note was saved but the list did not refresh or the note did not open, retry only that step. If the save result is unknown, check the destination space for the title and first line before trying again.
+4. To capture a thought from another app, enable **Global Quick note (macOS preview)** in settings. It is off by default and requires Inkstone to be running. Choose ⌥⌘N, ⌥⌘J or ⌥⌘K. Switch combinations if another app uses yours. The shortcut returns to the same draft. Saving tries to return focus to your previous app. **Save and open** keeps you in Inkstone.
+
+### Control recent items and reading
+
+- Press ⌘⇧F to open **Search & resume**. **Hide recent** also hides recent items and **Revisit a note** on the desk. Pause position recording to stop automatic resume. **Reading positions and privacy → Clear all reading positions** asks for confirmation before removing positions across spaces.
+- **Revisit a note** suggests an ordinary local note from the current space. Only its title and update time appear until you open it. **Exclude this note** affects suggestions alone. **Reset exclusions** restores eligibility in this space. The control disappears when there are no candidates. Personal tasks continue to span spaces.
+- In appearance settings choose **Rice paper**, **Rainy night** or the system theme. Drag the companion to either edge or collapse it into a bookmark. It becomes less prominent as you type, select or scroll. Reduced motion and growth records are preserved.
+
+<a id="desk-groups"></a>
+
+### Collect related items in a desk group
+
+For a photo walk, keep your route, equipment mind map, location whiteboard and saved planning conversation together. Groups contain references. They neither copy files nor grant a model access.
+
+1. In the space, press ⌘⇧F, open **Desk groups** and choose **Enable desk experiment**. Select **New group**.
+2. Name the group, choose available items from this space, order them with the arrows and choose **Save group**. An item you open becomes **Active**. Choose **Resume** to return to it.
+3. Renaming a note preserves its identity. For an unavailable item, check the trash and whether the space is read-only. Reload before editing a group changed in another window. Removing references or dissolving the group keeps the originals. Turning off the experiment leaves existing groups available for viewing and opening.
 
 ## Import and edit documents
 
@@ -55,7 +88,7 @@ In **My spaces**, search by name and use a row’s **⋯** menu to pin, rename o
 
 1. Choose **Import documents** and select files or a folder. Check the space, destination folder, standalone images, attachments and skipped items. Use paths to tell files with the same name apart. Enable duplicate detection to skip identical content while keeping different files with the same name. Choose **Import copies**. Dropping files from Finder into the window targets the root of the current space.
 2. Text formats include Markdown, TXT, JSON and MMD. Select the option to copy eligible images at relative paths under the source folder, up to 8 MiB per image. Editable text is limited to 32 MiB per note and 32 MiB across at most 2,000 files per batch. Originals and attachments have separate limits. Select overflow files in a new batch.
-3. Open each PDF or DOCX import as an editable note. Check the page order, paragraphs and tables against the original. PDF text is grouped by page and Word text by body paragraph. Scanned pages and embedded pictures do not receive automatic OCR. For a scan without a text layer, first obtain a text copy. Choose **Export retained original** to retrieve a retained file.
+3. Open each PDF or DOCX import as an editable note. Check the page order, paragraphs and tables against the original. PDF text is grouped by page and Word text by body paragraph. Scanned pages and embedded pictures do not receive automatic OCR. For a retained PDF, open single-page recognition, enter the page number and run it locally. Check the text against the page, correct it and append it to the note. The PDF stays intact. Stop waiting or close the panel to leave. Recognition can finish in the background, but late results cannot write to your note. Wait for it to finish before starting another page. Choose **Export retained original** to retrieve a retained file.
 4. For partial failures, choose **Retry failed files**. For a folder, use **Check again and import** to preserve relative image paths. After an interruption, choose **Retry unfinished items**.
 5. In the note’s **… → Check source updates**, start with changed passages and expand the full text if needed. If both copies have changed, compare them before applying an update or choosing **Keep both**.
 
@@ -65,7 +98,32 @@ Open **Search & resume → Reading positions and privacy** to clear all saved po
 
 Save As copies the managed note’s own attachments. Restore missing files or fix their links first.
 
+<a id="draft-safety"></a>
+
+### Review a previous draft
+
+When a saved note has a recovery draft, choose **View disk version**. Switch between **Disk version** and **Previous draft** to compare or copy text. Leaving this read-only preview keeps the draft. Quick note uses separate draft storage.
+
+| Goal | Action |
+| --- | --- |
+| Keep both versions | Choose **Save draft copy and edit**. If the copy was saved but the original draft still needs attention, choose **Continue** to reuse that copy. Then edit the disk version. |
+| Keep writing the draft | Choose **Recover draft**. If the file also changed, use **Save as** or review individual changes in **Compare and merge** when available. |
+| Keep only the file | Choose **Discard previous draft** and confirm only when you no longer need it. This cannot be undone. |
+| Another window has been writing | Protect your input with **Copy content** or **Save as**, then choose **Check again**. If the text was saved but indexing failed, update just the index. |
+
+**View disk version** previews the file. **Load disk version** in a conflict warning replaces your current edits after confirmation. Managed saves check identity, status and version. Check whether the space was archived or the document trashed. Avoid editing the same file simultaneously in another app.
+
+<a id="reading-notes"></a>
+
+### Keep an excerpt and your own thoughts
+
+1. In a saved Markdown document in a managed space, select a passage. Choose **Add thought** or press ⇧⌘J. Check the quotation and add your own interpretation.
+2. Create a new note or confirm an append to another note in the space. Check the quote, time and source in the destination. F8 toggles focused reading. Reading preferences affect display only.
+3. Follow **Back to source**. When a passage has moved or the same words occur twice, compare the surrounding text before relinking. The excerpt survives deletion of the source. Another note with the same name cannot take its place.
+
 ### Edit Markdown and charts
+
+Before replacing a repeated name, page through the matches. Clear any occurrences that should stay as written, check the selected count, then apply the replacements. Review the changes before saving.
 
 Create or open a Markdown note. Use **Editor** to write, **Source** for Markdown or **Split** to compare both. Choose **Insert** or type `/` at the start of a paragraph to add a list, table, JSON, mind map, Mermaid diagram, chart, schedule or calendar. Apply changes inside a block before saving the document with ⌘S. If a preview fails, check the syntax in the source.
 
@@ -150,6 +208,23 @@ Use **Insert → Task** in a Markdown note. For an existing checkbox choose **Tr
 
 **Break work down.** Choose **Add subtask** to nest a step. A task can belong to several lists under **My lists**. Its status follows it between the list, board and Gantt views.
 
+<a id="gantt"></a>
+
+### Reschedule in Gantt
+
+Choose **Tasks → Gantt**, then Day, Week or Month. Plans include both endpoints. Move a Wednesday–Friday bar one day right and check that the preview says Thursday–Saturday. **The due date, time slot and follow-up date stay unchanged.**
+
+| Goal | Pointer | Keyboard |
+| --- | --- | --- |
+| Add a plan | Click one day on an unplanned row or drag across several days | Enter start and end dates in the task details |
+| Move the whole plan | Drag the middle, including on a one-day bar | Focus the bar and press ← or → for one day |
+| Adjust one end | Drag either short vertical handle. The minimum is one day. | Hold Option for the start or Shift for the end and press ← or → |
+| Reorder rows | Drag the dotted grip vertically | Focus the grip and press ↑ or ↓. Nested tasks reorder within the same parent. |
+
+Check the preview. Release to save a drag or press Return to apply keyboard changes. Esc cancels before you commit. Use Undo at the top right after saving. Click a plan bar to enter exact dates.
+
+Drag the **empty part of a planned row** horizontally to pan. Select **Today** to return. Date headings open Calendar. If a bar is missing, check for plans outside the current period. Personal tasks are saved locally. Document tasks write to their Markdown source. Refresh and inspect a changed source, duplicate ID or plan conflict before trying again.
+
 ### Turn a conversation into a task
 
 1. On your own message use **Create tasks from the original message**. For an answer, choose **More answer actions (…) → Create tasks from answer**. Select the sentence that describes the work, then choose **Add selection**.
@@ -204,6 +279,21 @@ Local editing and keyword search work without a key. For remote services, check 
 
 Turning off web search for a turn affects public web queries only. Chat, candidate verification, embeddings and reranking follow their own settings. Routine rewriting, planning and general comparisons can usually proceed without a web lookup. If a time-sensitive or explicit web request cannot be verified, check the warning and sources. Try later or add a reliable note.
 
+<a id="direct-links"></a>
+
+### Read a public link or a GitHub repository
+
+If you have the URL, you can read it directly without a Brave key. Automatic search is a separate service for discovering pages. Answering still requires a chat model.
+
+1. In **AI chat**, paste up to three distinct public HTTPS links as plain text in the current question. Separate them from the question with a space. Code, quotations, hidden Markdown destinations, past messages and local sources do not choose addresses for the reader.
+2. Try “https://github.com/raistlinsha-plus/inkstone What does this project do? Which claims would require inspecting the code?” Review the domains above the input. The preview runs locally. Turn off **Read links** or remove the URL to avoid visiting it.
+3. Sending contacts the destination. For a public GitHub repository home page, Inkstone also contacts `api.github.com` for repository details, the README and root listing. Your chosen model receives the question and selected excerpts. Remote services may charge for the request.
+4. Expand **Pages read**, inspect each source and decide whether to open the original. A directory listing shows names only. Supply relevant source files separately to assess implementation. If the README is missing or only part of a page was read, rely on the sources actually listed.
+
+The reader extracts a limited amount of static text. It does not execute scripts or follow redirects or links in a page. Login pages, private repositories, intranet sites and sensitive parameters are unsuitable. Never paste credentials, tokens or signed URLs. If a read fails, remove unsafe addresses, use the final public URL or paste the text.
+
+Turn and space permissions still apply. A source-only rule, a prohibition or an unverifiable permission blocks access. Changing models, retrying or switching to general chat cannot loosen an existing restriction. Recheck the domains on retry. To keep sensitive text on this Mac, work in the editor and avoid sending it to a remote model.
+
 ### Store or migrate keys
 
 Enter an API key in the settings for chat, embeddings, reranking or Brave Search and choose **Save**. For an existing installation, select the service at its saved address and choose **Import from old Keychain**. If macOS asks for your login keychain password, **Allow** is sufficient for that read. Import saves the key immediately. Repeat for each service you use. You can also enter the key directly. Enter the key again when changing endpoints.
@@ -248,6 +338,16 @@ For a completed answer with local citations, choose **Draft from answer**. Selec
 
 Open **AI chat** or ask a question about a managed note. On a completed answer, choose **Organize answer**, preview the note and citations, and choose a destination space. Select individual actions, edit their titles and due dates, then choose **Apply selected**. Use **Open note** to view the saved result.
 
+<a id="scoped-writing"></a>
+
+## Write from selected text
+
+- **Revise a sentence.** Select text and choose **Rewrite selection**. Review the instruction, text, destination service and cost notice. Only this instruction and selection go into the dedicated rewrite request. Surrounding paragraphs, history, memory, web results, embeddings and reranking stay out. Review the differences and confirm replacement before saving. If the original changed, copy useful suggestions and reselect. Use Source mode for repeated phrases.
+- **Draft from several notes.** Choose **New → Write from sources** or use the document selection actions. Pick one to five notes from the same space. Adjust the range in each and review the actual excerpts before sending. Check the draft and references, then save as a new note. Originals remain intact. The action creates no tasks or decisions automatically.
+- **Resolve an uncertain save.** Keep the preview open and choose **Check and retry**. Inkstone checks the previous title and text against the save receipt and can retry the same save without regenerating. If you edited the draft meanwhile, check the previous result and choose **Save current draft separately**. After a successful save, use **Refresh list only** or open the note. Closing an unsaved preview loses its edits.
+
+Canceling before submission prevents a generation request. Requests already delivered cannot be recalled. After a timeout, check the service record and charges. The selection-only limit applies to this rewrite tool. For regular chat, check sources, history and memory separately.
+
 ## Draft and revise without sources
 
 Ask directly in **AI chat**, or choose **Write** under **Tools** in a narrow window. Select **Draft**, **Revise**, **Message** or **Checklist**. Enter the content, audience and length. Optionally select **Include an image brief** or **Extract to-dos**. **Review in chat** puts the draft in the composer for you to check and send. Generating an image, saving a note and creating tasks each require confirmation. Send any email yourself.
@@ -274,6 +374,19 @@ While a reply is streaming, open another conversation to work on a different que
 
 If a reply stops or loses its connection, use **Regenerate** below that reply. When another chat model is configured, choose **Regenerate with a different model**. In the document sidebar look under **More answer actions (…)**. Retrying sends the original question again and can incur another charge. You can keep composing your next question in the same input field.
 
+<a id="edit-question"></a>
+
+## Edit a question and keep the original conversation
+
+1. In the conversation list, choose **More conversation actions (…) → Rename conversation** on a row. Use a recognizable title such as “Photo walk · station change” and select **Save title**. Archive a conversation to put it away for later.
+2. Find a previous question and choose **Edit question** beside it. Edit in place. Return adds a line. Esc or **Cancel** keeps the original. Finish composing accented or East Asian text before submitting.
+3. Review the original source scope and web restrictions. Any unsent text in the main composer stays in place. Choose **Resend** or press ⌘Return on Mac or Ctrl+Enter. If the question includes a URL, check which domains will be visited before confirming. Another model request can incur charges.
+4. The revised question starts a new branch from the same parent. The earlier question, answer and later turns stay on their old branch. Open **Other branches** and select the last follow-up from the original branch to return. Choose **Regenerate** instead if you want another answer to exactly the same question.
+5. Before leaving, resend or cancel your edit. If the request was not sent, you can keep editing in place. Restore an archived conversation before editing a question.
+6. When an answer includes a Mermaid diagram, check the rendered relationships against its explanation. If a diagram cannot render, inspect its source or ask for corrected Mermaid syntax. A diagram can illustrate a claim without verifying it.
+
+**Delete a conversation.** Save any answers you need first. Choose **More conversation actions (…) → Delete conversation…** on that row. Check the title and counts. Memories and task progress stay available but lose their link to the chat unless you select the option to remove them too. **Delete conversation** removes the chat, answer variants, source snapshots, drafts and related revision drafts. Your documents, companion progress, older backups and exported files remain.
+
 ## Find a discussion and control memory
 
 Open **Search past discussions** from the chat tools. Search for a phrase, part of a reply or a file name. Read the selected reply and branch summary. Use **Open original** for context. Where available, **Use my words this turn** attaches an earlier question for one turn. The discussion can remind you what you were doing. Verify factual amounts in the sources.
@@ -285,6 +398,8 @@ Open **Search past discussions** from the chat tools. Search for a phrase, part 
 **Keep an answer preference.** Open **AI chat → … → Memory and progress**. Choose a scope and expiration. In manual mode, select the progress card you want to resume. Temporary chat skips long-term memory but still sends your question to the selected provider.
 
 ## Tune space search
+
+Use **Search & resume** for note text or narrow a full search to a document. When earlier hits are stale, Inkstone looks for valid replacements. If some results may be missing, narrow the scope, use a more specific term or refresh the index. A fallback to keywords can miss passages with similar meanings but different wording.
 
 If an answer misses a document, choose **Test this question in the space** on the answer, or open **Manage space** beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
 
@@ -405,6 +520,8 @@ From a source note, open the affected topic, compare the changed statements with
 
 ## Compare two proposals in the workbench
 
+One note can provide both support and objections. Select the two distinct passages and inspect each against its original before recording a decision. If the brief covers more than twelve notes, explicitly choose the twelve to compare.
+
 Should your book club meet on the lawn by the river or pay an extra CNY 400 for an indoor space? The 4.0 exercises call these venues North Bank and South Bank.
 
 Create two Markdown notes in the same writable space. Copy each block into a separate note and save both. The comparison runs locally without a model key.
@@ -502,7 +619,19 @@ Open **Models and settings → Workbench and advanced settings → External tool
 
 In the source checkout, build it with `cargo build --locked --release --manifest-path src-tauri/Cargo.toml -p inkstone-cli`. Run `src-tauri/target/release/inkstone-cli --help` for its commands. [Pairing and query examples](EXTERNAL-TOOLS.en.md)
 
+<a id="my-data"></a>
+
 ## Back up and recover
+
+Open **My data and backups** in the document workspace’s space tools.
+
+| Goal | What to check |
+| --- | --- |
+| Keep a library copy before upgrading | Choose **Estimate backup size**. Check the directory, count, missing items and limits. Use a new filename and keep the previous verified ZIP. |
+| Check what can be restored | Compare creation and verification times. Check notes, attachments, recovery drafts, history, reading references and desk groups. Investigate missing links even if counts match. Verify again if the ZIP changed. |
+| Read your notes in another editor | Expand **Portable export · notes and attachments**, select a space and choose **Review export**. Include retained originals as needed. Unzip and open the reading index at the root. Test images and relative links. To import again, choose only the document subfolder. This export omits history and chats. |
+
+Keep external originals and studio files separately. Quick drafts, reading positions, exclusions, device settings, credentials and local tool grants do not transfer in a full backup. Save quick drafts as notes first. Calendar projections and keyword indexes can be rebuilt locally. Regenerating embeddings may involve remote requests and charges.
 
 ### Share only the files you intend
 
@@ -512,14 +641,14 @@ In the source checkout, build it with `cargo build --locked --release --manifest
 
 ### Verify a backup and recover work
 
-Save forms, apply or cancel edits inside blocks and wait for active replies to finish. Open **Spaces and files → Backup and restore rehearsal**. A full backup covers text, attachments, folders, history and recovery drafts across managed spaces. It may also include chats, topics and other local records. Check the verification report. Store backups, external originals and credentials separately. Sharing archives cannot restore a whole library.
+Save forms, apply or cancel edits inside blocks and wait for active replies to finish. Open **My data and backups**. A full backup covers text, attachments, folders, history and recovery drafts across managed spaces. It may also include chats, topics and other local records. Check the verification report. Store backups, external originals and credentials separately. Sharing archives cannot restore a whole library.
 
 1. Select **Choose parent folder**, enter a new ZIP name and select **Create and verify backup**. Check the path and file count. The limit is 50,000 files, 128 MiB per file and 2 GiB total before compression.
 2. First select the local space that should receive the copy. Under **Verify an existing backup**, select a backup ZIP and choose **Verify manifest and files**. Once verified, use **Recover one note** to filter by title or space. You can include a note in the backup’s trash. Check its contents and attachment count, then **Save a new copy**.
 3. The copy goes into the current space. Existing documents stay intact. Single-note recovery copies the note and its own attachments only. History, chunk rules and task-calendar relationships are outside its scope. Check images, links across notes and tasks. Update the index as needed.
 4. For a full rehearsal, choose a parent folder and a new directory name. Select **Create restored copy**. Inspect the result. Inkstone keeps using the original working library. On a different Mac, configure service keys again and rebuild indexes as needed.
 
-Before upgrading, keep the previous app and a matching library snapshot. Save new work and attachments separately before rolling back with the corresponding upgrade record. [Local upgrade and rollback guide](LOCAL-INSTALLATION.md)
+Before upgrading, keep the previous app and a matching library snapshot. Before rolling back, save new work and attachments separately and verify a fresh backup of the current library. A rehearsal does not switch libraries. Never replace new work with an earlier snapshot. [Local upgrade and rollback guide](LOCAL-INSTALLATION.md)
 
 ## When a result looks wrong
 

@@ -1,10 +1,10 @@
-export type Appearance = "system" | "light" | "dark";
+export type Appearance = "system" | "light" | "dark" | "paper" | "rain";
 
 const appearanceKey = "inkstone:appearance";
 const systemQuery = "(prefers-color-scheme: dark)";
 
 function validAppearance(value: unknown): value is Appearance {
-  return value === "system" || value === "light" || value === "dark";
+  return value === "system" || value === "light" || value === "dark" || value === "paper" || value === "rain";
 }
 
 export function getAppearance(): Appearance {
@@ -27,15 +27,16 @@ function applyAppearance(appearance: Appearance) {
       ? window.matchMedia?.(systemQuery).matches
         ? "dark"
         : "light"
-      : appearance;
+      : appearance==="paper" ? "light" : appearance==="rain" ? "dark" : appearance;
 }
 
 export function setAppearance(appearance: Appearance) {
   applyAppearance(appearance);
   try {
     localStorage.setItem(appearanceKey, appearance);
+    return true;
   } catch {
-    // Keep the selection for the current window.
+    return false;
   }
 }
 

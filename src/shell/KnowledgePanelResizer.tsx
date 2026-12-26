@@ -1,4 +1,4 @@
-import { msg } from "../i18n";
+import { msg, translate as t } from "../i18n";
 import { useLayoutEffect, useRef, useState } from "react";
 
 const minWidth = 300;
@@ -45,6 +45,8 @@ export default function KnowledgePanelResizer({
       className="panel-resize"
       role="separator"
       aria-label={msg("知识侧栏宽度")}
+      title={t("方向键调整，Home / End 到边界，双击重置","Arrow keys resize, Home / End set limits, double-click to reset")}
+      onDoubleClick={()=>resize(380)}
       aria-orientation="vertical"
       aria-valuemin={minWidth}
       aria-valuemax={bounds.max}

@@ -1,3 +1,4 @@
+import type { StartQuestion } from "../assistant/types";
 /** App orchestration boundary. Wire names/fields are unchanged; remaining dialogs migrate by domain. */
 import { invoke as transport } from "@tauri-apps/api/core";
 import type { Snapshot as CompanionSnapshot } from "../companion/types";
@@ -33,13 +34,21 @@ type Query = Scope & {
   requestId: string;
 };
 export interface Commands {
-  quick_search_passages: Command<QuickSearchQuery, SearchResult[]>;
+  configure_quick_capture: Command<{ shortcut: string | null }, void>;
+  return_quick_capture_focus: Command<{ stay: boolean }, boolean>;
+  desk_groups: Command<{ projectId: string; query?: string }, import("../space/deskGroups").DeskState>;
+  desk_update: Command<{ projectId: string; revision: number; groups: import("../space/deskGroups").DeskGroup[] }, import("../space/deskGroups").DeskState>;
+  library_backup_estimate: Command<undefined, import("../library/DataCoverage").Estimate>;
+  library_scan_page: Command<{ documentId: string; page: number }, { text: string; jpeg: string }>;
+  quick_search_passages: Command<QuickSearchQuery & { withBudget: true; requestId: string },
+    SearchResult[] | { results: SearchResult[]; warning: string | null }>;
   quick_search_answer: Command<
     { projectId: string | null; general: boolean; conversation: string; turn: string; candidate: string },
     { question: string; text: string; historical: boolean; draftConflict: boolean }
   >;
   quick_search_history: Command<QuickSearchQuery, HistoryHit[]>;
   companion_state: Command<undefined, CompanionSnapshot>;
+  preview_public_links: Command<{ question: string }, { hosts: string[]; offline: boolean; github: boolean } | null>;
   preview_question_scope: Command<import("../assistant/TurnScope").ScopeInput, "chat"|"document">;
   question_needs_document: Command<{question:string;hasHistory:boolean},boolean>;
   local_lookup_choose: Command<
@@ -65,6 +74,10 @@ export interface Commands {
     { citation: { projectId: string; documentId: string; path: string; hash: string; line: number; quote: string } },
     boolean
   >;
+  reading_note_update: Command<{ change: {
+    projectId: string; documentId: string; path: string; expectedHash: string;
+    addition: string; replaces?: string;
+  } }, SaveResult>;
   library_answer_source: Command<
     { documentId: string },
     { document: LibraryDocument; archived: boolean; hash: string; lines: number } | null
@@ -105,6 +118,7 @@ export interface Commands {
       path: string;
       content: string;
       baseHash: string;
+      expected: { content: string; baseHash: string } | null;
       workspaceRoot: string | undefined;
     },
     void
@@ -123,7 +137,7 @@ export interface Commands {
   read_large_page: Command<{ path: string; workspaceRoot: string; page: number; stamp?: string }, { text: string; stamp: string; pages: number; size: number }>;
   create_file: Command<{ path: string; content?: string }, void>;
   discard_draft: Command<
-    { path: string; workspaceRoot?: string; expected?: { content: string; baseHash: string } },
+    { path: string; workspaceRoot?: string; expected: { content: string; baseHash: string } },
     void
   >;
   rename_file: Command<{ oldPath: string; newPath: string }, void>;
@@ -204,6 +218,53 @@ export interface Commands {
   quit_guard_ready: Command<undefined, void>;
   cancel_app_quit: Command<undefined, void>;
   quit_app: Command<undefined, void>;
+  scoped_sources: Command<
+    { projectId: string; ranges: { id: string; start: number; count: number }[] },
+    import("../assistant/scopedWriting").Passage[]
+  >;
+  scoped_generate: Command<
+    {
+      requestId: string;
+      scope: ReturnType<typeof import("../assistant/scopedWriting").approvedScope>;
+      instruction: string;
+      target: import("../assistant/scopedWriting").Recipient;
+    },
+    import("../assistant/scopedWriting").Delivery
+  >;
+  scoped_save_note: Command<
+    {
+      operation: string;
+      projectId: string;
+      title: string;
+      content: string;
+      sources: import("../assistant/scopedWriting").Passage[];
+      checkOnly?: boolean;
+    },
+    LibraryDocument | null
+  >;
+  assistant_delete_impact: Command<
+    { general?: boolean; conversationId: string; expectedRevision: number },
+    [number, number, number]
+  >;
+  assistant_delete: Command<
+    { general?: boolean; conversationId: string; expectedRevision: number;
+      keepMemories: boolean; impact: [number, number, number] },
+    void
+  >;
+  assistant_ask: Command<
+    { [K in keyof StartQuestion]: StartQuestion[K] } & {
+      general?: boolean;
+      conversationId: string;
+      expectedRevision: number;
+      parentTurnId: string | null;
+      regenerateTurnId: string | null;
+    },
+    import("../assistant/types").Conversation
+  >;
+  space_answer_rules: Command<
+    { root: string | null; projectId: string | null },
+    import("../knowledge/SpaceRules").RuleSnapshot
+  >;
 }
 export function invoke<K extends keyof Commands>(
   command: K,

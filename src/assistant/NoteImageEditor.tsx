@@ -11,6 +11,7 @@ import { NoteImageContext } from "./InsertSavedImage";
 type Entry = {
   selection: NoteSelection;
   line: number;
+  context?: string;
   name: string;
   path: string;
 };
@@ -21,6 +22,26 @@ type Change = {
   hash: string;
   warning: string | null;
 };
+
+function Thumbnail({entry}: {entry: Entry}) {
+  const slot = useRef<HTMLSpanElement>(null);
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    if (!slot.current || typeof IntersectionObserver === "undefined") return;
+    let active = true;
+    const observer = new IntersectionObserver(rows => {
+      if (!rows.some(row => row.isIntersecting)) return;
+      observer.disconnect();
+      void invoke<{url:string}>("note_image_reference", {target:entry.selection})
+        .then(data => { if (active) setSrc(data.url); }, () => {});
+    });
+    observer.observe(slot.current);
+    return () => { active = false; observer.disconnect(); };
+  }, [entry]);
+  return <span ref={slot} className="ink-note-thumbnail">
+    {src ? <img src={src} alt="" width="46" height="46"/> : <ImageIcon size={18}/>}
+  </span>;
+}
 
 export default function NoteImageEditor({
   note,
@@ -50,7 +71,7 @@ export default function NoteImageEditor({
       mounted.current = false;
     };
   }, []);
-  async function select(entry: Entry) {
+  async function select(entry: Entry, position = (gallery?.entries.indexOf(entry) ?? -1) + 1) {
     setBusy(true);
     setError("");
     try {
@@ -62,7 +83,8 @@ export default function NoteImageEditor({
       if (mounted.current)
         setReference({
           url: result.url,
-          name: entry.name || entry.path,
+          name: (entry.name || entry.path) + " · #" + position
+            + " · " + t("行","Line") + " " + entry.line + " · " + (entry.context ?? entry.path),
           noteSource: { target: entry.selection, hash: result.hash },
         });
     } catch (e) {
@@ -93,7 +115,7 @@ export default function NoteImageEditor({
                 ? matches[0]
                 : undefined
             : undefined;
-        if (entry) void select(entry);
+        if (entry) void select(entry, result.entries.indexOf(entry) + 1);
       })
       .catch((e) => {
         if (live) setError(systemMessage(String(e)));
@@ -155,17 +177,18 @@ export default function NoteImageEditor({
         </p>
       )}
       {gallery &&
-        gallery.entries.map((e) => (
+        gallery.entries.map((e,i) => (
           <button
             className="note-image-row"
             type="button"
-            key={e.selection.start}
+            key={gallery.revision + "-" + e.selection.start}
             disabled={busy}
             onClick={() => void select(e)}
           >
-            <ImageIcon size={18} />
+            <Thumbnail entry={e}/>
             <span>
-              <strong>{e.name || e.path}</strong>
+              <strong>#{i + 1} · {e.name || e.path}</strong>
+              {e.context && <small>{e.context}</small>}
               <small>
                 {t("第", "Line ")}
                 {e.line}

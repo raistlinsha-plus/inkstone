@@ -61,6 +61,22 @@ export function NoteTools({
       d.id !== current.id &&
       d.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const suffixes = new Map<string, number>();
+  for(const doc of options) {
+    const parts=doc.path.split("/");
+    for(let i=1;i<=parts.length;i++){
+      const suffix=parts.slice(-i).join("/");
+      suffixes.set(suffix,1+(suffixes.get(suffix)??0));
+    }
+  }
+  function distinguish(path:string) {
+    const parts=path.split("/");
+    for(let i=2;i<parts.length;i++){
+      const suffix=parts.slice(-i).join("/");
+      if(suffixes.get(suffix)===1) return suffix;
+    }
+    return path;
+  }
   const label = t("笔记关联", "Note connections");
   async function create() {
     if (typeof rows === "string" || busy) return;
@@ -161,6 +177,8 @@ export function NoteTools({
               <button
                 key={doc.id}
                 title={doc.path}
+                aria-label={displayName(doc.title)}
+                aria-description={distinguish(doc.path)}
                 onClick={() => {
                   try {
                     draft.insert(noteLink(current.path, doc.path, doc.title));
@@ -170,7 +188,7 @@ export function NoteTools({
                   }
                 }}
               >
-                <span>{displayName(doc.title)}</span>
+                <span>{displayName(doc.title)}<small style={{display:"block",overflowWrap:"anywhere",whiteSpace:"normal"}}>{distinguish(doc.path)}</small></span>
                 <Link2 size={16} />
               </button>
             ))}

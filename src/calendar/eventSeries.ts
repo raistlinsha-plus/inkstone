@@ -67,6 +67,18 @@ export function scheduleEvents(e: CalendarEvent, rule: number, count: number) {
     };
   });
 }
+export function seriesTargets(rows:CalendarEvent[], base:CalendarEvent, scope:Scope){
+  const meta=seriesOf(base);
+  if(!meta || scope==="one")return [];
+  return rows.filter(row=>{
+    const s=seriesOf(row);
+    return !!s && s.root===meta.root && !s.exception && s.count===meta.count &&
+      s.rule===meta.rule && row.id!==base.id && row.status==="planned" &&
+      row.allDay===base.allDay && row.timeZone===base.timeZone &&
+      (scope!=="future" || s.index>=meta.index);
+  });
+}
+
 export function saveEvents(
   source: string,
   e: CalendarEvent,
@@ -102,21 +114,7 @@ export function saveEvents(
   const start = diff(base.start, e.start),
     end = diff(base.end, e.end);
   let next = saveCalendarEvent(source, e);
-  for (const row of rows) {
-    const s = seriesOf(row);
-    if (
-      !s ||
-      s.root !== meta.root ||
-      s.exception ||
-      s.count !== meta.count ||
-      s.rule !== meta.rule ||
-      row.id === e.id ||
-      row.status !== "planned" ||
-      row.allDay !== base.allDay ||
-      row.timeZone !== base.timeZone ||
-      (scope === "future" && s.index < meta.index)
-    )
-      continue;
+  for (const row of seriesTargets(rows,base,scope)) {
     next = saveCalendarEvent(next, shift(row, start, end));
   }
   return next;

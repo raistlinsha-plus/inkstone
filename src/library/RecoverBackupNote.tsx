@@ -21,9 +21,11 @@ export type RecoverTarget = {
   projectId: string;
   name: string;
   refresh: () => Promise<void>;
+  open?: (doc:LibraryDocument)=>void;
 };
 export default function RecoverBackupNote({
   target,
+  projects,
   notes,
   path,
   manifestHash,
@@ -32,6 +34,7 @@ export default function RecoverBackupNote({
   onBusy,
 }: {
   target: RecoverTarget;
+  projects?: {id:string; title:string; archived?:boolean}[];
   notes: BackupNote[];
   path: string;
   manifestHash: string;
@@ -42,12 +45,15 @@ export default function RecoverBackupNote({
   const [filter, setFilter] = useState("");
   const [documentId, choose] = useState("");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState<LibraryDocument>();
+  const [destination,setDestination] = useState(target.projectId);
+  const choices=projects?.filter(p=>!p.archived) ?? [{id:target.projectId,title:target.name}];
+  const project=choices.find(p=>p.id===destination) ?? choices[0];
   const flight = useRef(false);
   const request = useRef("");
   function select(id: string) {
     setError("");
-    setSaved("");
+    setSaved(undefined);
     choose(id);
     request.current = id ? crypto.randomUUID() : "";
   }
@@ -56,12 +62,12 @@ export default function RecoverBackupNote({
       .toLocaleLowerCase()
       .includes(filter.trim().toLocaleLowerCase()),
   );
-  const args = { path, manifestHash, documentId, projectId: target.projectId };
-  const preview = useRead(documentId ? JSON.stringify(args) : null, () =>
+  const args = { path, manifestHash, documentId, projectId: project?.id };
+  const preview = useRead(documentId && project ? JSON.stringify(args) : null, () =>
     invoke<Preview>("library_backup_note", args),
   );
   const save = async () => {
-    if (flight.current || busy || !preview?.value || saved) return;
+    if (flight.current || !project || busy || !preview?.value || saved) return;
     flight.current = true;
     onBusy(true);
     setError("");
@@ -73,7 +79,7 @@ export default function RecoverBackupNote({
       });
       if (!result.saved)
         throw Error(t("未取得恢复结果", "Missing recovery result"));
-      setSaved(result.saved.title);
+      setSaved(result.saved);
       await target.refresh();
     } catch (e) {
       setError(systemMessage(String(e)));
@@ -85,10 +91,17 @@ export default function RecoverBackupNote({
   return (
     <section className="backup-section recover-note">
       <h3>{t("找回单篇文档", "Recover one note")}</h3>
+      <label>{t("恢复到空间","Restore to space")}
+        <select value={project?.id ?? ""} disabled={busy || !choices.length}
+          onChange={e=>{ setDestination(e.target.value); select(documentId); }}>
+          {choices.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+      </label>
+      {!project && <p role="alert">{t("没有可写空间，请先恢复或新建空间。","Restore or create a writable space first.")}</p>}
       <p>
         {t(
-          `正文与本篇附件将另存到「${target.name}」。同名文档不会被覆盖。跨文档链接、任务和索引需另行核对。`,
-          `Save a new copy with this note’s attachments in “${target.name}”. Existing notes remain unchanged. Check cross-links, tasks and indexing afterwards.`,
+          `正文与本篇附件将另存到「${project?.title ?? "—"}」。同名文档不会被覆盖。跨文档链接、任务和索引需另行核对。`,
+          `Save a new copy with this note’s attachments in “${project?.title ?? "—"}”. Existing notes remain unchanged. Check cross-links, tasks and indexing afterwards.`,
         )}
       </p>
       <div className="path-picker">
@@ -144,7 +157,8 @@ export default function RecoverBackupNote({
           {saved ? (
             <p role="status">
               {t("已另存为 ", "Saved as ")}
-              {saved}
+              {saved.title} · {t("请核对跨文档链接、任务与附件。","Check links, tasks and attachments.")}
+              {target.open && <button type="button" disabled={busy} onClick={()=>target.open?.(saved)}>{t("打开副本","Open copy")}</button>}
             </p>
           ) : (
             <button

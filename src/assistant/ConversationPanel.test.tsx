@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { setLanguagePreference } from "../i18n";
 import { ConversationTimeline, EvidencePreview } from "./ConversationPanel";
@@ -30,6 +30,7 @@ function timeline(
   history?: { answers: ChatResponse[]; recover: (instruction: string, answer: string) => void },
   recovery?: { retry: (turn: Turn, model?: string) => void; archived?: boolean },
   rules?: { onTest: (question: string, project: string, answer: string) => void; previousProject: string },
+  edit?: { submit: (turn: Turn, question: string) => boolean | Promise<boolean>; dirty: (value: boolean) => void },
 ) {
   const createdAt = "2026-01-01T00:00:00Z";
   const conversation: Conversation = {
@@ -64,6 +65,11 @@ function timeline(
     ],
   };
   const turn = conversation.turns[0];
+  if (edit) {
+    turn.sources = { projectId: "original", documentIds: ["note-a"] };
+    turn.webAccess = "local-only";
+    conversation.turns.push({ ...turn, id: "sibling", question: "另一条分支" });
+  }
   if (rules) turn.sources = { projectId: rules.previousProject };
   if (recovery) {
     Object.assign(turn.candidates[0], {status: "failed", modelReference: "model-a", error: "连接中断"});
@@ -104,7 +110,8 @@ function timeline(
       onRecoverDraft={history?.recover}
       onRetry={recovery?.retry ?? noop}
       retryModels={recovery && [{reference:"model-a",label:"Model A"},{reference:"model-b",label:"Model B"}]}
-      onEdit={noop}
+      onEdit={edit?.submit ?? noop}
+      onQuestionEditChange={edit?.dirty}
       onSelect={noop}
       onBranch={noop}
       onError={noop}
@@ -204,7 +211,7 @@ test("answer provenance opens the submitted evidence, and a flagged claim opens 
     ],
     evidence,
   );
-  const flagged = screen.getByRole("button", { name: "查看引用 2" });
+  const flagged = screen.getByRole("button", { name: /^查看引用 2 · .* L[0-9]+/ });
   fireEvent.click(flagged);
   expect(onOpen).toHaveBeenLastCalledWith(
     expect.objectContaining({ external: second }),
@@ -478,4 +485,125 @@ test("a missing objection is visible without expanding the local route receipt",
   fireEvent.click(summary);
   expect(summary.parentElement!.hasAttribute("open")).toBe(true);
   expect(screen.getByText("已参考专题中的原文")).toBeTruthy();
+});
+
+test("reading exposes keyboard-accessible gaps and acknowledges the partial four-line record", () => {
+  setLanguagePreference("zh-CN");
+  timeline({text:"总结",finishReason:"stop",sources:[],warning:null,trace:{
+    route:"read",steps:[],unread:[],
+    reading:{sentChars:120,totalChars:250,next:120,start:0,hash:"v1",full:false},
+    outline:{reached:2,total:8,gaps:[10,30,50,80]},
+  }});
+  const summary=screen.getByText(/本轮涉及章节/);
+  fireEvent.click(summary);
+  expect(summary.closest("details")?.open).toBe(true);
+  expect(screen.getByText("L80")).toBeTruthy();
+  expect(screen.getByText(/列表未覆盖全部未读章节/)).toBeTruthy();
+});
+
+test("an explicit web read has one expandable receipt and opens the chosen excerpt", () => {
+  const pages = ["仓库信息", "README"].map((label, i) => ({
+    kind: "web" as const, id: "web-" + i, citation: i + 1, label,
+    excerpt: label + " excerpt", url: "https://github.com/test/repo" + (i ? "#readme" : ""),
+  }));
+  const onOpen = timeline({
+    finishReason: "stop", text: "说明 [2]。", sources: [], warning: null,
+    externalSources: pages, trace: {route: "web", steps: ["读取仓库 · 已取得 2 份资料"], unread: []},
+  });
+  fireEvent.click(screen.getByText(/已读取网页/));
+  const receipt = screen.getByText(/已读取网页/).closest("details")!;
+  fireEvent.click(within(receipt).getByRole("button", {name: /README/}));
+  expect(onOpen).toHaveBeenCalledWith(
+    expect.objectContaining({external: pages[1]}), expect.arrayContaining([expect.objectContaining({external: pages[0]})]), expect.any(HTMLButtonElement),
+  );
+  expect(screen.queryByText("直接回答 · 本轮未附来源")).toBeNull();
+});
+
+function editableTimeline(submit: (turn: Turn, value: string) => boolean | Promise<boolean>) {
+  const dirty = vi.fn();
+  const answer: ChatResponse = { text: "资料原文", finishReason: "stop", sources: [], warning: null };
+  timeline(answer, undefined, undefined, true, undefined,
+    { answers: [answer, answer], recover: vi.fn() }, undefined, undefined, { submit, dirty });
+  const edit = screen.getAllByRole("button", { name: "修改问题并分支" })[1];
+  expect(edit.textContent).toContain("修改问题");
+  fireEvent.click(edit);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "修改原问题" });
+  const resend = screen.getByRole<HTMLButtonElement>("button", { name: "重新发送" });
+  return { dirty, input, resend };
+}
+
+test("edits a previous turn in place and locks candidates and branches until cancellation", async () => {
+  const submit = vi.fn(() => true);
+  const { dirty, input, resend } = editableTimeline(submit);
+  expect(input.value).toBe("此前的请求 1");
+  expect(input).toBe(document.activeElement);
+  expect(resend.disabled).toBe(true);
+  expect(screen.getByText(/本轮不读取网页/)).toBeTruthy();
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "回答候选 整理两份资料。" }).disabled).toBe(true);
+  fireEvent.click(screen.getByText("其他问题分支"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /另一条分支/ }).disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "   " } });
+  expect(resend.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "超".repeat(1501) } });
+  expect(resend.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: "改过的请求" } });
+  expect(dirty).toHaveBeenLastCalledWith(true);
+  expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(submit).not.toHaveBeenCalled();
+  expect(dirty).toHaveBeenLastCalledWith(false);
+  expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+  expect(screen.getByText("此前的请求 1")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: /另一条分支/ }).disabled).toBe(false);
+  const trigger = screen.getAllByRole("button", { name: "修改问题并分支" })[1];
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(screen.queryByRole("textbox", { name: "修改原问题" })).toBeNull();
+});
+
+test("ignores IME confirmation and submits the original source and branch only once", async () => {
+  let finish!: (sent: boolean) => void;
+  const submit = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  const { dirty, input } = editableTimeline(submit);
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "  补一项日期\n核对原文  " } });
+  fireEvent.keyDown(input, { key: "Escape" });
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  fireEvent.compositionEnd(input);
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true, keyCode: 229 });
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  fireEvent.keyUp(input, { key: "Enter" });
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  fireEvent.keyDown(input, { key: "Enter", metaKey: true });
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit).toHaveBeenCalledWith(expect.objectContaining({
+    id: "prior1", parentTurnId: "prior0", question: "此前的请求 1",
+    sources: { projectId: "original", documentIds: ["note-a"] }, webAccess: "local-only",
+  }), "补一项日期\n核对原文");
+  expect(input.readOnly).toBe(true);
+  await act(async () => finish(true));
+  expect(screen.queryByRole("textbox", { name: "修改原问题" })).toBeNull();
+  expect(dirty).toHaveBeenLastCalledWith(false);
+  expect(screen.getByText("此前的请求 1")).toBeTruthy();
+});
+
+test("keeps the edit on a declined send or failure and permits retry", async () => {
+  const submit = vi.fn<() => Promise<boolean>>().mockResolvedValueOnce(false)
+    .mockRejectedValueOnce(new Error("native failure")).mockResolvedValueOnce(true);
+  const { dirty, input, resend } = editableTimeline(submit);
+  fireEvent.change(input, { target: { value: "保存我的改动" } });
+  fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
+  await screen.findByText("未发送，修改仍保留。");
+  expect(input.value).toBe("保存我的改动");
+  expect(dirty).toHaveBeenLastCalledWith(true);
+  fireEvent.click(resend);
+  await screen.findByText("未发送，修改仍保留。");
+  expect(input.value).toBe("保存我的改动");
+  expect(document.activeElement).toBe(input);
+  fireEvent.click(resend);
+  await waitFor(() => expect(screen.queryByRole("textbox", { name: "修改原问题" })).toBeNull());
+  expect(submit).toHaveBeenCalledTimes(3);
 });

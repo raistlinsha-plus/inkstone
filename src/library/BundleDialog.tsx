@@ -10,6 +10,7 @@ import "./delivery.css";
 type Preview = {
   files: string[];
   documents: number;
+  originals: number;
   warnings: string[];
   bytes: number;
   digest: string;
@@ -26,7 +27,7 @@ export default function BundleDialog({
   onClose: () => void;
 }) {
   const [linked, setLinked] = useState(false);
-  const [originals, setOriginals] = useState(!documentId);
+  const [originals, setOriginals] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +69,7 @@ export default function BundleDialog({
         {title} ·{" "}
         {documentId
           ? t("本文与嵌入图片", "This note and embedded images")
-          : t("空间内全部可用文档", "All available notes in the space")}
+          : t("空间内全部可用文档、附件及阅读目录", "Available notes, attachments and a reading index")}
       </p>
       <div className="bundle-options">
         {documentId && (
@@ -124,8 +125,8 @@ export default function BundleDialog({
             <div className="bundle-warning">
               <strong>
                 {t(
-                  "以下本地链接无法在导出包中打开",
-                  "These local links will not open in the ZIP",
+                  "请核对未打包的链接或版本已变化的出处",
+                  "Review omitted links or changed source revisions",
                 )}
               </strong>
               {preview.warnings.map((w) => (
@@ -143,6 +144,13 @@ export default function BundleDialog({
       {(error || response?.error) && (
         <p role="alert">{error || response?.error}</p>
       )}
+      {preview && <div className={originals ? "panel-warning" : "muted"} role="status">
+        {originals ? t("含原件", "Originals included") + " · " + preview.originals : t("不含原件", "No originals")}
+        {documentId && " · " + t("关联文档", "Linked notes") + " " + Math.max(0, preview.documents - 1)}
+        {(linked || originals) && <button className="text-button" disabled={busy} onClick={() => {setOriginals(false);setLinked(false);setError("")}}>
+          {t("仅正文与嵌入图片", "Notes and embedded images only")}
+        </button>}
+      </div>}
       <div className="modal-actions">
         <button
           className="button"

@@ -139,6 +139,12 @@ function layoutMermaid() {
   svg.style.margin = fullCanvas ? `${Math.max(12, (host.clientHeight - height) / 2)}px auto` : "12px auto";
   notify("size", { height: height + 28 + (width > host.clientWidth ? 16 : 0) });
 }
+function reportBounds() {
+  const node = host.querySelector<SVGGElement>('[data-source-node][aria-pressed="true"]');
+  if (!node) return;
+  const r = node.getBoundingClientRect();
+  notify("node-bounds", { id: node.dataset.sourceNode, x:r.left+r.width/2, y:r.bottom, top:r.top });
+}
 function refreshPanCursor() {
   const overflow =
     host.scrollWidth > host.clientWidth + 1 ||
@@ -215,12 +221,13 @@ window.addEventListener("message", async (event) => {
       for (const el of host.querySelectorAll<SVGGElement>("[data-source-node]")) {
         const active = el.dataset.sourceNode === data.id;
         el.setAttribute("aria-pressed", String(active));
-        el.setAttribute("tabindex", active ? "0" : "-1");
+        el.setAttribute("tabindex", active || (!data.id && el === host.querySelector("[data-source-node]")) ? "0" : "-1");
         if (active && data.focus === true) {
           el.focus({ preventScroll: true });
           notify("node-focused");
         }
       }
+      reportBounds();
       return;
     }
     if (data.action === "export") {
@@ -343,6 +350,9 @@ window.addEventListener("message", async (event) => {
         color: () => "var(--markmap-branch)",
       });
       map = localMap;
+      // D3's default SVG extent can read an unresolved percentage while
+      // WebKit lays out a newly inserted diagram. Use the live frame size.
+      localMap.zoom.extent((): [[number,number],[number,number]]=>[[0,0],[Math.max(1,innerWidth),Math.max(1,innerHeight-4)]]);
       localMap.zoom.scaleExtent([0.005, 16]);
       localMap.zoom.on("start.inkstone", (event) => {
         if (map === localMap && event.sourceEvent?.type === "mousedown")
@@ -359,6 +369,7 @@ window.addEventListener("message", async (event) => {
           scale: event.transform.k,
         };
         notify("viewport", { ...mapViewport, remember: !!event.sourceEvent });
+        if (data.interactiveNodes) requestAnimationFrame(reportBounds);
       });
       const style = localMap.styleNode.node();
       if (style && styleNonce) {
@@ -395,6 +406,7 @@ window.addEventListener("message", async (event) => {
           group.setAttribute("aria-label", group.textContent?.trim() || id);
           group.addEventListener("keydown", (event) => {
             if (event.isComposing || event.keyCode === 229 || event.altKey) return;
+            if (event.key === "Escape") notify("clear-node");
             if (event.key.startsWith("Arrow")) {
               event.preventDefault();
               const direction = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
@@ -423,8 +435,10 @@ window.addEventListener("message", async (event) => {
           (Element & { __data__?: any }) | null;
         if (map === localMap && node?.__data__?.payload?.sourceId) {
           if (data.interactiveNodes) (node as SVGGElement).focus({ preventScroll: true });
-          notify("node", { id: node.__data__.payload.sourceId });
-        }
+          if (data.interactiveNodes && event.detail >= 2) {
+            notify("node-action", { id: node.__data__.payload.sourceId, action:"rename" });
+          } else notify("node", { id: node.__data__.payload.sourceId });
+        } else if (data.interactiveNodes) notify("clear-node");
       });
     } else throw new Error("不支持的本地图表类型。");
     if (!current()) return;

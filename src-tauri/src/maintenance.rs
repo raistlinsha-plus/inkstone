@@ -205,6 +205,7 @@ impl Drop for SnapshotGuard {
     }
 }
 pub mod note;
+pub mod portable_data;
 const FORMAT: u32 = 4;
 const STORES: [&str; 3] = ["assistant.sqlite3", "companion.sqlite3", "wiki.sqlite3"];
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
@@ -257,6 +258,8 @@ struct Manifest {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupReport {
+    checked_at: i64,
+    coverage: Option<portable_data::Coverage>,
     path: String,
     files: usize,
     total_bytes: u64,
@@ -268,6 +271,8 @@ pub struct BackupReport {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupValidation {
+    checked_at: i64,
+    coverage: Option<portable_data::Coverage>,
     notes: Vec<note::Note>,
     valid: bool,
     path: String,
@@ -562,6 +567,41 @@ fn recheck_sources(
     }
     Ok(())
 }
+fn snapshot_drafts(
+    data: &Path,
+    documents: Vec<library::Document>,
+    sources: &mut Vec<(String, PathBuf)>,
+    mut resolve: impl FnMut(&str) -> Result<PathBuf, String>,
+) -> Result<Vec<DraftLocation>, String> {
+    let mut roots = HashMap::<String, Workspace>::new();
+    let mut drafts = Vec::new();
+    for d in documents {
+        files::validate_relative(&d.path)?;
+        let ws = match roots.entry(d.project_id.clone()) {
+            std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::hash_map::Entry::Vacant(entry) => entry.insert(Workspace {
+                root: resolve(&d.project_id)?,
+                db: PathBuf::new(),
+            }),
+        };
+        let path = files::draft_path(data, ws, &d.path);
+        match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(err(e)),
+            Ok(m) if m.file_type().is_symlink() => return Err("草稿不能是符号链接".into()),
+            Ok(m) if !m.is_file() => return Err("恢复草稿不是普通文件".into()),
+            Ok(_) => (),
+        }
+        let entry = format!(
+            "drafts/{}",
+            path.file_name().ok_or("草稿名称无效")?.to_string_lossy()
+        );
+        sources.push((entry.clone(), path));
+        drafts.push(DraftLocation { entry, project: d.project_id, path: d.path });
+    }
+    Ok(drafts)
+}
+
 pub fn create_backup(data: &Path, target: &Path) -> Result<BackupReport, String> {
     create_backup_with_hook(data, target, |_| Ok(()))
 }
@@ -637,7 +677,7 @@ fn create_backup_with_hook(
         }
         add_source(&mut sources, data, &data.join("library/projects"))?;
         add_source(&mut sources, data, &data.join("library/history"))?;
-        let view = library::list(data)?;
+        let view = library::list_from_catalog(&c)?;
         let rules = crate::chunk_manager::portable::export(data, &view)?;
         if let Some(bytes) = &rules {
             let path = stage.join(crate::chunk_manager::portable::ENTRY);
@@ -646,34 +686,11 @@ fn create_backup_with_hook(
             output.sync_all().map_err(err)?;
             sources.push((crate::chunk_manager::portable::ENTRY.into(), path));
         }
-        let mut drafts = vec![];
-        for d in view.documents {
-            let root = library::project_root(data, &d.project_id)?;
-            let ws = Workspace {
-                root,
-                db: PathBuf::new(),
-            };
-            let path = files::draft_path(data, &ws, &d.path);
-            if path.is_file() {
-                let entry = format!(
-                    "drafts/{}",
-                    path.file_name().ok_or("草稿名称无效")?.to_string_lossy()
-                );
-                if fs::symlink_metadata(&path)
-                    .map_err(err)?
-                    .file_type()
-                    .is_symlink()
-                {
-                    return Err("草稿不能是符号链接".into());
-                }
-                sources.push((entry.clone(), path));
-                drafts.push(DraftLocation {
-                    entry,
-                    project: d.project_id,
-                    path: d.path,
-                });
-            }
-        }
+        // Cache canonical roots only inside this scan. Final membership,
+        // content and catalogue checks below must still inspect live data.
+        let drafts = snapshot_drafts(data, view.documents, &mut sources, |project| {
+            library::existing_project_root(&c, data, project)
+        })?;
         sources.sort_by(|a, b| a.0.cmp(&b.0));
         if sources.len() > MAX_FILES {
             return Err("备份超过50000个文件".into());
@@ -681,10 +698,10 @@ fn create_backup_with_hook(
         let mut entries = vec![];
         let mut total = 0;
         for (name, path) in &sources {
-            let (size, sha256) = hash_file(path)?;
+            let (size, sha256) = hash_file(path).map_err(|e| format!("{name} · {e}"))?;
             total += size;
             if total > MAX_TOTAL {
-                return Err("备份超过2 GB限制".into());
+                return Err(format!("备份超过 2 GiB 限制 · {name}"));
             }
             entries.push(Entry {
                 path: name.clone(),
@@ -741,7 +758,7 @@ fn create_backup_with_hook(
         // An external editor does not enter the application gate. Recheck all earlier
         // files and directory membership after the entire archive has been validated.
         recheck_sources(data, &sources, &manifest, &members, &catalog_hash)?;
-        if crate::chunk_manager::portable::export(data, &library::list(data)?)? != rules {
+        if crate::chunk_manager::portable::export(data, &library::list_from_catalog(&c)?)? != rules {
             return Err("备份期间切片规则发生变化，请重试".into());
         }
         if auxiliary_members(data)? != auxiliary_names {
@@ -757,6 +774,8 @@ fn create_backup_with_hook(
         // A hard link publishes without replacing a concurrently created target.
         fs::hard_link(&archive, &target).map_err(|_| "无法发布备份，目标可能已存在或磁盘不支持")?;
         Ok(BackupReport {
+            checked_at: validation.checked_at,
+            coverage: validation.coverage,
             path: target.display().to_string(),
             files: manifest.files.len(),
             total_bytes: total,
@@ -795,7 +814,7 @@ fn inspect(zip: &mut ZipArchive<File>, manifest: &Manifest) -> Result<(), String
         }
         total = total.checked_add(e.size).ok_or("备份大小无效")?;
         if total > MAX_TOTAL || e.size > MAX_FILE {
-            return Err("备份文件大小超限".into());
+            return Err(format!("备份文件大小超限 · {}", e.path));
         }
     }
     if !known.contains_key("library/catalog.sqlite3") {
@@ -1016,6 +1035,8 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
             restored_catalog_check(&stage, m)?;
             crate::chunk_manager::portable::import(&stage, None)?;
             Ok(BackupValidation {
+                coverage: Some(portable_data::coverage(&stage, m)?),
+                checked_at: now(),
                 notes: note::catalogue(&stage.join("library/catalog.sqlite3"))?,
                 valid: true,
                 path: path.display().to_string(),
@@ -1034,6 +1055,8 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
     match outcome {
         Ok(report) => Ok(report),
         Err(error) => Ok(BackupValidation {
+            checked_at: now(),
+            coverage: None,
             notes: vec![],
             valid: false,
             path: path.display().to_string(),
@@ -1047,13 +1070,24 @@ pub fn validate_backup(path: &Path) -> Result<BackupValidation, String> {
         }),
     }
 }
+#[cfg(test)]
 pub fn restore_backup(path: &Path, target: &Path, data: &Path) -> Result<BackupReport, String> {
-    restore_backup_with_hook(path, target, data, || Ok(()))
+    restore_backup_with_hook(path, target, data, None, || Ok(()))
+}
+
+pub fn restore_verified_backup(
+    path: &Path,
+    target: &Path,
+    data: &Path,
+    expected: &str,
+) -> Result<BackupReport, String> {
+    restore_backup_with_hook(path, target, data, Some(expected), || Ok(()))
 }
 fn restore_backup_with_hook(
     path: &Path,
     target: &Path,
     data: &Path,
+    expected: Option<&str>,
     before_publish: impl FnOnce() -> Result<(), String>,
 ) -> Result<BackupReport, String> {
     let target = parent_target(target)?;
@@ -1064,11 +1098,17 @@ fn restore_backup_with_hook(
         return Err("恢复预演目录必须位于当前应用资料目录之外".into());
     }
     with_checked_archive(path, |zip, m, raw| {
+        // Check the archive actually being read, even if a valid file was
+        // replaced by another valid backup after the review dialog opened.
+        if expected.is_some_and(|hash| hash != files::hash(raw)) {
+            return Err("所选备份已变化，请重新校验后再预演。".into());
+        }
         let stage = target.with_file_name(format!(".inkstone-restore-{}", uuid::Uuid::new_v4()));
         private_directory(&stage, false)?;
         let result = (|| {
             extract(zip, m, &stage)?;
             restored_catalog_check(&stage, m)?;
+            let coverage = portable_data::coverage(&stage, m)?;
             crate::chunk_manager::portable::import(&stage, Some(&target))?;
             // Recovery draft filenames depend on the workspace root, so rebind to the final new root.
             for d in &m.drafts {
@@ -1100,6 +1140,8 @@ fn restore_backup_with_hook(
                 return Err(err(error));
             }
             Ok(BackupReport {
+                coverage: Some(coverage),
+                checked_at: now(),
                 path: target.display().to_string(),
                 files: m.files.len(),
                 total_bytes: m.files.iter().map(|e| e.size).sum(),
@@ -1119,6 +1161,50 @@ fn restore_backup_with_hook(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn draft_scan_resolves_two_roots_for_ten_thousand_documents() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let other = library::create_project(data, "other").unwrap().id;
+        let ids = ["inbox", other.as_str()];
+        let seed = library::create_document(data, "inbox", "draft.md", "body").unwrap();
+        let c = library::conn(data).unwrap();
+        fs::create_dir_all(data.join("drafts")).unwrap();
+        let mut docs = Vec::new();
+        let mut expected = Vec::new();
+        let roots = ids.map(|id| Workspace {
+            root: library::project_root(data, id).unwrap(),
+            db: PathBuf::new(),
+        });
+        for i in 0..10_000 {
+            let mut doc = seed.clone();
+            doc.id = format!("doc-{i}");
+            doc.project_id = ids[i % 2].to_owned();
+            doc.path = format!("documents/{}/note.md", doc.id);
+            if i % 1001 == 0 {
+                let path = files::draft_path(data, &roots[i % 2], &doc.path);
+                fs::write(&path, format!("draft {i}")).unwrap();
+                expected.push((doc.project_id.clone(), doc.path.clone(), path));
+            }
+            docs.push(doc);
+        }
+        let mut calls = 0;
+        let mut sources = Vec::new();
+        let drafts = snapshot_drafts(data, docs, &mut sources, |id| {
+            calls += 1;
+            library::existing_project_root(&c, data, id)
+        }).unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(drafts.len(), expected.len());
+        assert_eq!(sources.len(), expected.len());
+        for ((draft, (name, source)), (project, path, file)) in drafts.iter().zip(sources).zip(expected) {
+            assert_eq!(draft.project, project);
+            assert_eq!(draft.path, path);
+            assert_eq!(draft.entry, name);
+            assert_eq!(source, file);
+        }
+    }
+
     #[test]
     fn snapshot_drains_accepted_writes_and_reopens_admission() {
         let d = tempfile::tempdir().unwrap();
@@ -1557,7 +1643,9 @@ mod tests {
         let good = out.path().join("good.zip");
         create_backup(data.path(), &good).unwrap();
         let restore = out.path().join("restore");
-        assert!(restore_backup_with_hook(&good, &restore, data.path(), || {
+        assert!(restore_verified_backup(&good, &restore, data.path(), "old").is_err());
+        assert!(!restore.exists());
+        assert!(restore_backup_with_hook(&good, &restore, data.path(), None, || {
             fs::create_dir(&restore).unwrap();
             fs::write(restore.join("keep"), b"concurrent directory").unwrap();
             Ok(())

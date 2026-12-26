@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import Titlebar from "./shell/Titlebar";
 import {
   documentCount,
@@ -9,6 +9,7 @@ import {
   systemMessage,
   translate,
   initializeLocale,
+  localeReady,
   msg,
   resolveLanguage,
   setLanguagePreference,
@@ -46,6 +47,14 @@ const settings: Settings = {
   hasEmbeddingKey: false,
   hasRerankKey: false,
 };
+// Most tests exercise synchronous lookups after startup. Cold activation is tested separately.
+beforeAll(async () => {
+  setLanguagePreference("ja");
+  await localeReady();
+  await setLanguagePreference("zh-CN");
+  await localeReady();
+  localStorage.clear();
+});
 afterEach(() => {
   cleanup();
   setLanguagePreference("zh-CN");

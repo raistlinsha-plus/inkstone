@@ -180,3 +180,22 @@ test("table and source drafts survive mode unmounts by stable block identity but
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(apply).not.toHaveBeenCalled();
 });
+
+test.each(["bar","line","pie"] as const)("keeps missing, zero and long category labels distinct in %s",type=>{
+  const data=parseChart(chartTemplate);
+  const name="长分类 · 第一组项目计划与实际对照";
+  data.type=type;
+  data.x.values[0]=name;
+  data.series[0].values=[0,null,138,180];
+  const ui=render(<Chart source={JSON.stringify(data)} onApply={vi.fn()}/>);
+  expect(screen.getByText(/零值 1.*缺失 1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"数据表"}));
+  const rows=screen.getByRole("table").querySelectorAll("tbody tr");
+  expect(rows[0].textContent).toContain(name);
+  expect(rows[0].querySelector("td")?.textContent).toBe("0");
+  expect(rows[1].querySelector("td")?.textContent).toBe("缺失");
+  const text=ui.container.querySelector(".chart-description pre");
+  expect(text?.textContent).toContain(name+"：收入 0");
+  expect(text?.textContent).toContain("收入 缺失");
+  expect(text?.getAttribute("tabindex")).toBe("0");
+});
