@@ -43,6 +43,7 @@ em{color:var(--green);font-style:normal;white-space:nowrap}
 .buttons .ic:last-child{margin-left:0}
 .solid{background:var(--green);color:var(--on);border:1px solid transparent}
 .outline{border:1px solid var(--line);background:var(--panel)}
+.requirements span{white-space:nowrap}
 .requirements{display:inline-block;margin:14px 0 0;font-size:13px;color:var(--ink);font-weight:450}
 #screens{margin:36px auto 0;width:min(940px,75%);position:relative}
 .tray,.modes{display:flex;align-items:center;gap:4px}
@@ -85,6 +86,13 @@ small{font-size:13px;color:var(--muted)}
 .schematic input{width:18px;height:18px;margin:0;flex-shrink:0}
 .schematic input,.schematic label{cursor:pointer}
 .schematic :checked+label{text-decoration:line-through;color:var(--muted)}
+.release-overview img{height:auto;width:100%;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);cursor:zoom-in}
+.release-overview figcaption{margin-top:16px;text-align:center}
+.release-overview div>p:not(.sectiontag){font-size:16px;margin:14px 0;color:var(--muted)}
+.release-overview nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:22px}
+.release-overview figcaption a,.release-overview nav a{white-space:nowrap}
+.spread p a,.facts p a{text-decoration:underline;text-decoration-color:var(--line)}
+.spread p a:hover,.facts p a:hover{text-decoration-color:currentColor}
 .study img{height:auto;width:100%}
 .study{text-align:center}
 .study button{margin-top:14px;color:var(--green);font-weight:550;font-size:15px;padding:4px 12px;text-decoration:underline;text-underline-offset:5px}
@@ -157,6 +165,11 @@ footer .wordmark{font-size:19px}
  .buttons a{padding:0 10px;font-size:13px}
  .mast nav{font-size:13px;gap:9px}.mast .wordmark img{width:26px;height:26px}.mast .wordmark{font-size:18px}
  .switch .ic{display:none}
- .requirements{font-size:11px}
+ .requirements{font-size:11px;text-wrap:balance}
+ .tray button{white-space:nowrap}
+}
+@media(max-width:360px){
+ .buttons .ic{display:none}
+ .tray button{padding-inline:3px;letter-spacing:-.02em}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::after,*::before{transition:none!important}}
