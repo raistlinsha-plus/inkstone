@@ -173,3 +173,66 @@ footer .wordmark{font-size:19px}
  .tray button{padding-inline:3px;letter-spacing:-.02em}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::after,*::before{transition:none!important}}
+.card-trial {
+  color:var(--ink);
+  padding:clamp(18px,3.1vw,36px);
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  text-align:left;
+}
+.card-trial header {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px 14px;
+}
+.card-trial header strong {font-size:20px}
+.card-trial [hidden] {display:none}
+.card-trial small:not([hidden]) {display:block;color:var(--muted);font-size:14px}
+#trial-modes:not([hidden]) {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+  padding:4px;
+  width:fit-content;
+  border-radius:10px;
+  background:var(--paper);
+  border:1px solid var(--line);
+}
+#trial-modes button {
+  border-radius:7px;
+  padding:7px 12px;
+  font-size:14px;
+  color:var(--muted);
+  line-height:1.5;
+  font-weight:550;
+}
+#trial-modes button[aria-pressed=true] {background:var(--tint);color:var(--green)}
+#trial-modes button:hover {color:var(--green)}
+#trial-result {margin:24px 0;min-height:9.5em}
+#trial-result h3 {font-size:14px;font-weight:600;color:var(--green);margin:0}
+#trial-result blockquote {
+  border-left:3px solid var(--green);
+  margin:12px 0;
+  padding-left:16px;
+  font-size:clamp(18px,2vw,23px);
+  line-height:1.55;
+  text-wrap:pretty;
+}
+.trial-decision {
+  display:flex;
+  gap:8px 16px;
+  align-items:baseline;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+  font-size:15px;
+}
+.trial-decision b {white-space:nowrap}
+@media (max-width:570px){
+  #trial-modes button {font-size:13px;padding:8px 6px}
+  .trial-decision {flex-direction:column}
+  #trial-result {min-height:11em}
+}

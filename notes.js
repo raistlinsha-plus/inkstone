@@ -27,6 +27,18 @@
     for (const item of modes)
       get(item.getAttribute('aria-controls')).hidden = item !== button;
   });
+  const trial = get('trial-modes');
+  if (trial) {
+    trial.hidden = false;
+    const buttons = Array.from(trial.querySelectorAll('button'));
+    const result = get('trial-result');
+    const updated = result.lastElementChild;
+    wire(buttons, button => {
+      const follow = button === buttons[1];
+      for (const child of result.children)
+        child.hidden = child === updated ? !follow : follow;
+    });
+  }
   const tip = get('done').textContent;
   get('charge').addEventListener('change', event => {
     get('done').textContent = event.target.checked ? get('done').dataset.on : tip;
