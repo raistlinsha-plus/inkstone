@@ -1,0 +1,56 @@
+.cr-search,
+.cr-updates {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cr-search {
+  flex-wrap: wrap;
+}
+.cr-search strong,
+.cr-updates span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.nt-dialog .cr-search .nt-filter {
+  flex: 1;
+}
+.cr-parts {
+  max-height: min(26vh, 216px);
+  min-height: 72px;
+}
+.nt-dialog .cr-parts button {
+  justify-content: start;
+}
+.cr-parts button small {
+  min-width: 38px;
+  font-variant-numeric: tabular-nums;
+}
+.cr-search button[aria-pressed="true"],
+.cr-parts button[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.cr-before {
+  margin-top: 4px;
+  max-height: min(15vh, 120px);
+  font-size: 13px;
+}
+.cr-updates {
+  flex: none;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-accent);
+  font-size: 13px;
+  padding: 7px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.cr-updates:hover {
+  background: var(--ui-hover);
+}

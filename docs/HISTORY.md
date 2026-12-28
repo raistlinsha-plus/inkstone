@@ -1,6 +1,6 @@
 # How Inkstone grew
 
-**[GitHub release 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · Mac build 10352** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
+**[GitHub release 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · Mac build 10353** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 An event notice changes three times. First you need the correct start time. A week later, someone asks why the venue changed and who still needs to be notified. Inkstone began as a way to write and search notes on a Mac. Its development has followed what happens next, from checking a sentence in the original to rescheduling the work it set in motion.
 
@@ -97,3 +97,7 @@ If the new notice is on a public website, paste its HTTPS address into chat. You
 The Mac download requires **Apple Silicon and macOS 13 or later**. It is ad hoc signed and has no Apple notarization. Review the [installation notes](QUICKSTART.en.md) and keep a verified backup before upgrading.
 
 [Project home](../README.md) · [User guide](USER-MANUAL.en.md) · [What remains to check](ROADMAP.md)
+
+## 4.8.0 · One change, several uses
+
+A change of venue exposed two different needs. The itinerary should show the current venue. A decision should keep the passage people actually saw. [4.8.0](DELIVERY-v4.8.0.en.md) separates following from snapshots, lets a reader annotate one or several occurrences of a photo and gives the assistant a review step before saving dated work. Temporary model comparisons stay separate from that material.

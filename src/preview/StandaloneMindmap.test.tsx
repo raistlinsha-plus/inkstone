@@ -197,3 +197,19 @@ test("composition does not add a node, Escape abandons, and branch deletion offe
   fireEvent.click(screen.getByRole("button",{name:/撤销删除.*2/}));
   expect(onHistory).toHaveBeenCalledWith(true);
 });
+
+test("find reveals a hidden branch, cycles through hits and exits to the highlighted node",()=>{
+  const source="# 思路\n\n- 分支\n  - 匹配一\n  - 匹配二\n";
+  const app=render(<StandaloneMindmap source={source} title="思路" viewKey="find-fold" onHistory={vi.fn()} onError={vi.fn()} onApply={vi.fn()}/>);
+  const branch=app.container.querySelector('[role="treeitem"][aria-label="分支"]')!;
+  fireEvent.keyDown(branch,{key:"/",metaKey:true});
+  expect(screen.queryByRole("treeitem",{name:"匹配一"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"查找节点"}));
+  const find=screen.getByRole("searchbox",{name:"查找节点"});
+  fireEvent.change(find,{target:{value:"匹配"}});
+  expect(screen.getByRole("treeitem",{name:"匹配一"}).getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(find,{key:"Enter"});
+  expect(screen.getByRole("treeitem",{name:"匹配二"}).getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(find,{key:"Escape"});
+  expect(screen.queryByRole("searchbox")).toBeNull();
+});

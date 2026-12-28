@@ -358,7 +358,7 @@ export function insertSource(id: string, selection = "") {
       .join("\n");
   }
   if (id === "code") return "```text\n" + selection + "\n```";
-  if (id === "table") return "| 列一 | 列二 |\n| --- | --- |\n| 内容 | 内容 |";
+  if (id === "table") return "|   |   |   |\n| --- | --- | --- |\n|   |   |   |\n|   |   |   |";
   if (id === "image") return "![图片说明](相对路径.png)";
   if (id === "divider") return "---";
   return selection || "正文";

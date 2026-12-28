@@ -1,0 +1,19 @@
+.document-editor .image-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(92%, 620px);
+  width: max-content;
+  flex-wrap: wrap;
+}
+.document-editor .image-pending span {
+  overflow-wrap: anywhere;
+  flex: 1 1 140px;
+}
+.document-editor .image-pending button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.document-editor .image-retry {
+  border: 1px solid var(--ui-line);
+}

@@ -33,6 +33,7 @@ interface Props {
   exportNodes?: number;
   selectedNode?: string;
   focusRequest?: number;
+  seekRequest?: number;
   canvas?: boolean;
   onNodeAction?: (id: string, action: MapAction) => void;
   onNode?: (id: string) => void;
@@ -130,6 +131,7 @@ export default function Graph({
   onNode, onNodeBounds, onNodeClear,
   selectedNode,exportNodes,
   focusRequest = 0,
+  seekRequest = 0,
   canvas = false,
   onNodeAction,
   onError,
@@ -199,6 +201,7 @@ export default function Graph({
   callbacks.current = { onNode, onNodeBounds, onNodeClear, onNodeAction, selectedNode, onError, onLocate, startLine, source };
   const focusPending = useRef(false);
   const lastFocus = useRef(focusRequest);
+  const lastSeek = useRef(seekRequest);
   const stale = source !== debounced.source;
   const pendingMermaid = !!mermaid && stale;
   const active = useRef({ id: "", revision: 0 });
@@ -221,15 +224,18 @@ export default function Graph({
       },
       "*",
     );
-  const syncNode = () => {
+  const syncNode = (seek=false) => {
     if (!callbacks.current.onNodeAction) return;
-    send({ type: "command", action: "select-node", id: callbacks.current.selectedNode, focus: focusPending.current });
+    send({ type: "command", action: "select-node", id: callbacks.current.selectedNode, focus: focusPending.current, ...(seek&&{seek:true}) });
   };
   useEffect(() => {
     if (focusRequest !== lastFocus.current) focusPending.current = true;
     lastFocus.current = focusRequest;
-    if (!stale) syncNode();
-  }, [selectedNode, focusRequest, stale]);
+    if (!stale) {
+      syncNode(lastSeek.current!==seekRequest);
+      lastSeek.current=seekRequest;
+    }
+  }, [selectedNode, focusRequest, seekRequest, stale]);
   useEffect(() => {
     if (!frameHover) return;
     // An opaque iframe may never receive pointerleave. The next pointer event

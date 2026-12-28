@@ -120,3 +120,13 @@ test("explicit append checks identity, preserves input on failure, never creates
     invoke.mock.calls.some(([name]) => name === "library_create_document"),
   ).toBe(false);
 });
+
+test("a saved knowledge card is ordinary Markdown with an anchored passage", async () => {
+  mount();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "card" } });
+  fireEvent.click(screen.getByText("保存卡片"));
+  await screen.findByText("知识卡片已保存");
+  const created = invoke.mock.calls[1][1];
+  expect(created.title).toBe("去灯塔.card.md");
+  expect(attachedReadings(created.content)[0].source.documentId).toBe(first.id);
+});

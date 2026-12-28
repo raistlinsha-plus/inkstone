@@ -1,3 +1,4 @@
+import { MindFind } from "./MindFind";
 import MindBranches from "./MindBranches";
 import {
   Check,
@@ -65,6 +66,9 @@ export default function Mindmap({
     field.current?.focus({ preventScroll: true });
     field.current?.select();
   }, [id, mode]);
+  const [searching,setSearching]=useState(false);
+  const [seek, setSeek]=useState(0);
+  const [focus, setFocus]=useState(0);
   const [message, setMessage] = useState("");
   const deleting = mode === "delete";
   const editingActive = !!id && !readOnly;
@@ -159,7 +163,14 @@ export default function Mindmap({
       ) : (
         <Graph
           toolbarHost={toolbarHost}
-          toolbarExtras={toolbarExtras}
+          seekRequest={seek}
+          focusRequest={focus}
+          toolbarExtras={<>{toolbarExtras}{!readOnly&&<MindFind
+            tree={embedded&&tree.children.length===1&&tree.children[0].kind==="heading"?tree.children[0]:tree}
+            disabled={dirty||deleting} onSearching={setSearching}
+            onJump={next=>{choose(next);setSeek(n=>n+1)}}
+            onExit={()=>{if(id)setFocus(n=>n+1)}}
+          />}</>}
           viewKey={viewKey}
           kind="mindmap"
           source={source}
@@ -207,7 +218,7 @@ export default function Mindmap({
                 </option>
               ))}
           </select>
-          {id && (
+          {id && !searching && (
             <div
               className="mind-pop"
               role="group"

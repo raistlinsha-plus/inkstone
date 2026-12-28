@@ -1,6 +1,10 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**[4.7.2 正式版 · Mac 构建 10352](DELIVERY-v4.7.2.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
+**[4.8.0 正式版 · Mac 构建 10353](DELIVERY-v4.8.0.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
+
+## 4.8.0 · 正文、引用与写入
+
+表格预览、范围与列宽在 `src/rich` 处理。图片批注通过 Canvas 生成 PNG，原生端在 `note_image/occurrence/annotation.rs` 复核版本、原图内容和每个位置。引用解析位于 `content/cardReferences.ts`，旧链接仍可回查。书房助手使用 `scoped_writing` 校验采纳项与目标，模型对比走 `assistant_commands::compare_question`，按每个模型的服务标识复核接收方，复用两路问答队列。
 
 ## 4.7.2 · 时间轴与公开网页
 
@@ -8,7 +12,7 @@
 
 ## 4.7 · 运行边界和验证
 
-仍使用 React、TypeScript、Vite、Tauri、Rust 和 SQLite。未引入新运行时。语言包和三个面板按需加载，业务层通过类型化命令访问桌面能力。目录写事务负责受管文件最终复核，草稿锁保护恢复副本，网页搜索权限按轮保存并在请求前复核。详见[架构与诊断](ARCHITECTURE-4A.zh-CN.md)及[操作说明](DELIVERY-v4.7.2.md)。
+仍使用 React、TypeScript、Vite、Tauri、Rust 和 SQLite。未引入新运行时。语言包和三个面板按需加载，业务层通过类型化命令访问桌面能力。目录写事务负责受管文件最终复核，草稿锁保护恢复副本，网页搜索权限按轮保存并在请求前复核。详见[架构与诊断](ARCHITECTURE-4A.zh-CN.md)及[操作说明](DELIVERY-v4.8.0.md)。
 
 ## 4.0 · 比较、草稿与保存
 
@@ -83,7 +87,7 @@
 
 `toolchain.json` 固定 Node.js 24.14.0、npm 11.9.0、Rust 1.99.1 和默认目标 `aarch64-apple-darwin`。Rust 工程采用 2021 edition，桌面应用和命令行工具同属 `src-tauri/Cargo.toml` 声明的工作区。前端由 TypeScript 编译检查、Vite 生成静态资源，桌面端由 Tauri 加载。安装好的 Mac 应用使用系统 WebKit，日常运行无需另开 Node.js 开发服务器。
 
-`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.7.2 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
+`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.8.0 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
 
 以下组件版本取自两份锁文件。前端文件从 `src` 起算，原生模块从 `src-tauri/src` 起算。定位构建入口可看根目录 `package.json` 与 `scripts/desktop.mjs`。
 

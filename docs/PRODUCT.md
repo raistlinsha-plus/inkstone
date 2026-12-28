@@ -2,9 +2,16 @@
 
 **一间放在 Mac 上的本地书房。** 读到一句话，连同出处记下想法。把笔记里的待办排进周历，过几天再从任务回到原文。这条路径可以全程离线使用，无需模型密钥。
 
-[下载 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [本版说明 · Mac 构建 10352](DELIVERY-v4.7.2.md) · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md#首次使用) · [开发历程](HISTORY.zh-CN.md) · [English](PRODUCT.en.md)
+[下载 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · [本版说明 · Mac 构建 10353](DELIVERY-v4.8.0.md) · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md#首次使用) · [开发历程](HISTORY.zh-CN.md) · [English](PRODUCT.en.md)
 
 适用于 macOS 13 及以上的 Apple Silicon Mac。应用采用临时签名，未经 Apple 公证，系统可能阻止首次打开。Windows 仅提供实验性源码。
+
+## 从一段原文到一项任务
+
+- **把常用段落存成卡片。** 通知里的时间改了，查看新原文，决定里仍保留当时的快照。也可复制为独立正文。[试试改期后的引用](https://raistlinsha-plus.github.io/inkstone/zh.html#whats-new)
+- **在正文里完成更多编辑。** 从电子表格粘贴一片数据，预览后整次撤销。离线给图片画箭头和框，选择要换图的位置。脑图能按关键词定位，Mermaid 增加实体关系图和时间线。
+- **让书房助手帮忙整理。** 选取一至五篇笔记，核对原句，把采纳的内容写成笔记、知识卡片或带日期的文档任务。可手动整理，写入后能查看记录和撤销。
+- **用同一问题比较模型。** 保存常用提示词。选两到三个问答模型，分别查看回复，保留输入框里的原稿。只发送对比窗口里的问题。
 
 ## 主要工作区
 

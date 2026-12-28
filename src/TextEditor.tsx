@@ -33,6 +33,7 @@ import {
 import { markdown } from "@codemirror/lang-markdown";
 import { json } from "@codemirror/lang-json";
 import {
+  syntaxTree,
   foldGutter,
   bracketMatching,
   HighlightStyle,
@@ -54,6 +55,9 @@ import { configureTrackedTasks, taskClipboardPlugin } from "./rich/trackedTasks"
 import { taskRowsPlugin } from "./rich/taskRows";
 import { commentBlockSchema, commentBlocks, commentDeletion, configureInlineComments } from "./rich/comments";
 import { formulaInput, formulaParser, formulaSchema, formulaView, type FormulaEdit } from "./rich/formulas";
+import {captureTable,tableEditing,type TableReview} from "./rich/tableEditing";
+import {TableReviewDialog} from "./rich/TableReviewDialog";
+import "./rich/tableEditing.css";
 import FormulaDialog from "./rich/FormulaDialog";
 import { safeInlineBreaks } from "./rich/breaks";
 import {
@@ -130,10 +134,11 @@ export interface EditorHandle {
   editPicture?: (before:Picture,after:Picture) => void;
   pasteWeb?: (text:string, html?:string)=>void;
   closeMenus: () => void;
+  wikiTrigger?: () => boolean;
   captureSelection: (point?: {x:number;y:number}) => { mode: "visual" | "source"; head: number };
   insertMarkdown: (
     text: string,
-    target: { mode: "visual" | "source"; head: number },
+    target: { mode: "visual" | "source"; head: number; wiki?:boolean },
   ) => void;
 }
 interface Props {
@@ -178,6 +183,8 @@ export default function TextEditor({
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const visual = useRef<Crepe | null>(null);
+  const [tableReview, setTableReview] = useState<TableReview>();
+  useEffect(() => {setTableReview(undefined)}, [mode,viewKey]);
   const [formulaEdit, setFormulaEdit] = useState<FormulaEdit>();
   useEffect(() => { setFormulaEdit(undefined); }, [mode, viewKey]);
   const [readyVersion, setReadyVersion] = useState(0);
@@ -233,8 +240,10 @@ export default function TextEditor({
           return visual.current.editor.action((ctx) => {
             const { doc, selection } = ctx.get(editorViewCtx).state;
             const head = selection instanceof NodeSelection ? selection.from + 1 : selection.head;
+            const markdown = readCurrent.current();
             return {
-              selection: sourceFromVisual(doc, head, readCurrent.current()),
+              selection: sourceFromVisual(doc, head, markdown),
+              ...(!selection.empty && selection instanceof TextSelection ? {anchor:sourceFromVisual(doc,selection.anchor,markdown)} : {}),
               visual: { anchor: selection.anchor, head },
               scroll: root.current?.scrollTop ?? 0,
             };
@@ -290,6 +299,24 @@ export default function TextEditor({
           });
         }
       },
+      wikiTrigger: () => {
+        if(visual.current?.editor.status==="Created")return visual.current.editor.action(ctx=>{
+          const view=ctx.get(editorViewCtx),{empty,$head}=view.state.selection;
+          return empty&&!view.composing&&$head.parent.type.name==="paragraph"&&
+            !$head.marks().some(m=>m.type.spec.code||m.type.name==="link")&&
+            $head.parent.textBetween(Math.max(0,$head.parentOffset-1),$head.parentOffset)==="[";
+        });
+        const view=source.current;
+        if(!view||view.composing||view.state.selection.ranges.length!==1)return false;
+        const {head,empty}=view.state.selection.main;
+        if(!empty||head<1||view.state.sliceDoc(head-1,head)!=="[")return false;
+        let node=syntaxTree(view.state).resolveInner(head-1,1);
+        for(;;){
+          if(/Code|HTML/.test(node.name))return false;
+          if(!node.parent)return true;
+          node=node.parent;
+        }
+      },
       captureSelection: (point) => {
         if (visual.current?.editor.status === "Created")
           return visual.current.editor.action((ctx) => ({
@@ -319,7 +346,7 @@ export default function TextEditor({
               );
               if (!parsed)
                 throw Error("回答内容无法转换，请复制 Markdown 后检查。");
-              insertMarkdownDocument(view, parsed, target.head);
+              insertMarkdownDocument(view, parsed, target.head,target.wiki);
               view.focus();
               requestAnimationFrame(() => {
                 if (view.dom.isConnected) view.focus();
@@ -334,9 +361,12 @@ export default function TextEditor({
             head = Math.min(target.head, view.state.doc.length);
           applying.current = true;
           try {
+            const from=target.wiki?head-1:head;
+            if(target.wiki&&view.state.sliceDoc(from,head)!=="[")throw Error("请重新选择插入点。");
+            const insert=target.wiki&&!text.includes("\n")?text:"\n\n"+text+"\n\n";
             view.dispatch({
-              changes: { from: head, insert: "\n\n" + text + "\n\n" },
-              selection: { anchor: head + toView(text,text.length) + 4 },
+              changes: { from,to:head,insert },
+              selection: { anchor: from+toView(insert,insert.length) },
             });
           } finally {
             applying.current = false;
@@ -348,7 +378,10 @@ export default function TextEditor({
       editTable: action => {
         if (visual.current?.editor.status!=="Created")return;
         publishStructure.current(false);
-        visual.current.editor.action(ctx=>editTable(ctx,action));
+        visual.current.editor.action(ctx=>{
+          if(action==="batch-col"||action==="batch-row")setTableReview(captureTable(ctx.get(editorViewCtx),action==="batch-col"?"column":"row"));
+          else editTable(ctx,action);
+        });
         publishStructure.current(true);
       },
       editPicture: (before,after) => {
@@ -835,6 +868,7 @@ export default function TextEditor({
       if (row) checkedSources.set(doc, before.slice(0, row.checkFrom) + (checked ? "x" : " ") + before.slice(row.checkFrom + 1));
     }, onOpenTask ? id => latest.current.onOpenTask?.(id) : undefined)));
     let lastObject = "";
+    crepe.editor.use($prose(()=>tableEditing(setTableReview, msg=>latest.current.onError(msg), structural=>publishStructure.current(structural))));
     crepe.editor.use(safeInlineBreaks);
     crepe.editor.use(formulaParser).use(formulaSchema).use(formulaInput)
       .use(formulaView(setFormulaEdit, (structure) => publishStructure.current(structure)));
@@ -927,15 +961,21 @@ export default function TextEditor({
         const baseline = crepe.editor.action(
           (ctx) => ctx.get(editorViewCtx).state.doc,
         );
+        // A single input may produce repeated cursor, toolbar and save reads.
+        // ProseMirror documents are immutable. Cache only the current revision.
+        let cachedDoc = baseline, cachedSource = content;
         readCurrent.current = () => {
           const doc = crepe.editor.action(ctx => ctx.get(editorViewCtx).state.doc);
           const specific=visualBaselines.current.get(doc);
           if(specific!==undefined)return specific;
           const checked = checkedSources.get(doc);
           if (checked !== undefined) return checked;
+          if (doc === cachedDoc) return cachedSource;
           if (doc.eq(baseline)) return content;
           const next = richAdapter.serialize(crepe.getMarkdown());
-          return preserveSurroundings(content,serializedBaseline,next);
+          cachedSource = preserveSurroundings(content,serializedBaseline,next);
+          cachedDoc = doc;
+          return cachedSource;
         };
         ready = true;
         if (cancelled) return crepe.destroy();
@@ -1346,6 +1386,7 @@ export default function TextEditor({
   }, [line, mode, readyVersion]);
   return (
     <>
+    {tableReview && <TableReviewDialog review={tableReview} close={() => setTableReview(undefined)} />}
     {formulaEdit && <FormulaDialog edit={formulaEdit} close={() => setFormulaEdit(undefined)} />}
     <div
       className={`editor-surface ${mode}`}

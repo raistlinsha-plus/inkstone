@@ -33,7 +33,13 @@ type Query = Scope & {
   retrievalMode: string;
   requestId: string;
 };
+type MarkTarget=import("../assistant/ImageEditReference").NoteSelection;
 export interface Commands {
+  note_source_snapshot: Command<{ documentId: string }, import("../library/NoteLinks").Snapshot>;
+  annotation_original: Command<{target:MarkTarget},{hash:string;url:string}>;
+  annotation_usages: Command<{target:MarkTarget;hash:string},{entries:import("../assistant/LocalMarkup").Use[];incomplete:boolean}>;
+  annotation_apply: Command<{targets:MarkTarget[];hash:string;png:string},{before:string;after:string;hash:string;warning:string|null}>;
+  export_png: Command<{dataUrl:string},void>;
   configure_quick_capture: Command<{ shortcut: string | null }, void>;
   return_quick_capture_focus: Command<{ stay: boolean }, boolean>;
   desk_groups: Command<{ projectId: string; query?: string }, import("../space/deskGroups").DeskState>;
@@ -182,6 +188,7 @@ export interface Commands {
   >;
   end_index: Command<{ jobId: string }, void>;
   cancel_search: Command<{ requestId: string }, void>;
+  compare_question: Command<{requestId:string;reference:string;model:string;address:string;question:string},{text:string;finishReason:string}>;
   cancel_chat: Command<{ requestId: string }, void>;
   calendar_list: Command<
     { projectId: string },
@@ -218,6 +225,10 @@ export interface Commands {
   quit_guard_ready: Command<undefined, void>;
   cancel_app_quit: Command<undefined, void>;
   quit_app: Command<undefined, void>;
+  study_action: Command<
+    {projectId: string; action: import("../assistant/studyPlan").StudyAction},
+    import("../assistant/studyPlan").Receipt[]
+  >;
   scoped_sources: Command<
     { projectId: string; ranges: { id: string; start: number; count: number }[] },
     import("../assistant/scopedWriting").Passage[]
@@ -225,7 +236,7 @@ export interface Commands {
   scoped_generate: Command<
     {
       requestId: string;
-      scope: ReturnType<typeof import("../assistant/scopedWriting").approvedScope>;
+      scope: ReturnType<typeof import("../assistant/scopedWriting").approvedScope> | {kind:"study";projectId:string;lines?:[number,number][];sources:import("../assistant/scopedWriting").Passage[]};
       instruction: string;
       target: import("../assistant/scopedWriting").Recipient;
     },

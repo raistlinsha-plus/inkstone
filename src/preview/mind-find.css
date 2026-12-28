@@ -1,0 +1,61 @@
+.mind-find-panel {
+  position: fixed;
+  z-index: 180;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(326px, calc(100vw - 16px));
+  padding: 6px;
+  border-radius: 9px;
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border: 1px solid var(--ui-line);
+  box-shadow: 0 6px 20px var(--ui-shadow);
+}
+.mind-find-panel input {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-size: 13px;
+  padding: 5px 8px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+}
+.mind-find-panel small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mind-find-panel button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mind-find-panel button:hover:enabled {
+  background: var(--ui-hover);
+}
+.mind-find-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mind-find-panel :focus-visible {
+  outline: 2px solid var(--ui-focus);
+}
+/* Keep the hierarchical native control available by keyboard and screen reader. */
+:root .mindmap-preview select.mind-picker:not(:focus) {
+  clip-path: inset(50%);
+  width:1px;
+  height:1px;
+  min-height:0;
+  padding:0;
+  border:none;
+  overflow:hidden;
+}

@@ -4,6 +4,7 @@ import { Image as ImageIcon, Undo2 } from "lucide-react";
 import ModalDialog from "../ModalDialog";
 import type { LibraryDocument } from "../library";
 import { systemMessage, translate as t } from "../i18n";
+import LocalMarkup from "./LocalMarkup";
 import ImageGeneration, { type ImageQuitGuard } from "./ImageGeneration";
 import type { NoteSelection, Reference } from "./ImageEditReference";
 import { NoteImageContext } from "./InsertSavedImage";
@@ -52,13 +53,14 @@ export default function NoteImageEditor({
   onClose,
 }: {
   note: LibraryDocument;
-  clicked?: { name: string; start?: number };
+  clicked?: { name: string; start?: number; local?: boolean };
   quitGuard: RefObject<ImageQuitGuard | null>;
   refresh: () => Promise<unknown>;
   onOpen: (d: LibraryDocument) => void;
   onClose: () => void;
 }) {
   const host = useContext(NoteImageContext);
+  const [local,setLocal]=useState<NoteSelection>();
   const [gallery, setGallery] = useState<Gallery>();
   const [reference, setReference] = useState<Reference>();
   const [busy, setBusy] = useState(false);
@@ -115,7 +117,8 @@ export default function NoteImageEditor({
                 ? matches[0]
                 : undefined
             : undefined;
-        if (entry) void select(entry, result.entries.indexOf(entry) + 1);
+        if (entry && clicked?.local) setLocal(entry.selection);
+        else if (entry) void select(entry, result.entries.indexOf(entry) + 1);
       })
       .catch((e) => {
         if (live) setError(systemMessage(String(e)));
@@ -144,6 +147,9 @@ export default function NoteImageEditor({
     setGallery(undefined);
     setReload((n) => n + 1);
   }
+  if (local && host)
+    return <LocalMarkup target={local} guard={quitGuard} close={()=>setLocal(undefined)}
+      saved={()=>{setLocal(undefined);setReference(undefined);setGallery(undefined);setReload(n=>n+1)}} />;
   if (reference && host)
     return (
       <ImageGeneration
@@ -151,6 +157,7 @@ export default function NoteImageEditor({
         documents={host.library.documents}
         projectId={note.projectId}
         inlineReference={reference}
+        onAnnotate={()=>setLocal(reference.noteSource!.target)}
         onReplaceOccurrence={(photo) => change(photo)}
         quitGuard={quitGuard}
         onRefresh={refresh}
@@ -178,10 +185,10 @@ export default function NoteImageEditor({
       )}
       {gallery &&
         gallery.entries.map((e,i) => (
+          <div className="markup-entry" key={gallery.revision + "-" + e.selection.start}>
           <button
             className="note-image-row"
             type="button"
-            key={gallery.revision + "-" + e.selection.start}
             disabled={busy}
             onClick={() => void select(e)}
           >
@@ -197,6 +204,8 @@ export default function NoteImageEditor({
             </span>
             <span>{t("改这张图", "Edit image")}</span>
           </button>
+          {host && <button className="button small" type="button" disabled={busy} onClick={()=>setLocal(e.selection)}>{t("本地批注","Annotate locally")}</button>}
+          </div>
         ))}
       {gallery && !gallery.entries.length && (
         <p>

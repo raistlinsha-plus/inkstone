@@ -1,3 +1,4 @@
+import {applyBatch, captureTable} from "./tableEditing";
 import type { Ctx } from "@milkdown/kit/ctx";
 import { commandsCtx, editorViewCtx } from "@milkdown/kit/core";
 import {
@@ -8,8 +9,6 @@ import { imageBlockSchema } from "@milkdown/kit/component/image-block";
 import type { EditorState } from "@milkdown/kit/prose/state";
 import { NodeSelection } from "@milkdown/kit/prose/state";
 import {
-  deleteColumn,
-  deleteRow,
   isInTable,
   selectedRect,
 } from "@milkdown/kit/prose/tables";
@@ -93,7 +92,7 @@ export function currentObject(state: EditorState): EditorObject | undefined {
   const rect = selectedRect(state);
   return {
     kind: "table",
-    header: rect.top === 0,
+    header: rect.top === 0 || rect.bottom-rect.top>=rect.map.height-1,
     singleColumn: rect.right - rect.left === rect.map.width,
     align: rect.table.firstChild?.child(rect.left).attrs.alignment ?? "left",
   };
@@ -126,6 +125,8 @@ export type TableAction =
   | "add-row"
   | "add-col"
   | "delete-row"
+  | "batch-row"
+  | "batch-col"
   | "delete-col"
   | "left"
   | "center"
@@ -136,6 +137,8 @@ export function editTable(ctx: Ctx, action: TableAction) {
   if (!isInTable(state) || view.composing) return;
   const rect = selectedRect(state);
   switch (action) {
+    case "batch-row":
+    case "batch-col": return;
     case "add-row":
       ctx.get(commandsCtx).call(addRowAfterCommand.key);
       break;
@@ -143,11 +146,11 @@ export function editTable(ctx: Ctx, action: TableAction) {
       ctx.get(commandsCtx).call(addColAfterCommand.key);
       break;
     case "delete-row":
-      if (rect.top > 0) deleteRow(state, view.dispatch);
+      if (rect.top > 0) applyBatch(captureTable(view, "row"),new Set(Array.from({length:rect.bottom-rect.top},(_,i)=>i+rect.top)),false);
       break;
     case "delete-col":
       if (rect.right - rect.left < rect.map.width)
-        deleteColumn(state, view.dispatch);
+        applyBatch(captureTable(view, "column"),new Set(Array.from({length:rect.right-rect.left},(_,i)=>i+rect.left)),false);
       break;
     default: {
       // GFM alignment belongs to the column. Milkdown mirrors the header down.

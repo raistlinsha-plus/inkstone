@@ -9,13 +9,24 @@ export function insertMarkdownDocument(
   view: EditorView,
   parsed: Node,
   position: number,
+  wiki = false,
 ) {
   if (view.composing) throw Error("请先完成当前输入。");
   if (!Number.isInteger(position)) throw Error("插入位置无效，请重新选择。");
   const head = Math.max(0, Math.min(position, view.state.doc.content.size));
   const resolved = view.state.doc.resolve(head);
   let tr = view.state.tr;
-  if (resolved.depth === 0) {
+  if (wiki) {
+    if (head < 1 || view.state.doc.textBetween(head - 1, head) !== "[")
+      throw Error("请重新选择插入点。");
+    const inline =
+      parsed.childCount === 1 && parsed.firstChild?.type.name === "paragraph";
+    tr.setSelection(
+      TextSelection.create(tr.doc, head - 1, head),
+    ).replaceSelection(
+      new Slice(inline ? parsed.firstChild!.content : parsed.content, 0, 0),
+    );
+  } else if (resolved.depth === 0) {
     tr.insert(head, parsed.content);
     const end = head + parsed.content.size;
     if (

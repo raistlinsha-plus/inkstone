@@ -111,13 +111,14 @@ export function Backlinks({
     );
   const { data } = state;
   const rows = data.hits.filter((h) => byId.has(h.id));
+  const count = new Set(rows.map((h) => h.id)).size;
   return (
     <div className="nt-results">
       <small>
         {rows.length
           ? t(
-              `${rows.length} 篇已保存笔记引用了这里`,
-              `Referenced by ${rows.length} saved notes`,
+              `${count} 篇已保存笔记引用了这里 · ${rows.length} 处`,
+              `Referenced by ${count} saved notes · ${rows.length} links`,
             )
           : t(
               "没有找到引用这里的已保存笔记。",
@@ -125,11 +126,11 @@ export function Backlinks({
             )}{" "}
         {hitSummary(data)}
       </small>
-      {rows.map((h) => {
+      {rows.map((h, index) => {
         const note = byId.get(h.id)!;
         return (
           <button
-            key={note.id}
+            key={note.id + ":" + index}
             onClick={() => open(note, targetAt(note, h.line, h.hash))}
           >
             <span>

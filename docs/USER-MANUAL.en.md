@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v4.7.2
+# Inkstone desktop user guide · v4.8.0
 
-**Mac Build 10352** · [Download 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [Release notes](DELIVERY-v4.7.2.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10353** · [Download 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · [Release notes](DELIVERY-v4.8.0.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 Inkstone is a local study for reading, writing and planning. Work on your Mac and connect services when you need them. The public build requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization.
 
@@ -16,6 +16,40 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 | Plan my week | [Tasks and calendar](#tasks-and-calendar) · [Gantt](#gantt) · [Companions](#read-with-a-companion) |
 | Compare notes and catch up | [Workbench](#compare-two-proposals-in-the-workbench) · [Source changes](#catch-up-on-changes) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
 | Look after my files | [Back up](#back-up-and-recover) · [Move knowledge](#move-knowledge-between-spaces) · [Connect a tool](#connect-a-local-tool) · [Troubleshoot](#when-a-result-looks-wrong) |
+
+<a id="new-in-48"></a>
+
+## 4.8 walkthrough · Use the same passage twice
+
+### Keep a decision and an up-to-date plan
+
+1. In a managed space, save a note with “Meet at the station at 3:30.” Select that sentence, add a reading note and choose **Save as card**. Add your interpretation. The result is a separate Markdown note ending in `.card.md`.
+2. In your itinerary open **Note connections → Embed**. Typing `[[` also opens connections. Filter by **Cards only**, check the path if titles match, then choose a heading or passage.
+3. Choose **Follow source** for the itinerary and **Keep snapshot** in the meeting record. **Copy as text** makes an independent editable copy.
+4. Change the time in the source to 4:00 and save it. Return to the itinerary and open **Review**. Compare the saved excerpt with the current text. Following surfaces changes for review. **Replace this quote** updates one occurrence on disk. The snapshot keeps the earlier decision intact.
+5. If a passage is missing or ambiguous, open the source and select it again. Check entries outside a partial scan manually. Review static excerpts and selected attachments before sharing.
+
+### Tables, images and diagrams
+
+- Insert a table from the toolbar. The default is three rows by three columns. In the rich editor use Tab and Shift+Tab to move between cells. Paste a rectangle from a spreadsheet, check expansion and overwritten cells, then apply or cancel. One undo reverses the paste. Select multiple rows or columns for bulk actions. Drag column edges to resize the current view without changing Markdown.
+- Save a note with a local image. Choose **Annotate locally** in the image controls. Drag an arrow, rectangle or crop, or type a label and click to place it. Rotate, undo and redo offline. **Save PNG** exports a copy. **Replace here** creates a separate image and changes one occurrence. **More locations** lists matching images in this space. Review each note after a partial failure. Open **Edit document images** in each affected note to undo its most recent replacement.
+- Find a node in a mind map, move through matches and press Escape to leave search. Use `erDiagram` or `timeline` in Mermaid fences. Restricted content falls back to source.
+
+### Turn meeting notes into tasks
+
+Open AI chat with a managed space and choose **Take action**. Try a short example such as “Mia will confirm the venue by Friday. The budget needs review.”
+
+1. Describe the outcome. Choose one to five saved texts and inspect the passages. Read more locally as needed. Check the destination and text before asking a model to find evidence or draft a plan.
+2. Review the original lines. For an offline workflow, select the evidence yourself and choose **Manual**. Leave unsupported claims as open questions.
+3. Edit each item. Mark venue confirmation as a document task with a specific due date. Set follow-up dates, Gantt plans and execution times separately. A deadline alone does not reserve a time slot.
+4. Create one note or knowledge card, or append to another Markdown note. Review Markdown and the selected count before saving. Decisions remain drafts.
+5. After an interruption check the write history and target before trying again. Undo removes an unchanged append or moves a newly created note to Trash. Later edits block automatic undo.
+
+### Reuse prompts and compare models
+
+- Press `/` in an empty composer or open **Prompts**. Search by name or content. Use the arrow keys and Enter to prepend instructions to your draft. Sending is manual. Save the current draft as a prompt, edit or delete your own entries. Up to 80 custom prompts are stored as plain text on this device across spaces. Keep credentials out.
+- Enable at least two chat models in Settings. In **Compare**, review the question, endpoints and two or three models. Up to two run concurrently. Stop or retry a single response. Each provider may charge per request. The only user content sent is the question in this dialog. History, web and library context stay out.
+- **Use for chat** switches the model and keeps the original composer draft. Copy any replies you want to keep before closing the temporary comparison. For saved alternatives regenerate a reply in the regular conversation. In narrower windows look under **Tools**.
 
 ## First steps
 

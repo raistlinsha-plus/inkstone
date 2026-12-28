@@ -107,6 +107,8 @@ export function ObjectTools({
           t("删除列", "Delete column"),
           object.singleColumn,
         )}
+        {action("batch-row", Rows3, t("批量编辑行", "Edit rows"))}
+        {action("batch-col", Columns3, t("批量编辑列", "Edit columns"))}
         <div>
           <span>{t("列对齐", "Column")}</span>
           {action("left", AlignLeft, t("左对齐", "Align left"), false, true)}
@@ -138,6 +140,8 @@ function adjacentPhotos(markdown: string, initial: Picture) {
   return photos.filter((p) => p.src !== initial.src);
 }
 
+import {useContext} from "react";
+import {NoteImageContext} from "../assistant/InsertSavedImage";
 export function PictureDialog({
   path,
   documentId,
@@ -153,6 +157,7 @@ export function PictureDialog({
   close: () => void;
   save: (picture: Picture) => void;
 }) {
+  const gallery = useContext(NoteImageContext);
   const [draft, setDraft] = useState(initial);
   const [page, setPage] = useState(0);
   const others = useMemo(
@@ -241,6 +246,7 @@ export function PictureDialog({
         </small>
       )}
       <div className="ed-image-actions">
+        {preview && documentId && !file && draft === initial && gallery?.annotate && <button type="button" className="button small" onClick={() => {close();gallery.annotate?.(active.alt)}}>{t("本地批注","Annotate locally")}</button>}
         {preview && (
           <button
             type="button"

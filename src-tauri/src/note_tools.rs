@@ -76,26 +76,36 @@ fn relative_target(from: &str, url: &str) -> Option<PathBuf> {
     Some(path)
 }
 
-fn find_reference(text: &str, from: &str, target: &str, covers: &[String]) -> Option<usize> {
+// Stream matches in document order so repeated links on the same line are
+// represented independently. Do not treat literal code or plain URL text as links.
+fn reference_offsets<'a>(
+    text: &'a str,
+    from: &'a str,
+    target: &'a str,
+    id: &'a str,
+    covers: &'a [String],
+) -> impl Iterator<Item = usize> + 'a {
     use pulldown_cmark::{Event, Options, Parser, Tag};
-    if !text.contains('[') {
-        return None;
-    }
     Parser::new_ext(text, Options::all())
         .into_offset_iter()
-        .find_map(|(event, span)| {
+        .filter_map(move |(event, span)| {
             let destination = match event {
-                Event::Start(Tag::Link { dest_url, .. }) => dest_url,
+                Event::Start(Tag::Link { dest_url, .. }) => {
+                    if let Some((source, _)) = crate::source_impacts::source(&dest_url) {
+                        return (source == id).then_some(span.start);
+                    }
+                    dest_url
+                }
                 Event::Start(Tag::Image { dest_url, .. }) => {
                     if covers.iter().any(|c| c == dest_url.as_ref()) {
-                        return Some(text[..span.start].matches('\n').count() + 1);
+                        return Some(span.start);
                     }
                     dest_url
                 }
                 _ => return None,
             };
             (relative_target(from, &destination)?.as_path() == Path::new(target))
-                .then(|| text[..span.start].matches('\n').count() + 1)
+                .then_some(span.start)
         })
 }
 
@@ -178,29 +188,51 @@ fn scan(
             continue;
         };
         budget = budget.saturating_sub(text.len());
-        let line = match &search {
-            Some(_) if !text.starts_with("<!-- inkstone-image:v1 -->") => None,
-            Some(q) => text
-                .lines()
-                .position(|l| l.to_lowercase().contains(q))
-                .map(|i| i + 1),
-            None => find_reference(&text, &other.path, &doc.path, &covers),
+        let remaining = 500 - result.hits.len();
+        let offsets: Vec<_> = match &search {
+            Some(_) if !text.starts_with("<!-- inkstone-image:v1 -->") => vec![],
+            Some(q) => {
+                let mut start = 0;
+                text.split_inclusive('\n')
+                    .find_map(|line| {
+                        let matched = line.to_lowercase().contains(q).then_some(start);
+                        start += line.len();
+                        matched
+                    })
+                    .into_iter()
+                    .collect()
+            }
+            None if !text.contains('[') => vec![],
+            None => reference_offsets(&text, &other.path, &doc.path, &doc.id, &covers)
+                .take(remaining + 1)
+                .collect(),
         };
-        if let Some(line) = line {
-            let snippet = text
-                .lines()
-                .nth(line - 1)
-                .unwrap_or("")
-                .trim()
-                .chars()
-                .take(140)
-                .collect();
-            result.hits.push(Hit {
-                id: other.id,
-                line,
-                snippet,
-                hash: files::hash(text),
-            });
+        if !offsets.is_empty() {
+            let hash = files::hash(&text);
+            let (mut line, mut previous) = (1, 0);
+            result.limited |= offsets.len() > remaining;
+            for offset in offsets.into_iter().take(remaining) {
+                let prefix = &text[previous..offset];
+                line += prefix.matches('\n').count();
+                previous = offset;
+                let part: String = text[offset..]
+                    .chars()
+                    .take(140)
+                    .take_while(|&ch| ch != '\n')
+                    .collect();
+                let snippet = part
+                    .split("](inkstone-source:")
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .to_string();
+                result.hits.push(Hit {
+                    id: other.id.clone(),
+                    line,
+                    snippet,
+                    hash: hash.clone(),
+                });
+            }
         }
     }
     Ok(result)
@@ -251,26 +283,42 @@ fn save_clip(file: &Path, bytes: &[u8]) -> Result<String, String> {
 // Only dialog selections and OS drops granted to this specific WebView may
 // be decoded. Pass bytes to the same bounded re-encoder as clipboard images.
 #[tauri::command]
-pub async fn note_selected_image(app: tauri::AppHandle, path: PathBuf) -> Result<tauri::ipc::Response, String> {
-    use tauri::Manager;
+pub async fn note_selected_image(
+    app: tauri::AppHandle,
+    path: PathBuf,
+) -> Result<tauri::ipc::Response, String> {
     use std::io::Read;
-    let path = path.canonicalize().map_err(|_| "无法打开图片，请重新选择")?;
+    use tauri::Manager;
+    let path = path
+        .canonicalize()
+        .map_err(|_| "无法打开图片，请重新选择")?;
     if !app.asset_protocol_scope().is_allowed(&path) {
         return Err("请通过系统选图窗口选择图片".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let max = 8 * 1024 * 1024;
-        if !path.is_file() { return Err("请选择图片文件".to_string()); }
+        if !path.is_file() {
+            return Err("请选择图片文件".to_string());
+        }
         let mut bytes = Vec::new();
-        fs::File::open(path).map_err(|_| "图片已不可用")?.take(max+1)
-            .read_to_end(&mut bytes).map_err(|_| "无法读取图片")?;
-        if bytes.len() as u64 > max { return Err("图片超过 8 MB".to_string()); }
-        if !(bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.starts_with(b"\xff\xd8\xff")
-            || (bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..]))) {
+        fs::File::open(path)
+            .map_err(|_| "图片已不可用")?
+            .take(max + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "无法读取图片")?;
+        if bytes.len() as u64 > max {
+            return Err("图片超过 8 MB".to_string());
+        }
+        if !(bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+            || bytes.starts_with(b"\xff\xd8\xff")
+            || (bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WEBP"[..])))
+        {
             return Err("请选择 PNG、JPEG 或 WebP 图片".to_string());
         }
         Ok(tauri::ipc::Response::new(bytes))
-    }).await.map_err(|_| "读取图片失败".to_string())?
+    })
+    .await
+    .map_err(|_| "读取图片失败".to_string())?
 }
 
 #[tauri::command]
@@ -303,7 +351,9 @@ pub async fn note_paste_image(
                 return Err("请在普通 Markdown 笔记中插入图片".into());
             }
             let file = files::resolve(&ws.root, &path, false)?;
-            if !file.is_file() { return Err("请先保存 Markdown 文档".into()); }
+            if !file.is_file() {
+                return Err("请先保存 Markdown 文档".into());
+            }
             save_clip(&file, &bytes)
         })
     })
@@ -317,12 +367,15 @@ mod tests {
     #[test]
     fn matches_only_real_relative_links() {
         let find = |text: &str| {
-            find_reference(
+            reference_offsets(
                 text,
                 "documents/a/note.md",
                 "documents/b/b!.md",
+                "id",
                 &["assets/cover-aa.png".to_string()],
             )
+            .next()
+            .map(|at| text[..at].matches('\n').count() + 1)
         };
         assert_eq!(find("# Note\n\n[b](../b/b%21.md)"), Some(3));
         assert_eq!(find("![cover](assets/cover-aa.png)"), Some(1));
@@ -330,6 +383,19 @@ mod tests {
         assert_eq!(find("`[b](../b/b!.md)`"), None);
         assert_eq!(find("[b](https://example.com/documents/b/b!.md)"), None);
         assert_eq!(find("[b](../../../documents/b/b!.md)"), None);
+    }
+    #[test]
+    fn indexes_each_occurrence_including_versioned_card_links() {
+        let id = "00000000-0000-0000-0000-000000000001";
+        let h = "a".repeat(64);
+        let link = format!("[x](inkstone-source:v2/{id}/{h}/1-1/0-1/{h}/{h}/{h})");
+        let body = format!("{link} {link}\n\n[x](inkstone-source:v1/{id}/{h}/3-5)\n\n`{link}`");
+        let offsets: Vec<_> = reference_offsets(&body, "a.md", "b.md", id, &[]).collect();
+        assert_eq!(offsets, vec![0, link.len() + 1, 2 * link.len() + 3]);
+        assert_eq!(
+            reference_offsets(&body, "a.md", "b.md", "other", &[]).count(),
+            0
+        );
     }
     #[test]
     fn pasted_images_are_idempotent_and_never_clobber_edits() {

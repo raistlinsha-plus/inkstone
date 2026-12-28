@@ -5,10 +5,12 @@ import { structuredPaste } from "./rich/pasteWeb";
 import "./rich/writing.css";
 import { Sparkles, ClipboardPaste } from "lucide-react";
 import {BookOpen, GitBranch} from "lucide-react";
+import {SourceUpdates} from "./library/CardReferences";
 import {NoteTools,type OpenTools} from "./library/NoteTools";
 import type {NoteSpace} from "./library/NoteLinks";
 import {isTauri} from "@tauri-apps/api/core";
-import {pasteNoteImage,pasteNoteImagePath,selectLocalImage} from "./library/pasteNoteImage";
+import {useImageInsertion} from "./rich/useImageInsertion";
+import {pasteNoteImagePath,selectLocalImage} from "./library/pasteNoteImage";
 import { isMermaidMindmap } from "./preview/mermaidMindmap";
 import { mindName } from "./library/mediaTypes";
 import StandaloneMindmap from "./preview/StandaloneMindmap";
@@ -85,6 +87,8 @@ const diagramTemplates: Record<string, string> = {
   classDiagram: "classDiagram\n  class 文档 {\n    +标题\n    +保存()\n  }\n",
   "stateDiagram-v2":
     "stateDiagram-v2\n  [*] --> 编辑\n  编辑 --> 已保存: 保存\n  已保存 --> 编辑: 修改\n",
+  erDiagram: "erDiagram\n  AUTHOR ||--o{ BOOK : writes\n",
+  timeline: "timeline\n  title 读书计划\n  周一 : 选书\n  周五 : 讨论\n",
   mindmap: "mindmap\n  root(中心主题)\n    分支一\n    分支二\n",
 };
 
@@ -302,33 +306,31 @@ export default function Editor({
       (mode === "visual" && !actualVisual));
   const standaloneMap = mindName(path);
   const [tools,setTools]=useState<OpenTools>()
-  function captureInsertion(point?:{x:number;y:number}){
+  function captureInsertion(point?:{x:number;y:number},wiki=false){
     const content=sync()
     const editor=inner.current
     if(!editor)throw Error(t("请稍候，编辑器正在打开。","Wait for the editor to load."))
     const target=editor.captureSelection(point)
     const insert=(text:string)=>{
       if(editor!==inner.current||sync()!==content)throw Error(t("笔记已变化，请重新选择插入点。","The note changed. Select the insertion point again."))
-      editor.insertMarkdown(text,target)
+      editor.insertMarkdown(text,wiki?{...target,wiki}:target)
       sync()
     }
     return {content,insert,selection:editor.selectedText().trim()}
   }
-  const [imagePending, setImagePending] = useState(false);
-  const imageLock = useRef(false);
   const canImage = kind==="markdown" && !standaloneMap && (!!noteSpace || isTauri());
-  async function addImage(captured:ReturnType<typeof captureInsertion>,load:()=>Promise<File|undefined>){
-    if(imageLock.current)return;
-    imageLock.current=true;
-    setImagePending(true);
-    try {
-      const file=await load();
-      if (!file) {inner.current?.focus();return}
-      if (!inner.current || sync()!==captured.content) throw Error(t("原文已变化，请重新选择插入点。","Note changed. Select the insertion point again."));
-      captured.insert(await pasteNoteImage(noteSpace?.current.id,file,path));
-    } catch(e){ onError(String(e)) }
-    finally {imageLock.current=false;setImagePending(false)}
-  }
+  const {addImage,status:imageStatus}=useImageInsertion({
+    documentId:noteSpace?.current.id,path,viewKey,
+    capture:captureInsertion,focus:()=>inner.current?.focus(),
+    current:()=>inner.current?sync():undefined,onError,
+  });
+  useEffect(()=>{
+    imageInsertion.current=undefined;
+    const picker=imagePicker.current;
+    const cancel=()=>{imageInsertion.current=undefined;inner.current?.focus()};
+    picker?.addEventListener("cancel",cancel);
+    return ()=>picker?.removeEventListener("cancel",cancel);
+  },[canImage,path,viewKey,noteSpace?.current.id]);
   function pickImage(filePath?:string,point?:{x:number;y:number}){
     if(!canImage){inner.current?.runInsertCommand("image");return;}
     try{
@@ -358,11 +360,16 @@ export default function Editor({
     menu.querySelector("button")?.focus({preventScroll:true});
     return dismissOnOutside(event=>event.composedPath().includes(menu),()=>setWebPaste(undefined));
   },[webPaste]);
-  function showTools(mode:OpenTools["mode"]){
+  function showTools(mode:OpenTools["mode"],wiki=false){
     try{
-      const captured=captureInsertion()
+      const captured=captureInsertion(undefined,wiki)
+      const revision=doc.revision
       setInsertOpen(false)
-      setTools({...captured,mode})
+      setTools({...captured,mode,replace:(next:string)=>{
+        if(!inner.current||inner.current.isComposing?.()||sync()!==captured.content||doc.revision!==revision)
+          throw Error(t("笔记已变化，请重新核对。","The note changed. Review the reference again."))
+        applyMindChange(captured.content,next)
+      }})
     }catch(e){onError(String(e))}
   }
 
@@ -376,6 +383,10 @@ export default function Editor({
       onKeyDownCapture={(event) => {
         if (!event.currentTarget.contains(event.target as Node)) return;
         const target = event.target as HTMLElement;
+        if(event.key==="[" && !event.repeat && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !isImeEvent(event.nativeEvent)
+           && kind==="markdown" && noteSpace && !standaloneMap && !target.closest("code,pre") && target.closest(".ProseMirror,.cm-content") && inner.current?.wikiTrigger?.()){
+          event.preventDefault();event.stopPropagation();showTools("link",true);return
+        }
         if (object && actualVisual && event.altKey && event.key==="F10" && !isImeEvent(event.nativeEvent)) {
           const control=event.currentTarget.querySelector<HTMLElement>(".ed-context summary,button.ed-context");
           if(control){event.preventDefault();event.stopPropagation();control.focus();control.click();}
@@ -435,7 +446,7 @@ export default function Editor({
         }
       }}
     >
-      {imagePending&&<div role="status" className="image-pending">{t("正在插入图片…","Inserting image…")}</div>}
+      {imageStatus}
       {canImage&&<input type="file" hidden ref={imagePicker} accept="image/png,image/jpeg,image/webp"
         onChange={e=>{
           const file=e.target.files?.[0], captured=imageInsertion.current;
@@ -497,7 +508,7 @@ export default function Editor({
               <ListTree size={17} strokeWidth={1.75} aria-hidden="true" />
               <span className="toolbar-label">{msg("大纲")}</span>
             </button>
-            {noteSpace&&<button aria-label={t("笔记关联","Note connections")} title={t("插入链接、查看引用或生成脑图","Insert a link, view references or create a map")} onMouseDown={e=>e.preventDefault()} onClick={()=>showTools("link")}>
+            {noteSpace&&<button aria-label={t("笔记关联","Note connections")} title={t("输入 [[ 插入链接、引用资料、查看反链或生成脑图","Insert a link, view references or create a map")} onMouseDown={e=>e.preventDefault()} onClick={()=>showTools("link")}>
               <BookOpen size={17} strokeWidth={1.75}/><span className="toolbar-label">{t("关联","Links")}</span>
             </button>}
             {!canvasOnly&&<WritingMenu root={editorRoot} find={openFind}/>}
@@ -597,6 +608,8 @@ export default function Editor({
           <button type="button" onClick={()=>{setWebPaste(undefined);inner.current?.focus()}}>{t("取消","Cancel")}</button>
         </div>}
       </div>
+      {noteSpace&&kind==="markdown"&&!standaloneMap&&!previewTooLarge&&doc.content.includes("inkstone-source:v2/")&&
+        <SourceUpdates space={noteSpace} content={doc.content} review={()=>showTools("review")}/>}
       {find!==undefined&&<FindPanel text={doc.content} seed={find} apply={apply} select={reveal} close={()=>{setFind(undefined);inner.current?.focus()}}/>}
       {!visualAllowed && !longNote && mode === "visual" && (
         <div className="preview-help">
@@ -627,7 +640,8 @@ export default function Editor({
               return;
             }
             const plain=clipboard.getData("text/plain");
-            const web=actualVisual&&plain.trim()&&structuredPaste(clipboard.getData("text/html"));
+            const gridPaste=/[\t\n]/.test(plain.replace(/\r?\n$/,"")) && ((event.target as HTMLElement).closest("td,th")||object?.kind==="table");
+            const web=!gridPaste&&actualVisual&&plain.trim()&&structuredPaste(clipboard.getData("text/html"));
             if(web&&inner.current&&!(event.target as HTMLElement).closest("pre,code,textarea,input")){
               event.preventDefault();event.stopPropagation();
               setWebPaste({...web,plain,original:sync(),anchor:inner.current.captureSelection().head,selection:inner.current.selectedText()});

@@ -1,6 +1,6 @@
 # Inkstone 的开发历程
 
-**[GitHub 正式版 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · Mac 构建 10352** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
+**[GitHub 正式版 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · Mac 构建 10353** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
 
 一份活动通知改了三次。今天要找的是最终开场时间，下周又有人问，为什么换了场地，还有谁没收到通知？Inkstone 从一款在 Mac 上写笔记、搜原文的工具起步，逐渐能帮你核对通知里的那句话，再把后续工作排进日程。
 
@@ -97,3 +97,7 @@
 Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad hoc 临时签名，未经 Apple 公证。升级前请阅读[安装说明](QUICKSTART.md)，并保留经校验的备份。
 
 [回到项目首页](../README.md) · [操作手册](USER-MANUAL.zh-CN.md) · [后续验证](ROADMAP.zh-CN.md)
+
+## 4.8.0 · 一条通知，几种用法
+
+场地临时变更后，最新安排要看到新地点，会议决定要留住当时的依据。[4.8.0](DELIVERY-v4.8.0.md) 将跟随与快照分开，让图片也可以按引用位置分别批注。书房助手先列原句，核对后再把采纳项和排期写进笔记。临时模型对比与书房资料分开。

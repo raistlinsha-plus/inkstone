@@ -17,24 +17,7 @@ pub struct Preview {
     pub originals: usize,
 }
 fn portable_source(url: &str) -> Option<(&str, &str)> {
-    if let Some(v1) = url.strip_prefix("inkstone-source:v1/") {
-        let mut parts = v1.split('/');
-        let id = parts.next()?;
-        let hash = parts.next()?;
-        let (from, to) = parts.next()?.split_once('-')?;
-        let start = from.parse::<usize>().ok()?;
-        if parts.next().is_some()
-            || start == 0
-            || start > to.parse::<usize>().ok()?
-            || uuid::Uuid::parse_str(id).is_err()
-            || hash.len() != 64
-            || !hash.bytes().all(|v| v.is_ascii_hexdigit())
-        {
-            return None;
-        }
-        return Some((id, hash));
-    }
-    crate::reading_notes::reading_link(url)
+    crate::source_impacts::source(url)
 }
 
 pub fn plan(
