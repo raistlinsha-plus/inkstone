@@ -98,6 +98,7 @@ interface Props {
   initialReference?: LibraryDocument;
   startInEditMode?: boolean;
   inlineReference?: Reference;
+  onAnnotate?: () => void;
   onReplaceOccurrence?: (photo: LibraryDocument) => Promise<void>;
   taskKey?: string;
   topicScope?: { projectId: string; pageId: string; revision: number };
@@ -129,6 +130,7 @@ export default function ImageGeneration({
   initialReference,
   startInEditMode = false,
   inlineReference,
+  onAnnotate,
   onReplaceOccurrence,
   conversationId,
   taskKey,
@@ -724,6 +726,7 @@ export default function ImageGeneration({
           <ImagePlus size={21} />
           {studio ? t("创作室","Studio") : t("生成图片", "Create image")}
         </h2>
+        {onAnnotate && !working && !showingPreview && !recoloring && !prompt && <button className="button small" type="button" onClick={onAnnotate}>{t("本地批注","Annotate locally")}</button>}
         {tab==="image" && conversationId && !recoloring && (working === "generate" || (showingPreview && !working)) &&
           <button type="button" className="image-gen-minimize" onClick={() => minimize(true)}>
             {working ? t("后台生成", "Run in background") : t("暂时收起", "Minimize")}

@@ -1,8 +1,8 @@
 # Inkstone · 架构阅读指南
 
-## 4.7.2 正式版
+## 4.8.0 正式版
 
-[当前架构、权限、恢复和故障排查](ARCHITECTURE-4A.zh-CN.md) · [技术栈](TECH-STACK.md) · [甘特图与网页阅读](DELIVERY-v4.7.2.md)
+[当前架构、权限、恢复和故障排查](ARCHITECTURE-4A.zh-CN.md) · [技术栈](TECH-STACK.md) · [知识复用与书房助手](DELIVERY-v4.8.0.md)
 
 ## 3.7 及更早版本的架构记录
 

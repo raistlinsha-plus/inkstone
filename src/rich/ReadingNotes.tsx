@@ -112,6 +112,7 @@ export function ReadingButton({
       title={
         selection
           ? label +
+            t("或存为知识卡片", " or save a card") +
             (/Mac/.test(navigator.platform) ? " · ⇧⌘J" : " · Ctrl+Shift+J")
           : label
       }
@@ -132,6 +133,7 @@ export default function ReadingNotes(props: Props) {
   const [thought, write] = useState("");
   const [title, rename] = useState("");
   const [target, choose] = useState("");
+  const card = target === "card";
   const [targetHash, setTargetHash] = useState("");
   const [query, search] = useState("");
   const [offset, select] = useState(-1);
@@ -313,9 +315,10 @@ export default function ReadingNotes(props: Props) {
   function submit() {
     if (view?.kind !== "capture") return;
     void run(async () => {
-      const name = title.trim().replace(/\.md$/i, "");
+      const base = title.trim().replace(/\.md$/i, "");
+      const name = card ? base.replace(/\.card$/i, "").trim() : base;
       if (
-        !target &&
+        (!target || card) &&
         (!name || /[\\/\r\n]/.test(name) || !isTaskNote(name + ".md"))
       )
         throw Error(t("请填写普通笔记名称。", "Enter an ordinary note title."));
@@ -334,7 +337,7 @@ export default function ReadingNotes(props: Props) {
       );
       const block = readingBlock(p, link, doc.title, thought);
       let saved: LibraryDocument;
-      if (target) {
+      if (target && !card) {
         const destination = sourceDocument(docs, doc, target);
         if (
           !destination ||
@@ -356,7 +359,7 @@ export default function ReadingNotes(props: Props) {
       } else {
         saved = await invoke("library_create_document", {
           projectId: doc.projectId,
-          title: name + ".md",
+          title: name + (card ? ".card.md" : ".md"),
           content: "# " + name + "\n\n" + block + "\n",
         });
       }
@@ -424,7 +427,9 @@ export default function ReadingNotes(props: Props) {
     view.kind === "capture"
       ? t("记下想法", "Add thought")
       : view.kind === "saved"
-        ? t("读书笔记已保存", "Reading note saved")
+        ? card
+          ? t("知识卡片已保存", "Card saved")
+          : t("读书笔记已保存", "Reading note saved")
         : t("回到原文", "Back to source");
   return (
     <ModalDialog
@@ -493,6 +498,17 @@ export default function ReadingNotes(props: Props) {
               value={target}
               onChange={(e) => {
                 const id = e.target.value;
+                if (id === "card" && title === view.title) {
+                  const name = Array.from(
+                    view.passage.excerpt
+                      .replace(/[\\/:*?"<>|\[\]#\s]+/g, " ")
+                      .trim(),
+                  )
+                    .slice(0, 22)
+                    .join("")
+                    .replace(/[。.,，；;!?！？ ]+$/, "");
+                  if (name) rename(name);
+                }
                 choose(id);
                 setTargetHash("");
                 say("");
@@ -506,6 +522,7 @@ export default function ReadingNotes(props: Props) {
               <option value="">
                 {t("另存为新笔记", "Save as a new note")}
               </option>
+              <option value="card">{t("存为知识卡片", "Save as card")}</option>
               {destinations.map((d) => (
                 <option key={d.id} value={d.id}>
                   {t("追加至", "Append to")} · {d.label}
@@ -513,9 +530,11 @@ export default function ReadingNotes(props: Props) {
               ))}
             </select>
           </label>
-          {!target ? (
+          {!target || card ? (
             <label>
-              {t("新笔记名称", "New note title")}
+              {card
+                ? t("卡片名称（.card.md）", "Card title (.card.md)")
+                : t("新笔记名称", "New note title")}
               <input
                 disabled={busy}
                 value={title}
@@ -628,12 +647,14 @@ export default function ReadingNotes(props: Props) {
             </button>
             <button
               className="button primary"
-              disabled={busy || (target ? !targetHash : !title.trim())}
+              disabled={busy || (target && !card ? !targetHash : !title.trim())}
               onClick={submit}
             >
-              {target
-                ? t("确认追加", "Confirm append")
-                : t("保存读书笔记", "Save reading note")}
+              {card
+                ? t("保存卡片", "Save card")
+                : target
+                  ? t("确认追加", "Confirm append")
+                  : t("保存读书笔记", "Save reading note")}
             </button>
           </>
         )}

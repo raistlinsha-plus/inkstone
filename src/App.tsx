@@ -47,6 +47,7 @@ import { chatImageRequest } from "./assistant/chatImageRequest";
 import ImageGeneration, { ImageGenerationTool, type ImageQuitGuard } from "./assistant/ImageGeneration";
 import { TurnScope, useTurnPreview, type ScopeInput } from "./assistant/TurnScope";
 import {useDecisionContext} from "./assistant/DecisionContext";
+import StudyAssistant from "./assistant/StudyAssistant";
 import ComposerTools from "./assistant/ComposerTools";
 import { usePublishedTopic } from "./assistant/usePublishedTopic";
 import { exclusionHint, localLookup } from "./assistant/sourceIntent";
@@ -169,6 +170,7 @@ import Markdown from "./preview/Markdown";
 import { isCalendarIntent } from "./queryIntent";
 import RecoveryDialog, { type RecoveryReport } from "./RecoveryDialog";
 import { documentKind } from "./session";
+import ChatDesk from "./assistant/ChatDesk";
 import {useConversationModel} from "./knowledge/ModelQuickPick";
 import { chatTarget, modelsFor } from "./modelCatalog";
 import SettingsModal from "./SettingsModal";
@@ -394,6 +396,7 @@ export default function App() {
   const [retrievalStatus, setRetrievalStatus] = useState("");
   const searchRequest = useRef("");
   const [libraryId, setLibraryId] = useState<string>();
+  const [studyOpen, setStudyOpen] = useState(false);
   const [meetingSeed, setMeetingSeed] = useState<{ project: string; source?: string }>();
   const [briefSeed, setBriefSeed] = useState<BriefSeed>();
   const briefBusy = useRef(false);
@@ -823,8 +826,8 @@ export default function App() {
   const [closing, setClosing] = useState(false);
   const [documentBusy, setDocumentBusy] = useState(false);
   const documentMutation = useRef(false);
-  const [noteImageEdit,setNoteImageEdit] = useState<{note:LibraryDocument; clicked?:{name:string; start?:number}} | null>(null);
-  function editNoteImage(clicked?: {name:string; start?:number}) {
+  const [noteImageEdit,setNoteImageEdit] = useState<{note:LibraryDocument; clicked?:{name:string; start?:number; local?:boolean}} | null>(null);
+  function editNoteImage(clicked?: {name:string; start?:number; local?:boolean}) {
     const current=syncEditor();
     if (!current || current.conflict || current.content!==current.saved || saveInFlight.current) {
       fail(t("请先保存笔记，再修改配图。","Save the note before editing an image.")); return;
@@ -4839,7 +4842,16 @@ export default function App() {
   const webToggleLabel = linkQuestion ? t("读取链接", "Read links") : msg("按需搜索网页");
   const turnControls = (
     <>
-      {generalAsk && <ComposerTools><OfficeWorkbench onCompose={text=>{
+      {native && workspace?.managedProjectId && <button type="button" className="composer-add-source"
+        title={t("选择文档，核对原文，确认后写入笔记和任务","Select documents, review evidence, then save notes and tasks")}
+        disabled={chatBusy || composerLocked || !!assistant.conversation?.archived || !!editingQuestion}
+        onClick={() => setStudyOpen(true)}>{t("帮我做","Take action")}</button>}
+      {generalAsk && <ComposerTools>
+        <ChatDesk key={assistant.conversation?.id ?? "new"} input={questionInput} draft={question}
+          disabled={chatBusy || composerLocked || editingQuestion || !!assistant.conversation?.archived}
+          catalog={settings?.modelCatalog} selected={modelOverride} fill={fillSuggestion}
+          choose={ref=>{conversationModel.choose(ref);notify(t("已切换本会话的模型","Chat model changed"))}} />
+        <OfficeWorkbench onCompose={text=>{
         if (question.trim() && question !== text) {
           setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});
           return;
@@ -5189,7 +5201,7 @@ export default function App() {
       void openSearchDestination({kind:"history",id:source.conversation,general:source.general},
         source.project ?? workspace?.managedProjectId ?? null,source).catch(fail);
     }}>
-    <NoteImageContext.Provider value={{ library: libraryView, open: doc => { void openLibraryDocument(doc); },
+    <NoteImageContext.Provider value={{ annotate: name => editNoteImage({name,local:true}), library: libraryView, open: doc => { void openLibraryDocument(doc); },
       check: target => {
         const live = syncEditor();
         if (target.projectId === workspaceRef.current?.managedProjectId && live?.path === target.path &&
@@ -5263,6 +5275,12 @@ export default function App() {
           <button type="button" className="button danger" onClick={() => spaceChangeDecision(true)}>{t("停止并切换", "Stop and switch")}</button>
         </div>
       </ModalDialog>}
+      {studyOpen && workspace?.managedProjectId && <StudyAssistant key={workspace.managedProjectId}
+        projectId={workspace.managedProjectId} settings={settings} library={libraryView} access={scopedAccess}
+        initialIds={draftContext.sources?.projectId===workspace.managedProjectId?draftContext.sources.documentIds??[]:[]}
+        initialInstruction={question} onWriting={libraryProps.onMutationBusy}
+        onRefresh={()=>refreshBrief()} onClose={()=>setStudyOpen(false)}
+        onOpen={doc=>{setStudyOpen(false);void openLibraryDocument(doc)}}/>}
       {meetingSeed && <MeetingFollowup {...meetingSeed} documents={libraryView.documents} onClose={()=>setMeetingSeed(undefined)} onRefresh={()=>refreshBrief()}
         onOpen={doc=>{setMeetingSeed(undefined); void openLibraryDocument(doc);}} onSource={source=>{setMeetingSeed(undefined); void openAnswerSource(source);}} />}
       {briefSeed && <BriefWorkbench {...briefSeed} tasksEnabled libraryId={libraryId} library={libraryView}
@@ -6133,7 +6151,7 @@ export default function App() {
                 const name=e.target.alt;
                 const offset=e.target.dataset.noteImageOffset;
                 const start=offset === undefined ? undefined : new TextEncoder().encode(document.content.slice(0, Number(offset))).length;
-                editNoteImage({name,start});
+                editNoteImage({name,start,local:true});
               }}>
                 {isPhoto ? <MediaViewer
                   key={JSON.stringify([workspace?.root, document.path])}

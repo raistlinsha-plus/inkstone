@@ -17,21 +17,33 @@ pub(crate) fn reading_link(value: &str) -> Option<(&str, &str)> {
     let rest = value.strip_prefix("inkstone-source:v2/")?;
     let mut fields = rest.split('/');
     let id = fields.next()?;
-    uuid::Uuid::parse_str(id).ok()?;
+    if uuid::Uuid::parse_str(id).ok()?.to_string() != id {
+        return None;
+    }
     let hash = fields.next()?;
     let lines = fields.next()?.split_once('-')?;
     let span = fields.next()?.split_once('-')?;
-    let digest = |s: &str| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let digest = |s: &str| {
+        s.len() == 64
+            && s.bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    };
+    let parse = |s: &str| s.parse::<usize>().ok().filter(|n| n.to_string() == s);
+    let start = parse(lines.0)?;
+    let end = parse(lines.1)?;
+    let offset = parse(span.0)?;
+    let len = parse(span.1)?;
     if id.len() != 36
         || !digest(hash)
         || !digest(fields.next()?)
         || !digest(fields.next()?)
         || !digest(fields.next()?)
         || fields.next().is_some()
-        || lines.0.parse::<usize>().ok()? == 0
-        || lines.1.parse::<usize>().ok()? < lines.0.parse().ok()?
-        || span.0.parse::<usize>().ok()? > 32 * 1024 * 1024
-        || !(1..=16000).contains(&span.1.parse::<usize>().ok()?)
+        || start == 0
+        || end < start
+        || end > 10_000_000
+        || offset.checked_add(len)? > 32 * 1024 * 1024
+        || !(1..=16000).contains(&len)
     {
         return None;
     }

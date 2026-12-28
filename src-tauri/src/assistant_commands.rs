@@ -629,22 +629,87 @@ pub struct TemporaryReply {
 /// exists only in the foreground component until the dialog is dismissed.
 #[tauri::command]
 pub async fn assistant_temporary(
-    state: State<'_, AppState>, request_id:String, question:String,
-    previous:Vec<(String,String)>, model:String, address:String
-) -> Result<TemporaryReply,String> {
-    temporary(&state,request_id,question,previous,model,address).await
+    state: State<'_, AppState>,
+    request_id: String,
+    question: String,
+    previous: Vec<(String, String)>,
+    model: String,
+    address: String,
+) -> Result<TemporaryReply, String> {
+    temporary(&state, request_id, question, previous, model, address).await
 }
 pub(crate) async fn temporary(
-    state:&AppState, request_id:String,question:String,previous:Vec<(String,String)>,model:String,address:String
-)->Result<TemporaryReply,String>{
-    if !request_id.starts_with("temp-") || request_id.len()>90 || question.trim().is_empty()
-      || question.chars().count()>1500 || previous.len()>8 {
+    state: &AppState,
+    request_id: String,
+    question: String,
+    previous: Vec<(String, String)>,
+    model: String,
+    address: String,
+) -> Result<TemporaryReply, String> {
+    standalone(state, request_id, question, previous, model, address, None).await
+}
+
+/// Independent read-only answers. Resolve the confirmed service again after queueing.
+#[tauri::command]
+pub async fn compare_question(
+    state: State<'_, AppState>,
+    request_id: String,
+    question: String,
+    reference: String,
+    model: String,
+    address: String,
+) -> Result<TemporaryReply, String> {
+    if !request_id.starts_with("temp-compare-")
+        || !crate::model_catalog::valid_reference(&reference)
+    {
+        return Err("请重新选择对比模型".into());
+    }
+    standalone(
+        &state,
+        request_id,
+        question,
+        vec![],
+        model,
+        address,
+        Some(reference),
+    )
+    .await
+}
+pub(crate) async fn standalone(
+    state: &AppState,
+    request_id: String,
+    question: String,
+    previous: Vec<(String, String)>,
+    model: String,
+    address: String,
+    reference: Option<String>,
+) -> Result<TemporaryReply, String> {
+    if !request_id.starts_with("temp-")
+        || request_id.len() > 90
+        || question.trim().is_empty()
+        || question.chars().count() > 1500
+        || previous.len() > 8
+    {
         return Err("临时问题或上下文超出限制".into());
     }
-    let lease=state.chat_runs.register(&request_id,"private-session")?;
+    let lease = state.chat_runs.register(
+        &request_id,
+        if reference.is_some() {
+            &request_id
+        } else {
+            "private-session"
+        },
+    )?;
     lease.observe(&state, async {
         lease.ready(|_|{}).await?;
-        let config=crate::settings(&state)?.chat;
+        let mut config=crate::settings(&state)?.chat;
+        if let Some(token) = reference {
+            config.model=token;
+            crate::model_catalog::configure_chat(state,&mut config,None)?;
+            if config.model!=model || config.base_url!=address {
+                return Err("对比模型已变化，请重新选择".into())
+            }
+        }
         if !config.enabled || config.model!=model || config.base_url!=address {
             return Err("问答模型已变化，请重新打开临时聊天".into());
         }

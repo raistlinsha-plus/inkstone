@@ -116,6 +116,48 @@ const escape = (s: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+function bindTopics(svg:SVGElement){
+  const groups = [...svg.querySelectorAll<SVGGElement>("g.markmap-node")];
+  for (const [i, group] of groups.entries()) {
+    const id = (group as Element & { __data__?: {payload?: {sourceId?: string}} }).__data__?.payload?.sourceId;
+    if (!id || group.dataset.sourceNode===id) continue;
+    group.dataset.sourceNode = id;
+    group.setAttribute("tabindex", i ? "-1" : "0");
+    group.setAttribute("role", "button");
+    group.setAttribute("aria-label", group.textContent?.trim() || id);
+    group.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.altKey) return;
+      if (event.key === "Escape") notify("clear-node");
+      if (event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        const direction = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
+        const visible=[...svg.querySelectorAll<SVGGElement>("g[data-source-node]")];
+        const target = visible[Math.min(visible.length - 1, Math.max(0, visible.indexOf(group) + direction))];
+        target.focus();
+        notify("node", { id: target.dataset.sourceNode });
+        return;
+      }
+      if (event.shiftKey && event.key === "Tab") return;
+      const action = (event.ctrlKey || event.metaKey)
+        ? (event.key.toLowerCase() === "z" ? event.shiftKey ? "redo" : "undo" : undefined)
+        : ({ Tab: "child", Enter: "sibling", F2: "rename", Delete: "delete" } as Record<string, string>)[event.key];
+      if (action) { event.preventDefault(); notify("node-action", { id, action }); }
+    });
+    group.addEventListener("dblclick", (event) => {
+      event.stopPropagation();
+      notify("node-action", { id, action: "rename" });
+    });
+  }
+}
+type TopicNode = NonNullable<Markmap["state"]["data"]>;
+function seekTopic(node:TopicNode,id:string,ancestors:TopicNode[]):TopicNode|undefined{
+  if(node.payload?.sourceId===id)return node;
+  for(const child of node.children){
+    const target=seekTopic(child,id,ancestors);
+    if(target){ancestors.push(node);return target}
+  }
+}
+
 function tree(node: any): any {
   return {
     content: escape(String(node.label)),
@@ -218,6 +260,24 @@ window.addEventListener("message", async (event) => {
     }
     if (renderedGeneration !== generation) return;
     if (data.action === "select-node" && map) {
+      if(data.seek && data.id && map.state.data){
+        const currentMap=map;
+        const ancestors:TopicNode[]=[];
+        const target=seekTopic(map.state.data,data.id,ancestors);
+        if(target){
+          let expanded=false;
+          for(const n of ancestors)if(n.payload?.fold){n.payload.fold=0;expanded=true}
+          if(expanded){
+            await currentMap.renderData();
+            if(currentMap!==map)return;
+            bindTopics(currentMap.svg.node()!);
+          }
+          if(mapViewport.scale<.9)await currentMap.rescale(.9/mapViewport.scale);
+          if(currentMap!==map)return;
+          await currentMap.ensureVisible(target,{top:Math.min(94,innerHeight/2),left:20,right:20,bottom:16});
+          if(currentMap!==map)return;
+        }
+      }
       for (const el of host.querySelectorAll<SVGGElement>("[data-source-node]")) {
         const active = el.dataset.sourceNode === data.id;
         el.setAttribute("aria-pressed", String(active));
@@ -396,36 +456,8 @@ window.addEventListener("message", async (event) => {
         return;
       }
       if (data.interactiveNodes === true) {
-        const groups = [...svg.querySelectorAll<SVGGElement>("g.markmap-node")];
-        for (const [i, group] of groups.entries()) {
-          const id = (group as Element & { __data__?: {payload?: {sourceId?: string}} }).__data__?.payload?.sourceId;
-          if (!id) continue;
-          group.dataset.sourceNode = id;
-          group.setAttribute("tabindex", i ? "-1" : "0");
-          group.setAttribute("role", "button");
-          group.setAttribute("aria-label", group.textContent?.trim() || id);
-          group.addEventListener("keydown", (event) => {
-            if (event.isComposing || event.keyCode === 229 || event.altKey) return;
-            if (event.key === "Escape") notify("clear-node");
-            if (event.key.startsWith("Arrow")) {
-              event.preventDefault();
-              const direction = ["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1;
-              const target = groups[Math.min(groups.length - 1, Math.max(0, i + direction))];
-              target.focus();
-              notify("node", { id: target.dataset.sourceNode });
-              return;
-            }
-            if (event.shiftKey && event.key === "Tab") return;
-            const action = (event.ctrlKey || event.metaKey)
-              ? (event.key.toLowerCase() === "z" ? event.shiftKey ? "redo" : "undo" : undefined)
-              : ({ Tab: "child", Enter: "sibling", F2: "rename", Delete: "delete" } as Record<string, string>)[event.key];
-            if (action) { event.preventDefault(); notify("node-action", { id, action }); }
-          });
-          group.addEventListener("dblclick", (event) => {
-            event.stopPropagation();
-            notify("node-action", { id, action: "rename" });
-          });
-        }
+        bindTopics(svg);
+        localMap.zoom.on("end.bindTopics",()=>bindTopics(svg));
         const sheet = document.createElementNS("http://www.w3.org/2000/svg", "style");
         sheet.textContent = 'g[data-source-node]{cursor:pointer}g[data-source-node] foreignObject div{border-radius:4px}g[data-source-node][aria-pressed="true"] foreignObject>div{background:var(--preview-selected)}g[data-source-node]:focus-visible{outline:1.5px solid var(--markmap-branch);outline-offset:3px}';
         svg.prepend(sheet);

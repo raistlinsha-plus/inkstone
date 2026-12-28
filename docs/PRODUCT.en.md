@@ -2,9 +2,16 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [Release notes · Mac build 10352](DELIVERY-v4.7.2.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · [Release notes · Mac build 10353](DELIVERY-v4.8.0.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
+
+## From a reusable passage to a scheduled task
+
+- **Reuse a passage.** When an event moves, review the new time in your itinerary and keep the original snapshot in your decision record. You can also copy plain text. [Try the interactive example](https://raistlinsha-plus.github.io/inkstone/?lang=en#whats-new)
+- **Edit in place.** Preview a block of spreadsheet data before pasting and undo it in one step. Annotate an image offline and choose which occurrences to replace. Find mind map nodes and preview Mermaid ER diagrams and timelines.
+- **Turn evidence into work.** Choose one to five notes, review the original lines and save selected items as a note, card or dated document tasks. Work manually or with a model. Inspect the receipt and undo an unchanged write.
+- **Compare replies.** Save reusable prompts and ask two or three models the same question. Compare sends only the question in the dialog and keeps the original draft.
 
 ## Choose a workspace
 

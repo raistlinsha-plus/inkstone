@@ -1,0 +1,112 @@
+.modal.study-assistant {
+  width: min(716px, calc(100vw - 28px));
+}
+.study-assistant .modal-heading h2 {
+  margin-inline-end: auto;
+}
+.study-assistant .modal-heading button.icon-button {
+  margin-inline-start: 0;
+}
+.study-assistant
+  :is(fieldset, article, .study-row, .study-times, .study-lines) {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.study-assistant fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  gap: 14px;
+}
+.study-assistant article {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--ui-line);
+  gap: 6px;
+}
+.study-assistant .study-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.study-assistant .study-row input:not([type="checkbox"]) {
+  flex: 1 1 190px;
+}
+.study-assistant .study-row strong {
+  flex: 1 1 160px;
+}
+.study-assistant .study-times {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  margin-top: 8px;
+}
+.study-assistant .study-lines {
+  max-height: min(260px, 30vh);
+  overflow: auto;
+  gap: 1px;
+}
+.study-assistant .study-lines label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: start;
+}
+.study-assistant .study-lines label:hover {
+  background: var(--ui-hover);
+}
+.study-assistant .study-lines label[data-picked="true"] {
+  background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+}
+.study-assistant input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  accent-color: var(--ui-accent);
+}
+.study-assistant select {
+  min-height: 36px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--ui-text);
+  border: 1px solid var(--ui-control-line);
+  border-radius: 8px;
+  background: var(--ui-field);
+}
+.study-assistant summary {
+  font-size: 13px;
+  color: var(--ui-accent);
+  cursor: pointer;
+}
+.study-assistant pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.study-assistant .sw-feedback {
+  overflow-wrap: anywhere;
+  max-height: 20dvh;
+  overflow: auto;
+}
+.study-assistant .modal-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.study-assistant [role="status"]:empty {
+  display: none;
+}
+
+.study-assistant .study-row textarea {
+  flex: 1 1 200px;
+}
+.study-assistant .study-more {
+  justify-self: start;
+}
+.study-assistant .study-lines small {
+  flex-shrink: 0;
+}

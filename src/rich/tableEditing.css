@@ -1,0 +1,154 @@
+/* Optical spacing stays out of serialization and IME composition. */
+@supports (text-autospace: ideograph-alpha ideograph-numeric) {
+  .document-editor :is(.ProseMirror, .markdown-preview, .markdown-reading) {
+    text-autospace: ideograph-alpha ideograph-numeric;
+  }
+  .document-editor
+    :is(pre, code, kbd, a, .katex, .cm-content, [data-ime-composing]) {
+    text-autospace: no-autospace;
+  }
+}
+.document-editor .ProseMirror .milkdown-table-block .table-wrapper {
+  max-height: min(60vh, 620px);
+  overflow: auto;
+  padding: 0 4px 4px 12px;
+  margin: 0 -4px -4px -12px;
+  scroll-padding-block: 42px 12px;
+}
+.document-editor
+  .ProseMirror
+  .milkdown-table-block
+  table:has(tbody.content-dom) {
+  table-layout: fixed;
+  overflow: visible;
+  width: 100%;
+}
+.document-editor .ProseMirror table tbody.content-dom th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  box-shadow: 0 1px var(--ui-line);
+}
+.document-editor .ProseMirror.ed-col-edge,
+.document-editor .ProseMirror.ed-col-edge th * {
+  cursor: col-resize;
+}
+.document-editor
+  .ProseMirror
+  table
+  tbody.content-dom
+  th:not(:last-child):hover {
+  box-shadow:
+    inset -2px 0 var(--ui-accent),
+    0 1px var(--ui-line);
+}
+:root .modal.ed-grid-review {
+  width: min(530px, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--ui-overlay);
+  color: var(--ui-text);
+  font-size: 13px;
+  border: 1px solid var(--ui-line);
+  box-shadow: 0 12px 32px var(--ui-shadow);
+}
+:root .modal.ed-grid-review h2 {
+  color: var(--ui-text);
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+.ed-grid-review small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin: 6px 0;
+}
+.ed-grid-review footer {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.ed-grid-review .danger {
+  color: var(--ui-danger);
+}
+.ed-grid-preview,
+.ed-grid-picker {
+  max-height: min(42vh, 370px);
+  overflow: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+}
+.ed-grid-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ed-grid-preview td {
+  padding: 5px 8px;
+  border: 1px solid var(--ui-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 30px;
+}
+.ed-grid-picker button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 10px;
+  align-items: center;
+  color: inherit;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.ed-grid-picker button span:first-child {
+  min-width: 3ch;
+  text-align: right;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ed-grid-picker button span + span {
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ed-grid-picker button:hover {
+  background: var(--ui-hover);
+}
+.ed-grid-picker button[aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  font-weight: 600;
+}
+.ed-grid-picker button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+
+:root .modal.ed-grid-review footer .button {
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border-color: var(--ui-line);
+  white-space: nowrap;
+}
+:root .modal.ed-grid-review footer .danger {
+  color: var(--ui-danger);
+}
+:root .modal.ed-grid-review footer .button:hover:enabled {
+  background: var(--ui-hover);
+}
+:root .modal.ed-grid-review footer .button.primary {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+}
+:root .modal.ed-grid-review footer .button.primary:hover:enabled {
+  background: var(--ui-action-hover);
+}

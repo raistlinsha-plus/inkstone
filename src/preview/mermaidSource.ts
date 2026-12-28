@@ -57,10 +57,12 @@ export function mermaidPreview(source: string): MermaidPreview {
       "classDiagram",
       "stateDiagram-v2",
       "mindmap",
+      "erDiagram",
+      "timeline",
     ].includes(type)
   )
     return reject(
-      "本版预览支持流程图、时序图、类图、状态图和 mindmap。源码仍可编辑。",
+      "本版预览支持流程图、时序图、类图、状态图、脑图、实体关系图和时间线。源码仍可编辑。",
     );
   const lines = source
     .split("\n")

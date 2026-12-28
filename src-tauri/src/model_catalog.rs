@@ -672,6 +672,201 @@ mod tests {
             .await
     }
     #[tokio::test]
+    async fn comparison_uses_confirmed_service_and_omits_context() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/v1", listener.local_addr().unwrap());
+        let dir = tempfile::tempdir().unwrap();
+        let st = state(dir.path(), Settings::default());
+        let a = chat_service("A", &url);
+        let b = chat_service("B", &url);
+        let catalog = Catalog {
+            services: vec![a.clone(), b.clone()],
+            defaults: BTreeMap::from([("chat".into(), a.models[0].reference.clone())]),
+            ..Default::default()
+        };
+        save_catalog(
+            &st,
+            catalog,
+            BTreeMap::from([
+                (a.id.clone(), "fake-first".into()),
+                (b.id.clone(), "fake-second".into()),
+            ]),
+        )
+        .unwrap();
+        let ask = |id: &str, reference: String, address: String| {
+            crate::assistant_commands::standalone(
+                &st,
+                format!("temp-compare-{id}"),
+                "two plus two".into(),
+                vec![],
+                "same-model".into(),
+                address,
+                Some(reference),
+            )
+        };
+        assert!(ask(
+            "changed",
+            a.models[0].reference.clone(),
+            "http://invalid.test".into()
+        )
+        .await
+        .is_err());
+        let capture = std::thread::spawn(move || {
+            let mut keys = vec![];
+            for _ in 0..2 {
+                let (mut conn, _) = listener.accept().unwrap();
+                conn.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = Vec::new();
+                let request = loop {
+                    let mut part = [0; 8192];
+                    let count = conn.read(&mut part).unwrap();
+                    assert!(count > 0 && bytes.len() < 65536);
+                    bytes.extend_from_slice(&part[..count]);
+                    if let Some((headers, body)) =
+                        String::from_utf8_lossy(&bytes).split_once("\r\n\r\n")
+                    {
+                        if let Ok(request) = serde_json::from_str::<serde_json::Value>(body) {
+                            let headers = headers.to_lowercase();
+                            keys.push(
+                                headers
+                                    .lines()
+                                    .find(|s| s.starts_with("authorization:"))
+                                    .unwrap()
+                                    .to_string(),
+                            );
+                            break request;
+                        }
+                    }
+                };
+                let response="data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"4\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+                write!(conn,"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",response.len(),response).unwrap();
+                let messages = request["messages"].as_array().unwrap();
+                assert_eq!(messages.len(), 2);
+                assert_eq!(messages[1]["content"], "two plus two");
+            }
+            keys.sort();
+            assert_eq!(
+                keys,
+                [
+                    "authorization: bearer fake-first",
+                    "authorization: bearer fake-second"
+                ]
+            );
+        });
+        let (first, second) = tokio::join!(
+            ask("a", a.models[0].reference.clone(), url.clone()),
+            ask("b", b.models[0].reference.clone(), url)
+        );
+        for result in [first, second] {
+            assert_eq!(serde_json::to_value(result.unwrap()).unwrap()["text"], "4");
+        }
+        capture.join().unwrap();
+    }
+    #[tokio::test]
+    #[ignore = "Uses the installed chat catalog for two synthetic, question-only requests"]
+    async fn installed_comparison() -> Result<(), String> {
+        let data = crate::evaluation_v086::saved_credential_directory()?;
+        let raw = crate::evaluation_v086::saved_settings()?;
+        let catalog = Catalog::current(&data, &raw)?;
+        let temp = tempfile::tempdir().map_err(|_| "temp")?;
+        let mut checked = 0;
+        crate::evaluation_v086::CREDENTIAL_DIRECTORY
+            .scope(data, async {
+                let mut catalog = catalog;
+                // Discovery is opt-in, limited to the current chat service, and never saved.
+                let (primary, _) = catalog.selected("chat").ok_or("No configured chat model")?;
+                let base = state(temp.path(), raw.clone());
+                let primary = primary.clone();
+                if let Ok(mut available) = probe(
+                    &base,
+                    primary.clone(),
+                    String::new(),
+                    "discover".into(),
+                    None,
+                )
+                .await
+                {
+                    let dest = catalog
+                        .services
+                        .iter_mut()
+                        .find(|s| s.id == primary.id)
+                        .unwrap();
+                    let preferred = [
+                        "gpt-4o-mini",
+                        "qwen-plus",
+                        "deepseek-chat",
+                        "gemini-2.5-flash",
+                        "qwen-turbo",
+                        "gpt-4.1-mini",
+                    ];
+                    available.sort_by_key(|id| {
+                        preferred
+                            .iter()
+                            .position(|p| p == id)
+                            .unwrap_or(preferred.len())
+                    });
+                    for id in available {
+                        let name = id.to_lowercase();
+                        if !dest.models.iter().any(|m| m.id == id)
+                            && preferred.contains(&name.as_str())
+                            && ![
+                                "audio", "vision", "image", "embed", "rerank", "video", "tts",
+                                "asr",
+                            ]
+                            .iter()
+                            .any(|s| name.contains(s))
+                        {
+                            dest.models.push(Model {
+                                id,
+                                uses: vec!["chat".into()],
+                                ..Default::default()
+                            });
+                        }
+                    }
+                    dest.set_refs();
+                }
+                let mut raw = raw;
+                raw.model_catalog = Some(catalog.clone());
+                let st = state(temp.path(), raw);
+                for service in catalog
+                    .services
+                    .iter()
+                    .filter(|s| s.enabled && s.id == primary.id)
+                {
+                    for model in service
+                        .models
+                        .iter()
+                        .filter(|m| m.uses.iter().any(|u| u == "chat"))
+                        .take(6)
+                    {
+                        let result = crate::assistant_commands::standalone(
+                            &st,
+                            format!("temp-compare-{checked}"),
+                            "Answer only with the capital of France in English.".into(),
+                            vec![],
+                            model.id.clone(),
+                            service.address.clone(),
+                            Some(model.reference.clone()),
+                        )
+                        .await;
+                        if result.ok().is_some_and(|r| {
+                            serde_json::to_value(r).unwrap()["text"]
+                                .as_str()
+                                .is_some_and(|t| t.to_lowercase().contains("paris"))
+                        }) {
+                            checked += 1;
+                            if checked == 2 {
+                                return Ok(());
+                            }
+                        }
+                    }
+                }
+                Err(format!("Verified {checked} distinct models"))
+            })
+            .await
+    }
+    #[tokio::test]
     async fn two_services_on_one_url_route_same_model_to_different_credentials_and_restart() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/v1", listener.local_addr().unwrap());

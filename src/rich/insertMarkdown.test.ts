@@ -91,3 +91,14 @@ test("IME composition rejects insertion before dispatching any changes", () => {
   ).toThrow("完成当前输入");
   expect(view.state.doc).toBe(before);
 });
+
+test("double bracket inserts inline and only consumes the trigger on success", () => {
+  const view = setup();
+  const parsed = schema.nodes.doc.create(null, [p("链接")]);
+  expect(() => insertMarkdownDocument(view, parsed, 3, true)).toThrow();
+  view.dispatch(view.state.tr.insertText("[", 3));
+  insertMarkdownDocument(view, parsed, 4, true);
+  expect(text(view.state)).toBe("前段链接后段\n\n末段");
+  expect(undo(view.state, (tr) => view.dispatch(tr))).toBe(true);
+  expect(text(view.state)).toBe("前段[后段\n\n末段");
+});

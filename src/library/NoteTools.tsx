@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../platform/ipc";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Search, X, Link2, GitBranch, ArrowUpRight } from "lucide-react";
@@ -19,9 +19,14 @@ import {
   type Snapshot,
 } from "./NoteLinks";
 
-type Mode = "link" | "sources" | "map";
+import { ReferencePicker, ReferenceReview } from "./CardReferences";
+import { references } from "../content/cardReferences";
+
+type Mode = "link" | "sources" | "map" | "cards" | "review";
 export interface OpenTools {
   mode: Mode;
+  filter?: string;
+  replace?: (next: string) => void;
   content: string;
   selection: string;
   insert: (text: string) => void;
@@ -38,6 +43,13 @@ export function NoteTools({
 }) {
   const { current, documents } = space;
   const [mode, setMode] = useState(draft.mode);
+  const hasRefs = useMemo(() => {
+    try {
+      return references(draft.content).length > 0;
+    } catch {
+      return false;
+    }
+  }, [draft.content]);
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState(
     current.title.replace(/\.m(?:arkdown|d)$/i, ""),
@@ -62,18 +74,18 @@ export function NoteTools({
       d.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
   const suffixes = new Map<string, number>();
-  for(const doc of options) {
-    const parts=doc.path.split("/");
-    for(let i=1;i<=parts.length;i++){
-      const suffix=parts.slice(-i).join("/");
-      suffixes.set(suffix,1+(suffixes.get(suffix)??0));
+  for (const doc of options) {
+    const parts = doc.path.split("/");
+    for (let i = 1; i <= parts.length; i++) {
+      const suffix = parts.slice(-i).join("/");
+      suffixes.set(suffix, 1 + (suffixes.get(suffix) ?? 0));
     }
   }
-  function distinguish(path:string) {
-    const parts=path.split("/");
-    for(let i=2;i<parts.length;i++){
-      const suffix=parts.slice(-i).join("/");
-      if(suffixes.get(suffix)===1) return suffix;
+  function distinguish(path: string) {
+    const parts = path.split("/");
+    for (let i = 2; i < parts.length; i++) {
+      const suffix = parts.slice(-i).join("/");
+      if (suffixes.get(suffix) === 1) return suffix;
     }
     return path;
   }
@@ -121,25 +133,47 @@ export function NoteTools({
         </button>
       </header>
       <div className="nt-tabs">
-        {(["link", "sources", "map"] as const).map((m) => (
-          <button
-            key={m}
-            disabled={busy}
-            aria-pressed={mode === m}
-            onClick={() => {
-              setMode(m);
-              setError("");
-            }}
-          >
-            {m === "link"
-              ? t("插入链接", "Insert link")
-              : m === "sources"
-                ? t("引用此文", "References")
-                : t("生成脑图", "Create mind map")}
-          </button>
-        ))}
+        {(["link", "cards", "sources", "review", "map"] as const)
+          .filter((m) => m !== "review" || hasRefs)
+          .map((m) => (
+            <button
+              key={m}
+              disabled={busy}
+              aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m);
+                setError("");
+              }}
+            >
+              {m === "link"
+                ? t("插入链接", "Insert link")
+                : m === "cards"
+                  ? t("引用资料", "Embed")
+                  : m === "review"
+                    ? t("核对来源", "Review")
+                    : m === "sources"
+                      ? t("引用此文", "References")
+                      : t("生成脑图", "Create mind map")}
+            </button>
+          ))}
       </div>
-      {mode === "link" ? (
+      {mode === "cards" ? (
+        <ReferencePicker
+          space={space}
+          draft={{ ...draft, filter: query }}
+          close={onClose}
+          busy={busy}
+          lock={setBusy}
+        />
+      ) : mode === "review" ? (
+        <ReferenceReview
+          space={space}
+          draft={draft}
+          close={onClose}
+          busy={busy}
+          lock={setBusy}
+        />
+      ) : mode === "link" ? (
         <>
           <label className="nt-filter">
             <Search size={15} />
@@ -152,6 +186,21 @@ export function NoteTools({
                 "Search titles in this space…",
               )}
               aria-label={t("查找文档", "Find notes")}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.key !== "Enter") return;
+                e.preventDefault();
+                if (query.includes("#")) setMode("cards");
+                else if (options.length === 1) {
+                  try {
+                    draft.insert(
+                      noteLink(current.path, options[0].path, options[0].title),
+                    );
+                    onClose();
+                  } catch (e) {
+                    setError(String(e));
+                  }
+                }
+              }}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setCount(50);
@@ -164,6 +213,11 @@ export function NoteTools({
               "Choose a note, image or board. In the editor, ⌘-click or Ctrl-click to open.",
             )}
           </small>
+          {query.includes("#") && (
+            <button className="button small" onClick={() => setMode("cards")}>
+              {t("查找文中标题或段落", "Find heading or passage")}
+            </button>
+          )}
           <div className="nt-results">
             {!options.length && (
               <small>
@@ -188,7 +242,18 @@ export function NoteTools({
                   }
                 }}
               >
-                <span>{displayName(doc.title)}<small style={{display:"block",overflowWrap:"anywhere",whiteSpace:"normal"}}>{distinguish(doc.path)}</small></span>
+                <span>
+                  {displayName(doc.title)}
+                  <small
+                    style={{
+                      display: "block",
+                      overflowWrap: "anywhere",
+                      whiteSpace: "normal",
+                    }}
+                  >
+                    {distinguish(doc.path)}
+                  </small>
+                </span>
                 <Link2 size={16} />
               </button>
             ))}
@@ -308,7 +373,7 @@ export function OriginReview({
   useEffect(() => {
     let active = true;
     if (doc)
-      invoke<Snapshot>("note_source_snapshot", { documentId: doc.id })
+      invoke("note_source_snapshot", { documentId: doc.id })
         .then((v) => {
           if (active) setSnapshot(v);
         })

@@ -330,3 +330,17 @@ test("switching appearance rerenders the same sandbox and passes through the sav
     viewport: { x: 80, y: 50, scale: 1.5 },
   });
 });
+
+test.each(["erDiagram\n A ||--o{ B : owns","timeline\n 2026 : 发布"])("safe body and answer preview keep the same original diagram source %s",(source)=>{
+  expect(diagramProblem(source)).toBeNull();
+  expect(diagramProblem(source+"\nclick A callback")).not.toBeNull();
+  const answer="~~~mermaid\n"+source+"\n~~~";
+  const view=render(<Markdown path="" source={answer} readOnly/>);
+  for(const readOnly of [true,false]){
+    view.rerender(<Markdown path="" source={answer} readOnly={readOnly}/>);
+    const iframe=screen.getByTitle("Mermaid 本地预览") as HTMLIFrameElement;
+    const send=vi.spyOn(iframe.contentWindow!,"postMessage");
+    fireEvent.load(iframe);
+    expect(send.mock.calls[0][0].source).toBe(source);
+  }
+});

@@ -1,5 +1,7 @@
 # How Inkstone works
 
+[4.8.0](DELIVERY-v4.8.0.en.md) keeps text fallback for reusable references, validates image replacements per note and separates verified single-note writes from temporary question-only comparison requests.
+
 [Inkstone 4.7.2](DELIVERY-v4.7.2.en.md) separates local URL preview from a public HTTPS read. The native assistant checks turn and space permissions, selects bounded excerpts and records actual sources. Gantt pointer and keyboard changes stay in preview until release or confirmation, then use the same checked task writes as the list.
 
 The [4.7 recovery work](DELIVERY-v4.7.0.en.md) keeps recovery drafts separate from read-only previews. Managed writes recheck ownership and content inside the catalog transaction. Scoped writing verifies the submitted text before accepting a previous receipt. [Native web policy](../src-tauri/src/assistant_web_policy.rs) retains each turn’s restrictions on retry. [Candidate selection](../src-tauri/src/db/candidates.rs) skips stale sources within a bounded read snapshot. The [maintenance guide](ARCHITECTURE-4A.zh-CN.md) covers diagnostics and rollback.

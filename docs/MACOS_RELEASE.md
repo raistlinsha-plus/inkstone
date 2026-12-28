@@ -1,6 +1,6 @@
 # macOS 公证发布手册
 
-本手册用于以后发布经过公证的安装包。当前 [v4.7.2 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)提供源码和 Apple Silicon Mac 安装包，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
+本手册用于以后发布经过公证的安装包。当前 [v4.8.0 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0)提供源码和 Apple Silicon Mac 安装包，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
 
 ## 签名与提交
 

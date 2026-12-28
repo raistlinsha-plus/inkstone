@@ -1,4 +1,5 @@
 //! Replace one saved Markdown image occurrence. The source and generated assets remain independent.
+pub mod annotation;
 use super::{attachment_path, read_inputs, write_attachment, Receipt};
 use crate::{documents, files, library, maintenance, media, organization, AppState};
 use pulldown_cmark::{Event, Parser, Tag};

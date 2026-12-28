@@ -251,3 +251,63 @@ test("formula rendering keeps malformed input, disallows active content, and ret
   expect(preview.querySelector(".note-formula[data-invalid]")?.textContent).toBe("$\\invalid{$");
   expect(editor.getContent()).toBe(original);
 });
+
+test("paste rectangular TSV from the active cell, confirm overwrites and undo in a single step", async () => {
+  const {editor,getByRole,findByRole,container,onError} = await open("");
+  fireEvent.pointerDown(getByRole("button",{name:"表格"}));
+  const root=container.querySelector(".ProseMirror")!;
+  await waitFor(()=>expect(root.querySelectorAll("th").length).toBe(3));
+  const paste=(text:string)=>fireEvent.paste(root,{clipboardData:{getData:(key:string)=>key==="text/plain"?text:"",files:[]}});
+  paste("姓名\t单位\t备注\n甲\t\t准备\n乙\t学校\t结束\n");
+  await waitFor(()=>expect(root.textContent).toContain("学校"));
+  const base=editor.getContent();
+  expect(base).toContain("甲");
+  paste("A\tB\tC\tD\n1\t2\t3\t4");
+  expect(editor.getContent()).toBe(base);
+  fireEvent.click(await findByRole("button",{name:"确认粘贴"}));
+  await waitFor(()=>expect(root.querySelectorAll("th").length).toBe(4));
+  expect(editor.getContent()).toContain("D");
+  expect(editor.getContent()).toContain("学校");
+  act(()=>editor.undo());
+  expect(editor.getContent()).toBe(base);
+  expect(onError).not.toHaveBeenCalled();
+});
+
+test("tab selects cell contents, IME confirmation stays put, deleting a row leaves the next cell active", async()=>{
+  const {editor,getByRole,findByRole,container}=await open("");
+  fireEvent.pointerDown(getByRole("button",{name:"表格"}));
+  const root=container.querySelector(".ProseMirror")!;
+  await waitFor(()=>expect(root.querySelectorAll("th").length).toBe(3));
+  fireEvent.paste(root,{clipboardData:{getData:(key:string)=>key==="text/plain"?"A\tB\tC\na\tb\tc\nx\ty\tz":"",files:[]}});
+  fireEvent.keyDown(root,{key:"Tab"});
+  expect(editor.selectedText()).toBe("B");
+  fireEvent.keyDown(root,{key:"Enter",keyCode:229});
+  expect(editor.selectedText()).toBe("B");
+  fireEvent.keyDown(root,{key:"Enter"});
+  expect(editor.selectedText()).toBe("b");
+  fireEvent.click(await findByRole("button",{name:"编辑表格"}));
+  fireEvent.click(getByRole("button",{name:"删除行"}));
+  expect(editor.selectedText()).toBe("y");
+  expect(root.querySelectorAll("tr").length).toBe(2);
+  fireEvent.keyDown(root,{key:"Tab"});
+  fireEvent.keyDown(root,{key:"Tab"});
+  expect(root.querySelectorAll("tr").length).toBe(3);
+});
+
+test("nonadjacent columns can be removed as a group and restored",async()=>{
+  const {editor,getByRole,findByRole,container}=await open("");
+  fireEvent.pointerDown(getByRole("button",{name:"表格"}));
+  const root=container.querySelector(".ProseMirror")!;
+  await waitFor(()=>expect(root.querySelectorAll("th").length).toBe(3));
+  fireEvent.paste(root,{clipboardData:{getData:(key:string)=>key==="text/plain"?"甲\t乙\t丙\na\tb\tc":"",files:[]}});
+  const base=editor.getContent();
+  fireEvent.click(await findByRole("button",{name:"编辑表格"}));
+  fireEvent.click(getByRole("button",{name:"批量编辑列"}));
+  fireEvent.click(await findByRole("button",{name:/1.*甲/}));
+  fireEvent.click(getByRole("button",{name:/3.*丙/}));
+  fireEvent.click(getByRole("button",{name:"删除选中项"}));
+  expect(root.querySelectorAll("th").length).toBe(1);
+  expect(root.querySelector("th")?.textContent).toContain("乙");
+  act(()=>editor.undo());
+  expect(editor.getContent()).toBe(base);
+});

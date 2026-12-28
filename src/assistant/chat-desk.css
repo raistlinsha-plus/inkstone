@@ -1,0 +1,213 @@
+.modal.chatdesk {
+  width: min(580px, 95vw);
+  max-width: 96vw;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--ui-paper);
+  color: var(--ui-text);
+  font-size: 14px;
+  overflow: auto;
+}
+.modal.compare-desk {
+  width: min(1160px, 95vw);
+}
+.chatdesk header,
+.chatdesk footer,
+.chatdesk .desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.chatdesk h2,
+.chatdesk p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chatdesk h2 {
+  font-size: 17px;
+}
+.chatdesk p {
+  line-height: 1.6;
+}
+.chatdesk small,
+.chatdesk footer {
+  color: var(--ui-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chatdesk strong {
+  overflow-wrap: anywhere;
+}
+.chatdesk button {
+  font: inherit;
+  font-size: 13px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 9px;
+  background: transparent;
+  color: var(--ui-text);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.chatdesk button:disabled {
+  opacity: 0.45;
+}
+.chatdesk button:enabled:hover,
+.chatdesk [data-current="true"] {
+  background: var(--ui-selected);
+}
+.chatdesk footer button {
+  border-color: var(--ui-line);
+  background: var(--ui-field);
+}
+.chatdesk button.primary,
+.chatdesk button.primary:enabled:hover {
+  background: var(--ui-action);
+  color: var(--ui-on-action, #fff);
+}
+.chatdesk .desk-list {
+  overflow: auto;
+  min-height: 100px;
+  max-height: 46vh;
+}
+.chatdesk .desk-list :is(label, div) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  border-radius: 7px;
+}
+.chatdesk .desk-list label {
+  padding: 8px;
+  cursor: pointer;
+  gap: 12px;
+}
+.chatdesk label:hover {
+  background: var(--ui-selected);
+}
+.chatdesk .desk-list span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.chatdesk button.recipe {
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: start;
+  white-space: normal;
+  padding: 10px;
+}
+.chatdesk .recipe small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatdesk input:not([type="checkbox"]),
+.chatdesk textarea {
+  padding: 9px 10px;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  font: inherit;
+  color: inherit;
+}
+.chatdesk textarea {
+  min-height: 88px;
+  max-height: 30vh;
+  resize: vertical;
+  line-height: 1.55;
+}
+.chatdesk summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.chatdesk details p {
+  max-height: 18vh;
+  overflow: auto;
+}
+.chatdesk .compare-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  gap: 10px;
+  overflow: auto;
+  min-height: 140px;
+}
+.chatdesk article {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-height: 56vh;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-field);
+  border-radius: 10px;
+  padding: 14px;
+}
+.chatdesk .model-output {
+  overflow: auto;
+  flex: auto;
+  min-height: 62px;
+  overscroll-behavior: contain;
+}
+.chatdesk [role="alert"] {
+  color: var(--ui-danger);
+}
+@container (max-width: 890px) {
+  .agent-composer .composer-tools-trigger {
+    display: inline-flex;
+  }
+  .composer-tools {
+    position: relative;
+  }
+  .composer-tools-actions {
+    display: none;
+  }
+  .composer-tools[data-open="true"] .composer-tools-actions {
+    display: grid;
+    position: absolute;
+    z-index: 12;
+    bottom: calc(100% + 6px);
+    left: 0;
+    min-width: max-content;
+    padding: 5px;
+    border: 1px solid var(--ui-line);
+    border-radius: 10px;
+    background: var(--ui-surface);
+    box-shadow: 0 4px 18px #0002;
+  }
+}
+.modal.chatdesk h2,
+.modal.chatdesk .answer-text,
+.modal.chatdesk .markdown-preview {
+  color: var(--ui-text);
+  margin: 0;
+}
+.modal.chatdesk .answer-text,
+.modal.chatdesk .markdown-preview {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.modal.chatdesk article header {
+  background: transparent;
+  border: 0;
+  min-height: auto;
+  padding: 0;
+}
+.modal.chatdesk article .model-output p {
+  margin-block: 0 8px;
+}
+.modal.chatdesk .model-output .markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+  color: inherit;
+}

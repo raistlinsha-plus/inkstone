@@ -2,13 +2,22 @@
 
 **A local-first study for Mac.** Write in Markdown, ask questions across your notes, check the original passages and put the next step on your calendar.
 
-**[Download 4.7.2 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
+**[Download 4.8.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10352](docs/DELIVERY-v4.7.2.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
+Apple Silicon · macOS 13+ · [Build 10353](docs/DELIVERY-v4.8.0.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
 Your notes live on your Mac. **Writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
 [![A Markdown note for a weekend photo walk, with a shot list, packing checklist and insert menu](docs/assets/v3/demo-en-editor.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
+
+## New in 4.8.0
+
+- **Reuse a passage.** When an event moves, review the new time in your itinerary and keep the original snapshot in your decision record. You can also copy plain text. [Try the interactive example](https://raistlinsha-plus.github.io/inkstone/?lang=en#whats-new)
+- **Edit in place.** Preview a block of spreadsheet data before pasting and undo it in one step. Annotate an image offline and choose which occurrences to replace. Find mind map nodes and preview Mermaid ER diagrams and timelines.
+- **Turn evidence into work.** Choose one to five notes, review the original lines and save selected items as a note, card or dated document tasks. Work manually or with a model. Inspect the receipt and undo an unchanged write.
+- **Compare replies.** Save reusable prompts and ask two or three models the same question. Compare sends only the question in the dialog and keeps the original draft.
+
+[Walk through all four workflows](docs/USER-MANUAL.en.md#new-in-48)
 
 ## One project, from the first note to the last task
 
@@ -22,12 +31,12 @@ Your notes live on your Mac. **Writing, keyword search, tasks and the calendar w
 
 [![Six tasks in Inkstone 4.7.2, from checking tides to editing photos, across a week in Gantt view](docs/assets/v472/gantt-en.png)](docs/USER-MANUAL.en.md#gantt)
 
-## What's new in 4.7.2
+## Conversations and planning
 
 - **Manage a conversation where you see it.** Rename or delete a chat from its row. Edit a question in place and send it as a new branch, keeping the original answer. Mermaid diagrams in answers support common line breaks. [Edit a question](docs/USER-MANUAL.en.md#edit-question)
 - **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
 - **Reschedule with a preview.** Drag bars, handles or a row grip. Pan the background of a planned row. Use the keyboard, cancel with Escape or undo the last change. [Gantt guide](docs/USER-MANUAL.en.md#gantt)
-- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.7.2.en.md)
+- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.8.0.en.md)
 
 ## What you can do
 
@@ -61,7 +70,7 @@ Your notes live on your Mac. **Writing, keyword search, tasks and the calendar w
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v4.7.2 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.8.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

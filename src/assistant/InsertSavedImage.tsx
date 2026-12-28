@@ -17,6 +17,7 @@ interface Receipt {
   warning: string | null;
 }
 export const NoteImageContext = createContext<{
+  annotate?: (name: string) => void;
   library: LibraryView;
   open?: (note: LibraryDocument) => void;
   check(note: LibraryDocument): void;

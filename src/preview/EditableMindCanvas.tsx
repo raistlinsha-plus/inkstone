@@ -1,3 +1,4 @@
+import { MindFind } from "./MindFind";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import {
@@ -784,6 +785,18 @@ export default function EditableMindCanvas({
         role="group"
         aria-label={t("节点操作", "Node actions")}
       >
+        <MindFind tree={tree} disabled={!!draft} onExit={()=>focusNode(current.node.id)}
+          onJump={(id,path)=>{
+            const next=new Set(folds);
+            for(const parent of path){
+              const branch=branchInfo.get(parent);
+              if(branch)next.delete(branch.key);
+            }
+            const scale=Math.max(.9,pose.scale);
+            foldAnchor.current={id,x:size.w/2+50*scale,y:size.h/2,scale};
+            select(id);
+            setFolds(next);
+          }}/>
         {!draft && lastDelete && lastDelete.source===source && <button type="button" onClick={()=>{setLastDelete(undefined);onHistory(true)}}>
           {t("撤销删除","Undo deletion")} · {lastDelete.count}
         </button>}

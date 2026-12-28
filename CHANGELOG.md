@@ -1,5 +1,19 @@
 # Changelog
 
+## v4.8.0 · GitHub release · Mac build 10353
+
+[Release guide](docs/DELIVERY-v4.8.0.en.md) · [中文指南](docs/DELIVERY-v4.8.0.md)
+
+- **Reuse a passage.** When an event moves, review the new time in your itinerary and keep the original snapshot in your decision record. You can also copy plain text. [Try the interactive example](https://raistlinsha-plus.github.io/inkstone/?lang=en#whats-new)
+- **Edit in place.** Preview a block of spreadsheet data before pasting and undo it in one step. Annotate an image offline and choose which occurrences to replace. Find mind map nodes and preview Mermaid ER diagrams and timelines.
+- **Turn evidence into work.** Choose one to five notes, review the original lines and save selected items as a note, card or dated document tasks. Work manually or with a model. Inspect the receipt and undo an unchanged write.
+- **Compare replies.** Save reusable prompts and ask two or three models the same question. Compare sends only the question in the dialog and keeps the original draft.
+
+- **把常用段落存成卡片。** 通知里的时间改了，查看新原文，决定里仍保留当时的快照。也可复制为独立正文。[试试改期后的引用](https://raistlinsha-plus.github.io/inkstone/zh.html#whats-new)
+- **在正文里完成更多编辑。** 从电子表格粘贴一片数据，预览后整次撤销。离线给图片画箭头和框，选择要换图的位置。脑图能按关键词定位，Mermaid 增加实体关系图和时间线。
+- **让书房助手帮忙整理。** 选取一至五篇笔记，核对原句，把采纳的内容写成笔记、知识卡片或带日期的文档任务。可手动整理，写入后能查看记录和撤销。
+- **用同一问题比较模型。** 保存常用提示词。选两到三个问答模型，分别查看回复，保留输入框里的原稿。只发送对比窗口里的问题。
+
 ## v4.7.2 · GitHub release · Mac build 10352
 
 [Download 4.7.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.7.2) · [Release guide](docs/DELIVERY-v4.7.2.en.md) · [中文指南](docs/DELIVERY-v4.7.2.md) · [Development history](docs/HISTORY.md) · [开发历程](docs/HISTORY.zh-CN.md)

@@ -36,7 +36,10 @@ pub(crate) struct Report {
     hits: BTreeSet<String>,
 }
 
-fn source(url: &str) -> Option<(&str, &str)> {
+pub(crate) fn source(url: &str) -> Option<(&str, &str)> {
+    if url.starts_with("inkstone-source:v2/") {
+        return crate::reading_notes::reading_link(url);
+    }
     let mut parts = url.strip_prefix("inkstone-source:v1/")?.split('/');
     let (id, hash, range) = (parts.next()?, parts.next()?, parts.next()?);
     let (a, b) = range.split_once('-')?;
@@ -59,7 +62,7 @@ fn source(url: &str) -> Option<(&str, &str)> {
 
 type Edges = BTreeSet<(String, String, String, bool)>;
 fn citations(md: &str, id: &str, edges: &mut Edges) {
-    if !md.contains("inkstone-source:v1/") {
+    if !md.contains("inkstone-source:") {
         return;
     }
     let mut items = Vec::new();
