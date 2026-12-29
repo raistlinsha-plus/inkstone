@@ -67,8 +67,9 @@ export interface TaskEditing {
   }>;
 }
 
-// The owning App keeps one session per managed space until the window closes.
+// The owning App keeps one global session until the window closes.
 export interface PlanningSession {
+  layout?: "list"|"board"|"gantt";
   gantt?: {anchor:string; freeDay?:boolean; scale:"day"|"week"|"month"; row?:string; limit:number};
   taskDetail?: TaskEditing | null;
   task?: {

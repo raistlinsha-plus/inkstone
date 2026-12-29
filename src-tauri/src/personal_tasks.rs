@@ -47,9 +47,9 @@ pub fn list(data: &Path) -> Result<Vec<PersonalTask>, String> {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Change {
-    id: String,
-    expected_hash: String,
-    content: String,
+    pub(crate) id: String,
+    pub(crate) expected_hash: String,
+    pub(crate) content: String,
 }
 
 fn save_one(
@@ -96,7 +96,7 @@ fn save_one(
     }
     Ok(hash)
 }
-fn batch(data: &Path, changes: &[Change]) -> Result<Vec<String>, String> {
+pub(crate) fn batch(data: &Path, changes: &[Change]) -> Result<Vec<String>, String> {
     if changes.is_empty() || changes.len() > 52 {
         return Err("一次最多可安排 52 项任务".into());
     }

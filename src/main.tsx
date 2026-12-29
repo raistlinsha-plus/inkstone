@@ -15,7 +15,17 @@ import "./workbench-controls.css";
 import "./workbench-layout.css";
 import "./daily.css";
 import "./interaction.css";
+import "./document/side-document.css";
 
+const reference = new URLSearchParams(location.search).has("reference");
+if (reference) {
+  const view = document.createElement("pre");
+  view.className = "detached-reference";
+  view.textContent =
+    (window as Window & { __INKSTONE_READONLY__?: string })
+      .__INKSTONE_READONLY__ ?? "";
+  document.getElementById("root")!.replaceChildren(view);
+}
 initializeLocale();
 initializeAppearance();
 
@@ -24,16 +34,19 @@ function LocalizedApp() {
   return <App />;
 }
 
-void localeReady().then(() => {
-  if (
-    import.meta.env.DEV &&
-    new URLSearchParams(location.search).has("editor-test")
-  ) {
-    void import("./editor-harness").then(({ default: Harness }) =>
-      ReactDOM.createRoot(document.getElementById("root")!).render(<Harness />),
-    );
-  } else
-    ReactDOM.createRoot(document.getElementById("root")!).render(
-      <LocalizedApp />,
-    );
-});
+if (!reference)
+  void localeReady().then(() => {
+    if (
+      import.meta.env.DEV &&
+      new URLSearchParams(location.search).has("editor-test")
+    ) {
+      void import("./editor-harness").then(({ default: Harness }) =>
+        ReactDOM.createRoot(document.getElementById("root")!).render(
+          <Harness />,
+        ),
+      );
+    } else
+      ReactDOM.createRoot(document.getElementById("root")!).render(
+        <LocalizedApp />,
+      );
+  });

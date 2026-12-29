@@ -286,13 +286,17 @@ export default function Editor({
   }, [content]);
   const previewTooLarge = useMemo(()=>segmented(doc.content),[doc.content]);
   const longNote=previewTooLarge&&kind==="markdown"&&!mindName(path);
+  // The preview and outline share one pass over the same revision.
+  const sectionIndex = useMemo(() =>
+    previewTooLarge && kind==="markdown" && outline ? pagesOf(doc.content) : undefined,
+    [previewTooLarge, kind, outline, doc.content]);
   const headings=useMemo(()=>{
     if(kind!=="markdown"||!outline)return [];
-    if(previewTooLarge)return pagesOf(doc.content).titles;
+    if(sectionIndex)return sectionIndex.titles;
     const offsets=[0];
     for(const match of doc.content.matchAll(/\n/g))offsets.push(match.index!+1);
     return headingOutline(doc.content).map(h=>({...h,offset:offsets[h.line-1]}));
-  },[kind,outline,doc.content,previewTooLarge]);
+  },[kind,outline,doc.content,sectionIndex]);
   const locate = (n: number) => {
     setJump(undefined);
     requestAnimationFrame(() => setJump(n));
@@ -734,7 +738,7 @@ export default function Editor({
               className="editor-preview-pane"
               style={{ flex: `${100 - ratio} 1 0px` }}
             >
-              {longNote?<ChapterPane text={doc.content} path={path} onError={onError} select={reveal} position={()=>inner.current?.capturePosition()?.selection??0} apply={apply}/>:(standaloneMap || (kind === "mermaid" && isMermaidMindmap(doc.content)) || (mode === "mindmap" && kind === "markdown")) ? (
+              {longNote?<ChapterPane sectionIndex={sectionIndex} text={doc.content} path={path} onError={onError} select={reveal} position={()=>inner.current?.capturePosition()?.selection??0} apply={apply}/>:(standaloneMap || (kind === "mermaid" && isMermaidMindmap(doc.content)) || (mode === "mindmap" && kind === "markdown")) ? (
                 <StandaloneMindmap
                   noteSpace={standaloneMap?noteSpace:undefined}
                   title={fileTitle.replace(/\.mindmap( 副本\d+)?\.md$/i, "$1")}

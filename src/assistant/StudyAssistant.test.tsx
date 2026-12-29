@@ -26,7 +26,7 @@ const passage = {
   start: 0,
   total: text.length,
 };
-const task = { kind: "task", text: "提醒小组", source: 1, quote: "通知小组" };
+const task = { kind: "task", text: "通知小组", source: 1, quote: "通知小组" };
 const evidence = JSON.stringify({ evidence: [task] });
 const data = JSON.stringify({
   items: [task, { ...task, text: "错误引用", quote: "改四点" }],
@@ -59,7 +59,7 @@ it("requires a unique verbatim quote, discards empty, forged and irrelevant tool
 
 it("round trips actual task metadata, distinguishes four dates and removes rejected schedules", () => {
   const selected = {
-    ...propose([passage], 1, 1, "task", "通知大家"),
+    ...propose([passage], 1, 1, "task", "通知小组"),
     due: "2027-01-22",
     follow: "2027-01-17",
     start: "2027-01-16",
@@ -155,6 +155,7 @@ it("requires two distinct approvals, ignores unselected lines and writes only on
     .mockResolvedValueOnce([passage])
     .mockResolvedValueOnce({ text: evidence })
     .mockResolvedValueOnce({ text: data })
+    .mockResolvedValueOnce("approval")
     .mockRejectedValueOnce("连接中断")
     .mockResolvedValueOnce([]);
   show();
@@ -167,7 +168,7 @@ it("requires two distinct approvals, ignores unselected lines and writes only on
     ).toBe(false),
   );
   await click("生成计划");
-  await screen.findByDisplayValue("提醒小组");
+  await screen.findByDisplayValue("通知小组");
   expect(screen.queryByDisplayValue("错误引用")).toBeNull();
   expect(api.mock.calls.map((c) => c[0])).toEqual([
     "scoped_sources",
@@ -177,9 +178,20 @@ it("requires two distinct approvals, ignores unselected lines and writes only on
   expect(api.mock.calls[2][1]).toMatchObject({
     scope: { kind: "study", lines: [[1, 1]] },
   });
+  const taskCheck = screen.getByRole("checkbox", {
+    name: "采纳 通知小组",
+  }) as HTMLInputElement;
+  expect(taskCheck.checked).toBe(false);
+  expect(
+    (screen.getByRole("button", { name: /预览写入/ }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(taskCheck);
+  await click(/预览写入/);
+  expect(api.mock.calls[3][0]).toBe("study_preview");
   await click(/确认写入/);
   await screen.findByText("连接中断");
-  expect(api.mock.calls[3][1]).toMatchObject({
+  expect(api.mock.calls[4][1]).toMatchObject({
     action: {
       kind: "apply",
       plan: { title: "整理记录.md", tasks: [expect.any(String)] },
@@ -210,6 +222,7 @@ it("reconciles a lost successful response before retrying and permits a single u
   ];
   api
     .mockResolvedValueOnce([passage])
+    .mockResolvedValueOnce("approval")
     .mockImplementationOnce(async (_cmd, args) => {
       op = (args as { action: { plan: { operation: string } } }).action.plan
         .operation;
@@ -221,11 +234,12 @@ it("reconciles a lost successful response before retrying and permits a single u
   await click("核对原文");
   fireEvent.click(await screen.findByText("通知修改，改四点"));
   await click("手动整理");
+  await click(/预览写入/);
   await click(/确认写入/);
   await click("撤销");
   await click("确认移至回收站");
   await screen.findByText("已撤销。");
-  expect(api.mock.calls.slice(1).map((c) => c[1])).toMatchObject([
+  expect(api.mock.calls.slice(2).map((c) => c[1])).toMatchObject([
     { action: { kind: "apply" } },
     { action: { kind: "history" } },
     { action: { kind: "undo", operation: op } },
@@ -250,12 +264,13 @@ it("stops a provider and rejects a late result", async () => {
   finish();
   await screen.findByText("已停止，未写入。");
   expect(api.mock.calls[2][0]).toBe("cancel_chat");
-  expect(screen.queryByDisplayValue("提醒小组")).toBeNull();
+  expect(screen.queryByDisplayValue("通知小组")).toBeNull();
 });
 
 it("writes an explicitly selected knowledge card without treating the format as a document", async () => {
   api
     .mockResolvedValueOnce([passage])
+    .mockResolvedValueOnce("approval")
     .mockRejectedValueOnce("中断")
     .mockResolvedValueOnce([]);
   show(false);
@@ -265,9 +280,100 @@ it("writes an explicitly selected knowledge card without treating the format as 
   fireEvent.change(await screen.findByLabelText("写入位置"), {
     target: { value: "card" },
   });
+  await click(/预览写入/);
   await click(/确认写入/);
   await screen.findByText("中断");
-  expect(api.mock.calls[1][1]).toMatchObject({
+  expect(api.mock.calls[2][1]).toMatchObject({
     action: { kind: "apply", plan: { title: "整理记录.card.md", tasks: [] } },
   });
+});
+it("shows complete negation and disables the original action even when the quote matches", async () => {
+  const source = {
+    ...passage,
+    text: "场地已取消，无需通知参会人。",
+    total: 14,
+  };
+  api.mockResolvedValueOnce([source]).mockResolvedValueOnce({
+    text: JSON.stringify({
+      items: [{ ...task, text: "通知参会人", quote: "通知参会人" }],
+    }),
+  });
+  show();
+  await click("核对原文");
+  fireEvent.click(await screen.findByText(source.text));
+  await click("生成计划");
+  await screen.findByText(/已排除 · 原文/);
+  expect(
+    (screen.getByLabelText("采纳 通知参会人") as HTMLInputElement).disabled,
+  ).toBe(true);
+  expect(screen.getByText(source.text)).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: /预览写入/ }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  await click("保留原句为待确认问题");
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(
+    false,
+  );
+});
+it("receives selected tool lines, keeps run identity across minimize and invalidates edited tasks", async () => {
+  api
+    .mockResolvedValueOnce([passage])
+    .mockResolvedValueOnce({
+      text: JSON.stringify({
+        used: 1,
+        lines: [[1, 1]],
+        steps: [{ name: "tasks", hits: 1 }],
+      }),
+    })
+    .mockResolvedValueOnce({ text: data });
+  show();
+  await click("核对原文");
+  await click("让助手选工具");
+  await screen.findByText(/核对待办和完成状态/);
+  await click("收起并保留进度");
+  await click(/帮我做 · 2 核对原文/);
+  await click("生成计划");
+  const box = await screen.findByLabelText("采纳 通知小组");
+  fireEvent.click(box);
+  fireEvent.change(screen.getByLabelText("内容"), {
+    target: { value: "更改会场" },
+  });
+  expect((box as HTMLInputElement).checked).toBe(false);
+  expect((box as HTMLInputElement).disabled).toBe(true);
+  const scopes = api.mock.calls
+    .slice(1)
+    .map(
+      (c) => (c[1] as { scope: { runId: string; planTools: boolean } }).scope,
+    );
+  expect(scopes[0].runId).toBe(scopes[1].runId);
+  expect(scopes[0].planTools).toBe(true);
+  expect(scopes[1].planTools).toBe(false);
+});
+it("discards stale approval, preserves my draft and requires a fresh selection", async () => {
+  api
+    .mockResolvedValueOnce([passage])
+    .mockRejectedValueOnce("版本已变化")
+    .mockResolvedValueOnce([{ ...passage, text: "新原文", total: 3 }]);
+  show(false);
+  await click("核对原文");
+  fireEvent.click(await screen.findByText("通知修改，改四点"));
+  await click("手动整理");
+  fireEvent.change(await screen.findByLabelText("内容"), {
+    target: { value: "我补充的文字" },
+  });
+  fireEvent.click(screen.getByLabelText("采纳 我补充的文字"));
+  await click(/预览写入/);
+  await screen.findByText("版本已变化");
+  expect(
+    (screen.getByLabelText("采纳 我补充的文字") as HTMLInputElement).checked,
+  ).toBe(false);
+  await click("重新核对版本");
+  await screen.findByText("新原文");
+  expect(screen.getByText("我补充的文字")).toBeTruthy();
+  expect(api.mock.calls.map((c) => c[0])).toEqual([
+    "scoped_sources",
+    "study_preview",
+    "scoped_sources",
+  ]);
 });

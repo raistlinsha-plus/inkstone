@@ -975,3 +975,36 @@ it("reopens the latest plan after an unedited calendar inspector goes stale on t
     plan: latest,
   });
 });
+
+it("creates a personal event in the native block even when a source filter hides the personal calendar", async () => {
+  const personal = {
+    documentId: "personal-calendar",
+    title: "个人日程",
+    path: "",
+    hash: "empty",
+    content: '~~~calendar\n{"schema":"inkstone.calendar/v1","id":"9a0cb731-3935-45ab-a50d-f99cc48da28a","view":"month","timeZone":"UTC","events":[]}\n~~~\n',
+  };
+  const note = document("Note"), patch=vi.fn().mockResolvedValue(undefined), swap=vi.fn();
+  render(
+    <ProjectCalendar documents={[note]} allSources={[note,personal]} onPatch={patch} onTaskView={swap} onError={vi.fn()} onOpen={vi.fn()} />
+  );
+  fireEvent.click(screen.getByRole("button",{name:"新建日程"}));
+  const destination=screen.getByLabelText<HTMLSelectElement>("新事项所属日历块");
+  expect(destination.selectedOptions[0].textContent).toBe("个人日程");
+  fireEvent.change(screen.getByLabelText("事项标题"),{target:{value:"午后散步"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存事项"}));
+  await waitFor(()=>expect(patch).toHaveBeenCalledTimes(1));
+  const update=patch.mock.calls[0][0];
+  expect(update.documentId).toBe("personal-calendar");
+  expect(update.content).toMatch(/^~~~calendar\n[\s\S]+\n~~~\n$/);
+  const data=calendarBlocks(update.content)[0].data!;
+  expect(data.id).toBe("9a0cb731-3935-45ab-a50d-f99cc48da28a");
+  expect(data.events.map(e=>e.title)).toEqual(["午后散步"]);
+  // Receiving the patch and releasing the inspector's save lock happen in
+  // different turns. Wait for the editor to close before switching layouts.
+  await waitFor(()=>expect(screen.queryByLabelText("事项标题")).toBeNull());
+  const board = screen.getByRole<HTMLButtonElement>("button",{name:"看板"});
+  expect(board.disabled).toBe(false);
+  fireEvent.click(board);
+  expect(swap).toHaveBeenCalledWith("board");
+});

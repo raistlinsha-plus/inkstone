@@ -11,16 +11,18 @@ fn records<'a>(value: &'a Value, field: &str, limit: usize) -> Result<&'a [Value
         .map(Vec::as_slice)
         .ok_or_else(|| format!("Absent or invalid {field}"))
 }
-fn object(reply: Receipt) -> Result<Value, String> {
+pub(super) fn object(reply: Receipt) -> Result<Value, String> {
     let text = reply.text.trim();
     let plain = text
         .strip_prefix("\x60\x60\x60json")
         .or_else(|| text.strip_prefix("\x60\x60\x60"))
         .unwrap_or(text);
     let plain = plain.strip_suffix("\x60\x60\x60").unwrap_or(plain).trim();
-    serde_json::from_str(plain).map_err(|_| "Provider did not return structured JSON".to_owned())
+    serde_json::from_str(plain).map_err(|e| {
+        format!("Provider did not return structured JSON ({:?}, begins object={}, ends object={}, line={}, col={})",e.classify(),plain.starts_with('{'),plain.ends_with('}'),e.line(),e.column())
+    })
 }
-fn locate(item: &Value, input: &[Source]) -> Option<(usize, usize)> {
+pub(super) fn locate(item: &Value, input: &[Source]) -> Option<(usize, usize)> {
     let doc = usize::try_from(item.get("source")?.as_u64()?).ok()?;
     let quote = item.get("quote")?.as_str()?.trim();
     if !(2..=1000).contains(&quote.chars().count()) || quote.contains(['\n', '\r']) {
@@ -37,7 +39,7 @@ fn locate(item: &Value, input: &[Source]) -> Option<(usize, usize)> {
 }
 
 #[tokio::test]
-#[ignore = "Opt-in: two real requests to installed chat provider, synthetic excerpts only"]
+#[ignore = "Opt-in: three real requests to installed chat provider, synthetic excerpts only"]
 async fn installed_study_evidence_and_plan() -> Result<(), String> {
     let credentials = crate::evaluation_v086::saved_credential_directory()?;
     let config = crate::evaluation_v086::saved_settings()?;
@@ -45,6 +47,7 @@ async fn installed_study_evidence_and_plan() -> Result<(), String> {
     let data = temp.path();
     let state = crate::evaluation_v086::isolated_state(data, config.clone(), Default::default())?;
     let target = || Target {
+        reference: None,
         address: config.chat.base_url.clone(),
         model: config.chat.model.clone(),
         revision: config.model_catalog.as_ref().map_or(0, |c| c.revision),
@@ -72,13 +75,43 @@ async fn installed_study_evidence_and_plan() -> Result<(), String> {
     *state.workspace.lock().unwrap() = Some(documents::library_workspace(data, &p)?);
     let input = sources(data, &p, &ranges)?;
     let task = "我是陈雨。请按两份通知整理一条笔记说明最新场地，再列出我明确要做的一个任务和一项待确认的问题。";
+    let run_id = uuid::Uuid::new_v4().to_string();
     let scope = |lines| Scope::Study {
+        run_id: run_id.clone(),
+        plan_tools: false,
         lines,
         project_id: p.clone(),
         sources: input.clone(),
     };
     let t = std::time::Instant::now();
     let verify = async {
+        let tools = Scope::Study {
+            run_id: run_id.clone(),
+            plan_tools: true,
+            lines: None,
+            project_id: p.clone(),
+            sources: input.clone(),
+        };
+        let receipt = generate(
+            &state,
+            "scoped-live-tools",
+            tools,
+            target(),
+            task.to_owned(),
+        )
+        .await
+        .map_err(|_| "Read tool selection failed")?;
+        if receipt.counts.iter().any(|n| *n != 0) {
+            return Err("Source text included in planner".into());
+        }
+        let actions = object(receipt)?;
+        let steps = records(&actions, "steps", 6)?;
+        let matches = records(&actions, "lines", 16)?;
+        println!(
+            "planner: {} local tool calls, {} distinct matches, 0 source text characters",
+            steps.len(),
+            matches.len()
+        );
         let response = generate(
             &state,
             "scoped-live-source",

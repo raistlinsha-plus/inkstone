@@ -63,7 +63,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setLanguagePreference("zh-CN");
 });
-test("general chat requires an explicit destination and selection before a single CAS save", async () => {
+test("general chat allows an explicit document and requires selection before a single CAS save", async () => {
   ipc.mockImplementation(async (cmd: string) => {
     if (cmd === "task_document")
       return {
@@ -96,22 +96,22 @@ test("general chat requires an explicit destination and selection before a singl
   );
   fireEvent.click(screen.getByText("Extract with chat model"));
   await screen.findByText("Write a guide.");
-  const save = screen.getByRole("button", { name: /Save to note/ });
+  const save = screen.getByRole("button", { name: /Save personal tasks/ });
   expect((save as HTMLButtonElement).disabled).toBe(true);
   expect(ipc.mock.calls.some(([cmd]) => cmd === "task_save_from_chat")).toBe(
     false,
   );
-  fireEvent.change(screen.getByLabelText("Destination space"), {
-    target: { value: "b" },
-  });
-  fireEvent.change(screen.getByLabelText("Destination Markdown note"), {
+  expect(screen.queryByLabelText("Destination space")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Save to"), {
     target: { value: "plan" },
   });
   fireEvent.click(screen.getByLabelText("Write a guide."));
   await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
   fireEvent.change(screen.getAllByLabelText("Task title")[0], {
-    target: { value: "Publish the handbook" },
+    target: { value: "Write a guide." },
   });
+  expect((save as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("Write a guide."));
   fireEvent.click(save);
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   const saves = ipc.mock.calls.filter(([cmd]) => cmd === "task_save_from_chat");
@@ -124,7 +124,7 @@ test("general chat requires an explicit destination and selection before a singl
     quotes: [{ startChar: 2, quote: "Write a guide." }],
   });
   expect(scanTrackedTasks(args.content).map((task) => task.title)).toEqual([
-    "Publish the handbook",
+    "Write a guide.",
   ]);
   expect(args.content).not.toContain(source.conversationId);
   expect(onSaved).toHaveBeenCalledTimes(1);
@@ -268,11 +268,11 @@ test("an asset-only active space can create its shared task list only after conf
   );
   expect(screen.queryByRole("option", { name: "家庭" })).toBeNull();
   const save = screen.getByRole<HTMLButtonElement>("button", {
-    name: /Save to note/,
+    name: /Save personal tasks/,
   });
-  expect(save.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Destination space"), {
-    target: { value: "a" },
+  expect(save.disabled).toBe(false);
+  fireEvent.change(screen.getByLabelText("Save to"), {
+    target: { value: "new:a" },
   });
   expect(
     screen.getByRole("option", { name: /Task list.*created on save/ }),
@@ -413,4 +413,46 @@ test("office review can save only a note without contacting the model or prepari
   expect(ipc.mock.calls.map(([cmd]) => cmd)).toEqual([
     "office_save_answer_note",
   ]);
+});
+
+test("chat without notes saves confirmed personal tasks and never offers a negated action for adoption", async () => {
+  const onClose = vi.fn();
+  const text = "场地已取消，无需通知参会人。\n请更新排期。";
+  ipc.mockImplementation(async (cmd) => {
+    if (cmd === "task_extract")
+      return [
+        { title: "通知参会人", quote: "通知参会人" },
+        { title: "更新排期", quote: "请更新排期。" },
+      ];
+    if (cmd === "personal_tasks_from_chat") return ["hash"];
+    throw Error(cmd);
+  });
+  render(
+    <ChatTaskDialog
+      message={{ text, source }}
+      library={{ projects: [], documents: [], pendingImports: [] }}
+      currentProject=""
+      onClose={onClose}
+      beforeSave={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByText("Extract with chat model"));
+  const rejected = await screen.findByLabelText<HTMLInputElement>("通知参会人");
+  expect(rejected.disabled).toBe(true);
+  const action = screen.getByLabelText<HTMLInputElement>("请更新排期。");
+  expect(action.disabled).toBe(false);
+  expect(action.checked).toBe(false);
+  fireEvent.click(action);
+  fireEvent.click(screen.getByRole("button", { name: /Save personal tasks/ }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(ipc.mock.calls.map((c) => c[0])).toEqual([
+    "task_extract",
+    "personal_tasks_from_chat",
+  ]);
+  const { quotes, contents } = ipc.mock.calls[1][1];
+  expect(quotes).toMatchObject([{ quote: "请更新排期。" }]);
+  expect(contents[0]).toContain("更新排期");
+  expect(contents[0]).not.toContain("参会人");
+  expect(contents[0]).not.toContain("session");
 });

@@ -328,7 +328,21 @@ fn save_actions(
     let tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(super::err)?;
-    let convo = read(&tx, &owner, &source.conversation_id)?;
+    verify_origins(&tx, &owner, &document_id, &source, &quotes)?;
+    let result = documents::save_if_clean(&ws, data, &path, &content, &expected_hash)?;
+    tx.commit()
+        .map_err(|_| "任务已写入；重试同一选择可修复来源记录".to_owned())?;
+    Ok(result)
+}
+
+fn verify_origins(
+    tx: &rusqlite::Transaction<'_>,
+    owner: &str,
+    document_id: &str,
+    source: &Source,
+    quotes: &[Quote],
+) -> Result<(), String> {
+    let convo = read(tx, owner, &source.conversation_id)?;
     let source_text = source.text(&convo)?;
     let question = &convo
         .turns
@@ -336,7 +350,7 @@ fn save_actions(
         .find(|t| t.id == source.turn_id)
         .ok_or("来源回合已不可用")?
         .question;
-    for q in &quotes {
+    for q in quotes {
         let (text, candidate_id) = if q.from_question {
             (question.as_str(), None)
         } else {
@@ -348,7 +362,7 @@ fn save_actions(
                     &convo.id,
                     &source.turn_id,
                     candidate_id.map(String::as_str),
-                    &document_id,
+                    document_id,
                     q.start_char,
                     &q.quote,
                 )?
@@ -362,10 +376,49 @@ fn save_actions(
             return Err("任务已有其他来源，请重新选择".into());
         }
     }
-    let result = documents::save_if_clean(&ws, data, &path, &content, &expected_hash)?;
+    Ok(())
+}
+
+// Quote offsets live with the conversation. The portable task keeps only the
+// origin kind. A retry after an interrupted write repairs the link by stable ID.
+const PERSONAL: &str = "personal";
+fn save_personal_actions(
+    data: &Path,
+    source: Source,
+    quotes: Vec<Quote>,
+    contents: Vec<String>,
+) -> Result<Vec<String>, String> {
+    if !source.general || quotes.is_empty() || quotes.len() > 8 || contents.len() != quotes.len() {
+        return Err("请核对本次提取的任务和来源。".into());
+    }
+    let _permit = maintenance::mutation(data)?;
+    let mut c = open(data)?;
+    let tx = c
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(super::err)?;
+    verify_origins(&tx, GENERAL_OWNER, PERSONAL, &source, &quotes)?;
+    let changes = quotes
+        .into_iter()
+        .zip(contents)
+        .map(|(quote, content)| crate::personal_tasks::Change {
+            id: quote.task_id,
+            expected_hash: String::new(),
+            content,
+        })
+        .collect::<Vec<_>>();
+    let hashes = crate::personal_tasks::batch(data, &changes)?;
     tx.commit()
         .map_err(|_| "任务已写入；重试同一选择可修复来源记录".to_owned())?;
-    Ok(result)
+    Ok(hashes)
+}
+#[tauri::command]
+pub fn personal_tasks_from_chat(
+    state: State<'_, AppState>,
+    source: Source,
+    quotes: Vec<Quote>,
+    contents: Vec<String>,
+) -> Result<Vec<String>, String> {
+    save_personal_actions(&state.data_dir, source, quotes, contents)
 }
 
 #[derive(Serialize)]
@@ -382,6 +435,9 @@ pub fn task_origin(
     task_id: String,
 ) -> Result<Option<Origin>, String> {
     let data = &state.data_dir;
+    if document_id == PERSONAL {
+        return read_origin(data, PERSONAL, &task_id, "");
+    }
     let doc = library::get(data, &document_id)?;
     if doc.status != "ready"
         || library::project_at_root(data, &crate::workspace(&state)?.root).as_deref()
@@ -430,7 +486,9 @@ fn read_origin(
     let Some((conversation_id, turn_id, candidate_id, start, count, digest, owner)) = row else {
         return Ok(None);
     };
-    if owner != GENERAL_OWNER && owner != format!("managed:{project_id}") {
+    if owner != GENERAL_OWNER
+        && (document_id == PERSONAL || owner != format!("managed:{project_id}"))
+    {
         return Ok(None);
     }
     authorize(&c, &owner, &conversation_id)?;
@@ -837,6 +895,49 @@ mod workflow {
             .unwrap();
         assert!(target(data, &project, &first.id).is_err());
         assert!(prepare_task_note(data, &project, "Tasks.md").is_err());
+    }
+
+    #[test]
+    fn personal_chat_preserves_verified_quote_without_creating_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let convo =
+            super::super::create(data, GENERAL_OWNER, None, "General".into(), None).unwrap();
+        let run = super::super::begin_with_mode(
+            data,
+            GENERAL_OWNER,
+            &convo.id,
+            0,
+            "🙂 Draft a guide",
+            None,
+            None,
+            "attempt",
+            "keyword",
+        )
+        .unwrap();
+        let id = action_id(&convo.id, &run.turn_id, None, PERSONAL, 2, "Draft a guide").unwrap();
+        let save = |from| {
+            save_personal_actions(data,Source{
+            conversation_id:convo.id.clone(),turn_id:run.turn_id.clone(),candidate_id:None,general:true,
+        },vec![Quote{task_id:id.clone(),from_question:false,start_char:from,quote:"Draft a guide".into()}],
+        vec![format!("- [ ] Write guide <!--inkstone-task:v1 {{\"id\":\"{id}\"}}-->\n\n<!--inkstone-origin:chat-->")])
+        };
+        assert!(save(0).is_err());
+        assert!(crate::personal_tasks::list(data).unwrap().is_empty());
+        assert_eq!(save(2).unwrap(), save(2).unwrap());
+        assert_eq!(
+            read_origin(data, PERSONAL, &id, "").unwrap().unwrap().quote,
+            "Draft a guide"
+        );
+        open(data)
+            .unwrap()
+            .execute("DELETE FROM conversations WHERE id=?", [&convo.id])
+            .unwrap();
+        assert!(read_origin(data, PERSONAL, &id, "").unwrap().is_none());
+        let tasks = crate::personal_tasks::list(data).unwrap();
+        assert_eq!(tasks.len(), 1);
+        assert!(!serde_json::to_string(&tasks).unwrap().contains("Draft a guide"));
+        assert!(library::list(data).unwrap().documents.is_empty());
     }
 
     #[test]

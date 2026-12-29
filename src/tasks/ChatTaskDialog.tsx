@@ -1,3 +1,4 @@
+import { invoke as invokeTyped } from "../platform/ipc";
 import DateField from "../calendar/DateField";
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -6,8 +7,9 @@ import { isTaskNote } from "../library/mediaTypes";
 import type { LibraryView } from "../library";
 import type { FileData, SaveResult } from "../types";
 import { useLocale } from "../i18n";
-import { documentChatTasks } from "./TaskChat";
-import { appendTrackedTasks } from "../content/tasks";
+import { documentChatTasks, chatOrigin } from "./TaskChat";
+import { assessTask } from "../assistant/taskEvidence";
+import { appendTrackedTasks, taskLine } from "../content/tasks";
 import {
   actionId,
   choice,
@@ -42,6 +44,7 @@ export default function ChatTaskDialog({
   beforeSave,
   onSaved,
   onNoteSaved,
+  onPersonalSaved,
   onOpenResult,
   onUpdateNote,
 }: {
@@ -53,6 +56,7 @@ export default function ChatTaskDialog({
   beforeSave: (documentId: string) => void;
   onSaved: (save: TaskSave) => void;
   onNoteSaved?: () => void;
+  onPersonalSaved?: (count: number) => void;
   onUpdateNote?: () => void;
   onOpenResult?: (projectId: string, path: string) => Promise<void>;
 }) {
@@ -75,9 +79,16 @@ export default function ChatTaskDialog({
   const [includeQuestion, setIncludeQuestion] = useState(false);
   const sourceText = useRef<HTMLTextAreaElement>(null);
   const [project, setProject] = useState(
-    message.meeting?.projectId ?? (message.source.general ? "" : currentProject),
+    message.meeting?.projectId ??
+      (message.source.general ? "" : currentProject),
   );
-  const projects = library.projects.filter((p) => !p.archived && (!message.meeting || p.id === message.meeting.projectId));
+  const projects = library.projects.filter(
+    (p) =>
+      !p.archived && (!message.meeting || p.id === message.meeting.projectId),
+  );
+  const globalDestination =
+    message.source.general && !office && !message.meeting;
+  const personal = globalDestination && !project;
   const activeProject = projects.some((p) => p.id === project);
   const docs = library.documents.filter(
     (d) =>
@@ -91,12 +102,13 @@ export default function ChatTaskDialog({
   );
   const [target, setTarget] = useState<Destination | null>(null);
   const [rows, setRows] = useState<ActionChoice[]>(() => {
-    if (message.meeting) return message.meeting.actions.flatMap((quote) => {
-      const index = message.text.lastIndexOf("\n- " + quote) + 3;
-      if (index < 3) return [];
-      const row = choice(message.text, index, index + quote.length);
-      return row ? [row] : [];
-    });
+    if (message.meeting)
+      return message.meeting.actions.flatMap((quote) => {
+        const index = message.text.lastIndexOf("\n- " + quote) + 3;
+        if (index < 3) return [];
+        const row = choice(message.text, index, index + quote.length);
+        return row ? [row] : [];
+      });
     const selected = message.selection;
     if (
       !selected ||
@@ -185,7 +197,7 @@ export default function ChatTaskDialog({
         const start = origin.indexOf(s.quote);
         if (start < 0) continue;
         const item = choice(origin, start, start + s.quote.length, s.title);
-        if (item) add({ ...item, fromQuestion }, false);
+        if (item) add({ ...item, fromQuestion, model: true }, false);
       }
       setNotice(
         suggestions.length
@@ -223,8 +235,20 @@ export default function ChatTaskDialog({
       setError(String(e));
     }
   }
-  const selected = rows.filter((r) => r.selected);
+  const checks = rows.map((r) =>
+    r.model
+      ? assessTask(
+          r.title,
+          r.quote,
+          r.fromQuestion ? (message.question ?? "") : message.text,
+        )
+      : undefined,
+  );
+  const selected = rows.filter(
+    (r, i) => r.selected && (!checks[i] || checks[i]?.status === "ready"),
+  );
   const ready =
+    personal ||
     (saveAnswer && activeProject && !!noteTitle.trim()) ||
     createTaskList ||
     (selectedNote &&
@@ -238,6 +262,55 @@ export default function ChatTaskDialog({
     setWorking(true);
     setError("");
     try {
+      if (personal) {
+        const { conversationId, turnId, candidateId, general } = message.source;
+        const quotes = await Promise.all(
+          selected.map(async (r) => ({
+            taskId: await actionId(message.source, "personal", r),
+            quote: r.quote,
+            fromQuestion: !!r.fromQuestion,
+            startChar: r.startChar,
+          })),
+        );
+        const contents = quotes.map(({ taskId: id }, i) => {
+          const item = selected[i];
+          return (
+            taskLine({
+              id,
+              title: item.title,
+              ...(item.due ? { due: item.due } : {}),
+            }) +
+            "\n\n" +
+            chatOrigin
+          );
+        });
+        beforeSave("");
+        await invokeTyped("personal_tasks_from_chat", {
+          source: message.source,
+          quotes,
+          contents,
+        });
+        if (candidateId)
+          for (const { taskId } of quotes) {
+            try {
+              localStorage.setItem(
+                "inkstone:task-chat:" + taskId,
+                JSON.stringify({
+                  conversation: conversationId,
+                  turn: turnId,
+                  candidate: candidateId,
+                  general,
+                }),
+              );
+            } catch {
+              /* Verified quotes remain available in the native store. */
+            }
+          }
+        window.dispatchEvent(new Event("inkstone:personal-tasks-changed"));
+        onPersonalSaved?.(quotes.length);
+        onClose();
+        return;
+      }
       let destination = target;
       if (saveAnswer && office) {
         if (
@@ -331,7 +404,17 @@ export default function ChatTaskDialog({
     }
   }
   function update(index: number, patch: Partial<ActionChoice>) {
-    setRows((old) => old.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+    setRows((old) =>
+      old.map((r, i) =>
+        i === index
+          ? {
+              ...r,
+              ...patch,
+              ...(r.model && !("selected" in patch) ? { selected: false } : {}),
+            }
+          : r,
+      ),
+    );
   }
   if (receipt)
     return (
@@ -379,8 +462,16 @@ export default function ChatTaskDialog({
       <h2>{heading}</h2>
       {office && (
         <div className="office-note-choice">
-          {onUpdateNote && !savedPath && <button className="office-update-existing" type="button"
-            disabled={working} onClick={onUpdateNote}>{t("更新已有笔记", "Update an existing note")}</button>}
+          {onUpdateNote && !savedPath && (
+            <button
+              className="office-update-existing"
+              type="button"
+              disabled={working}
+              onClick={onUpdateNote}
+            >
+              {t("更新已有笔记", "Update an existing note")}
+            </button>
+          )}
           <label>
             <input
               type="checkbox"
@@ -462,8 +553,8 @@ export default function ChatTaskDialog({
       </div>
       <small>
         {t(
-          "提取仅发送上面选定的消息。勾选并保存后，任务才会写入笔记。",
-          "Extraction sends only the selected messages above. Select and save to add tasks to your note.",
+          "提取仅发送上面选定的消息。勾选并保存后才会创建任务。",
+          "Extraction sends only the selected messages above. Review and select tasks before saving.",
         )}
       </small>
       {rows.map((r, i) => (
@@ -478,12 +569,31 @@ export default function ChatTaskDialog({
           <label>
             <input
               type="checkbox"
-              checked={r.selected}
-              disabled={working}
+              checked={selected.includes(r)}
+              disabled={
+                working || (!!checks[i] && checks[i]?.status !== "ready")
+              }
               onChange={(e) => update(i, { selected: e.target.checked })}
             />
             {r.quote}
           </label>
+          {checks[i] && (
+            <div className="chat-task-evidence" data-status={checks[i]?.status}>
+              {checks[i]?.context && <small>{checks[i]?.context}</small>}
+              {checks[i]?.evidence && checks[i]?.evidence !== r.quote && (
+                <small>{checks[i]?.evidence}</small>
+              )}
+              {checks[i]?.status !== "ready" && (
+                <small role="status">
+                  {checks[i]?.reason}{" "}
+                  {t(
+                    "可核对原句并修改标题，或单独手动创建。",
+                    "Check the original, adjust the title or create a separate task.",
+                  )}
+                </small>
+              )}
+            </div>
+          )}
           <label>
             {t("任务标题", "Task title")}
             <input
@@ -509,44 +619,96 @@ export default function ChatTaskDialog({
           </button>
         </fieldset>
       ))}
-      <label>
-        {t("目标空间", "Destination space")}
-        <select
-          disabled={working || !!savedPath || !message.source.general}
-          value={project}
-          onChange={(e) => {
-            setProject(e.target.value);
-            setDocumentId("");
-          }}
-        >
-          <option value="">{t("选择空间", "Choose a space")}</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!saveAnswer && (
+      {globalDestination ? (
         <label>
-          {t("目标 Markdown 文档", "Destination Markdown note")}
+          {t("保存到", "Save to")}
           <select
-            disabled={working || !activeProject || createTaskList}
-            value={documentId}
-            onChange={(e) => setDocumentId(e.target.value)}
+            disabled={working}
+            value={documentId || (project ? "new:" + project : "")}
+            onChange={(e) => {
+              const id = e.target.value;
+              const doc = library.documents.find((d) => d.id === id);
+              setProject(
+                doc?.projectId ?? (id.startsWith("new:") ? id.slice(4) : ""),
+              );
+              setDocumentId(doc?.id ?? "");
+            }}
           >
-            <option value="">
-              {createTaskList
-                ? t("任务清单（确认保存时创建）", "Task list (created on save)")
-                : t("选择文档", "Choose a note")}
-            </option>
-            {docs.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.title}
-              </option>
-            ))}
+            <option value="">{t("个人任务", "Personal tasks")}</option>
+            {projects.map((p) => {
+              const notes = library.documents.filter(
+                (d) =>
+                  d.projectId === p.id &&
+                  d.status === "ready" &&
+                  isTaskNote(d.path),
+              );
+              return (
+                <optgroup key={p.id} label={p.title}>
+                  {notes.length ? (
+                    notes.map((d) => (
+                      <option value={d.id} key={d.id}>
+                        {p.title} / {d.title}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={"new:" + p.id}>
+                      {p.title} /{" "}
+                      {t(
+                        "任务清单（确认保存时创建）",
+                        "Task list (created on save)",
+                      )}
+                    </option>
+                  )}
+                </optgroup>
+              );
+            })}
           </select>
         </label>
+      ) : (
+        <>
+          <label>
+            {t("目标空间", "Destination space")}
+            <select
+              disabled={working || !!savedPath || !message.source.general}
+              value={project}
+              onChange={(e) => {
+                setProject(e.target.value);
+                setDocumentId("");
+              }}
+            >
+              <option value="">{t("选择空间", "Choose a space")}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!saveAnswer && (
+            <label>
+              {t("目标 Markdown 文档", "Destination Markdown note")}
+              <select
+                disabled={working || !activeProject || createTaskList}
+                value={documentId}
+                onChange={(e) => setDocumentId(e.target.value)}
+              >
+                <option value="">
+                  {createTaskList
+                    ? t(
+                        "任务清单（确认保存时创建）",
+                        "Task list (created on save)",
+                      )
+                    : t("选择文档", "Choose a note")}
+                </option>
+                {docs.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </>
       )}
       {savedPath && (
         <p role="status">
@@ -608,7 +770,9 @@ export default function ChatTaskDialog({
         >
           {office
             ? t("应用所选", "Apply selected")
-            : t("保存到文档", "Save to note")}{" "}
+            : personal
+              ? t("保存为个人任务", "Save personal tasks")
+              : t("保存到文档", "Save to note")}{" "}
           · {selected.length + Number(saveAnswer)}
         </button>
       </div>

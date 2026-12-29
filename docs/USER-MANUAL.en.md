@@ -1,6 +1,8 @@
-# Inkstone desktop user guide · v4.8.0
+# Inkstone desktop user guide · v4.9.0
 
-**Mac Build 10353** · [Download 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · [Release notes](DELIVERY-v4.8.0.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10354** · [Download 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · [Release notes](DELIVERY-v4.9.0.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+
+[New in 4.9](#new-in-49) · [EPUB](#epub) · [Two documents](#two-documents) · [Personal plans](#personal-plan) · [Take action](#review-actions)
 
 Inkstone is a local study for reading, writing and planning. Work on your Mac and connect services when you need them. The public build requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization.
 
@@ -16,6 +18,57 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 | Plan my week | [Tasks and calendar](#tasks-and-calendar) · [Gantt](#gantt) · [Companions](#read-with-a-companion) |
 | Compare notes and catch up | [Workbench](#compare-two-proposals-in-the-workbench) · [Source changes](#catch-up-on-changes) · [Update a brief](#update-a-paragraph-from-a-weekly-report) · [Meetings](#prepare-and-follow-up-on-a-meeting) |
 | Look after my files | [Back up](#back-up-and-recover) · [Move knowledge](#move-knowledge-between-spaces) · [Connect a tool](#connect-a-local-tool) · [Troubleshoot](#when-a-result-looks-wrong) |
+
+<a id="new-in-49"></a>
+
+## Try 4.9 with a reading group
+
+The new sidebar has **Docs**, **Assistant** and **Plan**. If you see **AI chat**, **Tasks** and **Calendar** after upgrading, you can keep those entries. Change **Separate Tasks and Calendar** under **More → Pins and order**. In this guide, AI chat is in Assistant. Open Plan to find tasks or the calendar.
+
+<a id="epub"></a>
+
+### Read a book and keep the source
+
+1. On the Desk or in Docs, choose **Books → Open EPUB**. You can also use Import or drop a local EPUB into Inkstone. Choose a reflowable EPUB 2 or 3 book up to 96 MiB. The reader presents the text by chapter. It does not reproduce publisher styling or fixed layouts. Protected books, scripts, remote resources and multimedia are unsupported.
+2. The book stays read-only. **Open EPUB** remembers its location and reading progress locally. To have Inkstone keep the file in its library backups, choose **Import copy** in the reader. Keep your own original.
+3. Use the contents to jump to a chapter, search for a phrase, adjust the text size, spacing and width or bookmark a chapter. Reopen the book to resume. Select text or use the pen next to a paragraph. Highlight the passage, add a comment, or write notes alongside the chapter and insert a sourced quotation.
+4. Choose a writable space to save a knowledge card. You can export highlights as Markdown without a model. Removing the book from the shelf leaves notes and highlights intact. Reopen the same edition to return to the passage. If the text cannot be located uniquely, use the saved excerpt to check it yourself.
+5. To use a model, choose **Ask passage**. Start with the selection. Include surrounding text or chapter text only when needed. Inspect the actual excerpt, question, service and model before sending. A request takes up to 16,000 characters of source text, subject to the model's context limit. This does not ask about the entire book. Send only material you have permission to share.
+
+<a id="two-documents"></a>
+
+### Write with two documents in view
+
+1. In your reading notes, choose **Open a second document**. Find another text in the same space by name or path. Open the reading group agenda and edit the two documents independently. The regular split mode still shows two views of a single document.
+2. Swap panes or drag the divider. Focus the divider and use the arrow keys to resize it, or double-click for equal widths. A narrow view switches to tabs. Markdown offers Source and Visual modes. The other pane displays a read-only mirror if you select the same file.
+3. Collapse the second pane to keep it available. Closing it attempts to save changes. If the source changed elsewhere, check the draft or use **Save copy & close**. Resolve existing recovery drafts in the main pane before opening the document beside another.
+4. **Open read-only snapshot** opens the text in a separate window. It shows the content at that moment, up to 4 MiB. Reopen it to see later edits.
+5. To edit a single file outside a space, choose **Open file** in the title bar. Edit its source, press ⌘S to save to the original or **Save copy** to keep a separate file. The surrounding folder stays outside the library. If the original changes externally, save a copy and compare.
+
+<a id="personal-plan"></a>
+
+### Plan the meeting without choosing a space
+
+Open **Plan** and switch between List, Board, Gantt and Calendar. Add a personal task or event directly. To change a document item, check its source first. **Filter sources** changes what you see without switching the document workspace. Archived spaces, Trash and loose files are outside this overview. Personal items are local. Select them explicitly for ICS export. Inkstone does not sync changes to a system calendar. [Tasks and calendar](#tasks-and-calendar)
+
+<a id="review-actions"></a>
+
+### Check a proposed action against its source
+
+With a managed space open, choose **Assistant → Take action**. Try two separate lines in a test note. Write “No need to notify the guests.” and “Please check the refund.” Ask for the remaining tasks.
+
+| Control | What a model receives |
+| --- | --- |
+| Review sources, filter text or Manual | Nothing. Select up to five saved documents and read more locally if needed. |
+| Choose tools | Your goal and the number of sources. The host runs approved read tools locally in those excerpts. Check which tools ran and the candidate lines. |
+| Find evidence | Your instructions and **all loaded excerpts**, including text hidden by the filter. |
+| Draft plan | Your instructions and up to 16 checked lines. Check the selected passages even when a tool picked them. |
+
+1. Check the receiving model and service first. A run allows up to four model requests and six local tool calls. Sent requests may be billed even if stopped. Missing or malformed results can be handled with manual selection. Choose up to eight lines for **Manual**.
+2. Read the full source line beside each suggestion. The host uses the selected line number to retrieve the quotation. A missing or ambiguous reference can be rejected. Model suggestions start unchecked. Check for a negation, changed date, missing owner, condition or later correction. Local checks can miss nuances. The example should leave only the refund to do. Turn an uncertain action into an open question.
+3. Select the items to keep, up to eight. Editing a suggestion or schedule clears its selection. Add a deadline, follow-up, plan dates or a work session explicitly. Use **Minimize** to work elsewhere in the same space, then reopen the running action. Closing the plan discards unsaved changes.
+4. Choose a new Markdown note, a new knowledge card or the end of another Markdown note. Select **Preview changes**. Check the destination, number of items and complete additions. **Save selected** confirms one write. The preview expires after five minutes. If a source or target changed, save any pending edits, recheck versions and reselect the items.
+5. After an interruption, inspect **History** and the destination first. History retains the last 25 settled writes and pending operations. Undo can remove an unchanged append or move a newly created note to Trash. If the target changed later, review it manually.
 
 <a id="new-in-48"></a>
 
@@ -39,10 +92,10 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 
 Open AI chat with a managed space and choose **Take action**. Try a short example such as “Mia will confirm the venue by Friday. The budget needs review.”
 
-1. Describe the outcome. Choose one to five saved texts and inspect the passages. Read more locally as needed. Check the destination and text before asking a model to find evidence or draft a plan.
+1. Choose one to five saved texts. Use the [scope table](#review-actions) to decide between local selection, tool selection, finding evidence and drafting.
 2. Review the original lines. For an offline workflow, select the evidence yourself and choose **Manual**. Leave unsupported claims as open questions.
 3. Edit each item. Mark venue confirmation as a document task with a specific due date. Set follow-up dates, Gantt plans and execution times separately. A deadline alone does not reserve a time slot.
-4. Create one note or knowledge card, or append to another Markdown note. Review Markdown and the selected count before saving. Decisions remain drafts.
+4. Pick one destination. Select **Preview changes**, inspect the additions, then choose **Save selected**.
 5. After an interruption check the write history and target before trying again. Undo removes an unchanged append or moves a newly created note to Trash. Later edits block automatic undo.
 
 ### Reuse prompts and compare models
@@ -232,9 +285,9 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ### Capture work or track a checklist
 
-Use **Tasks** to see tasks across the current space. The first visit opens **Today**. Click the plus or **Add a task…**, type a title and press Enter or choose **Add**. The field is ready for another task. Tasks captured in **Today** are due today, and tasks captured in **Upcoming** are due tomorrow. Capture a task in **All tasks** to leave its date open.
+Use **Plan → List** to see personal and document work from active managed spaces together. The first visit opens **Today**. Type a title and press Enter. Tasks created in **Today** are due today and those created in **Upcoming** are due tomorrow. Use **All tasks** to leave the date open.
 
-The first quick capture creates **Tasks.md** in that space unless you select an existing note under **Save to**. Renaming the default note keeps future captures linked to it.
+New captures default to personal tasks. To add one to a document, choose a note under **Save to**. The destination stays selected for consecutive entries. Check it before you press Return.
 
 Use **Insert → Task** in a Markdown note. For an existing checkbox choose **Track as task** in the editor or split preview, then open the task to add a deadline, follow-up or time slot. Checking it toggles `[ ]` or `[x]` in the source. **Stop tracking** leaves an ordinary checkbox. The note, task list and calendar share this record.
 
@@ -263,7 +316,7 @@ Drag the **empty part of a planned row** horizontally to pan. Select **Today** t
 
 1. On your own message use **Create tasks from the original message**. For an answer, choose **More answer actions (…) → Create tasks from answer**. Select the sentence that describes the work, then choose **Add selection**.
 2. For a long message, **Extract with chat model** can propose actions. By default the request includes the displayed message. When extracting from an answer, select **Include my question in extraction** to send the question too. Each extraction handles up to 8,000 characters and returns up to eight actions. Check the wording and speaker. You can stop extraction and select text by hand.
-3. Review the proposed actions, change their titles or deadlines, choose an active space and a writable Markdown note, then select **Save to note**. If that space has no writable notes, **Task list (created on save)** creates the task note when you confirm. If the note changed during review, reload it and check the destination before saving. Resolve any recovery draft first. Submitting the same quote to the same note again keeps one task.
+3. Review each original quote and select the actions to keep. In regular chat use **Save personal tasks**, or choose a writable Markdown note under **Save to**. Check the source and destination after an edit. A task survives deletion of its conversation, but the original message may become unavailable.
 4. Open the task in **Tasks** or **Calendar**, edit the title or scheduled time, and choose **Save and break down with AI**. After the note is saved, the edited title and schedule appear in a question you can review and send. If the save fails, the task details stay open with your edits ready to retry.
 
 The chat source is available locally. Deleting a conversation leaves tasks saved in notes intact.
@@ -272,12 +325,12 @@ The chat source is available locally. Deleting a conversation leaves tasks saved
 
 Track “Charge the camera” in your photo checklist. Set Saturday as the due date and reserve an hour on Friday evening. The due date and the time you plan to do the work can differ. Add a follow-up date if you are waiting for a reply. Due dates and follow-ups appear in the all-day area. A scheduled work session appears at its actual time.
 
-1. Open **Calendar** in the main navigation and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
+1. Choose **Plan → Calendar** and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
 2. In **Week**, drag the task to a time on Friday evening. In **Month**, drag it onto a date to suggest 09:00–10:00 in the calendar’s time zone. Both open a form. Check the start, end and time zone, then save. Canceling leaves the task unchanged. Scheduling preserves its due date.
 3. In Month, click the date number for that week, a blank area for a new all-day event or an existing item for its details. In Week, move or resize an unfinished task’s time block. Drop unscheduled tasks on the workspace calendar. Calendars embedded in notes do not accept these drops.
 4. Click the source note from Tasks or Calendar to return to the line. If the marker is missing or duplicated, check the note. Save or cancel before switching items. You can visit another page and resume the form in the same space. Save before quitting.
 
-Calendar also shows events from documents in this space. Check **Save new events to** when adding an event. Edits go back to the source note. Export ICS for another calendar. Reopening Calendar restores the previous view, date and filters.
+Calendar brings together personal events and document events from active spaces. New events default to the personal calendar. Check **Save new events to** to use a document instead. Existing items update their own source. Select personal events and task markers explicitly when exporting ICS. Reopening Calendar restores the previous view, date and filters.
 
 ## Read with a companion
 

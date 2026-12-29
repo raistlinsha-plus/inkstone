@@ -7,6 +7,9 @@ import { usePondDays } from "./companion/pond";
 import { decode as decodeBoard } from "./board/board";
 import { StudyLetter, GiftContext } from "./companion/StudyGifts";
 import PageReader from "./library/PageReader";
+import { lazy as lazyBookReader, Suspense as BookBoundary } from "react";
+import { BookOpen as BookShelfIcon } from "lucide-react";
+import type { OpenBook } from "./epub/Books";
 import { TaskChatContext } from "./tasks/TaskChat";
 import ReminderBar from "./tasks/ReminderBar";
 import type { SpaceTab } from "./space/SpaceManager";
@@ -129,13 +132,11 @@ import {
   type AnswerSnapshot,
 } from "./answerContent";
 import BackupDialog from "./BackupDialog";
+import { GLOBAL_PLAN, PERSONAL_CALENDAR, PlanningScope, filterPlan, migratePlanView } from "./calendar/PlanningScope";
 import type { PlanningSession } from "./calendar/planningSession";
 import type { AnswerSourceLink } from "./content/answerSourceLink";
 import { codeBlocks } from "./content/blocks";
 import {
-  calendarTemplate,
-  saveCalendarEvent,
-  type CalendarEvent,
   currentTimeZone,
   dateQuery,
   type CalendarDocument,
@@ -153,6 +154,9 @@ import {
 import { DocumentCount } from "./rich/ReadingTools";
 import { useGlobalQuickNote } from "./shell/GlobalQuickNote";
 import ReadingNotes, { ReadingButton, type ReadingHandle } from "./rich/ReadingNotes";
+import {BesideButton,SideDocument,SidePicker,useSideDocument,paneText} from "./document/SideDocument";
+import {SingleDocument} from "./document/SingleDocument";
+import {otherPaneBusy} from "./document/otherPane";
 import { useDocumentPersistence, draftChanged, staleDraft } from "./document/useDocumentPersistence";
 import { DraftReview, type DraftChoice } from "./document/DraftReview";
 import IndexStatusPanel from "./IndexStatusPanel";
@@ -199,6 +203,7 @@ import type {
   Workspace,
 } from "./types";
 
+const BookShelf = lazyBookReader(() => import("./epub/Books"));
 type OpeningSource = SearchResult & { reading?: AnswerSourceLink["reading"]; requireVersion?: true; graphProjectId?: string; decision?: DecisionTarget };
 
 async function currentGraphCitation(projectId: string, source: SearchResult) {
@@ -397,6 +402,7 @@ export default function App() {
   const searchRequest = useRef("");
   const [libraryId, setLibraryId] = useState<string>();
   const [studyOpen, setStudyOpen] = useState(false);
+  useEffect(()=>{setStudyOpen(false)},[workspace?.managedProjectId]);
   const [meetingSeed, setMeetingSeed] = useState<{ project: string; source?: string }>();
   const [briefSeed, setBriefSeed] = useState<BriefSeed>();
   const briefBusy = useRef(false);
@@ -407,20 +413,17 @@ export default function App() {
   const calendarOpen = planningView !== null;
   const planningSessions = useRef(new Map<string, PlanningSession>());
   const planningSession = useMemo(() => {
-    const id = workspace?.managedProjectId;
-    if (!id) return undefined;
-    let session = planningSessions.current.get(id);
-    if (!session) {
-      session = {};
-      planningSessions.current.set(id, session);
-    }
+    const session: PlanningSession = {};
+    planningSessions.current.set(GLOBAL_PLAN, session);
     return session;
-  }, [workspace?.managedProjectId]);
+  }, []);
+  const [planSource, setPlanSource] = useState("");
   const [ganttDay, setGanttDay] = useState<string>();
   const [calendarDay, setCalendarDay] = useState<string>();
   const [calendarDocuments, setCalendarDocuments] = useState<
     CalendarDocument[]
   >([]);
+  const visiblePlan = useMemo(() => filterPlan(calendarDocuments,planSource), [calendarDocuments,planSource]);
   const [calendarWarnings, setCalendarWarnings] = useState<string[]>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarWriting, setCalendarWriting] = useState(false);
@@ -636,10 +639,8 @@ export default function App() {
   } | null>(null);
   const [rangeOwner, setRangeOwner] = useState("");
   const compactWindow = useCompactWindow();
-  const focusedKnowledge =
-    panelOpen &&
-    (compactWindow || ((assistantExpanded || generalAsk) && panel === "ask"));
-  const workbenchOpen = (generalAsk || assistantExpanded) && panelOpen && panel === "ask";
+  // Docking only changes presentation. Conversation, draft, sources and active request stay mounted.
+  const [generalDock,setGeneralDock] = useState(false);
   const [assistantScopeChanged, setAssistantScopeChanged] = useState(false);
   const assistantScopeResolver = useRef(currentAssistantScope);
   assistantScopeResolver.current = currentAssistantScope;
@@ -843,6 +844,17 @@ export default function App() {
   const [chatImageRevision, setChatImageRevision] = useState(0);
   const imageOpening = useRef(false);
   const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
+  const [bookRequest, setBookRequest] = useState<OpenBook>();
+  const bookQuit = useRef<null | (() => Promise<boolean>)>(null);
+  const openShelf = useEffectEvent((event: Event) => {
+    if (!navigationBlocked() && !window.document.querySelector('[aria-modal="true"]'))
+      setBookRequest((event as CustomEvent<OpenBook>).detail || {});
+  });
+  useEffect(() => {
+    if (!native) return;
+    window.addEventListener("inkstone:books", openShelf);
+    return () => window.removeEventListener("inkstone:books", openShelf);
+  }, []);
   const quickNoteGuard = useRef<QuickNoteQuit | null>(null);
   const imageQuitGuard = useRef<ImageQuitGuard | null>(null);
   const chatImageGuard = useRef<ImageQuitGuard | null>(null);
@@ -878,6 +890,9 @@ export default function App() {
       if (!warning) void refreshStats();
     },
   });
+  const side=useSideDocument({workspaceRef,disabled:libraryMutationBusy||workspaceBusy||closing||documentBusy||nameBusy,
+    primary:document?.path,fail,onSaved:()=>{setIndexDirty(true);void refreshStats();}});
+  const peerDoc=side.peer?libraryView.documents.find(d=>d.projectId===workspace?.managedProjectId&&d.path===side.peer&&d.status==="ready"):undefined;
   const noteKey=document ? (workspace?.root??"")+"/"+document.path : "";
   const blockCount=useSyncExternalStore(subscribeBlockDrafts,()=>noteKey?pendingBlocks(noteKey):0);
   const segmentedView=useMemo(()=>document && documentKind(document.path)==="markdown" && !boardName(document.path) && !mindName(document.path) && segmented(document.content),[document?.content,document?.path]);
@@ -944,6 +959,12 @@ export default function App() {
     return () => {live = false;};
   }, [workspace?.managedProjectId, openDocumentId, welcome]);
   const folderNavigation = useRef(new Map<string, { top: number; focus: string }>());
+  const canDock = !compactWindow && !calendarOpen && !welcome && !!document && !citationReturn && !wikiOpen && !companionOpen;
+  const docked = generalAsk && generalDock && canDock;
+  const focusedKnowledge =
+    panelOpen &&
+    (compactWindow || ((generalAsk ? !docked : assistantExpanded) && panel === "ask"));
+  const workbenchOpen = (generalAsk ? !docked : assistantExpanded) && panelOpen && panel === "ask";
   const visibleDocument = !welcome && !calendarOpen ? document : null;
   const imagePagingTarget = useRef<string | null>(null);
   const isPhoto = !!document?.content.startsWith("<!-- inkstone-image:v1 -->");
@@ -1050,12 +1071,12 @@ export default function App() {
     setCalendarScopePath(undefined);
     calendarHistory.current = [];
   }
-  function beginCalendarWrite(projectId: string): PendingMutation {
+  function beginCalendarWrite(projectId?: string | null): PendingMutation {
     if (navigationBlocked()) throw Error(msg("请等待当前操作完成后再修改日程"));
     let finish!: () => void;
     const operation: PendingMutation = {
       epoch: workspaceEpoch.current,
-      projectId,
+      projectId: projectId ?? undefined,
       done: new Promise<void>((resolve) => {
         finish = resolve;
       }),
@@ -1072,7 +1093,7 @@ export default function App() {
     return (
       calendarWrite.current === operation &&
       operation.epoch === workspaceEpoch.current &&
-      operation.projectId === workspaceRef.current?.managedProjectId
+      operation.projectId === (workspaceRef.current?.managedProjectId ?? undefined)
     );
   }
   function endCalendarWrite(operation: PendingMutation) {
@@ -1452,7 +1473,7 @@ export default function App() {
     return () => clearInterval(timer);
   }, [document?.path]);
   function inputReady() {
-    if (!editorHandle.current?.isComposing?.() &&
+    if (!side.p.editorHandle.current?.isComposing?.() && !editorHandle.current?.isComposing?.() &&
         !window.document.querySelector(".app-shell [data-ime-composing]")) return true;
     notify(t("请先完成输入法选字，再重试。", "Finish composing text, then try again."));
     return false;
@@ -1472,6 +1493,11 @@ export default function App() {
       if (editDirty.current) {
         closingRef.current = false;
         notify(t("请先重新发送或取消修改，再退出。", "Resend or cancel the edited question before quitting."));
+        return;
+      }
+      if (bookQuit.current && !(await bookQuit.current())) {
+        closingRef.current = false;
+        notify(t("请等待电子书操作完成后再退出。","Finish reading operations before quitting."));
         return;
       }
       if (quickNoteGuard.current && !(await quickNoteGuard.current.confirmExit())) {
@@ -1518,6 +1544,7 @@ export default function App() {
           return;
         }
       }
+      try {await side.drain(!!forms)} catch(err){fail(err);closingRef.current=false;return}
       const pendingCalendar = calendarWrite.current,
         pendingName = nameMutation.current;
       if (pendingCalendar || pendingName)
@@ -1610,6 +1637,7 @@ export default function App() {
       if ((e.target as Element)?.closest?.('[role="dialog"]') ||
           window.document.querySelector('[aria-modal="true"]')) return;
       const command = e.metaKey !== e.ctrlKey && !e.altKey;
+      if (e.target instanceof Element && e.target.closest(".beside-editor") && e.key.toLowerCase()!=="f")return;
       if (command && e.shiftKey && e.key.toLowerCase() === "j" && !e.repeat && !citationReturn && !generalAsk &&
           readingNotes.current && !navigationBlocked() && e.target instanceof Element &&
           e.target.closest(".editor-container,.editor-toolbar") && !e.target.closest("[inert],input,select")) {
@@ -1658,6 +1686,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", handler);
   });
   async function mayLeave() {
+    if(side.changing.current)return false;
+    if(side.p.docRef.current)try{await side.drain()}catch(err){side.show(true);fail(err);return false}
     if (!inputReady()) return false;
     const root = workspaceRef.current?.root;
     const original = docRef.current;
@@ -1685,7 +1715,16 @@ export default function App() {
         // then read the editor so neither buffer can change behind the other.
         if (!current() || !inputReady() || !(await saveQuestions())) return false;
         const live = syncEditor();
-        if (!live || live.protectedDraft || (live.content === live.saved && !live.conflict)) return true;
+        if (!live || live.protectedDraft || (live.content === live.saved && !live.conflict)) {
+          if(side.changing.current)return false;
+          if(side.p.docRef.current){
+            await side.drain();
+            if(!current()||!inputReady())return false;
+            const recheck=syncEditor();
+            if(recheck && !recheck.protectedDraft && (recheck.content!==recheck.saved || recheck.conflict)) continue;
+          }
+          return true;
+        }
       } catch (e) {
         if (!current() || !inputReady()) return false;
         const snapshot = syncEditor();
@@ -1903,7 +1942,6 @@ export default function App() {
         return false;
       }
       if(!await leaveGeneralForDocument())return false;
-      if(!workspaceRef.current.managedProjectId&&!await useLibrary())return false;
       setCompanionOpen(false);setWikiOpen(false);
       return loadCalendar(undefined,undefined,"tasks",undefined,{path:"",id:result.id});
     }
@@ -1964,7 +2002,7 @@ export default function App() {
     if (target.destination==="chat" && enableGeneralAsk) {
       setGeneralAsk(true); setPanel("ask"); setPanelOpen(true);
       if(target.conversation) setPendingHistory({id:target.conversation,general:true,root:workspace.root,startup:true});
-    } else if ((target.destination==="tasks" || target.destination==="calendar") && workspace.managedProjectId) {
+    } else if (target.destination==="tasks" || target.destination==="calendar") {
       void openPlanning(target.destination);
     }
   }, [booting, pendingWork, workspace?.root]);
@@ -2089,6 +2127,10 @@ export default function App() {
   }
   async function openAnswerSource(source: AnswerSourceLink) {
     if (navigationBlocked()) return;
+    if (source.bookMark && native) {
+      setBookRequest({id: source.hash, mark: source.bookMark});
+      return;
+    }
     if (source.reading) {
       if (readingNotes.current) readingNotes.current.sources(source);
       else notify(t("请在受管读书笔记中查看出处。","Open the managed reading note to follow this link."), "warning");
@@ -2243,11 +2285,15 @@ export default function App() {
       if (e.payload.type === "drop" && e.payload.paths.some(path => path.trim().length > 0)) {
         // Native Finder drops bypass the WebView's inert modal background.
         if (window.document.querySelector('[aria-modal="true"], .modal-backdrop')) return;
+        if (e.payload.paths.length === 1 && /\.epub$/i.test(e.payload.paths[0])) {
+          window.dispatchEvent(new CustomEvent("inkstone:books", {detail:{ path:e.payload.paths[0] }}));
+          return;
+        }
         const point = e.payload.position;
         const target = point && window.document.elementFromPoint?.(point.x / window.devicePixelRatio, point.y / window.devicePixelRatio);
         if (point && e.payload.paths.length===1 && /\.(png|jpe?g|webp)$/i.test(e.payload.paths[0]) &&
           target?.closest(".document-editor .editor-source-pane") &&
-          editorHandle.current?.dropImage?.(e.payload.paths[0], {x:point.x/window.devicePixelRatio,y:point.y/window.devicePixelRatio})) return;
+          (target?.closest(".beside-editor")?side.p.editorHandle:editorHandle).current?.dropImage?.(e.payload.paths[0], {x:point.x/window.devicePixelRatio,y:point.y/window.devicePixelRatio})) return;
         const location = target?.closest<HTMLElement>("[data-library-drop-folder]")?.dataset.libraryDropFolder ?? "";
         showImport(undefined, location, e.payload.paths);
       }
@@ -2260,7 +2306,7 @@ export default function App() {
     editor: () => editorHandle.current,
     workspace: () => workspaceRef.current,
     live: syncEditor,
-    saving: () => !!saveInFlight.current || closingRef.current || !!documentMutation.current || workspaceTransition.current,
+    saving: () => otherPaneBusy() || !!saveInFlight.current || closingRef.current || !!documentMutation.current || workspaceTransition.current,
   };
   const libraryProps = {
     onCompose: native ? (projectId:string, ids:string[]) => {
@@ -2281,6 +2327,7 @@ export default function App() {
       if (await useLibrary(id, undefined, committed)) revealDocumentPane();
     },
     onGraphSource: (source: AnswerSourceLink) => void openAnswerSource(source).catch(fail),
+    onOpenBeside: visibleDocument&&!workbenchOpen&&!planningView&&paneText(visibleDocument.path)?(d:LibraryDocument)=>void side.open(d.path):undefined,
     onOpen: (d: LibraryDocument) => void openLibraryDocument(d).then(opened=>{if(opened)setWikiOpen(false);}),
     onNew: (folder?: string, request?: NewDocumentRequest) =>
       nameAction("new", folder, request),
@@ -2492,6 +2539,13 @@ export default function App() {
       const conflict =
         file.missing ||
         (!!file.draft && recovered && file.draft.baseHash !== file.hash);
+      // A peer save can race the read above. Do not promote a stale read, or close a live draft.
+      if(side.changing.current || (side.p.docRef.current?.path===path &&
+        (otherPaneBusy(path) || side.p.docRef.current.hash !== file.hash || !!file.draft))){
+        side.show(true);
+        notify(t("另一栏的文档已变化，请核对后重试。","The other pane changed. Check it and retry."),"warning");
+        return false;
+      }
       const next = {
         path,
         content,
@@ -2522,6 +2576,7 @@ export default function App() {
         restore = resumeEditorSession(ws.root, path, documentId, file.hash);
       }
       setPosition(restore);
+      if(side.p.docRef.current?.path===path)side.clear();
       setDocument(next);
       docRef.current = next;
       setWelcome(false);
@@ -3079,10 +3134,6 @@ export default function App() {
   ): Promise<boolean> {
     if (navigationBlocked()) return false;
     const projectId = workspaceRef.current?.managedProjectId;
-    if (!projectId) {
-      notify({ key: "请先进入我的文档中的项目，再查看项目日历" }, "warning");
-      return false;
-    }
     const epoch = workspaceEpoch.current,
       request = ++calendarLoadSequence.current;
     const navigation = ++openSequence.current;
@@ -3096,17 +3147,19 @@ export default function App() {
       if (!(await mayLeave()) || !current() || navigationBlocked())
         return false;
       rememberPosition();
+      migratePlanView(projectId);
       setCalendarRange(range);
       setCalendarScopePath(path);
+      if(focusTask) setPlanSource("");
       setCalendarDay(view==="calendar"?day:undefined);
       setGanttDay(view==="tasks"?day:undefined);
       setTaskToOpen(undefined);
       setPlanningView(view);
       setWelcome(false);
       setPanelOpen(false);
-      const data = await invoke("calendar_list", { projectId });
+      const data = await invoke("calendar_list", { projectId: path && projectId ? projectId : "*" });
       if (!current()) return false;
-      setCalendarDocuments(old => planningDocuments(data,old));
+      setCalendarDocuments(old => planningDocuments(data,old,activeProjects));
       setCalendarWarnings(data.warnings);
       if (focusTask?.path === "" && !data.personalTasks?.some(row => row.id === focusTask.id)) {
         notify(t("这项个人任务已移除。","This personal task has been removed."));
@@ -3159,6 +3212,23 @@ export default function App() {
     window.dispatchEvent(new Event("inkstone:personal-tasks-changed"));
     return hashes;
   }
+  async function commitPlanningChange(before:CalendarDocument, expectedHash:string, content:string) {
+    if (before.hash!==expectedHash) throw Error(t("原文已变化，请刷新后重试。","The note changed. Refresh and retry."));
+    if (before.documentId===PERSONAL_CALENDAR) {
+      const hash=await invoke("personal_calendar_save",{expectedHash,content});
+      return {hash,indexStale:false,warning:null};
+    }
+    const active=workspaceRef.current?.managedProjectId;
+    const projectId=before.projectId ?? active;
+    if(!projectId) throw Error(t("找不到原文。","Source not found."));
+    if(otherPaneBusy(before.path,projectId)) throw Error(t("右栏有未保存的修改，请保存后重试。","Save the changes in the other pane first."));
+    const args={projectId,documentId:before.documentId,expectedHash,content};
+    const result=projectId===active
+      ? await invoke("calendar_save",args)
+      : await invoke("planning_save",{...args,previous:before.content});
+    window.dispatchEvent(new Event("inkstone:refresh-peer"));
+    return result;
+  }
   async function patchCalendar(patch: {
     occurrences?:{id:string;content:string;expectedHash?:string}[];
     documentId: string;
@@ -3167,7 +3237,6 @@ export default function App() {
     append?: TaskDraft;
   }) {
     const projectId = workspaceRef.current?.managedProjectId;
-    if (!projectId) throw Error(msg("请先打开本地项目"));
     let before = calendarDocuments.find(
       (d) => d.documentId === patch.documentId,
     );
@@ -3195,13 +3264,15 @@ export default function App() {
         return;
       }
       if (before.deferred) {
-        const file=await invoke("read_file",{path:before.path});
+        const file=before.projectId && before.projectId!==projectId
+          ? {content:await invoke("planning_projection",{projectId:before.projectId,documentId,expectedHash}),hash:expectedHash,missing:false,draft:null}
+          : await invoke("read_file",{path:before.path});
         if (!currentCalendarWrite(operation) || !patch.append || file.hash!==expectedHash || file.missing || file.draft)
           throw Error(t("原文已更改或有未保存的编辑，请刷新后重试。","This note changed or has unsaved edits. Refresh it before retrying."));
         before={...before,content:file.content,deferred:false};
         patch={documentId,expectedHash,content:appendTrackedTasks(file.content,[patch.append])};
       }
-      const result = await invoke("calendar_save", {projectId,documentId,expectedHash,content:patch.content});
+      const result = await commitPlanningChange(before,expectedHash,patch.content);
       if (!currentCalendarWrite(operation)) throw Error(t("空间已切换。", "The space has changed."));
       noteActivity(); recordPlanningChange(patch.documentId, before.content, result.hash);
       setCalendarDocuments((old) =>
@@ -3211,14 +3282,16 @@ export default function App() {
             : d,
         ),
       );
-      const synced = syncCalendarSave(before, patch.content, result.hash);
+      const personalEvent=before.documentId===PERSONAL_CALENDAR;
+      if(planSource && !filterPlan([before],planSource).length)setPlanSource("");
+      const activeSource=!personalEvent&&(!before.projectId||before.projectId===projectId);
+      const synced = !activeSource || syncCalendarSave(before, patch.content, result.hash);
       notify(
         !synced
           ? t("修改已保存。正文有较新的草稿，请核对磁盘版本。", "Changes saved. A newer editor draft was preserved. Review the version on disk.")
-          : result.warning || t("修改已保存到原文", "Changes saved to the source document"),
+          : personalEvent ? t("个人日程已更新，可撤销","Personal calendar updated. Undo is available.") : result.warning || t("修改已保存到原文", "Changes saved to the source document"),
       );
-      setIndexDirty(result.indexStale);
-      void refreshStats();
+      if(activeSource){setIndexDirty(result.indexStale);void refreshStats();}
       redrawCalendar((n) => n + 1);
     } finally {
       endCalendarWrite(operation);
@@ -3227,7 +3300,7 @@ export default function App() {
   async function undoCalendar() {
     const last = calendarHistory.current.at(-1),
       projectId = workspaceRef.current?.managedProjectId;
-    if (!last || !projectId || navigationBlocked()) return;
+    if (!last || navigationBlocked()) return;
     const before = calendarDocuments.find(
       (d) => d.documentId === last.documentId,
     );
@@ -3248,12 +3321,7 @@ export default function App() {
         return;
       }
       if (!before) return;
-      const result = await invoke("calendar_save", {
-        projectId,
-        documentId: last.documentId,
-        expectedHash: last.afterHash,
-        content: last.before,
-      });
+      const result = await commitPlanningChange(before,last.afterHash,last.before);
       if (!currentCalendarWrite(operation)) return;
       if (calendarHistory.current.at(-1) === last)
         calendarHistory.current.pop();
@@ -3267,67 +3335,29 @@ export default function App() {
       const previous = calendarHistory.current.at(-1);
       if (previous?.documentId === last.documentId)
         previous.afterHash = result.hash;
-      const synced = syncCalendarSave(before, last.before, result.hash);
+      const activeSource=before.documentId!==PERSONAL_CALENDAR&&(!before.projectId||before.projectId===projectId);
+      const synced = !activeSource || syncCalendarSave(before, last.before, result.hash);
       redrawCalendar((n) => n + 1);
       notify(
         synced
           ? t("已撤销上次修改", "Last change undone")
           : t("已撤销上次修改。正文的新编辑已保留，请核对磁盘版本。", "Last change undone. Newer edits were preserved. Review the version on disk."),
       );
-      setIndexDirty(result.indexStale);
-      void refreshStats();
+      if(activeSource){setIndexDirty(result.indexStale);void refreshStats();}
     } catch (e) {
       if (currentCalendarWrite(operation)) fail(e);
     } finally {
       endCalendarWrite(operation);
     }
-  }
-  async function newCalendarDocument(event?: CalendarEvent,copies:CalendarEvent[]=[]) {
-    const projectId = workspaceRef.current?.managedProjectId;
-    if (!projectId || navigationBlocked()) {
-      if (event) throw Error(msg("请等待当前操作完成后再修改日程"));
-      return;
-    }
-    const operation = beginCalendarWrite(projectId),
-      range = calendarRange;
-    let created = false;
-    try {
-      if (!(await mayLeave()) || !currentCalendarWrite(operation)) {
-        if (event) throw Error(t("未保存日程。", "The event was not saved."));
-        return;
-      }
-      const title = t("日程安排", "Schedule");
-      const template = calendarTemplate("month");
-      await invoke("library_create_document", {
-        projectId,
-        title: title + ".md",
-        content: "# " + title + "\n\n~~~calendar\n" + (event ? [event,...copies].reduce(saveCalendarEvent,template) : template) + "\n~~~\n",
-      });
-      if (!currentCalendarWrite(operation)) return;
-      await refreshLibrary();
-      await refreshFiles();
-      created = currentCalendarWrite(operation);
-    } catch (e) {
-      if (event) throw e;
-      if (currentCalendarWrite(operation)) fail(e);
-    } finally {
-      endCalendarWrite(operation);
-    }
-    if (
-      created &&
-      operation.epoch === workspaceEpoch.current &&
-      projectId === workspaceRef.current?.managedProjectId
-    )
-      await loadCalendar(range, undefined, "calendar", event?.start.slice(0, 10));
   }
   async function appendQuickTask(draft: TaskDraft, target?:CalendarDocument) {
     const projectId = workspaceRef.current?.managedProjectId;
-    if (!projectId) throw Error(msg("请先打开本地项目"));
     if (target) return patchCalendar({documentId: target.documentId,expectedHash:target.hash,content:target.deferred ? "" : appendTrackedTasks(target.content,[draft]),append:draft});
     const operation = beginCalendarWrite(projectId);
     try {
       const hash=await writePersonalTask(operation,draft.id,"",taskLine(draft));
       recordPlanningChange(personalPrefix+draft.id,"",hash);
+      if(planSource && planSource!=="personal")setPlanSource("");
     } finally {
       endCalendarWrite(operation);
     }
@@ -3335,13 +3365,18 @@ export default function App() {
   async function openPlanning(view: "calendar" | "tasks", day?: string) {
     if (!(await leaveGeneralForDocument())) return;
     setCompanionOpen(false);
-    if (!workspaceRef.current?.managedProjectId && !(await useLibrary())) return;
     await loadCalendar(undefined, undefined, view, day);
   }
   function openPlanningSource(source: PlanningSource) {
     const file = source.documentId ? libraryView.documents.find(d=>d.id===source.documentId) : undefined;
     const target = file?.path ?? source.path;
-    void openPath(target).then((opened) => {
+    const origin=source.documentId&&calendarDocuments.find(d=>d.documentId===source.documentId);
+    if (origin && origin.projectId && (!file || file.status!=="ready" || origin.projectId!==file.projectId)) {
+      notify(t("原文已移除或不可用。","The source is no longer available."),"warning");return;
+    }
+    if(!target || navigationBlocked())return;
+    const opening=file&&file.projectId!==workspaceRef.current?.managedProjectId ? openLibraryDocument(file) : openPath(target);
+    void opening.then((opened) => {
       const doc = docRef.current;
       if (!opened || doc?.path !== target) return;
       const line = resolvePlanningLine(doc.content, source);
@@ -3630,6 +3665,7 @@ export default function App() {
       setCitationPreview(undefined);
       setCitationReturn(false);
       conversationModel.resetBlank();
+      setGeneralDock(false);
       setGeneralAsk(next);
       return true;
     } catch (error) {
@@ -3654,6 +3690,7 @@ export default function App() {
     openKnowledgePanel("ask", true);
   }
   async function openGeneralAsk() {
+    setGeneralDock(false);
     if (citationReturn) {
       setWikiOpen(false);
       setCompanionOpen(false);
@@ -3802,9 +3839,9 @@ export default function App() {
     if (projectId && epoch === workspaceEpoch.current) {
       calendarHistory.current = calendarHistory.current.filter(item => !receipt || item.documentId !== receipt.documentId);
       if (calendarOpen) {
-        const calendar = await invoke("calendar_list",{projectId});
+        const calendar = await invoke("calendar_list",{projectId:calendarScopePath?projectId:"*"});
         if (epoch === workspaceEpoch.current) {
-          setCalendarDocuments(old => planningDocuments(calendar,old));
+          setCalendarDocuments(old => planningDocuments(calendar,old,activeProjects));
           setCalendarWarnings(calendar.warnings);
         }
       }
@@ -3816,7 +3853,7 @@ export default function App() {
   async function openBriefCalendar(documentId:string, day:string) {
     const note = libraryView.documents.find(d => d.id === documentId && d.status === "ready");
     if (!note || !(await leaveGeneralForDocument())) return;
-    if (workspaceRef.current?.managedProjectId !== note.projectId && !(await useLibrary(note.projectId))) return;
+    setPlanSource("");
     setCompanionOpen(false);
     await loadCalendar(undefined, undefined, "calendar", day);
   }
@@ -4845,7 +4882,7 @@ export default function App() {
       {native && workspace?.managedProjectId && <button type="button" className="composer-add-source"
         title={t("选择文档，核对原文，确认后写入笔记和任务","Select documents, review evidence, then save notes and tasks")}
         disabled={chatBusy || composerLocked || !!assistant.conversation?.archived || !!editingQuestion}
-        onClick={() => setStudyOpen(true)}>{t("帮我做","Take action")}</button>}
+        onClick={() => {setStudyOpen(true);window.dispatchEvent(new CustomEvent("inkstone:study-resume"))}}>{t("帮我做","Take action")}</button>}
       {generalAsk && <ComposerTools>
         <ChatDesk key={assistant.conversation?.id ?? "new"} input={questionInput} draft={question}
           disabled={chatBusy || composerLocked || editingQuestion || !!assistant.conversation?.archived}
@@ -5162,37 +5199,9 @@ export default function App() {
   const sidebarToggleLabel = contextClosed
     ? t("展开" + sidebarTitle, "Show " + sidebarTitle)
     : t("收起" + sidebarTitle, "Hide " + sidebarTitle);
-  const planningPicker = planningVisible && (
-    <div className="calendar-project-picker">
-      <label>
-        {planningView === "calendar" ? <strong>{msg("日历")}</strong> : t("文档来源","Notes")}
-        <select
-          aria-label={planningView === "tasks" ? t("任务空间", "Task space") : msg("日历空间")}
-          value={workspace?.managedProjectId ?? ""}
-          disabled={busy || calendarBusy}
-          onChange={(e) => {
-            const id = e.target.value;
-            const destination = planningView;
-            void useLibrary(id, undefined, false, undefined, destination).then((entered) => {
-              if (
-                entered &&
-                workspaceRef.current?.managedProjectId === id
-              )
-                void loadCalendar(undefined, undefined, destination);
-            });
-          }}
-        >
-          {activeProjects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      {(workspaceBusy || (calendarBusy && !calendarWriting)) && (
-        <span className="muted" role="status">{t("正在读取空间…", "Loading space…")}</span>
-      )}
-    </div>
+  const planningPicker = planningVisible && !calendarScopePath && (
+    <PlanningScope value={planSource} change={setPlanSource} spaces={activeProjects}
+      disabled={busy || calendarBusy || workspaceBusy}/>
   );
   return (
     <GiftContext.Provider value={(project,record)=>openSearchDestination({kind:"creation",record},project)}>
@@ -5278,6 +5287,7 @@ export default function App() {
       {studyOpen && workspace?.managedProjectId && <StudyAssistant key={workspace.managedProjectId}
         projectId={workspace.managedProjectId} settings={settings} library={libraryView} access={scopedAccess}
         initialIds={draftContext.sources?.projectId===workspace.managedProjectId?draftContext.sources.documentIds??[]:[]}
+        selection={modelOverride || (reading !== "general" && rules.model) || ""}
         initialInstruction={question} onWriting={libraryProps.onMutationBusy}
         onRefresh={()=>refreshBrief()} onClose={()=>setStudyOpen(false)}
         onOpen={doc=>{setStudyOpen(false);void openLibraryDocument(doc)}}/>}
@@ -5365,6 +5375,12 @@ export default function App() {
         open={(d, source) => openLibraryDocument(d, source ? {...source,id:0,path:d.path,text:"",heading:"",score:1,requireVersion:true} : undefined)}
         warn={msg => notify(msg)}
       />}
+      {side.picking&&workspace&&<SidePicker pane={side} ws={workspace} docs={libraryView.documents}/>}
+      {bookRequest && native && <BookBoundary fallback={null}>
+        <BookShelf start={bookRequest} projects={activeProjects} settings={settings} projectId={workspace?.managedProjectId ?? undefined}
+          refresh={async () => { setIndexDirty(true); await refreshLibrary(); await refreshFiles(); }}
+          quit={bookQuit} close={() => {setBookRequest(undefined);window.dispatchEvent(new Event("inkstone:books-closed"))}} />
+      </BookBoundary>}
       {quickNote && <QuickNote quitGuard={quickNoteGuard} library={libraryId ?? "default"} projects={activeProjects}
         current={workspace?.managedProjectId} close={()=>setQuickNote(false)}
         begin={()=>{if(navigationBlocked()||noteFollowing.current) return false;libraryProps.onMutationBusy(true);return true;}}
@@ -5374,7 +5390,7 @@ export default function App() {
           setQuickNote(false);
           await followNote(doc,open);
         }}/>}
-      <Titlebar
+      <Titlebar singleFile={native?<SingleDocument fail={fail}/>:undefined}
         atDesk={!!desk}
         onDesk={workspace && !booting && !startupError ? desk?leaveDesk:()=>void showDesk():undefined}
         onBackup={native && workspace && !booting ? ()=>setBackupOpen(true) : undefined}
@@ -5433,7 +5449,7 @@ export default function App() {
         name={workspace.name} suspended={desk==="return"}
         currentId={generalAsk&&assistant.conversation?"c"+assistant.conversation.id:!welcome&&document?"d"+openDocumentId:undefined}
         currentTitle={generalAsk?t("AI 问答","AI chat"):planningView==="calendar"?t("日历","Calendar"):planningView==="tasks"?t("任务","Tasks"):!welcome&&document?titleOf(document.path):undefined} busy={busy || deskOpening} back={leaveDesk}
-        settings={()=>setSettingsOpen(true)} write={()=>setQuickNote(true)}
+        books={native} settings={()=>setSettingsOpen(true)} write={()=>setQuickNote(true)}
         file={()=>showImport(undefined,"")} map={()=>nameAction("new","",{kind:"map",folders:[]})}
         documents={()=>void navigateDesk(()=>showLibraryHome())}
         chat={()=>void navigateDesk(openGeneralAsk)}
@@ -5586,6 +5602,10 @@ export default function App() {
                     >
                       {msg("导入本地资料")}
                     </button>
+                    {native && <button disabled={busy || booting} onClick={e => {
+                      e.currentTarget.closest("details")?.removeAttribute("open");
+                      setBookRequest({pick:true});
+                    }}>{t("打开 EPUB 电子书","Open an EPUB")}</button>}
                     <button
                       disabled={busy || booting}
                       onClick={() => setBackupOpen(true)}
@@ -5622,10 +5642,13 @@ export default function App() {
                     )}
                   </div>
                 </details>
-                <span className="local-note" title={msg("文档保存在本机")}>
+                {native ? <button className="local-note" title={t("本机电子书 · EPUB","Local books · EPUB")}
+                  disabled={busy || booting} onClick={() => setBookRequest({})}>
+                  <BookShelfIcon size={15} aria-hidden="true"/>{t("电子书","Books")}
+                </button> : <span className="local-note" title={msg("文档保存在本机")}>
                   <ShieldCheck size={12} aria-hidden="true" />
                   {msg("本机存储")}
-                </span>
+                </span>}
               </div>
             </>
           )}
@@ -5762,8 +5785,8 @@ export default function App() {
               {calendarScopePath && (
                 <div className="panel-warning">
                   {msg("日期查询范围：当前文档 ·")} {titleOf(calendarScopePath)}{" "}
-                  <button onClick={() => setCalendarScopePath(undefined)}>
-                    {msg("查看整个空间")}
+                  <button onClick={() => {setPlanSource(""); void loadCalendar(calendarRange);}}>
+                    {t("查看全部计划","View all plans")}
                   </button>
                 </div>
               )}
@@ -5773,10 +5796,11 @@ export default function App() {
                 focusTask={taskToOpen}
                 onFocusHandled={() => setTaskToOpen(undefined)}
                 navigationHost={taskNavigation}
-                key={workspace?.managedProjectId}
                 session={planningSession}
-                spaceId={workspace?.managedProjectId ?? ""}
-                documents={calendarDocuments}
+                spaceId={GLOBAL_PLAN}
+                currentProject={workspace?.managedProjectId ?? undefined}
+                documents={visiblePlan}
+                onShowCalendar={()=>void openPlanning("calendar")}
                 onPatch={patchCalendar}
                 onQuickAdd={appendQuickTask}
                 onOpen={openPlanningSource}
@@ -5789,18 +5813,19 @@ export default function App() {
                 onAskForHelp={askAboutTask}
               /> : <ProjectCalendar
                 onTimeline={calendarScopePath ? undefined : day=>void openPlanning("tasks",day)}
-                spacePicker={planningPicker}
-                session={planningSession}
-                spaceId={workspace?.managedProjectId ?? undefined}
+                spacePicker={calendarScopePath?undefined:planningPicker}
+                session={calendarScopePath?undefined:planningSession}
+                spaceId={GLOBAL_PLAN}
                 initialDay={calendarDay}
-                onCreateCalendar={newCalendarDocument}
-                key={workspace?.managedProjectId}
+                onTaskView={layout=>{planningSession.layout=layout;void openPlanning("tasks")}}
+                allSources={calendarScopePath ? undefined : calendarDocuments}
+                key={calendarScopePath ?? GLOBAL_PLAN}
                 documents={
                   calendarScopePath
                     ? calendarDocuments.filter(
                         (d) => d.path === calendarScopePath,
                       )
-                    : calendarDocuments
+                    : visiblePlan
                 }
                 onPatch={patchCalendar}
                 onAskForHelp={askAboutTask}
@@ -5815,7 +5840,6 @@ export default function App() {
                 onRefresh={() =>
                   void loadCalendar(calendarRange, calendarScopePath)
                 }
-                onNewDocument={() => void newCalendarDocument()}
               />}
             </div>
           ) : welcome || !document ? (
@@ -5884,6 +5908,7 @@ export default function App() {
                     }} />}
                   {workspace?.managedProjectId && !isPhoto && <button className="topic-from-editor" aria-label={t("整理为专题","Create a topic")} title={t("整理为专题","Create a topic")} onClick={()=>{const doc=libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===document.path); if(doc)void saveCurrent().then(()=>openTopics([doc.id])).catch(fail);}}><CreateTopicIcon size={15} aria-hidden/><span>{t("整理为专题","Create a topic")}</span></button>}
                 </div>
+                {!isPhoto&&paneText(document.path)&&<BesideButton pane={side}/>}
                 {!isPhoto && <div className="mode-switch" role="group" aria-label={msg("文档视图")}>
                   <button
                     className={mode === "source" ? "active" : ""}
@@ -5904,7 +5929,7 @@ export default function App() {
                   <button
                     className={shownMode === "split" ? "active" : ""}
                     aria-pressed={shownMode === "split"}
-                    title={shownMode === "split" ? t("回到单栏", "Back to single pane") : msg("分栏")}
+                    title={shownMode === "split" ? t("回到单栏", "Back to single pane") : t("源码与预览","Source and preview")}
                     onClick={() => changeMode(shownMode === "split" ? segmentedView ? "source" : beforeSplit.current : "split")}
                   >
                     {msg("分栏")}
@@ -6144,6 +6169,12 @@ export default function App() {
                   {msg("已恢复未保存草稿，保存后写入原文件。")}
                 </div>
               )}
+              <div className={"beside-layout"+(side.shown?" beside-open":"")+(side.flipped?" beside-flip":"")}
+                inert={workspaceBusy||closing||libraryMutationBusy||nameBusy||documentBusy||side.loading}
+                onDragOver={e=>{if(e.dataTransfer.types.includes("application/x-inkstone-document"))e.preventDefault()}}
+                onDropCapture={e=>{const id=e.dataTransfer.getData("application/x-inkstone-document");if(!id)return;
+                  const d=libraryView.documents.find(d=>d.id===id&&d.projectId===workspace?.managedProjectId);
+                  if(d&&paneText(d.path)){e.preventDefault();e.stopPropagation();void side.open(d.path)}}}>
               <div className="editor-container"
                 inert={workspaceBusy || closing || libraryMutationBusy || nameBusy || documentBusy}
                 onClick={e => {
@@ -6282,6 +6313,11 @@ export default function App() {
                     void openAnswerSource(source).catch(fail)
                   }
                 />}
+              </div>
+              {(side.peer||side.mirrored)&&<SideDocument pane={side} main={document.content} primaryHandle={editorHandle}
+                title={peerDoc?.title??titleOf(side.peer??document.path)} root={workspace?.root??""} openMain={path=>void openPath(path)}
+                space={peerDoc?{current:peerDoc,documents:libraryView.documents.filter(d=>d.projectId===peerDoc.projectId),
+                  open:(doc,target)=>void openLibraryDocument(doc,target),createMap:createMapCopy}:undefined}/>}
               </div>
               <footer className="editor-status">
                 {openDocumentId&&<ClipLinks key={openDocumentId} doc={openDocumentId} content={document.content} go={o=>{
@@ -6541,16 +6577,17 @@ export default function App() {
               <>
                 <ConversationHeader
                   dock={workbenchOpen ? undefined : {
-                    modes: knowledgeModes,
+                    modes: docked ? <strong className="docked-chat-name">{t("普通问答","Chat")}</strong> : knowledgeModes,
                     onClose: closeKnowledge,
-                    onGeneral: enableGeneralAsk ? openGeneralAsk : undefined,
+                    onGeneral: enableGeneralAsk && !generalAsk ? openGeneralAsk : undefined,
                     canOpenGeneral: !composerLocked,
                   }}
                   controller={assistant}
                   disabled={composerLocked || sourceBusy || editingQuestion}
                   generating={chatBusy}
                   expanded={workbenchOpen}
-                  onExpand={workbenchOpen ? closeKnowledge : expandDocumentChat}
+                  onDock={generalAsk && canDock && !docked ? ()=>setGeneralDock(true) : undefined}
+                  onExpand={docked ? ()=>setGeneralDock(false) : workbenchOpen ? closeKnowledge : expandDocumentChat}
                   onNew={() => void newConversation()}
                   showNew={!workbenchOpen || sidebarClosed}
                   onActivate={activateConversation}
@@ -7179,6 +7216,7 @@ export default function App() {
           currentProject={workspace?.managedProjectId ?? ""}
           currentPath={generalAsk ? undefined : visibleDocument?.path}
           onClose={() => setChatTask(null)}
+          onPersonalSaved={count=>notify(t("已保存为个人任务 · "+count,"Saved to personal tasks · "+count))}
           onNoteSaved={() => { setIndexDirty(true); void refreshLibrary().catch(fail); }}
           onOpenResult={async (projectId, path) => {
             if (!(await switchGeneral(false))) return;
@@ -7191,6 +7229,7 @@ export default function App() {
             if (navigationBlocked() || (!chatTask.meeting && assistant.conversation?.id !== chatTask.source.conversationId))
               throw Error(msg("会话已变化，请重新预览。"));
             const target = libraryView.documents.find((doc) => doc.id === id);
+            if(target && otherPaneBusy(target.path,target.projectId)) throw Error(msg("请先保存目标文档的编辑。"));
             const live = syncEditor();
             if (
               live && target && target.projectId === workspaceRef.current?.managedProjectId &&
@@ -7198,6 +7237,7 @@ export default function App() {
             ) throw Error(msg("请先保存目标文档的编辑。"));
           }}
           onSaved={({ projectId, documentId, taskIds, before, after, result }) => {
+            window.dispatchEvent(new Event("inkstone:refresh-peer"));
             if (chatTask.meeting) void invoke("office_link_result", { jobId: chatTask.meeting.jobId, kind: "tasks", documentId }).catch(fail);
             if (projectId === workspaceRef.current?.managedProjectId) {
               syncCalendarSave({ ...before, documentId, title: before.path }, after, result.hash);
@@ -7677,6 +7717,7 @@ export default function App() {
           folderPath={importRequest.folder}
           initialPaths={importRequest.paths}
           task={importRequest.task}
+          onBooks={native ? () => {setImportRequest(null);setBookRequest({pick:true})} : undefined}
           onClose={() => setImportRequest(null)}
           onBusy={(next) => {
             importBusyRef.current = next;

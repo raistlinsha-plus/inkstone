@@ -241,7 +241,6 @@ vi.mock("./calendar/ProjectCalendar", () => ({
     onOpen,
     onUndo,
     canUndo,
-    onNewDocument,
   }: {
     spacePicker?: React.ReactNode;
     documents: CalendarDocument[];
@@ -253,7 +252,6 @@ vi.mock("./calendar/ProjectCalendar", () => ({
     onOpen: (p: { path: string; line: number }) => void;
     onUndo: () => void;
     canUndo: boolean;
-    onNewDocument: () => void;
   }) => (
     <div aria-label="测试项目日历">
       {spacePicker}
@@ -283,7 +281,7 @@ vi.mock("./calendar/ProjectCalendar", () => ({
       <button onClick={onUndo} disabled={!canUndo}>
         测试撤销事项
       </button>
-      <button onClick={onNewDocument}>测试新建日程文档</button>
+
     </div>
   ),
 }));
@@ -1057,9 +1055,10 @@ beforeEach(() => {
           });
         case "calendar_list":
           return Promise.resolve({
+            sources: Object.fromEntries(view.documents.map(d=>[d.id,d.projectId])),
             documents: view.documents
               .filter(
-                (d) => d.projectId === args.projectId && d.path !== "b.md",
+                (d) => (args.projectId === "*" || d.projectId === args.projectId) && d.path !== "b.md",
               )
               .map((d) => ({
                 documentId: d.id,
@@ -1256,7 +1255,7 @@ test("tasks and calendar have independent entries and leave document navigation 
   fireEvent.click(screen.getByRole("button",{name:"撤销上次修改"}));
   await waitFor(()=>expect(screen.queryByRole("checkbox",{name:"Write a prototype"})).toBeNull());
   expect(personalTasks.size).toBe(0);
-  fireEvent.click(screen.getByRole("button", {name:"日历"}));
+  fireEvent.click(within(screen.getByRole("group",{name:"任务布局"})).getByRole("button", {name:"日历"}));
   await screen.findByTestId("calendar-documents");
   expect(document.querySelector(".sidebar-compact")).toBeNull();
   expect(screen.queryByRole("navigation",{name:"任务视图"})).toBeNull();
@@ -1299,7 +1298,7 @@ test("the rail keeps its visible controls while document and task panes fold ind
 
   fireEvent.click(rail.getByRole("button", { name: "任务" }));
   const taskNav = await screen.findByRole("complementary", { name: "任务导航" });
-  expect(within(taskNav).getByRole("combobox", { name: "任务空间" })).toBeTruthy();
+  expect(within(taskNav).queryByRole("combobox", { name: "任务空间" })).toBeNull();
   expect(within(taskNav).getByRole("navigation", { name: "任务视图" })).toBeTruthy();
   expect(buttons()).toEqual(order);
   fireEvent.click(titlebar.getByRole("button", { name: "收起任务视图" }));
@@ -1311,7 +1310,7 @@ test("the rail keeps its visible controls while document and task panes fold ind
   expect(buttons()).toEqual(order);
   expect(screen.queryByRole("complementary", { name: /任务导航|文档空间导航/ })).toBeNull();
   expect(titlebar.queryByRole("button", { name: /任务视图|文档列表/ })).toBeNull();
-  expect(within(screen.getByRole("main")).getByRole("combobox", { name: "日历空间" })).toBeTruthy();
+  expect(within(screen.getByRole("main")).queryByRole("combobox", { name: "日历空间" })).toBeNull();
 
   fireEvent.click(rail.getByRole("button", { name: "我的文档" }));
   fireEvent.click(await titlebar.findByRole("button", { name: "展开文档列表" }));
@@ -1324,8 +1323,9 @@ test("the rail keeps its visible controls while document and task panes fold ind
 
 test("a calendar response from a previous project does not reopen its calendar", async () => {
   const old = deferred<{ documents: CalendarDocument[]; warnings: string[] }>();
-  overrides.set("calendar_list", ({ projectId }) =>
-    projectId === "p1"
+  let requests = 0;
+  overrides.set("calendar_list", () =>
+    ++requests === 1
       ? old.promise
       : {
           documents: [
@@ -1379,7 +1379,7 @@ test("a calendar write blocks source navigation and a second write until it comp
   await openDocument("a.md");
   fireEvent.click(screen.getByRole("button", { name: "日历" }));
   await waitFor(() =>
-    expect(screen.getByTestId("calendar-documents").textContent).toBe("a.md"),
+    expect(screen.getByTestId("calendar-documents").textContent).toBe("a.md,c.md"),
   );
   const edit = screen.getByRole("button", { name: "测试修改事项" });
   act(() => {
@@ -1420,38 +1420,48 @@ test("a calendar write blocks source navigation and a second write until it comp
   await screen.findByRole("button", { name: "打开 c.md" });
   fireEvent.click(screen.getByRole("button", { name: "日历" }));
   await waitFor(() =>
-    expect(screen.getByTestId("calendar-documents").textContent).toBe("c.md"),
+    expect(screen.getByTestId("calendar-documents").textContent).toBe("a.md,c.md"),
   );
   expect(
     screen.getByRole("button", { name: "测试撤销事项" }).matches(":disabled"),
   ).toBe(true);
 });
 
-test("double clicking a new calendar document creates one copy", async () => {
-  const created = deferred<LibraryDocument>();
-  overrides.set("library_create_document", () => created.promise);
+test("double clicking a personal event saves once without creating a document or switching space", async () => {
+  const saved = deferred<string>();
+  overrides.set("calendar_list",()=>({documents:[{documentId:"personal-calendar",path:"",title:"",hash:"initial",content:"[]"}],warnings:[]}));
+  overrides.set("personal_calendar_save", () => saved.promise);
   await boot();
+  const opened = calls("open_library").length;
   fireEvent.click(screen.getByRole("button", { name: "日历" }));
-  await waitFor(() =>
-    expect(screen.getByTestId("calendar-documents").textContent).toBe("a.md"),
-  );
-  const button = screen.getByRole("button", { name: "测试新建日程文档" });
+  const button = await screen.findByRole("button", { name: "测试修改事项" });
+  await waitFor(() => expect(calls("calendar_list")).toHaveLength(1));
   act(() => {
     fireEvent.click(button);
     fireEvent.click(button);
   });
-  await waitFor(() => expect(calls("library_create_document")).toHaveLength(1));
-  expect(
-    screen.getByRole("button", { name: "我的文档" }).matches(":disabled"),
-  ).toBe(true);
-  await act(async () => {
-    created.resolve(libraryDoc("日程安排.md"));
-  });
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: "我的文档" }).matches(":disabled"),
-    ).toBe(false),
-  );
+  await waitFor(() => expect(calls("personal_calendar_save")).toHaveLength(1));
+  expect(calls("personal_calendar_save")[0][1]).toMatchObject({expectedHash:"initial"});
+  expect(screen.getByRole("button", { name: "我的文档" }).matches(":disabled")).toBe(true);
+  await act(async () => { saved.resolve("saved"); });
+  await waitFor(() => expect(screen.getByRole("button", { name: "我的文档" }).matches(":disabled")).toBe(false));
+  expect(calls("library_create_document")).toHaveLength(0);
+  expect(calls("open_library")).toHaveLength(opened);
+});
+
+test("a foreign event stays bound to the same document without switching workspaces", async () => {
+  overrides.set("calendar_list",()=>({documents:[{documentId:"foreign",path:"a.md",title:"a.md",hash:"other",content:"redacted"}],warnings:[],sources:{foreign:"p2"}}));
+  overrides.set("planning_save",()=>({hash:"saved",indexStale:true}));
+  await boot();
+  await openDocument("a.md");
+  const opened=calls("open_library").length;
+  fireEvent.click(screen.getByRole("button", { name: "日历" }));
+  await waitFor(()=>expect(screen.getByTestId("calendar-documents").textContent).toBe("a.md"));
+  fireEvent.click(screen.getByRole("button",{name:"测试修改事项"}));
+  await waitFor(()=>expect(calls("planning_save")).toHaveLength(1));
+  expect(calls("planning_save")[0][1]).toMatchObject({projectId:"p2",documentId:"foreign",expectedHash:"other",previous:"redacted"});
+  expect(calls("calendar_save")).toHaveLength(0);
+  expect(calls("open_library")).toHaveLength(opened);
 });
 
 test("search never uses the last editor behind the space homepage or silently widens document scope", async () => {

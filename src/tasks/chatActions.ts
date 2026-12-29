@@ -6,6 +6,7 @@ export type TaskSource = {
 };
 export type ActionChoice = {
   fromQuestion?: boolean;
+  model?: boolean;
   quote: string;
   startChar: number;
   title: string;

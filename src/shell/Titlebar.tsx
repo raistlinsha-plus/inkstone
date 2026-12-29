@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { version } from "../../package.json";
 export default function Titlebar({
-  sidebarToggle,
+  sidebarToggle, singleFile,
   workspaceName,
   panelOpen,
   onToggle,
@@ -18,7 +18,7 @@ export default function Titlebar({
   onQuickNote,
   onBackup, onDesk, atDesk,
 }: {
-  sidebarToggle?: React.ReactNode;
+  sidebarToggle?: React.ReactNode; singleFile?: React.ReactNode;
   workspaceName?: string;
   panelOpen: boolean;
   onToggle: () => void;
@@ -42,7 +42,7 @@ export default function Titlebar({
             {language === "zh-TW" ? "硯臺" : "砚台"} <span>/</span>{" "}
           </>
         )}
-        Inkstone
+        Inkstone{onDesk&&<span className="desk-caption">{atDesk?t("返回","Back"):t("书桌","Desk")}</span>}
       </button>
       <button
         type="button"
@@ -64,8 +64,8 @@ export default function Titlebar({
             <h3>{t("此版本的变化", "In this version")}</h3>
             <p>
               {t(
-                "点击左上角 Inkstone 回到书桌。选中文本可写读书笔记或预览改写范围。搜索中可整理案头，备份时可核对覆盖内容。",
-                "Click Inkstone to return to your desk. Take reading notes from a selection, review writing scopes, group materials in Search and check backup coverage.",
+                "从文档打开电子书，选段记下想法。用并排打开对照两篇笔记。任务和日历共用个人计划，助手写入前可逐条核对依据。",
+                "Read an EPUB, save an excerpt or open two notes side by side. Plan tasks across spaces and review evidence before applying assistant suggestions.",
               )}
             </p>
             {/Mac/i.test(navigator.platform) && (
@@ -111,6 +111,7 @@ export default function Titlebar({
       <span className="titlebar-center" data-tauri-drag-region>
         {workspaceName ?? msg("本地写作与知识空间")}
       </span>
+      {singleFile}
       {onQuickNote && (
         <button
           type="button"

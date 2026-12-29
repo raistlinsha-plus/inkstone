@@ -1,7 +1,10 @@
 # Known limitations
 
-**[Inkstone 4.8.0 · Mac build 10353](DELIVERY-v4.8.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.9.0 · Mac build 10354](DELIVERY-v4.9.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
 
+- **EPUB.** Use unencrypted, reflowable text books. Reader layout, navigation and illustration support depend on the book. Embedded scripts, online assets and exact fixed layouts are outside this reader. Keep the original file.
+- **Two panes.** Choose two texts from the same workspace. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.
+- **Personal planning.** Your own tasks and events work without a space. Document tasks depend on access to their source. A missing or changed source can block a write.
 - **Cards and annotations.** Following a source previews changes. Updating a saved quote takes confirmation. The review pass is bounded to 48 references and 10 documents, up to 300,000 characters per document. Local annotation accepts PNG and JPEG up to 8 MB, 8,192 pixels per side and 16 million pixels. Image replacement is atomic per note. A later conflict does not roll back earlier notes.
 - **Take action.** One managed space, one to five saved texts, up to 16 evidence lines and eight selected items. Up to four model requests per plan. Saves to one target, with protected undo from recent history. The assistant cannot publish decisions, operate other apps or run unattended. Exact quotes can still support an incorrect interpretation. Check superseding notices and dates.
 - **Compare and prompts.** Compare requires two enabled chat models. It sends the question independently and keeps results only while the dialog is open. Cancelling a request cannot guarantee a provider will waive charges. Prompts are stored locally in plain text across spaces, outside exported Markdown.

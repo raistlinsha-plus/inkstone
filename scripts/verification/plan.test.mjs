@@ -92,8 +92,9 @@ test("App wire commands remain registered on the native boundary; shell has no d
     "utf8",
   );
   const registered = lib
-    .split(".invoke_handler(tauri::generate_handler![")[1]
-    ?.split("])")[0];
+    .split(".invoke_handler(main_commands(tauri::generate_handler![")[1]
+    ?.split("]))")[0];
+  assert.match(lib, /request\.message\.webview\(\)\.label\(\)\s*==\s*"main"\s*&&\s*dispatch\(request\)/);
   assert.ok(registered);
   for (const cmd of commands)
     assert.match(registered, new RegExp("(?:^|::|\\s)" + cmd + "(?:,|\\s|$)"));

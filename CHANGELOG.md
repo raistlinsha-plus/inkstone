@@ -1,5 +1,16 @@
 # Changelog
 
+## v4.9.0 · GitHub release · Mac build 10354
+
+[Release guide](docs/DELIVERY-v4.9.0.en.md) · [中文指南](docs/DELIVERY-v4.9.0.md)
+
+- Read unencrypted EPUBs offline, resume a book, annotate passages, create cards and export reading notes.
+- Work on two documents side by side. Open a detached read-only snapshot or edit an external file with a separate save check.
+- Plan personal tasks and events without selecting a space. Document tasks keep their source identity.
+- Continue a chat beside a document. Let the assistant choose local read tools, inspect the selected lines and explicitly approve tasks. Review changed sources before committing.
+- Fresh layouts group Documents, Assistant and Plan. Separate calendar navigation remains available. Optional companions can return you to a review.
+- Apple Silicon on macOS 13+. Ad hoc signature, no Apple notarization. Keep a matching backup before upgrading.
+
 ## v4.8.0 · GitHub release · Mac build 10353
 
 [Release guide](docs/DELIVERY-v4.8.0.en.md) · [中文指南](docs/DELIVERY-v4.8.0.md)

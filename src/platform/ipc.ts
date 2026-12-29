@@ -35,6 +35,23 @@ type Query = Scope & {
 };
 type MarkTarget=import("../assistant/ImageEditReference").NoteSelection;
 export interface Commands {
+  detach_reading:Command<{title:string;content:string},void>;
+  export_peer_copy:Command<{name:string;content:string},boolean>;
+  personal_tasks_from_chat: Command<{
+    source: import("../tasks/chatActions").TaskSource;
+    quotes: {taskId:string;quote:string;fromQuestion:boolean;startChar:number}[];
+    contents: string[];
+  }, string[]>;
+  choose_single_document:Command<undefined,{file:FileData;token:string}|null>;
+  single_document_save:Command<{token:string;content:string;expectedHash:string},string>;
+  single_document_close:Command<{token:string},void>;
+  epub_shelf: Command<undefined,import("../epub/book").Summary[]>;
+  epub_open: Command<{id?:string;path?:string},import("../epub/book").Opened>;
+  epub_resource: Command<{id:string;name:string;image:boolean},string>;
+  epub_notes: Command<{id:string},string>;
+  epub_store: Command<{save:{summary:import("../epub/book").Summary;notes:string;revision:number;copy:boolean}},number>;
+  epub_forget: Command<{id:string},void>;
+  epub_export: Command<{content:string},boolean>;
   note_source_snapshot: Command<{ documentId: string }, import("../library/NoteLinks").Snapshot>;
   annotation_original: Command<{target:MarkTarget},{hash:string;url:string}>;
   annotation_usages: Command<{target:MarkTarget;hash:string},{entries:import("../assistant/LocalMarkup").Use[];incomplete:boolean}>;
@@ -192,8 +209,11 @@ export interface Commands {
   cancel_chat: Command<{ requestId: string }, void>;
   calendar_list: Command<
     { projectId: string },
-    { documents: CalendarDocument[]; warnings: string[]; personalTasks?: import("../tasks/personal").PersonalRecord[]; deferredIds?: string[] }
+    { sources?: Record<string,string>; documents: CalendarDocument[]; warnings: string[]; personalTasks?: import("../tasks/personal").PersonalRecord[]; deferredIds?: string[] }
   >;
+  planning_projection: Command<{projectId:string;documentId:string;expectedHash:string},string>;
+  planning_save: Command<{projectId:string;documentId:string;expectedHash:string;previous:string;content:string},SaveResult>;
+  personal_calendar_save: Command<{expectedHash:string;content:string},string>;
   personal_task_list: Command<{reminders?:boolean},import("../tasks/personal").PersonalRecord[]>;
   personal_task_batch: Command<{changes:{id:string;expectedHash:string;content:string}[]},string[]>;
   personal_task_save: Command<
@@ -225,6 +245,7 @@ export interface Commands {
   quit_guard_ready: Command<undefined, void>;
   cancel_app_quit: Command<undefined, void>;
   quit_app: Command<undefined, void>;
+  study_preview: Command<{projectId:string;plan:import("../assistant/studyPlan").StudyPlan},string>;
   study_action: Command<
     {projectId: string; action: import("../assistant/studyPlan").StudyAction},
     import("../assistant/studyPlan").Receipt[]
@@ -236,7 +257,7 @@ export interface Commands {
   scoped_generate: Command<
     {
       requestId: string;
-      scope: ReturnType<typeof import("../assistant/scopedWriting").approvedScope> | {kind:"study";projectId:string;lines?:[number,number][];sources:import("../assistant/scopedWriting").Passage[]};
+      scope: {kind:"book";text:string} | ReturnType<typeof import("../assistant/scopedWriting").approvedScope> | {kind:"study";runId:string;planTools?:boolean;projectId:string;lines?:[number,number][];sources:import("../assistant/scopedWriting").Passage[]};
       instruction: string;
       target: import("../assistant/scopedWriting").Recipient;
     },

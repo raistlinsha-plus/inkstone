@@ -1,5 +1,10 @@
 import { Temporal } from "temporal-polyfill";
-import { addDays, monthRange, type CalendarMode } from "../content/calendar";
+import {
+  addDays,
+  monthRange,
+  validDate,
+  type CalendarMode,
+} from "../content/calendar";
 
 export type WorkspaceCalendarView = CalendarMode | "week";
 
@@ -29,5 +34,17 @@ export function saveCalendarView(
     localStorage.setItem("inkstone.calendar.view." + space, view);
   } catch {
     // The view is kept for the duration of this visit.
+  }
+}
+
+export function calendarAnchor(space?: string, next?: string) {
+  if (!space) return undefined;
+  try {
+    const key = "inkstone.calendar.anchor." + space;
+    if (next && validDate(next)) localStorage.setItem(key, next);
+    const value = localStorage.getItem(key);
+    if (value && validDate(value)) return value;
+  } catch {
+    /* Navigation still works with unavailable local storage. */
   }
 }

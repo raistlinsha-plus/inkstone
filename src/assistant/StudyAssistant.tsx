@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { History, ListChecks, X } from "lucide-react";
+import {
+  History,
+  ListChecks,
+  X,
+  Minimize2,
+  Sparkles,
+  Check,
+} from "lucide-react";
 import ModalDialog from "../ModalDialog";
 import { translate as t } from "../i18n";
 import { taskRetrievalText } from "../content/tasks";
@@ -34,6 +41,7 @@ type Props = {
   library: LibraryView;
   initialIds: string[];
   initialInstruction: string;
+  selection?: string;
   access: EditorAccess;
   onWriting: (active: boolean) => void;
   onRefresh: () => Promise<void>;
@@ -46,6 +54,7 @@ export default function StudyAssistant({
   library,
   initialIds,
   initialInstruction,
+  selection,
   access,
   onWriting,
   onRefresh,
@@ -78,10 +87,20 @@ export default function StudyAssistant({
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState("");
   const [issue, setIssue] = useState("");
+  const [retained, retain] = useState("");
   const [busy, setBusy] = useState("");
   const [calls, setCalls] = useState(0);
+  const [runId] = useState(() => crypto.randomUUID());
+  const [minimized, setMinimized] = useState(false);
+  const [tools, setTools] = useState<{ name: string; hits: number }[]>([]);
+  const [used, setUsed] = useState(0);
+  const [approved, setApproval] = useState<{
+    ticket: string;
+    plan: StudyPlan;
+  }>();
   const [discard, setDiscard] = useState(false);
-  const [service, setService] = useState(() => recipient(settings));
+  const [model] = useState(selection ?? "");
+  const [service, setService] = useState(() => recipient(settings, model));
   const request = useRef("");
   const pending = useRef<{ key: string; operation: string } | undefined>(
     undefined,
@@ -106,6 +125,36 @@ export default function StudyAssistant({
     },
     [],
   );
+  useEffect(() => {
+    const resume = (event: Event) => {
+      const id = (event as CustomEvent<{ runId?: string }>).detail?.runId;
+      if (!id || id === runId) setMinimized(false);
+    };
+    window.addEventListener("inkstone:study-resume", resume);
+    return () => {
+      window.removeEventListener("inkstone:study-resume", resume);
+      window.dispatchEvent(
+        new CustomEvent("inkstone:study-state", {
+          detail: { runId, status: "idle" },
+        }),
+      );
+    };
+  }, [runId]);
+  const status = busy
+    ? "working"
+    : stage === "plan" || stage === "review"
+      ? "review"
+      : history?.[0]?.status === "applied"
+        ? "saved"
+        : "idle";
+  useEffect(() => {
+    const publish = () => window.dispatchEvent(
+      new CustomEvent("inkstone:study-state", { detail: { runId, status } }),
+    );
+    publish();
+    window.addEventListener("inkstone:study-query", publish);
+    return () => window.removeEventListener("inkstone:study-query", publish);
+  }, [runId, status]);
   const destinationOptions = docs.filter(
     (d) => !ids.includes(d.id) && /\.md$/i.test(d.path) && isTaskNote(d.path),
   );
@@ -148,7 +197,7 @@ export default function StudyAssistant({
   );
   let preview: ReturnType<typeof renderPlan> | undefined,
     validation = "";
-  if (items.length)
+  if (items.some((i) => i.checked))
     try {
       preview = renderPlan(title, sources, items, !!dest);
     } catch (e) {
@@ -156,7 +205,7 @@ export default function StudyAssistant({
     }
   function close() {
     if (!active.current) {
-      if (items.length && !discard) setDiscard(true);
+      if ((items.length || retained) && !discard) setDiscard(true);
       else onClose();
     }
   }
@@ -186,6 +235,10 @@ export default function StudyAssistant({
     try {
       await fn();
     } catch (e) {
+      if (stage === "plan") {
+        setApproval(undefined);
+        setItems((prev) => prev.map((i) => ({ ...i, checked: false })));
+      }
       setIssue(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy("");
@@ -194,7 +247,7 @@ export default function StudyAssistant({
   }
   function inspect() {
     return run(t("正在读取本地资料…", "Reading local sources…"), async () => {
-      const selected = recipient(settings);
+      const selected = recipient(settings, model);
       const count = Math.min(
         6000,
         Math.max(
@@ -262,7 +315,7 @@ export default function StudyAssistant({
     request.current = "";
     if (requestId) void invoke("cancel_chat", { requestId }).catch(() => {});
   }
-  function generate(scan: boolean) {
+  function generate(scan: boolean, planTools = false) {
     return run(
       scan
         ? t("正在查找依据…", "Finding evidence…")
@@ -277,6 +330,8 @@ export default function StudyAssistant({
             requestId,
             scope: {
               kind: "study",
+              runId,
+              planTools,
               projectId,
               sources,
               lines: scan ? undefined : lines,
@@ -285,7 +340,33 @@ export default function StudyAssistant({
             instruction,
           });
           if (request.current !== requestId) return;
-          if (scan) {
+          if (planTools) {
+            // A typed host response, never direct model output.
+            const result = JSON.parse(text) as {
+              used: number;
+              lines: Evidence[];
+              steps: { name: string; hits: number }[];
+            };
+            setTools((prev) => [...prev, ...result.steps]);
+            setUsed(result.used);
+            const next = [
+              ...lines,
+              ...result.lines.filter(([d, n]) => !contains(lines, d, n)),
+            ].slice(0, 16);
+            setLines(next);
+            setFilter("");
+            setNotice(
+              next.length
+                ? t(
+                    "已在本机标出候选行。核对后再生成，未发送原文。",
+                    "Review candidate lines. No source text sent.",
+                  )
+                : t(
+                    "工具没有找到匹配内容，可直接勾选原文。",
+                    "No matches. Select evidence manually.",
+                  ),
+            );
+          } else if (scan) {
             const suggested = extract(text, sources);
             if (!suggested.length)
               throw Error(
@@ -352,6 +433,87 @@ export default function StudyAssistant({
         setDest(d);
       });
   }
+  function reviewAgain() {
+    return run(t("正在核对版本…", "Checking versions…"), async () => {
+      check(sources.map((s) => s.path));
+      const latest = await invoke("scoped_sources", {
+        projectId,
+        ranges: sources.map((s) => ({
+          id: s.id,
+          start: 0,
+          count: Math.max(6000, charCount(s.text)),
+        })),
+      });
+      check(latest.map((s) => s.path));
+      const moved = items.map((i) => {
+        const old = sources[i.source - 1].text.split("\n")[i.line - 1];
+        const rows = latest[i.source - 1].text.split("\n");
+        const n = rows.indexOf(old);
+        return {
+          ...i,
+          checked: false,
+          line: n >= 0 && n === rows.lastIndexOf(old) ? n + 1 : 0,
+        };
+      });
+      setSources(latest);
+      setTools([]);
+      setApproval(undefined);
+      setDest(undefined);
+      setTargetId("");
+      if (moved.some((i) => !i.line)) {
+        retain(items.map((i) => i.text).join("\n\n"));
+        setItems([]);
+        setLines([]);
+        setNotice(
+          t(
+            "原句已变化，请重选依据。上次的文字保留在此处。",
+            "Source lines changed. Select evidence again. Your previous text is below.",
+          ),
+        );
+      } else {
+        setItems(moved);
+        setLines(
+          moved
+            .map((i) => [i.source, i.line] as Evidence)
+            .filter(([s, n], idx, all) => !contains(all.slice(0, idx), s, n)),
+        );
+        setNotice(
+          t(
+            "已核对原句，请重新选择写入位置和内容。",
+            "Original lines checked. Reselect a destination and items.",
+          ),
+        );
+      }
+    });
+  }
+  function prepare() {
+    return run(t("正在核对来源和目标…", "Checking versions…"), async () => {
+      if (!preview || !targetReady) return;
+      const draft = {
+        ...preview,
+        runId,
+        sources,
+        selected: lines,
+        title:
+          dest?.title ??
+          title.trim().replace(/(?:\.card)?\.md$/i, "") +
+            (targetId === "card" ? ".card.md" : ".md"),
+        destination: dest && { id: dest.id, hash: dest.hash },
+      };
+      check([...sources.map((s) => s.path), dest?.path ?? ""]);
+      const key = JSON.stringify(draft);
+      if (pending.current?.key !== key)
+        pending.current = { key, operation: crypto.randomUUID() };
+      const plan: StudyPlan = {
+        ...draft,
+        operation: pending.current.operation,
+      };
+      const ticket = await invoke("study_preview", { projectId, plan });
+      check([...sources.map((s) => s.path), dest?.path ?? ""]);
+      setApproval({ ticket, plan });
+      if (body.current) body.current.scrollTop = 0;
+    });
+  }
   function commit(undo?: Receipt) {
     return run(t("正在核对并写入…", "Checking and writing…"), async () => {
       const undoDoc = undo && docs.find((d) => d.id === undo.document);
@@ -372,21 +534,9 @@ export default function StudyAssistant({
             "Switch to another document before undoing creation.",
           ),
         );
-      const draft = preview && {
-        ...preview,
-        sources,
-        title:
-          dest?.title ??
-          title.trim().replace(/(?:\.card)?\.md$/i, "") +
-            (targetId === "card" ? ".card.md" : ".md"),
-        destination: dest && { id: dest.id, hash: dest.hash },
-      };
-      if (!undo && (!draft || !targetReady)) return;
-      const key = JSON.stringify(draft);
-      if (!undo && pending.current?.key !== key)
-        pending.current = { key, operation: crypto.randomUUID() };
-      const operation = undo?.operation ?? pending.current!.operation;
-      const plan: StudyPlan | undefined = draft && { ...draft, operation };
+      if (!undo && !approved) return;
+      const operation = undo?.operation ?? approved!.plan.operation;
+      setApproval(undefined);
       onWriting(true);
       try {
         const expected = undo ? "undone" : "applied";
@@ -394,7 +544,7 @@ export default function StudyAssistant({
           projectId,
           action: undo
             ? { kind: "undo", operation }
-            : { kind: "apply", plan: plan! },
+            : { kind: "apply", plan: approved!.plan, ticket: approved!.ticket },
         }).catch(async (error) => {
           // A lost IPC response can follow a successful write. Read, never resend.
           const receipts = await invoke("study_action", {
@@ -418,6 +568,7 @@ export default function StudyAssistant({
           );
         if (!undo) {
           setItems([]);
+          retain("");
           setSources([]);
           setLines([]);
           setDest(undefined);
@@ -442,6 +593,24 @@ export default function StudyAssistant({
     });
   }
 
+  const labelsByTool: Record<string, string> = {
+    search: t("检索关键词", "Search"),
+    changes: t("比对更正与变动", "Review changes"),
+    tasks: t("核对待办和完成状态", "Check tasks"),
+    terms: t("检查日期和条件", "Check terms"),
+    cards: t("查找卡片引用", "Find references"),
+    read: t("读取开头", "Read opening"),
+  };
+  if (minimized)
+    return (
+      <button
+        type="button"
+        className="study-resume button"
+        onClick={() => setMinimized(false)}
+      >
+        <Sparkles size={15} /> {name} · {busy || labels[stage]}
+      </button>
+    );
   const caption = library.projects.find((p) => p.id === projectId)?.title;
   return (
     <ModalDialog
@@ -456,7 +625,7 @@ export default function StudyAssistant({
           <ListChecks size={18} />
           {name}
         </h2>
-        {stage !== "history" && (
+        {stage !== "history" && !approved && (
           <button
             className="button small"
             disabled={!!busy}
@@ -468,6 +637,16 @@ export default function StudyAssistant({
             {labels.history}
           </button>
         )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t("收起并保留进度", "Minimize")}
+          title={t("收起并保留进度", "Minimize")}
+          disabled={!!discard || !!approved}
+          onClick={() => setMinimized(true)}
+        >
+          <Minimize2 size={16} />
+        </button>
         <button
           className="icon-button"
           disabled={!!busy}
@@ -483,6 +662,12 @@ export default function StudyAssistant({
           <small>{caption}</small>
         </div>
         <fieldset disabled={!!busy || discard}>
+          {retained && (stage === "review" || stage === "plan") && (
+            <details>
+              <summary>{t("保留的上次草稿", "Previous draft")}</summary>
+              <pre>{retained}</pre>
+            </details>
+          )}
           {stage === "start" && (
             <>
               <label className="sw-field">
@@ -590,6 +775,39 @@ export default function StudyAssistant({
                   : t("未启用模型。", "No model enabled. ")}
                 {manual}
               </small>
+              {service && (
+                <div className="study-tools">
+                  <div className="study-row">
+                    <button
+                      className="button small"
+                      disabled={!ready || used >= 6 || !instruction.trim()}
+                      onClick={() => generate(true, true)}
+                    >
+                      <Sparkles size={15} />
+                      {t("让助手选工具", "Choose tools")}
+                    </button>
+                    <small>
+                      {t(
+                        "只发送要求和篇数。工具在本机查找，不发送正文。",
+                        "Sends only the goal and source count. Tools run locally.",
+                      )}
+                    </small>
+                  </div>
+                  {tools.length > 0 && (
+                    <details open>
+                      <summary>
+                        {t("只读工具", "Read tools")} · {used}/6
+                      </summary>
+                      {tools.map((x, j) => (
+                        <small key={j}>
+                          <Check size={13} /> {labelsByTool[x.name]} · {x.hits}{" "}
+                          {t("行", "lines")}
+                        </small>
+                      ))}
+                    </details>
+                  )}
+                </div>
+              )}
               {search}
               {sources.map((s, d) => (
                 <StudySource
@@ -636,7 +854,7 @@ export default function StudyAssistant({
               </details>
             </>
           )}
-          {stage === "plan" && (
+          {stage === "plan" && !approved && (
             <>
               <label className="sw-field">
                 {t("写入位置", "Save to")}
@@ -685,19 +903,21 @@ export default function StudyAssistant({
               </label>
               <small>
                 {t(
-                  "只写入勾选项和对应原句。请对照来源核实内容，决定作为草稿保留。",
-                  "Only selected items and quotes will be saved. Verify against the originals. Decisions remain drafts.",
+                  "请对照完整原句逐项勾选。修改内容或排期后需要重新勾选。",
+                  "Review each original line. Reselect after editing content or dates.",
                 )}
               </small>
               {items.map((i) => (
                 <Item
                   key={i.id}
-                  source={sources[i.source - 1]}
+                  sources={sources}
                   value={i}
                   onUpdate={(changes) =>
                     setItems((prev) =>
                       prev.map((j) =>
-                        i.id === j.id ? { ...j, ...changes } : j,
+                        i.id === j.id
+                          ? { ...j, checked: false, ...changes }
+                          : j,
                       ),
                     )
                   }
@@ -710,6 +930,30 @@ export default function StudyAssistant({
                 </details>
               )}
             </>
+          )}
+          {approved && (
+            <div className="study-confirm">
+              <h3>
+                {approved.plan.destination
+                  ? t("追加到", "Append to")
+                  : t("新建", "Create")}{" "}
+                · {approved.plan.title}
+              </h3>
+              <small>
+                {approved.plan.tasks.length} {t("项任务", "tasks")} ·{" "}
+                {t(
+                  "仅写入此文档。以下是完整新增内容。",
+                  "Only this document will change. All additions are shown below.",
+                )}
+              </small>
+              <pre>{approved.plan.body}</pre>
+              <small>
+                {t(
+                  "五分钟内有效。资料或目标变化后需重新核对。",
+                  "Valid for five minutes. Changes invalidate this preview.",
+                )}
+              </small>
+            </div>
           )}
           {history && (
             <>
@@ -800,6 +1044,19 @@ export default function StudyAssistant({
         ) : (
           <>
             <p role="status">{busy || notice}</p>
+            {!!busy && request.current && (
+              <small>
+                {t(
+                  "已发送的请求可能计费。",
+                  "Sent requests may incur charges.",
+                )}
+              </small>
+            )}
+            {issue && stage === "plan" && !approved && (
+              <button className="button small" onClick={reviewAgain}>
+                {t("重新核对版本", "Recheck versions")}
+              </button>
+            )}
             {(issue || (stage === "plan" && validation)) && (
               <p role="alert">{issue || validation}</p>
             )}
@@ -844,6 +1101,7 @@ export default function StudyAssistant({
                   className="button"
                   onClick={() => {
                     setSources([]);
+                    setTools([]);
                     setIssue("");
                     setNotice("");
                   }}
@@ -894,11 +1152,26 @@ export default function StudyAssistant({
                 )}
               </>
             )}
-            {stage === "plan" && (
+            {approved && (
+              <>
+                <button
+                  className="button"
+                  onClick={() => setApproval(undefined)}
+                >
+                  {t("返回核对", "Back to review")}
+                </button>
+                <button className="button primary" onClick={() => commit()}>
+                  {t("确认写入", "Save selected")} ·{" "}
+                  {approved.plan.bindings.length}
+                </button>
+              </>
+            )}
+            {stage === "plan" && !approved && (
               <>
                 <button
                   className="button"
                   onClick={() => {
+                    retain(items.map((i) => i.text).join("\n\n"));
                     setItems([]);
                     setIssue("");
                     setNotice("");
@@ -935,9 +1208,9 @@ export default function StudyAssistant({
                 <button
                   className="button primary"
                   disabled={!preview || !targetReady}
-                  onClick={() => commit()}
+                  onClick={() => prepare()}
                 >
-                  {t("确认写入", "Save selected")} ·{" "}
+                  {t("预览写入", "Preview changes")} ·{" "}
                   {items.filter((i) => i.checked).length}
                 </button>
               </>

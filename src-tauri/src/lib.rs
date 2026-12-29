@@ -35,6 +35,7 @@ mod chunk_manager;
 mod desktop_test;
 mod desktop_open;
 mod documents;
+mod reading_windows;
 #[cfg(test)]
 mod eval_trace;
 #[cfg(all(test, not(feature = "desktop-e2e")))]
@@ -77,6 +78,7 @@ mod local_provider_key_tests;
 mod maintenance;
 mod desks;
 mod scoped_writing;
+mod epub;
 mod reading_notes;
 mod quick_capture;
 mod model_catalog;
@@ -3275,10 +3277,16 @@ fn cancel_app_quit() {
     window_lifecycle::reply_to_quit(false);
 }
 
+fn main_commands(dispatch: impl Fn(tauri::ipc::Invoke<tauri::Wry>)->bool + Send + Sync + 'static)
+ -> impl Fn(tauri::ipc::Invoke<tauri::Wry>)->bool + Send + Sync + 'static {
+    move |request| request.message.webview().label()=="main" && dispatch(request)
+}
+
 pub fn run() {
     media::ocr::handle_helper_invocation();
     tauri::Builder::default()
         .manage(QuitGuardReady::default())
+        .manage(reading_windows::SingleFile::default())
         .on_page_load(|webview, payload| {
             if webview.label() == "main" && matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
                 webview.state::<QuitGuardReady>().0.store(false, Ordering::SeqCst);
@@ -3338,14 +3346,24 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(main_commands(tauri::generate_handler![
+            reading_windows::choose_single_document,reading_windows::single_document_save,
+            reading_windows::single_document_close,reading_windows::detach_reading,reading_windows::export_peer_copy,
             desks::desk_groups,
             desks::desk_update,
             maintenance::portable_data::library_backup_estimate,
             scoped_writing::study::study_action,
+            scoped_writing::review::study_preview,
             scoped_writing::scoped_sources,
             scoped_writing::scoped_generate,
             scoped_writing::scoped_save_note,
+            epub::epub_shelf,
+            epub::epub_open,
+            epub::epub_resource,
+            epub::epub_store,
+            epub::epub_forget,
+            epub::epub_notes,
+            epub::epub_export,
             reading_notes::reading_note_update,
             quick_capture::configure_quick_capture,
             quick_capture::return_quick_capture_focus,
@@ -3378,6 +3396,9 @@ pub fn run() {
             personal_tasks::personal_task_list,
             personal_tasks::personal_task_save,
             calendar_commands::calendar_list,
+            calendar::global::personal_calendar_save,
+            calendar::global::planning_projection,
+            calendar::global::planning_save,
             calendar_commands::calendar_save,
             calendar_commands::export_calendar_ics,
             library_commands::library_archive_import,
@@ -3564,6 +3585,7 @@ pub fn run() {
             assistant::office::office_link_result,
             assistant::tasks::office_save_answer_note,
             assistant::tasks::task_save_from_chat,
+            assistant::tasks::personal_tasks_from_chat,
             assistant::tasks::task_origin,
             assistant::tasks::task_extract,
             assistant::attachments::assistant_attachment_add,
@@ -3616,7 +3638,7 @@ pub fn run() {
             quit_guard_ready,
             cancel_app_quit,
             quit_app
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("无法启动砚台桌面应用")
         .run(|app, event| match event {

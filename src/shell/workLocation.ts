@@ -81,8 +81,14 @@ export function initializeFreshRail() {
     return;
   if (readLayoutSetting(pinKey) === null) rememberSearchPin(false);
   if (companionPinned() === null) rememberCompanionPin(false);
+  if(readLayoutSetting("inkstone:rail:calendar")===null) rememberCalendar(false);
   writeLayoutSetting("inkstone:rail:v2", "true");
 }
 export function compactRail() {
   return readLayoutSetting("inkstone:rail:v2") === "true";
 }
+
+export function calendarPinned(){return readLayoutSetting("inkstone:rail:calendar")!=="false"}
+export function rememberCalendar(on:boolean){writeLayoutSetting("inkstone:rail:calendar",String(on))}
+export function lastPlanView(){return readLayoutSetting("inkstone:plan:last")==="calendar"?"calendar":"tasks"}
+export function rememberPlanView(mode:"calendar"|"tasks"){writeLayoutSetting("inkstone:plan:last",mode)}

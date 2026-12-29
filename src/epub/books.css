@@ -1,0 +1,81 @@
+.modal-backdrop>.modal.epub-window{
+  display:flex;flex-direction:column;padding:0;color:var(--ui-text);background:var(--ui-paper);
+  height:calc(100dvh - 52px);width:min(1760px,calc(100vw - 52px));max-width:none;max-height:none;
+  border:1px solid var(--ui-line);border-radius:14px;overflow:hidden;box-shadow:0 20px 72px var(--ui-shadow);
+  font:14px/1.55 var(--font-sans);gap:0;
+}
+.epub-window :is(input,textarea,select){
+  width:100%;min-width:0;max-width:100%;padding:7px 10px;border:1px solid var(--ui-line);border-radius:6px;
+  font:14px/1.5 var(--font-sans);background:var(--ui-field);color:var(--ui-text)
+}
+.epub-window textarea{resize:vertical;min-height:68px}
+.epub-window .ep-writing{min-height:220px;line-height:1.75}
+.epub-window label{display:block;color:var(--ui-muted);font:13px/1.6 var(--font-sans);margin:0}
+.epub-window label>*{margin-top:6px}
+.epub-window input[type=range]{padding:0;accent-color:var(--ui-accent)}
+.epub-window button{padding:5px 9px;min-width:30px;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;border:1px solid transparent;border-radius:6px;background:transparent;font:500 13px/1.5 var(--font-sans);color:var(--ui-text)}
+.epub-window button:not(:disabled):hover{background:var(--ui-hover);color:var(--ui-accent)}
+.epub-window button.ep-primary{background:var(--ui-action);color:var(--ui-on-action)}
+.epub-window button.ep-primary:not(:disabled):hover{background:var(--ui-action-hover);color:var(--ui-on-action)}
+.epub-window button.ep-outline{border-color:var(--ui-line);background:var(--ui-field)}
+.epub-window button[aria-pressed=true],.epub-window button[aria-current=true]{background:var(--ui-selected);color:var(--ui-accent)}
+.epub-window button:disabled{opacity:.52}
+.epub-window svg{width:17px;height:17px;flex:none;vertical-align:middle;stroke-width:1.8}
+.epub-window small{font:12px/1.6 var(--font-sans);color:var(--ui-muted)}
+.epub-window .ep-toolbar,.epub-window .ep-foot,.epub-window .ep-row,.epub-window .ep-list-row,.epub-window .ep-actions,.epub-window .ep-book-head{display:flex;align-items:center;gap:8px}
+.epub-window .ep-row,.epub-window .ep-foot{justify-content:space-between}
+.epub-window .ep-spacer{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.epub-window .ep-toolbar{background:var(--ui-surface);min-height:51px;padding:8px 12px;border-bottom:1px solid var(--ui-line);gap:4px}
+.epub-window .ep-toolbar>svg{margin:0 6px;color:var(--ui-accent)}
+.epub-window .ep-alert{padding:7px 18px;background:var(--ui-warning-surface);color:var(--ui-warning-text);font-size:13px;overflow-wrap:anywhere;max-height:100px;overflow:auto}
+.epub-window .ep-shelf{width:min(100%,960px);margin:0 auto;padding:38px 32px 60px;overflow:auto;flex:1}
+.epub-window .ep-shelf h2{margin:0 0 15px;font-size:24px;color:var(--ui-text);flex:1}
+.epub-window .ep-shelf .ep-row{margin-bottom:12px}
+.epub-window .ep-shelf .ep-row h2{margin:0}
+.epub-window .ep-shelf input{max-width:34%}
+.epub-window .ep-shelf select{width:auto;max-width:175px}
+.epub-window .ep-shelf pre,.epub-window .ep-item p,.epub-window .ep-answer{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.75 var(--font-sans);margin:8px 0;color:var(--ui-text)}
+.epub-window .ep-empty{text-align:center;margin:auto;max-width:50ch;padding-top:16vh}
+.epub-window .ep-empty svg{width:42px;height:42px;color:var(--ui-accent);margin-bottom:22px;stroke-width:1.35}
+.epub-window .ep-list-row{padding:8px 0;border-bottom:1px solid var(--ui-line)}
+.epub-window .ep-list-row .ep-list-main{flex:1;text-align:left;min-width:0;gap:14px;padding:12px}
+.epub-window .ep-list-row .ep-list-main strong,.epub-window .ep-list-row .ep-list-main small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.epub-window .ep-list-row .ep-list-main strong{font-size:16px;margin-bottom:5px}
+.epub-window .ep-spine{display:grid;place-items:center;background:var(--ui-selected);color:var(--ui-accent);border-radius:3px 6px 6px 3px;width:43px;height:57px;border-left:3px solid var(--ui-accent)}
+.epub-window .ep-layout{display:flex;min-height:0;flex:1}
+.epub-window .ep-nav{width:clamp(210px,19vw,280px);display:flex;flex-direction:column;gap:10px;background:var(--ui-surface);border-right:1px solid var(--ui-line);min-height:0}
+.epub-window .ep-book-head{padding:20px 16px 6px;align-items:flex-start}
+.epub-window .ep-book-head strong,.epub-window .ep-book-head small{display:block;white-space:normal;overflow-wrap:anywhere;max-height:4.5em;overflow:hidden}
+.epub-window .ep-book-head .ep-image{max-width:64px}
+.epub-window .ep-book-head .ep-image img{max-width:62px;max-height:90px;object-fit:contain;border-radius:3px}
+.epub-window .ep-search{display:flex;align-items:center;gap:5px;margin:0 12px;background:var(--ui-field);border-radius:7px;border:1px solid var(--ui-line);padding:0 9px}
+.epub-window .ep-search input{margin:0;border:0;padding:6px 2px}
+.epub-window .ep-contents{flex:1;min-height:0;overflow:auto;padding:4px 10px}
+.epub-window .ep-contents button{display:block;width:100%;padding:9px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.epub-window .ep-contents small,.epub-window .ep-import small{display:block}
+.epub-window .ep-import{padding:12px;border-top:1px solid var(--ui-line)}
+.epub-window .ep-import button{margin-bottom:7px}
+.epub-window .ep-main{min-width:0;flex:1;display:flex;flex-direction:column}
+.epub-window .ep-page{flex:1;overflow:auto;padding:clamp(18px,4vw,78px) clamp(35px,4vw,94px) 35px;overscroll-behavior:contain}
+.epub-window .ep-page article{margin:auto;overflow-wrap:anywhere;font:19px/1.95 "Songti SC","STSong",Georgia,serif;letter-spacing:.01em}
+.epub-window .ep-rubric{font:500 12px/1.6 var(--font-sans);margin-bottom:22px;color:var(--ui-muted);letter-spacing:.02em}
+.epub-window .ep-heading,.epub-window .ep-paragraph{position:relative;margin-bottom:1.15em;scroll-margin-top:24px}
+.epub-window .ep-heading{font-weight:700;font-size:1.43em;line-height:1.45}
+.epub-window .ep-clip{position:absolute;inset:1px -33px auto auto;opacity:0;padding:0;color:var(--ui-accent)}
+.epub-window :is(.ep-heading,.ep-paragraph):hover .ep-clip,.epub-window .ep-clip:focus-visible{opacity:1}
+.epub-window .ep-text mark{background:var(--ui-warning-surface);color:var(--ui-warning-text);box-shadow:inset 0 -2px var(--ui-warning-line);border-radius:2px}
+.epub-window .ep-text::selection,.epub-window .ep-text mark::selection{background:var(--ui-selected);color:var(--ui-accent)}
+.epub-window .ep-links button{color:var(--ui-accent);white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.epub-window .ep-image{text-align:center;min-height:24px}
+.epub-window .ep-image img{max-width:100%;max-height:70vh}
+.epub-window .ep-foot{padding:6px 14px;border-top:1px solid var(--ui-line);white-space:nowrap}
+.epub-window .ep-side{width:clamp(306px,27vw,402px);background:var(--ui-field);padding:16px 18px;border-left:1px solid var(--ui-line);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+.epub-window .ep-side.ep-write{width:40%;min-width:310px}
+.epub-window .ep-side>*+*{margin-top:13px}
+.epub-window .ep-side small{display:block}
+.epub-window .ep-actions{gap:4px;flex-wrap:wrap}
+.epub-window .ep-actions button{padding:4px 7px}
+.epub-window .ep-item{padding:12px 0;border-bottom:1px solid var(--ui-line)}
+.epub-window .ep-help{font-size:13px;color:var(--ui-muted);line-height:1.7}
+.epub-window blockquote{margin:9px 0 12px;padding:10px 13px;border-radius:0 5px 5px 0;border-left:3px solid var(--ui-accent);background:var(--ui-surface);font:15px/1.85 "Songti SC",Georgia,serif;color:var(--ui-text);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+@media(max-width:1080px){.epub-window .ep-toolbar button{padding-inline:6px}.epub-window .ep-page{padding-inline:36px}.epub-window .ep-side.ep-write{width:36%}}

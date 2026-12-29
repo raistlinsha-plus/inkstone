@@ -1,16 +1,23 @@
 # <img src="../src-tauri/icons/icon.png" width="44" alt="" align="absmiddle"> 砚台 Inkstone
 
-**Mac 上的本地书房。** 用 Markdown 写笔记，让 AI 对照几篇资料回答，点开引用核对原文，再把下一步排进日历。
+**Mac 上的本地书房。** 摊开一本 EPUB，边读边写 Markdown 笔记。让 AI 对照资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
+**[下载 Mac 版 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10353](DELIVERY-v4.8.0.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10354](DELIVERY-v4.9.0.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
-笔记保存在你的 Mac 上。**写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
+笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
 [![在砚台里写《周末去海边拍日落》，同一页有装备清单、拍摄时间表和插入菜单](assets/v3/demo-editor.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#screens)
 
-## 4.8.0 新功能
+## 4.9.0 新功能
+
+- **离线读 EPUB。** 找到书里的一句话，高亮、批注，存成带出处的笔记或知识卡片。想问 AI 时，先看清要发送哪段文字。[从打开到摘录](USER-MANUAL.zh-CN.md#epub)
+- **把两篇文档并排打开。** 左边核对资料，右边写稿，可以交换位置，也能将快照放到独立只读窗口。只改一个本地文本文件时，无需导入所在文件夹。[双栏和原件编辑](USER-MANUAL.zh-CN.md#two-documents)
+- **记下日程，无需先选空间。** 直接新建个人任务或日程，一起查看各个使用中空间的安排。修改文档任务会写回原笔记。[查看我的计划](USER-MANUAL.zh-CN.md#personal-plan)
+- **看清「无需通知」里的「无需」。** 可让助手自己挑选只读工具，在指定资料里找依据。每项行动旁显示完整原行，模型建议默认不勾选。挑好内容，预览后再确认写入。[试用帮我做](USER-MANUAL.zh-CN.md#review-actions)
+
+## 从写作到复用
 
 - **把常用段落存成卡片。** 通知里的时间改了，查看新原文，决定里仍保留当时的快照。也可复制为独立正文。[试试改期后的引用](https://raistlinsha-plus.github.io/inkstone/zh.html#whats-new)
 - **在正文里完成更多编辑。** 从电子表格粘贴一片数据，预览后整次撤销。离线给图片画箭头和框，选择要换图的位置。脑图能按关键词定位，Mermaid 增加实体关系图和时间线。
@@ -38,12 +45,13 @@ Apple Silicon · macOS 13+ · [构建 10353](DELIVERY-v4.8.0.md) · 临时签名
 - **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
 - **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
 - **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
-- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.8.0.md)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.0.md)
 
 ## 砚台可以做什么
 
 | 从什么开始 | 可以怎样用 |
 | --- | --- |
+| 一本电子书 | 打开可重排的 EPUB 2 或 3，搜索全书、收藏章节、接着上次的位置读，导出 Markdown 摘录。 |
 | 一批已有文件 | 分空间导入副本，或打开本地目录直接编辑原件。在 Mac 上从文字 PDF、Word 导入可编辑内容，管理最近文档、归档和回收站。 |
 | 阅读时的一个想法 | 用快记收下灵感，按 F8 专注阅读。选一段话，写下自己的理解，日后回到原文。可开启案头实验，把文档、脑图、白板和会话放在一起。 |
 | 一篇长文 | 在源码、正文、分栏和大纲视图间切换，插入表格、清单、图片、链接、公式和代码。发现旧草稿时先对照，再选择恢复或另存。 |
@@ -72,7 +80,7 @@ Apple Silicon · macOS 13+ · [构建 10353](DELIVERY-v4.8.0.md) · 临时签名
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.8.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

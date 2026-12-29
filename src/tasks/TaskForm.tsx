@@ -753,8 +753,8 @@ export default function TaskForm({
           </fieldset>
         )}
         {task && !task.duplicate && onAskForHelp && <small>{t("保存并拆解将打开问答草稿，由你确认发送。","Save and break down opens a chat draft for you to send.")}</small>}
-        {task && !doc.personal && doc.chatTaskIds?.includes(task.id) && (
-          <TaskOrigin documentId={doc.documentId} taskId={task.id} />
+        {task && (!doc.personal || doc.content.includes(chatOrigin)) && doc.chatTaskIds?.includes(task.id) && (
+          <TaskOrigin documentId={doc.personal ? "personal" : doc.documentId} taskId={task.id} />
         )}
         {error && (
           <p className="calendar-error" role="alert">

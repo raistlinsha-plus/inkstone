@@ -25,6 +25,7 @@ export interface CalendarData {
   [key: string]: unknown;
 }
 export interface CalendarDocument {
+  projectId?: string;
   personal?: boolean;
   deferred?: boolean;
   chatTaskIds?: string[];

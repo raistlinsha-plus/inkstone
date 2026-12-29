@@ -3,6 +3,7 @@
 mod task_benchmark;
 #[path = "calendar_tasks.rs"]
 pub(crate) mod tasks;
+pub(crate) mod global;
 use crate::{files, library};
 use chrono::{DateTime, NaiveDate, Offset};
 use chrono_tz::Tz;
@@ -32,6 +33,7 @@ pub struct CalendarDocument {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CalendarView {
+    pub sources: std::collections::HashMap<String, String>,
     pub personal_tasks: Vec<crate::personal_tasks::PersonalTask>,
     pub deferred_ids: Vec<String>,
     pub documents: Vec<CalendarDocument>,
@@ -420,25 +422,33 @@ fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarV
     let stored = (|| -> Result<(), String> {
         let mut c = connection(data)?;
         let tx = c.transaction().map_err(error)?;
-        // Do not discard previously indexed events for temporarily unreadable files.
-        if unread.is_empty() {
-            tx.execute("DELETE FROM events WHERE project=?", [project]).map_err(error)?;
-        } else {
-            let mut stmt=tx.prepare("SELECT DISTINCT document FROM events WHERE project=?").map_err(error)?;
-            let ids=stmt.query_map([project],|r|r.get::<_,String>(0)).map_err(error)?.collect::<Result<Vec<_>,_>>().map_err(error)?;
-            drop(stmt);
-            let keep=unread.iter().copied().collect::<HashSet<_>>();
-            for id in ids { if !keep.contains(id.as_str()) {
-                tx.execute("DELETE FROM events WHERE project=? AND document=?",params![project,id]).map_err(error)?;
-            }}
+        // Revalidate sources before consulting the cache. Keep untouched event
+        // rows on a warm refresh, including temporarily unreadable documents.
+        let mut indexed = std::collections::HashMap::new();
+        {
+            let mut query=tx.prepare("SELECT document,source_hash,path,count(*) FROM events WHERE project=? GROUP BY document,source_hash,path").map_err(error)?;
+            let groups=query.query_map([project],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,String>(2)?,row.get::<_,usize>(3)?))).map_err(error)?;
+            for group in groups {
+                let (doc,hash,path,count)=group.map_err(error)?;
+                indexed.entry(doc).and_modify(|old| *old=None).or_insert(Some((hash,path,count)));
+            }
         }
         let present = documents.iter().map(|d|d.document_id.as_str()).chain(unread.iter().copied()).collect::<HashSet<_>>();
+        for id in indexed.keys().filter(|id| !present.contains(id.as_str())) {
+            tx.execute("DELETE FROM events WHERE project=? AND document=?",params![project,id]).map_err(error)?;
+        }
         tasks::remove_missing(&tx, project, &present)?;
         for idx in dirty_tasks {
             let doc = &documents[idx];
             tasks::write(&tx, project, &doc.document_id, &doc.hash, &doc.task_rows)?;
         }
         for (doc, hash, events) in projected {
+            if let Some(entry) = indexed.get(&doc.id) {
+                if entry.as_ref().is_some_and(|(h,p,n)| *h==hash && *p==doc.path && *n==events.len()) {
+                    continue;
+                }
+                tx.execute("DELETE FROM events WHERE project=? AND document=?",params![project,doc.id]).map_err(error)?;
+            }
             write_events(&tx, project, &doc.id, &doc.path, &hash, events)?;
         }
         tx.commit().map_err(error)
@@ -447,6 +457,7 @@ fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarV
         warnings.push("日历索引暂不可用；当前列表仍根据原文显示，稍后刷新可重建。".into());
     }
     Ok(CalendarView {
+        sources: Default::default(),
         personal_tasks: vec![],
         deferred_ids,
         documents,
