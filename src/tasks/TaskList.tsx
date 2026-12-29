@@ -93,6 +93,8 @@ function initialView(spaceId: string, ganttDay?: string): TaskView {
 }
 
 interface Props {
+  onShowCalendar?: () => void;
+  currentProject?: string;
   initialGanttDay?: string;
   focusTask?: { path: string; id: string };
   onFocusHandled?: () => void;
@@ -114,6 +116,7 @@ interface Props {
 }
 
 export default function TaskList({
+  onShowCalendar, currentProject,
   initialGanttDay,
   focusTask,
   onFocusHandled,
@@ -140,8 +143,9 @@ export default function TaskList({
   );
   const [view, setView] = useState(() => initialView(spaceId, initialGanttDay));
   const [layout, setLayout] = useState<"list" | "board" | "gantt">(
-    initialGanttDay ? "gantt" : "list",
+    initialGanttDay ? "gantt" : session?.layout ?? "list",
   );
+  useEffect(()=>{if(session)session.layout=layout},[layout,session]);
   const boardView = layout !== "list";
   const timeline = layout === "gantt";
   const dismiss = useRef<() => void>(null);
@@ -205,7 +209,7 @@ export default function TaskList({
     handledTask.current = focusTask;
     const matches = rows.filter(
       ({ row }) =>
-        row.document.path === focusTask.path && row.task.id === focusTask.id,
+        row.document.path === focusTask.path && row.task.id === focusTask.id && (!row.document.projectId || row.document.projectId===currentProject),
     );
     const origin = matches[0]?.row;
     if (matches.length !== 1 || !origin || origin.task.duplicate) {
@@ -218,7 +222,7 @@ export default function TaskList({
     } else if (detail?.form.changed) {
       if (
         detail.origin.task.id !== origin.task.id ||
-        detail.origin.document.path !== origin.document.path
+        detail.origin.document.documentId !== origin.document.documentId
       )
         setError(
           t(
@@ -513,6 +517,9 @@ export default function TaskList({
                 <ChartGantt size={15} />
                 {t("甘特", "Gantt")}
               </button>
+              {onShowCalendar && <button type="button" disabled={locked} aria-pressed={false} onClick={onShowCalendar}>
+                <CalendarDays size={15} />{t("日历", "Calendar")}
+              </button>}
             </div>
             <button
               type="button"
@@ -565,7 +572,7 @@ export default function TaskList({
           <TreeTools tree={tree} />
           {showCreate && (
             <form
-              className="task-quick-entry"
+              className={"task-quick-entry"+(title || target ? " task-quick-active":"")}
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!title.trim() || locked || pending.current) return;
@@ -607,7 +614,7 @@ export default function TaskList({
               {view !== "personal" && (
                 <label>
                   <span title={t("连续录入沿用此位置。重新打开或切换空间后，空白输入默认存到个人任务。", "Keep this destination for consecutive entries. A new session defaults to personal tasks.")}>
-                    {t("保存到", "Save to")}
+                    {t("保存位置", "Destination")}
                   </span>{" "}
                   <select
                     aria-label={t("新增任务保存到", "Save new tasks to")}
@@ -920,7 +927,7 @@ export default function TaskList({
                             title={t("打开原文", "Open source document")}
                             onClick={() =>
                               onOpen({
-                                path: doc.path,
+                                path: doc.path, ...(doc.projectId ? {documentId:doc.documentId}:{}),
                                 line: task.line,
                                 taskId: task.id,
                               })
@@ -1003,7 +1010,7 @@ export default function TaskList({
             current={currentDetail}
             onOpenSource={() =>
               onOpen({
-                path: detail.origin.document.path,
+                path: detail.origin.document.path, ...(detail.origin.document.projectId ? {documentId:detail.origin.document.documentId}:{}),
                 line: detail.origin.task.line,
                 taskId: detail.origin.task.id,
               })

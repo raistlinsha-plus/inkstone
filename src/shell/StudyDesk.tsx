@@ -15,6 +15,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
+import {useRecentBook} from "../epub/useRecentBook";
 import { useLocale } from "../i18n";
 import {
   searchHistory,
@@ -47,6 +48,7 @@ type Props = {
   project: string;
   libraryId: string;
   name: string;
+  books?: boolean;
   suspended: boolean;
   busy: boolean;
   currentTitle?: string;
@@ -64,6 +66,7 @@ type Props = {
 export default function StudyDesk(p: Props) {
   const { t } = useLocale();
   const visible = activityVisible();
+  const recentBook=useRecentBook(!!p.books && visible);
 
   const [extra, setExtra] = useState<{
     history: HistoryHit[];
@@ -265,12 +268,16 @@ export default function StudyDesk(p: Props) {
                 {t("画脑图", "Mind map")}
               </button>
             )}
+            {p.books&&<button disabled={p.busy} onClick={()=>window.dispatchEvent(new CustomEvent("inkstone:books"))}><BookOpen/>{t("电子书","Books")}</button>}
             <button disabled={p.busy} onClick={p.chat}>
               <MessageCircle />
               {t("聊一聊", "Chat")}
             </button>
           </div>
         </section>
+        {recentBook&&visible&&<button className="desk-book" disabled={p.busy} onClick={()=>window.dispatchEvent(new CustomEvent("inkstone:books",{detail:{id:recentBook.id}}))}>
+          <BookOpen size={16}/>{t("继续阅读","Continue reading")}<strong>{recentBook.title}</strong><span>{recentBook.chapterTitle}</span><small>{recentBook.progress}%</small>
+        </button>}
         <section className="study-library">
           <div className="study-line">
             <button onClick={p.documents} disabled={p.busy}>

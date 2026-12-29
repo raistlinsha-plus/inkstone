@@ -1,6 +1,9 @@
 import { isImeEvent } from "../platform/ime";
 import {
   ChartGantt,
+  List,
+  Columns3,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ListFilter,
@@ -16,6 +19,7 @@ import type { WorkspaceCalendarView } from "./projectCalendarView";
 
 interface Props {
   onTimeline?: () => void;
+  onTaskView?: (layout: "list" | "board" | "gantt") => void;
   spacePicker?: ReactNode;
   view: WorkspaceCalendarView;
   anchor: string;
@@ -32,6 +36,7 @@ interface Props {
 
 export default function ProjectCalendarHeader({
   onTimeline,
+  onTaskView,
   spacePicker,
   view,
   anchor,
@@ -67,6 +72,54 @@ export default function ProjectCalendarHeader({
   };
   return (
     <header className="calendar-workbench-heading workbench-page-bar">
+      {onTaskView && (
+        <div
+          className="mode-switch plan-layout-buttons"
+          role="group"
+          aria-label={t("计划视图", "Planning views")}
+        >
+          <button
+            type="button"
+            disabled={busy}
+            title={t("列表", "List")}
+            aria-label={t("列表", "List")}
+            onClick={() => onTaskView("list")}
+          >
+            <List size={15} />
+            <span>{t("列表", "List")}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            title={t("看板", "Board")}
+            aria-label={t("看板", "Board")}
+            onClick={() => onTaskView("board")}
+          >
+            <Columns3 size={15} />
+            <span>{t("看板", "Board")}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            title={t("甘特", "Gantt")}
+            aria-label={t("甘特", "Gantt")}
+            onClick={onTimeline ?? (() => onTaskView("gantt"))}
+          >
+            <ChartGantt size={15} />
+            <span>{t("甘特", "Gantt")}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed="true"
+            className="active"
+            title={t("日历", "Calendar")}
+            aria-label={t("日历", "Calendar")}
+          >
+            <CalendarDays size={15} />
+            <span>{t("日历", "Calendar")}</span>
+          </button>
+        </div>
+      )}
       {spacePicker}
       <div className="workbench-page-caption">
         <h1 className="workbench-page-title">{heading.format(at(anchor))}</h1>
@@ -119,7 +172,7 @@ export default function ProjectCalendarHeader({
                   : t("日程清单", "Agenda")}
             </button>
           ))}
-          {onTimeline && (
+          {!onTaskView && onTimeline && (
             <button
               type="button"
               disabled={busy}

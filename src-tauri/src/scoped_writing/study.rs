@@ -14,24 +14,28 @@ fn err(e: impl std::fmt::Display) -> String {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Destination {
-    id: String,
-    hash: String,
+    pub(super) id: String,
+    pub(super) hash: String,
 }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Plan {
-    operation: String,
-    sources: Vec<Source>,
-    destination: Option<Destination>,
-    title: String,
-    body: String,
-    tasks: Vec<String>,
+    pub(super) run_id: String,
+    pub(super) operation: String,
+    pub(super) sources: Vec<Source>,
+    pub(super) destination: Option<Destination>,
+    pub(super) title: String,
+    pub(super) body: String,
+    pub(super) tasks: Vec<String>,
+    pub(super) selected: Vec<(usize, usize)>,
+    pub(super) heading: String,
+    pub(super) bindings: Vec<super::review::Binding>,
 }
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum Action {
-    Apply { plan: Plan },
+    Apply { plan: Plan, ticket: String },
     History,
     Undo { operation: String },
 }
@@ -65,7 +69,7 @@ fn persist(data: &Path, p: &str, h: &[Entry]) -> Res<()> {
  params![key(p),serde_json::to_string(h).map_err(err)?]).map_err(err)?;
     Ok(())
 }
-fn current(data: &Path, p: &str, id: &str) -> Res<(library::Document, String)> {
+pub(super) fn current(data: &Path, p: &str, id: &str) -> Res<(library::Document, String)> {
     let doc = library::get(data, id)?;
     if doc.project_id != p || doc.status != "ready" {
         return Err(CHANGED.into());
@@ -120,6 +124,7 @@ fn write(data: &Path, p: &str, h: &mut Vec<Entry>, plan: Plan) -> Res<()> {
         title,
         body,
         tasks,
+        ..
     } = plan;
     let id = uuid::Uuid::parse_str(&operation).map_err(err)?;
     if id.to_string() != operation
@@ -145,7 +150,7 @@ fn write(data: &Path, p: &str, h: &mut Vec<Entry>, plan: Plan) -> Res<()> {
         reconcile(data, p, prev)?;
         match prev.status.as_str() {
             "applied" => return Ok(()),
-            "pending" => (),
+            "pending" => return Err(CHANGED.into()),
             _ => return Err(CHANGED.into()),
         }
     }
@@ -198,8 +203,18 @@ fn write(data: &Path, p: &str, h: &mut Vec<Entry>, plan: Plan) -> Res<()> {
                 tasks: tasks.len(),
             },
         );
-        h.truncate(25);
+        let mut settled = 0;
+        h.retain(|r| {
+            if matches!(r.status.as_str(), "pending" | "undoing") {
+                return true;
+            }
+            settled += 1;
+            settled <= 25
+        });
         persist(data, p, h)?;
+    }
+    for s in &sources {
+        current(data, p, &s.id)?;
     }
     let r = &mut h[existing.unwrap_or(0)];
     if let (Some(doc), Some(hash)) = (target, expected) {
@@ -261,7 +276,7 @@ fn run(data: &Path, p: &str, action: Action) -> Res<Vec<Entry>> {
             }
         }
         Action::Undo { operation } => undo(data, p, &mut h, operation)?,
-        Action::Apply { plan } => write(data, p, &mut h, plan)?,
+        Action::Apply { plan, .. } => write(data, p, &mut h, plan)?,
     }
     persist(data, p, &h)?;
     Ok(h)
@@ -275,6 +290,16 @@ pub async fn study_action(
     let data = state.data_dir.clone();
     if crate::workspace(&state)?.root != project(&data, &project_id)? {
         return Err(STALE.into());
+    }
+    if let Action::Apply { plan, ticket } = &action {
+        super::review::consume(
+            &project_id,
+            state
+                .workspace_generation
+                .load(std::sync::atomic::Ordering::SeqCst),
+            plan,
+            ticket,
+        )?;
     }
     tauri::async_runtime::spawn_blocking(move || run(&data, &project_id, action))
         .await
@@ -302,12 +327,16 @@ mod tests {
         (
             p,
             Plan {
+                run_id: uuid::Uuid::new_v4().to_string(),
                 operation: uuid::Uuid::new_v4().to_string(),
                 sources,
                 destination: None,
                 title: "纪要.md".to_owned(),
                 body,
                 tasks: vec![task],
+                heading: "纪要".into(),
+                selected: vec![(1, 1)],
+                bindings: Vec::new(),
             },
         )
     }
@@ -317,7 +346,15 @@ mod tests {
         let data = dir.path();
         let (p, plan) = fixture(data);
         let raw = serde_json::to_vec(&plan).unwrap();
-        let mut pending = run(data, &p, Action::Apply { plan }).unwrap();
+        let mut pending = run(
+            data,
+            &p,
+            Action::Apply {
+                plan,
+                ticket: String::new(),
+            },
+        )
+        .unwrap();
         let id = std::mem::take(&mut pending[0].document);
         pending[0].status = "pending".into();
         persist(data, &p, &pending).unwrap();
@@ -329,6 +366,7 @@ mod tests {
             &p,
             Action::Apply {
                 plan: serde_json::from_slice(&raw).unwrap(),
+                ticket: String::new(),
             },
         )
         .unwrap();
@@ -359,7 +397,15 @@ mod tests {
             hash: files::hash(original),
         });
         let raw = serde_json::to_vec(&plan).unwrap();
-        let h = run(data, &p, Action::Apply { plan }).unwrap();
+        let h = run(
+            data,
+            &p,
+            Action::Apply {
+                plan,
+                ticket: String::new(),
+            },
+        )
+        .unwrap();
         run(
             data,
             &p,
@@ -372,10 +418,26 @@ mod tests {
         let mut plan: Plan = serde_json::from_slice(&raw).unwrap();
         plan.operation = uuid::Uuid::new_v4().to_string();
         plan.sources[0].text.push('错');
-        assert!(run(data, &p, Action::Apply { plan }).is_err());
+        assert!(run(
+            data,
+            &p,
+            Action::Apply {
+                plan,
+                ticket: String::new()
+            }
+        )
+        .is_err());
         let mut plan: Plan = serde_json::from_slice(&raw).unwrap();
         plan.operation = uuid::Uuid::new_v4().to_string();
-        let h = run(data, &p, Action::Apply { plan }).unwrap();
+        let h = run(
+            data,
+            &p,
+            Action::Apply {
+                plan,
+                ticket: String::new(),
+            },
+        )
+        .unwrap();
         let ws = documents::library_workspace(data, &p).unwrap();
         documents::save_if_clean(&ws, data, &doc.path, "手改", &h[0].after).unwrap();
         assert!(run(

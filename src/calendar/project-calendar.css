@@ -381,6 +381,8 @@
     grid-row: 1;
     width: auto;
     margin: 0;
+    /* Leave room for a wrapped header and the task queue above the panel. */
+    max-height: clamp(240px, calc(100dvh - 268px), 70vh);
   }
   .calendar-inspector + .calendar-main-board {
     grid-row: 2;

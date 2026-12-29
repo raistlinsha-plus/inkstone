@@ -1,3 +1,4 @@
+import { PERSONAL_CALENDAR, type PlanLayout } from "./PlanningScope";
 import {useUndoLabel,type UndoSource} from "../calendar/undoLabel";
 import {saveEvents} from "./eventSeries";
 import type {Scope} from "./repeatRules";
@@ -33,7 +34,7 @@ import {
 import CalendarBoard, { CalendarAgenda } from "./CalendarBoard";
 import ProjectCalendarHeader from "./ProjectCalendarHeader";
 import {
-  calendarViewRange,
+  calendarViewRange, calendarAnchor,
   readCalendarView,
   saveCalendarView,
   type WorkspaceCalendarView,
@@ -60,6 +61,8 @@ export interface CalendarPatch {
 }
 interface Props {
   onTimeline?: (day: string) => void;
+  onTaskView?: (layout:PlanLayout)=>void;
+  allSources?: CalendarDocument[];
   spacePicker?: ReactNode;
   session?: PlanningSession;
   documents: CalendarDocument[];
@@ -82,6 +85,7 @@ interface Props {
 export default function ProjectCalendar({
   onTimeline,
   spacePicker,
+  onTaskView, allSources,
   session,
   documents,
   onPatch:commitPatch,
@@ -129,8 +133,10 @@ export default function ProjectCalendar({
       initialRange?.start ??
       initialDay ??
       saved?.anchor ??
+      calendarAnchor(spaceId) ??
       dateInZone(new Date(), zone),
   );
+  useEffect(()=>{ if (!initialRange && allSources) calendarAnchor(spaceId,anchor); },[spaceId,anchor,initialRange,allSources]);
   const [view, setView] = useState<WorkspaceCalendarView>(() =>
     initialRange
       ? "agenda"
@@ -211,9 +217,10 @@ export default function ProjectCalendar({
       setQuery("");
     }
   }, [initialDay, initialRange, initialQuery]);
+  const writable = allSources ?? documents;
   const available = useMemo(
     () =>
-      documents.flatMap((document) =>
+      writable.flatMap((document) =>
         documentCalendars(document)
           .filter((block) => block.data)
           .map((block) => ({
@@ -222,10 +229,10 @@ export default function ProjectCalendar({
             key: `${document.documentId}:${block.data!.id}`,
           })),
       ),
-    [documents],
+    [writable],
   );
-  const selectedTarget =
-    available.find((t) => t.key === target) ?? available[0];
+  const selectedTarget = available.find(x=>x.document.documentId===PERSONAL_CALENDAR)
+    ?? available.find((t) => t.key === target) ?? available[0];
   const visibleEvents = useMemo(
     () =>
       filterCalendarEvents(
@@ -235,6 +242,7 @@ export default function ProjectCalendar({
                 key: r.key,
                 event: r.event,
                 source: r.document.title,
+                personal: r.document.documentId===PERSONAL_CALENDAR,
                 id: r.event.id,
               }))
             : []),
@@ -461,7 +469,7 @@ export default function ProjectCalendar({
       const source = editing.source;
       if (source) {
         const { document, block } = source;
-        const current = documents.find(
+        const current = writable.find(
           (d) => d.documentId === document.documentId,
         );
         if (!current || current.hash !== document.hash)
@@ -502,7 +510,7 @@ export default function ProjectCalendar({
   const scopeLabel = [range.start+" – "+addDays(range.end,-1),showEvents && t("日程","Events"),showTasks && t("任务","Tasks"),status!=="all" && (status==="done"?msg("已完成"):status==="planned"?msg("待办"):msg("已取消")),query].filter(Boolean).join(" · ");
   const editingSource = editing?.source;
   const currentEditing = editingSource
-    ? documents.find((d) => d.documentId === editingSource.document.documentId)
+    ? writable.find((d) => d.documentId === editingSource.document.documentId)
     : undefined;
   return (
     <section
@@ -513,6 +521,7 @@ export default function ProjectCalendar({
       {seriesDialog}
       <ProjectCalendarHeader
         spacePicker={spacePicker}
+        onTaskView={onTaskView ? layout=>{if(canSwitchEditor())onTaskView(layout)}:undefined}
         view={view}
         anchor={anchor}
         timeZone={zone}
@@ -679,7 +688,7 @@ export default function ProjectCalendar({
               openSourceLabel={msg("回到原文 ↗")}
               onOpenSource={() =>
                 onOpen({
-                  path: taskEditor.origin.document.path,
+                  path: taskEditor.origin.document.path, ...(taskEditor.origin.document.projectId ? {documentId:taskEditor.origin.document.documentId}:{}),
                   line: taskEditor.origin.task.line,
                   taskId: taskEditor.origin.task.id,
                 })
@@ -706,8 +715,8 @@ export default function ProjectCalendar({
           <aside className="project-calendar-editor calendar-inspector">
             <div className="calendar-editor-source">
               {msg("保存到：")}
-              {editingSource?.document.title ?? t("日程安排.md", "Schedule.md")}{editingSource && " · "+msg("第")+editingSource.block.line+msg("行")}
-              {editingSource && (
+              {editingSource?.document.title ?? t("日程安排.md", "Schedule.md")}{editingSource && editingSource.document.documentId!==PERSONAL_CALENDAR && " · "+msg("第")+editingSource.block.line+msg("行")}
+              {editingSource && editingSource.document.documentId!==PERSONAL_CALENDAR && (
                 <button
                   onClick={() =>
                     onOpen({
@@ -766,8 +775,7 @@ export default function ProjectCalendar({
                     )}
                     {available.map((t) => (
                       <option key={t.key} value={t.key}>
-                        {t.document.title} {msg("· 第")} {t.block.line}{" "}
-                        {msg("行")}
+                        {t.document.title}{t.document.documentId!==PERSONAL_CALENDAR && " · "+msg("第")+t.block.line+msg("行")}
                       </option>
                     ))}
                   </select>
@@ -836,7 +844,7 @@ export default function ProjectCalendar({
                 const dated = datedTasks.find((r) => r.key === key);
                 if (dated) {
                   onOpen({
-                    path: dated.origin.document.path,
+                    path: dated.origin.document.path, ...(dated.origin.document.projectId ? {documentId:dated.origin.document.documentId}:{}),
                     line: dated.origin.task.line,
                     taskId: dated.origin.task.id,
                   });

@@ -110,3 +110,54 @@
 .study-assistant .study-lines small {
   flex-shrink: 0;
 }
+.study-assistant .study-proof {
+  padding: 8px 12px;
+  background: var(--ui-surface);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.study-assistant .study-proof strong {
+  color: var(--ui-text);
+  font-size: 13px;
+}
+.study-assistant
+  article:is([data-verdict="blocked"], [data-verdict="review"])
+  .study-proof {
+  background: color-mix(in srgb, var(--ui-overlay) 89%, #ce8628);
+}
+.study-assistant .study-proof button {
+  margin-top: 6px;
+}
+.study-assistant .study-tools {
+  padding: 10px;
+  background: var(--ui-surface);
+  border-radius: 7px;
+}
+.study-assistant .study-tools small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: min(180px, 95%);
+  flex: 1;
+}
+.study-assistant .study-tools details {
+  margin-top: 8px;
+}
+.study-assistant .study-confirm pre {
+  max-height: none;
+  overflow: visible;
+  padding: 14px;
+  line-height: 1.8;
+}
+.study-resume.button {
+  position: fixed;
+  right: 24px;
+  bottom: 40px;
+  z-index: 31;
+  color: var(--ui-accent);
+  background: var(--ui-overlay);
+  border: 1px solid var(--ui-line);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.09);
+}

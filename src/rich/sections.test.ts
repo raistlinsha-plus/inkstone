@@ -11,6 +11,10 @@ import {
 } from "./sourceRevision";
 
 describe("Markdown revision boundaries", () => {
+  it("also segments a dense run of very short Chinese lines", () => {
+    expect(segmented("行\n".repeat(4500))).toBe(false);
+    expect(segmented("行\n".repeat(4501))).toBe(true);
+  });
   const fixtures = [
     "---\nx: 未知\n---",
     "$a+b$",

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { taskAssessment } from "./taskEvidence";
 import { currentTimeZone } from "../content/calendar";
 import { translate as t } from "../i18n";
 import { contains, type Evidence, type Proposal } from "./studyPlan";
@@ -6,13 +7,20 @@ import { charCount, type Passage } from "./scopedWriting";
 
 export function Item({
   value: i,
-  source,
+  sources,
   onUpdate,
 }: {
   value: Proposal;
-  source: Passage;
+  sources: Passage[];
   onUpdate: (change: Partial<Proposal>) => void;
 }) {
+  const source = sources[i.source - 1];
+  const original = source.text.split("\n")[i.line - 1]?.trim() ?? "";
+  const check =
+    i.kind === "task"
+      ? taskAssessment(i.text, i.quote, i.source, i.line, sources)
+      : undefined;
+  const blocked = !!check && check.status !== "ready";
   const zone = currentTimeZone();
   const date = (
     field: "due" | "follow" | "start" | "end" | "from" | "to",
@@ -33,12 +41,13 @@ export function Item({
     );
   };
   return (
-    <article>
+    <article data-verdict={check?.status}>
       <div className="study-row">
         <input
           type="checkbox"
           aria-label={t("采纳", "Include") + " " + i.text}
-          checked={i.checked}
+          checked={i.checked && !blocked}
+          disabled={blocked}
           onChange={(e) => onUpdate({ checked: e.target.checked })}
         />
         <select
@@ -57,13 +66,39 @@ export function Item({
           aria-label={t("内容", "Text")}
           maxLength={i.kind === "task" ? 120 : 500}
           value={i.text}
-          onChange={(e) => onUpdate({ text: e.target.value })}
+          onChange={(e) => onUpdate({ text: e.target.value, origin: "manual" })}
         />
       </div>
-      <small>
-        {source.title} · L{i.line}　「{i.quote}」
-      </small>
-      {i.checked && i.kind === "task" && (
+      <div className="study-proof">
+        <small>
+          {source.title} · L{i.line} ·{" "}
+          {i.origin === "model"
+            ? t("模型建议", "Model suggestion")
+            : t("手动整理", "Manual")}
+        </small>
+        <p>{original}</p>
+        {blocked && (
+          <>
+            <strong>
+              {check?.status === "blocked"
+                ? t("已排除", "Excluded")
+                : t("待核对", "Review needed")}{" "}
+              · {check?.reason}
+            </strong>
+            {check?.context && <p>{check.context}</p>}
+            <button
+              type="button"
+              className="button small"
+              onClick={() =>
+                onUpdate({ kind: "open", text: original.slice(0, 500) })
+              }
+            >
+              {t("保留原句为待确认问题", "Keep as open question")}
+            </button>
+          </>
+        )}
+      </div>
+      {i.kind === "task" && !blocked && (
         <details>
           <summary>
             {t("安排时间", "Schedule")} ·{" "}
@@ -80,7 +115,7 @@ export function Item({
             {date("to", t("执行结束", "End time"))}
           </div>
           <small>
-            {zone} ·{" "}
+            {t("手动安排", "Manual schedule")} · {zone} ·{" "}
             {t(
               "只在填写完整执行时段时创建日历时间块。",
               "Only an explicit time range creates a calendar block.",

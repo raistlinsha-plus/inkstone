@@ -7,6 +7,7 @@ export interface ReadingAnchor {
 }
 
 export interface AnswerSourceLink {
+  bookMark?: string;
   reading?: ReadingAnchor;
   documentId: string;
   hash: string;
@@ -22,6 +23,10 @@ const maxLine = 10_000_000;
 
 export function answerSourceUrl(source: AnswerSourceLink): string | undefined {
   const { documentId, hash, startLine, endLine } = source;
+  if (source.bookMark) {
+    if (!hashPattern.test(hash) || !documentIdPattern.test(source.bookMark)) return;
+    return "inkstone-source:epub/" + hash + "/" + source.bookMark;
+  }
   if (
     documentId.length !== 36 ||
     !documentIdPattern.test(documentId) ||
@@ -52,6 +57,12 @@ export function parseAnswerSourceUrl(
   url: string,
 ): AnswerSourceLink | undefined {
   if (url.length > 400) return;
+  if (url.startsWith("inkstone-source:epub/")) {
+    const [,hash,bookMark] = url.split("/");
+    if (!hashPattern.test(hash || "") || !documentIdPattern.test(bookMark || "")) return;
+    const record = {documentId:"", hash, bookMark, startLine:1, endLine:1};
+    return answerSourceUrl(record) === url ? record : undefined;
+  }
   if (url.startsWith("inkstone-source:v2/")) {
     const [, documentId, hash, range, span, quote, before, after] = url.split("/");
     if (!documentId || !hash || !range || !span || !quote || !before || !after) return;

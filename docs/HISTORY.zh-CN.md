@@ -1,6 +1,6 @@
 # Inkstone 的开发历程
 
-**[GitHub 正式版 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · Mac 构建 10353** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
+**[GitHub 正式版 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · Mac 构建 10354** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
 
 一份活动通知改了三次。今天要找的是最终开场时间，下周又有人问，为什么换了场地，还有谁没收到通知？Inkstone 从一款在 Mac 上写笔记、搜原文的工具起步，逐渐能帮你核对通知里的那句话，再把后续工作排进日程。
 
@@ -101,3 +101,9 @@ Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad h
 ## 4.8.0 · 一条通知，几种用法
 
 场地临时变更后，最新安排要看到新地点，会议决定要留住当时的依据。[4.8.0](DELIVERY-v4.8.0.md) 将跟随与快照分开，让图片也可以按引用位置分别批注。书房助手先列原句，核对后再把采纳项和排期写进笔记。临时模型对比与书房资料分开。
+
+## 4.9.0 · 把书摊在稿子旁边
+
+读书会前，先在书上划一句话，边读边写发言稿，再对着两份通知核对换场地的事。[4.9.0](DELIVERY-v4.9.0.md) 把这几件事接在一起。电子书留下摘录，另一篇文稿可以并排打开。个人安排直接记进计划，文档任务仍保留在原笔记。
+
+这一版也处理了一个容易忽略的问题。只截取「无需通知参会人」中的后半句，会把一件不用做的事变成待办。「帮我做」现在展示完整原行，提示能识别的冲突。模型建议默认不勾选，由用户挑选，再预览并确认写到哪里。

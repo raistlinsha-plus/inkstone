@@ -24,13 +24,25 @@ export function planningDocuments(
   view: {
     documents: CalendarDocument[];
     personalTasks?: PersonalRecord[];
+    sources?: Record<string, string>;
     deferredIds?: string[];
   },
   previous: CalendarDocument[] = [],
+  spaces: { id: string; title: string }[] = [],
 ) {
   const deferred = new Set(view.deferredIds);
   const current = new Map(previous.map((d) => [d.documentId, d]));
+  const titles = new Map(spaces.map((p) => [p.id, p.title]));
   const documents = view.documents.map((doc) => {
+    const projectId = view.sources?.[doc.documentId];
+    if (projectId)
+      doc = {
+        ...doc,
+        projectId,
+        title: [titles.get(projectId), doc.title].filter(Boolean).join(" / "),
+      };
+    if (doc.documentId === "personal-calendar")
+      doc = { ...doc, title: t("个人日程", "Personal calendar") };
     const chatTaskIds =
       doc.chatTaskIds ||
       doc.taskRows?.length ||
@@ -49,6 +61,7 @@ export function planningDocuments(
     if (
       old &&
       old.hash === d.hash &&
+      old.projectId === d.projectId &&
       old.title === d.title &&
       old.path === d.path &&
       !!old.deferred === !!d.deferred &&

@@ -18,7 +18,7 @@ import { dismissOnOutside, focusMenuButton } from "../platform/menu";
 import { isImeEvent } from "../platform/ime";
 import "./space-navigation.css";
 import {
-  rememberStartup,
+  rememberStartup, calendarPinned, rememberCalendar, lastPlanView, rememberPlanView,
   companionPinned,
   rememberCompanionPin,
   aiFirstPreference,
@@ -63,6 +63,8 @@ export default function SpaceNavigation({
 }: Props) {
   const { t } = useLocale();
   const [pinned, setPinned] = useState(companionPinned);
+  const [calendar,pinCalendar]=useState(calendarPinned);
+  useEffect(()=>{if(calendarOpen||tasksOpen)rememberPlanView(calendarOpen?"calendar":"tasks")},[tasksOpen,calendarOpen]);
   const [showSearch, setShowSearch] = useState(searchPinned);
   const [aiFirst, setAiFirst] = useState(aiFirstPreference);
   const [startup, setStartup] = useState(startupPreference);
@@ -140,7 +142,7 @@ export default function SpaceNavigation({
         : tasksOpen
           ? "tasks"
           : calendarOpen
-            ? "calendar"
+            ? calendar?"calendar":"tasks"
             : homeOpen
               ? "home"
               : null;
@@ -181,8 +183,8 @@ export default function SpaceNavigation({
     item(
       "ask",
       Sparkles,
-      msg("AI 问答"),
-      t("AI 问答", "AI chat"),
+      calendar?msg("AI 问答"):t("助手","Assistant"),
+      calendar?t("AI 问答", "AI chat"):t("助手","Assistant"),
       onGeneralAsk,
       generalDisabled,
     );
@@ -201,11 +203,11 @@ export default function SpaceNavigation({
       {item(
         "tasks",
         ListChecks,
-        t("任务", "Tasks"),
-        t("任务", "Tasks"),
-        onTasks,
+        calendar?t("任务", "Tasks"):t("计划","Plan"),
+        calendar?t("任务", "Tasks"):t("计划","Plan"),
+        !calendar&&lastPlanView()==="calendar"?onCalendar:onTasks,
       )}
-      {item(
+      {calendar&&item(
         "calendar",
         CalendarDays,
         t("日历", "Calendar"),
@@ -296,6 +298,9 @@ export default function SpaceNavigation({
                 )}
                 <div role="group" aria-label={t("固定与排序","Pins and order")}>
                   <span className="space-start-label">{t("固定与排序","Pins and order")}</span>
+                <button type="button" role="menuitemcheckbox" aria-checked={calendar} onClick={()=>{rememberCalendar(!calendar);pinCalendar(!calendar);close()}}>
+                  <CalendarDays size={15}/>{t("单独显示任务和日历","Separate Tasks and Calendar")}
+                </button>
                 <button
                   type="button"
                   role="menuitemcheckbox"

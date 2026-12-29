@@ -72,6 +72,7 @@ interface Props {
   busy: boolean;
   selected?: string;
   onProject: (id: string, committed?: boolean) => void;
+  onOpenBeside?: (doc: LibraryDocument) => void;
   onOpen: (doc: LibraryDocument) => void;
   onGraphSource?: (reference: AnswerSourceLink) => void;
   onNew: (folder?: string, request?: NewDocumentRequest) => void;
@@ -107,7 +108,7 @@ export default function LibraryBrowser({
   busy,
   selected,
   onProject,
-  onOpen,
+  onOpen, onOpenBeside,
   onGraphSource,
   onNew,
   onImport,
@@ -652,6 +653,11 @@ export default function LibraryBrowser({
                 }}
                 aria-label={d.title + "的操作"}
               >
+                {onOpenBeside && d.projectId===projectId && d.status==="ready" && /\.(md|markdown|txt|json|mmd)$/i.test(d.path) && !/\.(board|mind)\.md$/i.test(d.path) && (
+                  <button role="menuitem" tabIndex={-1} disabled={busy} onClick={()=>onOpenBeside(d)}>
+                    <FileText size={14}/>{t("在另一栏打开","Open beside")}
+                  </button>
+                )}
                 {onChunks && d.projectId === projectId && d.status === "ready" && !imageName(d.path) && (
                   <button role="menuitem" tabIndex={-1} disabled={busy} onClick={() => onChunks(d.path)}>
                     <Database size={14} />{t("查看切片", "View chunks")}

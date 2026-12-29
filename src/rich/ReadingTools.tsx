@@ -63,6 +63,7 @@ export const DocumentCount = memo(({ text }: { text: string }) => {
 });
 
 export function ChapterPane({
+  sectionIndex,
   text,
   path,
   apply,
@@ -75,10 +76,11 @@ export function ChapterPane({
   apply: Apply;
   select: Select;
   position: () => number;
+  sectionIndex?: ReturnType<typeof pagesOf>;
   onError: (s: string) => void;
 }) {
   const [offset, pick] = useState(0);
-  const { pages } = useMemo(() => pagesOf(text), [text]);
+  const { pages } = useMemo(() => sectionIndex ?? pagesOf(text), [text, sectionIndex]);
   const index = Math.max(
     0,
     pages.findIndex((p) => p.to > Math.min(offset, text.length - 1)),

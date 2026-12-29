@@ -331,6 +331,7 @@ fn validate_name(name: &str) -> Result<(), String> {
     if name != "library/catalog.sqlite3"
         && name != crate::chunk_manager::portable::ENTRY
         && !name.starts_with("library/projects/")
+        && !crate::epub::backup_entry(name)
         && !name.starts_with("library/history/")
         && !name.starts_with("drafts/")
         && !STORES.contains(&name)
@@ -543,7 +544,7 @@ fn catalog_digest(path: &Path) -> Result<String, String> {
 }
 fn source_members(data: &Path) -> Result<BTreeSet<String>, String> {
     let mut entries = vec![];
-    for root in ["library/projects", "library/history", "drafts"] {
+    for root in ["library/projects", "library/history", "library/books", "drafts"] {
         add_source(&mut entries, data, &data.join(root))?;
     }
     Ok(entries.into_iter().map(|(name, _)| name).collect())
@@ -677,6 +678,7 @@ fn create_backup_with_hook(
         }
         add_source(&mut sources, data, &data.join("library/projects"))?;
         add_source(&mut sources, data, &data.join("library/history"))?;
+        add_source(&mut sources, data, &data.join("library/books"))?;
         let view = library::list_from_catalog(&c)?;
         let rules = crate::chunk_manager::portable::export(data, &view)?;
         if let Some(bytes) = &rules {

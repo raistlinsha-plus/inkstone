@@ -484,7 +484,7 @@ export default function TaskTimeline({
               onClick={() =>
                 onOpen({
                   documentId: doc.documentId,
-                  path: doc.path,
+                  path: doc.path, ...(doc.projectId ? {documentId:doc.documentId}:{}),
                   line: task.line,
                   taskId: task.id,
                 })

@@ -93,3 +93,6 @@
   gap: 4px;
   font-size: 12px;
 }
+.chat-task-evidence {display:grid; gap:4px;color:var(--ui-muted);overflow-wrap:anywhere}
+.chat-task-evidence:empty {display:none}
+.chat-task-evidence [role=status] {color:var(--ui-warning,var(--ui-text)); font-weight:500}

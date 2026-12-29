@@ -195,6 +195,23 @@ export default function CompanionPet({
   const [reaction, setReaction] = useState<"happy" | "landing" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [readyPose, setReadyPose] = useState(false);
+  const [study,updateStudy]=useState<{runId:string;status:"working"|"review"|"saved"}>();
+  useEffect(()=>{
+    const onState=(e:Event)=>{
+      const detail=(e as CustomEvent).detail;
+      if(typeof detail?.runId!=="string")return;
+      if(["working","review","saved"].includes(detail.status)){
+        const {runId,status}=detail;
+        updateStudy(old=>old&&old.runId===runId&&old.status===status?old:{runId,status});
+      } else updateStudy(old=>old?.runId===detail.runId?undefined:old)
+    };
+    window.addEventListener("inkstone:study-state",onState);
+    window.dispatchEvent(new Event("inkstone:study-query"));
+    return ()=>window.removeEventListener("inkstone:study-state",onState)
+  },[]);
+  const studyLabel=study&&!quiet&&(role==="aji"||role==="motuan")
+    ?study.status==="review"?translate("等待核对","Review"):study.status==="saved"?translate("查看回执","Receipt"):translate("正在整理","Working")
+    :undefined;
   const previousActivity = useRef(activity);
   const [resting, setResting] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(
@@ -467,6 +484,7 @@ export default function CompanionPet({
           animate={animate}
         />
       </button>
+      {studyLabel&&study&&!open&&!writing&&!dragging&&<button className="pet-review" type="button" title={studyLabel} aria-label={name+" · "+studyLabel} onClick={()=>window.dispatchEvent(new CustomEvent('inkstone:study-resume',{detail:{runId:study.runId}}))}><BookOpen size={13}/>{studyLabel}</button>}
       <span hidden id={`${menuId}-help`}>
         {msg("左右方向键切换停靠边，上下方向键调整高度。")}
       </span>

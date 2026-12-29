@@ -51,15 +51,18 @@ export type Delivery = {
   address: string;
 };
 export type Recipient = {
+  reference?: string;
   model: string;
   address: string;
   revision: number;
   contextChars: number;
 };
-export function recipient(settings: Settings | null) {
-  const { name, address, model } = chatTarget(settings);
+export function recipient(settings: Settings | null, selection = "") {
+  const { name, address, model, reference } = chatTarget(settings, selection);
+  if (selection && !reference && selection !== settings?.chat.model) return;
   if (!settings?.chat.enabled || !model || !address) return;
   const target: Recipient = {
+    ...(selection && reference ? { reference } : {}),
     model,
     address,
     revision: settings.modelCatalog?.revision ?? 0,

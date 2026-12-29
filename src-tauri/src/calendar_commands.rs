@@ -6,7 +6,10 @@ pub async fn calendar_list(
     project_id: String,
 ) -> Result<calendar::CalendarView, String> {
     let data = state.data_dir.clone();
+    let global = project_id == "*";
+    let active = if global {workspace(&state).ok().and_then(|ws|library::project_at_root(&data,&ws.root))} else {None};
     tauri::async_runtime::spawn_blocking(move || {
+        if global {return calendar::global::all(&data,active.as_deref())}
         let mut view = calendar::compact(&data, &project_id)?;
         view.personal_tasks = crate::personal_tasks::list(&data)?;
         Ok(view)

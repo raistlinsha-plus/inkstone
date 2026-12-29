@@ -1,16 +1,23 @@
 # <img src="src-tauri/icons/icon.png" width="44" alt="" align="absmiddle"> Inkstone · 砚台
 
-**A local-first study for Mac.** Write in Markdown, ask questions across your notes, check the original passages and put the next step on your calendar.
+**A local-first study for Mac.** Read an EPUB with your notes beside it. Write in Markdown, check AI answers against the original lines and schedule the next step.
 
-**[Download 4.8.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
+**[Download 4.9.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10353](docs/DELIVERY-v4.8.0.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
+Apple Silicon · macOS 13+ · [Build 10354](docs/DELIVERY-v4.9.0.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
-Your notes live on your Mac. **Writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
+Your notes live on your Mac. **Reading, writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
 [![A Markdown note for a weekend photo walk, with a shot list, packing checklist and insert menu](docs/assets/v3/demo-en-editor.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
 
-## New in 4.8.0
+## New in 4.9.0
+
+- **Read an EPUB offline.** Find a phrase, highlight it and add your own thoughts. Keep a sourced note or a knowledge card. If you ask a model, preview the exact text first. [Reading guide](docs/USER-MANUAL.en.md#epub)
+- **Put two documents side by side.** Edit a draft while checking another note, swap panes or open a read-only snapshot. Open a single local text file without importing its folder. [Working with two files](docs/USER-MANUAL.en.md#two-documents)
+- **Plan without choosing a space.** Add a personal task or event directly. See tracked work from active spaces alongside it. Editing a document task updates its own Markdown source. [Planning guide](docs/USER-MANUAL.en.md#personal-plan)
+- **Catch a missing “do not”.** Let the assistant choose local read tools for selected notes. Compare each proposed action with its full source line. Model suggestions start unchecked. Preview the exact additions before confirming. [Take action](docs/USER-MANUAL.en.md#review-actions)
+
+## Write, reuse and compare
 
 - **Reuse a passage.** When an event moves, review the new time in your itinerary and keep the original snapshot in your decision record. You can also copy plain text. [Try the interactive example](https://raistlinsha-plus.github.io/inkstone/?lang=en#whats-new)
 - **Edit in place.** Preview a block of spreadsheet data before pasting and undo it in one step. Annotate an image offline and choose which occurrences to replace. Find mind map nodes and preview Mermaid ER diagrams and timelines.
@@ -36,12 +43,13 @@ Your notes live on your Mac. **Writing, keyword search, tasks and the calendar w
 - **Manage a conversation where you see it.** Rename or delete a chat from its row. Edit a question in place and send it as a new branch, keeping the original answer. Mermaid diagrams in answers support common line breaks. [Edit a question](docs/USER-MANUAL.en.md#edit-question)
 - **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
 - **Reschedule with a preview.** Drag bars, handles or a row grip. Pan the background of a planned row. Use the keyboard, cancel with Escape or undo the last change. [Gantt guide](docs/USER-MANUAL.en.md#gantt)
-- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.8.0.en.md)
+- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.9.0.en.md)
 
 ## What you can do
 
 | Start with | In Inkstone |
 | --- | --- |
+| A book | Open local reflowable EPUB 2 and 3 books. Search, bookmark chapters, resume reading and export highlights to Markdown. |
 | A folder of notes | Import copies into spaces or open a folder to edit originals. Bring in text PDFs and Word documents on Mac. Find recent work, organize, archive and restore. |
 | A thought while reading | Capture a quick note, press F8 to focus, save a quote with your own comment and return to its source. Group related notes, boards, maps and chats on an optional desk. |
 | A draft | Switch between source, rich text, split and outline views. Work with tables, checklists, images, links, formulas and code. Compare recovery drafts before saving. |
@@ -70,7 +78,7 @@ Your notes live on your Mac. **Writing, keyword search, tasks and the calendar w
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v4.8.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.0 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

@@ -7,7 +7,7 @@ import {
   Search, MessageSquarePlus,
   History,
   MoreHorizontal,
-  PanelRightClose,
+  PanelRightClose, PanelRightOpen,
   ArrowUpRight,
   SlidersHorizontal,
   X,
@@ -29,6 +29,7 @@ export function ConversationHeader({
   generating = false,
   expanded,
   onExpand,
+  onDock,
   onNew,
   onActivate,
   onError,
@@ -49,6 +50,7 @@ export function ConversationHeader({
   generating?: boolean;
   expanded: boolean;
   onExpand: () => void;
+  onDock?: () => void;
   onNew: () => void;
   onActivate: (c: Conversation) => void;
   onError: (e: unknown) => void;
@@ -283,6 +285,7 @@ export function ConversationHeader({
               <span>{msg("新建")}</span>
             </button>
           )}
+          {onDock && <button type="button" aria-label={t("在文档旁继续","Dock beside document")} title={t("在文档旁继续","Dock beside document")} onClick={onDock}><PanelRightOpen size={15}/></button>}
           {expandAction}
           {!dock && onPreferences && (
             <button

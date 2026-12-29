@@ -42,6 +42,7 @@ interface Props {
   folderPath?: string;
   initialPaths: string[];
   task?: ImportTask;
+  onBooks?: () => void;
   onClose: () => void;
   onFinished: (r: ImportResult) => Promise<void>;
   onBusy: (busy: boolean) => void;
@@ -54,6 +55,7 @@ export default function ImportDialog({
   folderPath = "",
   initialPaths,
   task,
+  onBooks,
   onClose,
   onFinished,
   onBusy,
@@ -368,6 +370,9 @@ export default function ImportDialog({
         >
           {msg("选择文件夹")}
         </button>
+        {onBooks && !paths.length && <button className="button" disabled={locked} onClick={onBooks}>
+          {t("打开 EPUB","Open EPUB")}
+        </button>}
       </div>
       {!complete && paths.length > 0 && (
         <ul className="import-paths">

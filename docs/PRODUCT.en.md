@@ -2,9 +2,18 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.8.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0) · [Release notes · Mac build 10353](DELIVERY-v4.8.0.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · [Release notes · Mac build 10354](DELIVERY-v4.9.0.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
+
+## The 4.9 workspace
+
+| Workflow | What stays on the Mac | What to check |
+| --- | --- | --- |
+| [Read a book](USER-MANUAL.en.md#epub) | Open a reflowable EPUB, find text, bookmark a chapter, annotate a paragraph, write beside it and export excerpts. | Import a copy to include the book in backups. Inspect the passage before asking a model. |
+| [Compare two files](USER-MANUAL.en.md#two-documents) | Edit two different notes, mirror one read-only, or open a single local file in source view. | A detached window displays a read-only snapshot. Save a single file explicitly. |
+| [Plan your day](USER-MANUAL.en.md#personal-plan) | Personal tasks and events share a timeline with tracked work in active spaces. Search or filter without changing spaces. | Document items update their source. Select personal items explicitly for ICS export. |
+| [Review actions](USER-MANUAL.en.md#review-actions) | Local tools inspect only approved excerpts. You can select lines and write manually. | Optional model requests have separate scopes. Check each original line and approve a preview for one destination. |
 
 ## From a reusable passage to a scheduled task
 
@@ -19,7 +28,7 @@ Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signe
 | --- | --- | --- |
 | [Capture an idea or pick up where I left off](#start-with-a-task) | Desk → Write a note, or Search & resume | Local |
 | [Import, annotate and draw](#read-and-annotate-a-document) | Documents → Import or New | Local. Rewriting a selection uses a model |
-| [Plan the week](#charge-the-camera-on-friday-night) | Tasks → List, Board or Gantt, or Calendar → Unscheduled | Local |
+| [Plan the week](#charge-the-camera-on-friday-night) | Plan → List, Board, Gantt or Calendar → Unscheduled | Local |
 | [Compare proposals and record a decision](#compare-two-proposals) | Manage this space → Workbench | Local |
 | [Find passages and organize books](#search-ask-or-compile-a-wiki) | Keyword search, properties, graph and knowledge topics | Local rules and keywords. Generative tools use a model |
 | [Ask questions, write or read a webpage](#start-with-two-notes) | AI chat or a selection in a document | A chat model. Web access is separate |

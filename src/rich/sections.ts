@@ -14,7 +14,8 @@ export type Title = {
 const pageSize = 24000;
 export function segmented(source: string) {
   if (source.length > 300000) return true;
-  if (source.length < 15000) return false;
+  // A short string can still contain thousands of empty paragraphs.
+  if (source.length <= 4500) return false;
   let n = 0,
     from = 0;
   for (let i = source.indexOf("\n"); i !== -1; i = source.indexOf("\n", from)) {

@@ -3,6 +3,7 @@ import { currentTimeZone, zonedInput, validDate } from "../content/calendar";
 import { taskLine } from "../content/tasks";
 import { validTaskPlan, planPrefix } from "../content/tasksPlan";
 import { translate as t } from "../i18n";
+import { taskAssessment } from "./taskEvidence";
 import type { Passage } from "./scopedWriting";
 
 type Kind = "note" | "open" | "task";
@@ -14,6 +15,7 @@ export type Proposal = {
   quote: string;
   line: number;
   checked: boolean;
+  origin: "model" | "manual";
   due?: string;
   follow?: string;
   start?: string;
@@ -30,7 +32,25 @@ export type Receipt = {
   status: string;
   tasks: number;
 };
+export type Binding = Pick<
+  Proposal,
+  "source" | "line" | "kind" | "text" | "id" | "quote" | "origin"
+> & {
+  meta?: {
+    id: string;
+    due?: string;
+    waiting?: boolean;
+    followOn?: string;
+    slot?: { start: string; end: string; zone: string };
+  };
+  start?: string;
+  end?: string;
+};
 export type StudyPlan = {
+  runId: string;
+  heading: string;
+  bindings: Binding[];
+  selected: Evidence[];
   operation: string;
   sources: Passage[];
   title: string;
@@ -39,7 +59,7 @@ export type StudyPlan = {
   destination?: { id: string; hash: string };
 };
 export type StudyAction =
-  | { kind: "apply"; plan: StudyPlan }
+  | { kind: "apply"; plan: StudyPlan; ticket: string }
   | { kind: "history" }
   | { kind: "undo"; operation: string };
 
@@ -61,7 +81,8 @@ export function propose(
     source,
     quote: quote ?? original,
     line,
-    checked: true,
+    checked: !quote,
+    origin: quote ? "model" : "manual",
   };
 }
 export function proposals(text: string, sources: Passage[]) {
@@ -128,6 +149,7 @@ export function renderPlan(
 ) {
   const selected = items.filter((i) => i.checked);
   const tasks: string[] = [];
+  const bindings: Binding[] = [];
   const body = [(append ? "## " : "# ") + plain(title)];
   const zone = currentTimeZone();
   if (!title.trim() || title.length > 100 || /[\r\n\\/]/.test(title))
@@ -153,7 +175,33 @@ export function renderPlan(
       s.start !== 0
     )
       throw Error(t("请检查内容与引用。", "Check the text and its source."));
+    if (
+      i.line === s.text.split("\n").length &&
+      Array.from(s.text).length < s.total
+    )
+      throw Error(
+        t("当前行被截断，请先补读原文。", "Load the full source line first."),
+      );
+    const binding: Binding = {
+      id: i.id,
+      kind: i.kind,
+      source: i.source,
+      line: i.line,
+      quote: i.quote,
+      text: i.text.trim(),
+      origin: i.origin,
+    };
+    bindings.push(binding);
+    const full = s.text.split("\n")[i.line - 1].trim();
     if (i.kind === "task") {
+      const assessment = taskAssessment(
+        i.text,
+        i.quote,
+        i.source,
+        i.line,
+        sources,
+      );
+      if (assessment.status !== "ready") throw Error(assessment.reason);
       if (i.text.length > 120)
         throw Error(
           t(
@@ -185,16 +233,14 @@ export function renderPlan(
           );
       }
       tasks.push(i.id);
-      body.push(
-        taskLine({
-          title: text,
-          id: i.id,
-          due: i.due || undefined,
-          followOn: i.follow || undefined,
-          waiting: i.follow ? true : undefined,
-          slot,
-        }),
-      );
+      binding.meta = {
+        id: i.id,
+        due: i.due || undefined,
+        followOn: i.follow || undefined,
+        waiting: i.follow ? true : undefined,
+        slot,
+      };
+      body.push(taskLine({ title: text, ...binding.meta }));
       if (i.start || i.end) {
         if (
           !i.start ||
@@ -202,6 +248,8 @@ export function renderPlan(
           !validTaskPlan({ start: i.start, end: i.end })
         )
           throw Error(t("请检查计划起止日期。", "Check both planning dates."));
+        binding.start = i.start;
+        binding.end = i.end;
         body.push(planPrefix + i.id + " " + i.start + " " + i.end + "-->");
       }
     } else
@@ -212,7 +260,7 @@ export function renderPlan(
       );
     body.push(
       "> " +
-        plain(i.quote) +
+        plain(full) +
         "\n> [" +
         plain(s.title) +
         " · L" +
@@ -222,7 +270,12 @@ export function renderPlan(
         ")",
     );
   }
-  return { body: body.join("\n\n") + "\n", tasks };
+  return {
+    body: body.join("\n\n") + "\n",
+    tasks,
+    bindings,
+    heading: title.trim(),
+  };
 }
 
 export type Evidence = [number, number];
