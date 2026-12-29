@@ -236,3 +236,35 @@ footer .wordmark{font-size:19px}
   .trial-decision {flex-direction:column}
   #trial-result {min-height:11em}
 }
+
+/* Reading sample from the two-chapter EPUB. */
+.stage:has(img[src*="/v490/"]) {aspect-ratio:1440/908}
+.reader-sample {
+  border:1px solid var(--line);border-radius:14px;
+  padding:clamp(19px,3vw,36px);
+  background:var(--panel);box-shadow:var(--shadow);
+}
+.reader-sample header {display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.reader-sample header strong {font-size:clamp(17px,1.6vw,21px);letter-spacing:-.02em}
+.reader-sample header span {white-space:nowrap;color:var(--muted);font-size:13px}
+.reader-sample .sample-modes:not([hidden]) {display:flex;gap:18px;margin-top:12px}
+.sample-modes button {
+  min-height:38px;border-bottom:2px solid transparent;
+  font-size:14px;color:var(--muted);font-weight:550;
+}
+.sample-modes button:hover,.sample-modes button[aria-pressed=true] {color:var(--green)}
+.sample-modes button[aria-pressed=true] {border-bottom-color:currentColor}
+.sample-body {display:grid;margin-top:20px}
+.sample-body>section {grid-area:1/1}
+.sample-body>section[hidden] {display:block;visibility:hidden}
+.sample-body h3 {margin:0 0 12px;font-size:14px;color:var(--muted)}
+.reader-sample .sample-body :is(p,blockquote) {
+  color:var(--ink);margin:0 0 13px;
+  font:clamp(17px,1.5vw,20px)/1.8 Georgia,"Songti SC","STSong",serif;
+}
+.sample-body mark {background:var(--tint);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.sample-body blockquote {padding-left:16px;border-left:2px solid var(--green)}
+.reader-sample .sample-body p:last-child {margin-bottom:0}
+.reader-sample + figcaption {display:flex;gap:6px 24px;justify-content:center;flex-wrap:wrap}
+.facts .package code {display:block;overflow-wrap:anywhere;font-size:13px}
+@media (max-width:420px){.reader-sample header{flex-wrap:wrap;gap:2px 12px}}

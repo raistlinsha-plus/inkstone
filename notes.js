@@ -27,6 +27,16 @@
     for (const item of modes)
       get(item.getAttribute('aria-controls')).hidden = item !== button;
   });
+  const sample = document.querySelector('.sample-modes');
+  if (sample) {
+    const buttons = Array.from(sample.querySelectorAll('button'));
+    sample.hidden = false;
+    wire(buttons, button => {
+      for (const item of buttons) {
+        get(item.getAttribute('aria-controls')).hidden = item !== button;
+      }
+    });
+  }
   const trial = get('trial-modes');
   if (trial) {
     trial.hidden = false;
