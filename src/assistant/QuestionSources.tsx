@@ -487,6 +487,8 @@ export default function QuestionSources({
       {error && <p role="alert">{error}</p>}
       <button
         ref={pickerButton}
+        title={adding ? msg("完成选择") : msg("添加资料")}
+        aria-label={adding ? msg("完成选择") : msg("添加资料")}
         className="composer-add-source"
         type="button"
         aria-expanded={adding}

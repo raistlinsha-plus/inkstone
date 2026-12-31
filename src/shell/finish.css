@@ -1,0 +1,69 @@
+/* The rail stays independent from each module's navigation and scroll area. */
+.workspace-shell.v06-shell .sidebar.sidebar-compact:not(.collapsed) {
+  min-width: 208px;
+  width: var(--sidebar-width);
+  max-width: 360px;
+  flex-basis: var(--sidebar-width);
+}
+:root[data-theme="dark"] .ink-theme svg:last-child,
+:root:not([data-theme="dark"]) .ink-theme svg:first-child {
+  display: none;
+}
+.workspace-shell .workspace-rail .ink-theme {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 34px;
+  flex-shrink: 0;
+  background: none;
+  color: var(--ui-muted);
+  border-radius: 8px;
+  border: 0;
+}
+.workspace-shell .workspace-rail .ink-theme:hover {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.workspace-shell .titlebar {
+  height: 42px;
+  min-height: 42px;
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-line);
+}
+.workspace-shell .titlebar .app-version,
+.workspace-shell .titlebar .quick-search-trigger {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  font-weight: 500;
+  color: var(--ui-muted);
+}
+.workspace-shell .titlebar .app-version:hover,
+.workspace-shell .titlebar .quick-search-trigger:hover {
+  color: var(--ui-text);
+  background: var(--ui-hover);
+}
+.workspace-shell .titlebar .icon-button[hidden] {
+  display: none;
+}
+.workspace-shell .titlebar .titlebar-name {
+  font-weight: 600;
+}
+.workspace-shell .workspace-rail nav.main-nav.space-nav button.active {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.workspace-shell
+  .workspace-rail
+  nav.main-nav.space-nav
+  button:not(.active):not(:hover) {
+  color: var(--ui-muted);
+}
+@media (max-height: 680px) {
+  .workspace-shell .workspace-rail nav.main-nav.space-nav button,
+  .workspace-shell .workspace-rail:has(.space-nav) .workspace-rail-settings {
+    min-height: 40px;
+    height: 40px;
+  }
+}

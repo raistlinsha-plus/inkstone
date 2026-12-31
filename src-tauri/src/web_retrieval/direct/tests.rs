@@ -20,7 +20,7 @@ async fn public_https_acceptance() {
             evidence.metadata.content_hash
         );
     }
-    assert_eq!(results.searched, 4);
+    assert_eq!(results.searched, 5);
     assert_eq!(results.discarded, 0);
     assert!(results.evidence[0]
         .metadata
@@ -31,9 +31,10 @@ async fn public_https_acceptance() {
     assert!(results.evidence[1].text.chars().count() > 100);
     assert!(results.evidence[2].metadata.title.ends_with("根目录"));
     assert!(results.evidence[2].text.to_lowercase().contains("readme"));
-    assert_eq!(results.evidence[3].metadata.domain, "example.com");
-    assert_eq!(results.evidence[3].metadata.title, "Example Domain");
-    assert!(results.evidence[3]
+    assert!(results.evidence[3].metadata.title.ends_with("最新正式发布"));
+    assert_eq!(results.evidence[4].metadata.domain, "example.com");
+    assert_eq!(results.evidence[4].metadata.title, "Example Domain");
+    assert!(results.evidence[4]
         .text
         .to_ascii_lowercase()
         .contains("documentation"));
@@ -221,7 +222,31 @@ fn synthetic_github_resources_bound_to_one_public_repository() {
     use base64::Engine;
     let repo =
         github::resources(&direct_url("https://github.com/Owner/MyRepo.git").unwrap()).unwrap();
-    assert_eq!(repo.len(), 3);
+    assert_eq!(repo.len(), 4);
+    let valid = serde_json::json!({"draft":false,"prerelease":false,
+        "tag_name":"v2.3.4","published_at":"2026-12-13T10:00:00Z",
+        "html_url":"https://github.com/Owner/MyRepo/releases/tag/v2.3.4",
+        "body":"New books and settings."});
+    let release = repo[3].decode(valid.to_string().as_bytes()).unwrap();
+    assert!(release.text.contains("v2.3.4"));
+    assert_eq!(
+        release.metadata.published_at.as_deref(),
+        Some("2026-12-13T10:00:00Z")
+    );
+    for (key, value) in [
+        ("draft", serde_json::json!(true)),
+        ("prerelease", serde_json::json!(true)),
+        ("tag_name", serde_json::json!("other")),
+        ("published_at", serde_json::json!("not a date")),
+        (
+            "html_url",
+            serde_json::json!("https://github.com/Other/MyRepo/releases/tag/v2.3.4"),
+        ),
+    ] {
+        let mut rejected = valid.clone();
+        rejected[key] = value;
+        assert!(repo[3].decode(rejected.to_string().as_bytes()).is_none());
+    }
     assert!(repo[0]
         .decode(br#"{"private":true,"full_name":"Owner/MyRepo"}"#)
         .is_none());

@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.9.1 · GitHub release · Mac build 10355
+
+[Release guide](docs/DELIVERY-v4.9.1.en.md) · [中文指南](docs/DELIVERY-v4.9.1.md)
+
+- Navigate a space tree beside your document. Open recent files, favorites or all files across spaces.
+- Open the same EPUB from Docs and Bookshelf. Taking a book off the shelf preserves its file and reading notes.
+- Move a chat draft into the mini assistant, switch answer versions and choose an optional companion.
+- Filter a provider's catalog, select models across groups and review changes before saving.
+- Distinguish public GitHub release tags from the current README. Keep board and mind map copies out of plain text side panes.
+
 ## v4.9.0 · GitHub release · Mac build 10354
 
 [Release guide](docs/DELIVERY-v4.9.0.en.md) · [中文指南](docs/DELIVERY-v4.9.0.md)

@@ -19,10 +19,11 @@ import HistorySources, { topicVersion, type SourceReuse } from "./HistorySources
 import FailureRecovery from "./FailureRecovery";
 import ContextReceipt from "./ContextReceipt";
 import { msg, systemMessage, translate, type Message } from "../i18n";
-import { useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   CircleAlert,
+  ChevronLeft, ChevronRight,
   ListTodo,
   Pencil,
   RotateCcw,
@@ -73,6 +74,8 @@ export interface AnswerRecord {
   chartWarnings: string[];
   warning: string;
 }
+const noRejectedCharts:number[] = [];
+const noSources:SearchResult[] = [];
 export function answerRecord(
   conversation: Conversation,
   turn: Turn,
@@ -84,7 +87,7 @@ export function answerRecord(
   return {
     question: turn.question,
     text: r?.text ?? "",
-    sources: r?.sources ?? [],
+    sources: r?.sources ?? noSources,
     externalSources: r?.externalSources,
     trace: r?.trace,
     memory: r?.memory,
@@ -92,7 +95,7 @@ export function answerRecord(
     complete:
       candidate.status === "complete" &&
       ["stop", "no_evidence"].includes(r?.finishReason ?? ""),
-    rejectedCharts: r?.rejectedCharts ?? [],
+    rejectedCharts: r?.rejectedCharts ?? noRejectedCharts,
     chartWarnings: r?.chartWarnings ?? [],
     warning:
       candidate.status === "stopped"
@@ -271,7 +274,17 @@ export function ConversationTimeline({
     atBottom = useRef(true),
     lastScroll = useRef(0),
     [unread, setUnread] = useState(false);
-  const path = conversation ? branchTurns(conversation) : [];
+  const { path, byId, siblingsByParent } = useMemo(()=>{
+    const byId = new Map<string, Turn>();
+    const siblingsByParent = new Map<string|null, Turn[]>();
+    for (const turn of conversation?.turns ?? []) {
+      byId.set(turn.id,turn);
+      const siblings = siblingsByParent.get(turn.parentTurnId);
+      if (siblings) siblings.push(turn);
+      else siblingsByParent.set(turn.parentTurnId,[turn]);
+    }
+    return {path:conversation?branchTurns(conversation):[],byId,siblingsByParent};
+  }, [conversation?.turns, conversation?.activeLeafId]);
   const [edit, setEdit] = useState<{ conversation: string; turn: Turn } | null>(null);
   const activeEdit = edit && conversation?.id === edit.conversation &&
     path.some(item => item.id === edit.turn.id) ? edit.turn : null;
@@ -499,6 +512,7 @@ export function ConversationTimeline({
           <div
             className="assistant-answer-basis"
             data-missing={basis.missing || undefined}
+            data-direct={!basis.missing && !first && record.trace?.route==="direct" || undefined}
           >
             {basis.missing ? (
               <CircleAlert size={14} aria-hidden="true" />
@@ -742,6 +756,11 @@ export function ConversationTimeline({
         {!active && (
           <ReplyActions
             key={key}
+            versions={turn && candidate && turn.candidates.length>1 ?
+              <AnswerVersions turn={turn} candidate={candidate} disabled={busy||!!switching||!!conversation?.archived} onSelect={onSelect}/> : undefined}
+            comparison={turn && candidate && turn.candidates.length>1 ?
+              <CompareAnswers turn={turn} current={candidate} disabled={busy||switching||!!conversation?.archived}
+                choose={c=>onSelect(turn,c)} onOpen={openForTurn(turn)}/> : undefined}
             source={transferable.text}
             hasText={!!transferable.text}
             retryDisabled={busy || switching || conversation?.archived}
@@ -809,9 +828,7 @@ export function ConversationTimeline({
               <ContextReceipt
                 candidate={candidate}
                 turn={turn}
-                parent={conversation?.turns.find(
-                  (item) => item.id === turn.parentTurnId,
-                )}
+                parent={turn.parentTurnId ? byId.get(turn.parentTurnId) : undefined}
               />
             )}
           </ReplyActions>
@@ -845,15 +862,15 @@ export function ConversationTimeline({
           if(conversation) rememberPosition(conversation.id,el.scrollTop,atBottom.current);
         }} />
       {path.length > 1 && (
-        <p className="assistant-path" aria-label={msg("当前会话分支")}>
+        <p className="assistant-path turn-sr-only" aria-label={msg("当前会话分支")}>
           {msg("当前分支 ·")} {path.length}
           {msg("轮 · 每轮展示选中的回答")}
         </p>
       )}
       {path.map((turn, index) => {
         const candidate = selectedCandidate(turn);
-        const siblings = conversation?.turns.filter(x=>x.parentTurnId===turn.parentTurnId) ?? [];
-        const parent = conversation?.turns.find(x=>x.id === turn.parentTurnId);
+        const siblings = siblingsByParent.get(turn.parentTurnId) ?? [];
+        const parent = turn.parentTurnId ? byId.get(turn.parentTurnId) : undefined;
         if (candidate?.requestId && candidate.requestId === live?.snapshot?.id) return null;
         return (
           <section className="assistant-turn" tabIndex={-1} id={"review-turn-"+turn.id} key={turn.id}>
@@ -940,8 +957,7 @@ export function ConversationTimeline({
               )}
             {candidate &&
               (candidate.status !== "complete" ||
-                !candidate.response?.text ||
-                turn.candidates.length > 1) && (
+                !candidate.response?.text) && (
                 <div className="assistant-branches">
                   <span>
                     {candidate.status === "stopped"
@@ -952,44 +968,6 @@ export function ConversationTimeline({
                           ? msg("来源已变化")
                           : null}
                   </span>
-                  {turn.candidates.length > 1 && (
-                    <span>{translate(
-                      `当前选择 ${turn.candidates.indexOf(candidate) + 1}/${turn.candidates.length}`,
-                      `Selected ${turn.candidates.indexOf(candidate) + 1} of ${turn.candidates.length}`,
-                    )}</span>
-                  )}
-                  {turn.candidates.length > 1 && (
-                    <CompareAnswers turn={turn} current={candidate} disabled={busy||switching||!!conversation?.archived}
-                      choose={c=>onSelect(turn,c)} onOpen={openForTurn(turn)}/>
-                  )}
-                  {turn.candidates.length > 1 && (
-                    <select
-                      aria-label={translate(`回答候选 ${turn.question}`, `Answer alternatives for ${turn.question}`)}
-                      disabled={busy || switching}
-                      value={candidate.id}
-                      onChange={(e) => {
-                        const c = turn.candidates.find(
-                          (c) => c.id === e.target.value,
-                        );
-                        if (c) onSelect(turn, c);
-                      }}
-                    >
-                      {turn.candidates.map((c, i) => (
-                        <option value={c.id} key={c.id}>
-                          {i + 1}/{turn.candidates.length} ·{" "}
-                          {
-                            {
-                              complete: msg("已完成"),
-                              stopped: msg("已停止"),
-                              failed: msg("生成失败"),
-                              generating: msg("生成中"),
-                              source_changed: msg("来源已变化"),
-                            }[c.status]
-                          }
-                        </option>
-                      ))}
-                    </select>
-                  )}
                   {(candidate.status === "source_changed" ||
                     (candidate.status === "complete" && !candidate.response?.text)) && (
                     <button
@@ -1060,7 +1038,73 @@ export function ConversationTimeline({
     </div>
   );
 }
+function AnswerVersions({turn,candidate,disabled,onSelect}:{
+  turn:Turn; candidate:Candidate; disabled:boolean; onSelect:(turn:Turn,candidate:Candidate)=>void;
+}) {
+  const index = turn.candidates.indexOf(candidate);
+  return <span className="answer-versions">
+    <button type="button" disabled={disabled||index<=0} title={translate("上一版","Previous version")}
+      aria-label={translate("上一版","Previous version")} onClick={()=>onSelect(turn,turn.candidates[index-1])}>
+      <ChevronLeft size={15}/>
+    </button>
+    <span className="answer-version-picker" title={translate("选择回答版本","Choose answer version")}>
+      <span aria-hidden="true">{index+1} / {turn.candidates.length}</span>
+      <span className="turn-sr-only">{translate(
+        `当前选择 ${index+1}/${turn.candidates.length}`,
+        `Selected ${index+1} of ${turn.candidates.length}`
+      )}</span>
+                    <select
+                      aria-label={translate(`回答候选 ${turn.question}`, `Answer alternatives for ${turn.question}`)}
+                      disabled={disabled}
+                      value={candidate.id}
+                      onChange={(e) => {
+                        const c = turn.candidates.find(
+                          (c) => c.id === e.target.value,
+                        );
+                        if (c) onSelect(turn, c);
+                      }}
+                    >
+                      {turn.candidates.map((c, i) => (
+                        <option value={c.id} key={c.id}>
+                          {i + 1}/{turn.candidates.length} ·{" "}
+                          {
+                            {
+                              complete: msg("已完成"),
+                              stopped: msg("已停止"),
+                              failed: msg("生成失败"),
+                              generating: msg("生成中"),
+                              source_changed: msg("来源已变化"),
+                            }[c.status]
+                          }
+                        </option>
+                      ))}
+                    </select>
+    </span>
+    <button type="button" disabled={disabled||index>=turn.candidates.length-1} title={translate("下一版","Next version")}
+      aria-label={translate("下一版","Next version")} onClick={()=>onSelect(turn,turn.candidates[index+1])}>
+      <ChevronRight size={15}/>
+    </button>
+  </span>
+}
+
+// The transcript can contain hundreds of answers. Selection changes only
+// concern the answer containing the current range and the previous owner.
+const selectionOwners = new Map<Element, (inside:boolean)=>void>();
+let selectedAnswer: Element | null = null;
+function notifyAnswerSelection() {
+  const range = window.getSelection();
+  const anchor = range?.anchorNode;
+  const hit = anchor instanceof Element ? anchor : anchor?.parentElement;
+  const answer = !range?.isCollapsed && hit?.closest(".answer-text");
+  const next = answer && range && answer.contains(range.focusNode) ? answer : null;
+  if (selectedAnswer && selectedAnswer !== next) selectionOwners.get(selectedAnswer)?.(false);
+  selectedAnswer = next;
+  if (next) selectionOwners.get(next)?.(true);
+}
+
 function ReplyActions({
+  versions,
+  comparison,
   source,
   hasText,
   retryDisabled,
@@ -1082,6 +1126,8 @@ function ReplyActions({
   revision,
   children,
 }: {
+  versions?: ReactNode;
+  comparison?: ReactNode;
   source: string;
   hasText: boolean;
   retryDisabled?: boolean;
@@ -1122,14 +1168,16 @@ function ReplyActions({
     const reply = holder.current?.closest(".chat-reply");
     const answer = reply?.querySelector(".answer-text");
     if (!answer) return;
-    function selected() {
-      const range = window.getSelection();
-      const inside = !!range && !range.isCollapsed && !!answer?.contains(range.anchorNode) && !!answer.contains(range.focusNode);
-      if (inside) passage.current = capturePassage(answer ?? null, source);
+    if (selectionOwners.size===0) document.addEventListener("selectionchange",notifyAnswerSelection);
+    selectionOwners.set(answer, inside=>{
+      if (inside) passage.current = capturePassage(answer, source);
       setPassageReady(inside);
-    }
-    document.addEventListener("selectionchange",selected);
-    return () => document.removeEventListener("selectionchange",selected);
+    });
+    return ()=>{
+      selectionOwners.delete(answer);
+      if (selectedAnswer === answer) selectedAnswer = null;
+      if (!selectionOwners.size) document.removeEventListener("selectionchange",notifyAnswerSelection);
+    };
   },[source]);
 
   // Native button focus can clear the selected passage before a click fires.
@@ -1163,6 +1211,7 @@ function ReplyActions({
         role="group"
         aria-label={translate("回答操作", "Answer actions")}
       >
+        {versions}
         {hasText && (
           <>
             <CopyTextButton text={source} label={translate("复制回答", "Copy answer")} />
@@ -1178,32 +1227,7 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
-            {onClip&&<button type="button" aria-label={translate("摘录到笔记","Clip to note")}
-              title={translate("摘录到笔记 · 可先选中回答中的一段","Clip to note · select a passage first if desired")}
-              onPointerDown={rememberPassage}
-              onKeyDown={e=>{if(e.key==="Enter"||e.key===" ") rememberPassage()}}
-              onClick={e=>{
-                if(e.detail===0)rememberPassage();
-                const selected=passage.current;
-                passage.current={text:""};
-                if(selected.text&&!selected.insideAnswer){onClipError(translate("请选择同一条回答内的文字。","Select text within one answer."));return;}
-                onClip(selected.text.trim()||source,!!selected.text.trim());
-              }}><BookMarked size={16} aria-hidden="true"/></button>}
-            {onInspect && onCreateTask && <button type="button" disabled={taskDisabled}
-              title={translate("记任务", "Create task")} aria-label={translate("记任务", "Create task")}
-              onPointerDown={rememberPassage} onClick={event => {
-                if (event.detail === 0) rememberPassage();
-                onCreateTask(passage.current.insideAnswer ? passage.current.text : "");
-                passage.current = {text:""};
-              }}><ListTodo size={15} aria-hidden /></button>}
-            {Array.from(source).length > 12000 && <small>{translate("长文请选段后定向改写","Select a passage to revise a long answer")}</small>}
-            {revision}
-            {onOrganize && (
-              <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
-                <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
-              </button>
-            )}
-            {workbench && !onInspect && onRetry && (
+            {workbench && onRetry && (
               <button
                 type="button"
                 aria-label={msg("重新生成")}
@@ -1234,8 +1258,33 @@ function ReplyActions({
         </button>
       </div>
       <div className="chat-reply-details" id={area} hidden={!expanded}>
+        {comparison}
         {(hasText || onCreateTask || (!workbench && onRetry)) && (
           <div className="chat-secondary-actions">
+            {hasText && <>
+            {onClip&&<button type="button" aria-label={translate("摘录到笔记","Clip to note")}
+              title={translate("摘录到笔记 · 可先选中回答中的一段","Clip to note · select a passage first if desired")}
+
+              onClick={()=>{
+                const selected=passage.current;
+                passage.current={text:""};
+                if(selected.text&&!selected.insideAnswer){onClipError(translate("请选择同一条回答内的文字。","Select text within one answer."));return;}
+                choose(()=>onClip(selected.text.trim()||source,!!selected.text.trim()));
+              }}><BookMarked size={16} aria-hidden="true"/>{translate("摘录到笔记","Clip to note")}</button>}
+            {onInspect && onCreateTask && <button type="button" disabled={taskDisabled}
+              title={translate("记任务", "Create task")} aria-label={translate("记任务", "Create task")}
+              onClick={() => {
+                choose(()=>onCreateTask(passage.current.insideAnswer ? passage.current.text : ""));
+                passage.current = {text:""};
+              }}><ListTodo size={15} aria-hidden />{translate("记任务","Create task")}</button>}
+            {Array.from(source).length > 12000 && <small>{translate("长文请选段后定向改写","Select a passage to revise a long answer")}</small>}
+            {revision}
+            {onOrganize && (
+              <button type="button" className="organize-answer" disabled={taskDisabled} onClick={onOrganize}>
+                <ListTodo size={15} aria-hidden="true" />{translate("整理到工作台", "Organize answer")}
+              </button>
+            )}
+            </>}
             {hasText && (
               <button type="button" onClick={() => choose(onCopy)}>
                 {translate("复制 Markdown 与来源", "Copy Markdown with sources")}
@@ -1264,7 +1313,7 @@ function ReplyActions({
                 {msg("从回答创建任务")}
               </button>
             )}
-            {(!workbench || onInspect) && onRetry && (
+            {!workbench && onRetry && (
               <button
                 type="button"
                 disabled={retryDisabled}

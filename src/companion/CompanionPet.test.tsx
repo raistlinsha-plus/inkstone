@@ -20,7 +20,7 @@ const props = {
   busy: false,
   onQuiet: vi.fn(),
   onHide: vi.fn(),
-  onStories: vi.fn(),
+  onMiniChat: vi.fn(),
   onRecord: vi.fn(),
 };
 const avatar = () => screen.getByRole("button", { name: "墨团桌宠" });

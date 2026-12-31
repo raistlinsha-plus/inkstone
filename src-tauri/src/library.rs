@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS purge_previews(token TEXT PRIMARY KEY,document TEXT N
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u8>,
     #[serde(default)]
     pub archived: bool,
     #[serde(default)]
@@ -277,12 +279,12 @@ pub fn list(data: &Path) -> Result<LibraryView, String> {
 /// reopen a connection or run schema setup for every space or document.
 pub(crate) fn list_from_catalog(c: &Connection) -> Result<LibraryView, String> {
     let projects = c
-        .prepare("SELECT id,title,(id='inbox' AND EXISTS (SELECT 1 FROM preferences WHERE key='library.inbox-title.v1' AND value='system')),coalesce(json_extract(p.value,'$.archived'),0),coalesce(json_extract(p.value,'$.pinned'),0) FROM projects LEFT JOIN preferences p ON p.key='workspace.layout.v1:'||projects.id ORDER BY created,id")
+        .prepare("SELECT id,title,(id='inbox' AND EXISTS (SELECT 1 FROM preferences WHERE key='library.inbox-title.v1' AND value='system')),coalesce(json_extract(p.value,'$.archived'),0),coalesce(json_extract(p.value,'$.pinned'),0),json_extract(p.value,'$.profile.color') FROM projects LEFT JOIN preferences p ON p.key='workspace.layout.v1:'||projects.id ORDER BY created,id")
         .map_err(err)?
         .query_map([], |r| {
             Ok(Project {
                 system_title: r.get(2)?,
-                archived:r.get(3)?,pinned:r.get(4)?,
+                archived:r.get(3)?,pinned:r.get(4)?, color:r.get(5)?,
                 id: r.get(0)?,
                 title: r.get(1)?,
             })
@@ -424,6 +426,7 @@ pub fn create_project(data: &Path, name: &str) -> Result<Project, String> {
     tx.commit().map_err(err)?;
     project_root(data, &id)?;
     Ok(Project {
+        color: None,
         id,
         title,
         archived: false,
@@ -454,6 +457,7 @@ pub fn rename_project(data: &Path, id: &str, name: &str) -> Result<Project, Stri
     }
     tx.commit().map_err(err)?;
     Ok(Project {
+        color: None,
         archived: false,
         pinned: false,
         system_title: false,

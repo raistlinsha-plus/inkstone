@@ -8,7 +8,10 @@ import { decode as decodeBoard } from "./board/board";
 import { StudyLetter, GiftContext } from "./companion/StudyGifts";
 import PageReader from "./library/PageReader";
 import { lazy as lazyBookReader, Suspense as BookBoundary } from "react";
-import { BookOpen as BookShelfIcon } from "lucide-react";
+import Shelf from "./epub/Shelf";
+import { MiniChat } from "./assistant/MiniChat";
+import { Moon, Sun } from "lucide-react";
+import { setAppearance } from "./platform/appearance";
 import type { OpenBook } from "./epub/Books";
 import { TaskChatContext } from "./tasks/TaskChat";
 import ReminderBar from "./tasks/ReminderBar";
@@ -290,7 +293,7 @@ export default function App() {
   }), [catalog, defaultTitle]);
   // Async workspace changes may open a note before React renders its catalogue.
   const sessionDocuments = useRef(libraryView.documents);
-  const activeProjects = libraryView.projects.filter((project) => !project.archived);
+  const activeProjects = useMemo(() => libraryView.projects.filter((project) => !project.archived), [libraryView.projects]);
   const workspace = useMemo(() => {
     if (rawWorkspace?.managedProjectId === "inbox" && rawWorkspace.name === "我的文档" &&
         catalog.projects.some(p => p.id === "inbox" && p.systemTitle))
@@ -344,10 +347,10 @@ export default function App() {
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     try {
       return Math.max(
-        240,
+        208,
         Math.min(
-          420,
-          Number(localStorage.getItem("inkstone:sidebar-width")) || 272,
+          360,
+          Number(localStorage.getItem("inkstone:sidebar-width")) || Math.min(300,Math.round(window.innerWidth*.198)),
         ),
       );
     } catch {
@@ -844,11 +847,23 @@ export default function App() {
   const [chatImageRevision, setChatImageRevision] = useState(0);
   const imageOpening = useRef(false);
   const [assetToEdit,setAssetToEdit] = useState<LibraryDocument | null>(null);
+  const [shelfActive, setShelfActive] = useState(false);
+  const [shelfCollapsed, collapseShelf] = useState(() => readPanePreference("books-sidebar-closed"));
+  const [chatCollapsed, collapseChat] = useState(() => readPanePreference("chat-sidebar-closed"));
+  useEffect(() => savePanePreference("books-sidebar-closed", shelfCollapsed), [shelfCollapsed]);
+  useEffect(() => savePanePreference("chat-sidebar-closed", chatCollapsed), [chatCollapsed]);
   const [bookRequest, setBookRequest] = useState<OpenBook>();
   const bookQuit = useRef<null | (() => Promise<boolean>)>(null);
   const openShelf = useEffectEvent((event: Event) => {
-    if (!navigationBlocked() && !window.document.querySelector('[aria-modal="true"]'))
-      setBookRequest((event as CustomEvent<OpenBook>).detail || {});
+    if (navigationBlocked() || window.document.querySelector('[aria-modal="true"]')) return;
+    const request = (event as CustomEvent<OpenBook>).detail;
+    if (request?.id || request?.path || request?.pick || request?.notesFor) setBookRequest(request);
+    else if (inputReady()) {
+      syncEditor();
+      setCompanionOpen(false);
+      setShelfActive(true);
+      setDesk(null);
+    }
   });
   useEffect(() => {
     if (!native) return;
@@ -892,7 +907,9 @@ export default function App() {
   });
   const side=useSideDocument({workspaceRef,disabled:libraryMutationBusy||workspaceBusy||closing||documentBusy||nameBusy,
     primary:document?.path,fail,onSaved:()=>{setIndexDirty(true);void refreshStats();}});
-  const peerDoc=side.peer?libraryView.documents.find(d=>d.projectId===workspace?.managedProjectId&&d.path===side.peer&&d.status==="ready"):undefined;
+  const peerDoc=useMemo(() => side.peer
+    ? libraryView.documents.find(d=>d.projectId===workspace?.managedProjectId&&d.path===side.peer&&d.status==="ready")
+    : undefined, [libraryView.documents, workspace?.managedProjectId, side.peer]);
   const noteKey=document ? (workspace?.root??"")+"/"+document.path : "";
   const blockCount=useSyncExternalStore(subscribeBlockDrafts,()=>noteKey?pendingBlocks(noteKey):0);
   const segmentedView=useMemo(()=>document && documentKind(document.path)==="markdown" && !boardName(document.path) && !mindName(document.path) && segmented(document.content),[document?.content,document?.path]);
@@ -941,14 +958,17 @@ export default function App() {
     );
   }, [fileMenu]);
   const [welcome, setWelcome] = useState(true);
+  const [libraryCollection,setLibraryCollection] = useState<"recent"|"pinned"|"files"|"trash">();
   const [spacesPage, setSpacesPage] = useState(false);
   const readingNotes = useRef<ReadingHandle>(null);
-  const readingDoc = document && workspace?.managedProjectId && isTaskNote(document.path)
-    ? libraryView.documents.find(d => d.status === "ready" && d.path === document.path && d.projectId === workspace.managedProjectId)
-    : undefined;
+  // Typing and streaming do not change the catalog or the active file identity.
+  const activeFile = useMemo(() => document && workspace?.managedProjectId
+    ? libraryView.documents.find(d => d.path === document.path && d.projectId === workspace.managedProjectId)
+    : undefined, [document?.path, workspace?.managedProjectId, libraryView.documents]);
+  const readingDoc = activeFile?.status === "ready" && isTaskNote(activeFile.path) ? activeFile : undefined;
   const [folderLocation, setFolderLocation] = useState({ project: "", path: "" });
   const currentFolder = folderLocation.project === workspace?.managedProjectId ? folderLocation.path : "";
-  const openDocumentId = libraryView.documents.find(d => d.path === document?.path && d.projectId === workspace?.managedProjectId)?.id;
+  const openDocumentId = activeFile?.id;
   useEffect(() => {
     const project = workspace?.managedProjectId;
     if (!native || welcome || !project || !openDocumentId) return;
@@ -1407,7 +1427,7 @@ export default function App() {
             const unavailable = target.project && !openedLibrary.projects.some(p => p.id === target.project && !p.archived);
             if (target.destination==="desk") {
               setDesk("start");
-            } else if (unavailable && target.destination !== "chat") {
+            } else if (unavailable && target.destination === "documents") {
               notify(t("上次空间已不可用，已返回文档。","The last space is unavailable. Showing Documents."));
               setPendingWork({destination:"documents"});
             } else {
@@ -1782,6 +1802,7 @@ export default function App() {
       localStorage.setItem("inkstone:workspaceMode", "external");
       workspaceRef.current = ws;
       setWorkspace(ws);
+      setShelfActive(false);
       resetCalendar();
       setStats(ws.stats);
       if (ws.warning) notify(ws.warning);
@@ -1842,6 +1863,7 @@ export default function App() {
         return false;
       workspaceRef.current = ws;
       setWorkspace(ws);
+      setShelfActive(false);
       resetCalendar(planningDestination);
       setStats(ws.stats);
       setDocument(null);
@@ -1849,6 +1871,7 @@ export default function App() {
       setCompanionOpen(false);
       localStorage.setItem("inkstone:workspaceMode", "library");
       setWelcome(!path && !planningDestination);
+      setLibraryCollection(undefined);
       setSpacesPage(false);
       setFolderLocation({ project: ws.managedProjectId ?? "", path: "" });
       setError("");
@@ -1882,6 +1905,7 @@ export default function App() {
     return true;
   }
   function revealDocumentPane() {
+    setShelfActive(false);
     if (expandedOrigin.current) clearDocumentWorkbench();
     if (focusedKnowledge) {
       setPanelOpen(false);
@@ -1889,6 +1913,7 @@ export default function App() {
     }
   }
   async function showLibraryHome(folder?: string, spaces = false) {
+    setShelfActive(false);
     if (navigationBlocked()) return false;
     if (!workspaceRef.current?.managedProjectId) {
       if (!(await useLibrary())) return false;
@@ -1914,6 +1939,7 @@ export default function App() {
     setCalendarBusy(false);
     setPlanningView(null);
     if (folder !== undefined) setFolderLocation({ project: workspaceRef.current?.managedProjectId ?? "", path: folder });
+    setLibraryCollection(undefined);
     setSpacesPage(spaces);
     setWelcome(true);
     revealDocumentPane();
@@ -1932,6 +1958,7 @@ export default function App() {
       await assistant.flushForNavigation();
       if (navigationBlocked() || !await switchGeneral(true)) return false;
       clearMemorySelection();
+      setShelfActive(false);
       setPendingTopic({projectId, lookup: result.query});
       setCompanionOpen(false); setWikiOpen(false); setPanel("ask"); setPanelOpen(true);
       return true;
@@ -1972,6 +1999,7 @@ export default function App() {
       if (projectId && projectId !== workspaceRef.current.managedProjectId && !await useLibrary(projectId)) return false;
     }
     setWikiOpen(false); setCompanionOpen(false); setPanelOpen(true);
+    setShelfActive(false);
     if (result.kind === "full") {
       clearDocumentWorkbench();
       if (scopeChanged || result.query) setSearchScope("workspace");
@@ -1999,7 +2027,8 @@ export default function App() {
     if (booting || !pendingWork || !workspace) return;
     const target = pendingWork;
     setPendingWork(null);
-    if (target.destination==="chat" && enableGeneralAsk) {
+    if(target.destination==="books" && native) setShelfActive(true);
+    else if (target.destination==="chat" && enableGeneralAsk) {
       setGeneralAsk(true); setPanel("ask"); setPanelOpen(true);
       if(target.conversation) setPendingHistory({id:target.conversation,general:true,root:workspace.root,startup:true});
     } else if (target.destination==="tasks" || target.destination==="calendar") {
@@ -2008,9 +2037,9 @@ export default function App() {
   }, [booting, pendingWork, workspace?.root]);
   useEffect(()=>{
     if (desk || booting || startupError || pendingWork || pendingHistory || !workspace || assistant.loading) return;
-    rememberLocation({destination: generalAsk && panelOpen && panel==="ask" ? "chat" : planningView ?? "documents",
+    rememberLocation({destination: shelfActive ? "books" : generalAsk && panelOpen && panel==="ask" ? "chat" : planningView ?? "documents",
       conversation: generalAsk ? assistant.conversation?.id : undefined, project: workspace.managedProjectId ?? undefined});
-  }, [desk, booting, startupError, pendingWork, pendingHistory, workspace?.root, generalAsk, panelOpen, panel, planningView, assistant.loading, assistant.conversation?.id]);
+  }, [shelfActive, desk, booting, startupError, pendingWork, pendingHistory, workspace?.root, generalAsk, panelOpen, panel, planningView, assistant.loading, assistant.conversation?.id]);
   async function showDesk() {
     if(deskChanging.current || navigationBlocked() || !inputReady() || window.document.querySelector('[aria-modal="true"]'))return;
     const origin=window.document.activeElement;
@@ -2309,6 +2338,14 @@ export default function App() {
     saving: () => otherPaneBusy() || !!saveInFlight.current || closingRef.current || !!documentMutation.current || workspaceTransition.current,
   };
   const libraryProps = {
+    onOpenBook: native ? () => setBookRequest({pick:true}) : undefined,
+    onRecovery: () => setRecoveryOpen(true),
+    onOpenDirectory: () => void chooseWorkspace(),
+    collection: libraryCollection,
+    onSettingsTab: native ? (tab:SpaceTab)=>setSpacePanel({tab}) : undefined,
+    onBrowseCollection: async (collection:"recent"|"pinned"|"files"|"trash")=>{
+      if(await showLibraryHome(""))setLibraryCollection(collection);
+    },
     onCompose: native ? (projectId:string, ids:string[]) => {
       if (!navigationBlocked()) setScopedWriting({ kind: "compose", projectId, ids });
     } : undefined,
@@ -2576,6 +2613,7 @@ export default function App() {
         restore = resumeEditorSession(ws.root, path, documentId, file.hash);
       }
       setPosition(restore);
+      setShelfActive(false);setLibraryCollection(undefined);
       if(side.p.docRef.current?.path===path)side.clear();
       setDocument(next);
       docRef.current = next;
@@ -3154,6 +3192,7 @@ export default function App() {
       setCalendarDay(view==="calendar"?day:undefined);
       setGanttDay(view==="tasks"?day:undefined);
       setTaskToOpen(undefined);
+      setShelfActive(false);
       setPlanningView(view);
       setWelcome(false);
       setPanelOpen(false);
@@ -3690,8 +3729,9 @@ export default function App() {
     openKnowledgePanel("ask", true);
   }
   async function openGeneralAsk() {
-    setGeneralDock(false);
     if (citationReturn) {
+      setGeneralDock(false);
+      setShelfActive(false);
       setWikiOpen(false);
       setCompanionOpen(false);
       returnToCitation();
@@ -3701,6 +3741,8 @@ export default function App() {
     if (desk && !(await mayLeave())) return false;
     if (request!==openSequence.current || epoch!==workspaceEpoch.current || navigationBlocked() ||
         !(await switchGeneral(true)) || request!==openSequence.current || epoch!==workspaceEpoch.current) return false;
+    setGeneralDock(false);
+    setShelfActive(false);
     setWikiOpen(false);
     setCompanionOpen(false);
     setPanel("ask");
@@ -3912,6 +3954,7 @@ export default function App() {
     expandDocumentChat();
   }
   function openCompanion() {
+    setShelfActive(false);
     if (citationOpenInFlight.current || companionOpen) return;
     syncEditor();
     const focused = globalThis.document.activeElement;
@@ -3929,6 +3972,7 @@ export default function App() {
   function openKnowledgePanel(next: "ask" | "search", focusComposer = false) {
     if (finishQuestionFirst()) return;
     const openPanel = () => {
+      setShelfActive(false);
       if (next === "search") clearDocumentWorkbench();
       setCompanionOpen(false);
       setPanel(next);
@@ -5177,7 +5221,7 @@ export default function App() {
   );
   const planningVisible = calendarOpen && !companionOpen && !workbenchOpen;
   const showTaskNavigation = planningVisible && planningView === "tasks";
-  const hasContextSidebar = !planningVisible || showTaskNavigation;
+  const hasContextSidebar = shelfActive || !planningVisible || showTaskNavigation;
   // Split mode borrows the sidebar width without changing the saved layout.
   const [splitSidebar, setSplitSidebar] = useState<boolean>();
   const splitView = !!visibleDocument && !isPhoto && !workbenchOpen &&
@@ -5191,10 +5235,10 @@ export default function App() {
     return () => window.removeEventListener("resize", measure);
   }, [splitView, sidebarWidth]);
   useLayoutEffect(() => setSplitSidebar(undefined), [mode, document?.path]);
-  const contextClosed = showTaskNavigation ? taskSidebarClosed : splitView
+  const contextClosed = shelfActive ? shelfCollapsed : workbenchOpen ? chatCollapsed : showTaskNavigation ? taskSidebarClosed : splitView
     ? splitSidebar ?? (sidebarClosed || tightSplit)
     : sidebarClosed;
-  const sidebarTitle = companionOpen ? t("同伴列表", "companions") : workbenchOpen
+  const sidebarTitle = shelfActive ? t("书架导航", "bookshelf") : companionOpen ? t("同伴列表", "companions") : workbenchOpen
     ? t("会话列表", "conversations") : showTaskNavigation ? t("任务视图", "task views") : t("文档列表", "documents");
   const sidebarToggleLabel = contextClosed
     ? t("展开" + sidebarTitle, "Show " + sidebarTitle)
@@ -5203,6 +5247,17 @@ export default function App() {
     <PlanningScope value={planSource} change={setPlanSource} spaces={activeProjects}
       disabled={busy || calendarBusy || workspaceBusy}/>
   );
+  const readingBar = native && <ReadingBar webAccess={webBlocked ? "blocked" : localOnlyTurn ? "off" : "enabled"} mode={retrievalMode} setMode={setRetrievalMode}
+                  reading={reading} setReading={reading=>setOverrides({...turnRules,reading})} rules={rules} settings={settings}
+                  model={modelOverride} setModel={model=>settings?.modelCatalog?conversationModel.choose(model):setOverrides({...turnRules,model})}
+                  manageModels={ref=>{setSuggestedChat(ref);setSettingsOpen(true)}} dismissModels={()=>setFocusQuestion(true)}
+                  space={generalAsk && selectedProject ? libraryView.projects.find(p=>p.id===selectedProject)?.title??t("所选空间","Selected space"):undefined}
+                  withSources={!generalAsk || !!selectedProject || !!draftContext.sources?.attachments?.length}
+                  lockedSource={!!topicScope||!!draftContext.sources?.image || (generalAsk && !selectedProject)}
+                  disabled={chatBusy||composerLocked||effective.loading} vision={draftContext.sources?.image?.mode==="vision"}
+                  showRetrieval={!!selectedProject} excerpt={excerpt} clearExcerpt={()=>setExcerpt(null)}
+                  openRules={!generalAsk||!!selectedProject&&selectedProject===workspace?.managedProjectId?()=>setSpacePanel({tab:"answers"}):undefined}
+                  onPrompt={text=>{if(question.trim())setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});else fillSuggestion(text)}}/>;
   return (
     <GiftContext.Provider value={(project,record)=>openSearchDestination({kind:"creation",record},project)}>
     <StudyLetter hidden={!!chatImageStudio || booting}/>
@@ -5379,7 +5434,7 @@ export default function App() {
       {bookRequest && native && <BookBoundary fallback={null}>
         <BookShelf start={bookRequest} projects={activeProjects} settings={settings} projectId={workspace?.managedProjectId ?? undefined}
           refresh={async () => { setIndexDirty(true); await refreshLibrary(); await refreshFiles(); }}
-          quit={bookQuit} close={() => {setBookRequest(undefined);window.dispatchEvent(new Event("inkstone:books-closed"))}} />
+          fromShelf={shelfActive} quit={bookQuit} close={() => {setBookRequest(undefined);window.dispatchEvent(new Event("inkstone:books-closed"))}} />
       </BookBoundary>}
       {quickNote && <QuickNote quitGuard={quickNoteGuard} library={libraryId ?? "default"} projects={activeProjects}
         current={workspace?.managedProjectId} close={()=>setQuickNote(false)}
@@ -5404,12 +5459,13 @@ export default function App() {
             title={sidebarToggleLabel}
             aria-expanded={!contextClosed}
             aria-controls="workspace-context-sidebar"
-            onClick={() => showTaskNavigation ? setTaskSidebarClosed(!contextClosed) : splitView ? setSplitSidebar(!contextClosed) : setSidebarClosed(!contextClosed)}
+            onClick={() => shelfActive ? collapseShelf(!shelfCollapsed) : workbenchOpen ? collapseChat(!chatCollapsed) : showTaskNavigation ? setTaskSidebarClosed(!contextClosed) : splitView ? setSplitSidebar(!contextClosed) : setSidebarClosed(!contextClosed)}
           >
             {contextClosed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
         )}
-        workspaceName={workspace?.name}
+        hidePanel={shelfActive}
+        workspaceName={shelfActive || workbenchOpen || planningVisible || companionOpen ? "" : workspace?.name}
         panelOpen={panelOpen}
         onToggle={() => {
           if (citationReturn) returnToCitation();
@@ -5455,10 +5511,15 @@ export default function App() {
         chat={()=>void navigateDesk(openGeneralAsk)}
         open={target=>void openFromSearch(target,workspace.managedProjectId??null).catch(fail)}/>}
       <div inert={!!desk}
-        className={`main-layout ${desk?"behind-desk":""} ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
+        className={`main-layout ${shelfActive?"shelf-active":""} ${desk?"behind-desk":""} ${focusedKnowledge && !companionOpen ? "assistant-expanded" : ""} ${workbenchOpen && !companionOpen ? "ask-workbench" : ""}`}
       >
         <WorkspaceRail location={[planningView, companionOpen, wikiOpen, workbenchOpen, panelOpen, panel, settingsOpen, indexOpen, workspace?.managedProjectId].join("/")}>
-          <SpaceNavigation key={booting ? "boot" : "ready"}
+          <SpaceNavigation booksOpen={shelfActive}
+            onBooks={native ? () => {
+              if(navigationBlocked() || !inputReady()) return;
+              syncEditor(); setCompanionOpen(false); setShelfActive(true);
+            } : undefined}
+            key={booting ? "boot" : "ready"}
             disabled={busy || booting || citationOpening}
             generalDisabled={generalBusy || citationOpening || !settings}
             tasksOpen={planningVisible && planningView === "tasks" && !wikiOpen && !(panelOpen && panel === "search")}
@@ -5478,6 +5539,7 @@ export default function App() {
               !companionOpen && panelOpen && panel === "search" && !wikiOpen
             }
             onHome={() => {
+              setShelfActive(false);
               if (workbenchOpen && !generalAsk) { returnFromDocumentChat(); return; }
               void leaveGeneralForDocument().then((ready) => {
                 if (!ready) return;
@@ -5488,11 +5550,15 @@ export default function App() {
             }}
             onTasks={() => {setWikiOpen(false);void openPlanning("tasks");}}
             onCalendar={() => {setWikiOpen(false);void openPlanning("calendar");}}
-            onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => setFocusQuestion(true) : openGeneralAsk) : undefined}
+            onGeneralAsk={enableGeneralAsk ? (workbenchOpen && !generalAsk ? () => {setShelfActive(false);setFocusQuestion(true)} : openGeneralAsk) : undefined}
             companionOpen={companionOpen}
             onCompanion={native ? openCompanion : undefined}
             onSearch={showQuickSearch}
           />
+          <button className="icon-button ink-theme" aria-label={t("切换深浅外观","Toggle light and dark")}
+            onClick={()=>setAppearance(globalThis.document.documentElement.dataset.theme==="dark" ? "light":"dark")}>
+            <Sun size={17}/><Moon size={17}/>
+          </button>
           <button
             className="icon-button workspace-rail-settings"
             aria-label={msg("模型与设置")}
@@ -5502,14 +5568,15 @@ export default function App() {
             <Settings2 size={17} /><span className="rail-caption">{t("设置","Settings")}</span>
           </button>
         </WorkspaceRail>
-        {showTaskNavigation && (
+        {shelfActive && <Shelf open={setBookRequest} collapsed={shelfCollapsed}/>}
+        {!shelfActive && showTaskNavigation && (
           <aside id="workspace-context-sidebar" className="sidebar sidebar-compact task-context" hidden={taskSidebarClosed} aria-label={t("任务导航", "Task navigation")}>
             <div className="space-sidebar-heading"><strong>{t("任务", "Tasks")}</strong></div>
             <div className="task-context-views" ref={setTaskNavigation} />
             {planningPicker}
           </aside>
         )}
-        {!planningVisible && <aside id="workspace-context-sidebar"
+        {!shelfActive && !planningVisible && <aside id="workspace-context-sidebar"
           className="sidebar sidebar-compact"
           aria-label={
             companionOpen
@@ -5520,7 +5587,7 @@ export default function App() {
           }
           hidden={contextClosed}
         >
-          {!companionOpen && (
+          {!companionOpen && (workbenchOpen || !workspace?.managedProjectId) && (
             <div className="space-sidebar-heading">
               <strong>{workbenchOpen ? msg("问答") : msg("文档")}</strong>
             </div>
@@ -5531,7 +5598,7 @@ export default function App() {
               ref={setCompanionNavigation}
             />
           ) : workbenchOpen ? (
-            <ConversationSidebar
+            <ConversationSidebar onCompanion={native ? openCompanion : undefined}
               controller={assistant}
               running={id => [...liveAnswers.current.values()].some(run => run.conversationId === id)}
               disabled={composerLocked || sourceBusy || editingQuestion}
@@ -5586,7 +5653,7 @@ export default function App() {
                   </div>
                 )}
               </div>
-              <div className="sidebar-bottom space-footer">
+              {(!workspace?.managedProjectId || !native) && <div className="sidebar-bottom space-footer">
                 <details className="space-advanced">
                   <summary>{msg("空间与文件")}</summary>
                   <div>
@@ -5642,18 +5709,15 @@ export default function App() {
                     )}
                   </div>
                 </details>
-                {native ? <button className="local-note" title={t("本机电子书 · EPUB","Local books · EPUB")}
-                  disabled={busy || booting} onClick={() => setBookRequest({})}>
-                  <BookShelfIcon size={15} aria-hidden="true"/>{t("电子书","Books")}
-                </button> : <span className="local-note" title={msg("文档保存在本机")}>
+                {!native && <span className="local-note" title={msg("文档保存在本机")}>
                   <ShieldCheck size={12} aria-hidden="true" />
                   {msg("本机存储")}
                 </span>}
-              </div>
+              </div>}
             </>
           )}
         </aside>}
-        {hasContextSidebar && !contextClosed && (
+        {!shelfActive && hasContextSidebar && !contextClosed && (
           <div
             className="sidebar-resizer"
             role="separator"
@@ -5667,11 +5731,11 @@ export default function App() {
                     : msg("调整文档列表宽度")
             }
             aria-orientation="vertical"
-            aria-valuemin={240}
-            aria-valuemax={420}
+            aria-valuemin={208}
+            aria-valuemax={360}
             aria-valuenow={sidebarWidth}
             title={t("方向键调整，Home / End 到边界，双击重置","Arrow keys resize, Home / End set limits, double-click to reset")}
-            onDoubleClick={()=>setSidebarWidth(272)}
+            onDoubleClick={()=>setSidebarWidth(Math.min(300,Math.max(208,Math.round(window.innerWidth*.198))))}
             onLostPointerCapture={()=>{sidebarDrag.current=null}}
             tabIndex={0}
             onPointerDown={(e) => {
@@ -5685,8 +5749,8 @@ export default function App() {
               if (start)
                 setSidebarWidth(
                   Math.max(
-                    240,
-                    Math.min(420, start.width + e.clientX - start.x),
+                    208,
+                    Math.min(360, start.width + e.clientX - start.x),
                   ),
                 );
             }}
@@ -5699,13 +5763,13 @@ export default function App() {
               sidebarDrag.current = null;
             }}
             onKeyDown={(e) => {
-              if(e.key==="Home"||e.key==="End"){e.preventDefault();setSidebarWidth(e.key==="Home"?240:420);return;}
+              if(e.key==="Home"||e.key==="End"){e.preventDefault();setSidebarWidth(e.key==="Home"?208:360);return;}
               if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                 e.preventDefault();
                 setSidebarWidth((w) =>
                   Math.max(
-                    240,
-                    Math.min(420, w + (e.key === "ArrowRight" ? 20 : -20)),
+                    208,
+                    Math.min(360, w + (e.key === "ArrowRight" ? 12 : -12)),
                   ),
                 );
               }
@@ -6589,7 +6653,7 @@ export default function App() {
                   onDock={generalAsk && canDock && !docked ? ()=>setGeneralDock(true) : undefined}
                   onExpand={docked ? ()=>setGeneralDock(false) : workbenchOpen ? closeKnowledge : expandDocumentChat}
                   onNew={() => void newConversation()}
-                  showNew={!workbenchOpen || sidebarClosed}
+                  showNew={!workbenchOpen || chatCollapsed}
                   onActivate={activateConversation}
                   onError={fail}
                   onUseHistory={
@@ -6603,17 +6667,7 @@ export default function App() {
                   }
                 />
                 {!generalAsk && retrievalControls}
-                {native && <ReadingBar webAccess={webBlocked ? "blocked" : localOnlyTurn ? "off" : "enabled"} mode={retrievalMode} setMode={setRetrievalMode}
-                  reading={reading} setReading={reading=>setOverrides({...turnRules,reading})} rules={rules} settings={settings}
-                  model={modelOverride} setModel={model=>settings?.modelCatalog?conversationModel.choose(model):setOverrides({...turnRules,model})}
-                  manageModels={ref=>{setSuggestedChat(ref);setSettingsOpen(true)}} dismissModels={()=>setFocusQuestion(true)}
-                  space={generalAsk && selectedProject ? libraryView.projects.find(p=>p.id===selectedProject)?.title??t("所选空间","Selected space"):undefined}
-                  withSources={!generalAsk || !!selectedProject || !!draftContext.sources?.attachments?.length}
-                  lockedSource={!!topicScope||!!draftContext.sources?.image || (generalAsk && !selectedProject)}
-                  disabled={chatBusy||composerLocked||effective.loading} vision={draftContext.sources?.image?.mode==="vision"}
-                  showRetrieval={!!selectedProject} excerpt={excerpt} clearExcerpt={()=>setExcerpt(null)}
-                  openRules={!generalAsk||!!selectedProject&&selectedProject===workspace?.managedProjectId?()=>setSpacePanel({tab:"answers"}):undefined}
-                  onPrompt={text=>{if(question.trim())setSuggested({text,draft:question,scope:suggestionScope,conversation:assistant.conversation?.id});else fillSuggestion(text)}}/>}
+                {!generalAsk && readingBar}
                 {decisionContext.dialog}
                 {personal.dialog}
                 {preferencesOpen && (workspace || generalAsk) && (
@@ -7080,6 +7134,7 @@ export default function App() {
                     </section>
                   )}
                   <div className="composer-send-row">
+                    {generalAsk && readingBar}
                     {chatBusy && question.trim() && <span>{msg("下一问草稿自动保存")} · {t("待手动发送","Send manually")}</span>}
                     {chatBusy ? (
                       <button
@@ -7159,8 +7214,18 @@ export default function App() {
         setVisionReview(undefined);
         void ask(retry ? { retry, editedQuestion, model: retryModel } : undefined, { documentId: photo.id, baseUrl:visionTarget?.address??baseUrl, model, previewHash, ...(visionTarget?{reference:visionTarget.reference}:{}) }, intent).then(ok => finishEdit?.(!!ok), () => finishEdit?.(false));
       }}/>}
+      {native && !booting && !startupError && <MiniChat scopeKey={JSON.stringify([assistant.workspaceKey,currentAssistantScope()])} conversation={assistant.conversation} general={generalAsk}
+        draft={question}
+        onDraft={text=>{questionRef.current=text;setQuestion(text);saveAssistantDraft(currentAssistantScope(),text)}}
+        requireReview={!!(draftContext.sources || draftContext.branch || historyBackground || containsUrl(question) || excerpt || topicScope || decisionContext.request)}
+        disabled={composerLocked||assistant.loading||editingQuestion||sourceBusy||documentScopeMissing||(!workspace&&!generalAsk)}
+        running={chatBusy} liveText={chatBusy ? answer : undefined} model={reviewTarget?.model}
+        visible={!desk&&!shelfActive&&panelOpen&&panel==="ask"&&!companionOpen}
+        onExpand={()=>{if(desk){void navigateDesk(openGeneralAsk);return} setShelfActive(false);setCompanionOpen(false); if(generalAsk){setGeneralDock(false);setPanel("ask");setPanelOpen(true);setFocusQuestion(true)}else if(workspace){expandDocumentChat()}else void openGeneralAsk()}}
+        onSend={()=>void ask()} onStop={()=>void stopChat()}/>}
       {settingsOpen && settings && (
         <SettingsModal
+          onCompanion={native ? ()=>{setSettingsOpen(false);setFocusedModelService(undefined);setSettingsFromFirstUse(false);openCompanion()} : undefined}
           projects={libraryView.projects}
           initialTab={settingsFromFirstUse ? "chat" : undefined}
           chatSetupOnly={settingsFromFirstUse}

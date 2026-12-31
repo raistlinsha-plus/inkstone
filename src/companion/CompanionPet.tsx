@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { BookOpen, Feather, Heart, Moon, X } from "lucide-react";
+import { BookOpen, Feather, Heart, MessageCircle, Moon, X } from "lucide-react";
 import CharacterSprite from "./CharacterSprite";
 import { characterProfiles, type CharacterId } from "./types";
 import { isImeEvent } from "../platform/ime";
@@ -37,7 +37,7 @@ type PetProps = {
   busy: boolean;
   onQuiet: () => void;
   onHide: () => void;
-  onStories: () => void;
+  onMiniChat: () => void;
   onRecord: () => void;
   recordDisabled?: boolean;
   recordPanel?: ReactNode;
@@ -146,7 +146,7 @@ export default function CompanionPet({
   busy,
   onQuiet,
   onHide,
-  onStories,
+  onMiniChat,
   onRecord,
   recordDisabled,
   recordPanel,
@@ -535,8 +535,8 @@ export default function CompanionPet({
                 }}>
                   <BookOpen size={14}/> {compact?translate("自动大小","Auto size"):translate("收为书签","Use bookmark")}
                 </button>
-                <button type="button" onClick={onStories}>
-                  <BookOpen size={14} /> {msg("故事")}
+                <button type="button" onClick={onMiniChat}>
+                  <MessageCircle size={14} /> {translate("迷你助手","Mini assistant")}
                 </button>
                 <button
                   type="button"

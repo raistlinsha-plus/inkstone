@@ -138,6 +138,7 @@ test("copies only the chosen question, reply or code, keeping the cited export s
   }
   expect(writeText).toHaveBeenCalledTimes(3);
   expect(onCopy).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button",{name:"下一版"})).toBeNull();
   const more = screen.getByRole("button", { name: "更多回答操作" });
   fireEvent.click(more);
   fireEvent.click(screen.getByRole("button", { name: "复制 Markdown 与来源" }));
@@ -374,6 +375,8 @@ test("labels multiple answers and their states in the active interface language"
     expect(alternatives.textContent).toContain("1/2 · Done");
     expect(alternatives.textContent).toContain("2/2 · Stopped");
     expect(screen.getByText("Selected 1 of 2")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button",{name:"Previous version"}).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button",{name:"Next version"}).disabled).toBe(false);
   } finally {
     setLanguagePreference("zh-CN");
   }
@@ -384,6 +387,7 @@ test("organizing an answer carries its selected candidate and original provenanc
   const organize = vi.fn();
   const external = { id: "web", kind: "web" as const, label: "Published note", citation: 1 };
   timeline({ finishReason:"stop", text:"Review the plan [1].", externalSources:[external], sources:[] } as unknown as ChatResponse, vi.fn(), vi.fn(), false, organize);
+  fireEvent.click(screen.getByRole("button", {name:"更多回答操作"}));
   fireEvent.click(screen.getByRole("button", {name:"整理到工作台"}));
   expect(organize).toHaveBeenCalledWith(expect.objectContaining({id:"turn"}),expect.objectContaining({id:"answer"}),
     expect.objectContaining({text:"Review the plan [1].", externalSources:[external]}));

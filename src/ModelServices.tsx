@@ -1,21 +1,40 @@
 import {
   readChecks,
+  rebaseAdditions,
+  mergeBatch,
+  directoryFrom,
+  type Batch,
+  type DirectorySnapshot,
+  type DirectoryReceipt,
   saveChecks,
   updateAssignments,
   type Check as ProbeCheck,
 } from "./modelLibrary";
+import StoredModels from "./StoredModels";
 import { ModelChoiceList } from "./ModelChoiceList";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   LoaderCircle,
+  CircleGauge,
+  Cloud,
+  Monitor,
+  Star,
+  SlidersHorizontal,
+  PanelTop,
+  Boxes,
+  ListFilter,
   Plus,
   RefreshCw,
   Search,
-  Server,
   X,
 } from "lucide-react";
 import ModalDialog from "./ModalDialog";
@@ -54,6 +73,7 @@ export default function ModelServices({
   value,
   firstUse,
   focusService,
+  onCompanion,
   suggestedChat,
   onClose,
   onSave,
@@ -62,6 +82,7 @@ export default function ModelServices({
   value: Settings;
   firstUse: boolean;
   focusService?: string;
+  onCompanion?: () => void;
   suggestedChat?: string;
   onClose: () => void;
   onSave: (s: Settings) => void;
@@ -74,8 +95,8 @@ export default function ModelServices({
   };
 }) {
   const { t } = useLocale();
-  const initial = value.modelCatalog!;
-  const [originalCatalog] = useState<ModelCatalog>(() => {
+  const [initial, setInitial] = useState(value.modelCatalog!);
+  const [originalCatalog, setOriginalCatalog] = useState<ModelCatalog>(() => {
     const c = structuredClone(initial);
     if (
       !c.services.length ||
@@ -123,7 +144,7 @@ export default function ModelServices({
   );
   const modelInput = useRef<HTMLInputElement>(null);
   const [directories, setDirectories] = useState<
-    Record<string, { ids: string[]; previous: string[] }>
+    Record<string, DirectorySnapshot>
   >({});
   const directory = directories[selected];
   const [inLibrary, setLibrary] = useState(false);
@@ -134,7 +155,12 @@ export default function ModelServices({
       libraryTrigger.current?.focus({ preventScroll: true }),
     );
   }
-  const [modelFilter, setModelFilter] = useState("");
+  const [enabledOnly, setEnabledOnly] = useState(false);
+  const generation = useRef(0);
+  const [receipts, setReceipts] = useState<
+    Record<string, { at: number; elapsed: number; ok: boolean }>
+  >({});
+  const receipt = receipts[selected];
   const [discoveryFilter, setDiscoveryFilter] = useState("");
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [imageTest, setImageTest] = useState<{
@@ -153,11 +179,14 @@ export default function ModelServices({
   const locked = !!busy || advanced.busy;
   // Service definitions and advanced parameters have separate save commands.
   // Keep navigation available, but never silently drop or submit the other draft.
+  const changed = useMemo(
+    () =>
+      catalog !== originalCatalog &&
+      JSON.stringify(catalog) !== JSON.stringify(originalCatalog),
+    [catalog, originalCatalog],
+  );
   const serviceEdited =
-    !!pendingModel ||
-    Object.keys(keys).length > 0 ||
-    (catalog !== originalCatalog &&
-      JSON.stringify(catalog) !== JSON.stringify(originalCatalog));
+    !!pendingModel || Object.keys(keys).length > 0 || changed;
   const otherDraft = showAdvanced ? serviceEdited : advanced.dirty;
   const back = () => {
     restoreFocus.current = true;
@@ -193,7 +222,21 @@ export default function ModelServices({
         (x) => x.model.reference === catalog.defaults[role],
       ),
   );
+  const checking = busy === "discover" || busy === "connection";
+  function stopProbe() {
+    generation.current++;
+    setBusy("");
+    setStatus(t("已停止测试", "Stopped"));
+    void invoke("cancel_provider_test").catch(() => {});
+  }
   function resetProbes() {
+    if (busy && busy !== "save") stopProbe();
+    setReceipts((prev) => {
+      const next = { ...prev };
+      delete next[selected];
+      return next;
+    });
+    setError("");
     const present = new Set(
       [...(service?.models ?? []), ...(original?.models ?? [])].map(
         (m) => m.reference,
@@ -259,15 +302,12 @@ export default function ModelServices({
     setError("");
   }
   function update(patch: Partial<ModelService>) {
-    if (!service) return;
+    if (!service || (busy && !checking)) return;
     if (patch.address !== undefined && patch.address !== service.address) {
       const next = { ...keys };
       delete next[service.id];
       resetProbes();
       setKeys(next);
-
-      setDiscoveryFilter("");
-      setImageTest(null);
     }
     change({
       ...catalog,
@@ -278,74 +318,124 @@ export default function ModelServices({
   }
   function focus(id: string) {
     setLibrary(false);
-    setModelFilter("");
     setShowAdvanced(false);
     setDefaults(false);
     setImageTest(null);
+    setStatus("");
+    setError("");
     if (selected === id) return;
     setMainChat("");
     setSelected(id);
 
     setDiscoveryFilter("");
-    setStatus("");
-    setError("");
   }
   function addService() {
+    if (busy) return;
+    if (catalog.services.length >= 64) {
+      setError(t("最多添加 64 个服务。", "Up to 64 providers."));
+      return;
+    }
+    setEnabledOnly(false);
     const s = blank();
     change({ ...catalog, services: [...catalog.services, s] });
     setSearch("");
     focus(s.id);
   }
-  async function probe(kind: ModelUse | "discover", id = "") {
+  async function probe(kind: ModelUse | "discover" | "connection", id = "") {
     if (!service || busy) return;
     const outgoing = {
       ...service,
       address: service.address.trim(),
       name: service.name.trim(),
     };
-    if (!outgoing.name) {
-      try {
-        outgoing.name = new URL(outgoing.address).hostname;
-        update({ name: outgoing.name });
-      } catch {
-        setError(t("请填写完整的服务地址", "Enter the full provider URL"));
+    try {
+      const endpoint = new URL(outgoing.address);
+      const local = ["localhost", "127.0.0.1", "[::1]"].includes(
+        endpoint.hostname,
+      );
+      if (
+        endpoint.username ||
+        endpoint.password ||
+        endpoint.search ||
+        endpoint.hash ||
+        (endpoint.protocol !== "https:" &&
+          !(local && endpoint.protocol === "http:"))
+      ) {
+        setError(
+          t(
+            "请使用不含凭据和查询参数的 HTTPS 地址。本机服务可使用 HTTP。",
+            "Use HTTPS without credentials or query parameters. Local services also support HTTP.",
+          ),
+        );
         return;
       }
+      if (!outgoing.name) {
+        outgoing.name = endpoint.hostname;
+        update({ name: outgoing.name });
+      }
+    } catch {
+      setError(t("请填写完整的服务地址", "Enter the full provider URL"));
+      return;
     }
+    const ticket = ++generation.current;
+    const listing = kind === "discover" || kind === "connection";
     const trigger = document.activeElement;
-    setBusy(kind + " " + id);
+    setBusy(listing ? kind : kind + " " + id);
     setImageTest(null);
     setStatus("");
     setError("");
     const start = performance.now();
     try {
-      const result = await invoke<string[]>("model_catalog_probe", {
-        service: outgoing,
-        model: id,
-        usage: kind,
-        key: keys[service.id] ?? null,
-      });
-      if (kind === "discover") {
-        if (!result.length) {
+      const result = await invoke<DirectoryReceipt | string[]>(
+        "model_catalog_probe",
+        {
+          service: outgoing,
+          model: id,
+          usage: listing ? "discover" : kind,
+          key: keys[service.id]?.trim() ?? null,
+        },
+      );
+      if (ticket !== generation.current) return;
+      if (listing) {
+        const elapsed = Math.round(performance.now() - start),
+          at = Date.now();
+        const page = directoryFrom(result);
+        setReceipts((prev) => ({
+          ...prev,
+          [selected]: { at, elapsed, ok: true },
+        }));
+        if (!page.ids.length) {
           setError(
             t(
               "可选模型为空，请手动输入模型 ID。",
               "No models returned. Enter a model ID manually.",
             ),
           );
+          if (!inLibrary)
+            setDirectories((prev) => {
+              const next = { ...prev };
+              delete next[selected];
+              return next;
+            });
+
           return;
         }
         setDirectories((current) => ({
           ...current,
-          [selected]: { ids: result, previous: current[selected]?.ids ?? [] },
+          [selected]: {
+            ...page,
+            at,
+            elapsed,
+            previous: current[selected]?.ids ?? [],
+          },
         }));
-        setLibrary(true);
+        if (kind === "discover") setLibrary(true);
         setStatus(
           t("可选模型", "Available models") +
             " · " +
-            result.length +
+            page.ids.length +
             " · " +
-            Math.round(performance.now() - start) +
+            elapsed +
             " ms",
         );
       } else {
@@ -354,27 +444,54 @@ export default function ModelServices({
           id +
             " · " +
             t("连接成功", "Connection successful") +
-            (serviceEdited ? t(" · 已连通，尚未保存"," · Connected, changes not saved") : "") +
+            (serviceEdited
+              ? t(" · 已连通，尚未保存", " · Connected, changes not saved")
+              : "") +
             " · " +
             Math.round(performance.now() - start) +
             " ms",
         );
       }
     } catch (e) {
-      if (kind !== "discover")
+      if (ticket !== generation.current) return;
+      if (listing) {
+        setReceipts((prev) => ({
+          ...prev,
+          [selected]: {
+            at: Date.now(),
+            elapsed: Math.round(performance.now() - start),
+            ok: false,
+          },
+        }));
+      } else
         record(
           id,
           kind,
           /鉴权失败|401|403/.test(String(e)) ? "denied" : "failed",
         );
+      const problem = String(e);
+      const hint = /鉴权失败|401|403/.test(problem)
+        ? t(
+            "请核对密钥与服务权限。",
+            "Check this provider’s key and permissions.",
+          )
+        : /请求受限|429/.test(problem)
+          ? t("请求受限，请稍后重试。", "Rate limited. Retry later.")
+          : listing && /404|找不到 API/.test(problem)
+            ? t(
+                "服务未提供模型目录，请核对地址或手动添加 ID。",
+                "No directory available. Check the URL or enter an ID manually.",
+              )
+            : systemMessage(problem);
       setError(
         (id ? id + " · " : "") +
-          systemMessage(String(e)) +
+          hint +
           " · " +
           Math.round(performance.now() - start) +
           " ms",
       );
     } finally {
+      if (ticket !== generation.current) return;
       setBusy("");
       requestAnimationFrame(() => {
         if (
@@ -403,25 +520,6 @@ export default function ModelServices({
     update({ models });
     const name = ids[0];
     if (add) {
-      if (
-        ["vision", "video", "generation", "edit"].includes(usage) &&
-        !catalog.defaults[usage] &&
-        service.enabled
-      ) {
-        const reference = models.find((m) => m.id === name)!.reference;
-        setEmbedAccepted(false);
-        setPendingIndexChange(false);
-        setCatalog((c) => ({
-          ...c,
-          defaults: { ...c.defaults, [usage]: reference },
-        }));
-        setStatus(
-          t(
-            "已设为该用途的默认模型，可在「默认模型」更改。",
-            "Set as the default for this use. Change it in Default models.",
-          ),
-        );
-      }
       if (firstUse || name === modelId.trim()) editModel({ id: "" });
       if (firstUse && usage === "chat") {
         setMainChat(name);
@@ -429,6 +527,28 @@ export default function ModelServices({
       }
     } else if (ids.includes(mainChat)) setMainChat("");
   }
+  function confirmPicks(picks: Batch) {
+    if (!service || busy || !picks.size) return;
+    const models = mergeBatch(service, picks, original);
+    if (models.length > 512) return;
+    if (firstUse) {
+      const id = picks.keys().next().value;
+      if (!id) return;
+      assign([id], true);
+    } else {
+      update({ models });
+      setStatus(
+        t(
+          "已加入草稿，保存设置后生效",
+          "Added to draft. Save settings to apply.",
+        ) +
+          " · " +
+          picks.size,
+      );
+    }
+    exitLibrary();
+  }
+
   function addModel(id: string) {
     if (id.trim()) assign([id.trim()], true);
   }
@@ -522,10 +642,7 @@ export default function ModelServices({
           )
         )
           delete next.defaults[u];
-      if (
-        firstUse ||
-        (!initial.defaults.chat && !next.defaults.chat && selected)
-      ) {
+      if (firstUse) {
         const hit = next.services
           .find((s) => s.id === selected && s.enabled)
           ?.models.find(
@@ -558,10 +675,48 @@ export default function ModelServices({
           ),
         );
       }
-      const saved = await invoke<Settings>("model_catalog_save", {
-        catalog: next,
-        keys,
-      });
+      const saved = await invoke<Settings | { latest: Settings }>(
+        "model_catalog_save",
+        {
+          catalog: next,
+          keys,
+        },
+      );
+      if ("latest" in saved) {
+        const latest = saved.latest.modelCatalog;
+        const merged =
+          latest && !firstUse && !Object.keys(keys).length
+            ? rebaseAdditions(initial, catalog, latest)
+            : null;
+        if (!merged || !latest) {
+          setError(
+            t(
+              "其他窗口已更新设置。当前草稿未覆盖新配置，请记录更改并重新打开设置。",
+              "Another window saved changes. Nothing was overwritten. Note your edits and reopen settings.",
+            ),
+          );
+          return;
+        }
+        if (!merged.services.some((s) => s.id === selected)) {
+          focus(merged.services[0].id);
+          setSearch("");
+          setEnabledOnly(false);
+        }
+        setInitial(latest);
+        setOriginalCatalog(latest);
+        change(merged);
+        setChecks(readChecks(latest.revision));
+        setDirectories({});
+        setReceipts({});
+        setImageTest(null);
+        setError(
+          t(
+            "其他窗口已更新设置。已将新增模型和用途合入最新草稿，请核对后再次保存。",
+            "Additions merged into the latest draft. Review the changes and save again.",
+          ),
+        );
+        return;
+      }
       if (saved.modelCatalog) saveChecks(saved.modelCatalog.revision, verified);
       onSave(saved);
     } catch (e) {
@@ -570,6 +725,43 @@ export default function ModelServices({
       setBusy("");
     }
   }
+  const shownProviders = catalog.services.filter(
+    (s) =>
+      (!enabledOnly || s.enabled) &&
+      (s.name + " " + s.address)
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const directoryIds = useMemo(
+    () => (directory ? new Set(directory.ids) : null),
+    [directory],
+  );
+  const activeDefaults =
+    service?.models.flatMap((m) =>
+      m.uses.filter((u) => catalog.defaults[u] === m.reference),
+    ) ?? [];
+  const showDefaults = () => {
+    setShowAdvanced(false);
+    setLibrary(false);
+    setDefaults(true);
+    setError("");
+    setStatus("");
+  };
+  const goToDefaults = () => {
+    showDefaults();
+    setError(
+      t(
+        "请先在默认模型中改选其他模型，或明确选择未指定。",
+        "Choose a replacement default or explicitly unassign it first.",
+      ),
+    );
+  };
+  const ownerIcon = (address: string) =>
+    /^(https?:\/\/)(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(address) ? (
+      <Monitor size={16} />
+    ) : (
+      <Cloud size={16} />
+    );
   const roleName = (u: ModelUse) => t(...useNames[u]);
   return (
     <ModalDialog
@@ -603,79 +795,59 @@ export default function ModelServices({
           )}
         </p>
       )}
-      <fieldset disabled={locked} className="mc-fields">
+      <fieldset disabled={locked && !checking} className="mc-fields">
         <div className="mc-body">
-          <nav aria-label={t("模型服务", "Model services")} className="mc-nav">
-            <div className="mc-nav-header">
-              <b>{t("模型服务", "Model services")}</b>
+          <nav
+            aria-label={t("设置分类", "Settings sections")}
+            className="mc-pages"
+          >
+            <button
+              type="button"
+              disabled={locked}
+              className="mc-row"
+              aria-current={!defaults && !showAdvanced ? "page" : undefined}
+              onClick={() => focus(selected)}
+            >
+              <Cloud size={16} />
+              {t("模型服务", "Model services")}
+            </button>
+            <button
+              type="button"
+              disabled={locked}
+              className="mc-row"
+              aria-current={defaults && !showAdvanced ? "page" : undefined}
+              onClick={showDefaults}
+            >
+              <Boxes size={16} />
+              {t("默认模型", "Default models")}
+            </button>
+            {!firstUse && onCompanion && (
               <button
                 type="button"
-                className="icon-button"
-                title={t("添加服务", "Add provider")}
-                aria-label={t("添加服务", "Add provider")}
-                disabled={advanced.dirty}
-                onClick={addService}
+                className="mc-row"
+                disabled={locked}
+                onClick={() => {
+                  if (serviceEdited || advanced.dirty) {
+                    setError(
+                      t(
+                        "请先保存当前设置后再进入同伴设置。",
+                        "Save the current changes before opening companion settings.",
+                      ),
+                    );
+                    if (showAdvanced) setShowAdvanced(false);
+                    return;
+                  }
+                  onCompanion();
+                }}
               >
-                <Plus size={16} />
+                <PanelTop size={16} />
+                {t("迷你助手与同伴", "Mini assistant & companion")}
               </button>
-            </div>
-            <label className="mc-search">
-              <Search size={14} />
-              <input
-                aria-label={t("查找服务", "Find a provider")}
-                placeholder={t("查找服务…", "Find provider…")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <div className="mc-list">
-              {catalog.services
-                .filter((s) =>
-                  s.name
-                    .toLocaleLowerCase()
-                    .includes(search.toLocaleLowerCase()),
-                )
-                .map((s) => (
-                  <button
-                    type="button"
-                    key={s.id}
-                    className="mc-row"
-                    aria-current={
-                      s.id === selected && !defaults && !showAdvanced
-                        ? "page"
-                        : undefined
-                    }
-                    onClick={() => focus(s.id)}
-                  >
-                    <Server size={15} />
-                    <span>{s.name || t("新服务", "New provider")}</span>
-                    {s.enabled && (
-                      <span
-                        aria-hidden="true"
-                        className="mc-enabled"
-                        title={t("已启用", "Enabled")}
-                      />
-                    )}
-                    {!s.enabled && <small>{t("已停用", "Off")}</small>}
-                  </button>
-                ))}
-            </div>
-            <button
-              className="mc-row mc-default"
-              aria-current={defaults && !showAdvanced ? "page" : undefined}
-              onClick={() => {
-                setShowAdvanced(false);
-                setLibrary(false);
-                setDefaults(true);
-                setError("");
-                setStatus("");
-              }}
-            >
-              {t("默认模型", "Default models")}
-              <ChevronRight size={15} />
-            </button>
+            )}
             {!firstUse && (
               <button
+                type="button"
+                disabled={locked}
                 className="mc-row"
                 ref={advancedLink}
                 aria-current={showAdvanced ? "page" : undefined}
@@ -684,31 +856,94 @@ export default function ModelServices({
                   setShowAdvanced(true);
                 }}
               >
-                <span>{t("工作台与高级设置", "Workbench and advanced settings")}<small className="settings-hint" aria-hidden>{t("外观、语言、联网与隐私","Theme, language, web and privacy")}</small></span>
-                <ChevronRight size={15} />
+                <SlidersHorizontal size={16} />
+                <span>
+                  {t("工作台与高级设置", "Workbench and advanced settings")}
+                  <small className="settings-hint" aria-hidden>
+                    {t(
+                      "外观、语言、联网与隐私",
+                      "Theme, language, web and privacy",
+                    )}
+                  </small>
+                </span>
               </button>
             )}
           </nav>
-          {inLibrary && directory && service && (
-            <ModelChoiceList
-              key={selected}
-              ids={directory.ids}
-              previous={directory.previous}
-              usage={usage}
-              service={service}
-              original={original}
-              firstUse={firstUse}
-              assign={assign}
-              setUsage={(usage) => editModel({ usage })}
-              onBack={exitLibrary}
-              onRefresh={() => void probe("discover")}
-              filter={discoveryFilter}
-              setFilter={setDiscoveryFilter}
-            />
-          )}
+          <nav
+            hidden={showAdvanced}
+            aria-label={t("模型服务", "Model services")}
+            className="mc-nav"
+          >
+            <div className="mc-nav-header">
+              <b>{t("模型服务商", "Providers")}</b>
+              <button
+                type="button"
+                className="icon-button"
+                title={t("添加服务", "Add provider")}
+                aria-label={t("添加服务", "Add provider")}
+                disabled={advanced.dirty || locked}
+                onClick={addService}
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <label className="mc-search mc-find">
+              <Search size={14} />
+              <input
+                type="search"
+                aria-label={t("查找服务", "Find a provider")}
+                placeholder={t("查找服务…", "Find provider…")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="mc-filter"
+              aria-pressed={enabledOnly}
+              onClick={() => setEnabledOnly((v) => !v)}
+            >
+              <ListFilter size={13} />
+              {t("仅已启用", "Enabled only")}
+            </button>
+            <div className="mc-list">
+              {shownProviders.map((s) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  className="mc-row"
+                  title={s.name}
+                  disabled={locked}
+                  aria-current={
+                    s.id === selected && !defaults && !showAdvanced
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => focus(s.id)}
+                >
+                  <span className="mc-avatar">{ownerIcon(s.address)}</span>
+                  <span>{s.name || t("新服务", "New provider")}</span>
+                  {s.enabled ? (
+                    <span
+                      aria-hidden="true"
+                      className="mc-enabled"
+                      title={t("已启用", "Enabled")}
+                    />
+                  ) : (
+                    <small>{t("已停用", "Off")}</small>
+                  )}
+                </button>
+              ))}
+              {!shownProviders.length && (
+                <p className="mc-empty">
+                  {t("没有匹配的服务", "No matching providers")}
+                </p>
+              )}
+            </div>
+          </nav>
           <fieldset
             className="mc-content"
-            hidden={showAdvanced || inLibrary}
+            hidden={showAdvanced}
             disabled={advanced.dirty}
           >
             {defaults ? (
@@ -774,15 +1009,25 @@ export default function ModelServices({
             ) : (
               service && (
                 <>
-                  <div className="mc-title">
-                    <h3>
+                  <div className="mc-title mc-provider-head">
+                    <span className="mc-avatar">
+                      {ownerIcon(service.address)}
+                    </span>
+                    <h3 title={service.name}>
                       {service.name || t("添加模型服务", "Add model provider")}
                     </h3>
                     <label className="mc-check">
                       <input
                         type="checkbox"
                         checked={service.enabled}
-                        onChange={(e) => update({ enabled: e.target.checked })}
+                        disabled={checking}
+                        onChange={(e) => {
+                          if (!e.target.checked && activeDefaults.length) {
+                            goToDefaults();
+                            return;
+                          }
+                          update({ enabled: e.target.checked });
+                        }}
                       />
                       {t("启用", "Enabled")}
                     </label>
@@ -819,9 +1064,14 @@ export default function ModelServices({
                       )}
                     </p>
                   )}
-                  {!/^Win/.test(navigator.platform) && <p className="mc-use-note">
-                    {t("密钥以明文保存在本机，当前 Mac 账户可读。空间备份不含密钥。","Keys are stored as plain text, readable by this Mac account. Space backups exclude keys.")}
-                  </p>}
+                  {!/^Win/.test(navigator.platform) && (
+                    <p className="mc-use-note">
+                      {t(
+                        "密钥以明文保存在本机，当前 Mac 账户可读。空间备份不含密钥。",
+                        "Keys are stored as plain text, readable by this Mac account. Space backups exclude keys.",
+                      )}
+                    </p>
+                  )}
                   <div className="mc-endpoint-fields">
                     <label className="mc-label">
                       {t("服务名称", "Provider name")}
@@ -847,35 +1097,65 @@ export default function ModelServices({
                       />
                     </label>
                   </div>
-                  <label className="mc-label">
-                    API Key
-                    <input
-                      type="password"
-                      autoComplete="off"
-                      value={keys[service.id] ?? ""}
-                      placeholder={
-                        service.hasKey &&
-                        initial.services.find((s) => s.id === selected)
-                          ?.address === service.address
-                          ? t(
-                              "已保存，留空以保留",
-                              "Saved; leave blank to keep",
-                            )
-                          : t(
-                              "本地免密服务可留空",
-                              "Optional for keyless local services",
-                            )
-                      }
-                      onChange={(e) => {
-                        const next = { ...keys };
-                        if (e.target.value) next[service.id] = e.target.value;
-                        else delete next[service.id];
-                        resetProbes();
-                        setKeys(next);
-                      }}
-                    />
-                  </label>
-                  {service.hasKey && (
+                  <div className="mc-key-row">
+                    <label className="mc-label">
+                      API Key
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        value={keys[service.id] ?? ""}
+                        placeholder={
+                          service.hasKey &&
+                          keys[service.id] !== "" &&
+                          original?.address === service.address
+                            ? t(
+                                "已保存，留空以保留",
+                                "Saved; leave blank to keep",
+                              )
+                            : t(
+                                "本地免密服务可留空",
+                                "Optional for keyless local services",
+                              )
+                        }
+                        onChange={(e) => {
+                          const next = { ...keys };
+                          if (e.target.value) next[service.id] = e.target.value;
+                          else delete next[service.id];
+                          resetProbes();
+                          setKeys(next);
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="button small"
+                      disabled={locked || !service.address.trim()}
+                      title={t(
+                        "只读取 /models 目录，不调用推理",
+                        "Read /models only. No inference.",
+                      )}
+                      onClick={() => void probe("connection")}
+                    >
+                      <CircleGauge size={14} />
+                      {t("检测服务", "Check provider")}
+                    </button>
+                  </div>
+                  <p className="mc-use-note mc-receipt">
+                    {receipt && (
+                      <span data-ok={receipt.ok}>
+                        {receipt.ok
+                          ? t("目录已连通", "Directory reachable")
+                          : t("目录未连通", "Directory unavailable")}{" "}
+                        · {new Date(receipt.at).toLocaleTimeString()} ·{" "}
+                        {receipt.elapsed} ms　
+                      </span>
+                    )}
+                    {t(
+                      "检测与目录同步只读取 /models，不调用模型。",
+                      "Checks and sync read /models without running inference.",
+                    )}
+                  </p>
+                  {service.hasKey && service.address === original?.address && (
                     <label className="mc-check">
                       <input
                         type="checkbox"
@@ -894,218 +1174,303 @@ export default function ModelServices({
                       )}
                     </label>
                   )}
-                  <div className="mc-title mc-model-heading">
-                    <h3>
-                      {t("可用模型", "Models")}{" "}
-                      <small>{service.models.length}</small>
-                    </h3>
-                    <button
-                      ref={libraryTrigger}
-                      type="button"
-                      className="button small"
-                      disabled={!service.address.trim()}
-                      onClick={() => {
-                        setImageTest(null);
-                        if (directory) setLibrary(true);
-                        else void probe("discover");
-                      }}
-                    >
-                      <RefreshCw size={13} />
-                      {directory
-                        ? t("管理模型", "Manage models")
-                        : t("获取模型", "Fetch models")}
-                    </button>
-                  </div>
-                  <div className="mc-add">
-                    <select
-                      aria-label={
-                        inLibrary
-                          ? t("手动用途", "Manual use")
-                          : t("模型用途", "Model use")
-                      }
-                      value={usage}
-                      onChange={(e) =>
-                        editModel({ usage: e.target.value as ModelUse })
-                      }
-                    >
-                      {(firstUse ? (["chat"] as ModelUse[]) : roles).map(
-                        (u) => (
-                          <option key={u} value={u}>
-                            {roleName(u)}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                    <input
-                      aria-label={t("模型 ID", "Model ID")}
-                      ref={modelInput}
-                      value={modelId}
-                      placeholder={t("手动填写模型 ID", "Enter exact model ID")}
-                      onChange={(e) => editModel({ id: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                          e.preventDefault();
-                          addModel(modelId);
+                  <fieldset className="mc-parameters" disabled={checking}>
+                    <div className="mc-title mc-model-heading">
+                      <h3>
+                        {t("已添加模型", "Added models")}{" "}
+                        <small>{service.models.length}</small>
+                      </h3>
+                      <div className="mc-actions">
+                        {directory && (
+                          <button
+                            type="button"
+                            disabled={locked}
+                            className="button small"
+                            onClick={() => void probe("connection")}
+                          >
+                            <RefreshCw size={13} />
+                            {t("同步目录", "Sync directory")}
+                          </button>
+                        )}
+                        <button
+                          ref={libraryTrigger}
+                          type="button"
+                          className="button primary small"
+                          disabled={locked || !service.address.trim()}
+                          aria-label={
+                            directory
+                              ? t("发现模型", "Discover models")
+                              : t("获取模型", "Fetch models")
+                          }
+                          onClick={() => {
+                            setImageTest(null);
+                            if (directory) setLibrary(true);
+                            else void probe("discover");
+                          }}
+                        >
+                          <Boxes size={14} />
+                          {directory
+                            ? t("发现模型", "Discover models")
+                            : t("获取模型", "Fetch models")}
+                        </button>
+                      </div>
+                    </div>
+                    {directory?.partial && (
+                      <p className="mc-use-note">
+                        {t(
+                          "目录未完整返回，最多显示 2,000 个有效条目。其他模型可手动添加。",
+                          "The directory is partial, up to 2,000 valid entries. Add others manually.",
+                        )}
+                      </p>
+                    )}
+                    <div className="mc-add">
+                      <select
+                        aria-label={
+                          inLibrary
+                            ? t("手动用途", "Manual use")
+                            : t("模型用途", "Model use")
                         }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="button small"
-                      disabled={!modelId.trim()}
-                      onClick={() => addModel(modelId)}
-                    >
-                      {t("添加", "Add")}
-                    </button>
-                  </div>
-                  {usage === "video" && (
-                    <p className="mc-use-note">
-                      {t(
-                        "需兼容 /videos 的创建、查询和 MP4 下载。请在创作室确认费用后生成。",
-                        "Requires /videos submission, status and MP4 download. Confirm charges in Studio.",
-                      )}
-                    </p>
-                  )}
-                  {usage === "vision" && (
-                    <p className="mc-use-note">
-                      {t(
-                        "输入 · 文本、图片　输出 · 文本。用于问答、看图与白板，需支持 Chat Completions 图片输入。",
-                        "Input · text and images. Output · text. For chat, images and boards. Requires Chat Completions image input.",
-                      )}
-                    </p>
-                  )}
-                  {!!service.models.length && (
-                    <p className="mc-use-note">
-                      {t(
-                        "测试将发送一个示例请求，服务商可能计费。",
-                        "Each test sends a sample request. Provider charges may apply.",
-                      )}
-                    </p>
-                  )}
-                  {service.models.length > 5 && (
-                    <label className="mc-find">
-                      <Search size={14} />
+                        value={usage}
+                        onChange={(e) =>
+                          editModel({ usage: e.target.value as ModelUse })
+                        }
+                      >
+                        {(firstUse ? (["chat"] as ModelUse[]) : roles).map(
+                          (u) => (
+                            <option key={u} value={u}>
+                              {roleName(u)}
+                            </option>
+                          ),
+                        )}
+                      </select>
                       <input
-                        type="search"
+                        aria-label={t("模型 ID", "Model ID")}
+                        ref={modelInput}
+                        value={modelId}
                         placeholder={t(
-                          "查找已添加的模型",
-                          "Search added models",
+                          "手动填写模型 ID",
+                          "Enter exact model ID",
                         )}
-                        aria-label={t(
-                          "查找已添加的模型",
-                          "Search added models",
-                        )}
-                        value={modelFilter}
-                        onChange={(e) => setModelFilter(e.target.value)}
+                        onChange={(e) => editModel({ id: e.target.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            addModel(modelId);
+                          }
+                        }}
                       />
-                    </label>
-                  )}
-                  {service.models
-                    .filter(
-                      (m) =>
-                        service.models.length <= 5 ||
-                        m.id
-                          .toLowerCase()
-                          .includes(modelFilter.trim().toLowerCase()),
-                    )
-                    .map((m) => (
-                      <div key={m.id}>
-                        <div className="mc-model">
-                          <div>
-                            <strong>{m.id}</strong>
-                            {m.uses.map((u) => (
-                              <small
-                                className="mc-check-state"
-                                key={u}
-                                data-check={
-                                  checks[m.reference + "|" + u]?.state
-                                }
-                              >
-                                {roleName(u)}
-                                {catalog.defaults[u] === m.reference &&
-                                  t(" · 默认", " · Default")}{" "}
-                                ·{" "}
-                                {u === "video"
-                                  ? t("在创作室验证", "Test in Studio")
-                                  : checkLabel(m.reference, u)}
-                              </small>
-                            ))}
-                          </div>
-                          <div className="mc-actions">
-                            {m.uses
-                              .filter((u) => u !== "video")
-                              .map((u) => (
-                                <button
-                                  type="button"
+                      <button
+                        type="button"
+                        className="button small"
+                        disabled={!modelId.trim()}
+                        onClick={() => addModel(modelId)}
+                      >
+                        {t("添加", "Add")}
+                      </button>
+                    </div>
+                    {usage === "video" && (
+                      <p className="mc-use-note">
+                        {t(
+                          "需兼容 /videos 的创建、查询和 MP4 下载。请在创作室确认费用后生成。",
+                          "Requires /videos submission, status and MP4 download. Confirm charges in Studio.",
+                        )}
+                      </p>
+                    )}
+                    {usage === "vision" && (
+                      <p className="mc-use-note">
+                        {t(
+                          "输入 · 文本、图片　输出 · 文本。用于问答、看图与白板，需支持 Chat Completions 图片输入。",
+                          "Input · text and images. Output · text. For chat, images and boards. Requires Chat Completions image input.",
+                        )}
+                      </p>
+                    )}
+                    {!!service.models.length && (
+                      <p className="mc-use-note">
+                        {t(
+                          "测试将发送一个示例请求，服务商可能计费。",
+                          "Each test sends a sample request. Provider charges may apply.",
+                        )}
+                      </p>
+                    )}
+                    <StoredModels key={service.id} models={service.models}>
+                      {(m) => (
+                        <div key={m.id}>
+                          <div className="mc-model">
+                            <div>
+                              <strong>{m.id}</strong>
+                              {directoryIds && !directoryIds.has(m.id) && (
+                                <small>
+                                  {t("本次未列出", "Not listed this time")}
+                                </small>
+                              )}
+                              {m.uses.map((u) => (
+                                <small
+                                  className="mc-check-state"
                                   key={u}
-                                  className="button small"
-                                  onClick={() => {
-                                    if (
-                                      u === "generation" ||
-                                      u === "edit" ||
-                                      u === "vision"
-                                    )
-                                      setImageTest({ usage: u, id: m.id });
-                                    else void probe(u, m.id);
+                                  data-check={
+                                    checks[m.reference + "|" + u]?.state
+                                  }
+                                >
+                                  {roleName(u)}
+                                  {catalog.defaults[u] === m.reference &&
+                                    t(" · 默认", " · Default")}{" "}
+                                  ·{" "}
+                                  {u === "video"
+                                    ? t("在创作室验证", "Test in Studio")
+                                    : checkLabel(m.reference, u)}
+                                </small>
+                              ))}
+                            </div>
+                            <div className="mc-actions">
+                              {!firstUse &&
+                                service.enabled &&
+                                m.uses.includes("chat") &&
+                                catalog.defaults.chat !== m.reference && (
+                                  <button
+                                    type="button"
+                                    className="icon-button"
+                                    aria-label={
+                                      t("设为默认问答", "Set default chat") +
+                                      " " +
+                                      m.id
+                                    }
+                                    title={t(
+                                      "设为默认问答",
+                                      "Set default chat",
+                                    )}
+                                    onClick={() =>
+                                      change({
+                                        ...catalog,
+                                        defaults: {
+                                          ...catalog.defaults,
+                                          chat: m.reference,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    <Star size={14} />
+                                  </button>
+                                )}
+                              {m.uses
+                                .filter((u) => u !== "video")
+                                .map((u) => (
+                                  <button
+                                    type="button"
+                                    key={u}
+                                    className="button small"
+                                    onClick={() => {
+                                      if (
+                                        u === "generation" ||
+                                        u === "edit" ||
+                                        u === "vision"
+                                      )
+                                        setImageTest({ usage: u, id: m.id });
+                                      else void probe(u, m.id);
+                                    }}
+                                  >
+                                    {t("测试", "Test")}
+                                    {m.uses.length > 1 ? " " + roleName(u) : ""}
+                                  </button>
+                                ))}
+                              {!firstUse && m.uses.length > 1 && (
+                                <select
+                                  value=""
+                                  aria-label={
+                                    t("移除用途", "Remove use") + " " + m.id
+                                  }
+                                  onChange={(e) => {
+                                    const u = e.target.value as ModelUse;
+                                    if (!u) return;
+                                    if (catalog.defaults[u] === m.reference) {
+                                      goToDefaults();
+                                      return;
+                                    }
+                                    setImageTest(null);
+                                    update({
+                                      models: updateAssignments(
+                                        service,
+                                        [m.id],
+                                        u,
+                                        false,
+                                        original,
+                                      ),
+                                    });
                                   }}
                                 >
-                                  {t("测试", "Test")}
-                                  {m.uses.length > 1 ? " " + roleName(u) : ""}
-                                </button>
-                              ))}
-                            <button
-                              className="icon-button"
-                              aria-label={
-                                t("移除模型", "Remove model") + " " + m.id
-                              }
-                              onClick={() => {
-                                setImageTest(null);
-                                update({
-                                  models: service.models.filter(
-                                    (x) => x.id !== m.id,
-                                  ),
-                                });
-                              }}
-                            >
-                              <X size={14} />
-                            </button>
+                                  <option value="">
+                                    {t("移除用途", "Remove use")}
+                                  </option>
+                                  {m.uses.map((u) => (
+                                    <option key={u} value={u}>
+                                      {roleName(u)}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <button
+                                className="icon-button"
+                                aria-label={
+                                  t("移除模型", "Remove model") + " " + m.id
+                                }
+                                onClick={() => {
+                                  if (
+                                    m.uses.some(
+                                      (u) =>
+                                        catalog.defaults[u] === m.reference,
+                                    )
+                                  ) {
+                                    goToDefaults();
+                                    return;
+                                  }
+                                  setImageTest(null);
+                                  update({
+                                    models: service.models.filter(
+                                      (x) => x.id !== m.id,
+                                    ),
+                                  });
+                                }}
+                              >
+                                <X size={14} />
+                              </button>
+                            </div>
                           </div>
+                          {imageTest?.id === m.id && (
+                            <div className="mc-image-confirm">
+                              <p>
+                                <strong>
+                                  {m.id} · {roleName(imageTest.usage)}
+                                </strong>
+                                {imageTest.usage === "vision"
+                                  ? t(
+                                      "仅发送内置英文样例图和识别要求，服务商可能计费。",
+                                      "Only a built-in sample image and transcription prompt are sent. Charges may apply.",
+                                    )
+                                  : t(
+                                      "将向所选模型发送一次示例图片请求，服务商可能计费。",
+                                      "This will run one sample image request. Your provider may charge for it.",
+                                    )}
+                              </p>
+                              <button
+                                className="button small"
+                                onClick={() => {
+                                  void probe(imageTest.usage, imageTest.id);
+                                  setImageTest(null);
+                                }}
+                              >
+                                {t("运行测试", "Run test")}
+                              </button>{" "}
+                              <button
+                                className="button small"
+                                onClick={() => setImageTest(null)}
+                              >
+                                {t("取消", "Cancel")}
+                              </button>
+                            </div>
+                          )}
                         </div>
-                        {imageTest?.id === m.id && (
-                          <div className="mc-image-confirm">
-                            <p>
-                              <strong>
-                                {m.id} · {roleName(imageTest.usage)}
-                              </strong>
-                              {imageTest.usage === "vision"
-                                ? t(
-                                    "仅发送内置英文样例图和识别要求，服务商可能计费。",
-                                    "Only a built-in sample image and transcription prompt are sent. Charges may apply.",
-                                  )
-                                : t(
-                                    "将向所选模型发送一次示例图片请求，服务商可能计费。",
-                                    "This will run one sample image request. Your provider may charge for it.",
-                                  )}
-                            </p>
-                            <button
-                              className="button small"
-                              onClick={() => {
-                                void probe(imageTest.usage, imageTest.id);
-                                setImageTest(null);
-                              }}
-                            >
-                              {t("运行测试", "Run test")}
-                            </button>{" "}
-                            <button
-                              className="button small"
-                              onClick={() => setImageTest(null)}
-                            >
-                              {t("取消", "Cancel")}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                      )}
+                    </StoredModels>
+                  </fieldset>
                   {firstUse &&
                     service.models.filter((m) => m.uses.includes("chat"))
                       .length > 1 && (
@@ -1180,8 +1545,15 @@ export default function ModelServices({
                 if (pendingModel) focus(pendingModel.id);
               } else setShowAdvanced(true);
               requestAnimationFrame(() => {
-                const selector = showAdvanced ? ".mc-endpoint-fields input" : ".mc-parameters :is(input,select):enabled";
-                const field = showAdvanced && pendingModel ? modelInput.current : document.querySelector<HTMLElement>(".model-services-modal " + selector);
+                const selector = showAdvanced
+                  ? ".mc-endpoint-fields input"
+                  : ".mc-parameters :is(input,select):enabled";
+                const field =
+                  showAdvanced && pendingModel
+                    ? modelInput.current
+                    : document.querySelector<HTMLElement>(
+                        ".model-services-modal " + selector,
+                      );
                 field?.focus();
               });
             }}
@@ -1220,14 +1592,7 @@ export default function ModelServices({
             )}
           </div>
           {!!busy && busy !== "save" && (
-            <button
-              className="button small"
-              onClick={() =>
-                void invoke("cancel_provider_test").catch((e) =>
-                  setError(systemMessage(String(e))),
-                )
-              }
-            >
+            <button className="button small" onClick={stopProbe}>
               {t("停止测试", "Stop test")}
             </button>
           )}
@@ -1250,6 +1615,25 @@ export default function ModelServices({
               : t("保存设置", "Save settings")}
           </button>
         </footer>
+      )}
+      {inLibrary && directory && service && (
+        <ModelChoiceList
+          key={selected}
+          directory={directory}
+          usage={usage}
+          service={service}
+          original={original}
+          firstUse={firstUse}
+          confirm={confirmPicks}
+          setUsage={(usage) => editModel({ usage })}
+          onBack={exitLibrary}
+          onRefresh={() => void probe("discover")}
+          filter={discoveryFilter}
+          setFilter={setDiscoveryFilter}
+          busy={locked}
+          stop={stopProbe}
+          error={error}
+        />
       )}
     </ModalDialog>
   );

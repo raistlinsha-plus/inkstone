@@ -45,12 +45,14 @@ export interface Commands {
   choose_single_document:Command<undefined,{file:FileData;token:string}|null>;
   single_document_save:Command<{token:string;content:string;expectedHash:string},string>;
   single_document_close:Command<{token:string},void>;
+  epub_visibility: Command<{id:string; visible:boolean},void>;
+  epub_files: Command<undefined,import("../epub/book").Summary[]>;
   epub_shelf: Command<undefined,import("../epub/book").Summary[]>;
   epub_open: Command<{id?:string;path?:string},import("../epub/book").Opened>;
   epub_resource: Command<{id:string;name:string;image:boolean},string>;
   epub_notes: Command<{id:string},string>;
   epub_store: Command<{save:{summary:import("../epub/book").Summary;notes:string;revision:number;copy:boolean}},number>;
-  epub_forget: Command<{id:string},void>;
+  epub_forget: Command<{id:string; imported:boolean},void>;
   epub_export: Command<{content:string},boolean>;
   note_source_snapshot: Command<{ documentId: string }, import("../library/NoteLinks").Snapshot>;
   annotation_original: Command<{target:MarkTarget},{hash:string;url:string}>;
@@ -105,6 +107,7 @@ export interface Commands {
     { documentId: string },
     { document: LibraryDocument; archived: boolean; hash: string; lines: number } | null
   >;
+  library_collection_metadata: Command<undefined, Record<string,{folder:string; pinned:boolean}>>;
   library_get_view: Command<{ projectId: string }, ViewPreferences>;
   library_set_view: Command<
     { projectId: string; preferences: ViewPreferences },

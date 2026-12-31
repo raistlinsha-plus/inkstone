@@ -340,13 +340,18 @@ test("discovery ranks suggestions but only assigns explicit roles and never prob
  expect(ui.queryByText("qwen3-vl")).toBeNull();
  fireEvent.click(button("veo-3.1"));
  fireEvent.change(usage,{target:{value:"vision"}});
+ expect(ui.queryByText("qwen3-vl")).toBeNull();
+ fireEvent.click(button("只看推荐 · 多模态"));
  fireEvent.click(button("qwen3-vl"));
+ expect(ui.getByText(/已选 2 · 筛选外 1/)).toBeTruthy();
+ fireEvent.click(button("预览添加"));
+ fireEvent.click(button("确认添加"));
  fireEvent.click(button("保存设置"));
  await waitFor(()=>expect(onSave).toHaveBeenCalled());
  const commands=invoke.mock.calls;
  expect(commands.map(c=>c[0])).toEqual(["model_catalog_probe","model_catalog_save"]);
  const {catalog}=commands[1][1];
- expect(Object.keys(catalog.defaults).sort()).toEqual(["video","vision"]);
+ expect(catalog.defaults).toEqual({});
  expect(catalog.services[0].models.map((m:{uses:string[]})=>m.uses)).toEqual([["video"],["vision"]]);
 });
 
@@ -395,4 +400,143 @@ test("a partially entered key on another service cannot disappear silently", asy
   fireEvent.click(ui.getByRole("button", { name: "保存设置" }));
   expect((await ui.findByRole("alert")).textContent).toContain("请填写完整的服务地址");
   expect(invoke).not.toHaveBeenCalled();
+});
+
+test("editing a URL during directory discovery cancels it, ignores late results, and clears the draft key", async () => {
+  const { ui, button, input, edit, onSave } = openSettings();
+  edit("服务模板", "AIHubMix");
+  const provider = within(input("API Base URL").closest("fieldset")!);
+  const key = provider.getByLabelText("API Key") as HTMLInputElement;
+  fireEvent.change(key, { target: { value: "fixture-old-key" } });
+  let resolve!: (ids: string[]) => void;
+  const first = new Promise<string[]>((done) => { resolve = done; });
+  invoke.mockImplementationOnce(() => first)
+    .mockResolvedValueOnce(null) // cancel
+    .mockResolvedValueOnce(["new-model"])
+    .mockResolvedValueOnce(base);
+  fireEvent.click(button("获取模型"));
+  edit("API Base URL", "https://new.test/v1");
+  expect(key.value).toBe("");
+  expect(invoke.mock.calls[1][0]).toBe("cancel_provider_test");
+  fireEvent.click(button("获取模型"));
+  await ui.findByRole("button", {name:"new-model"});
+  resolve(["old-model"]);
+  await first;
+  expect(ui.queryByText("old-model")).toBeNull();
+  expect(invoke.mock.calls[2][1]).toMatchObject({
+    key: null, usage: "discover", service: { address: "https://new.test/v1" },
+  });
+  fireEvent.click(button("关闭目录"));
+  fireEvent.click(button("保存设置"));
+  await waitFor(() => expect(onSave).toHaveBeenCalled());
+  expect(invoke.mock.calls[3][1].keys).toEqual({});
+});
+
+test("directory sync never deletes missing IDs or truncates a batch over 512 models", async () => {
+  const service: ModelService = {
+    id: "saved", name:"目录服务", address:"https://models.test/v1", enabled:true, hasKey:true,
+    models:Array.from({length:511}, (_,i)=>({
+      id:"private-"+i, reference:"same:"+i, uses:["chat"]
+    })),
+  };
+  const value = { ...base, modelCatalog:{revision:1, services:[service], defaults:{}} };
+  const ui=render(<SettingsModal value={value} onClose={vi.fn()} onSave={vi.fn()}/>);
+  const button=(name:string)=>ui.getByRole("button",{name});
+  invoke.mockResolvedValue({
+    ids:["gpt-one","gpt-two"], partial:true, duplicates:3, declared:{"gpt-one":["vision"]},
+  });
+  fireEvent.click(button("获取模型"));
+  await ui.findByText(/目录不完整.*已去重 3/);
+  expect(ui.getByLabelText("服务声明 · 读图")).toBeTruthy();
+  fireEvent.click(button("选择整组 · GPT"));
+  fireEvent.click(button("预览添加"));
+  expect(ui.getByText(/超出上限 1/)).toBeTruthy();
+  expect(button("确认添加").matches(":disabled")).toBe(true);
+  fireEvent.click(button("取消选择 gpt-one"));
+  fireEvent.click(button("确认添加"));
+  expect(ui.getByText("private-0")).toBeTruthy();
+  expect(ui.getByText("512")).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+test("service and model removal keep defaults intact until an explicit replacement", async () => {
+  const service: ModelService={
+    id:"stable", name:"常用服务", address:"https://models.test/v1",enabled:true,hasKey:true,
+    models:[{id:"default-chat",uses:["chat"],reference:"default"}],
+  };
+  const value = {...base, modelCatalog:{revision:1, services:[service], defaults:{chat:"default"}}};
+  const ui=render(<SettingsModal value={value} onClose={vi.fn()} onSave={vi.fn()}/>);
+  const button=(name:string)=>ui.getByRole("button",{name});
+  for(const action of [()=>button("移除模型 default-chat"),()=>ui.getByRole("checkbox",{name:"启用"})]){
+    fireEvent.click(action());
+    expect((ui.getByLabelText("问答") as HTMLSelectElement).value).toBe("default");
+    expect(ui.getByRole("alert").textContent).toContain("请先在默认模型中改选");
+    fireEvent.click(button("常用服务"));
+    expect(ui.getByText("default-chat")).toBeTruthy();
+  }
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("a partial directory selection survives sync failures and can be discarded without saving", async () => {
+  const {ui, button, edit, onClose} =openSettings();
+  edit("服务模板","AIHubMix");
+  invoke.mockResolvedValueOnce(Array.from({length:2001},(_,i)=>"model-"+i))
+    .mockRejectedValueOnce("429");
+  fireEvent.click(button("获取模型"));
+  await ui.findByText(/目录不完整/);
+  edit("筛选服务端模型","model-1999");
+  fireEvent.click(button("model-1999"));
+  fireEvent.click(button("同步"));
+  expect((await ui.findByRole("alert")).textContent).toContain("请求受限");
+  fireEvent.keyDown(document,{key:"Escape"});
+  fireEvent.click(button("继续选择"));
+  expect(button("model-1999").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.keyDown(document,{key:"Escape"});
+  fireEvent.click(button("放弃选择"));
+  expect(ui.queryByText("model-1999")).toBeNull();
+  expect(invoke).toHaveBeenCalledTimes(2);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("a competing catalog save rebases only additive edits, retains foreign defaults, and waits for review", async () => {
+  const service: ModelService={id:"a",name:"Gateway",address:"https://models.test/v1",hasKey:true,enabled:true,models:[]};
+  const initial = {...base,modelCatalog:{revision:2, services:[service],defaults:{}}};
+  const latest=structuredClone(initial);
+  latest.modelCatalog.revision++;
+  const foreign = await modelReference(service,"other");
+  latest.modelCatalog.services[0].models.push({id:"other",reference:foreign,uses:["chat"]});
+  latest.modelCatalog.defaults={chat:foreign};
+  invoke.mockResolvedValueOnce({latest}).mockResolvedValueOnce(latest);
+  const onSave = vi.fn();
+  const ui=render(<SettingsModal value={initial} onClose={vi.fn()} onSave={onSave}/>);
+  const click=(name:string)=>fireEvent.click(ui.getByRole("button",{name}));
+  fireEvent.change(ui.getByLabelText("模型 ID"),{target:{value:"mine"}});
+  click("添加");
+  click("保存设置");
+  expect((await ui.findByRole("alert")).textContent).toContain("合入最新草稿");
+  expect(ui.getByText("other", {selector:"strong"})).toBeTruthy();
+  expect(ui.getByText("mine", {selector:"strong"})).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(1);
+  expect(onSave).not.toHaveBeenCalled();
+  click("保存设置");
+  await waitFor(()=>expect(onSave).toHaveBeenCalled());
+  const catalog=invoke.mock.calls[1][1].catalog;
+  expect(catalog.services[0].models.map((m:{id:string})=>m.id)).toEqual(["other","mine"]);
+  expect(catalog.defaults).toEqual({chat:foreign});
+  expect(catalog.revision).toBe(3);
+});
+
+test("a concurrent destination change must not retarget an unsaved addition or its secret", async () => {
+  const service: ModelService={id:"a",name:"Gateway",address:"https://models.test/v1",hasKey:true,enabled:true,models:[]};
+  const value={...base,modelCatalog:{revision:2, services:[service],defaults:{}}};
+  const latest={...base,modelCatalog:{revision:3,services:[{...service,address:"https://other.test/v1"}],defaults:{}}};
+  invoke.mockResolvedValueOnce({latest});
+  const ui=render(<SettingsModal value={value} onClose={vi.fn()} onSave={vi.fn()}/>);
+  fireEvent.change(ui.getByLabelText("模型 ID"),{target:{value:"mine"}});
+  fireEvent.click(ui.getByRole("button",{name:"添加"}));
+  fireEvent.click(ui.getByRole("button",{name:"保存设置"}));
+  expect((await ui.findByRole("alert")).textContent).toContain("未覆盖新配置");
+  expect((ui.getByLabelText("API Base URL") as HTMLInputElement).value).toBe(service.address);
+  expect(ui.getByText("mine",{selector:"strong"})).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(1);
 });

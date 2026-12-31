@@ -274,6 +274,7 @@ it("does not offer a freeform draft on a sourced answer or a turn with selected 
     />
   );
   const view = render(timeline(conversation));
+  fireEvent.click(button("更多回答操作"));
   expect(button("继续改这版")).toBeTruthy();
   view.rerender(
     timeline({

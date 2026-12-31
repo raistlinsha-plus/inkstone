@@ -202,13 +202,14 @@ export function selectedCandidate(turn: Turn) {
 export function branchTurns(conversation: Conversation): Turn[] {
   const result: Turn[] = [],
     seen = new Set<string>();
+  const byId = new Map(conversation.turns.map(turn=>[turn.id,turn]));
   let id = conversation.activeLeafId;
   while (id && !seen.has(id)) {
     seen.add(id);
-    const t = conversation.turns.find((t) => t.id === id);
+    const t = byId.get(id);
     if (!t) break;
-    result.unshift(t);
+    result.push(t);
     id = t.parentTurnId;
   }
-  return result;
+  return result.reverse();
 }

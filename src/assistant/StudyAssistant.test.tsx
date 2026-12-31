@@ -236,6 +236,7 @@ it("reconciles a lost successful response before retrying and permits a single u
   await click("手动整理");
   await click(/预览写入/);
   await click(/确认写入/);
+  await screen.findByText("已写入 整理记录.md");
   await click("撤销");
   await click("确认移至回收站");
   await screen.findByText("已撤销。");

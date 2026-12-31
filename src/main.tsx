@@ -16,6 +16,7 @@ import "./workbench-layout.css";
 import "./daily.css";
 import "./interaction.css";
 import "./document/side-document.css";
+import "./shell/finish.css";
 
 const reference = new URLSearchParams(location.search).has("reference");
 if (reference) {

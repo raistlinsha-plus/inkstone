@@ -173,7 +173,7 @@ test("2.0 empty-library layout keeps search and indexing off the main rail and r
     within(screen.getByRole("navigation"))
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["文档", "助手", "计划", "更多"]);
+  ).toEqual(["AI 问答", "文档", "任务", "日历", "更多"]);
   fireEvent.click(trigger());
   expect(screen.queryByRole("menuitem", { name: /资料索引/ })).toBeNull();
   rememberAiFirst(false);

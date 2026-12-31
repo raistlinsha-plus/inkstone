@@ -2,9 +2,17 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · [Release notes · Mac build 10354](DELIVERY-v4.9.0.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · [Release notes · Mac build 10355](DELIVERY-v4.9.1.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
+
+## Inkstone 4.9.1 · From the bookshelf to a first draft
+
+Open **Bookshelf** and pick a book, then look in **Docs → All files**. The book there opens at the same reading position. Hide it from the shelf to tidy your reading list. Your notes and the file stay put.
+
+- **Find the right space.** Expand a space in Docs, follow its folder tree or use Recent and Favorites. Use the gear on the current space to inspect its settings.
+- **Ask a follow-up.** The conversation list lives beside the navigation rail. Switch answers in place, reopen a draft in the mini assistant and expand it before confirming changes.
+- **Choose a model.** Search a provider’s catalog, filter by capability and add several models together. Review the selection before saving.
 
 ## The 4.9 workspace
 
@@ -28,12 +36,12 @@ Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signe
 | --- | --- | --- |
 | [Capture an idea or pick up where I left off](#start-with-a-task) | Desk → Write a note, or Search & resume | Local |
 | [Import, annotate and draw](#read-and-annotate-a-document) | Documents → Import or New | Local. Rewriting a selection uses a model |
-| [Plan the week](#charge-the-camera-on-friday-night) | Plan → List, Board, Gantt or Calendar → Unscheduled | Local |
+| [Plan the week](#charge-the-camera-on-friday-night) | Tasks → List, Board, Gantt or Calendar → Unscheduled | Local |
 | [Compare proposals and record a decision](#compare-two-proposals) | Manage this space → Workbench | Local |
 | [Find passages and organize books](#search-ask-or-compile-a-wiki) | Keyword search, properties, graph and knowledge topics | Local rules and keywords. Generative tools use a model |
 | [Ask questions, write or read a webpage](#start-with-two-notes) | AI chat or a selection in a document | A chat model. Web access is separate |
 | [Make pictures and short videos](#from-a-reference-image-to-a-finished-work) | Images, creation studio and works | Local viewing and OCR. Generation uses a service |
-| [Meet a companion](#read-with-a-companion) | Study companion → Desk pet | Local and optional |
+| [Meet a companion](#read-with-a-companion) | AI chat → Companion preferences at the bottom of the sidebar | Local and optional |
 | [Share or move my library](#files-services-and-backups) | Documents → Space tools → My data and backup | Local. Review what goes into the package |
 
 ## Start with a task
@@ -162,11 +170,9 @@ Choose the target paragraphs and 1–5 notes or one valid published topic. Revie
 
 ## Read with a companion
 
-Choose Motuan, Aji, Yanzhou or Zhiwei in **Study companion**. Enable the companion and show the desk pet. Drag it to either edge or use the arrow keys. It fades as you type, select or scroll. Tuck it into a bookmark, enter Focus or reduce motion.
+Open companion preferences at the bottom of the **AI chat** sidebar. Choose Motuan, Aji, Yanzhou or Zhiwei. You can also hide the character and keep chatting.
 
-![Motuan, a little black cat, sitting by a window with a crumpled paper ball](assets/v3/study-motuan.png)
-
-After saving a managed note, preview and confirm the experience to record. Revisit your journal, check progress and stories, or open the illustration album. In the study, play with Motuan’s paper ball, catch raindrops with Aji and display keepsakes. Experiences stay local and are excluded from document Q&A evidence. A JSON export is for reading only and cannot restore progress. [Companion settings](USER-MANUAL.en.md#read-with-a-companion)
+The mini assistant shares your draft with the main window. Expand it to review sources or confirm edits. Older journal entries stay on this Mac and are excluded from answer sources. [Companion preferences](USER-MANUAL.en.md#read-with-a-companion)
 
 ## Files, services and backups
 

@@ -38,6 +38,8 @@ import {
 import SpaceSheet, { type Sheet, type SpaceLibrary } from "./SpaceSheet";
 import SpaceNameDialog from "../library/SpaceNameDialog";
 import Overview from "./Overview";
+import SpaceProfile from "./SpaceProfile";
+import BundleDialog from "../library/BundleDialog";
 import SourceImpacts from "./SourceImpacts";
 import ChunkBrowser from "./ChunkBrowser";
 import Trial from "./Trial";
@@ -51,9 +53,12 @@ import Organize from "./Organize";
 
 export type SpaceTab = "overview" | "chunks" | "retrieval" | "answers" | "wiki" | "decisions" | "organize" | "transfer" | "digest" | "work";
 type Destination =
-  | { sheet: Sheet }
+  | { sheet: Sheet; reviewId?: string }
+  | { action: () => void }
   | { tab: SpaceTab }
   | { sub: "rules" | "trial" }
+  | "spaces"
+  | "backup"
   | "close"
   | "topics"
   | "review";
@@ -157,7 +162,9 @@ function Manager({
     working = running(update);
   const locks = busy || working;
   const body = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState(false);
   const [leave, setLeave] = useState<Destination | null>(null);
+  const [profileRevision, resetProfile] = useState(0);
   const [waiting, setWaiting] = useState(false);
   // The rules pane owns its draft. Check synchronously at the actual boundary
   // so a save/blur in the same interaction cannot discard an in-flight edit.
@@ -166,8 +173,7 @@ function Manager({
   const navigate = (to: Destination, discard = false) => {
     if (
       typeof to !== "string" &&
-      !("sheet" in to) &&
-      ("tab" in to ? tab === to.tab : sub === to.sub)
+      (("tab" in to && tab === to.tab) || ("sub" in to && sub === to.sub))
     )
       return true;
     if (busyRules()) {
@@ -179,14 +185,24 @@ function Manager({
       return false;
     }
     setWaiting(false);
+    // Some destinations (e.g. reviewing a graph) leave the overview mounted.
+    // After discard, reload the saved profile before returning to it.
+    if (discard && tab === "overview") resetProfile(n => n + 1);
     if (to === "close") onClose();
+    else if (to === "spaces" || to === "backup") {
+      onClose();
+      if(to === "spaces") library?.onSpaces?.();
+      else library?.onBackup?.();
+    }
     else if (to === "topics") onWiki();
     else if (to === "review") onWiki(true);
+    else if ("action" in to) to.action();
     else if ("sheet" in to) {
       // Only unmount an edited rules page after explicit discard. Otherwise
       // leave the current filters, selection and scroll position intact.
       if (!project || locks) return false;
       if (discard) setTab("overview");
+      setReviewSource(to.reviewId);
       setTool(to.sheet);
     } else if ("tab" in to) {
       if (tab === "decisions") setDecisionSource(undefined);
@@ -218,9 +234,6 @@ function Manager({
   const pages = (
     [
       ["overview", LayoutDashboard, t("概览", "Overview")],
-      ["work", ClipboardCheck, t("工作台","Workbench")],
-      ["digest", Bell, t("自上次以来","Since last check-in")],
-      ["organize", Sparkles, t("自动整理", "Auto organize")],
       ["chunks", Layers3, t("文档与切片", "Documents & chunks")],
       [
         "retrieval",
@@ -228,11 +241,23 @@ function Manager({
         t("切片与检索", "Splitting & retrieval"),
       ],
       ["answers", MessageSquare, t("问答规则", "Answer rules")],
+      ["organize", Sparkles, t("自动整理", "Auto organize")],
+      ["transfer", FolderSync, t("知识迁移", "Knowledge transfer")],
+      ["work", ClipboardCheck, t("工作台","Workbench")],
+      ["digest", Bell, t("自上次以来","Since last check-in")],
       ["wiki", BookOpen, t("知识专题", "Knowledge topics")],
       ["decisions", BookOpenCheck, t("决定与比较","Decisions and comparisons")],
-      ["transfer", FolderSync, t("知识迁移", "Knowledge transfer")],
     ] as const
   ).filter(([id]) => id==="work" || id==="digest" || id==="transfer" || id==="decisions" || id==="organize" ? !!project : !readOnly || id !== "answers");
+  const settingsLabels: Partial<Record<SpaceTab, string>> = {
+    overview: t("常规", "General"),
+    chunks: t("资料与索引", "Files & index"),
+    retrieval: t("检索", "Retrieval"),
+    answers: t("问答", "Answers"),
+    organize: t("知识整理", "Organize"),
+    transfer: t("备份与迁移", "Backup & transfer"),
+    digest: t("变化摘要", "Changes"),
+  };
   const labels: Record<SpaceTab, string> = {
     overview: t("概览", "Overview"),
     work: t("工作台","Work"),
@@ -281,18 +306,18 @@ function Manager({
     setPath(next);
     setLine(undefined);
   };
-  const openList = (next: Filter, target = "") => {
+  const openList = (next: Filter, target = "") => navigate({ action: () => {
     setFilter(next);
     setSearch("");
     select(target);
     setTab("chunks");
-  };
-  const trial = (useSelection = false) => {
+  }});
+  const trial = (useSelection = false) => navigate({ action: () => {
     setBatch(useSelection);
     if (current) select(current.path);
     setSub("trial");
     setTab("retrieval");
-  };
+  }});
   const confirm = (plan?: Plan) => {
     if (!change || locks || readOnly) return;
     if (change.kind === "undo")
@@ -413,13 +438,13 @@ function Manager({
               key={id}
               aria-label={label}
               data-short={labels[id]}
-              data-start-group={id==="chunks" || id==="wiki" || undefined}
+              data-start-group={id==="work" || undefined}
               data-autofocus={tab === id ? "" : undefined}
               aria-current={tab === id ? "page" : undefined}
               onClick={() => navigate({ tab: id })}
             >
               <Icon size={16} />
-              <span>{label}</span>
+              <span>{settingsLabels[id] ?? label}</span>
             </button>
           ))}
           {project &&
@@ -576,17 +601,33 @@ function Manager({
                 </button>
               </div>
             ))}
+          {project && library && tab==="overview" &&
+            <SpaceProfile key={"profile:"+project.id+":"+profileRevision} project={project} root={root} library={library} busy={locks}
+              manage={()=>navigate("spaces")} />}
           {project && library && tab==="work" && <Workbench project={project.id} key={project.id}
             documents={library.view.documents} initial={workIds} busy={locks} open={onOpenDocument}
             refresh={()=>{void library.onRefresh();onChanged?.()}}/>}
           {project && library && (tab === "digest" || tab === "overview") &&
             <Digest key={project.id+tab} project={project.id} documents={library.view.documents}
-             compact={tab==="overview"} busy={locks} open={onOpenDocument}
+             compact={tab==="overview"} busy={locks}
+             open={onOpenDocument && ((path, line) => navigate({action: () => onOpenDocument(path, line)}))}
              initial={tab === "digest" ? digestPosition : undefined} remember={setDigestPosition}
              onSaved={()=>{void library.onRefresh();onChanged?.()}}
-             onStart={ids=>{setWorkIds(ids);navigate({tab:"work"})}}
-             expand={()=>navigate({tab:"digest"})} review={id=>{setDecisionSource(id);navigate({tab:"decisions"})}} />}
-          {tab === "transfer" && project && <KnowledgeTransfer key={project.id} project={project.id} />}
+             onStart={ids=>navigate({action:()=>{setWorkIds(ids);setTab("work")}})}
+             expand={()=>navigate({tab:"digest"})}
+             review={id=>navigate({action:()=>{setDecisionSource(id);setTab("decisions")}})} />}
+          {tab === "transfer" && project && <>
+            <div className="sm-profile">
+              <strong>{t("空间备份","Space backup")} · {name}</strong>
+              <div className="sm-row">
+                <button type="button" className="sm-btn" disabled={locks} onClick={()=>setExporting(true)}>{t("导出此空间","Export this space")}</button>
+                {library?.onBackup && <button type="button" className="sm-link" disabled={locks}
+                  onClick={()=>navigate("backup")}>{t("整库备份、恢复与诊断","Back up or restore the entire library")}</button>}
+              </div>
+            </div>
+            <KnowledgeTransfer key={project.id} project={project.id} />
+            {exporting && <BundleDialog projectId={project.id} documentId={null} title={name} onClose={()=>setExporting(false)}/>}
+          </>}
           {tab === "organize" && project && library && (
             <Organize
               key={project.id}
@@ -609,17 +650,13 @@ function Manager({
               projectId={project.id}
               documents={library.view.documents}
               paused={!!active || locks}
-              onOpen={(doc) => {
+              onOpen={(doc) => navigate({ action: () => {
                 onClose();
                 library.onOpen(doc);
-              }}
-              onReview={(id, kind) => {
-                if (kind === "wiki") {
-                  onWiki();
-                  return;
-                }
-                if (navigate({ sheet: kind })) setReviewSource(id);
-              }}
+              }})}
+              onReview={(id, kind) => navigate(
+                kind === "wiki" ? "topics" : { sheet: kind, reviewId: id }
+              )}
             />
           )}
           {tab === "overview" && snapshot && (
@@ -627,13 +664,13 @@ function Manager({
               snapshot={snapshot}
               onFilter={openList}
               onDoc={(p) => openList("all", p)}
-              onIndex={onIndex}
+              onIndex={() => navigate({ action: onIndex })}
               onWorkbench={project ? () => navigate({tab:"work"}) : undefined}
               onOrganize={project ? () => navigate({tab:"organize"}) : undefined}
-              onTest={() => {
+              onTest={() => navigate({ action: () => {
                 setSub("rules");
                 setTab("retrieval");
-              }}
+              }})}
               onRules={() => trial(false)}
               readOnly={readOnly}
             />
@@ -886,7 +923,7 @@ function Manager({
             label={
               tab === "wiki"
                 ? t("离开专题设置？", "Leave topic settings?")
-                : (tab==="digest" || tab==="work") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")
+                : (tab==="digest" || tab==="work" || tab==="overview") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")
             }
             className="sm-review sm-discard"
             backdropClassName="sm-cover sm-review-cover"
@@ -896,7 +933,7 @@ function Manager({
               <h2>
                 {tab === "wiki"
                   ? t("离开专题设置？", "Leave topic settings?")
-                  : (tab==="digest" || tab==="work") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")}
+                  : (tab==="digest" || tab==="work" || tab==="overview") ? t("放弃草稿？","Discard draft?") : t("放弃未保存的规则？", "Discard unsaved rules?")}
               </h2>
             </header>
             <div className="sm-body sm-stack">
@@ -906,7 +943,7 @@ function Manager({
                       "资料范围或维护方式尚未保存。",
                       "Changes to topic access or maintenance are not saved.",
                     )
-                  : tab==="work" ? t("离开会丢失未保存的修改。","Leaving discards unsaved changes.") : tab==="digest" ? t("周报草稿尚未保存。可返回编辑，复制或保存到空间。","Return to the draft to copy it or save it in this space.") : t(
+                  : (tab==="work" || tab==="overview") ? t("离开会丢失未保存的修改。","Leaving discards unsaved changes.") : tab==="digest" ? t("周报草稿尚未保存。可返回编辑，复制或保存到空间。","Return to the draft to copy it or save it in this space.") : t(
                       "离开后，当前规则草稿会丢失，已保存的规则保持不变。",
                       "Leaving will discard this draft. Saved settings will stay unchanged.",
                     )}

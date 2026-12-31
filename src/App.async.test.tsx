@@ -534,7 +534,7 @@ test("an empty library can check two notices and save one real tracked task with
     return created;
   });
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", {name:"聊一聊"}));
+  await screen.findByRole("button", {name:"离线练习 · 核对两条通知"});
   await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", { name: "离线练习 · 核对两条通知" }));
   const modal = within(await screen.findByRole("dialog", { name: "双通知练习" }));
@@ -825,11 +825,13 @@ test("a Finder drop starts at the space root after cancelling a folder import", 
   const folder = await sidebar.findByText("A", { selector: "button" });
   fireEvent.click(folder);
   await screen.findByRole("heading", {name:"A"});
-  fireEvent.click(sidebar.getByRole("button", { name: "导入文档" }));
+  fireEvent.click(sidebar.getByRole("button", { name: "新建" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "导入文档" }));
   let importer = within(await screen.findByRole("dialog", { name: "导入本地文档" }));
   expect(importer.getByText(/p1 \/ A/)).toBeTruthy();
   fireEvent.click(importer.getByRole("button", { name: "取消" }));
-  const rootButton = sidebar.getByRole("button", { name: "空间根目录" });
+  const rootButton = sidebar.getByRole("button", { name: "p1" });
+  expect(rootButton.getAttribute("data-library-drop-folder")).toBe("");
   const hitTest = vi.fn(() => rootButton);
   Object.defineProperty(document,"elementFromPoint",{value:hitTest, configurable:true});
   await act(async () => api.drop?.({payload: {type:"drop",paths:[]}}));
@@ -1151,7 +1153,7 @@ test("a committed space creation switches the real App while the LibraryBrowser 
         within(sidebar).getByRole("button", {
           name: "当前空间",
         }) as HTMLButtonElement
-      ).textContent,
+      ).title,
     ).toBe("新空间"),
   );
   const openNew = await within(sidebar).findByRole("button", {
@@ -1291,7 +1293,7 @@ test("the rail keeps its visible controls while document and task panes fold ind
   const titlebar = within(screen.getByRole("banner"));
   const buttons = () => rail.getAllByRole("button").map(button => button.getAttribute("aria-label"));
   const order = buttons();
-  expect(order.slice(0, 5)).toEqual(["我的文档", "AI 问答", "搜索资料", "任务", "日历"]);
+  expect(order.slice(0, 6)).toEqual(["我的文档", "AI 问答", "书架", "搜索资料", "任务", "日历"]);
   expect(order.at(-1)).toBe("模型与设置");
   fireEvent.click(titlebar.getByRole("button", { name: "收起文档列表" }));
   expect(titlebar.getByRole("button", { name: "展开文档列表" }).getAttribute("aria-expanded")).toBe("false");
@@ -1299,7 +1301,7 @@ test("the rail keeps its visible controls while document and task panes fold ind
   fireEvent.click(rail.getByRole("button", { name: "任务" }));
   const taskNav = await screen.findByRole("complementary", { name: "任务导航" });
   expect(within(taskNav).queryByRole("combobox", { name: "任务空间" })).toBeNull();
-  expect(within(taskNav).getByRole("navigation", { name: "任务视图" })).toBeTruthy();
+  expect(await within(taskNav).findByRole("navigation", { name: "任务视图" })).toBeTruthy();
   expect(buttons()).toEqual(order);
   fireEvent.click(titlebar.getByRole("button", { name: "收起任务视图" }));
   expect(screen.queryByRole("navigation", { name: "任务视图" })).toBeNull();
@@ -3150,6 +3152,7 @@ async function startGeneratedImage(preview: () => Promise<string> | string) {
   await boot();
   fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
   await readyComposer("向 AI 提问");
+  fireEvent.click(await screen.findByRole("button", { name: "工具" }));
   fireEvent.click(screen.getByRole("button", { name: "图片与视频" }));
   await screen.findByText("fixture-image");
   fireEvent.change(screen.getByLabelText("图片描述"), { target: { value: "Synthetic poster" } });
@@ -3242,6 +3245,7 @@ test("office brief and answer routes preserve the question, sources and conversa
   fireEvent.click(screen.getByRole("checkbox",{name:"b.md"}));
   fireEvent.click(screen.getByRole("button",{name:"完成选择"}));
   fireEvent.change(composer,{target:{value:"先核实进展，保留待确认项。"}});
+  fireEvent.click(await screen.findByRole("button", { name: "工具" }));
   fireEvent.click(screen.getByRole("button",{name:"写作"}));
   fireEvent.click(await screen.findByRole("button",{name:"更新已有简报"}));
   let panel=within(await screen.findByRole("dialog",{name:"更新已有简报"}));
@@ -3250,6 +3254,7 @@ test("office brief and answer routes preserve the question, sources and conversa
   fireEvent.click(panel.getByRole("button",{name:"关闭"}));
   expect(composer.value).toBe("先核实进展，保留待确认项。");
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
+  fireEvent.click(await screen.findByRole("button", { name: "更多回答操作" }));
   fireEvent.click(await screen.findByRole("button",{name:"整理到工作台"}));
   const count=calls("brief_document").length;
   fireEvent.click(await screen.findByRole("button",{name:"更新已有笔记"}));

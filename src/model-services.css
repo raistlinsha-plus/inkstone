@@ -1,7 +1,8 @@
 .modal.model-services-modal {
   width: min(850px, calc(100vw - 36px));
   max-width: calc(100vw - 16px);
-  height: min(740px, calc(100dvh - 36px));
+  height: min(840px, calc(100dvh - 36px));
+  position: relative;
   max-height: calc(100dvh - 16px);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -101,10 +102,6 @@
   background: var(--ui-selected, #dfebe2);
   color: var(--ui-accent, #245943);
 }
-.mc-default {
-  margin-top: 12px;
-  border-top: 1px solid var(--ui-line, #d6d9d3);
-}
 .mc-search {
   margin-top: 8px;
 }
@@ -129,8 +126,7 @@
 .mc-label select,
 .mc-add input,
 .mc-add select,
-.mc-search input,
-.mc-discovery input {
+.mc-search input {
   border: 1px solid var(--ui-line, #cbd2ca);
   border-radius: 7px;
   background: var(--ui-field, #fff);
@@ -165,22 +161,6 @@
 }
 .mc-actions {
   flex-shrink: 0;
-}
-.mc-discovery {
-  display: grid;
-  max-height: 160px;
-  overflow: auto;
-  padding: 8px;
-  gap: 3px;
-}
-.mc-discovery button {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 8px;
-  background: transparent;
-  border: 0;
-  color: inherit;
 }
 .mc-footer {
   border-top: 1px solid var(--ui-line, #d6d9d3);
@@ -219,9 +199,6 @@
   }
   .mc-list .mc-row {
     width: auto;
-  }
-  .mc-default {
-    margin-top: 3px;
   }
   .mc-footer {
     flex-wrap: wrap;
@@ -268,14 +245,19 @@
   font-size: 18px;
 }
 .mc-advanced-head {
-  display:flex;
-  align-items:center;
-  gap:12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
-  margin-bottom:16px;
+  margin-bottom: 16px;
 }
-.mc-advanced-head h3 { margin: 0; }
-.mc-save-summary { color: var(--ui-muted); font-size:12px; }
+.mc-advanced-head h3 {
+  margin: 0;
+}
+.mc-save-summary {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
 .modal.model-services-modal .mc-advanced-head .mc-back {
   width: auto;
   flex: none;
@@ -392,68 +374,12 @@
     grid-column: 1 / -1;
   }
 }
-.mc-choice {
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--ui-line);
-  background: var(--ui-surface);
-  margin-block: 10px;
-}
-.mc-choice-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.mc-choice-bar input {
-  flex: 1;
-  min-width: 0;
-  background: var(--ui-field);
-  border: 1px solid var(--ui-control-line);
-  border-radius: 7px;
-  color: inherit;
-  padding: 7px 10px;
-  font-size: 13px;
-}
-.mc-choice-bar button,
-.mc-choice .mc-discovery button {
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 12px;
-  border-radius: 6px;
-  padding: 6px 9px;
-}
-.mc-choice .mc-discovery {
-  padding: 0;
-  max-height: 182px;
-}
-.mc-choice-bar button:hover,
-.mc-choice .mc-discovery button:enabled:hover {
-  background: var(--ui-hover);
-}
-.mc-choice-bar button[aria-pressed="true"],
-.mc-choice .mc-discovery button:disabled {
-  background: var(--ui-selected);
-  color: var(--ui-accent);
-  opacity: 1;
-}
-.mc-choice button span {
-  flex: 1;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.mc-choice small,
-.mc-choice p,
 .mc-use-note {
   font-size: 12px;
   color: var(--ui-muted);
   font-weight: 400;
   line-height: 1.5;
   margin: 6px 0;
-}
-.mc-choice small {
-  margin: 0;
 }
 .mc-model .mc-actions {
   max-width: 52%;
@@ -470,16 +396,17 @@
   min-width: 0;
   width: 100%;
 }
-.mc-choice {
-  scroll-margin-block: 14px;
-}
 
-/* In-place model browser. The provider rail and save bar stay anchored. */
+/* Settings sections, providers, then the active provider. */
 .modal.model-services-modal:not(.mc-quick-chat) {
-  width: min(948px, calc(100vw - 36px));
+  width: min(1280px, calc(100vw - 36px));
 }
 .mc-body {
-  grid-template-columns: minmax(178px, 24%) minmax(0, 1fr);
+  grid-template-columns: clamp(160px, 17vw, 208px) clamp(
+      178px,
+      19vw,
+      244px
+    ) minmax(0, 1fr);
 }
 .mc-row .mc-enabled {
   height: 7px;
@@ -544,7 +471,7 @@
   min-height: 28px;
 }
 .mc-library button:not(.button):enabled:hover,
-.model-services-modal button.button.small:enabled:hover {
+.model-services-modal button.button.small:not(.primary):enabled:hover {
   background: var(--ui-hover);
   color: var(--ui-accent);
 }
@@ -679,7 +606,8 @@
   border-radius: 6px;
   color: var(--ui-muted);
   background: var(--ui-surface);
-  width: 24px;
+  padding: 0 6px;
+  font-size: 11px;
   height: 22px;
   justify-content: center;
 }
@@ -724,9 +652,6 @@
   color: var(--danger, var(--ui-text));
 }
 @media (max-width: 650px) {
-  .mc-body:has(.mc-library) .mc-nav {
-    display: none;
-  }
   .mc-library {
     height: 100%;
   }
@@ -773,7 +698,7 @@
 }
 .modal.settings-modal > .settings-utilities {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr)) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: center;
   gap: 8px 12px;
 }
@@ -792,7 +717,9 @@
   justify-self: start;
   white-space: nowrap;
 }
-.modal.settings-modal > .settings-tabs { margin-block: 12px; }
+.modal.settings-modal > .settings-tabs {
+  margin-block: 12px;
+}
 :root .modal.settings-modal .settings-tabs button[aria-selected="true"] {
   color: var(--ui-accent);
   background: var(--ui-selected);
@@ -837,6 +764,424 @@
   .modal.settings-modal > .settings-utilities {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .modal.settings-modal > .settings-utilities small { grid-column: 1 / -1; }
-  .modal.settings-modal > .settings-utilities button { white-space: normal; }
+  .modal.settings-modal > .settings-utilities small {
+    grid-column: 1 / -1;
+  }
+  .modal.settings-modal > .settings-utilities button {
+    white-space: normal;
+  }
+}
+
+.mc-body:has(.mc-advanced:not([hidden])) {
+  grid-template-columns: clamp(160px, 17vw, 208px) minmax(0, 1fr);
+}
+.mc-quick-chat .mc-pages,
+.mc-nav[hidden] {
+  display: none;
+}
+.mc-pages,
+.mc-nav {
+  padding: 14px 10px;
+  font-size: 13px;
+  border-right: 1px solid var(--ui-line);
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.mc-pages {
+  background: var(--ui-surface);
+}
+.mc-nav {
+  background: var(--ui-overlay);
+}
+.mc-pages .mc-row,
+.mc-list .mc-row {
+  margin-block: 2px;
+  min-height: 38px;
+  font-size: 13px;
+  font-weight: 450;
+}
+.mc-pages .mc-row svg,
+.mc-list .mc-row small {
+  flex: none;
+}
+.mc-pages .mc-row .settings-hint {
+  display: block;
+  margin-top: 3px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.mc-list .mc-row small {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ui-muted);
+}
+.mc-body .mc-row[aria-current="page"] {
+  color: var(--ui-accent);
+  font-weight: 600;
+}
+.mc-list .mc-row > span:nth-child(2) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mc-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.mc-row[aria-current="page"] .mc-avatar,
+.mc-provider-head .mc-avatar {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.mc-nav-header {
+  padding-inline-start: 7px;
+}
+.mc-filter,
+.mc-stored-group > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  margin-top: 8px;
+  font-size: 12px;
+}
+.mc-filter:enabled:hover,
+.mc-stored-group > button:enabled:hover {
+  background: var(--ui-hover);
+}
+.mc-filter[aria-pressed="true"] {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.mc-provider-head h3 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mc-provider-head .mc-check {
+  gap: 6px;
+  cursor: pointer;
+}
+.mc-provider-head .mc-check input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  width: 34px;
+  height: 20px;
+  border-radius: 12px;
+  border: 0;
+  background: var(--ui-muted);
+  cursor: pointer;
+}
+.mc-provider-head .mc-check input[type="checkbox"]:checked {
+  background: var(--ui-action);
+}
+.mc-provider-head .mc-check input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  background: var(--ui-overlay);
+}
+.mc-provider-head .mc-check input[type="checkbox"]:checked::before {
+  left: 17px;
+  background: var(--ui-on-action);
+}
+.mc-body .mc-content:not(.mc-advanced) {
+  padding: 20px max(clamp(16px, 2.5vw, 32px), (100% - 810px) / 2);
+}
+.mc-body .mc-label input,
+.mc-body .mc-label select {
+  font-size: 13px;
+  font-weight: 400;
+  height: 35px;
+  min-width: 0;
+  width: 100%;
+}
+.mc-key-row {
+  display: flex;
+  align-items: end;
+  gap: 9px;
+}
+.mc-key-row .mc-label {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+.mc-key-row .button.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 35px;
+}
+.mc-receipt span[data-ok="true"] {
+  color: var(--ui-accent);
+}
+.mc-model-heading {
+  border-top: 1px solid var(--ui-line);
+  padding-top: 16px;
+  flex-wrap: wrap;
+}
+.mc-model-heading h3 {
+  font-size: 14px;
+}
+.mc-model-heading .mc-actions {
+  flex-wrap: wrap;
+}
+.mc-stored {
+  margin-top: 10px;
+}
+.mc-stored-group {
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  overflow: hidden;
+  margin-block: 8px;
+}
+.mc-stored-group > button {
+  width: 100%;
+  padding: 8px 11px;
+  margin: 0;
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font-weight: 550;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.mc-stored-group small {
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.mc-stored-group .mc-model {
+  padding: 10px 12px;
+  border-bottom: 0;
+  border-top: 1px solid var(--ui-line);
+}
+.mc-stored-group .mc-model strong {
+  font-weight: 500;
+  font-size: 13px;
+}
+.mc-stored-group .mc-model > div:first-child {
+  min-width: 0;
+}
+.mc-stored-group .mc-model .mc-actions {
+  gap: 5px;
+}
+.mc-stored-group .mc-model select {
+  padding: 5px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  max-width: 100%;
+  font-size: 12px;
+}
+.mc-empty {
+  font-size: 13px;
+  color: var(--ui-muted);
+  text-align: center;
+  margin: 24px auto;
+  line-height: 1.6;
+}
+
+/* A discovery drawer keeps the provider draft visible until the user accepts a batch. */
+.modal.model-services-modal .modal-backdrop.mc-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+  background: #0006;
+  backdrop-filter: none;
+  overflow: hidden;
+}
+.mc-cover .modal.mc-drawer {
+  display: block;
+  width: min(670px, 100%);
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+  border-radius: 16px 0 0 16px;
+  box-shadow: -12px 0 40px #0002;
+}
+.mc-drawer .mc-library {
+  height: 100%;
+}
+.mc-drawer .mc-library .mc-library-option {
+  min-height: 43px;
+}
+.mc-drawer .mc-library-option:disabled {
+  opacity: 0.66;
+}
+.mc-drawer .mc-library-option[aria-pressed="true"]:enabled:hover {
+  background: var(--ui-selected);
+}
+.mc-drawer .mc-marker {
+  flex: none;
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--ui-control-line);
+}
+.mc-drawer .mc-marker[data-active="true"] {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  border-color: var(--ui-action);
+}
+.mc-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.mc-library .mc-notice {
+  overflow-wrap: anywhere;
+  color: var(--ui-text);
+}
+.mc-library .mc-library-summary {
+  justify-content: space-between;
+}
+.mc-library .mc-library-summary > span {
+  flex: 1;
+  min-width: 132px;
+}
+.mc-library .mc-library-summary .button {
+  margin: 0;
+}
+.mc-library .mc-library-summary .button.primary {
+  font-weight: 550;
+}
+.mc-library .mc-library-summary .button:disabled {
+  opacity: 0.55;
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  .mc-body {
+    grid-template-columns: 148px 165px minmax(0, 1fr);
+  }
+  .mc-body:has(.mc-advanced:not([hidden])) {
+    grid-template-columns: 145px minmax(0, 1fr);
+  }
+  .mc-body .mc-pages,
+  .mc-body .mc-nav {
+    padding-inline: 6px;
+  }
+  .mc-endpoint-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .mc-endpoint-fields .mc-label {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 650px) {
+  .mc-pages {
+    display: flex;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid var(--ui-line);
+    padding: 6px;
+  }
+  .mc-pages .mc-row {
+    width: auto;
+    padding: 6px;
+    gap: 5px;
+  }
+  .mc-pages .mc-row .settings-hint {
+    display: none;
+  }
+  .mc-nav {
+    border-right: none;
+    max-height: 196px;
+  }
+  .mc-list .mc-row {
+    max-width: 100%;
+  }
+  .mc-endpoint-fields {
+    margin-bottom: 10px;
+  }
+  .mc-cover .modal.mc-drawer {
+    border-radius: 0;
+  }
+}
+
+/* Share focus with the containing search field, including in a nested dialog. */
+:root
+  .modal.settings-modal.model-services-modal
+  .mc-find
+  > input[type="search"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  border-radius: 0;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+.modal.settings-modal.model-services-modal .mc-label input,
+.modal.settings-modal.model-services-modal .mc-label select,
+.modal.settings-modal.model-services-modal .mc-add input,
+.modal.settings-modal.model-services-modal .mc-add select,
+.modal.settings-modal.model-services-modal .mc-library-tools select {
+  border-color: var(--ui-line);
+}
+.modal.settings-modal.model-services-modal
+  :is(.mc-body, .mc-library)
+  .button.small:not(.primary) {
+  border-color: var(--ui-line);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+}
+.modal.settings-modal.model-services-modal
+  :is(.mc-body, .mc-library)
+  .button.small:not(.primary):enabled:hover {
+  background: var(--ui-hover);
+}
+.modal.settings-modal.model-services-modal .button.primary:enabled:hover {
+  background: var(--ui-action-hover);
+}
+.mc-pages .mc-row {
+  text-wrap: balance;
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  .mc-pages .mc-row {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+}
+.mc-pages .mc-row > span {
+  min-width: 0;
+}
+.mc-receipt span[data-ok="false"],
+.mc-library [role="alert"] {
+  color: var(--ui-danger);
 }

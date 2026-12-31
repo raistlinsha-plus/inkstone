@@ -1,7 +1,8 @@
+import { AssistantBadge, toggleMiniChat } from "./MiniChat";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
-import { msg } from "../i18n";
+import { Settings2, MoreHorizontal, Pencil, SquarePen, Trash2 } from "lucide-react";
+import { msg, translate as t } from "../i18n";
 import { dismissOnOutside, focusMenuButton } from "../platform/menu";
 import { isImeEvent } from "../platform/ime";
 import ConversationActionDialog, { actionFor, type ConversationAction } from "./ConversationActionDialog";
@@ -21,7 +22,9 @@ export default function ConversationSidebar({
   onSelect,
   activity,
   running,
+  onCompanion,
 }: {
+  onCompanion?: ()=>void;
   controller: AssistantController;
   disabled: boolean;
   onNew: () => void;
@@ -133,6 +136,14 @@ export default function ConversationSidebar({
           </li>
         ))}
       </ul>
+      {onCompanion && <footer className="chat-role-footer">
+        <button type="button" onClick={toggleMiniChat} title={t("迷你助手","Mini assistant")+" · ⌥ Space"}>
+          <AssistantBadge running={!!activeId&&!!running?.(activeId)}/>
+        </button>
+        <button type="button" onClick={onCompanion} aria-label={t("迷你助手与同伴","Mini assistant and companion")} title={t("迷你助手与同伴","Mini assistant and companion")}>
+          <Settings2 size={15}/>
+        </button>
+      </footer>}
       {menu && selected && hasMenu && createPortal(
         <div className="conversation-row-menu" ref={popup} role="menu" id={menuId}
           aria-label={selected.title}

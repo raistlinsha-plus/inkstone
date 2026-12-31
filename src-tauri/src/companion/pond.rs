@@ -85,9 +85,6 @@ pub fn activity(data: &Path, action: &str, context: Option<Context>) -> Result<P
             p.days.clear();
             p.cloud = false;
             p.paused = true;
-            if d.settings.character_id == "aji" {
-                d.settings.character_id = "motuan".into()
-            }
         }
         _ => return Err("砚池操作不可用".into()),
     }

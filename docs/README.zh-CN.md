@@ -2,15 +2,46 @@
 
 **Mac 上的本地书房。** 摊开一本 EPUB，边读边写 Markdown 笔记。让 AI 对照资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
+**[下载 Mac 版 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10354](DELIVERY-v4.9.0.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10355](DELIVERY-v4.9.1.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
-[![在砚台里写《周末去海边拍日落》，同一页有装备清单、拍摄时间表和插入菜单](assets/v3/demo-editor.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#screens)
+[![在文档空间里对照拍摄手记和文章初稿](assets/v491/beside-zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#screens)
 
-## 4.9.0 新功能
+## Inkstone 4.9.1 · 从书架到初稿
+
+在「书架」读完一节，切到「文档 → 全部文件」打开同一本书，会回到刚才的位置。想清理在读清单，选「移出书架」，文件和读书笔记都留着。
+
+- **找资料。** 在文档侧栏展开空间和目录，也可以从最近打开、收藏开始。点当前空间的齿轮查看设置。
+- **接着问。** 历史会话独立放在导航右侧，可以原位切换回答版本。迷你助手接续草稿，需要核对资料或写入时回到主窗口。
+- **选模型。** 先选服务商，再按用途筛选模型。跨组选择后一起核对、添加和保存。
+
+<details>
+<summary>看新版界面 · 书架、文件列表、问答与模型选择</summary>
+
+**从上次读到的章节继续**
+
+![从上次读到的章节继续](assets/v491/shelf-zh-CN.png)
+
+**在全部文件中查找 EPUB 和文稿**
+
+![在全部文件中查找 EPUB 和文稿](assets/v491/files-zh-CN.png)
+
+**在独立会话栏切换问题，正文留给回答**
+
+![在独立会话栏切换问题，正文留给回答](assets/v491/chat-zh-CN.png)
+
+**跨模型分组选取要添加的服务模型**
+
+![跨模型分组选取要添加的服务模型](assets/v491/discover-zh-CN.png)
+
+*截图使用演示资料和示例模型目录。*
+
+</details>
+
+## 阅读、写作和个人计划
 
 - **离线读 EPUB。** 找到书里的一句话，高亮、批注，存成带出处的笔记或知识卡片。想问 AI 时，先看清要发送哪段文字。[从打开到摘录](USER-MANUAL.zh-CN.md#epub)
 - **把两篇文档并排打开。** 左边核对资料，右边写稿，可以交换位置，也能将快照放到独立只读窗口。只改一个本地文本文件时，无需导入所在文件夹。[双栏和原件编辑](USER-MANUAL.zh-CN.md#two-documents)
@@ -32,8 +63,6 @@ Apple Silicon · macOS 13+ · [构建 10354](DELIVERY-v4.9.0.md) · 临时签名
 
 **「周六到底是三点，还是三点半？」** 原来的行程和朋友的新通知写得不一样。选中两篇笔记一起问，点开引用，就能看到改时间的那句话。确认三点半在车站大厅的钟下集合，再改行程。
 
-[![问答并排列出两份安排，右侧打开了改时间和地点的原文](assets/v3/demo-qa.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)
-
 [在网页里试一下](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)，用虚构笔记和预设回答体验核对过程。也可以[下载这两篇 Markdown](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-photo-zh-CN.zip)，导入砚台自己提问。
 
 **接下来安排拍摄。** 在白板上画路线，用脑图列镜头，把「给相机充电」放到周五。要多留一天踩点，拖动计划条的末端。要把整段行程后移，拖中间。截止日期仍保持原样。
@@ -43,9 +72,9 @@ Apple Silicon · macOS 13+ · [构建 10354](DELIVERY-v4.9.0.md) · 临时签名
 ## 问答与计划
 
 - **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
-- **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
+- **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、最新正式发布、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
 - **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
-- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.0.md)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.1.md)
 
 ## 砚台可以做什么
 
@@ -80,7 +109,7 @@ Apple Silicon · macOS 13+ · [构建 10354](DELIVERY-v4.9.0.md) · 临时签名
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.1 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

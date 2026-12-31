@@ -220,6 +220,7 @@ test("document actions dismiss on the first outside click or key without stealin
   renderLibrary(async () => {}, [doc("one"), doc("two")]);
   const one = screen.getByRole("button", { name: "文档操作 one.md" });
   const two = screen.getByRole("button", { name: "文档操作 two.md" });
+  fireEvent.click(screen.getByRole("button", { name: "查找文档" }));
   const search = screen.getByRole("textbox", { name: "查找文档" });
   fireEvent.click(one);
   expect(screen.getByRole("menu")).toBeTruthy();
@@ -358,7 +359,8 @@ test("all ready notes remain searchable beyond the first page and old list limit
   fireEvent.click(screen.getByRole("button",{name:"定位末项"}));
   expect(screen.queryByText(/加载更多/)).toBeNull();
   expect(screen.getByText(/加载前面的文档/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("查找文档"), { target: { value: "资料2001" } });
+  fireEvent.click(screen.getByRole("button", { name: "查找文档" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "查找文档" }), { target: { value: "资料2001" } });
   expect(screen.getByText("资料2001.md")).toBeTruthy();
   expect(screen.queryByText(/加载更多/)).toBeNull();
 }, 12000);

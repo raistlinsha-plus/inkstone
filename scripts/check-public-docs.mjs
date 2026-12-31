@@ -52,6 +52,8 @@ const currentDocuments = [
   "docs/KNOWLEDGE.en.md",
   "docs/HISTORY.md",
   "docs/HISTORY.zh-CN.md",
+  "docs/DELIVERY-v4.9.1.md",
+  "docs/DELIVERY-v4.9.1.en.md",
   "docs/DELIVERY-v4.9.0.md",
   "docs/DELIVERY-v4.9.0.en.md",
   "docs/DELIVERY-v4.8.0.md",

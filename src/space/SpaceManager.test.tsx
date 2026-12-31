@@ -772,6 +772,7 @@ function withTools() {
 test("rename selects the current title and cancel returns focus to the pencil", async () => {
   render(<SpaceManager {...withTools()} />);
   await screen.findByText("资料概览");
+  expect(screen.getAllByLabelText("空间资料")).toHaveLength(1);
   const selector = btn("重命名空间");
   fireEvent.click(selector);
   const input = screen.getByRole("textbox", {
@@ -901,4 +902,49 @@ test("unmanaged, archived or read-only spaces cannot launch another space's tool
   );
   expect(controls()).toBeNull();
   await screen.findByText("资料概览");
+});
+
+test("overview links preserve unsaved profile edits until discard and replay only the chosen destination", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  try {
+    const p = withTools();
+    ipc.mockImplementation(async (command, args) => {
+      if (command === "library_layout")
+        return { folders: [], locations: {}, archived: false, pinned: false };
+      if (command === "source_impacts")
+        return {
+          checked: 1, skipped: 0,
+          changes: {
+            "0": { graph: true, properties: 0, topics: ["W"], notes: [], tasks: [] },
+          },
+        };
+      return mock(command, args);
+    });
+    render(<SpaceManager {...p} />);
+    await screen.findByText("资料概览");
+    click("检查影响");
+    await screen.findByText("查看原文");
+    click("编辑资料");
+    fireEvent.change(screen.getByLabelText("空间简介"), { target: { value: "保留这段简介" } });
+    for (const name of [
+      "查看全部", "试切与预览", "试问这个空间", "资料与搜索",
+      "查看原文", "查看专题 · 1", "核对图谱更新",
+    ]) {
+      click(name);
+      const dialog = screen.getByRole("dialog", { name: "放弃草稿？" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "继续编辑" }));
+      expect(screen.getByDisplayValue("保留这段简介")).toBeTruthy();
+    }
+    expect(p.onClose).not.toHaveBeenCalled();
+    expect(p.onIndex).not.toHaveBeenCalled();
+    expect(p.onWiki).not.toHaveBeenCalled();
+    expect(p.library.onOpen).not.toHaveBeenCalled();
+    expect(actions()).not.toContain("graph_sheet");
+    click("试问这个空间");
+    click("放弃更改");
+    expect(screen.getByText("单库检索")).toBeTruthy();
+    expect(screen.queryByDisplayValue("保留这段简介")).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

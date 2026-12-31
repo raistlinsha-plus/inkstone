@@ -1,6 +1,6 @@
 # Known limitations
 
-**[Inkstone 4.9.0 · Mac build 10354](DELIVERY-v4.9.0.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.9.1 · Mac build 10355](DELIVERY-v4.9.1.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
 
 - **EPUB.** Use unencrypted, reflowable text books. Reader layout, navigation and illustration support depend on the book. Embedded scripts, online assets and exact fixed layouts are outside this reader. Keep the original file.
 - **Two panes.** Choose two texts from the same workspace. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.

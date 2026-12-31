@@ -89,8 +89,12 @@ test("opt-in is explicit and selecting a role does not record work or call a mod
   current.roles = {};
   mount();
   fireEvent.click(screen.getByRole("button", { name: "认识同伴" }));
-  await screen.findByRole("button", { name: "与墨团相遇" });
-  fireEvent.click(screen.getByRole("button", { name: "与墨团相遇" }));
+  // The legacy dock alone lazy-loads StoryArchive. Wait for the import
+  // and its React update before asserting the opt-in controls on cold CI.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "与墨团相遇" }));
   await screen.findByRole("dialog", { name: "纸页旁的小影子" }, { timeout: 4000 });
   expect(
     mocked.invoke.mock.calls.every(([name]) =>
@@ -345,7 +349,7 @@ test("other roles keep their own sprite and story album", async () => {
   expect(screen.queryByRole("button", { name: /纸签下的午后/ })).toBe(null);
 });
 
-test("the workspace keeps desktop pet opt-in independent of stories and restores the reading position", async () => {
+test("the workspace keeps the pet optional and the current chat accessible without story or game screens", async () => {
   localStorage.clear();
   current.eligible = 1;
   const surface = {
@@ -381,16 +385,20 @@ test("the workspace keeps desktop pet opt-in independent of stories and restores
   expect(screen.queryByRole("button", { name: "墨团桌宠" })).toBeNull();
 
   ui.rerender(<CompanionDock {...props} surface={surface} />);
-  fireEvent.click(await screen.findByRole("button", { name: "故事" }));
-  fireEvent.click(screen.getByRole("button", { name: "阅读章节" }));
-  expect(document.activeElement?.getAttribute("aria-label")).toBe(
-    "捡到一枚书签",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "继续" }));
-  expect(screen.getByText("旁白 · 2 / 5")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "返回章节" }));
-  fireEvent.click(screen.getByRole("button", { name: "继续阅读" }));
-  expect(screen.getByText("旁白 · 2 / 5")).toBeTruthy();
+  const open = await screen.findByRole("button",{name:"打开迷你助手"});
+  expect(screen.queryByRole("button",{name:/故事|成长|相册|小书房/})).toBeNull();
+  const launched = vi.fn();
+  window.addEventListener("inkstone:mini-chat",launched,{once:true});
+  fireEvent.click(open);
+  expect(launched).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:"砚舟"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"砚舟"}).getAttribute("aria-pressed")).toBe("true"));
+  expect(current.settings.characterId).toBe("yanzhou");
+  fireEvent.click(screen.getByRole("button",{name:"无"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"无"}).getAttribute("aria-pressed")).toBe("true"));
+  expect(current.settings.enabled).toBe(false);
+  expect(current.roles.motuan?.read).toEqual([0]);
+  expect(screen.queryByRole("button",{name:"显示桌宠"})).toBeNull();
   expect(
     mocked.invoke.mock.calls.some(([name]) => name === "companion_story"),
   ).toBe(false);
@@ -658,15 +666,13 @@ test("a skipped chapter can be read again without sending a later chapter's lock
     current.roles.motuan!.outcomes![1] = "read";
     return structuredClone(current);
   });
-  render(
-    <CompanionDock {...activeDoc} surface={{ ...petSurface(), open: true }} />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "故事" }));
+  mount();
+  fireEvent.click(await screen.findByRole("button",{name:"故事"}));
   const chapter = screen.getByText("相识 · 已跳过").closest("article")!;
   fireEvent.click(chapter.querySelector("button")!);
   while (screen.queryByRole("button", { name: "继续" }))
     fireEvent.click(screen.getByRole("button", { name: "继续" }));
-  fireEvent.click(screen.getByRole("button", { name: "读完本章" }));
+  fireEvent.click(screen.getByRole("button", { name: "读完这一章" }));
   await screen.findByText("相识 · 已读完");
   expect(
     mocked.invoke.mock.calls.find(([name]) => name === "companion_story")?.[1],

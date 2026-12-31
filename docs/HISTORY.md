@@ -1,6 +1,6 @@
 # How Inkstone grew
 
-**[GitHub release 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · Mac build 10354** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
+**[GitHub release 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · Mac build 10355** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 An event notice changes three times. First you need the correct start time. A week later, someone asks why the venue changed and who still needs to be notified. Inkstone began as a way to write and search notes on a Mac. Its development has followed what happens next, from checking a sentence in the original to rescheduling the work it set in motion.
 
@@ -108,3 +108,11 @@ A reading group member underlines a passage, writes a note beside the book and c
 A shorter quote can reverse the meaning of “No need to notify the group.” Take action now shows the full line, flags recognizable contradictions and leaves each model suggestion unchecked. The user selects what to keep, previews one destination and confirms the write.
 
 [Project home](../README.md) · [User guide](USER-MANUAL.en.md) · [What remains to check](ROADMAP.md)
+
+## Inkstone 4.9.1 · From the bookshelf to a first draft
+
+Open **Bookshelf** and pick a book, then look in **Docs → All files**. The book there opens at the same reading position. Hide it from the shelf to tidy your reading list. Your notes and the file stay put.
+
+- **Find the right space.** Expand a space in Docs, follow its folder tree or use Recent and Favorites. Use the gear on the current space to inspect its settings.
+- **Ask a follow-up.** The conversation list lives beside the navigation rail. Switch answers in place, reopen a draft in the mini assistant and expand it before confirming changes.
+- **Choose a model.** Search a provider’s catalog, filter by capability and add several models together. Review the selection before saving.

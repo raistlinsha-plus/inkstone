@@ -161,3 +161,8 @@
   border: 1px solid var(--ui-line);
   box-shadow: 0 3px 12px rgb(0 0 0 / 0.09);
 }
+
+.study-assistant .study-review-count {
+  font-size:13px; color:var(--ui-accent); font-weight:550;
+}
+.study-assistant .study-proof small { overflow-wrap:anywhere; }

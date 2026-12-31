@@ -77,6 +77,9 @@ export function Item({
             : t("手动整理", "Manual")}
         </small>
         <p>{original}</p>
+        {i.origin==="model" && i.quote.trim()!==original && <small>
+          {t("模型只引用了","Quoted excerpt")} · <q>{i.quote}</q>
+        </small>}
         {blocked && (
           <>
             <strong>

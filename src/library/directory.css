@@ -1,0 +1,487 @@
+/* Desktop documents: persistent module rail, a single scrollable tree and
+   quiet, fixed controls. Scope overrides to the managed-space sidebar. */
+.workspace-shell .sidebar .library-browser.compact {
+  color: var(--ui-text);
+  min-width: 0;
+  font: 400 13px/1.45 var(--font-sans);
+}
+.workspace-shell .sidebar .library-browser.compact .library-controls {
+  margin: 0;
+  padding: 0 9px;
+}
+.library-browser.compact :is(.dc-heading, .dc-space, .dc-pickers) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 1px;
+}
+.workspace-shell .sidebar .dc-heading {
+  min-height: 48px;
+  padding-inline: 8px 0;
+}
+.workspace-shell .sidebar .dc-heading strong {
+  margin-inline-end: auto;
+  font-size: 15px;
+  font-weight: 600;
+}
+.library-browser.compact .dc-heading .library-actions {
+  container-type: normal;
+  margin: 0;
+  flex: none;
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  :is(.dc-heading, .dc-links, .dc-pickers, .dc-space, .dc-footer, .dc-preview)
+  button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  gap: 7px;
+  min-width: 26px;
+  min-height: 27px;
+  padding: 0 5px;
+  background: transparent;
+  border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  color: var(--ui-muted);
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  :is(.dc-links, .dc-footer, .dc-preview)
+  button {
+  width: 100%;
+  gap: 10px;
+  min-height: 32px;
+  padding-inline: 9px;
+  color: var(--ui-text);
+  justify-content: flex-start;
+}
+.library-browser.compact .dc-links {
+  padding-bottom: 9px;
+}
+.library-browser.compact .dc-pickers {
+  padding: 7px 0 3px;
+  border-top: 1px solid var(--ui-line);
+}
+.library-browser.compact .dc-pickers .library-picker {
+  margin: 0 auto 0 0;
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  .dc-pickers
+  .space-picker-trigger {
+  font-size: 12px;
+  padding-inline: 8px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.library-browser.compact .dc-footer {
+  padding: 5px 9px;
+  border-top: 1px solid var(--ui-line);
+}
+.workspace-shell .sidebar .library-browser.compact .dc-footer button {
+  color: var(--ui-muted);
+}
+.workspace-shell .sidebar .library-browser.compact .library-documents {
+  padding-inline: 7px;
+  overflow-x: hidden;
+}
+.dc-directory :is(svg, .dc-badge),
+.dc-page svg {
+  flex: none;
+}
+.dc-directory .dc-space {
+  min-height: 34px;
+  border-radius: 7px;
+  padding-inline: 0 2px;
+}
+.dc-branch + .dc-branch {
+  margin-top: 2px;
+}
+.workspace-shell .sidebar .library-browser.compact .dc-space .dc-caret {
+  padding: 0;
+  min-width: 20px;
+}
+.workspace-shell .sidebar .library-browser.compact .dc-space .dc-space-name {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 3px 1px 0;
+  font-weight: 500;
+  min-height: 32px;
+  color: var(--ui-text);
+  justify-content: flex-start;
+}
+.dc-directory
+  :is(.dc-space-name, .dc-preview button, .dc-preview-path)
+  span:not(.dc-badge) {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dc-badge {
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  width: 20px;
+  height: 20px;
+}
+.dc-directory .dc-space.is-current,
+.dc-directory .dc-space:hover {
+  background: color-mix(in srgb, var(--ui-hover) 60%, transparent);
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  :is(.dc-space, .dc-heading, .dc-pickers, .dc-links, .dc-footer, .dc-preview)
+  button:hover:not(:disabled),
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  :is(.dc-heading, .dc-pickers, .dc-space)
+  button[aria-haspopup][aria-expanded="true"] {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  :is(.dc-links, .dc-footer)
+  button[aria-pressed="true"],
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  .dc-space:has([aria-current="page"]) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.dc-directory .dc-children:not([hidden]) {
+  margin: 1px 0 6px 13px;
+}
+.dc-directory .dc-preview-path,
+.dc-directory .dc-preview small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--ui-muted);
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.dc-directory .library-folders > button[data-library-drop-folder=""] {
+  display: none;
+}
+.workspace-shell .sidebar .compact .dc-directory .folder-row {
+  min-height: 31px;
+  padding: 0;
+  gap: 0;
+}
+.workspace-shell .sidebar .compact .dc-directory .folder-row > button {
+  min-width: 18px;
+  padding: 0;
+  gap: 6px;
+  min-height: 28px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.workspace-shell
+  .sidebar
+  .compact
+  .dc-directory
+  .folder-row
+  > button:first-child {
+  width: 18px;
+}
+.workspace-shell
+  .sidebar
+  .compact
+  .dc-directory
+  .folder-row
+  > button:nth-child(2) {
+  padding-inline: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-shell .sidebar .compact .dc-directory .folder-children {
+  margin-left: 9px;
+  padding-left: 4px;
+  border-left: 1px solid var(--ui-line);
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  .dc-directory
+  .library-document {
+  min-height: 31px;
+  padding: 1px 3px 1px 10px;
+  gap: 2px;
+  border: none;
+  margin: 1px 0;
+}
+.workspace-shell .sidebar .compact .dc-directory .library-open {
+  min-width: 0;
+  gap: 8px;
+  min-height: 29px;
+  padding: 0;
+}
+.workspace-shell .sidebar .compact .dc-directory .library-open strong {
+  color: var(--ui-text);
+  font: 400 13px/1.45 var(--font-sans);
+}
+.workspace-shell
+  .sidebar
+  .compact
+  .dc-directory
+  .selected
+  .library-open
+  strong {
+  color: var(--ui-accent);
+  font-weight: 500;
+}
+.dc-directory
+  .library-document:not(:hover, :focus-within)
+  button.library-row-more:not([aria-expanded="true"]) {
+  opacity: 0;
+}
+.dc-directory .library-empty {
+  margin: 0;
+  padding: 10px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.dc-directory .library-empty svg {
+  display: none;
+}
+.dc-directory .library-empty p {
+  margin: 0;
+}
+.dc-page {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  padding: clamp(20px, 4vw, 58px);
+  overflow: auto;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  container-type: inline-size;
+}
+.dc-page h1 {
+  font-size: 24px;
+  margin: 12px 0 22px;
+}
+.dc-page :is(.dc-back, .dc-more, .dc-empty button, p button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.dc-page .dc-back {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dc-page
+  :is(.dc-back, .dc-more, .dc-empty button, p button):hover:not(:disabled) {
+  color: var(--ui-text);
+  background: var(--ui-hover);
+}
+.dc-page .dc-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.dc-page .dc-tools :is(label, select) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 10px;
+  height: 34px;
+  font-size: 13px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+}
+.dc-page .dc-tools select {
+  max-width: 160px;
+}
+.dc-page .dc-tools label {
+  flex: 1 1 225px;
+  color: var(--ui-muted);
+}
+.dc-page .dc-tools label:focus-within {
+  border-color: var(--ui-accent);
+}
+.dc-page .dc-tools label :is(input, button) {
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  height: 30px;
+  min-height: 0;
+  box-shadow: none;
+}
+.dc-page .dc-tools label input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  outline: none;
+  color: var(--ui-text);
+  font: inherit;
+}
+.dc-page .dc-tools input::-webkit-search-cancel-button {
+  display: none;
+}
+.dc-page .dc-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3.2fr) 105px minmax(0, 2fr) minmax(0, 114px);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  font: 400 13px/1.5 var(--font-sans);
+  box-shadow: none;
+  background: none;
+  color: var(--ui-muted);
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: 0;
+}
+.dc-page .dc-item:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.dc-page .dc-item .dc-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ui-text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.dc-page .dc-name svg {
+  color: var(--ui-accent);
+}
+.dc-page .dc-row span,
+.dc-page .dc-name small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-page .dc-name small {
+  display: block;
+  font-size: 12px;
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.dc-page .dc-label {
+  font-size: 12px;
+}
+.dc-page .dc-empty {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 0;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.dc-page .dc-more {
+  margin: 16px auto;
+  display: flex;
+}
+@container (max-width: 635px) {
+  .dc-page .dc-row {
+    grid-template-columns: minmax(0, 1.6fr) 78px minmax(0, 1fr);
+  }
+  .dc-page .dc-row > span:last-child {
+    display: none;
+  }
+}
+@container (max-width: 425px) {
+  .dc-page .dc-row {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: 4px;
+  }
+  .dc-page .dc-row > span:nth-child(3) {
+    grid-row: 2;
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .dc-page .dc-label > span:nth-child(3) {
+    display: none;
+  }
+}
+
+.workspace-shell
+  .sidebar
+  .compact
+  .dc-directory
+  .folder-row
+  > button:nth-child(2) {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+}
+.workspace-shell
+  .sidebar
+  .compact
+  .dc-directory
+  .folder-row
+  > button.dc-add-note {
+  flex: none;
+  width: 25px;
+  min-width: 25px;
+  justify-content: center;
+  color: var(--ui-muted);
+}
+.dc-directory .folder-row:not(:hover, :focus-within) button.dc-add-note,
+.dc-directory
+  .dc-space:not(:hover, :focus-within)
+  button.dc-inactive-tools:not([aria-expanded="true"]) {
+  opacity: 0;
+}
+.workspace-shell .sidebar .library-browser.compact .dc-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  .dc-footer
+  > button[aria-haspopup] {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+.workspace-shell
+  .sidebar
+  .library-browser.compact
+  .dc-directory
+  .library-folders
+  .library-document.selected {
+  text-decoration: none;
+}

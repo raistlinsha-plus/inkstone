@@ -281,7 +281,8 @@ fn mutate(
 }
 pub fn settings(data: &Path, i: SettingsInput) -> Result<Snapshot, String> {
     mutate(data, &i.context, |_, d| {
-        if !pond::available(d, &i.character_id) || !["focus", "gentle"].contains(&i.mode.as_str()) {
+        // Chat avatars are independent of legacy story and pond achievements.
+        if !valid_character(&i.character_id) || !["focus", "gentle"].contains(&i.mode.as_str()) {
             return Err("角色或陪伴模式无效".into());
         }
         if let Some(tz) = i.timezone {
