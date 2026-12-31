@@ -53,15 +53,21 @@
   get('charge').addEventListener('change', event => {
     get('done').textContent = event.target.checked ? get('done').dataset.on : tip;
   });
-  const friend = get('friend');
-  const portrait = friend.previousElementSibling;
-  const cat = portrait.alt;
-  friend.addEventListener('click', () => {
-    const showDragon = portrait.src.endsWith('motuan.png');
-    portrait.src = showDragon ? 'downloads/v3/study-aji.png' : 'downloads/v3/study-motuan.png';
-    portrait.alt = showDragon ? friend.dataset.alt : cat;
-    friend.textContent = showDragon ? friend.dataset.cat : friend.dataset.dragon;
-  });
+  // Each comparison keeps the full-size link and the alternate label in sync.
+  for (const demo of document.querySelectorAll('.view-pair')) {
+    const picture = demo.querySelector('img');
+    const full = demo.querySelector('a');
+    const button = demo.querySelector('button');
+    const first = picture.getAttribute('src');
+    let showingNext = false;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      showingNext = !showingNext;
+      picture.src = full.href = showingNext ? button.dataset.other : first;
+      picture.alt = showingNext ? button.dataset.next : button.dataset.prev;
+      button.textContent = showingNext ? button.dataset.prev : button.dataset.next;
+    });
+  }
   const translated = get('lang').href;
   const syncAnchor = () => { get('lang').href = translated + location.hash; };
   window.addEventListener('hashchange', syncAnchor);

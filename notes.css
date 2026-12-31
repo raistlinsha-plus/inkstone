@@ -55,7 +55,7 @@ em{color:var(--green);font-style:normal;white-space:nowrap}
 .titlebar{height:37px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 15px;background:#f4f3ee;color:#5c6961;border-bottom:1px solid #d9dcd6;font-size:13px}
 .titlebar a{justify-self:end;color:#51635c;padding:6px;line-height:1;font-size:16px}
 .lights{margin-left:2px;width:10px;height:10px;border-radius:50%;background:#ed8874;box-shadow:17px 0 #e7bd68,34px 0 #74b889}
-.stage{display:grid;place-items:center;aspect-ratio:1680/1146;cursor:zoom-in}
+.stage{background:var(--panel);display:grid;place-items:center;aspect-ratio:1440/908;cursor:zoom-in}
 .stage img{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
 figcaption{font-size:14px;color:var(--muted);margin:24px 0 0;text-wrap:balance}
 .jump{justify-content:center;gap:14px 32px;flex-wrap:wrap;margin:36px auto 0;font-size:15px;border-block:1px solid var(--line);padding:17px 0}
@@ -93,9 +93,6 @@ small{font-size:13px;color:var(--muted)}
 .release-overview figcaption a,.release-overview nav a{white-space:nowrap}
 .spread p a,.facts p a{text-decoration:underline;text-decoration-color:var(--line)}
 .spread p a:hover,.facts p a:hover{text-decoration-color:currentColor}
-.study img{height:auto;width:100%}
-.study{text-align:center}
-.study button{margin-top:14px;color:var(--green);font-weight:550;font-size:15px;padding:4px 12px;text-decoration:underline;text-underline-offset:5px}
 .ending{padding:74px 0;border-block:1px solid var(--line);text-align:center}
 .facts{margin:42px auto 0;text-align:left;max-width:740px}
 summary{cursor:pointer;font-weight:600;padding:16px 0}
@@ -144,9 +141,12 @@ footer .wordmark{font-size:19px}
  .intro p,.ending>p{font-size:16px}.intro p{margin:14px auto 21px}
  .intro p br{display:none}:lang(zh-CN) .intro p br{display:initial}
  .intro p{max-width:22em}
- .masthead::before{height:36vw;top:auto;bottom:calc((100vw - 30px) * .682 + 91px)}
+ .masthead::before{display:none}
+ .masthead .intro{position:relative}
+ .masthead .intro::after{content:"";position:absolute;left:50%;transform:translateX(-50%);top:calc(100% - 11px);width:100vw;height:clamp(128px,35vw,174px);background:url(coast.svg) center top / 100% 100% no-repeat;pointer-events:none;z-index:-1}
+ @media(prefers-color-scheme:dark){.masthead .intro::after{filter:brightness(.6);mask-image:linear-gradient(transparent,#000 30%,#000 60%,transparent)}}
  .buttons{gap:8px}.buttons a{min-height:46px;font-size:14px;padding:0 14px;gap:5px}
- .requirements{font-size:12px}.intro h1 em{display:block}.intro h1:lang(zh-CN) span{margin-right:-.85em}.intro h1:lang(zh-CN) em{text-indent:.85em}
+ .requirements{font-size:12px}
  .tray{gap:2px;padding:4px;margin-bottom:11px}.tray button{font-size:13px;padding:10px 9px}
  .tray .ic{display:none}
  #screens{margin-top:95px;width:100%}
@@ -238,7 +238,6 @@ footer .wordmark{font-size:19px}
 }
 
 /* Reading sample from the two-chapter EPUB. */
-.stage:has(img[src*="/v490/"]) {aspect-ratio:1440/908}
 .reader-sample {
   border:1px solid var(--line);border-radius:14px;
   padding:clamp(19px,3vw,36px);
@@ -268,3 +267,63 @@ footer .wordmark{font-size:19px}
 .reader-sample + figcaption {display:flex;gap:6px 24px;justify-content:center;flex-wrap:wrap}
 .facts .package code {display:block;overflow-wrap:anywhere;font-size:13px}
 @media (max-width:420px){.reader-sample header{flex-wrap:wrap;gap:2px 12px}}
+
+/* 4.9.1 · Book, files and chat share the same example throughout the tour. */
+.mast nav { gap:clamp(12px,1.8vw,25px); }
+.mast nav a { white-space:nowrap; }
+.masthead h1 { font-size:clamp(44px,5vw,80px); font-weight:650; }
+:lang(zh-CN) .masthead h1 { font-size:clamp(44px,4.8vw,78px); font-weight:620; letter-spacing:-.055em; }
+#screens { width:min(1040px,83%); }
+#screens .frame { overflow:hidden; }
+.tray button { padding-inline:15px; }
+.view-pair { min-width:0; }
+.view-pair>a { display:block; box-shadow:var(--shadow); border-radius:12px; overflow:hidden; border:1px solid var(--line); cursor:zoom-in; }
+.view-pair img { width:100%;height:auto; }
+.view-pair figcaption { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 14px;margin-top:18px; }
+.view-pair button { color:var(--green); font-weight:600; min-height:38px; }
+.view-pair button::after { content:" ↔"; }
+.view-pair button:hover { text-decoration:underline; text-underline-offset:5px; }
+.pair p+p { font-size:15px; color:var(--muted); line-height:1.7; }
+kbd { font:500 .88em ui-monospace,monospace; background:var(--panel); border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:2px 5px; }
+.older { border-top:1px solid var(--line); padding-block:25px; display:flex; align-items:center; justify-content:center; gap:8px 20px; flex-wrap:wrap; color:var(--muted); font-size:14px; }
+@media (min-width:901px){
+  #models { grid-template-columns:3fr 2fr; }
+  #models>div:first-child { order:2; }
+}
+@media(max-width:1080px){
+  .mast .secondary { display:none; }
+  #screens { width:min(94%,960px); }
+  .tray button { padding-inline:11px; }
+}
+@media(max-width:935px){
+  .mast .wide { display:none; }
+}
+@media(max-width:740px){
+  .masthead .intro h1 span,.masthead .intro h1 em { display:block; margin:0; text-indent:0; }
+  .masthead .intro h1:lang(zh-CN) :is(span,em) { display:inline; }
+  .masthead .intro h1:lang(zh-CN) { font-size:clamp(29px,10.5vw,43px); white-space:nowrap; }
+  .masthead h1 {font-size:clamp(35px,9vw,49px); }
+  .tray .ic { display:none; }
+  #screens { width:100%; }
+  .tray button { padding-inline:clamp(6px,2vw,12px); }
+  .masthead .intro p { max-width:25em; }
+  .view-pair figcaption { margin-top:9px; }
+  .view-pair figcaption span { font-size:12px; }
+  .view-pair button { min-height:44px; }
+}
+@media(max-width:460px){
+  .masthead .intro p { line-height:1.5; }
+  .masthead .intro .buttons a { font-size:14px; padding:0 12px; }
+  .tray { max-width:100%; display:grid; grid-template-columns:repeat(5,auto); width:100%; }
+  .tray button {min-height:40px; padding:8px 4px; font-size:13px; }
+  .wordmark { font-size:18px; }
+  .mast nav { gap:12px; font-size:13px; }
+  .mast .switch { padding-left:12px; }
+  .requirements { max-width:100%; text-wrap:balance; }
+}
+@media(max-width:355px){
+  .tray button {font-size:12px; padding:8px 2px;}
+  .mast .wordmark {font-size:16px; gap:5px;}
+  .mast nav {gap:9px;}
+  .mast .switch {padding-left:9px;}
+}
