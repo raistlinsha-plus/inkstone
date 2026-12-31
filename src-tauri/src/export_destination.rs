@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use tauri_plugin_dialog::DialogExt;
 
 /// The save panel is the authority for a destination. The renderer supplies content, never a path.
-pub(crate) async fn choose(
-    app: &tauri::AppHandle,
+pub(crate) async fn choose<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
     file_name: &str,
     label: &str,
     extension: &str,

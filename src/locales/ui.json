@@ -1,4 +1,10 @@
 {
+  "来源提示": ["來源提示", "ソースの通知", "출처 알림", "Avisos de fuentes", "Avis sur les sources", "Quellenhinweise"],
+  "不再提醒": ["不再提醒", "今後通知しない", "다시 알리지 않기", "No volver a avisar", "Ne plus signaler", "Nicht erneut erinnern"],
+  "恢复提醒": ["恢復提醒", "通知を再開", "알림 복원", "Restaurar aviso", "Rétablir l’avis", "Erinnerung wieder aktivieren"],
+  "这段日程暂时无法显示，原文已保留。": ["這段行程暫時無法顯示，原文已保留。", "この予定は現在表示できません。原文は保持されています。", "이 일정을 표시할 수 없습니다. 원문은 그대로 유지됩니다.", "No se pueden mostrar estos eventos. El original se conserva.", "Impossible d’afficher ces événements. Le texte d’origine est intact.", "Diese Termine können nicht angezeigt werden. Die Quelle bleibt unverändert."],
+  "部分来源暂不可用，可在「来源提示」中查看。": ["部分來源暫不可用，可在「來源提示」中查看。", "一部のソースは利用できません。「ソースの通知」を確認してください。", "일부 출처를 사용할 수 없습니다. 출처 알림을 확인하세요.", "Algunas fuentes no están disponibles. Consulta los avisos de fuentes.", "Certaines sources sont indisponibles. Consultez les avis sur les sources.", "Einige Quellen sind nicht verfügbar. Bitte Quellenhinweise prüfen."],
+  "原文已有变化，请核对当前内容。": ["原文已有變化，請核對目前內容。", "原文が変更されました。現在の内容を確認してください。", "원문이 변경되었습니다. 현재 내용을 확인하세요.", "El original ha cambiado. Revisa su contenido actual.", "Le texte d’origine a changé. Vérifiez la version actuelle.", "Die Quelle wurde geändert. Bitte den aktuellen Inhalt prüfen."],
   "我的数据与备份": ["我的資料與備份", "データとバックアップ", "내 데이터 및 백업", "Mis datos y copias de seguridad", "Mes données et sauvegardes", "Meine Daten und Sicherungen"],
   "关闭我的数据与备份": ["關閉我的資料與備份", "データとバックアップを閉じる", "내 데이터 및 백업 닫기", "Cerrar mis datos y copias de seguridad", "Fermer les données et sauvegardes", "Daten und Sicherungen schließen"],
   "案头": ["案頭", "資料グループ", "자료 모음", "Grupos de trabajo", "Groupes de travail", "Arbeitsgruppen"],

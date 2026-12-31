@@ -55,11 +55,11 @@ async function verify(width, colorScheme) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const layout = [];
   for (const [name, selector] of [
-    ["AI 问答", ".assistant-toolbar"],
+    ["AI 助手", ".assistant-toolbar"],
     ["我的文档", ".editor-toolbar"],
     ["任务", ".task-desk-head"],
     ["日历", ".calendar-workbench-heading"],
-    ["AI 问答", ".assistant-toolbar"],
+    ["AI 助手", ".assistant-toolbar"],
   ]) {
     await page
       .locator(".space-nav")

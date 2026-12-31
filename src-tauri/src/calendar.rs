@@ -37,7 +37,30 @@ pub struct CalendarView {
     pub personal_tasks: Vec<crate::personal_tasks::PersonalTask>,
     pub deferred_ids: Vec<String>,
     pub documents: Vec<CalendarDocument>,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<CalendarWarning>,
+}
+
+// Keep source/read failures separate from individual calendar blocks. Never parse
+// a translated message or a user-controlled title to find a document.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum CalendarWarning {
+    Source(String),
+    Block {
+        #[serde(rename = "documentId")]
+        document_id: String,
+        #[serde(rename = "sourceHash")]
+        source_hash: String,
+        line: usize,
+        key: String,
+        detail: String,
+    },
+}
+
+struct BlockError {
+    line: usize,
+    fingerprint: String,
+    detail: String,
 }
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -262,7 +285,7 @@ pub(crate) fn might_have_calendar(content: &str) -> bool {
                 .any(|w| w.eq_ignore_ascii_case(b"calendar")))
 }
 
-fn projection(content: &str) -> (Vec<Projected>, Vec<String>) {
+fn projection(content: &str) -> (Vec<Projected>, Vec<BlockError>) {
     if !might_have_calendar(content) {
         return (vec![], vec![]);
     }
@@ -270,6 +293,19 @@ fn projection(content: &str) -> (Vec<Projected>, Vec<String>) {
     let mut warnings = vec![];
     let mut active: Option<(usize, String)> = None;
     let mut seen = HashSet::new();
+    let (mut previous, mut line) = (0, 1);
+    let mut warn = |start: usize, source: &str, detail: String| {
+        line += content[previous..start]
+            .bytes()
+            .filter(|b| *b == b'\n')
+            .count();
+        previous = start;
+        warnings.push(BlockError {
+            line,
+            fingerprint: files::hash(source),
+            detail,
+        });
+    };
     for (event, range) in Parser::new(content).into_offset_iter() {
         match event {
             Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang)))
@@ -284,14 +320,14 @@ fn projection(content: &str) -> (Vec<Projected>, Vec<String>) {
             Event::End(TagEnd::CodeBlock) => {
                 if let Some((start, source)) = active.take() {
                     if !closed_fence(&content[start..range.end.min(content.len())]) {
-                        warnings.push("日历围栏未闭合，请在源码中修正".into());
+                        warn(start, &source, "日历围栏未闭合，请在源码中修正".into());
                         continue;
                     }
                     match parse_block(&source) {
                         Ok(data) => {
                             if !seen.insert(data.id.to_lowercase()) {
                                 result.retain(|p| !p.block.eq_ignore_ascii_case(&data.id));
-                                warnings.push("同文档日历块标识重复，请复制为独立日历".into());
+                                warn(start, &source, "同文档日历块标识重复，请复制为独立日历".into());
                                 continue;
                             }
                             let start_line = content[..start].lines().count() + 1;
@@ -305,7 +341,7 @@ fn projection(content: &str) -> (Vec<Projected>, Vec<String>) {
                                 });
                             }
                         }
-                        Err(e) => warnings.push(e),
+                        Err(e) => warn(start, &source, e),
                     }
                 }
             }
@@ -386,7 +422,24 @@ fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarV
             Ok(content) => {
                 let hash = files::hash(&content);
                 let (events, errors) = projection(&content);
-                warnings.extend(errors.into_iter().map(|e| format!("{}：{e}", doc.title)));
+                // Acknowledging one block must survive moving it or editing unrelated
+                // prose. Distinguish identical examples within the same document.
+                let mut occurrences = std::collections::HashMap::new();
+                for issue in errors {
+                    let base = files::hash(format!(
+                        "{}:{}:{}:{}",
+                        project, doc.id, issue.fingerprint, issue.detail
+                    ));
+                    let occurrence = occurrences.entry(base.clone()).or_insert(0);
+                    *occurrence += 1;
+                    warnings.push(CalendarWarning::Block {
+                        document_id: doc.id.clone(),
+                        source_hash: hash.clone(),
+                        line: issue.line,
+                        key: format!("{base}-{occurrence}"),
+                        detail: issue.detail,
+                    });
+                }
                 projected.push((doc.clone(), hash.clone(), events));
                 let task_rows = cache
                     .as_ref()
@@ -411,12 +464,15 @@ fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarV
                     hash,
                 });
             }
-            Err(e) => { unread.push(doc.id.as_str()); warnings.push(format!("{}：{e}", doc.title)); },
+            Err(e) => {
+                unread.push(doc.id.as_str());
+                warnings.push(CalendarWarning::Source(format!("{}：{e}", doc.title)));
+            }
         }
     }
     if documents.iter().any(|doc| !doc.task_rows.is_empty()) {
         if let Err(e) = crate::assistant::tasks::label_chat_tasks(data, project, &mut documents) {
-            warnings.push(format!("任务来源暂不可用：{e}"));
+            warnings.push(CalendarWarning::Source(format!("任务来源暂不可用：{e}")));
         }
     }
     let stored = (|| -> Result<(), String> {
@@ -454,7 +510,7 @@ fn refresh_project(data: &Path, project: &str, compact:bool) -> Result<CalendarV
         tx.commit().map_err(error)
     })();
     if stored.is_err() {
-        warnings.push("日历索引暂不可用；当前列表仍根据原文显示，稍后刷新可重建。".into());
+        warnings.push(CalendarWarning::Source("日历索引暂不可用；当前列表仍根据原文显示，稍后刷新可重建。".into()));
     }
     Ok(CalendarView {
         sources: Default::default(),
@@ -550,7 +606,7 @@ fn validate_document(content: &str) -> Result<(), String> {
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(errors.join("；"))
+        Err(errors.into_iter().map(|e| e.detail).collect::<Vec<_>>().join("；"))
     }
 }
 fn sources(content: &str) -> Vec<String> {

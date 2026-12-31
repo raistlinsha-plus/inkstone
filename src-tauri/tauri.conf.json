@@ -1,11 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Inkstone",
-  "version": "4.9.1",
+  "version": "4.9.2",
   "identifier": "local.inkstone.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
+    "beforeBundleCommand": "node scripts/bundle-cli.mjs",
     "devUrl": "http://127.0.0.1:1420",
     "frontendDist": "../dist"
   },
@@ -42,8 +43,11 @@
     "shortDescription": "本地写作与知识检索",
     "macOS": {
       "minimumSystemVersion": "13.0",
-      "bundleVersion": "10355",
-      "signingIdentity": "-"
+      "bundleVersion": "10356",
+      "signingIdentity": "-",
+      "files": {
+        "MacOS/inkstone-cli": "target/sidecar/inkstone-cli"
+      }
     },
     "resources": {
       "../LICENSE": "LICENSE",

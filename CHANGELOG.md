@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.9.2 · GitHub release · Mac build 10356
+
+[Release guide](docs/DELIVERY-v4.9.2.en.md) · [中文指南](docs/DELIVERY-v4.9.2.md)
+
+- Move a conversation into Work. Check sources and review a report, personal tasks, calendar events and a TextEdit draft together.
+- Choose read-only, ask first or per-run Full access. Pause research, stop work and inspect receipts after interruption.
+- Connect local clients with the bundled CLI and MCP stdio server. Existing grants stay read-only.
+- Dismiss invalid calendar block notices across planning views while retaining the source and write errors.
+
 ## v4.9.1 · GitHub release · Mac build 10355
 
 [Release guide](docs/DELIVERY-v4.9.1.en.md) · [中文指南](docs/DELIVERY-v4.9.1.md)

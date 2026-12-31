@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import ModalDialog from "./ModalDialog";
 import type { LibraryProject } from "./library";
 
-type Grant = { id: string; name: string; space: string };
+type Grant = { id: string; name: string; space: string; work?: boolean };
 
 export default function ExternalToolsDialog({
   projects,
@@ -18,6 +18,7 @@ export default function ExternalToolsDialog({
   const spaceName = (id: string) => projects.find(p => p.id === id)?.title ?? msg("空间不可用");
   const [space, setSpace] = useState("");
   const [name, setName] = useState("");
+  const [work, setWork] = useState(false);
   const [issued, setIssued] = useState<{ token: string; space: string }>();
   const [reveal, setReveal] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -49,11 +50,13 @@ export default function ExternalToolsDialog({
       const token = await invoke<string>("external_grant_create", {
         space,
         name: name.trim(),
+        ...(work ? {work:true} : {}),
       });
       setNotice(t("已授权，请在工具中完成配对并试读。","Authorized. Finish pairing and test reading from the tool."));
       setReveal(false);
       setIssued({ token, space });
       setName("");
+      setWork(false);
       setGrants(await invoke<Grant[]>("external_grants"));
     } catch (reason) {
       setError(String(reason));
@@ -123,14 +126,26 @@ export default function ExternalToolsDialog({
             ))}
           </select>
         </label>
+        <label style={{display:"flex",alignItems:"center",gap:8,marginBlock:10}}>
+          <input type="checkbox" checked={work} disabled={busy} onChange={e=>setWork(e.target.checked)} />
+          {t("允许提交只读工作","Allow read-only work requests")}
+        </label>
+        {work && <p>{t("在桌面确认后，默认模型会收到目标和匹配片段。连接可读取结果或停止自己的工作，无法操作电脑。","After desktop approval, the default model receives the goal and matching excerpts. The client can read or stop its own work. Desktop control stays off.")}</p>}
         <button
           type="submit"
           className="button"
           disabled={busy || !space || !name.trim()}
         >
-          {msg("创建只读连接")}
+          {work ? t("创建工作连接","Create work connection") : msg("创建只读连接")}
         </button>
       </form>
+      <details className="web-search-diagnostic">
+        <summary>{t("接入 CLI 或 MCP","Connect CLI or MCP")}</summary>
+        <p>{t("Mac 正式版内置命令行。将空间 ID 和凭据分别填入客户端的环境变量。","The Mac release includes the CLI. Set the space ID and token in your client environment.")}</p>
+        <p><code>INKSTONE_SPACE</code> · <code>INKSTONE_CLI_TOKEN</code></p>
+        <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",userSelect:"text"}}>{JSON.stringify({mcpServers:{inkstone:{command:"/Applications/Inkstone.app/Contents/MacOS/inkstone-cli",args:["mcp"],env:{INKSTONE_SPACE:issued?.space??"<space-id>",INKSTONE_CLI_TOKEN:"<token>"}}}},null,2)}</pre>
+        <p>{t("在终端运行上述命令，将参数 mcp 换成 status 检查连接。请勿公开凭据。","To check the connection in Terminal, replace mcp with status. Keep your credential private.")}</p>
+      </details>
       {issued && (
         <section className="web-search-diagnostic" aria-label={msg("新连接")}>
           <p>
@@ -171,7 +186,7 @@ export default function ExternalToolsDialog({
           <div key={g.id} className="settings-utilities">
             <span>
               {g.name} ·{" "}
-              {projects.find((p) => p.id === g.space)?.title ?? msg("空间不可用")}
+              {projects.find((p) => p.id === g.space)?.title ?? msg("空间不可用")}{g.work&&t(" · 只读工作"," · Read-only work")}
             </span>
             <button
               className="button small"

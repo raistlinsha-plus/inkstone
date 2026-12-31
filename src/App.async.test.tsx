@@ -481,7 +481,7 @@ async function openSampleAndSearch(content = bundledSample) {
 
 test("offline practice follows the selected chat space and saves only to the space explicitly chosen",async () => {
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
   fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p2" } });
@@ -505,7 +505,7 @@ test("offline practice follows the selected chat space and saves only to the spa
 
 test("native quit and shortcuts respect an edited practice even when the dialog loses focus", async () => {
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", {name:"离线练习 · 核对两条通知"}));
   const modal = within(await screen.findByRole("dialog", {name:"双通知练习"}));
@@ -1234,6 +1234,44 @@ test("reopening the current document retains edits saved during a slow read", as
   expect(disk.get("a.md")?.content).toBe("读取期间写入的新段落");
 });
 
+test("calendar notices stay out of tasks, respect dismissal across views and link to the source", async () => {
+  const source = file("a.md", "# Original\n~~~calendar\n{bad\n~~~");
+  disk.set(source.path, source);
+  const warning = { documentId: source.path, sourceHash: source.hash, line: 2, key: "opaque-1", detail: "日历 JSON 无效" };
+  overrides.set("calendar_list", () => ({
+    documents: [{ ...source, documentId: source.path, title: source.path }],
+    sources: { "a.md": "p1" },
+    warnings: [warning],
+  }));
+  await boot();
+  const rail = within(document.querySelector<HTMLElement>(".workspace-rail")!);
+  fireEvent.click(rail.getByRole("button", { name: "任务" }));
+  const summary = await screen.findByLabelText("筛选来源 · 来源提示 1");
+  expect(document.querySelector(".calendar-warnings")).toBeNull();
+  expect(screen.queryByText(warning.detail)).toBeNull();
+  fireEvent.click(summary);
+  fireEvent.click(screen.getByRole("button", { name: "来源提示" }));
+  const panel = within(screen.getByRole("dialog", { name: "来源提示" }));
+  expect(panel.getByText("p1 / a.md · 第 2 行")).toBeTruthy();
+  expect(panel.getByText(warning.detail).closest("details")?.open).toBe(false);
+  fireEvent.click(panel.getByRole("button", { name: "不再提醒" }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(document.activeElement).toBe(summary);
+  expect(summary.querySelector("small")).toBeNull();
+  fireEvent.click(rail.getByRole("button", { name: "日历" }));
+  await screen.findByTestId("calendar-documents");
+  const menu = document.querySelector(".plan-source-filter summary")!;
+  expect(menu.querySelector("small")).toBeNull();
+  fireEvent.click(menu);
+  fireEvent.click(screen.getByRole("button", { name: "来源提示" }));
+  fireEvent.click(screen.getByRole("button", { name: "恢复提醒" }));
+  fireEvent.click(screen.getByRole("button", { name: "打开原文" }));
+  await waitFor(() => expect(screen.getByTestId("opened-path").textContent).toBe("a.md:2"));
+  expect(calls("calendar_save")).toHaveLength(0);
+  expect(calls("save_file")).toHaveLength(0);
+  expect(disk.get(source.path)).toEqual(source);
+});
+
 test("tasks and calendar have independent entries and leave document navigation to Documents", async () => {
   const personalTasks = new Map();
   overrides.set("calendar_list", () => ({documents:[], warnings:[],personalTasks:[...personalTasks.values()]}));
@@ -1293,7 +1331,7 @@ test("the rail keeps its visible controls while document and task panes fold ind
   const titlebar = within(screen.getByRole("banner"));
   const buttons = () => rail.getAllByRole("button").map(button => button.getAttribute("aria-label"));
   const order = buttons();
-  expect(order.slice(0, 6)).toEqual(["我的文档", "AI 问答", "书架", "搜索资料", "任务", "日历"]);
+  expect(order.slice(0, 6)).toEqual(["我的文档", "AI 助手", "书架", "搜索资料", "任务", "日历"]);
   expect(order.at(-1)).toBe("模型与设置");
   fireEvent.click(titlebar.getByRole("button", { name: "收起文档列表" }));
   expect(titlebar.getByRole("button", { name: "展开文档列表" }).getAttribute("aria-expanded")).toBe("false");
@@ -1714,7 +1752,7 @@ test.skipIf(appVersion === "0.7.2")(
     }));
     render(<App />);
     await screen.findByRole("button", { name: "重新打开资料" });
-    fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     fireEvent.change(await readyComposer("向 AI 提问"), {
       target: { value: "请说明这个公开问题" },
     });
@@ -1809,7 +1847,7 @@ async function requestReadingContinuation(version: () => unknown) {
     },
   }));
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const composer = await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
   fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p2" } });
@@ -1903,7 +1941,7 @@ test("browsing a space does not attach it to an independent question", async () 
   enableTestChat();
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const composer = await readyComposer("向 AI 提问");
   const addSources = screen.getByRole("button", {
     name: "添加资料",
@@ -2122,7 +2160,7 @@ test("reopening a standalone draft restores its documents and no-web choice", as
   overrides.set("space_answer_rules", () => ({ revision: 1, rules: defaults, previous: null }));
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const composer = await readyComposer("向 AI 提问");
   const sidebar = screen.getByRole("region", { name: "最近会话" });
   expect(
@@ -2234,7 +2272,7 @@ test("switching between a document and general chat restores the selected older 
   );
   await boot();
   await openDocument("a.md");
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const recent = await screen.findByRole("region", { name: "最近会话" });
   const previous = await within(recent).findByRole("button", { name: old.title });
   await waitFor(() =>
@@ -2249,7 +2287,7 @@ test("switching between a document and general chat restores the selected older 
   fireEvent.click(screen.getByRole("button", { name: "我的文档" }));
   await screen.findByRole("complementary", { name: "文档空间导航" });
   expect(screen.getByTestId("opened-path").textContent).toContain("a.md");
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const reopened = await readyComposer("向 AI 提问");
   await waitFor(() => expect(reopened.value).toBe(old.draft));
   expect(
@@ -2296,7 +2334,7 @@ test.each([
       ],
     }));
     await boot();
-    fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     fireEvent.change(await readyComposer("向 AI 提问"), {
       target: { value: "请引用" },
     });
@@ -3103,7 +3141,7 @@ test("general chat keeps the selected note when removing a photo and reconfirms 
   }));
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   const input = await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", {name:"添加资料"}));
   fireEvent.change(screen.getByRole("combobox",{name:"知识空间"}), {target:{value:"p1"}});
@@ -3150,7 +3188,7 @@ async function startGeneratedImage(preview: () => Promise<string> | string) {
   overrides.set("image_generation_preview", preview);
   overrides.set("image_generation_cancel", () => null);
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   await readyComposer("向 AI 提问");
   fireEvent.click(await screen.findByRole("button", { name: "工具" }));
   fireEvent.click(screen.getByRole("button", { name: "图片与视频" }));
@@ -3238,7 +3276,7 @@ test("office brief and answer routes preserve the question, sources and conversa
     excerpts:[{id:"e1",text:"周报中的实施进展。",startLine:1,endLine:1,heading:""}],
   }));
   await boot();
-  fireEvent.click(screen.getByRole("button",{name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button",{name:"AI 助手"}));
   const composer=await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button",{name:"添加资料"}));
   fireEvent.change(screen.getByRole("combobox",{name:/知识空间/}),{target:{value:"p1"}});
@@ -3326,7 +3364,7 @@ test("two live conversations keep their stream, draft and cancellation when swit
     rows.set(id,finished); return finished;
   });
   await boot();
-  fireEvent.click(screen.getByRole("button",{name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button",{name:"AI 助手"}));
   const composer = await readyComposer("向 AI 提问");
   const send = () => fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
   fireEvent.change(composer,{target:{value:"写一个长故事"}}); send();
@@ -3353,7 +3391,7 @@ test("two live conversations keep their stream, draft and cancellation when swit
 
 test("workspace search shortcut preserves an unfinished question and returning focus", async () => {
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   const composer = await readyComposer("向 AI 提问");
   fireEvent.change(composer, {target:{value:"这句话还在写"}});
   composer.focus();
@@ -3612,7 +3650,7 @@ test("an unbound reading request keeps its draft and lets the user attach the op
   overrides.set("question_needs_document", ({question}) => question === "总结下这篇文档");
   await boot();
   await openDocument("a.md");
-  fireEvent.click(screen.getByRole("button", {name: "AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name: "AI 助手"}));
   const composer = await readyComposer("向 AI 提问");
   fireEvent.change(composer, {target: {value: "总结下这篇文档"}});
   fireEvent.click(screen.getByRole("button", {name: "发送问题"}));
@@ -3637,7 +3675,7 @@ test("an image follow-up in the chat composer opens its own saved reference befo
   overrides.set("assistant_image_preview", () => ({url:"data:image/png;base64,AA", hash:"preview-digest"}));
   overrides.set("library_layout", () => ({folders:[],locations:{}}));
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   const composer = await readyComposer("向 AI 提问");
   fireEvent.change(composer, {target:{value:"沿用上张图，只换背景"}});
   fireEvent.click(screen.getByRole("button",{name:"发送问题"}));
@@ -3694,7 +3732,7 @@ test.each(["查属性 活动编号", "/property Event ID"])(
 test("a standalone chat can check a selected space's properties offline", async () => {
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
-  fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
   const input = await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
   fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), { target: { value: "p1" } });
@@ -3711,7 +3749,7 @@ test("a standalone chat can check a selected space's properties offline", async 
 test("a named exclusion leaves a reviewable one-file draft and local search sends only that scope", async () => {
   overrides.set("ask_question", () => syntheticAnswer);
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   const input = await readyComposer("向 AI 提问");
   fireEvent.click(screen.getByRole("button", {name:"添加资料"}));
   fireEvent.change(screen.getByRole("combobox",{name:"知识空间"}), {target:{value:"p1"}});
@@ -3886,7 +3924,7 @@ test.each(["direct", "namesake", "revoked", "changed", "wrong-project"])(
     });
     overrides.set("graph_check_citation", () => scenario !== "revoked");
     await boot();
-    fireEvent.click(screen.getByRole("button", { name: "AI 问答" }));
+    fireEvent.click(screen.getByRole("button", { name: "AI 助手" }));
     const composer = await readyComposer("向 AI 提问");
     fireEvent.click(screen.getByRole("button", { name: "添加资料" }));
     fireEvent.change(screen.getByRole("combobox", { name: "知识空间" }), {
@@ -4425,7 +4463,7 @@ test.each([true,false])("public link preview is local, and the per-turn switch c
   overrides.set("ask_question", () => syntheticAnswer);
   overrides.set("web_search_settings", () => ({enabled:false,hasKey:false,provider:"brave"}));
   await boot();
-  fireEvent.click(screen.getByRole("button", {name:"AI 问答"}));
+  fireEvent.click(screen.getByRole("button", {name:"AI 助手"}));
   const input = await readyComposer("向 AI 提问");
   fireEvent.change(input, {target:{value: prompt}});
   expect(await screen.findByText("github.com")).toBeTruthy();

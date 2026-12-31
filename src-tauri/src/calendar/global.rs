@@ -26,7 +26,7 @@ fn body(c: &Connection) -> Result<String, String> {
         .map_err(error)?;
     Ok(saved.unwrap_or_else(||format!("~~~calendar\n{{\"schema\":\"inkstone.calendar/v1\",\"id\":\"{BLOCK_ID}\",\"view\":\"month\",\"timeZone\":\"UTC\",\"events\":[]}}\n~~~\n")))
 }
-fn personal_calendar(data: &Path) -> Result<CalendarDocument, String> {
+pub(crate) fn personal_calendar(data: &Path) -> Result<CalendarDocument, String> {
     let content = body(&calendar_db(data)?)?;
     Ok(CalendarDocument {
         document_id: CALENDAR_ID.into(),
@@ -39,7 +39,7 @@ fn personal_calendar(data: &Path) -> Result<CalendarDocument, String> {
         chat_task_ids: vec![],
     })
 }
-fn update_personal(data: &Path, expected: &str, content: &str) -> Result<String, String> {
+pub(crate) fn update_personal(data: &Path, expected: &str, content: &str) -> Result<String, String> {
     let _guard = maintenance::mutation(data)?;
     if content.len() > 1_200_128 {
         return Err("个人日程内容过长，请减少备注或重复次数。".into());
@@ -244,13 +244,18 @@ pub(crate) fn all(data: &Path, active: Option<&str>) -> Result<CalendarView, Str
                 result.warnings.extend(
                     view.warnings
                         .into_iter()
-                        .map(|m| format!("{} · {m}", space.title)),
+                        .map(|warning| match warning {
+                            CalendarWarning::Source(m) => {
+                                CalendarWarning::Source(format!("{} · {m}", space.title))
+                            }
+                            issue => issue,
+                        }),
                 );
             }
-            Err(_) => result.warnings.push(format!(
+            Err(_) => result.warnings.push(CalendarWarning::Source(format!(
                 "{} · 无法读取该来源，其他安排仍可用。",
                 space.title
-            )),
+            ))),
         }
     }
     Ok(result)
@@ -319,6 +324,34 @@ pub async fn planning_save(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn calendar_notices_identify_bad_blocks_without_exposing_their_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let bad = "~~~calendar\n{private example\n~~~\n";
+        let source = format!("# Notes\n{bad}\n{bad}");
+        let doc = library::create_document(data, "inbox", "layout.md", &source).unwrap();
+        let notes = || serde_json::to_value(all(data, None).unwrap().warnings).unwrap();
+        let first = notes();
+        assert_eq!(first[0]["documentId"], doc.id);
+        assert_eq!(first[0]["line"], 2);
+        assert_eq!(first[1]["line"], 6);
+        assert_ne!(first[0]["key"], first[1]["key"]);
+        assert!(!first.to_string().contains("private example"));
+        let ws = documents::library_workspace(data, "inbox").unwrap();
+        let path = ws.root.join(&doc.path);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), source);
+        std::fs::write(&path, format!("Extra line\n{source}")).unwrap();
+        let moved = notes();
+        assert_eq!(first[0]["key"], moved[0]["key"]);
+        assert_ne!(first[0]["sourceHash"], moved[0]["sourceHash"]);
+        assert_eq!(moved[0]["line"], 3);
+        std::fs::write(&path, source.replace("private", "changed")).unwrap();
+        assert_ne!(first[0]["key"], notes()[0]["key"]);
+        std::fs::write(&path, "# Notes").unwrap();
+        assert_eq!(notes(), serde_json::json!([]));
+    }
 
     #[test]
     fn personal_calendar_without_space_is_versioned_and_reversible() {

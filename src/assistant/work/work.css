@@ -1,0 +1,547 @@
+/* Assistant mode and history belong to the contextual pane, never to the rail. */
+.work-mode-slot {
+  padding: 12px 12px 4px;
+  flex: none;
+}
+.work-mode-inline {
+  margin: 6px 16px;
+  width: min(256px, calc(100% - 32px));
+}
+.workspace-shell .work-mode,
+.workspace-shell .work-choice {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ui-text) 5%, var(--ui-paper));
+  min-width: 0;
+  gap: 2px;
+}
+.workspace-shell
+  :is(.work-mode, .work-sidebar, .work-panel, .work-dialog)
+  button:not(.work-answer *) {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  min-height: 32px;
+  color: var(--ui-muted);
+  font: 500 13px/1.45 var(--font-sans);
+  border-radius: 8px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.workspace-shell
+  :is(.work-mode, .work-sidebar, .work-panel, .work-dialog)
+  button:not(.work-answer *):hover:enabled {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.workspace-shell :is(.work-mode, .work-choice) button:not(.work-answer *) {
+  flex: 1;
+  white-space: nowrap;
+}
+.workspace-shell
+  :is(.work-mode, .work-sidebar, .work-panel, .work-dialog)
+  button:is([aria-current="page"], [aria-pressed="true"]):not(.work-answer *),
+.workspace-shell .work-state {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+  font-weight: 600;
+}
+.workspace-shell
+  :is(.work-sidebar, .work-panel, .work-dialog)
+  svg:not(.work-answer *) {
+  flex: none;
+}
+.work-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 12px 12px;
+  font-size: 13px;
+  color: var(--ui-muted);
+  flex: 1;
+  gap: 12px;
+}
+.workspace-shell
+  .work-sidebar
+  :is(.work-new, .work-history > button, .work-templates > button):not(
+    .work-answer *
+  ) {
+  flex: none;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 36px;
+  font-weight: 400;
+  color: var(--ui-text);
+}
+.workspace-shell .work-sidebar .work-new:not(.work-answer *) {
+  font-weight: 600;
+  color: var(--ui-accent);
+}
+.work-history {
+  flex: 1;
+  overflow: auto;
+  min-height: 96px;
+}
+.work-history > p {
+  margin: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.work-history small {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ui-muted);
+}
+.work-group-title,
+.work-templates > summary {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  padding: 0 8px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.work-group-title {
+  justify-content: space-between;
+  padding-right: 0;
+}
+.work-templates {
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid var(--ui-line);
+}
+.work-templates > summary {
+  padding-left: 0;
+}
+.work-panel summary,
+.work-templates > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.work-panel summary::-webkit-details-marker,
+.work-templates > summary::-webkit-details-marker {
+  display: none;
+}
+.work-panel details[open] > summary > svg,
+.work-templates[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.work-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  color: var(--ui-text);
+  background: var(--ui-paper);
+  font: 400 14px/1.65 var(--font-sans);
+}
+.work-sidebar button > span,
+.work-panel .workbench-page-title,
+.work-context > div > span,
+.work-files button > span {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.work-panel .workbench-page-bar {
+  flex-wrap: nowrap;
+}
+.work-state {
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 6px;
+  padding: 2px 7px;
+  flex: none;
+}
+.work-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(16px, 4%, 48px);
+  scrollbar-gutter: stable both-edges;
+}
+.work-page {
+  margin: 0 auto;
+  width: min(100%, 752px);
+  padding: 36px 0 76px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.work-compose {
+  padding-top: clamp(4px, 7vh, 80px);
+}
+.work-page h1 {
+  font: 600 24px/1.42 var(--font-sans);
+  color: var(--ui-text);
+  margin: 12px 0;
+}
+.work-page h1.work-goal {
+  font-size: 22px;
+  white-space: pre-wrap;
+  max-height: 9em;
+  overflow: auto;
+}
+.work-page > h2 {
+  font: 600 16px/1.5 var(--font-sans);
+  color: var(--ui-text);
+  margin: 18px 0 8px;
+}
+.work-page p:not(.work-answer *),
+.work-dialog p,
+.work-panel small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--ui-muted);
+  margin: 6px 0;
+}
+.work-page p[role="alert"]:not(.work-answer *),
+.work-dialog p[role="alert"] {
+  color: var(--ui-danger);
+  white-space: pre-line;
+}
+.work-box {
+  margin: 24px 0 12px;
+  padding: 14px 12px 11px;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: 18px;
+  background: var(--ui-field);
+}
+.work-box:focus-within {
+  border-color: var(--ui-focus);
+}
+.workspace-shell .work-box textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 5px;
+  resize: vertical;
+  background: transparent;
+  border: none;
+  font: 400 15px/1.6 var(--font-sans);
+  color: var(--ui-text);
+  max-height: 45vh;
+  min-height: 64px;
+}
+:root .workspace-shell .work-panel .work-box textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.work-box textarea::placeholder {
+  color: var(--ui-muted);
+}
+.work-context {
+  border-radius: 10px;
+  background: var(--ui-surface);
+  padding: 4px 8px 8px;
+}
+.work-context > div,
+.work-item,
+.work-dialog-head,
+.work-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.work-context > div > span {
+  padding-left: 5px;
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspace-shell .work-context textarea {
+  font-size: 13px;
+}
+.work-buttons,
+.work-files,
+.work-checks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.work-buttons > strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 500;
+}
+.work-buttons.work-end {
+  justify-content: flex-end;
+}
+.workspace-shell .work-panel .work-files button:not(.work-answer *) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+  max-width: min(300px, 100%);
+}
+.work-files small {
+  margin: 0;
+  font-size: 11px;
+}
+.workspace-shell
+  :is(.work-panel, .work-dialog)
+  button.work-primary:not(.work-answer *),
+.workspace-shell
+  :is(.work-panel, .work-dialog)
+  button.work-primary:not(.work-answer *):hover:enabled {
+  color: var(--ui-on-action);
+  background: var(--ui-action);
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 10px;
+}
+.workspace-shell
+  :is(.work-panel, .work-dialog)
+  button.work-primary:not(.work-answer *):hover:enabled {
+  filter: brightness(0.94);
+}
+.workspace-shell
+  :is(.work-panel, .work-dialog)
+  button.work-secondary:not(.work-answer *) {
+  border-color: var(--ui-control-line);
+  color: var(--ui-text);
+}
+.work-tools {
+  gap: 4px;
+}
+.work-tools .work-primary,
+.work-delete,
+.work-revoke {
+  margin-inline-start: auto;
+}
+.workspace-shell .work-panel .work-tools button:not(.work-primary) {
+  padding-inline: 6px;
+}
+.work-access {
+  margin: 22px 0 16px;
+  border-top: 1px solid var(--ui-line);
+  padding-top: 16px;
+}
+.work-access > .work-buttons {
+  gap: 12px;
+}
+.work-choice {
+  margin-inline-start: auto;
+}
+.workspace-shell .work-choice button:not(.work-answer *) {
+  min-height: 28px;
+  padding: 3px 12px;
+  font-size: 12px;
+}
+.work-checks {
+  margin: 10px 0;
+  gap: 8px 16px;
+}
+.work-checks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.work-panel input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--ui-action);
+}
+.work-log summary,
+.work-model summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--ui-muted);
+  flex-wrap: wrap;
+}
+.work-log summary:hover,
+.work-model summary:hover {
+  color: var(--ui-text);
+}
+.work-model summary b {
+  font-weight: 500;
+  color: var(--ui-text);
+}
+.work-log ol {
+  padding-left: 24px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.work-run-info {
+  font-size: 12px;
+  color: var(--ui-muted);
+  gap: 12px;
+}
+.work-log,
+.work-answer {
+  margin: 10px 0;
+}
+.work-meta > .work-log {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.work-meta {
+  align-items: baseline;
+}
+.work-item {
+  gap: 12px;
+  min-height: 63px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.work-item > svg {
+  color: var(--ui-muted);
+}
+.work-item-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.work-item-caption strong {
+  font-weight: 500;
+}
+.work-item-caption small {
+  font-size: 12px;
+  margin: 0;
+}
+.work-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.work-item-actions span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin-right: 4px;
+}
+.workspace-shell .work-item-actions button:not(.work-answer *) {
+  color: var(--ui-accent);
+}
+.work-actions {
+  margin-top: 22px;
+}
+.workspace-shell .modal.work-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: 400 14px/1.55 var(--font-sans);
+  width: min(565px, 100%);
+  overflow-wrap: anywhere;
+}
+.work-dialog > * {
+  flex: none;
+}
+.work-dialog-head {
+  justify-content: space-between;
+}
+.work-dialog .work-dialog-head h2 {
+  margin: 0;
+  color: var(--ui-text);
+  font-size: 18px;
+}
+.work-dialog label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+}
+.work-dialog p {
+  margin: 0;
+}
+.work-dialog textarea {
+  line-height: 1.6;
+  resize: vertical;
+}
+.work-search input {
+  flex: 1;
+}
+.work-options {
+  overflow: auto;
+  max-height: 37vh;
+}
+.workspace-shell .work-options button:not(.work-answer *) {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--ui-text);
+  width: 100%;
+  min-height: 36px;
+}
+.work-options button span {
+  flex: 1;
+}
+.work-preview {
+  white-space: pre-wrap;
+  max-height: 25vh;
+  overflow: auto;
+  background: var(--ui-field);
+  font: 400 14px/1.6 var(--font-sans);
+  padding: 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+@container (max-width:520px) {
+  .work-compose {
+    padding-top: 0;
+  }
+  .work-page h1 {
+    font-size: 21px;
+  }
+  .work-access > .work-buttons {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .work-choice {
+    margin-inline-start: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .work-item {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .work-item-caption {
+    min-width: 50%;
+  }
+  .work-item-actions {
+    width: 100%;
+  }
+  .work-tools .work-primary {
+    margin-inline-start: 0;
+  }
+}

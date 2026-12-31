@@ -1,3 +1,4 @@
+import { CalendarPreviewWarnings } from "./SourceNotices";
 import { PERSONAL_CALENDAR, type PlanLayout } from "./PlanningScope";
 import {useUndoLabel,type UndoSource} from "../calendar/undoLabel";
 import {saveEvents} from "./eventSeries";
@@ -520,7 +521,11 @@ export default function ProjectCalendar({
     >
       {seriesDialog}
       <ProjectCalendarHeader
-        spacePicker={spacePicker}
+        spacePicker={
+          <CalendarPreviewWarnings.Provider value={projection.warnings}>
+            {spacePicker}
+          </CalendarPreviewWarnings.Provider>
+        }
         onTaskView={onTaskView ? layout=>{if(canSwitchEditor())onTaskView(layout)}:undefined}
         view={view}
         anchor={anchor}
@@ -866,18 +871,6 @@ export default function ProjectCalendar({
           )}
         </div>
       </div>
-      {projection.warnings.length > 0 && (
-        <details className="calendar-warnings">
-          <summary>
-            {projection.warnings.length} {msg("个日历块需要检查（原文保留）")}
-          </summary>
-          <ul>
-            {projection.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
-        </details>
-      )}
       {error && (
         <p className="calendar-error" role="alert">
           {error}

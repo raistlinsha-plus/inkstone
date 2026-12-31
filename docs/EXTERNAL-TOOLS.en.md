@@ -1,64 +1,112 @@
-# Search Inkstone notes from a local AI tool
+# Connect a local assistant to Inkstone
 
-The Inkstone v1.5 source includes `inkstone-cli`. A terminal or local assistant can use it to search one space’s keyword index and read passages with their document version and line numbers. Queries work with the desktop app closed once the space has a ready index and an active connection. [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
+[简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
 
-## Connect a tool to one space
+Inkstone 4.9.2 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
 
-1. [Build and launch Inkstone](QUICKSTART.en.md) on your Mac. Import a note into the intended space. In the desktop app, try keyword search and open a result to confirm the note is indexed.
-2. Open **Models and settings → External tools**. Name your tool, select its space and choose **Create read-only connection**. The grant covers current and future indexed documents in that space. To share a smaller collection, give the tool a dedicated space.
-3. Copy the connection credential when shown. Give the calling tool the credential in the environment variable `INKSTONE_CLI_TOKEN`. In macOS zsh, these prompts keep the credential out of command history. The second prompt takes the space ID displayed in settings.
+## Choose what to share
+
+Open **Settings → External tools**. Name the tool and choose a space. The connection covers documents that are ready now and any that become ready later. Use a dedicated space to share a smaller collection.
+
+| Choose | What the tool can do |
+| --- | --- |
+| **Create read-only connection** | Check permissions, search by keyword and read versioned excerpts. Search works with the desktop app closed once the index is ready. |
+| **Allow read-only work requests**, then **Create work connection** | Also submit a goal and list, inspect or stop requests from this connection. Each new request waits for your approval in the desktop app. |
+
+**External tools have no computer control through this connection.** Even full access for another Inkstone job stays separate. Save the space ID and the credential shown once after creation. Keep model API keys separate.
+
+## Check the connection from Terminal
+
+These examples use zsh on macOS. The credential prompt hides typed characters. Adjust the path if you installed Inkstone elsewhere.
 
 ```zsh
-read -rs 'INKSTONE_CLI_TOKEN?Connection credential: '
-export INKSTONE_CLI_TOKEN
-read -r 'SPACE_ID?Space ID: '
+cli='/Applications/Inkstone.app/Contents/MacOS/inkstone-cli'
+read -r 'INKSTONE_SPACE?Space ID '
+read -rs 'INKSTONE_CLI_TOKEN?Connection credential '
+echo
+export INKSTONE_SPACE INKSTONE_CLI_TOKEN
+"$cli" status
+"$cli" search --query 'reading activity'
 ```
 
-4. In the repository root, build the CLI and search. Replace the example query with words from an indexed note in your space.
+Check `result.space` and `result.work`. Replace the sample search with words from your note. Copy one `ref` from `result.results` and check the original text and line numbers. If the note changed, search again for a current reference.
+
+```zsh
+read -r 'REF_ID?ref from search result '
+"$cli" read --ref "$REF_ID"
+```
+
+## Set up an MCP client
+
+Open **External tools → Connect CLI or MCP** for a configuration template. The example below works with clients using the `mcpServers` format. Replace the placeholders with the space ID and the connection credential, then reload the tools or restart the client. Prefer the client's secret manager for environment variables when available. Keep credentials out of repositories, uploads and screenshots.
+
+```json
+{
+  "mcpServers": {
+    "inkstone": {
+      "command": "/Applications/Inkstone.app/Contents/MacOS/inkstone-cli",
+      "args": ["mcp"],
+      "env": {
+        "INKSTONE_SPACE": "<space-id>",
+        "INKSTONE_CLI_TOKEN": "<token>"
+      }
+    }
+  }
+}
+```
+
+Ask your client to “Search Inkstone for reading activity, read the first matching excerpt, and give me the title and line numbers.” Compare the answer with your note. The desktop grants list shows authorization. A successful call confirms pairing.
+
+| CLI command | MCP tool | MCP argument |
+| --- | --- | --- |
+| `status` | `inkstone_status` | None |
+| `search --query …` | `inkstone_search` | `query` |
+| `read --ref …` | `inkstone_read` | `ref` |
+| `work create --goal …` | `inkstone_work_create` | `goal` |
+| `work list` | `inkstone_work_list` | None |
+| `work get --id …` | `inkstone_work_get` | `id` |
+| `work stop --id …` | `inkstone_work_stop` | `id` |
+
+Read-only connections list the first three tools. Work connections list all seven. MCP uses the configured space and credential from the environment. Tool arguments cannot override them. The process listens only on stdio and opens no network port. It follows MCP 2025-11-25 [initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool calls](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), with JSON Schema 2020-12 input schemas. The input limit is 256 KiB per message and 65,536 requests with unique IDs per session. Tool execution errors set `isError`.
+
+The server negotiates 2025-11-25, [2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), [2025-03-26](https://modelcontextprotocol.io/specification/2025-03-26/basic) and [2024-11-05](https://modelcontextprotocol.io/specification/2024-11-05/server/tools). It proposes 2025-11-25 for unknown versions. All versions receive JSON text. The two newest versions also receive `structuredContent`. Only 2025-03-26 accepts batches, with up to 32 messages per batch. Send initialization separately.
+
+## Submit work for desktop approval
+
+```zsh
+"$cli" work create --goal 'List three open questions from the reading activity notes'
+"$cli" work list
+read -r 'WORK_ID?Returned work ID '
+"$cli" work get --id "$WORK_ID"
+```
+
+A new request returns `paused` and `requiresApproval: true`. Open **Work** in Inkstone and check the connection and goal. Continuing sends the goal and matching excerpts available to this connection to your default model. Run `work get` again after completion for the answer and sources. If the connection drops during submission, check `work list` before retrying to avoid duplicate requests.
+
+To cancel a pending or running request, run `"$cli" work stop --id "$WORK_ID"`. Closing the terminal or disconnecting MCP leaves existing requests in place.
+
+## Results and troubleshooting
+
+Regular commands still accept `--space SPACE_ID` and `--json`. A successful command exits with status 0 and prints JSON with `protocolVersion: 1`, `space` and `result`. Local BM25 search returns up to 12 hits. Each excerpt has a document version and line range and contains up to 40 lines and 2,400 characters. Inspect passages marked `evidence: true` and check `truncated`. Treat `candidates_only` as leads. For `no_results`, check indexing and try different keywords.
+
+A failed command exits with status 1 and writes JSON to standard error. For `denied`, check the credential, space, work permission and revocation status. For `stale_reference`, search again. For `reference_unavailable`, check that the document is still available. For `index_not_ready` or `upgrade_required`, open Inkstone to prepare the index. For `temporarily_busy`, retry later.
+
+Run `unset INKSTONE_SPACE INKSTONE_CLI_TOKEN` when finished. Revoke a connection in **External tools** to block future calls, including calls from an active MCP client. Revocation cannot recall material already copied or sent to a model. Check how each external tool stores and transmits data. After restoring a portable backup on a new computer, create new connections.
+
+## Source builds and Windows engineering preview
+
+From the repository root, run the command below. Cargo's default Mac output is `src-tauri/target/release/inkstone-cli`.
 
 ```sh
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml -p inkstone-cli
-src-tauri/target/release/inkstone-cli search --space "$SPACE_ID" --query 'reading activity' --json
 ```
 
-5. Pick a hit from `result.results`. Copy its `ref` value into the prompt below and read the source before using it in an answer. The CLI checks the connection and the current version each time. If the document changed, search again for a current reference.
-
-```zsh
-read -r 'REF_ID?ref from search result: '
-src-tauri/target/release/inkstone-cli read --space "$SPACE_ID" --ref "$REF_ID" --json
-```
-
-## Windows engineering preview
-
-The desktop app and production CLI locate the same current-user library under Windows Roaming AppData, normally `%APPDATA%\local.inkstone.desktop`. The space ID shown in **External tools** remains valid after a rename. Use that ID with its connection credential. The isolated test build has its own data directory.
-
-On a Windows source build, create the desktop connection as in steps 1–2. In PowerShell, from the repository root with Cargo’s default target directory:
+On Windows, the desktop app and production CLI share the current user's library under `%APPDATA%/local.inkstone.desktop`. After building, verify the connection in PowerShell.
 
 ```powershell
-cargo build --locked --release --manifest-path src-tauri/Cargo.toml -p inkstone-cli
 $cli = '.\src-tauri\target\release\inkstone-cli.exe'
-$spaceId = Read-Host 'Space ID'
+$env:INKSTONE_SPACE = Read-Host 'Space ID'
 $env:INKSTONE_CLI_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Connection credential' -AsSecureString)).Password
-& $cli search --space $spaceId --query 'reading activity' --json
-$refId = Read-Host 'ref from search result'
-& $cli read --space $spaceId --ref $refId --json
-Remove-Item Env:INKSTONE_CLI_TOKEN
+& $cli status
+& $cli search --query 'reading activity'
+Remove-Item Env:INKSTONE_CLI_TOKEN, Env:INKSTONE_SPACE
 ```
-
-## Read the JSON result
-
-A successful command exits with status 0 and writes one JSON object to standard output. The envelope includes `protocolVersion: 1`, the space ID and a `result` object. Search uses `bm25` and returns up to 12 hits. Each has a title, document ID, version, start and end lines, source text, an evidence flag and a reference. Each excerpt contains up to 40 lines and 2,400 characters. Check `truncated` when quoting a long passage.
-
-| Search status | How to use it |
-| --- | --- |
-| `ok` | Inspect passages marked `evidence: true` and confirm that the wording supports your answer. |
-| `candidates_only` | The passages are leads. Try a more specific term or inspect the note before citing a claim. |
-| `no_results` | Check the space, the note’s index status and the query wording. |
-
-A failure exits with status 1 and writes JSON with `protocolVersion` and `error` to standard error. For `denied`, check the connection credential, space and revocation status. For `stale_reference`, search again. For `reference_unavailable`, check that the note is still available in the authorized space. For `index_not_ready` or `upgrade_required`, reopen Inkstone and prepare or update the index. For `temporarily_busy`, retry after the current operation finishes.
-
-## Permissions and revocation
-
-The CLI reads the existing local keyword index and managed documents. SQLite may create auxiliary files for concurrent access. Embeddings, reranking, chat, web search and Wiki generation are available in the desktop app. A CLI connection credential is separate from model API keys.
-
-Revoke a connection in **External tools** to end future reads with that credential. Handle any passages already copied into the calling tool according to that tool’s settings, including whether it sends them to a model provider. If you move to a new Mac using a portable space backup, create a new connection there.

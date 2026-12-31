@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "inkstone"
-version = "4.9.1"
+version = "4.9.2"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1711,7 +1711,7 @@ dependencies = [
 
 [[package]]
 name = "inkstone-cli"
-version = "0.1.0"
+version = "4.9.2"
 dependencies = [
  "dirs",
  "inkstone",

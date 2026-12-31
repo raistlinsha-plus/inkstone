@@ -22,6 +22,7 @@ import { msg, systemMessage, translate, type Message } from "../i18n";
 import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
+  BriefcaseBusiness,
   CircleAlert,
   ChevronLeft, ChevronRight,
   ListTodo,
@@ -200,6 +201,7 @@ export function ConversationTimeline({
   revisionProvider,
   reviewProvider,
   onIllustrate,
+  onWork,
   onContinue,
   onNextBatch,
   onSummarizeMatches,
@@ -249,6 +251,7 @@ export function ConversationTimeline({
   revisionProvider?: RevisionProvider;
   reviewProvider?: RevisionProvider;
   onIllustrate?: (text: string) => void;
+  onWork?: (text:string,selected:boolean)=>void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
   onNextBatch?:(turnId: string, aggregate?: boolean)=>void;
@@ -768,6 +771,8 @@ export function ConversationTimeline({
               ? button => onOpen(first, choices, button) : undefined}
             onCopy={() => onCopy(transferable)}
             onSave={() => onTransfer("save", transferable)}
+            onWork={onWork && record.complete && (!candidate || candidate.status==="complete") && record.text.trim()
+              ? (selection)=>onWork(selection || record.text, !!selection) : undefined}
             onClipError={onError}
             onClip={turn&&candidate&&onClip&&record.complete&&record.text.trim()
              ? (text,selected)=>onClip(turn,candidate,text,selected):undefined}
@@ -1114,6 +1119,7 @@ function ReplyActions({
   onCopy,
   onInspect,
   onSave,
+  onWork,
   onClip,
   onClipError,
   onOrganize,
@@ -1137,6 +1143,7 @@ function ReplyActions({
   onCopy: () => void;
   onInspect?: (button: HTMLButtonElement) => void;
   onSave: () => void;
+  onWork?: (selection:string)=>void;
   onClip?: (text:string, selected:boolean)=>void;
   onClipError: (e:unknown)=>void;
   onOrganize?: () => void;
@@ -1227,6 +1234,14 @@ function ReplyActions({
             >
               <FilePlus2 size={16} aria-hidden="true" />
             </button>
+            {onWork && <button type="button" className="reply-to-work"
+              disabled={retryDisabled}
+              onPointerDown={rememberPassage}
+              onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")rememberPassage()}}
+              onClick={()=>onWork(passage.current.insideAnswer ? passage.current.text : "")}
+              title={translate("只带入此回答或选中的文字，开始前可修改","Use only this answer or selection. Edit before starting.")}>
+              <BriefcaseBusiness size={15} aria-hidden="true" />
+              {translate("转为工作","To work")}</button>}
             {workbench && onRetry && (
               <button
                 type="button"

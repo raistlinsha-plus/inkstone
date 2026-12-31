@@ -34,6 +34,9 @@ mod chunk_manager;
 #[cfg(feature = "desktop-e2e")]
 mod desktop_test;
 mod desktop_open;
+mod work;
+mod work_agent;
+mod work_desktop;
 mod documents;
 mod reading_windows;
 #[cfg(test)]
@@ -1087,8 +1090,11 @@ async fn list_files(state: State<'_, AppState>) -> Result<Vec<FileEntry>, String
     }
 }
 #[tauri::command]
-async fn read_file(state: State<'_, AppState>, path: String) -> Result<FileData, String> {
+async fn read_file(state: State<'_, AppState>, path: String, workspace_root: Option<String>) -> Result<FileData, String> {
     let ws = workspace(&state)?;
+    if workspace_root.is_some_and(|expected| ws.root != PathBuf::from(expected)) {
+        return Err("已切换空间，请重新选择文档。".into());
+    }
     if library::project_at_root(&state.data_dir, &ws.root).is_some()
         && library::title_for(&state.data_dir, &ws.root, &path).is_none()
     {
@@ -3347,6 +3353,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(main_commands(tauri::generate_handler![
+            work::work_create, work::work_list, work::work_edit, work::work_apply,
+            work::work_control, work::work_pick_files, work::work_delete, work::work_reveal,
+            work::desktop_fill, work_agent::work_probe, work_desktop::desktop_status,
+            work_desktop::desktop_request, work_desktop::desktop_windows, work_desktop::desktop_stop,
             reading_windows::choose_single_document,reading_windows::single_document_save,
             reading_windows::single_document_close,reading_windows::detach_reading,reading_windows::export_peer_copy,
             desks::desk_groups,

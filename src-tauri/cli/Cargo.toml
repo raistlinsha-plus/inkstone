@@ -1,9 +1,9 @@
 [package]
 name = "inkstone-cli"
-version = "0.1.0"
+version = "4.9.2"
 edition = "2021"
 license = "Apache-2.0"
-description = "Read authorized local Inkstone document evidence"
+description = "Local CLI and MCP stdio tools for authorized Inkstone spaces"
 
 [dependencies]
 inkstone = { path = ".." }

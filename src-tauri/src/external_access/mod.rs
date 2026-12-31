@@ -297,14 +297,26 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
             Ok(mut excerpt) => {
                 // A line-addressed lookup may cover a neighboring, excluded
                 // portion of the same line. Return only the actual indexed hit.
-                if crate::chunk_manager::is_configured(&index,&hit.path) {
-                    if !crate::chunk_manager::active_hit(&index,&hit) {continue}
-                    let text=hit.text.lines().take(MAX_LINES).collect::<Vec<_>>().join("\n");
-                    excerpt.truncated=hit.text.lines().count()>MAX_LINES || text.chars().count()>MAX_CHARS;
-                    excerpt.text=text.chars().take(MAX_CHARS).collect();
+                if crate::chunk_manager::is_configured(&index, &hit.path) {
+                    if !crate::chunk_manager::active_hit(&index, &hit) {
+                        continue;
+                    }
+                    let text = hit
+                        .text
+                        .lines()
+                        .take(MAX_LINES)
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    excerpt.truncated =
+                        hit.text.lines().count() > MAX_LINES || text.chars().count() > MAX_CHARS;
+                    excerpt.text = text.chars().take(MAX_CHARS).collect();
                 }
-                results.push(Hit {reference:reference.encode(space.id),evidence:hit.evidence,excerpt});
-            },
+                results.push(Hit {
+                    reference: reference.encode(space.id),
+                    evidence: hit.evidence,
+                    excerpt,
+                });
+            }
             Err(AccessError::StaleReference | AccessError::ReferenceUnavailable) => continue,
             Err(e) => return Err(e),
         }
@@ -322,4 +334,49 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
         mode: "bm25",
         results,
     })
+}
+
+/// All transports use the same connection-specific authority. Never accept a
+/// path, capability, model configuration or list of tools from the client.
+pub fn request(
+    data: &Path,
+    space: &str,
+    token: &str,
+    op: &str,
+    value: &str,
+) -> Result<serde_json::Value, AccessError> {
+    let grant = grants::identity(data, token, space)?;
+    if op == "status" {
+        return Ok(serde_json::json!({"work":grant.work,"space":space,"read":true}));
+    }
+    if !grant.work {
+        return Err(AccessError::Denied);
+    }
+    let context = if op == "work_create" {
+        if value.trim().is_empty() || value.chars().count() > 1500 {
+            return Err(AccessError::BadRequest);
+        }
+        // Only use evidence accessible through this same grant.
+        match search(data, space, token, value) {
+            Ok(results) => results
+                .results
+                .iter()
+                .take(4)
+                .map(|h| {
+                    format!(
+                        "{} · L{}–{}\n{}",
+                        h.excerpt.title, h.excerpt.start_line, h.excerpt.end_line, h.excerpt.text
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n"),
+            Err(AccessError::IndexNotReady) => String::new(),
+            Err(e) => return Err(e),
+        }
+    } else {
+        String::new()
+    };
+    let result = crate::work::request(data, &grant, op, value, context)?;
+    grants::active(data, &grant.id).map_err(|_| AccessError::Denied)?;
+    Ok(result)
 }

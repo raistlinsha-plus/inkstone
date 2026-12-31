@@ -2,11 +2,24 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · [Release notes · Mac build 10355](DELIVERY-v4.9.1.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · [Release notes · Mac build 10356](DELIVERY-v4.9.2.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
 
-## Inkstone 4.9.1 · From the bookshelf to a first draft
+## Inkstone 4.9.2 · From a conversation to a checked result
+
+Give **AI assistant → Work** the original poster and a new venue confirmation. Try this request.
+
+> Compare the poster with the confirmation. List the changes, add a task to revise the poster, put the meeting on my calendar and draft a notice.
+
+Check the evidence and dates. Edit a title, select just the task and event, then confirm. To take the notice into TextEdit, open a new blank document, choose its window and save the text yourself.
+
+- **Chat and Work have separate histories.** Bring a passage from an answer into Work. Return to a document while the assistant checks sources.
+- **Choose access per run.** Review changes by default, stay read-only or choose Full access for specific actions. Confirm once in a native dialog and revoke at any time.
+- **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
+- **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.
+
+## From the bookshelf to a first draft
 
 Open **Bookshelf** and pick a book, then look in **Docs → All files**. The book there opens at the same reading position. Hide it from the shelf to tidy your reading list. Your notes and the file stay put.
 

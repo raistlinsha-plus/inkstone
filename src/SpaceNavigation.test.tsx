@@ -45,7 +45,7 @@ test("first four destinations use short labels, and index tools stay in space ma
   const buttons = within(screen.getByRole("navigation")).getAllByRole("button");
   expect(buttons.map((b) => b.textContent)).toEqual([
     "文档",
-    "AI 问答",
+    "AI 助手",
     "搜索",
     "任务",
     "日历",
@@ -138,14 +138,14 @@ test("English labels and busy states keep search, assistant and document actions
   expect(
     screen.getByRole("button", { name: "Search sources", current: "page" }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "AI chat" }));
+  fireEvent.click(screen.getByRole("button", { name: "AI assistant" }));
   expect(p.onGeneralAsk).toHaveBeenCalledOnce();
 });
 
 test("AI-first order and an unpinned search survive closing the application", () => {
   const p = props();
   const ui = render(<SpaceNavigation {...p} onCompanion={undefined} />);
-  for (const name of ["AI 问答排在首位", "固定搜索到侧栏"]) {
+  for (const name of ["AI 助手排在首位", "固定搜索到侧栏"]) {
     fireEvent.click(trigger());
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name }));
   }
@@ -156,7 +156,7 @@ test("AI-first order and an unpinned search survive closing the application", ()
       .getAllByRole("button")
       .slice(0, 4)
       .map((b) => b.textContent),
-  ).toEqual(["AI 问答", "文档", "任务", "日历"]);
+  ).toEqual(["AI 助手", "文档", "任务", "日历"]);
 });
 
 test("2.0 empty-library layout keeps search and indexing off the main rail and respects later preferences", async () => {
@@ -173,7 +173,7 @@ test("2.0 empty-library layout keeps search and indexing off the main rail and r
     within(screen.getByRole("navigation"))
       .getAllByRole("button")
       .map((b) => b.textContent),
-  ).toEqual(["AI 问答", "文档", "任务", "日历", "更多"]);
+  ).toEqual(["AI 助手", "文档", "任务", "日历", "更多"]);
   fireEvent.click(trigger());
   expect(screen.queryByRole("menuitem", { name: /资料索引/ })).toBeNull();
   rememberAiFirst(false);

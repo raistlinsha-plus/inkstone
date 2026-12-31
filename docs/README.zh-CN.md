@@ -2,15 +2,30 @@
 
 **Mac 上的本地书房。** 摊开一本 EPUB，边读边写 Markdown 笔记。让 AI 对照资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
+**[下载 Mac 版 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10355](DELIVERY-v4.9.1.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10356](DELIVERY-v4.9.2.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
-[![在文档空间里对照拍摄手记和文章初稿](assets/v491/beside-zh-CN.png)](https://raistlinsha-plus.github.io/inkstone/zh.html#screens)
+## Inkstone 4.9.2 · 把一段讨论变成可核对的工作
 
-## Inkstone 4.9.1 · 从书架到初稿
+把读书会的旧海报和最新确认函交给 **AI 助手 → 工作**，试着这样说。
+
+> 以确认函为准，列出海报上需要修改的地方。为我创建一条改海报的任务，把活动排进个人日历，再写一份改期通知。
+
+先核对回答里的材料编号和时间。你可以只选任务和日程，改完标题再确认。要把通知带到电脑上，打开「文本编辑」的新空白文稿，选择目标窗口，填入后自行保存。
+
+- **问答和工作各有历史。** 从回答转到工作，带上本次需要的文字。运行时可以切回文档，回来查看步骤和结果。
+- **授权按本次工作生效。** 默认每次询问。也可以只读，或选择「完全访问」，勾选允许自动执行的操作，在系统对话框确认。随时可以撤回。
+- **外部工具按连接授权。** Mac 安装包内置 CLI 与 MCP。连接默认只读，可单独允许提交待批准的只读工作。[接入步骤](EXTERNAL-TOOLS.zh-CN.md)
+- **任务页更清爽。** 异常日历块收进「来源提示」，可以打开原文、选择不再提醒或恢复提醒。
+
+![示例数据演示一次工作中的四种交付选项](assets/v492/work-review-zh-CN.png)
+
+*界面演示使用合成资料，工作结果随模型而异。*
+
+## 从书架到初稿
 
 在「书架」读完一节，切到「文档 → 全部文件」打开同一本书，会回到刚才的位置。想清理在读清单，选「移出书架」，文件和读书笔记都留着。
 
@@ -74,7 +89,7 @@ Apple Silicon · macOS 13+ · [构建 10355](DELIVERY-v4.9.1.md) · 临时签名
 - **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
 - **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、最新正式发布、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
 - **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
-- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.1.md)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.2.md)
 
 ## 砚台可以做什么
 
@@ -109,7 +124,7 @@ Apple Silicon · macOS 13+ · [构建 10355](DELIVERY-v4.9.1.md) · 临时签名
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.1 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.2 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

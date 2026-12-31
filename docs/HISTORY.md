@@ -1,6 +1,6 @@
 # How Inkstone grew
 
-**[GitHub release 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · Mac build 10355** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
+**[GitHub release 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · Mac build 10356** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 An event notice changes three times. First you need the correct start time. A week later, someone asks why the venue changed and who still needs to be notified. Inkstone began as a way to write and search notes on a Mac. Its development has followed what happens next, from checking a sentence in the original to rescheduling the work it set in motion.
 
@@ -116,3 +116,16 @@ Open **Bookshelf** and pick a book, then look in **Docs → All files**. The boo
 - **Find the right space.** Expand a space in Docs, follow its folder tree or use Recent and Favorites. Use the gear on the current space to inspect its settings.
 - **Ask a follow-up.** The conversation list lives beside the navigation rail. Switch answers in place, reopen a draft in the mini assistant and expand it before confirming changes.
 - **Choose a model.** Search a provider’s catalog, filter by capability and add several models together. Review the selection before saving.
+
+## Inkstone 4.9.2 · From a conversation to a checked result
+
+Give **AI assistant → Work** the original poster and a new venue confirmation. Try this request.
+
+> Compare the poster with the confirmation. List the changes, add a task to revise the poster, put the meeting on my calendar and draft a notice.
+
+Check the evidence and dates. Edit a title, select just the task and event, then confirm. To take the notice into TextEdit, open a new blank document, choose its window and save the text yourself.
+
+- **Chat and Work have separate histories.** Bring a passage from an answer into Work. Return to a document while the assistant checks sources.
+- **Choose access per run.** Review changes by default, stay read-only or choose Full access for specific actions. Confirm once in a native dialog and revoke at any time.
+- **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
+- **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.

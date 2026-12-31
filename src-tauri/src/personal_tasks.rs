@@ -8,9 +8,9 @@ use tauri::State;
 
 #[derive(serde::Serialize)]
 pub struct PersonalTask {
-    id: String,
-    content: String,
-    hash: String,
+    pub(crate) id: String,
+    pub(crate) content: String,
+    pub(crate) hash: String,
 }
 fn err(e: rusqlite::Error) -> String {
     format!("个人任务存储暂不可用：{e}")
