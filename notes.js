@@ -27,6 +27,30 @@
     for (const item of modes)
       get(item.getAttribute('aria-controls')).hidden = item !== button;
   });
+  const exercise = document.querySelector('.work-trial');
+  if (exercise) {
+    const controls = exercise.querySelector('.work-modes');
+    const choices = Array.from(controls.querySelectorAll('button'));
+    const checks = Array.from(exercise.querySelectorAll('input'));
+    const count = exercise.querySelector('output');
+    const reset = get('work-reset');
+    controls.hidden = reset.hidden = false;
+    wire(choices, active => {
+      for (const choice of choices)
+        get(choice.getAttribute('aria-controls')).hidden = choice !== active;
+    });
+    function updateCount() {
+      const selected = checks.filter(box => box.checked).length;
+      count.textContent = selected ? count.dataset.total.replace('#', selected) : count.dataset.none;
+    }
+    exercise.addEventListener('change', updateCount);
+    reset.addEventListener('click', () => {
+      choices[1].click();
+      for (const box of checks) box.checked = box.defaultChecked;
+      updateCount();
+    });
+    updateCount();
+  }
   const sample = document.querySelector('.sample-modes');
   if (sample) {
     const buttons = Array.from(sample.querySelectorAll('button'));
