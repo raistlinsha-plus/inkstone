@@ -96,6 +96,14 @@ it("keeps CRLF closed fences writable and rejects mismatched closing markers", (
 const source = (events = [fixture()]) =>
   JSON.stringify({ ...JSON.parse(calendarTemplate()), events });
 describe("calendar source and version safety", () => {
+  it("excludes all duplicate calendars but reports only the repeated occurrence", () => {
+    const block = "~~~calendar\n" + source() + "\n~~~\n";
+    const content = block + block;
+    const blocks = calendarBlocks(content);
+    expect(blocks.every(b => !b.data && !!b.error)).toBe(true);
+    const projection = projectEvents([{documentId: "doc", path: "A.md", title: "A", hash: "hash", content}]);
+    expect(projection.warnings.map(w => w.line)).toEqual([blocks[1].line - 1]);
+  });
   it("keeps invalid JSON, duplicate fields and IDs from structural writes", () => {
     expect(inspectCalendar('{"schema":').data).toBeNull();
     const s = source();

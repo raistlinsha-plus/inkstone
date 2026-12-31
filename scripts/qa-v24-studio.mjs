@@ -164,7 +164,7 @@ async function verify(width, empty) {
     await page.goto(url.href);
     await page
       .locator(".space-nav")
-      .getByRole("button", { name: "AI 问答", exact: true })
+      .getByRole("button", { name: "AI 助手", exact: true })
       .click();
     if (!(await button("图片与视频").isVisible())) await button("工具").click();
     await button("图片与视频").click();

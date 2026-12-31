@@ -104,7 +104,7 @@ try {
       { width: 1160, height: 740 },
     );
     active = page;
-    await page.getByRole("button", { name: "AI 问答", exact: true }).click();
+    await page.getByRole("button", { name: "AI 助手", exact: true }).click();
     const draft = page.getByLabel("向 AI 提问");
     const question = "把这句改成简短通知：下周三整理会议纪要。";
     await draft.fill(question);

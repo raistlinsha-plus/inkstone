@@ -13,6 +13,15 @@ pub(crate) struct WebScope {
 }
 
 impl WebScope {
+    // Work has no conversation turn. Capture its initial workspace once.
+    // A later switch must not broaden a request to read pasted links.
+    pub(crate) fn for_explicit_links(state: &AppState) -> Result<Self, String> {
+        let workspace = state.workspace.lock().map_err(|_| "暂时无法检查空间权限")?.clone();
+        let owner = workspace.map_or_else(|| GENERAL_OWNER.to_owned(),
+            |ws| super::workspace_id(&state.data_dir, &ws));
+        Ok(Self { owner, turn: None, mode: None })
+    }
+
     // Dropping a document for an ordinary answer must not override the
     // owner's original-only rule when following a pasted link.
     pub(crate) fn for_link(&self) -> Self {

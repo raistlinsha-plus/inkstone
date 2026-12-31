@@ -24,6 +24,15 @@ export interface CalendarData {
   events: CalendarEvent[];
   [key: string]: unknown;
 }
+// Source failures require attention. Only a skipped block may be acknowledged.
+export type CalendarWarning = string | CalendarBlockWarning;
+export interface CalendarBlockWarning {
+  documentId: string;
+  sourceHash: string;
+  line: number;
+  key: string;
+  detail: string;
+}
 export interface CalendarDocument {
   projectId?: string;
   personal?: boolean;
@@ -40,6 +49,7 @@ export interface CalendarDocument {
 export interface CalendarContentBlock extends ContentBlock {
   data: CalendarData | null;
   error: string | null;
+  firstDuplicate?: boolean;
   rawText?: string;
   bodyPrefix?: string;
   eol?: string;
@@ -362,8 +372,11 @@ export function calendarBlocks(content: string): CalendarContentBlock[] {
     node.children?.forEach(visit);
   };
   visit(parseMarkdown(content));
+  const first = new Map<string, CalendarContentBlock>();
   const counts = new Map<string, number>();
   parsed.forEach((block) => {
+    if (block.data && !first.has(block.data.id.toLowerCase()))
+      first.set(block.data.id.toLowerCase(), block);
     if (block.data)
       counts.set(
         block.data.id.toLowerCase(),
@@ -375,6 +388,7 @@ export function calendarBlocks(content: string): CalendarContentBlock[] {
       ? {
           ...block,
           data: null,
+          firstDuplicate: first.get(block.data.id.toLowerCase()) === block,
           error: "同一文档中的日历块 ID 重复，请在代码中修正或重新插入。",
         }
       : block,
@@ -412,11 +426,20 @@ export function documentCalendars(doc: CalendarDocument) {
 }
 export function projectEvents(documents: CalendarDocument[]) {
   const events: ProjectEvent[] = [],
-    warnings: string[] = [];
+    warnings: CalendarBlockWarning[] = [];
   for (const document of documents)
     for (const block of documentCalendars(document)) {
       if (!block.data) {
-        warnings.push(`${document.title}，第 ${block.line} 行：${block.error}`);
+        // Both copies are uneditable. Report only subsequent duplicates like
+        // the native parser, so switching views does not create new notices.
+        if (block.firstDuplicate) continue;
+        warnings.push({
+          documentId: document.documentId,
+          sourceHash: document.hash,
+          line: block.line - 1,
+          key: `preview:${document.documentId}:${document.hash}:${block.line}`,
+          detail: block.error ?? "",
+        });
         continue;
       }
       for (const event of block.data.events)

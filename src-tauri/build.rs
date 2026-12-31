@@ -16,7 +16,7 @@ fn main() {
         };
         let mut objects = Vec::new();
         println!("cargo:rerun-if-changed=native/aji.h");
-        for source in ["native/media.m", "native/window_lifecycle.m", "native/motuan.m", "native/document_pdf.m"] {
+        for source in ["native/media.m", "native/window_lifecycle.m", "native/motuan.m", "native/document_pdf.m", "native/work_desktop.m"] {
             println!("cargo:rerun-if-changed={source}");
             let object = out
                 .join(std::path::Path::new(source).file_stem().unwrap())
@@ -49,6 +49,8 @@ fn main() {
         println!("cargo:rustc-link-lib=static=inkmedia");
         for framework in [
             "AppKit",
+            "ApplicationServices",
+            "Carbon",
             "PDFKit",
             "Foundation",
             "Vision",

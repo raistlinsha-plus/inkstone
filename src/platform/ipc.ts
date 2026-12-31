@@ -26,6 +26,7 @@ import type {
   SearchResult,
   ChatResponse,
 } from "../types";
+import type { Control, DesktopStatus, Run, WindowTarget, WorkFile, WorkInput } from "../assistant/work/api";
 type Command<A, R> = { args: A; result: R };
 type Scope = { scope?: string | null };
 type Query = Scope & {
@@ -35,6 +36,23 @@ type Query = Scope & {
 };
 type MarkTarget=import("../assistant/ImageEditReference").NoteSelection;
 export interface Commands {
+  work_create: Command<{input: WorkInput}, Run>;
+  work_list: Command<undefined, Run[]>;
+  work_pick_files: Command<undefined, WorkFile[]>;
+  work_probe: Command<undefined, boolean>;
+  work_control: Command<{id: string; action: Control}, Run>;
+  work_apply: Command<{id: string; revision: number; indices: number[]}, Run>;
+  work_delete: Command<{id: string}, void>;
+  work_reveal: Command<{id: string; index: number}, void>;
+  work_edit: Command<{
+    id: string; revision: number; index: number; title: string;
+    body: string; start: string; end: string;
+  }, Run>;
+  desktop_status: Command<undefined, DesktopStatus>;
+  desktop_request: Command<undefined, DesktopStatus>;
+  desktop_windows: Command<{runId: string; text: string}, WindowTarget[]>;
+  desktop_fill: Command<{runId: string; id: string; text: string}, Run>;
+  desktop_stop: Command<undefined, void>;
   detach_reading:Command<{title:string;content:string},void>;
   export_peer_copy:Command<{name:string;content:string},boolean>;
   personal_tasks_from_chat: Command<{
@@ -159,7 +177,7 @@ export interface Commands {
     SaveResult
   >;
   file_hash: Command<{ path: string }, string>;
-  read_file: Command<{ path: string }, FileData>;
+  read_file: Command<{ path: string; workspaceRoot?: string }, FileData>;
   read_large_page: Command<{ path: string; workspaceRoot: string; page: number; stamp?: string }, { text: string; stamp: string; pages: number; size: number }>;
   create_file: Command<{ path: string; content?: string }, void>;
   discard_draft: Command<
@@ -212,7 +230,7 @@ export interface Commands {
   cancel_chat: Command<{ requestId: string }, void>;
   calendar_list: Command<
     { projectId: string },
-    { sources?: Record<string,string>; documents: CalendarDocument[]; warnings: string[]; personalTasks?: import("../tasks/personal").PersonalRecord[]; deferredIds?: string[] }
+    { sources?: Record<string,string>; documents: CalendarDocument[]; warnings: import("../content/calendar").CalendarWarning[]; personalTasks?: import("../tasks/personal").PersonalRecord[]; deferredIds?: string[] }
   >;
   planning_projection: Command<{projectId:string;documentId:string;expectedHash:string},string>;
   planning_save: Command<{projectId:string;documentId:string;expectedHash:string;previous:string;content:string},SaveResult>;

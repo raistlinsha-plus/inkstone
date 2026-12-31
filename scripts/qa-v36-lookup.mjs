@@ -189,7 +189,7 @@ async function run(width, en, colorScheme) {
     await page.goto(url.href);
     await page
       .locator(".space-nav")
-      .getByRole("button", { name: en ? "AI chat" : "AI 问答", exact: true })
+      .getByRole("button", { name: en ? "AI assistant" : "AI 助手", exact: true })
       .click();
     const input = page.locator(".general-composer textarea");
     await input.waitFor();

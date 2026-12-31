@@ -166,7 +166,7 @@ try {
     await page.getByLabel("资料范围", { exact: true }).inputValue(),
     "current",
   );
-  await page.getByRole("button", { name: "AI 问答", exact: true }).click();
+  await page.getByRole("button", { name: "AI 助手", exact: true }).click();
   await page.getByRole("button", { name: "添加资料", exact: true }).click();
   await page
     .getByRole("combobox", { name: "知识空间" })

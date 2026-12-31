@@ -179,3 +179,31 @@ fn legacy_and_missing_indexes_remain_untouched_and_output_is_bounded() {
     ));
     assert!(!ws.db.exists());
 }
+
+#[test]
+fn scoped_work_cannot_promote_read_only_or_cross_clients() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    fixture(data, "inbox", "阅读活动。");
+    let old = grants::create(data, "inbox", "只读").unwrap();
+    let a = grants::create_scoped(data, "inbox", "工具A", true).unwrap();
+    let b = grants::create_scoped(data, "inbox", "工具B", true).unwrap();
+    let req = |token: &str, op: &str, value: &str| request(data, "inbox", token, op, value);
+    assert_eq!(req(&old, "status", "").unwrap()["work"], false);
+    assert!(matches!(
+        req(&old, "work_create", "活动"),
+        Err(AccessError::Denied)
+    ));
+    let new = req(&a, "work_create", "活动").unwrap();
+    assert_eq!(new["status"], "paused");
+    let id = new["id"].as_str().unwrap();
+    assert_eq!(req(&a, "work_list", "").unwrap()[0]["id"], id);
+    assert_eq!(req(&b, "work_list", "").unwrap(), serde_json::json!([]));
+    for op in ["work_get", "work_stop"] {
+        assert!(matches!(req(&b, op, id), Err(AccessError::Denied)));
+    }
+    assert!(req(&a, "work_apply", id).is_err());
+    assert_eq!(req(&a, "work_stop", id).unwrap()["status"], "stopped");
+    grants::revoke(data, &grants::identity(data, &a, "inbox").unwrap().id).unwrap();
+    assert!(matches!(req(&a, "work_get", id), Err(AccessError::Denied)));
+}

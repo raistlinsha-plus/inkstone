@@ -199,8 +199,8 @@ export default function SpaceNavigation({
     item(
       "ask",
       Sparkles,
-      calendar ? msg("AI 问答") : t("助手", "Assistant"),
-      calendar ? t("AI 问答", "AI chat") : t("助手", "Assistant"),
+      calendar ? t("AI 助手", "AI assistant") : t("助手", "Assistant"),
+      calendar ? t("AI 助手", "AI") : t("助手", "Assistant"),
       onGeneralAsk,
       generalDisabled,
     );
@@ -378,7 +378,7 @@ export default function SpaceNavigation({
                       }}
                     >
                       <Sparkles size={15} />
-                      {t("AI 问答排在首位", "Put AI chat first")}
+                      {t("AI 助手排在首位", "Put AI assistant first")}
                     </button>
                   )}
                 </div>
@@ -427,7 +427,7 @@ export default function SpaceNavigation({
                           : d === "resume"
                             ? t("上次工作的位置", "Last workspace view")
                             : d === "chat"
-                              ? t("AI 问答", "AI chat")
+                              ? t("AI 助手", "AI assistant")
                               : d === "books"
                                 ? t("书架", "Bookshelf")
                                 : d === "tasks"

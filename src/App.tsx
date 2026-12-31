@@ -9,6 +9,8 @@ import { StudyLetter, GiftContext } from "./companion/StudyGifts";
 import PageReader from "./library/PageReader";
 import { lazy as lazyBookReader, Suspense as BookBoundary } from "react";
 import Shelf from "./epub/Shelf";
+import { ModeSwitch, WorkSidebar } from "./assistant/work/WorkNavigation";
+import { hasDraft as hasWorkDraft, useWork } from "./assistant/work/useWork";
 import { MiniChat } from "./assistant/MiniChat";
 import { Moon, Sun } from "lucide-react";
 import { setAppearance } from "./platform/appearance";
@@ -143,6 +145,7 @@ import {
   currentTimeZone,
   dateQuery,
   type CalendarDocument,
+  type CalendarWarning,
   type DateRange,
 } from "./content/calendar";
 import Editor, { type EditorMode, type InsertionTarget } from "./Editor";
@@ -239,6 +242,7 @@ interface PendingMutation {
   done: Promise<void>;
   finish: () => void;
 }
+const WorkPanel = lazyBookReader(()=>import("./assistant/work/WorkPanel"));
 const enableGeneralAsk = appVersion !== "0.7.2";
 const emptyStats: Stats = {
   documents: 0,
@@ -426,14 +430,16 @@ export default function App() {
   const [calendarDocuments, setCalendarDocuments] = useState<
     CalendarDocument[]
   >([]);
-  const visiblePlan = useMemo(() => filterPlan(calendarDocuments,planSource), [calendarDocuments,planSource]);
-  const [calendarWarnings, setCalendarWarnings] = useState<string[]>([]);
+  const [calendarWarnings, setCalendarWarnings] = useState<CalendarWarning[]>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarWriting, setCalendarWriting] = useState(false);
   const calendarLoadSequence = useRef(0);
   const calendarWrite = useRef<PendingMutation | null>(null);
   const [calendarRange, setCalendarRange] = useState<DateRange>();
   const [calendarScopePath, setCalendarScopePath] = useState<string>();
+  const visiblePlan = useMemo(() => calendarScopePath
+    ? calendarDocuments.filter(d => d.path === calendarScopePath)
+    : filterPlan(calendarDocuments,planSource), [calendarDocuments,planSource,calendarScopePath]);
   const calendarHistory = useRef<
     { documentId: string; before: string; afterHash: string; series?:{id:string;expectedHash:string;content:string}[] }[]
   >([]);
@@ -1040,6 +1046,8 @@ export default function App() {
     nameDialog,
   };
   const native = isTauri();
+  const workAvailable = native && workbenchOpen && !companionOpen && !shelfActive && !wikiOpen && !desk;
+  const work = useWork(workAvailable);
   function notify(message: string | { key: Message },kind:"success"|"pending"|"notice"|"warning"="notice") {
     classifyToast(kind);
     setToast(message);
@@ -1547,6 +1555,14 @@ export default function App() {
           okLabel: t("放弃并退出", "Discard and quit"), cancelLabel: t("返回编辑", "Keep editing") },
       ))) {
         closingRef.current = false;
+        return;
+      }
+      // File grants and unsubmitted work sources live only in this process.
+      if (hasWorkDraft(work.draft.current) && !(await confirm(
+        t("工作草稿尚未提交。退出将丢弃目标和所选材料，仍要退出吗？", "Quit and discard the unsubmitted work goal and sources?"),
+        {title:t("工作草稿","Work draft"),kind:"warning",okLabel:t("放弃并退出","Discard and quit"),cancelLabel:t("返回编辑","Keep editing")},
+      ))) {
+        closingRef.current=false;
         return;
       }
       const dirtyPlans = [...planningSessions.current.values()].some(s =>
@@ -3163,6 +3179,11 @@ export default function App() {
     effectiveSearchScope,
     effectiveSearchScope === "current" ? visibleDocument?.path : undefined,
   ]);
+  function updateCalendarWarnings(warnings: CalendarWarning[]) {
+    setCalendarWarnings(warnings);
+    if (warnings.some(w => typeof w === "string"))
+      notify(t("部分来源暂不可用，可在「来源提示」中查看。", "Some sources are unavailable. Check Source notices."), "warning");
+  }
   async function loadCalendar(
     range?: DateRange,
     path?: string,
@@ -3199,7 +3220,7 @@ export default function App() {
       const data = await invoke("calendar_list", { projectId: path && projectId ? projectId : "*" });
       if (!current()) return false;
       setCalendarDocuments(old => planningDocuments(data,old,activeProjects));
-      setCalendarWarnings(data.warnings);
+      updateCalendarWarnings(data.warnings);
       if (focusTask?.path === "" && !data.personalTasks?.some(row => row.id === focusTask.id)) {
         notify(t("这项个人任务已移除。","This personal task has been removed."));
         return false;
@@ -3406,7 +3427,7 @@ export default function App() {
     setCompanionOpen(false);
     await loadCalendar(undefined, undefined, view, day);
   }
-  function openPlanningSource(source: PlanningSource) {
+  function openPlanningSource(source: PlanningSource, noticeHash?: string) {
     const file = source.documentId ? libraryView.documents.find(d=>d.id===source.documentId) : undefined;
     const target = file?.path ?? source.path;
     const origin=source.documentId&&calendarDocuments.find(d=>d.documentId===source.documentId);
@@ -3418,6 +3439,13 @@ export default function App() {
     void opening.then((opened) => {
       const doc = docRef.current;
       if (!opened || doc?.path !== target) return;
+      if (noticeHash !== undefined) {
+        setMode("source");
+        const current = doc.hash === noticeHash && doc.content === doc.saved;
+        setLine(current ? source.line : undefined);
+        if (!current) notify(t("原文已有变化，请核对当前内容。", "The source has changed. Check its current contents."));
+        return;
+      }
       const line = resolvePlanningLine(doc.content, source);
       setLine(line);
       setMode("visual");
@@ -3884,7 +3912,7 @@ export default function App() {
         const calendar = await invoke("calendar_list",{projectId:calendarScopePath?projectId:"*"});
         if (epoch === workspaceEpoch.current) {
           setCalendarDocuments(old => planningDocuments(calendar,old,activeProjects));
-          setCalendarWarnings(calendar.warnings);
+          updateCalendarWarnings(calendar.warnings);
         }
       }
       redrawCalendar(n => n+1);
@@ -4921,6 +4949,13 @@ export default function App() {
     fillSuggestion(text);
   }
   const webToggleLabel = linkQuestion ? t("读取链接", "Read links") : msg("按需搜索网页");
+  const workSwitch = workAvailable && <ModeSwitch work={work.shown}
+    disabled={work.starting || !!editingQuestion || sourceBusy || citationOpening}
+    onSwitch={next=>{
+      setCitationPreview(undefined);
+      work.open(next);
+      if(!next)setFocusQuestion(true);
+    }}/>;
   const turnControls = (
     <>
       {native && workspace?.managedProjectId && <button type="button" className="composer-add-source"
@@ -4928,6 +4963,12 @@ export default function App() {
         disabled={chatBusy || composerLocked || !!assistant.conversation?.archived || !!editingQuestion}
         onClick={() => {setStudyOpen(true);window.dispatchEvent(new CustomEvent("inkstone:study-resume"))}}>{t("帮我做","Take action")}</button>}
       {generalAsk && <ComposerTools>
+        {workAvailable && <button type="button" className="composer-add-source"
+          title={t("只带入问题草稿，可在开始前补充资料","Use the question draft only. Add sources before starting.")}
+          disabled={composerLocked || !!editingQuestion || work.starting}
+          onClick={()=>work.compose({readOnly:true,goal:question})}>
+          {t("多步查证 · 只读","Research · read only")}
+        </button>}
         <ChatDesk key={assistant.conversation?.id ?? "new"} input={questionInput} draft={question}
           disabled={chatBusy || composerLocked || editingQuestion || !!assistant.conversation?.archived}
           catalog={settings?.modelCatalog} selected={modelOverride} fill={fillSuggestion}
@@ -5238,13 +5279,15 @@ export default function App() {
   const contextClosed = shelfActive ? shelfCollapsed : workbenchOpen ? chatCollapsed : showTaskNavigation ? taskSidebarClosed : splitView
     ? splitSidebar ?? (sidebarClosed || tightSplit)
     : sidebarClosed;
-  const sidebarTitle = shelfActive ? t("书架导航", "bookshelf") : companionOpen ? t("同伴列表", "companions") : workbenchOpen
+  const sidebarTitle = work.shown ? t("工作列表","work history") : shelfActive ? t("书架导航", "bookshelf") : companionOpen ? t("同伴列表", "companions") : workbenchOpen
     ? t("会话列表", "conversations") : showTaskNavigation ? t("任务视图", "task views") : t("文档列表", "documents");
   const sidebarToggleLabel = contextClosed
     ? t("展开" + sidebarTitle, "Show " + sidebarTitle)
     : t("收起" + sidebarTitle, "Hide " + sidebarTitle);
-  const planningPicker = planningVisible && !calendarScopePath && (
+  const planningPicker = planningVisible && (
     <PlanningScope value={planSource} change={setPlanSource} spaces={activeProjects}
+      documents={visiblePlan} warnings={calendarWarnings}
+      singleDocument={!!calendarScopePath} openSource={openPlanningSource}
       disabled={busy || calendarBusy || workspaceBusy}/>
   );
   const readingBar = native && <ReadingBar webAccess={webBlocked ? "blocked" : localOnlyTurn ? "off" : "enabled"} mode={retrievalMode} setMode={setRetrievalMode}
@@ -5504,7 +5547,7 @@ export default function App() {
         library={libraryView} project={workspace.managedProjectId??""} libraryId={libraryId??"default"}
         name={workspace.name} suspended={desk==="return"}
         currentId={generalAsk&&assistant.conversation?"c"+assistant.conversation.id:!welcome&&document?"d"+openDocumentId:undefined}
-        currentTitle={generalAsk?t("AI 问答","AI chat"):planningView==="calendar"?t("日历","Calendar"):planningView==="tasks"?t("任务","Tasks"):!welcome&&document?titleOf(document.path):undefined} busy={busy || deskOpening} back={leaveDesk}
+        currentTitle={generalAsk?t("AI 助手","AI assistant"):planningView==="calendar"?t("日历","Calendar"):planningView==="tasks"?t("任务","Tasks"):!welcome&&document?titleOf(document.path):undefined} busy={busy || deskOpening} back={leaveDesk}
         books={native} settings={()=>setSettingsOpen(true)} write={()=>setQuickNote(true)}
         file={()=>showImport(undefined,"")} map={()=>nameAction("new","",{kind:"map",folders:[]})}
         documents={()=>void navigateDesk(()=>showLibraryHome())}
@@ -5581,15 +5624,15 @@ export default function App() {
           aria-label={
             companionOpen
               ? msg("同伴导航")
-              : workbenchOpen
+              : work.shown ? t("工作导航","Work navigation") : workbenchOpen
                 ? msg("会话导航")
                 : msg("文档空间导航")
           }
           hidden={contextClosed}
         >
           {!companionOpen && (workbenchOpen || !workspace?.managedProjectId) && (
-            <div className="space-sidebar-heading">
-              <strong>{workbenchOpen ? msg("问答") : msg("文档")}</strong>
+            <div className={workSwitch ? "work-mode-slot" : "space-sidebar-heading"}>
+              {workSwitch || <strong>{workbenchOpen ? msg("问答") : msg("文档")}</strong>}
             </div>
           )}
           {companionOpen ? (
@@ -5597,6 +5640,8 @@ export default function App() {
               className="companion-navigation-slot"
               ref={setCompanionNavigation}
             />
+          ) : work.shown ? (
+            <WorkSidebar work={work}/>
           ) : workbenchOpen ? (
             <ConversationSidebar onCompanion={native ? openCompanion : undefined}
               controller={assistant}
@@ -5838,14 +5883,6 @@ export default function App() {
             />
           ) : calendarOpen ? (
             <div className={`project-calendar-container ${planningView === "tasks" ? "task-surface" : ""}`}>
-              {calendarWarnings.length > 0 && (
-                <details className="calendar-warnings">
-                  <summary>{msg("有")} {calendarWarnings.length} {msg("条日历提示")}</summary>
-                  {calendarWarnings.map((w, i) => (
-                    <p key={i}>{w}</p>
-                  ))}
-                </details>
-              )}
               {calendarScopePath && (
                 <div className="panel-warning">
                   {msg("日期查询范围：当前文档 ·")} {titleOf(calendarScopePath)}{" "}
@@ -5877,20 +5914,14 @@ export default function App() {
                 onAskForHelp={askAboutTask}
               /> : <ProjectCalendar
                 onTimeline={calendarScopePath ? undefined : day=>void openPlanning("tasks",day)}
-                spacePicker={calendarScopePath?undefined:planningPicker}
+                spacePicker={planningPicker}
                 session={calendarScopePath?undefined:planningSession}
                 spaceId={GLOBAL_PLAN}
                 initialDay={calendarDay}
                 onTaskView={layout=>{planningSession.layout=layout;void openPlanning("tasks")}}
                 allSources={calendarScopePath ? undefined : calendarDocuments}
                 key={calendarScopePath ?? GLOBAL_PLAN}
-                documents={
-                  calendarScopePath
-                    ? calendarDocuments.filter(
-                        (d) => d.path === calendarScopePath,
-                      )
-                    : visiblePlan
-                }
+                documents={visiblePlan}
                 onPatch={patchCalendar}
                 onAskForHelp={askAboutTask}
                 onOpen={openPlanningSource}
@@ -6479,6 +6510,7 @@ export default function App() {
             style={{ "--knowledge-width": `${panelWidth}px` } as CSSProperties}
           >
             <KnowledgePanelResizer preferredWidth={panelWidth} onResize={updatePanelWidth} />
+            {workSwitch && chatCollapsed && <div className="work-mode-inline">{workSwitch}</div>}
             {panel === "search" && (
               <div className="panel-tabs">
                 {knowledgeModes}
@@ -6637,6 +6669,20 @@ export default function App() {
                   ))}
                 </div>
               </>
+            ) : work.shown ? (
+              <BookBoundary fallback={<p role="status">{t("正在打开工作…","Opening work…")}</p>}>
+                <WorkPanel work={work} collapsed={chatCollapsed}
+                  model={settings?.chat.enabled ? chatTarget(settings) : undefined}
+                  configure={openFirstUseModelSettings}
+                  planning={(view,day)=>{setPlanSource("personal");void openPlanning(view,day)}}
+                  sources={workspace?.managedProjectId ? {
+                    root:workspace.root,
+                    name:workspace.name,
+                    sameSpace:()=>workspaceRef.current?.root===workspace.root,
+                    documents:()=>libraryView.documents.filter(doc=>doc.projectId===workspace.managedProjectId &&
+                      doc.status==="ready" && /\.(md|markdown|txt|csv)$/i.test(doc.path)).map(doc=>doc.path),
+                  }:undefined}/>
+              </BookBoundary>
             ) : (
               <>
                 <ConversationHeader
@@ -6796,6 +6842,10 @@ export default function App() {
                     } : undefined}
                     general={generalAsk}
                     onIllustrate={generalAsk ? text => void openChatImage(false, text) : undefined}
+                    onWork={workAvailable && !work.starting && !editingQuestion ? (text,selected)=>{
+                      setCitationPreview(undefined);
+                      work.compose({context:text,label:selected?t("来自问答 · 所选文字","From chat · selection"):t("来自问答 · 此回答","From chat · answer")});
+                    } : undefined}
                     reviewProvider={reviewTarget && {model: reviewTarget.model, baseUrl: reviewTarget.address}}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
                     onNextBatch={canResumeReview && !composerLocked && !documentScopeMissing ? nextReviewBatch : undefined}
@@ -7221,7 +7271,7 @@ export default function App() {
         disabled={composerLocked||assistant.loading||editingQuestion||sourceBusy||documentScopeMissing||(!workspace&&!generalAsk)}
         running={chatBusy} liveText={chatBusy ? answer : undefined} model={reviewTarget?.model}
         visible={!desk&&!shelfActive&&panelOpen&&panel==="ask"&&!companionOpen}
-        onExpand={()=>{if(desk){void navigateDesk(openGeneralAsk);return} setShelfActive(false);setCompanionOpen(false); if(generalAsk){setGeneralDock(false);setPanel("ask");setPanelOpen(true);setFocusQuestion(true)}else if(workspace){expandDocumentChat()}else void openGeneralAsk()}}
+        onExpand={()=>{work.open(false);if(desk){void navigateDesk(openGeneralAsk);return} setShelfActive(false);setCompanionOpen(false); if(generalAsk){setGeneralDock(false);setPanel("ask");setPanelOpen(true);setFocusQuestion(true)}else if(workspace){expandDocumentChat()}else void openGeneralAsk()}}
         onSend={()=>void ask()} onStop={()=>void stopChat()}/>}
       {settingsOpen && settings && (
         <SettingsModal

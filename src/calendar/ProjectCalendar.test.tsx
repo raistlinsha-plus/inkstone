@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import CalendarBoard from "./CalendarBoard";
 import ProjectCalendar from "./ProjectCalendar";
+import { PlanningScope } from "./PlanningScope";
 import { imeBoundary } from "../platform/ime";
 import { scanTrackedTasks, setTaskPlan, taskLine } from "../content/tasks";
 import {
@@ -122,6 +123,45 @@ function document(id: string, count = 1): CalendarDocument {
     hash: "hash-" + id,
   };
 }
+it("merges preview and native notices, respects changed sources and keeps read failures visible", () => {
+  const invalid = { ...document("A"), content: "# Original\n~~~calendar\n{private example\n~~~" };
+  const source = { documentId: "A", sourceHash: invalid.hash, line: 2, key: "first", detail: "日历 JSON 无效" };
+  const failure = "无法读取该来源";
+  const picker = (docs: CalendarDocument[], key: string) => (
+    <ProjectCalendar
+      documents={docs}
+      onOpen={vi.fn()}
+      onError={vi.fn()}
+      onPatch={vi.fn()}
+      spacePicker={<PlanningScope
+        disabled={false} singleDocument={false} change={vi.fn()} value=""
+        spaces={[]} openSource={vi.fn()} documents={docs}
+        warnings={key ? [{ ...source, key }, failure] : []}
+      />}
+    />
+  );
+  const { rerender } = render(picker([invalid], source.key));
+  fireEvent.click(screen.getByLabelText("筛选来源 · 来源提示 2"));
+  fireEvent.click(screen.getByRole("button", { name: "来源提示" }));
+  expect(screen.getByText(failure)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "不再提醒" }));
+  expect(screen.getByText(failure)).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("inkstone:calendar:acknowledged:v1")!)).toEqual(["first"]);
+  fireEvent.keyDown(globalThis.document, { key: "Escape" });
+  expect(screen.getByLabelText("筛选来源 · 来源提示 1")).toBeTruthy();
+  rerender(picker([{...invalid, hash: "task-save", content: "New line\n" + invalid.content}], source.key));
+  fireEvent.click(screen.getByLabelText("筛选来源 · 来源提示 1"));
+  fireEvent.click(screen.getByRole("button", { name: "来源提示" }));
+  expect(screen.queryByText(/第 2 行/)).toBeNull();
+  fireEvent.keyDown(globalThis.document, { key: "Escape" });
+  rerender(picker([{...invalid, content: invalid.content.replace("private", "changed")}], "second"));
+  expect(screen.getByLabelText("筛选来源 · 来源提示 2")).toBeTruthy();
+  rerender(picker([invalid], ""));
+  expect(screen.getByLabelText("筛选来源 · 来源提示 1")).toBeTruthy();
+  rerender(picker([document("A")], ""));
+  expect(screen.queryByText("来源提示")).toBeNull();
+  localStorage.removeItem("inkstone:calendar:acknowledged:v1");
+});
 it("writes the selected project event to its own document and expected version", async () => {
   const docs = [document("A"), document("B")],
     patch = vi.fn().mockResolvedValue(undefined);
