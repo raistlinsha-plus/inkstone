@@ -43,6 +43,8 @@ export default function ComposerTools({ children }: { children: ReactNode }) {
       <button
         type="button"
         ref={trigger}
+        title={t("工具", "Tools")}
+        aria-label={t("工具", "Tools")}
         className="composer-tools-trigger composer-add-source"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -51,7 +53,7 @@ export default function ComposerTools({ children }: { children: ReactNode }) {
         {t("工具", "Tools")}
         <ChevronDown size={12} />
       </button>
-      <div className="composer-tools-actions">{children}</div>
+      <div className="composer-tools-actions" hidden={!open}>{children}</div>
     </div>
   );
 }

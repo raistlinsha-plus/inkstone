@@ -291,14 +291,28 @@ fn project_defaults(c: &Catalog, next: &mut Settings) {
         next.rerank.enabled = false;
     }
 }
+const STALE_CATALOG: &str = "设置已由其他窗口更新，请重新打开";
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum CatalogSave {
+    Saved(crate::models::SettingsView),
+    Conflict { latest: crate::models::SettingsView },
+}
+
 #[tauri::command]
 pub async fn model_catalog_save(
     state: State<'_, AppState>,
     catalog: Catalog,
     keys: BTreeMap<String, String>,
-) -> Result<crate::models::SettingsView, String> {
-    save_catalog(&state, catalog, keys)?;
-    crate::get_settings(state).await
+) -> Result<CatalogSave, String> {
+    match save_catalog(&state, catalog, keys) {
+        Ok(()) => Ok(CatalogSave::Saved(crate::get_settings(state).await?)),
+        Err(error) if error == STALE_CATALOG => Ok(CatalogSave::Conflict {
+            latest: crate::get_settings(state).await?,
+        }),
+        Err(error) => Err(error),
+    }
 }
 pub(crate) fn save_catalog(
     state: &AppState,
@@ -310,7 +324,7 @@ pub(crate) fn save_catalog(
         let old = crate::settings(&state)?;
         let before = Catalog::current(&state.data_dir, &old)?;
         if before.revision != catalog.revision {
-            return Err("设置已由其他窗口更新，请重新打开".into());
+            return Err(STALE_CATALOG.into());
         }
         if catalog.services.len() > 64 || keys.values().any(|k| k.len() > 8192) {
             return Err("模型服务设置过长".into());
@@ -400,6 +414,66 @@ pub(crate) fn save_catalog(
     }
     Ok(())
 }
+/// Discovery is capped before deduplication. Never follow a provider-supplied
+/// pagination URL with the user's credentials.
+#[derive(Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeReceipt {
+    ids: Vec<String>,
+    partial: bool,
+    duplicates: usize,
+    declared: BTreeMap<String, Vec<String>>,
+}
+
+fn directory_receipt(value: &serde_json::Value) -> Result<ProbeReceipt, String> {
+    let items = value["data"]
+        .as_array()
+        .ok_or("服务没有返回模型列表，请手动填写模型 ID")?;
+    let mut result = ProbeReceipt {
+        partial: value["has_more"].as_bool() == Some(true)
+            || value["hasMore"].as_bool() == Some(true)
+            || value["total"].as_u64().is_some_and(|n| n > items.len() as u64)
+            || ["next", "next_page", "next_cursor", "nextPageToken"]
+                .iter()
+                .any(|&key| value[key].as_str().is_some_and(|v| !v.trim().is_empty())),
+        ..Default::default()
+    };
+    let mut ids = BTreeSet::new();
+    for (index, (id, item)) in items
+        .iter()
+        .filter_map(|item| item["id"].as_str().map(|id| (id, item)))
+        .filter(|(id, _)| {
+            !id.is_empty() && id.trim() == *id && id.len() <= 256 && !id.chars().any(char::is_control)
+        })
+        .enumerate()
+    {
+        if index == 2000 {
+            result.partial = true;
+            break;
+        }
+        if !ids.insert(id.to_owned()) {
+            result.duplicates += 1;
+            continue;
+        }
+        // Explicit capability names only. Neither a service claim nor a
+        // guessed capability is a successful probe or an enabled use.
+        let caps = &item["capabilities"];
+        let uses: Vec<_> = USES
+            .iter()
+            .filter(|&&u| {
+                caps[u].as_bool() == Some(true)
+                    || caps.as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(u)))
+            })
+            .map(|&u| u.to_owned())
+            .collect();
+        if !uses.is_empty() {
+            result.declared.insert(id.to_owned(), uses);
+        }
+    }
+    result.ids = ids.into_iter().collect();
+    Ok(result)
+}
+
 #[tauri::command]
 pub async fn model_catalog_probe(
     state: State<'_, AppState>,
@@ -407,7 +481,7 @@ pub async fn model_catalog_probe(
     model: String,
     usage: String,
     key: Option<String>,
-) -> Result<Vec<String>, String> {
+) -> Result<ProbeReceipt, String> {
     let cancel = std::sync::Arc::new(AtomicBool::new(false));
     if let Some(prior) = state
         .provider_test
@@ -418,18 +492,18 @@ pub async fn model_catalog_probe(
         prior.store(true, Ordering::SeqCst);
     }
     tokio::select! {
-        result=probe(&state,service,model,usage,key)=>result,
+        result=probe_with_receipt(&state,service,model,usage,key)=>result,
         _=providers::wait_cancel(&cancel)=>Err("模型测试已停止".into()),
         _=tokio::time::sleep(std::time::Duration::from_secs(120))=>Err("模型测试超时，请核对服务地址或稍后重试".into())
     }
 }
-async fn probe(
+async fn probe_with_receipt(
     state: &AppState,
     service: Service,
     model: String,
     usage: String,
     key: Option<String>,
-) -> Result<Vec<String>, String> {
+) -> Result<ProbeReceipt, String> {
     check_service(&service)?;
     let stored = Catalog::current(&state.data_dir, &crate::settings(&state)?)?;
     let prior = stored
@@ -470,17 +544,7 @@ async fn probe(
             return Err(providers::status_message(r.status()));
         }
         let v = providers::bounded_json(r, 2 * 1024 * 1024, &cancel).await?;
-        let items = v["data"]
-            .as_array()
-            .ok_or("服务没有返回模型列表，请手动填写模型 ID")?;
-        let ids: BTreeSet<String> = items
-            .iter()
-            .filter_map(|r| r["id"].as_str())
-            .filter(|id| !id.is_empty() && id.trim() == *id && id.len() <= 256 && !id.chars().any(char::is_control))
-            .take(2000)
-            .map(str::to_owned)
-            .collect();
-        return Ok(ids.into_iter().collect());
+        return directory_receipt(&v);
     }
     providers::validate(&p)?;
     match usage.as_str() {
@@ -539,11 +603,50 @@ async fn probe(
         }
         _ => return Err("未知模型用途".into()),
     }
-    Ok(vec![])
+    Ok(ProbeReceipt::default())
 }
 
 #[cfg(test)]
 mod tests {
+    async fn probe(
+        state: &AppState,
+        service: Service,
+        model: String,
+        usage: String,
+        key: Option<String>,
+    ) -> Result<Vec<String>, String> {
+        Ok(probe_with_receipt(state, service, model, usage, key).await?.ids)
+    }
+
+    #[test]
+    fn discovery_reports_partial_pages_duplicates_and_only_explicit_uses() {
+        let page = serde_json::json!({
+            "data": [
+                {"id":"chat-a","capabilities":["chat", "unknown"]},
+                {"id":"chat-a"},
+                {"id":"chat-b","capabilities":{"vision":true,"chat":false}},
+                {"id":" bad "},
+                {"id":"qwen-chat"}
+            ],
+            "next_cursor":"opaque"
+        });
+        let result = directory_receipt(&page).unwrap();
+        assert!(result.partial);
+        assert_eq!(result.ids, ["chat-a", "chat-b", "qwen-chat"]);
+        assert_eq!(result.duplicates, 1);
+        assert_eq!(result.declared["chat-a"], ["chat"]);
+        assert_eq!(result.declared["chat-b"], ["vision"]);
+        assert!(!result.declared.contains_key("qwen-chat"));
+        let mut data = vec![serde_json::json!({"id":"a"}); 2000];
+        let result = directory_receipt(&serde_json::json!({"data":data})).unwrap();
+        assert!(!result.partial);
+        data.push(serde_json::json!({"id":"b"}));
+        let result = directory_receipt(&serde_json::json!({"data":data})).unwrap();
+        assert!(result.partial);
+        assert_eq!(result.ids, ["a"]);
+        assert_eq!(result.duplicates, 1999);
+    }
+
     use super::*;
     use std::io::{Read, Write};
     use std::net::TcpListener;

@@ -1,3 +1,4 @@
+import { MiniTrigger } from "./MiniChat";
 import { msg, translate as t } from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -259,6 +260,7 @@ export function ConversationHeader({
           </div>
         )}
         <div className="assistant-toolbar-actions">
+          <MiniTrigger/>
           {!!c?.turns?.length&&<button type="button" aria-label={t("查找本次会话","Find in chat")} title={t("查找本次会话","Find in chat")}
             onClick={()=>window.dispatchEvent(new CustomEvent("inkstone-find-in-thread",{detail:c.id}))}>
             <Search size={15}/>

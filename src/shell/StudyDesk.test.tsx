@@ -63,10 +63,12 @@ const props = {
   documents: vi.fn(),
   open: vi.fn(),
 };
-test("a fresh desk keeps preferences unset and explicit destinations do not overwrite history", () => {
+test("a fresh library starts in chat and explicit destinations do not overwrite history", () => {
   initializeFreshRail();
-  expect(restoreLocation(false).destination).toBe("desk");
-  expect(localStorage.getItem("inkstone:rail:ai-first")).toBeNull();
+  expect(restoreLocation(false).destination).toBe("chat");
+  expect(localStorage.getItem("inkstone:rail:ai-first")).toBe("true");
+  rememberStartup("books");
+  expect(restoreLocation(false).destination).toBe("books");
   rememberLocation({
     destination: "chat",
     project: "p",

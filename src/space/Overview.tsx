@@ -35,6 +35,8 @@ export default function Overview({
   const fragments = included.reduce((n, d) => n + d.chunkCount, 0);
   const vectors = included.reduce((n, d) => n + d.vectorCount, 0);
   const excluded = included.reduce((n, d) => n + d.excludedCount, 0);
+  const hasCounts = [fragments, vectors, excluded].every(Number.isFinite);
+  const checkedAt = snapshot.checkedAt < 1e12 ? snapshot.checkedAt * 1000 : snapshot.checkedAt;
   const keywords = docs.filter(filters.keyword);
   const needs = docs.filter(filters.pending);
   const sample = Array.from(
@@ -63,7 +65,7 @@ export default function Overview({
       "included",
       t("纳入索引", "Included"),
       included.length,
-      t(
+      !Number.isFinite(fragments) ? t("切片数暂不可用", "Chunk counts unavailable") : t(
         included.length - empty + " 篇有切片",
         included.length - empty + " with chunks",
       ),
@@ -88,7 +90,7 @@ export default function Overview({
           <h3>{t("资料概览", "Index overview")}</h3>
           <small>
             {t("最近核对", "Last checked")} ·{" "}
-            {new Date(snapshot.checkedAt * 1000).toLocaleString()}
+            {checkedAt ? new Date(checkedAt).toLocaleString() : "—"}
           </small>
         </div>
         {!readOnly && (
@@ -187,6 +189,7 @@ export default function Overview({
                 <ArrowRight size={14} />
               </button>
             </div>
+            {!hasCounts ? <small>{t("切片统计暂不可用，请重新核对索引。","Chunk counts unavailable. Refresh the index status.")}</small> : <>
             <div className="sm-between">
               <button
                 className="sm-link"
@@ -242,6 +245,7 @@ export default function Overview({
                 "These counts include chunks with older vectors. Vector ready counts documents usable with the current model.",
               )}
             </small>
+            </>}
           </section>
           <div className="sm-shortcuts">
             <button onClick={() => onFilter("pending")}>
@@ -279,7 +283,7 @@ export default function Overview({
                 <FileText size={15} />
                 <span>{d.title}</span>
                 <small>
-                  {d.chunkCount} {t("片", "chunks")}
+                  {d.chunkCount ?? "—"} {t("片", "chunks")}
                 </small>
                 <ArrowRight size={14} />
               </button>

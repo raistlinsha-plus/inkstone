@@ -31,9 +31,12 @@ import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 import ModalDialog from "../ModalDialog";
 import "./side-document.css";
 
+import { boardName, mindName } from "../library/mediaTypes";
 export const paneText = (path: string) =>
   /\.(md|markdown|txt|json|mmd)$/i.test(path) &&
-  !/(\.board|\.mind)\.md$/i.test(path);
+  !boardName(path) &&
+  !mindName(path) &&
+  !/\.mind(?: 副本\d*)?\.md$/i.test(path);
 function list(files: FileEntry[]): string[] {
   return files.flatMap((f) =>
     f.directory ? list(f.children) : paneText(f.path) ? [f.path] : [],

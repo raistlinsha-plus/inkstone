@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ChevronsUpDown,
   FolderPlus,
+  FolderOpen,
   Image as Photo,
   Layers,
   Plus,
@@ -74,7 +75,7 @@ export function LibraryMenu({
     const checked = panel.querySelector<HTMLButtonElement>(
       "[aria-checked=true]",
     );
-    if (checked && key === "Home") checked.focus({ preventScroll: true });
+    if (checked && key === "Home" && className==="space-picker-trigger") checked.focus({ preventScroll: true });
     else focusMenuButton(panel, key);
     if (panel.contains(document.activeElement))
       document.activeElement?.scrollIntoView?.({ block: "nearest" });
@@ -195,8 +196,7 @@ export function SpacePicker({
         disabled={busy}
         trigger={
           <>
-            <Layers size={16} />
-            <span>{title}</span>
+            <span>{t("文档空间","Spaces")}</span>
             <ChevronsUpDown size={15} />
           </>
         }
@@ -260,21 +260,27 @@ export function SpacePicker({
 }
 
 export function NewMenu({
+  compact,
   disabled,
   space,
   folder,
   start,
   importDoc,
   openImages,
+  openBook,
+  openDirectory,
   topics,
   compose,
 }: {
+  compact?: boolean;
   disabled: boolean;
   space: string;
   folder: string;
   start: (kind: NewDocumentRequest["kind"] | "folder" | "generate") => void;
   importDoc: () => void;
   openImages: () => void;
+  openBook?: () => void;
+  openDirectory?: () => void;
   topics?: () => void;
   compose?: () => void;
 }) {
@@ -295,8 +301,8 @@ export function NewMenu({
         trigger={
           <>
             <Plus size={15} />
-            <span>{msg("新建")}</span>
-            <ChevronDown size={13} />
+            {!compact && <><span>{msg("新建")}</span>
+            <ChevronDown size={13} /></>}
           </>
         }
       >
@@ -323,6 +329,18 @@ export function NewMenu({
           );
         })}
         <hr />
+        {compact && <button type="button" role="menuitem" tabIndex={-1} onClick={importDoc}>
+          <Upload size={16}/>{msg("导入文档")}
+        </button>}
+        {compact && openBook && <button type="button" role="menuitem" tabIndex={-1} onClick={openBook}>
+          <BookOpen size={16}/>{t("打开 EPUB 电子书","Open an EPUB")}
+        </button>}
+        {compact && openDirectory && <button type="button" role="menuitem" tabIndex={-1} onClick={openDirectory}>
+          <FolderOpen size={16}/>{msg("打开本地目录（编辑原件）")}
+        </button>}
+        {compact && topics && <button type="button" role="menuitem" tabIndex={-1} onClick={topics}>
+          <BookOpen size={16}/>{t("知识专题","Topics")}
+        </button>}
         {compose && <button type="button" role="menuitem" tabIndex={-1} onClick={compose}>
           <Sparkles size={16} />{t("选资料写笔记","Write from sources")}
         </button>}
@@ -354,7 +372,7 @@ export function NewMenu({
           {t("生成图片", "Generate image")}
         </button>
       </LibraryMenu>
-      <button
+      {!compact && <button
         type="button"
         className="lib-import"
         disabled={disabled}
@@ -364,8 +382,8 @@ export function NewMenu({
       >
         <Upload size={15} />
         <span>{t("导入", "Import")}</span>
-      </button>
-      {topics && (
+      </button>}
+      {!compact && topics && (
         <button
           type="button"
           disabled={disabled}

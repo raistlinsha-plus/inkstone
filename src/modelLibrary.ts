@@ -1,4 +1,10 @@
-import type { CatalogModel, ModelService, ModelUse } from "./modelCatalog";
+import {
+  roles,
+  type CatalogModel,
+  type ModelCatalog,
+  type ModelService,
+  type ModelUse,
+} from "./modelCatalog";
 import { possibleUses } from "./modelDiscovery";
 
 // A provider can return many thousands of variants. Keep the full id, including
@@ -127,4 +133,106 @@ export function saveChecks(revision: number, checks: Record<string, Check>) {
   } catch {
     /* advisory only */
   }
+}
+
+export type DirectoryReceipt = {
+  ids: string[];
+  partial: boolean;
+  duplicates: number;
+  declared: Record<string, ModelUse[]>;
+};
+
+export type DirectorySnapshot = DirectoryReceipt & {
+  previous: string[];
+  at: number;
+  elapsed: number;
+};
+
+export function directoryFrom(
+  value: DirectoryReceipt | string[],
+): DirectoryReceipt {
+  const ids = Array.isArray(value) ? value : value.ids;
+  const page = ids.slice(0, 2000);
+  const unique = [...new Set(page)];
+  return {
+    ids: unique,
+    duplicates:
+      page.length -
+      unique.length +
+      (Array.isArray(value) ? 0 : value.duplicates),
+    partial: ids.length > 2000 || (!Array.isArray(value) && value.partial),
+    declared: Array.isArray(value) ? {} : value.declared,
+  };
+}
+
+// Changes are applied in one pass and may add more than one purpose to an ID.
+// Preserve references from removed-and-readded models and all unrelated uses.
+export type Batch = Map<string, ModelUse[]>;
+export function mergeBatch(
+  service: ModelService,
+  picks: Batch,
+  original?: ModelService,
+) {
+  const stored = new Map(original?.models.map((m) => [m.id, m.reference]));
+  const models = new Map(service.models.map((m) => [m.id, m]));
+  for (const [id, uses] of picks) {
+    if (!uses.length) continue;
+    const current = models.get(id);
+    models.set(id, {
+      id,
+      reference:
+        current?.reference ??
+        stored.get(id) ??
+        "draft:" + service.id + "/" + id,
+      uses: [...new Set([...(current?.uses ?? []), ...uses])],
+    });
+  }
+  return [...models.values()];
+}
+
+// On revision conflicts rebase additions only. A replacement, removal, change
+// of account, or a concurrently removed target needs explicit reconciliation.
+export function rebaseAdditions(
+  base: ModelCatalog,
+  edited: ModelCatalog,
+  latest: ModelCatalog,
+): ModelCatalog | null {
+  if (
+    latest.revision <= base.revision ||
+    edited.services.length !== base.services.length ||
+    roles.some((u) => edited.defaults[u] !== base.defaults[u])
+  )
+    return null;
+  const merged = structuredClone(latest);
+  const sameProvider = (a: ModelService, b: ModelService) =>
+    a.enabled === b.enabled &&
+    a.name === b.name &&
+    a.hasKey === b.hasKey &&
+    a.address === b.address;
+  let added = false;
+  for (const service of edited.services) {
+    const old = base.services.find((s) => s.id === service.id);
+    if (!old || !sameProvider(old, service)) return null;
+    const before = new Map(old.models.map((m) => [m.id, m.uses]));
+    const after = new Map(service.models.map((m) => [m.id, m.uses]));
+    if (
+      old.models.some((m) => m.uses.some((u) => !after.get(m.id)?.includes(u)))
+    )
+      return null;
+    const batch: Batch = new Map();
+    for (const [id, uses] of after) {
+      const delta = uses.filter((u) => !before.get(id)?.includes(u));
+      if (delta.length) batch.set(id, delta);
+    }
+    if (!batch.size) continue;
+    const target = merged.services.find((s) => s.id === service.id);
+    if (!target || !sameProvider(old, target)) return null;
+    const live = new Set(target.models.map((m) => m.id));
+    if ([...batch.keys()].some((id) => before.has(id) && !live.has(id)))
+      return null;
+    target.models = mergeBatch(target, batch);
+    if (target.models.length > 512) return null;
+    added = true;
+  }
+  return added ? merged : null;
 }

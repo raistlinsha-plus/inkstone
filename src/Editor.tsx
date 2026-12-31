@@ -396,7 +396,7 @@ export default function Editor({
           if(control){event.preventDefault();event.stopPropagation();control.focus();control.click();}
           return;
         }
-        if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==="f"&&!isImeEvent(event.nativeEvent)&&!canvasOnly){
+        if((event.metaKey||event.ctrlKey)&&!event.shiftKey&&!event.altKey&&event.key.toLowerCase()==="f"&&!isImeEvent(event.nativeEvent)&&!canvasOnly){
           event.preventDefault();event.stopPropagation();openFind();return
         }
         if(webPaste&&!isImeEvent(event.nativeEvent)&&event.key==="Escape"){

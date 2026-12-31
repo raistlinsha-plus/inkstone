@@ -37,6 +37,7 @@ function serviceOrigin(address: string): string | null {
 }
 
 export default function SettingsModal({
+  onCompanion,
   focusService,
   suggestedChat,
   value,
@@ -50,6 +51,7 @@ export default function SettingsModal({
 }: {
   value: Settings;
   initialTab?: Tab;
+  onCompanion?: () => void;
   focusService?: string;
   suggestedChat?:string;
   chatSetupOnly?: boolean;
@@ -737,6 +739,7 @@ export default function SettingsModal({
     <>
       {value.modelCatalog ? (
         <ModelServices
+          onCompanion={onCompanion}
           value={value}
           focusService={focusService}
           suggestedChat={suggestedChat}

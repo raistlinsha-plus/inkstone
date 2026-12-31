@@ -1,6 +1,6 @@
 import { readLayoutSetting, writeLayoutSetting } from "../platform/layout";
 
-export type Destination = "documents" | "chat" | "tasks" | "calendar";
+export type Destination = "documents" | "chat" | "books" | "tasks" | "calendar";
 export type StartDestination = "resume" | "desk" | Destination;
 export type WorkLocation = {
   destination: Destination;
@@ -21,7 +21,14 @@ export function rememberCompanionPin(pinned: boolean) {
 }
 export function startupPreference(): StartDestination {
   const v = readLayoutSetting(startKey);
-  return v === "desk" || v === "documents" || v === "chat" || v === "tasks" || v === "calendar" ? v : "resume";
+  return v === "desk" ||
+    v === "documents" ||
+    v === "books" ||
+    v === "chat" ||
+    v === "tasks" ||
+    v === "calendar"
+    ? v
+    : "resume";
 }
 export function rememberStartup(v: StartDestination) {
   writeLayoutSetting(startKey, v);
@@ -29,13 +36,23 @@ export function rememberStartup(v: StartDestination) {
 export function rememberLocation(v: WorkLocation) {
   writeLayoutSetting(lastKey, JSON.stringify(v));
 }
-export type StartupLocation = WorkLocation | {destination:"desk";project?:string;conversation?:undefined};
-export function restoreLocation(hasExistingWork: boolean, resume = false): StartupLocation {
+export type StartupLocation =
+  | WorkLocation
+  | { destination: "desk"; project?: string; conversation?: undefined };
+export function restoreLocation(
+  hasExistingWork: boolean,
+  resume = false,
+): StartupLocation {
   const preference = resume ? "resume" : startupPreference();
   let saved: WorkLocation | undefined;
   try {
     const v = JSON.parse(readLayoutSetting(lastKey) || "null");
-    if (v && ["documents", "chat", "tasks", "calendar"].includes(v.destination))
+    if (
+      v &&
+      ["documents", "chat", "books", "tasks", "calendar"].includes(
+        v.destination,
+      )
+    )
       saved = {
         destination: v.destination,
         project: typeof v.project === "string" ? v.project : undefined,
@@ -45,7 +62,7 @@ export function restoreLocation(hasExistingWork: boolean, resume = false): Start
   } catch {
     /* Ignore old or incomplete layout values. */
   }
-  if(preference==="desk")return {destination:"desk"};
+  if (preference === "desk") return { destination: "desk" };
   if (preference !== "resume")
     return {
       ...saved,
@@ -54,7 +71,7 @@ export function restoreLocation(hasExistingWork: boolean, resume = false): Start
         saved?.destination === preference ? saved.conversation : undefined,
     };
   if (saved) return saved;
-  if (hasExistingWork || resume) return {destination:"documents"};
+  if (hasExistingWork || resume) return { destination: "documents" };
   return { destination: aiFirstPreference() ? "chat" : "desk" };
 }
 export function searchPinned() {
@@ -81,14 +98,27 @@ export function initializeFreshRail() {
     return;
   if (readLayoutSetting(pinKey) === null) rememberSearchPin(false);
   if (companionPinned() === null) rememberCompanionPin(false);
-  if(readLayoutSetting("inkstone:rail:calendar")===null) rememberCalendar(false);
+  if (readLayoutSetting("inkstone:rail:calendar") === null)
+    rememberCalendar(true);
+  if (readLayoutSetting("inkstone:rail:ai-first") === null)
+    rememberAiFirst(true);
   writeLayoutSetting("inkstone:rail:v2", "true");
 }
 export function compactRail() {
   return readLayoutSetting("inkstone:rail:v2") === "true";
 }
 
-export function calendarPinned(){return readLayoutSetting("inkstone:rail:calendar")!=="false"}
-export function rememberCalendar(on:boolean){writeLayoutSetting("inkstone:rail:calendar",String(on))}
-export function lastPlanView(){return readLayoutSetting("inkstone:plan:last")==="calendar"?"calendar":"tasks"}
-export function rememberPlanView(mode:"calendar"|"tasks"){writeLayoutSetting("inkstone:plan:last",mode)}
+export function calendarPinned() {
+  return readLayoutSetting("inkstone:rail:calendar") !== "false";
+}
+export function rememberCalendar(on: boolean) {
+  writeLayoutSetting("inkstone:rail:calendar", String(on));
+}
+export function lastPlanView() {
+  return readLayoutSetting("inkstone:plan:last") === "calendar"
+    ? "calendar"
+    : "tasks";
+}
+export function rememberPlanView(mode: "calendar" | "tasks") {
+  writeLayoutSetting("inkstone:plan:last", mode);
+}

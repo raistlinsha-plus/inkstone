@@ -10,39 +10,59 @@ import {
 } from "lucide-react";
 import { version } from "../../package.json";
 export default function Titlebar({
-  sidebarToggle, singleFile,
+  sidebarToggle,
+  singleFile,
+  hidePanel,
   workspaceName,
   panelOpen,
   onToggle,
   onSearch,
   onQuickNote,
-  onBackup, onDesk, atDesk,
+  onBackup,
+  onDesk,
+  atDesk,
 }: {
-  sidebarToggle?: React.ReactNode; singleFile?: React.ReactNode;
+  hidePanel?: boolean;
+  sidebarToggle?: React.ReactNode;
+  singleFile?: React.ReactNode;
   workspaceName?: string;
   panelOpen: boolean;
   onToggle: () => void;
-  onDesk?:()=>void; atDesk?:boolean;
+  onDesk?: () => void;
+  atDesk?: boolean;
   onBackup?: () => void;
   onQuickNote?: () => void;
   onSearch?: () => void;
 }) {
   const [about, show] = useState(false);
-  const { language, t } = useLocale();
+  const { t } = useLocale();
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="traffic-space" data-tauri-drag-region />
       <div className="titlebar-sidebar-control">{sidebarToggle}</div>
-      <button type="button" className="titlebar-name desk-link" disabled={!onDesk}
-        aria-label={atDesk ? t("返回工作区","Back to workspace") : t("回到书桌","Go to desk")}
-        title={atDesk ? t("返回工作区","Back to workspace") : t("回到书桌","Go to desk")}
-        onMouseDown={e=>e.preventDefault()} onClick={onDesk}>
-        {(language === "zh-CN" || language === "zh-TW") && (
-          <>
-            {language === "zh-TW" ? "硯臺" : "砚台"} <span>/</span>{" "}
-          </>
+      <button
+        type="button"
+        className="titlebar-name desk-link"
+        disabled={!onDesk}
+        aria-label={
+          atDesk
+            ? t("返回工作区", "Back to workspace")
+            : t("回到书桌", "Go to desk")
+        }
+        title={
+          atDesk
+            ? t("返回工作区", "Back to workspace")
+            : t("回到书桌", "Go to desk")
+        }
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onDesk}
+      >
+        Inkstone
+        {onDesk && (
+          <span className="desk-caption">
+            {atDesk ? t("返回", "Back") : t("书桌", "Desk")}
+          </span>
         )}
-        Inkstone{onDesk&&<span className="desk-caption">{atDesk?t("返回","Back"):t("书桌","Desk")}</span>}
       </button>
       <button
         type="button"
@@ -64,8 +84,8 @@ export default function Titlebar({
             <h3>{t("此版本的变化", "In this version")}</h3>
             <p>
               {t(
-                "从文档打开电子书，选段记下想法。用并排打开对照两篇笔记。任务和日历共用个人计划，助手写入前可逐条核对依据。",
-                "Read an EPUB, save an excerpt or open two notes side by side. Plan tasks across spaces and review evidence before applying assistant suggestions.",
+                "在文档侧栏浏览空间与目录，从书架继续阅读。问答与迷你助手共享草稿，在设置中搜索、检测并添加模型。",
+                "Browse spaces and folders, resume reading on the Bookshelf and take your chat draft into the mini assistant. Find, test and add models in Settings.",
               )}
             </p>
             {/Mac/i.test(navigator.platform) && (
@@ -150,7 +170,7 @@ export default function Titlebar({
         className="icon-button"
         title={panelOpen ? msg("收起侧栏") : msg("打开侧栏")}
         aria-expanded={panelOpen}
-        hidden={atDesk}
+        hidden={atDesk || hidePanel}
         aria-label={msg("切换知识侧栏")}
         onClick={onToggle}
       >

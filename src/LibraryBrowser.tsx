@@ -1,3 +1,9 @@
+import type { SpaceTab } from "./space/SpaceManager";
+import { Plus } from "lucide-react";
+import { invoke as callNative } from "./platform/ipc";
+import { FileCollection, type Collection } from "./library/FileCollection";
+import { QuickViews, shortTitle, SpaceDirectory } from "./library/SpaceDirectory";
+import "./library/directory.css";
 import type { AnswerSourceLink } from "./content/answerSourceLink";
 import SpaceSheet, {eligibleNotes, type Sheet} from "./space/SpaceSheet";
 import { Sparkles, TableProperties, RotateCcw } from "lucide-react";
@@ -64,9 +70,15 @@ interface Props {
   view: LibraryView;
   projectId: string;
   compact?: boolean;
+  collection?: Collection;
+  onBrowseCollection?: (value: Collection) => void;
+  onSettingsTab?: (tab: SpaceTab) => void;
   sidebarVisible?: boolean;
   browseFolder?: string;
   onBrowseFolder?: (path: string) => void;
+  onOpenBook?: () => void;
+  onOpenDirectory?: () => void;
+  onRecovery?: () => void;
   onSpaces?: () => void;
   folderNavigation?: Map<string, { top: number; focus: string }>;
   busy: boolean;
@@ -96,7 +108,21 @@ interface Props {
   onCompose?: (id:string, ids:string[]) => void;
   firstUseGuide?: ReactNode;
 }
-export default function LibraryBrowser({
+export default function LibraryBrowser(props: Props) {
+  if (!props.compact && props.collection && props.collection !== "trash")
+    return <FileCollection key={props.collection} busy={props.busy} view={props.view}
+      collection={props.collection} selectedProject={props.projectId} navigation={props.folderNavigation}
+      open={props.onOpen} back={() => props.onBrowseFolder?.("")} />;
+  return <LibraryBrowserView {...props} key={!props.compact && props.collection==="trash" ? "trash":"library"}/>;
+}
+
+function LibraryBrowserView({
+  collection,
+  onBrowseCollection,
+  onSettingsTab,
+  onOpenBook,
+  onOpenDirectory,
+  onRecovery,
   view,
   projectId,
   compact,
@@ -131,10 +157,20 @@ export default function LibraryBrowser({
   const [topicDocs,setTopicDocs]=useState<string[]>([]);
   useEffect(()=>{setTopicDocs([]);setSheet(undefined)},[projectId]);
   const [query, setQuery] = useState(""),
-    [tab, setTab] = useState<LibraryTab>("all"),
+    [localTab, setTab] = useState<LibraryTab>("all"),
     [menu, setMenu] = useState(""),
     [rename, setRename] = useState<LibraryDocument | null>(null),
     [title, setTitle] = useState("");
+  const [searching, setSearching] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
+  const inTrash = !compact && collection === "trash";
+  const tab = inTrash ? "trash" : localTab;
+  function browse(value: Collection) {
+    setSearching(false);
+    setQuery("");
+    if (onBrowseCollection) onBrowseCollection(value);
+    else setTab(value === "files" ? "all" : value);
+  }
   const [review, setReview] = useState<{
     document: LibraryDocument;
     tab: "source" | "history";
@@ -147,6 +183,7 @@ export default function LibraryBrowser({
     warning: viewWarning,
   } = useViewPreferences(projectId);
   const sortBy = preferences.sort;
+  const pinnedIds = useMemo(() => new Set(pins), [pins]);
   const listRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<{ id: string; offset: number } | null>(null);
   function rememberAnchor() {
@@ -165,6 +202,7 @@ export default function LibraryBrowser({
   }
   useEffect(() => {
     setTab("all");
+    setSearching(false);
     setMenu("");
     setQuery("");
     anchor.current = null;
@@ -498,7 +536,7 @@ export default function LibraryBrowser({
     {scopedDocs.slice(start,limit).map((d, i) => (
 
       <Fragment key={d.id}>
-        {tab === "all" && pins.includes(d.id) && i === 0 && (
+        {tab === "all" && pinnedIds.has(d.id) && i === 0 && (
           <button
             className="library-pin-heading"
             aria-expanded={!preferences.pinnedCollapsed}
@@ -514,25 +552,34 @@ export default function LibraryBrowser({
           </button>
         )}
         {tab === "all" &&
-          !pins.includes(d.id) &&
+          !pinnedIds.has(d.id) &&
           i > 0 &&
-          pins.includes(scopedDocs[start + i - 1].id) && (
+          pinnedIds.has(scopedDocs[start + i - 1].id) && (
             <div className="library-pin-heading">{msg("空间文档")}</div>
           )}
         {!(
           tab === "all" &&
-          pins.includes(d.id) &&
+          pinnedIds.has(d.id) &&
           preferences.pinnedCollapsed
         ) && (
           <div
             key={d.id}
             data-document-id={d.id}
+            onContextMenu={event=>{
+              if((event.target as Element).closest('[role="menu"]'))return;
+              const more=event.currentTarget.querySelector<HTMLButtonElement>(".library-row-more");
+              if(more && !more.disabled){
+                event.preventDefault();
+                more.click();
+              }
+            }}
             className={`library-document ${selected === d.path && d.projectId === projectId ? "selected" : ""}`}
           >
             {onTopics && !compact && d.projectId===projectId && d.status==="ready" && !imageName(d.path) && <input type="checkbox" className="topic-select-document" aria-label={t(`选择 ${d.title}`,`Select ${d.title}`)} checked={topicDocs.includes(d.id)} onChange={e=>setTopicDocs(ids=>e.target.checked?[...ids,d.id]:ids.filter(id=>id!==d.id))}/>}
             <button
               className="library-open"
               data-nav-key={d.id}
+              aria-label={compact ? d.title : undefined}
               draggable={d.status==="ready" && !busy}
               onDragStart={event=>{
                 event.dataTransfer.setData("application/x-inkstone-document", d.id);
@@ -553,7 +600,7 @@ export default function LibraryBrowser({
                 } else onOpen(d);
               }}
             >
-              {pins.includes(d.id) ? (
+              {pinnedIds.has(d.id) ? (
                 <Pin size={compact ? 14 : 20} aria-label={msg("已置顶")} />
               ) : imageName(d.path) ? (
                 <Photo size={compact ? 14 : 20} />
@@ -565,7 +612,7 @@ export default function LibraryBrowser({
                 <FileText size={compact ? 14 : 20} />
               )}
               <span>
-                <strong>{label(d.title)}</strong>
+                <strong>{compact && !query ? shortTitle(d) : label(d.title)}</strong>
                 {(!compact || tab === "recent") && (
                   <small>
                     {view.projects.find((p) => p.id === d.projectId)?.title} ·{" "}
@@ -672,7 +719,7 @@ export default function LibraryBrowser({
                       void (async () => {
                         setPinSaving(d.id);
                         try {
-                          await onPin(d.id, !pins.includes(d.id));
+                          await onPin(d.id, !pinnedIds.has(d.id));
                         } catch (e) {
                           onError(e);
                         } finally {
@@ -682,7 +729,7 @@ export default function LibraryBrowser({
                     }
                   >
                     <Pin size={14} />
-                    {pins.includes(d.id) ? msg("取消置顶") : msg("置顶文档")}
+                    {pinnedIds.has(d.id) ? msg("取消置顶") : msg("置顶文档")}
                   </button>
                 )}
                 {d.source && (
@@ -812,7 +859,7 @@ export default function LibraryBrowser({
         const id=scopedDocs.at(-1)!.id;
         const lastPage=Math.floor((scopedDocs.length-1)/step)*step;
         setPages(prev=>({...prev,[key]:{start:lastPage,limit:scopedDocs.length}}));
-        if(tab==="all" && preferences.pinnedCollapsed && pins.includes(id)) updateView({...preferences,pinnedCollapsed:false});
+        if(tab==="all" && preferences.pinnedCollapsed && pinnedIds.has(id)) updateView({...preferences,pinnedCollapsed:false});
         requestAnimationFrame(()=>Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>("[data-nav-key]")??[]).find(b=>b.dataset.navKey===id)?.focus());
       }}>
       {t("定位末项","Jump to last")}
@@ -822,6 +869,9 @@ export default function LibraryBrowser({
   const space = project?.title ?? msg("我的文档");
   const creation = (
     <NewMenu
+      compact={compact}
+      openBook={onOpenBook}
+      openDirectory={onOpenDirectory}
       disabled={busy || working || !!project?.archived}
       space={space}
       folder={destination}
@@ -835,6 +885,84 @@ export default function LibraryBrowser({
       topics={compact && onTopics ? () => onTopics() : undefined}
     />
   );
+  const filesByFolder = useMemo(() => {
+    const groups = new Map<string, LibraryDocument[]>();
+    if (treeVisible) for(const doc of docs) {
+      const folder = organ.locations[doc.id] ?? "";
+      const items = groups.get(folder);
+      if (items) items.push(doc);
+      else groups.set(folder, [doc]);
+    }
+    return groups;
+  }, [docs, organ.locations, treeVisible]);
+  const contents = <>
+        {directories.map((path) => (
+          <div className="library-document directory-row" key={path}>
+            <button
+              className="library-open"
+              data-library-drop-folder={path}
+              data-nav-key={"folder:" + path}
+              onClick={() => {
+                rememberEntry("folder:" + path);
+                navigate(path);
+              }}
+            >
+              <Folder size={20} />
+              <strong>{folderName(path)}</strong>
+            </button>
+          </div>
+        ))}
+        {treeVisible ? (
+          <FolderTree
+            folders={organ.folders}
+            selected={folder}
+            onSelect={navigate}
+            key={projectId}
+            addNote={busy || working || project?.archived ? undefined : path=>
+              onNew(path, {kind:"note",folders:organ.folders})}
+            renderFiles={(path) => renderRows(filesByFolder.get(path) ?? [], path)}
+          />
+        ) : docs.length ? (
+          renderRows(docs)
+        ) : directories.length ? null : (
+          <div className="library-empty">
+            <FileText size={25} />
+            <p>
+              {filtered
+                ? msg("没有匹配的文档")
+                : tab === "trash"
+                  ? msg("回收站为空")
+                  : tab === "recent"
+                    ? msg("还没有最近打开的文档")
+                    : tab === "pinned"
+                      ? msg("还没有置顶文档")
+                      : folder
+                        ? t("此目录为空", "This folder is empty")
+                        : msg("空间里还没有文档")}
+            </p>
+            {filtered ? (
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setTypeFilter("all");
+                }}
+              >
+                {msg("清除筛选")}
+              </button>
+            ) : (
+              !compact && tab === "all" &&
+              !showingFirstUse && (
+                <button
+                  disabled={busy}
+                  onClick={() => onImport(undefined, destination)}
+                >
+                  {msg("导入本地文件")}
+                </button>
+              )
+            )}
+          </div>
+        )}
+  </>;
   return (
     <section
       ref={pageRef}
@@ -993,7 +1121,10 @@ export default function LibraryBrowser({
           onSpaces={() => onSpaces?.()}
         />
       )}
-      {!compact && (
+      {inTrash && <header className="library-heading"><h1>{msg("回收站")}</h1>
+        <button type="button" disabled={busy} onClick={()=>navigate("")}>{t("返回空间","Back to space")}</button>
+      </header>}
+      {!compact && !inTrash && (
         <header className="library-heading">
           <div>
             <h1>{folderName(folder) || project?.title || msg("我的文档")}</h1>
@@ -1012,7 +1143,7 @@ export default function LibraryBrowser({
               {
                 readyDocuments.filter(
                   (doc) =>
-                    pins.includes(doc.id) &&
+                    pinnedIds.has(doc.id) &&
                     (!folder || organ.locations[doc.id] === folder),
                 ).length
               }{" "}
@@ -1086,7 +1217,7 @@ export default function LibraryBrowser({
           </div>
         </header>
       )}
-      {!compact && !folder && firstUseGuide}
+      {!compact && !inTrash && !folder && firstUseGuide}
       {resume.length > 0 && (
         <div className="space-resume">
           <strong>{t("继续阅读", "Resume")}</strong>
@@ -1099,21 +1230,14 @@ export default function LibraryBrowser({
         </div>
       )}
       <div className="library-controls">
-        {compact && (
-          <SpacePicker
-            project={project}
-            projects={view.projects}
-            busy={busy}
-            anchor={spaceSelector}
-            choose={(id) => {
-              setTab("all");
-              onProject(id);
-            }}
-            name={() => setNaming(true)}
-            manage={onManage}
-            spaces={onSpaces}
-          />
-        )}
+        {compact && <div className="dc-heading">
+          <strong>{t("文档","Documents")}</strong>
+          <button type="button" ref={findButton} title={msg("查找文档")} aria-label={msg("查找文档")}
+            aria-expanded={searching} onClick={()=>{setSearching(!searching);setQuery("")}}>
+            <Search size={16}/>
+          </button>
+          {creation}
+        </div>}
         {naming && (
           <SpaceNameDialog
             projects={view.projects}
@@ -1128,15 +1252,20 @@ export default function LibraryBrowser({
             }}
           />
         )}
-        {compact && creation}
         <span aria-live="polite" style={{position:"absolute",width:1,height:1,overflow:"hidden",clipPath:"inset(50%)"}}>{t("当前空间 ","Current space ")}{project?.title}</span>
         {project?.archived && <small>{t("已归档 · 只读","Archived · read only")}{onSpaces && <button type="button" onClick={onSpaces}>{t("前往我的空间恢复","Restore in My spaces")}</button>}</small>}
-          <div className="library-title-search">
+          {(!compact || searching) && <div className="library-title-search">
             <Search size={15} aria-hidden />
             <input
               className="library-search"
+              autoFocus={compact}
+              onKeyDown={e=>{
+                if(compact && !isImeEvent(e.nativeEvent) && e.key==="Escape"){
+                  e.stopPropagation(); setSearching(false); setQuery(""); findButton.current?.focus();
+                }
+              }}
               aria-label={compact?msg("查找文档"):t("筛选当前列表","Filter current list")}
-              placeholder={compact?msg("查找文档标题…"):t("按标题筛选当前列表…","Filter this list by title…")}
+              placeholder={compact?t("查找此空间的文档…","Find in this space…"):t("按标题筛选当前列表…","Filter this list by title…")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -1147,10 +1276,27 @@ export default function LibraryBrowser({
               }}>
               <X size={14} />
             </button>}
-          </div>
-        {!compact && onTopics && projectId && <TopicSpaceTabs projectId={projectId} count={topicDocs.length}
+          </div>}
+        {compact && <QuickViews active={collection} open={browse} busy={busy}/>}
+        {compact && <div className="dc-pickers">
+          <SpacePicker
+            project={project}
+            projects={view.projects}
+            busy={busy}
+            anchor={spaceSelector}
+            choose={(id) => {
+              setTab("all");
+              onProject(id);
+            }}
+            name={() => setNaming(true)}
+            spaces={onSpaces}
+          />
+          <button type="button" disabled={busy} title={msg("新建空间")} aria-label={msg("新建空间")} onClick={() => setNaming(true)}><Plus size={15}/></button>
+          {onSpaces && <button type="button" disabled={busy} title={t("管理所有空间","Manage spaces")} aria-label={t("管理所有空间","Manage spaces")} onClick={onSpaces}><MoreHorizontal size={16}/></button>}
+        </div>}
+        {!compact && !inTrash && onTopics && projectId && <TopicSpaceTabs projectId={projectId} count={topicDocs.length}
           open={create=>onTopics(create?topicDocs:undefined)} />}
-        <div className="library-tabs">
+        {!compact && !inTrash && <div className="library-tabs">
           {[
               ["all",msg("全部资料")],
               ["recent",msg("最近")],
@@ -1169,8 +1315,8 @@ export default function LibraryBrowser({
               {label}
             </button>
           ))}
-        </div>
-        <div className="library-list-meta">
+        </div>}
+        {!compact && <div className="library-list-meta">
           <span>
             {documentCount(docs.length, tab === "trash")}
             {filtered && <> · {msg("匹配")}</>}
@@ -1211,7 +1357,7 @@ export default function LibraryBrowser({
               </select>
             </label>
           )}
-        </div>
+        </div>}
       </div>
       {!compact && project && !project.archived && selectedNotes.length > 0 && (
         <div
@@ -1271,7 +1417,7 @@ export default function LibraryBrowser({
           {viewWarning}
         </p>
       )}
-      {!compact && pendingImports.length > 0 && (
+      {!compact && !inTrash && pendingImports.length > 0 && (
         <div className="import-recovery">
           <strong>{msg("有可重试的导入记录")}</strong>
           {pendingImports.slice(0, 3).map((t) => (
@@ -1310,74 +1456,35 @@ export default function LibraryBrowser({
         ref={listRef}
         onScroll={rememberAnchor}
       >
-        {directories.map((path) => (
-          <div className="library-document directory-row" key={path}>
-            <button
-              className="library-open"
-              data-library-drop-folder={path}
-              data-nav-key={"folder:" + path}
-              onClick={() => {
-                rememberEntry("folder:" + path);
-                navigate(path);
-              }}
-            >
-              <Folder size={20} />
-              <strong>{folderName(path)}</strong>
-            </button>
-          </div>
-        ))}
-        {treeVisible ? (
-          <FolderTree
-            folders={organ.folders}
-            selected={folder}
-            onSelect={navigate}
-            renderFiles={(path) =>
-              renderRows(
-                docs.filter((d) => (organ.locations[d.id] ?? "") === path),path,
-              )
-            }
-          />
-        ) : docs.length ? (
-          renderRows(docs)
-        ) : directories.length ? null : (
-          <div className="library-empty">
-            <FileText size={25} />
-            <p>
-              {filtered
-                ? msg("没有匹配的文档")
-                : tab === "trash"
-                  ? msg("回收站为空")
-                  : tab === "recent"
-                    ? msg("还没有最近打开的文档")
-                    : tab === "pinned"
-                      ? msg("还没有置顶文档")
-                      : folder
-                        ? t("此目录为空", "This folder is empty")
-                        : msg("空间里还没有文档")}
-            </p>
-            {filtered ? (
-              <button
-                onClick={() => {
-                  setQuery("");
-                  setTypeFilter("all");
-                }}
-              >
-                {msg("清除筛选")}
-              </button>
-            ) : (
-              !compact && tab === "all" &&
-              !showingFirstUse && (
-                <button
-                  disabled={busy}
-                  onClick={() => onImport(undefined, destination)}
-                >
-                  {msg("导入本地文件")}
-                </button>
-              )
-            )}
-          </div>
-        )}
+        {compact ? (
+          <SpaceDirectory active={projectId} view={view} busy={busy} open={onOpen}
+            enter={id => {
+              setQuery(""); setSearching(false); setTab("all");
+              if (id === projectId) navigate(""); else onProject(id);
+            }}
+            sort={sortBy} changeSort={sort => updateView({...preferences,sort})}
+            onManage={onManage} onTab={onSettingsTab}
+            reveal={id=>void callNative("library_reveal",{projectId:id}).catch(onError)}
+            searching={searching} search={onSearch}
+
+            onTopics={onTopics ? () => onTopics() : undefined}
+            onSheet={kind => setSheet({id:projectId, kind})}
+            color={organ.profile?.color} highlight={!selected && !collection && !folder}>
+            {contents}
+          </SpaceDirectory>
+        ) : contents}
       </div>
+      {compact && <div className="dc-footer">
+        <button type="button" title={(project?.title ?? "")+" · "+msg("回收站")}
+          aria-pressed={collection==="trash"} disabled={busy} onClick={()=>browse("trash")}>
+          <Trash2 size={15}/>{msg("回收站")}
+        </button>
+        <LibraryMenu label={msg("空间与文件")} trigger={<MoreHorizontal size={16}/>} disabled={busy}>
+          <button role="menuitem" tabIndex={-1} onClick={()=>navigate("")}><Folder size={15}/>{msg("文档空间首页")}</button>
+          {onBackup&&<button role="menuitem" tabIndex={-1} onClick={onBackup}><Archive size={15}/>{msg("我的数据与备份")}</button>}
+          {onRecovery&&<button role="menuitem" tabIndex={-1} onClick={onRecovery}><RotateCcw size={15}/>{msg("恢复与诊断")}</button>}
+        </LibraryMenu>
+      </div>}
       {trashDetail && (
         <TrashDialog
           key={trashDetail.id}

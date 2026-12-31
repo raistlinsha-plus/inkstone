@@ -803,3 +803,40 @@
     max-width: 140px;
   }
 }
+
+.sm-manager .sm-profile {
+  display:grid;
+  gap:12px;
+  padding:16px 0 20px;
+  border-bottom:1px solid var(--ui-line);
+}
+.sm-manager .sm-profile > .sm-row {flex-wrap:wrap;gap:10px;}
+.sm-manager .sm-profile > .sm-row strong {font-size:16px; margin-right:auto;}
+.sm-manager .sm-profile .dc-badge {width:28px;height:28px;border-radius:8px;}
+.sm-manager .sm-profile .dc-badge svg {width:17px;height:17px;}
+.sm-manager .sm-profile p {margin:0;}
+.sm-manager .sm-profile :is(.sm-local-path,[role="status"]) {
+  color:var(--ui-muted); font-size:12px;
+}
+.sm-manager .sm-profile .sm-local-path > span {
+  display:block;
+  min-width:0;max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+  font: 12px/1.6 ui-monospace,monospace;
+}
+.sm-manager .sm-profile-edit {display:grid; gap:12px;}
+.sm-manager .sm-profile-edit button[aria-pressed] {
+  border:2px solid var(--ui-paper);
+  border-radius:50%;
+  min-height:22px;
+  width:22px;
+  height:22px;
+  padding:0;
+}
+.sm-manager .sm-profile-edit button[aria-pressed=true] {
+  box-shadow:0 0 0 1.5px var(--ui-muted);
+}
+.sm-manager .sm-profile-edit input {
+  min-width:0; padding:8px 10px; color:var(--ui-text);background:var(--ui-field);
+  border:1px solid var(--ui-line);border-radius:7px;font:inherit;
+}

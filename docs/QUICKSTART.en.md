@@ -1,10 +1,10 @@
 # Get started with Inkstone on Mac
 
-**[Download 4.9.0 for Mac · Build 10354](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)** · [Release notes](DELIVERY-v4.9.0.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 4.9.1 for Mac · Build 10355](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1)** · [Release notes](DELIVERY-v4.9.1.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
 Inkstone is a local study for reading, writing and planning. Start with a note, quote a passage and schedule a task offline. Connect a model only when you want help with a question or draft.
 
-[Install](#install-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Read a link](#read-a-public-link) · [Run from source](#run-the-490-source) · [Project history](HISTORY.md)
+[Install](#install-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Read a link](#read-a-public-link) · [Run from source](#run-the-491-source) · [Project history](HISTORY.md)
 
 <a id="install-inkstone-400-for-mac"></a>
 [Try reading, two panes and personal planning](USER-MANUAL.en.md#new-in-49) · [Try a card, annotate a photo or compare replies](USER-MANUAL.en.md#new-in-48)
@@ -15,11 +15,11 @@ Inkstone is a local study for reading, writing and planning. Start with a note, 
 
 <a id="install-inkstone-480-for-mac"></a>
 
-## Install Inkstone 4.9.0 for Mac
+## Install Inkstone 4.9.1 for Mac
 
 Requires **Apple Silicon and macOS 13 or later**. The Mac app has an ad hoc signature, no Developer ID signature and no Apple notarization. Windows support is experimental and source only.
 
-1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0), download `Inkstone-v4.9.0-macos-arm64.dmg` and `SHA256SUMS.txt` to the same folder.
+1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1), download `Inkstone-v4.9.1-macos-arm64.dmg` and `SHA256SUMS.txt` to the same folder.
 2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
 3. If upgrading, save edits and quick notes, [verify a library backup](USER-MANUAL.en.md#my-data), keep a copy of the previous app and quit with ⌘Q. Closing the window can leave Inkstone running.
 4. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
@@ -28,7 +28,7 @@ Want a preview first? Try the [weekend photo walk](https://raistlinsha-plus.gith
 
 ## Start at the desk
 
-An empty library opens at the **Desk**. Click **Write a note**, type a few lines, check **Save to** and press ⌘Return. With a blank title, the first line supplies the name. **Save and open** takes you to the new note. If saving succeeds but the list stays stale, refresh it before trying anything else. [Recover a draft or check an interrupted save](USER-MANUAL.en.md#draft-safety)
+A fresh installation opens in **AI chat**. Click **Inkstone** at the top left to open the desk. Click **Write a note**, type a few lines, check **Save to** and press ⌘Return. With a blank title, the first line supplies the name. **Save and open** takes you to the new note. If saving succeeds but the list stays stale, refresh it before trying anything else. [Recover a draft or check an interrupted save](USER-MANUAL.en.md#draft-safety)
 
 Click **Inkstone** at the top left to return to the desk. **Resume** or Esc takes you back to work. To change where Inkstone opens, choose **More → Open at startup**. An existing library can open in a different view.
 
@@ -36,7 +36,7 @@ Click **Inkstone** at the top left to return to the desk. **Resume** or Esc take
 
 For a named Markdown note, open **My documents** from the desk or choose **Documents** in the sidebar. No model is needed.
 
-1. Choose **New → Document**, name it “Chasing the sunset”, leave the format at Markdown and click **Create**.
+1. Choose **+ → Document**, name it “Chasing the sunset”, leave the format at Markdown and click **Create**.
 2. Switch to **Source**, paste these lines and press ⌘S.
 
 ```md
@@ -105,7 +105,7 @@ Try the [activity plan](../examples/v0.7.3/阅读活动计划.md) and [retrospec
 
 [Try two linked notes](DELIVERY-v3.8.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
 
-Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
+Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** in **General**. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
 ## Try a question offline
 
@@ -118,7 +118,7 @@ Use the built-in example without importing notes or connecting a model.
 
 ## Try three offline workflows
 
-In **Documents**, click the space name to switch or create a space. Click **Manage space** beside its name or **Manage this space** on the space home page to open its tools. Try the examples in an empty space with the English interface.
+In **Documents**, click a name under **Spaces** to switch spaces or click **+** next to **Spaces** to create one. On the active row, click the gear for **Space settings** or **⋯** for **Knowledge graph** and **Properties**. Try the examples in an empty space with the English interface.
 
 1. **Find the same event in two notes.** Save two Markdown notes, each with the line `Event ID: RD-017`. Choose **Manage this space → Properties → Events**. Use **Local rules → Extract**. Select the first ID and choose **As a new entity → Confirm and lock**. Link the second ID to that entity and confirm it. In **Relations**, check both sources.
 2. **Look up a project budget.** Save the four lines from the [budget exercise](DELIVERY-v3.3.0.en.md), keeping the Chinese labels. In **Manage this space → Knowledge graph → Schema**, choose **Projects & decisions → Add to schema → Save graph**. Under **Sources**, select that note and choose **Extract locally**. Review the ID and budget against the quotes and save the graph. In **Ask graph**, enter “What is the budget of PX-17?” and choose **Query graph**. Check the **1200 元** result against the note.
@@ -158,10 +158,10 @@ Generating a revision or suggestion sends the draft or selected passages, instru
 
 ## Next steps
 
-- **Read and write.** Choose **Books → Open EPUB** on the Desk. Highlight a paragraph or write a note beside the text. In a regular note, choose **Open a second document** to work with two files.
-- **Schedule work.** Open **Plan → List → Today**, enter a title and press Enter. The new task is personal by default. Enter a time slot in its details and inspect the block in **Calendar**.
+- **Read and write.** Choose **Books → Open EPUB** in the left sidebar. Highlight a paragraph or write a note beside the text. In a regular note, choose **Open a second document** to work with two files.
+- **Schedule work.** Open **Tasks → List → Today**, enter a title and press Enter. The new task is personal by default. Enter a time slot in its details and inspect the block in **Calendar**.
 - **Maintain a topic.** In a note, choose **Create a topic → Review excerpts**. Inspect the sections or lines you plan to send, then confirm to generate a draft. Review quotations under **Documents → Knowledge topics** before publishing. On later runs you can select unsent passages.
-- **Read with a companion.** Open **Study companion**, choose a character and show the desk pet. Confirm an experience after saving a note to begin the character’s journal.
+- **Continue a question.** Choose a companion at the bottom of the **AI chat** sidebar. The mini assistant shares your draft with the main window. Expand it to review sources. [Companion preferences](USER-MANUAL.en.md#read-with-a-companion)
 - **Verify a backup.** Open **My data and backups** in the space tools. Estimate the size, create and verify the archive, then rehearse a restore in a new directory. [Choose a backup or export](USER-MANUAL.en.md#my-data)
 
 For a reproducible issue, include the tag, macOS version, chip, steps and a small fictional sample. [Known limitations](KNOWN-LIMITATIONS.md) · [Issue tracker](https://github.com/raistlinsha-plus/inkstone/issues)
@@ -174,15 +174,15 @@ For a reproducible issue, include the tag, macOS version, chip, steps and a smal
 
 <a id="run-the-480-source"></a>
 
-## Run the 4.9.0 source
+## Run the 4.9.1 source
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.1 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1)

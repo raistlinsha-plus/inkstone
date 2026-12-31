@@ -287,18 +287,36 @@ pub struct Summary {
     chapter_title: String,
     chapters: usize,
     progress: usize,
+    #[serde(default)]
+    opened: u64,
+    #[serde(skip_deserializing)]
+    off_shelf: bool,
     imported: bool,
 }
 fn shelf(data: &Path) -> R<Vec<Summary>> {
+    catalog(data, false)
+}
+
+// 0 is visible, 1 is a removed file record (legacy), 2 hides only the shelf entry.
+// The latter still belongs in Documents and may retain a managed copy.
+fn catalog(data: &Path, include_hidden: bool) -> R<Vec<Summary>> {
     let _guard = maintenance::mutation(data)?;
     let db = db(data)?;
     let mut stmt = db
-        .prepare("SELECT summary FROM epub_v1 WHERE hidden=0 ORDER BY seen DESC")
+        .prepare(
+            "SELECT summary, hidden FROM epub_v1 WHERE hidden=0 OR (hidden=2 AND ?1) ORDER BY seen DESC",
+        )
         .map_err(err)?;
-    let rows = stmt.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
+    let rows = stmt
+        .query_map([include_hidden], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })
+        .map_err(err)?;
     let mut out = vec![];
     for row in rows {
-        let entry: Summary = serde_json::from_str(&row.map_err(err)?).map_err(err)?;
+        let (json, visibility) = row.map_err(err)?;
+        let mut entry: Summary = serde_json::from_str(&json).map_err(err)?;
+        entry.off_shelf = visibility == 2;
         if hash_id(&entry.id) {
             out.push(entry)
         }
@@ -351,6 +369,10 @@ fn store(data: &Path, save: Save) -> R<i64> {
         return Err(CHANGED.into());
     }
     summary.imported = copy || was;
+    summary.opened = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     if let Some(src) = book.bookmark.as_ref().filter(|_| !summary.imported) {
         let link = private_path(data, "epub-bookmarks", &id)?;
         files::write_atomic(&link, src.to_str().ok_or(PRIVATE)?.as_bytes())?;
@@ -364,7 +386,7 @@ fn store(data: &Path, save: Save) -> R<i64> {
     };
     let result = (|| {
         let next = revision.checked_add(1).ok_or(CHANGED)?;
-        tx.execute("INSERT OR REPLACE INTO epub_v1(id,summary,notes,revision,seen,imported) VALUES(?1,?2,?3,?4,(SELECT COALESCE(MAX(seen),0)+1 FROM epub_v1),?5)",params![id,serde_json::to_string(&summary).map_err(err)?,notes,next,summary.imported]).map_err(err)?;
+        tx.execute("INSERT OR REPLACE INTO epub_v1(id,summary,notes,revision,seen,imported,hidden) VALUES(?1,?2,?3,?4,(SELECT COALESCE(MAX(seen),0)+1 FROM epub_v1),?5,CASE WHEN (SELECT hidden FROM epub_v1 WHERE id=?1)=2 THEN 2 ELSE 0 END)",params![id,serde_json::to_string(&summary).map_err(err)?,notes,next,summary.imported]).map_err(err)?;
         tx.commit().map_err(err)?;
         Ok(next)
     })();
@@ -385,27 +407,72 @@ fn store(data: &Path, save: Save) -> R<i64> {
     }
     result
 }
-fn forget(data: &Path, id: &str) -> R<()> {
+fn set_visible(data: &Path, id: &str, visible: bool) -> R<()> {
+    if !hash_id(id) {
+        return Err(INVALID.into());
+    }
+    let _guard = maintenance::mutation(data)?;
+    let changed = db(data)?
+        .execute(
+            "UPDATE epub_v1 SET hidden=?2 WHERE id=?1 AND hidden IN (0,2)",
+            params![id, if visible { 0 } else { 2 }],
+        )
+        .map_err(err)?;
+    if changed == 0 {
+        return Err(MISSING.into());
+    }
+    Ok(())
+}
+
+fn forget(data: &Path, id: &str, imported: bool) -> R<()> {
     let _guard = maintenance::mutation(data)?;
     let mut db = db(data)?;
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
-    let file = private_path(data, "library/books", id)?;
+    // Reject stale dialogs. A request to remove a bookmark must never delete a
+    // subsequently imported copy, or a book restored in another view.
+    let changed = tx.execute(
+        "UPDATE epub_v1 SET hidden=1,imported=0,revision=revision+1 WHERE id=?1 AND hidden=2 AND imported=?2",
+        params![id,imported]
+    ).map_err(err)?;
+    if changed != 1 {
+        return Err(CHANGED.into());
+    }
     let bookmark = private_path(data, "epub-bookmarks", id)?;
-    if file.exists() {
-        fs::remove_file(file).map_err(err)?
+    let mut files = vec![bookmark];
+    if imported {
+        files.push(private_path(data, "library/books", id)?);
     }
-    if bookmark.exists() {
-        fs::remove_file(bookmark).map_err(err)?
-    }
-    tx.execute(
-        "UPDATE epub_v1 SET hidden=1,imported=0,revision=revision+1 WHERE id=?1",
-        [id],
-    )
-    .map_err(err)?;
+    // Keep the original files intact until the catalog transaction commits.
+    // A concurrent writer may already have reopened this edition when we
+    // reacquire the write lock. In that case its new files must be retained.
     tx.commit().map_err(err)?;
     cached()?.retain(|b| b.id != id || b.data != data);
+    let cleanup = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(err)?;
+    let removed: bool = cleanup
+        .query_row(
+            "SELECT hidden=1 AND imported=0 FROM epub_v1 WHERE id=?1",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(err)?;
+    if removed {
+        for file in files {
+            match fs::remove_file(file) {
+                Ok(()) => (),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(_) => {
+                    return Err(
+                        "记录已移除，但本地文件清理失败。 / Record removed, local cleanup failed."
+                            .into(),
+                    )
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -444,8 +511,16 @@ pub async fn epub_store(state: State<'_, AppState>, save: Save) -> R<i64> {
     work(state, move |data| store(&data, save)).await
 }
 #[tauri::command]
-pub async fn epub_forget(state: State<'_, AppState>, id: String) -> R<()> {
-    work(state, move |data| forget(&data, &id)).await
+pub async fn epub_files(state: State<'_, AppState>) -> R<Vec<Summary>> {
+    work(state, move |data| catalog(&data, true)).await
+}
+#[tauri::command]
+pub async fn epub_visibility(state: State<'_, AppState>, id: String, visible: bool) -> R<()> {
+    work(state, move |data| set_visible(&data, &id, visible)).await
+}
+#[tauri::command]
+pub async fn epub_forget(state: State<'_, AppState>, id: String, imported: bool) -> R<()> {
+    work(state, move |data| forget(&data, &id, imported)).await
 }
 #[tauri::command]
 pub async fn epub_notes(state: State<'_, AppState>, id: String) -> R<String> {
@@ -522,6 +597,8 @@ mod tests {
                 chapter_title: "Start".into(),
                 chapters: 1,
                 progress: 0,
+                opened: 0,
+                off_shelf: false,
                 imported: false,
             },
             revision: 0,
@@ -555,6 +632,13 @@ mod tests {
         );
         assert!(store(data.path(), make()).is_err());
         assert!(shelf(data.path()).unwrap()[0].imported);
+        set_visible(data.path(), &id, false).unwrap();
+        assert!(shelf(data.path()).unwrap().is_empty());
+        assert!(catalog(data.path(), true).unwrap()[0].imported);
+        assert!(catalog(data.path(), true).unwrap()[0].off_shelf);
+        assert!(open(data.path(), Some(id.clone()), None).unwrap().imported);
+        set_visible(data.path(), &id, true).unwrap();
+        assert_eq!(shelf(data.path()).unwrap().len(), 1);
         let loaded = open(data.path(), Some(id.clone()), None).unwrap();
         assert_eq!(loaded.notes, "{}");
         let other = tempfile::tempdir().unwrap();
@@ -566,7 +650,14 @@ mod tests {
         assert!(recovered.imported);
         assert_eq!(recovered.notes, loaded.notes);
         assert!(!target.join("epub-bookmarks").exists());
-        forget(data.path(), &id).unwrap();
+        assert!(forget(data.path(), &id, true).is_err());
+        set_visible(data.path(), &id, false).unwrap();
+        assert!(forget(data.path(), &id, false).is_err());
+        assert!(open(data.path(), Some(id.clone()), None).unwrap().imported);
+        forget(data.path(), &id, true).unwrap();
+        assert!(!private_path(data.path(), "library/books", &id)
+            .unwrap()
+            .exists());
         assert!(shelf(data.path()).unwrap().is_empty());
         assert_eq!(files::hash(fs::read(src).unwrap()), id);
     }

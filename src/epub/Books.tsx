@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { BookOpen, ChevronLeft, FileUp, NotebookPen, X } from "lucide-react";
-import { confirm, open } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "../platform/ipc";
 import ModalDialog from "../ModalDialog";
 import type { LibraryProject } from "../library";
@@ -24,6 +24,7 @@ export type OpenBook = {
   path?: string;
   mark?: string;
   pick?: boolean;
+  notesFor?: Summary;
 };
 export type Loaded = {
   book: Book;
@@ -36,6 +37,7 @@ export type Loaded = {
 };
 export type Props = {
   start: OpenBook;
+  fromShelf?: boolean;
   projects: LibraryProject[];
   projectId?: string;
   settings: Settings | null;
@@ -47,6 +49,7 @@ const error = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export default function Books({
   start,
+  fromShelf,
   projects,
   projectId,
   settings,
@@ -94,7 +97,10 @@ export default function Books({
             filters: [{ name: "EPUB", extensions: ["epub"] }],
           })
         : request.path;
-      if (!selected && !request.id) return;
+      if (!selected && !request.id) {
+        if (fromShelf || start.pick) close();
+        return;
+      }
       const o = await invoke("epub_open", {
         id: request.id,
         path: selected || undefined,
@@ -123,8 +129,16 @@ export default function Books({
   useEffect(() => {
     if (begun.current) return;
     begun.current = true;
-    void loadShelf().catch(warn);
-    if (start.id || start.path || start.pick) void view(start);
+    if (!fromShelf) void loadShelf().catch(warn);
+    if (start.notesFor) {
+      const row = start.notesFor;
+      void run(async () =>
+        setSaved({
+          row,
+          notes: restore(await invoke("epub_notes", { id: row.id })),
+        }),
+      );
+    } else if (start.id || start.path || start.pick) void view(start);
   }, []);
   useEffect(() => {
     quit.current = async () =>
@@ -135,7 +149,7 @@ export default function Books({
   }, [quit]);
   async function exit(back: boolean) {
     if (lock.current || (guard.current && !(await guard.current()))) return;
-    if (!back) {
+    if (!back || fromShelf || start.id || start.pick || start.path) {
       close();
       return;
     }
@@ -146,27 +160,8 @@ export default function Books({
   }
   function forget(row: Summary) {
     void run(async () => {
-      if (
-        !(await confirm(
-          row.imported
-            ? t(
-                "将删除书架中的 EPUB 副本。外部原书不会删除。摘录和笔记仍保留，可重新打开相同版本找回。",
-                "Remove the imported copy? The original stays on disk. Reopening the same edition restores notes.",
-              )
-            : t(
-                "移出最近阅读？保留原书和笔记。重新打开相同版本可找回。",
-                "Remove from recent books? The original and notes remain available when you reopen this edition.",
-              ),
-          {
-            title: row.title,
-            kind: "warning",
-            okLabel: t("移出书架", "Remove"),
-            cancelLabel: t("取消", "Cancel"),
-          },
-        ))
-      )
-        return;
-      await invoke("epub_forget", { id: row.id });
+      await invoke("epub_visibility", { id: row.id, visible: false });
+      window.dispatchEvent(new Event("inkstone:books-closed"));
       await loadShelf();
     });
   }
@@ -227,7 +222,7 @@ export default function Books({
           )}
           <div className="ep-shelf">
             {busy && <p role="status">{t("正在读取…", "Opening…")}</p>}
-            {saved ? (
+            {fromShelf && !saved ? null : saved ? (
               <>
                 <button onClick={() => void exit(true)}>
                   <ChevronLeft />

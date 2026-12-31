@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v4.9.0
+# Inkstone desktop user guide · v4.9.1
 
-**Mac Build 10354** · [Download 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · [Release notes](DELIVERY-v4.9.0.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10355** · [Download 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · [Release notes](DELIVERY-v4.9.1.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 [New in 4.9](#new-in-49) · [EPUB](#epub) · [Two documents](#two-documents) · [Personal plans](#personal-plan) · [Take action](#review-actions)
 
@@ -23,13 +23,21 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 
 ## Try 4.9 with a reading group
 
-The new sidebar has **Docs**, **Assistant** and **Plan**. If you see **AI chat**, **Tasks** and **Calendar** after upgrading, you can keep those entries. Change **Separate Tasks and Calendar** under **More → Pins and order**. In this guide, AI chat is in Assistant. Open Plan to find tasks or the calendar.
+## Inkstone 4.9.1 · From the bookshelf to a first draft
+
+Open **Bookshelf** and pick a book, then look in **Docs → All files**. The book there opens at the same reading position. Hide it from the shelf to tidy your reading list. Your notes and the file stay put.
+
+- **Find the right space.** Expand a space in Docs, follow its folder tree or use Recent and Favorites. Use the gear on the current space to inspect its settings.
+- **Ask a follow-up.** The conversation list lives beside the navigation rail. Switch answers in place, reopen a draft in the mini assistant and expand it before confirming changes.
+- **Choose a model.** Search a provider’s catalog, filter by capability and add several models together. Review the selection before saving.
+
+New installations separate Tasks and Calendar. Upgrades retain earlier preferences. Adjust these under More.
 
 <a id="epub"></a>
 
 ### Read a book and keep the source
 
-1. On the Desk or in Docs, choose **Books → Open EPUB**. You can also use Import or drop a local EPUB into Inkstone. Choose a reflowable EPUB 2 or 3 book up to 96 MiB. The reader presents the text by chapter. It does not reproduce publisher styling or fixed layouts. Protected books, scripts, remote resources and multimedia are unsupported.
+1. Choose **Books → Open EPUB**. You can also use Import or drop a local EPUB into Inkstone. Choose a reflowable EPUB 2 or 3 book up to 96 MiB. The reader presents the text by chapter. It does not reproduce publisher styling or fixed layouts. Protected books, scripts, remote resources and multimedia are unsupported.
 2. The book stays read-only. **Open EPUB** remembers its location and reading progress locally. To have Inkstone keep the file in its library backups, choose **Import copy** in the reader. Keep your own original.
 3. Use the contents to jump to a chapter, search for a phrase, adjust the text size, spacing and width or bookmark a chapter. Reopen the book to resume. Select text or use the pen next to a paragraph. Highlight the passage, add a comment, or write notes alongside the chapter and insert a sourced quotation.
 4. Choose a writable space to save a knowledge card. You can export highlights as Markdown without a model. Removing the book from the shelf leaves notes and highlights intact. Reopen the same edition to return to the passage. If the text cannot be located uniquely, use the saved excerpt to check it yourself.
@@ -49,13 +57,13 @@ The new sidebar has **Docs**, **Assistant** and **Plan**. If you see **AI chat**
 
 ### Plan the meeting without choosing a space
 
-Open **Plan** and switch between List, Board, Gantt and Calendar. Add a personal task or event directly. To change a document item, check its source first. **Filter sources** changes what you see without switching the document workspace. Archived spaces, Trash and loose files are outside this overview. Personal items are local. Select them explicitly for ICS export. Inkstone does not sync changes to a system calendar. [Tasks and calendar](#tasks-and-calendar)
+Open **Tasks** and switch between List, Board, Gantt and Calendar. Add a personal task or event directly. To change a document item, check its source first. **Filter sources** changes what you see without switching the document workspace. Archived spaces, Trash and loose files are outside this overview. Personal items are local. Select them explicitly for ICS export. Inkstone does not sync changes to a system calendar. [Tasks and calendar](#tasks-and-calendar)
 
 <a id="review-actions"></a>
 
 ### Check a proposed action against its source
 
-With a managed space open, choose **Assistant → Take action**. Try two separate lines in a test note. Write “No need to notify the guests.” and “Please check the refund.” Ask for the remaining tasks.
+With a managed space open, choose **AI chat → Take action**. Try two separate lines in a test note. Write “No need to notify the guests.” and “Please check the refund.” Ask for the remaining tasks.
 
 | Control | What a model receives |
 | --- | --- |
@@ -106,9 +114,9 @@ Open AI chat with a managed space and choose **Take action**. Try a short exampl
 
 ## First steps
 
-An empty library opens at the **Desk**. Choose **Write a note** to start typing, or choose **My documents** on the desk or **Documents** on the left for the steps below. Hover over a navigation icon or Tab to it to read the label. Upgrades preserve existing layouts and custom space names.
+A fresh installation opens in **AI chat**. Click **Inkstone** at the top left to open the desk. Choose **Write a note** to start typing, or choose **My documents** on the desk or **Documents** on the left for the steps below. Hover over a navigation icon or Tab to it to read the label. Upgrades preserve existing layouts and custom space names.
 
-1. In **My documents**, choose **New → Document**. Enter “Chasing the sunset”, leave the format at Markdown and select **Create**.
+1. In **My documents**, choose **+ → Document**. Enter “Chasing the sunset”, leave the format at Markdown and select **Create**.
 2. In **Editor**, type “Saturday at 3 pm by the south exit. Bring the tripod.” Press ⌘S, then search for “tripod” with ⌘⇧F. Pick the passage to return to the note.
 3. Add “Charge the camera” with **Insert → Task** and save. In **Calendar → Week**, drag the item from **Unscheduled** to Friday evening and save the time slot. [Try this with a Markdown checklist](QUICKSTART.en.md#write-your-first-note)
 
@@ -143,7 +151,7 @@ Click **Inkstone** at the top left to visit the desk. Your work stays open. Sele
 
 - Press ⌘⇧F to open **Search & resume**. **Hide recent** also hides recent items and **Revisit a note** on the desk. Pause position recording to stop automatic resume. **Reading positions and privacy → Clear all reading positions** asks for confirmation before removing positions across spaces.
 - **Revisit a note** suggests an ordinary local note from the current space. Only its title and update time appear until you open it. **Exclude this note** affects suggestions alone. **Reset exclusions** restores eligibility in this space. The control disappears when there are no candidates. Personal tasks continue to span spaces.
-- In appearance settings choose **Rice paper**, **Rainy night** or the system theme. Drag the companion to either edge or collapse it into a bookmark. It becomes less prominent as you type, select or scroll. Reduced motion and growth records are preserved.
+- In appearance settings choose **Rice paper**, **Rainy night** or the system theme. Choose or hide a companion in the preferences at the bottom of the chat sidebar.
 
 <a id="desk-groups"></a>
 
@@ -159,10 +167,11 @@ For a photo walk, keep your route, equipment mind map, location whiteboard and s
 
 ### Choose a space and destination
 
-In the **Documents** sidebar, click the space name to switch spaces, choose **New space** or open **My spaces**.
+In **Documents**, click a name under **Spaces** to switch spaces. Click **+** next to **Spaces** to create a space or open the **Spaces** menu to find **My spaces**.
 
-For an active local space, click **Manage space** beside its name or **Manage this space** on the space home page.
+For an active local space, click the **Space settings** gear beside its name or **Manage this space** on the space home page.
 
+- In **General → Edit profile**, choose a color, enter a description and click **Save profile**. Pin a space for quick access, or open **Manage spaces & archives** to archive or restore one.
 - Choose **Rename** beside the title to change the space name. In a narrow window, look for the pencil icon.
 - Open **Knowledge graph** or **Properties** in the navigation bar. In a narrow window, look for **Graph** or **Fields**. You can use the arrow keys to reach a tool, then press Enter or Space to open it. If loading fails, choose **Retry**. Close the tool to return to space management.
 - To work with just a few notes, select ready Markdown or TXT documents on the space home page. Choose **Extract properties** or **Extract to graph**. The number on each button counts eligible notes. Check the selection before starting extraction.
@@ -248,7 +257,7 @@ In **Documents**, choose **New → Whiteboard**. Create a board for your photo w
 
 ### Save originals and recognize text
 
-In Documents, open **Create and organize → Open images…**. Choose one or several images in Finder, browse them with **Previous** and **Next**, then use **Add to space** to retain a local copy. For batch imports, choose the image files in **Import documents**. If you add the same original to the space again, Inkstone shows where it is already saved. Choose **Open existing image** to see its saved text and description.
+In Documents, open **+ → Open images…**. Choose one or several images in Finder, browse them with **Previous** and **Next**, then use **Add to space** to retain a local copy. For batch imports, choose the image files in **Import documents**. If you add the same original to the space again, Inkstone shows where it is already saved. Choose **Open existing image** to see its saved text and description.
 
 Open a saved image to browse the other images in the same space in name order, zoom in, or export the original. HEIC, HEIF, JPEG, PNG, WebP and GIF files are supported up to 64 MiB per original. The preview displays the primary image or a static frame. macOS recognizes text locally on import. Search and Q&A use this text. For a visual description, open **Analyze image**, check the preview and model, and select **Send image**. This sends the preview to the configured chat endpoint. Select **Save description for search** to include the answer in the document.
 
@@ -285,7 +294,7 @@ If the folder list fails to load after generation, retry the list to keep the cu
 
 ### Capture work or track a checklist
 
-Use **Plan → List** to see personal and document work from active managed spaces together. The first visit opens **Today**. Type a title and press Enter. Tasks created in **Today** are due today and those created in **Upcoming** are due tomorrow. Use **All tasks** to leave the date open.
+Use **Tasks → List** to see personal and document work from active managed spaces together. The first visit opens **Today**. Type a title and press Enter. Tasks created in **Today** are due today and those created in **Upcoming** are due tomorrow. Use **All tasks** to leave the date open.
 
 New captures default to personal tasks. To add one to a document, choose a note under **Save to**. The destination stays selected for consecutive entries. Check it before you press Return.
 
@@ -325,7 +334,7 @@ The chat source is available locally. Deleting a conversation leaves tasks saved
 
 Track “Charge the camera” in your photo checklist. Set Saturday as the due date and reserve an hour on Friday evening. The due date and the time you plan to do the work can differ. Add a follow-up date if you are waiting for a reply. Due dates and follow-ups appear in the all-day area. A scheduled work session appears at its actual time.
 
-1. Choose **Plan → Calendar** and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
+1. Choose **Calendar** and expand **Unscheduled**. For longer lists, filter by task or note title. In the search box press Esc to clear a filter and Esc again to collapse. Click a task to enter a slot without dragging.
 2. In **Week**, drag the task to a time on Friday evening. In **Month**, drag it onto a date to suggest 09:00–10:00 in the calendar’s time zone. Both open a form. Check the start, end and time zone, then save. Canceling leaves the task unchanged. Scheduling preserves its due date.
 3. In Month, click the date number for that week, a blank area for a new all-day event or an existing item for its details. In Week, move or resize an unfinished task’s time block. Drop unscheduled tasks on the workspace calendar. Calendars embedded in notes do not accept these drops.
 4. Click the source note from Tasks or Calendar to return to the line. If the marker is missing or duplicated, check the note. Save or cancel before switching items. You can visit another page and resume the form in the same space. Save before quitting.
@@ -334,13 +343,7 @@ Calendar brings together personal events and document events from active spaces.
 
 ## Read with a companion
 
-1. Open **Study companion → Meet a companion**. Select Motuan, Yanzhou or Zhiwei and enable the companion. Under **Desk pet** choose **Show desk pet** and open a note.
-2. Drag the pet to either edge. You can also Tab to it, use Left and Right to switch sides and Up and Down to adjust the height. Inkstone remembers the position. A narrow editor displays a bookmark. Choose **Hide desk pet** for more space.
-3. Pet Motuan or greet Yanzhou or Zhiwei. In **Gentle company**, the companion responds when a document question starts or finishes. **Focus**, **Reduce motion** or the macOS Reduce Motion setting keeps it still.
-4. Edit and save a note in a managed space, then choose **Record this achievement** on the pet. Review the text and type, mark your consent and choose **Confirm and record**. Return to your selection after confirming or canceling. Only confirmed cards count. Record up to two per day, once per document.
-5. Check **Growth** for the remaining experiences, active days or reflections. In **Stories**, resume or skip chapters. Revisit unlocked artwork in **Gallery**. Older records may show a chapter as unlocked when its completion status is unknown.
-
-Choose **Why this action?** on the pet to see what prompted a pose. Review confirmed cards in the journal. Season one has three chapters per character. Changing languages preserves the profile, story position and growth. Experiences and dialogue stay separate from document evidence.
+Open the companion preferences from the chat sidebar. Pick a character or turn off its appearance. Chat works either way. The mini assistant shares the draft with the main window. Expand to review sources or confirm edits. Earlier journal data remains local and does not become evidence for an answer.
 
 ## Services and privacy
 
@@ -374,7 +377,7 @@ If you have the URL, you can read it directly without a Brave key. Automatic sea
 
 1. In **AI chat**, paste up to three distinct public HTTPS links as plain text in the current question. Separate them from the question with a space. Code, quotations, hidden Markdown destinations, past messages and local sources do not choose addresses for the reader.
 2. Try “https://github.com/raistlinsha-plus/inkstone What does this project do? Which claims would require inspecting the code?” Review the domains above the input. The preview runs locally. Turn off **Read links** or remove the URL to avoid visiting it.
-3. Sending contacts the destination. For a public GitHub repository home page, Inkstone also contacts `api.github.com` for repository details, the README and root listing. Your chosen model receives the question and selected excerpts. Remote services may charge for the request.
+3. Sending contacts the destination. For a public GitHub repository home page, Inkstone also contacts `api.github.com` for repository details, the latest stable release, the README and root listing. Your chosen model receives the question and selected excerpts. Remote services may charge for the request.
 4. Expand **Pages read**, inspect each source and decide whether to open the original. A directory listing shows names only. Supply relevant source files separately to assess implementation. If the README is missing or only part of a page was read, rely on the sources actually listed.
 
 The reader extracts a limited amount of static text. It does not execute scripts or follow redirects or links in a page. Login pages, private repositories, intranet sites and sensitive parameters are unsuitable. Never paste credentials, tokens or signed URLs. If a read fails, remove unsafe addresses, use the final public URL or paste the text.
@@ -488,15 +491,15 @@ Open **Search past discussions** from the chat tools. Search for a phrase, part 
 
 Use **Search & resume** for note text or narrow a full search to a document. When earlier hits are stale, Inkstone looks for valid replacements. If some results may be missing, narrow the scope, use a more specific term or refresh the index. A fallback to keywords can miss passages with similar meanings but different wording.
 
-If an answer misses a document, choose **Test this question in the space** on the answer, or open **Manage space** beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
+If an answer misses a document, choose **Test this question in the space** on the answer, or open the **Space settings** gear beside its name. A chunk is a passage indexed for retrieval. Check that the note is indexed before changing the chunks or model.
 
-Each card at the top of **Overview** counts documents. Select **Documents**, **Included**, **Keyword ready** or **Vector ready** to see the matching list. If keyword search misses documents, click the number of unsearchable documents to check for skipped files, missing chunks or indexes that need review. **Vector ready** uses the current model. **Vector storage by chunk** counts individual chunks and includes older vectors.
+Each index card in **General** counts documents. Select **Documents**, **Included**, **Keyword ready** or **Vector ready** to see the matching list. If keyword search misses documents, click the number of unsearchable documents to check for skipped files, missing chunks or indexes that need review. **Vector ready** uses the current model. **Vector storage by chunk** counts individual chunks and includes older vectors.
 
-1. In **Overview → Sources and search**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
+1. In **General → Sources and search**, choose the current space or document, then **Build index** or **Update index**. Automatic refresh reads a limited amount. Update large spaces manually and check the status by document. After an interruption, update again to skip notes that are still current.
 2. Test a distinctive phrase. If a note is included but has no chunks, check for extractable text, exclusions and unfinished indexing. Standalone JSON files are skipped by default. Index an individual file as the current document to include it.
 3. Keywords can miss paraphrases. To try hybrid retrieval, configure an embedding model, build vectors for the selected notes and rephrase the question. Inspect the passages and citations. Vector counts alone cannot tell you whether a question has an answer.
-4. Open a matched chunk or go to **Documents & chunks** and compare it with the original. Choose **Merge with next** to reconnect a sentence, split unrelated material or **Exclude from search** for a repetitive contents list. Choose **Return to test question** to compare. Use **Roll back last update** when a record is available.
-5. Before changing many notes, try one under **Splitting & retrieval → Splitting preview**. Read the overwrite warning before automatically splitting a single note again. Repeat the question under **Retrieval & testing**. Set space-specific models, instructions and web permissions under **Answer rules**. After asking again, expand **Compare the answer before changing rules** to check citations.
+4. Open a matched chunk or go to **Files & index** and compare it with the original. Choose **Merge with next** to reconnect a sentence, split unrelated material or **Exclude from search** for a repetitive contents list. Choose **Return to test question** to compare. Use **Roll back last update** when a record is available.
+5. Before changing many notes, try one under **Retrieval → Splitting preview**. Read the overwrite warning before automatically splitting a single note again. Repeat the question under **Retrieval & testing**. Set space-specific models, instructions and web permissions under **Answers**. After asking again, expand **Compare the answer before changing rules** to check citations.
 
 When changing embedding models, **Clear vectors only** removes vectors from the space and rollback copies while preserving keyword search, manual chunks, exclusions and rollback history. **Clear index** also removes manual work and rollback history. Check the service and cost before rebuilding vectors.
 
@@ -643,7 +646,7 @@ Task: Request a breakdown of rent
 
 ## Organize an existing collection
 
-Start with the two notes above. In **Manage this space → Auto organize**, select your materials and choose any combination of outputs.
+Start with the two notes above. In **Manage this space → Organize**, select your materials and choose any combination of outputs.
 
 | Question | Choose | Before saving |
 | --- | --- | --- |
@@ -659,17 +662,17 @@ Start with the two notes above. In **Manage this space → Auto organize**, sele
 
 [Try two short notes](DELIVERY-v3.7.0.en.md). Save and index them. Ask where a project lead works or compare project budgets. Check matching IDs and open the quotes. An answer table does not create a persistent sheet.
 
-Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** on the overview. Eligible linked values can be updated with the graph. Review other locked cells separately.
+Choose **Manage this space → Knowledge topics** for draft preparation. After a change, choose **Check impact** in **General**. Eligible linked values can be updated with the graph. Review other locked cells separately.
 
 ## Catch up on changes
 
-To see affected decisions in your briefing, check **Prioritize changes when reviewing this space** when saving a decision. Tracking must still be active. Open **Manage this space → Since last check-in**, enter “North Bank” as your watch term and choose **Enable local briefing**. This sets a baseline. Change the North Bank budget, save the note and return to **Overview** to see the notice. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
+To see affected decisions in your briefing, check **Prioritize changes when reviewing this space** when saving a decision. Tracking must still be active. Open **Manage this space → Changes**, enter “North Bank” as your watch term and choose **Enable local briefing**. This sets a baseline. Change the North Bank budget, save the note and return to **General** to see the notice. Use **Only matches and impacts** to narrow the list. Check the source, then review any affected decisions. **Draft update** prepares editable text you can copy. Nothing is sent automatically. Mark individual items or the displayed page as read. **Turn off and clear** removes local tracking for the briefing.
 
 ## Move knowledge between spaces
 
 [Make a full backup](#back-up-and-recover) first. Knowledge transfer moves reviewed work between spaces that have the same original materials. Back up documents, attachments and application state separately.
 
-1. In the source space, open **Manage this space → Knowledge transfer → Export**. Properties, graph and topics are selected initially. Opt in separately for decisions. Choose **Preview contents**, inspect the list and save the `.inkknowledge` file. Keep it private. It may include quotations and personal records. Memory cards, credentials and ongoing permissions stay behind. Decisions retain verifiable revisions. Generated comparison snapshots and tracking settings stay in the original space.
+1. In the source space, open **Manage this space → Backup & transfer → Export**. Properties, graph and topics are selected initially. Opt in separately for decisions. Choose **Preview contents**, inspect the list and save the `.inkknowledge` file. Keep it private. It may include quotations and personal records. Memory cards, credentials and ongoing permissions stay behind. Decisions retain verifiable revisions. Generated comparison snapshots and tracking settings stay in the original space.
 2. Add the original files to the destination space and let indexing finish. Open **Knowledge transfer → Import**, select the categories, then **Choose file and preview**. Preview is read-only. A renamed file can match when its contents are identical and the match is unique. The app skips ambiguous duplicates.
 3. Inspect available, existing, conflicting and unverified entries. A different existing graph is kept intact. Use another space if you need both graphs. Missing or unverified originals cannot serve as current citations. Preview again after restoring a missing original, changing a selection, editing sources or letting the 15-minute preview expire.
 4. Only use a trusted package. Select **Import available items**. Check properties, graph and decisions, then review imported drafts under **Knowledge topics**. Graph use in space questions starts off. Repeating an identical import marks existing items and preserves conflicting local edits.
@@ -746,8 +749,7 @@ Before upgrading, keep the previous app and a matching library snapshot. Before 
 | A reply is empty or interrupted | Check provider status, model ID, endpoint, key and any text received. Retry from the original turn if needed. |
 | A task is missing from this week | Open **All tasks**, check its due date, follow-up date, time slot and time zone. Tasks with no dates appear in the task list. |
 | A note was deleted or import was interrupted | Restore the copy from the trash. Check affected versions, attachments and topics before permanent deletion. For interrupted operations, open **Recovery and diagnostics**. |
-| A desk pet stays still | Check focus mode and Reduce motion, including the macOS setting. Widen the editor if the pet is docked as a bookmark. |
-| Recording an experience is unavailable | Check the message, whether the note was saved successfully, whether that saved version is still current and the daily limit. |
+| A companion is missing | Open companion preferences at the bottom of the chat sidebar. Check whether the character is hidden or set to **None**. |
 
 ## Practice and reference
 

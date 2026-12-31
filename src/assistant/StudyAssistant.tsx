@@ -397,8 +397,8 @@ export default function StudyAssistant({
             if (rejected || valid.length !== verified.length)
               setNotice(
                 t(
-                  "已排除无法核实或重复的建议。",
-                  "Unverified or duplicate items omitted.",
+                  `已排除 ${rejected + valid.length - verified.length} 条建议。无法核实或重复 ${rejected} 条，超出勾选范围 ${valid.length - verified.length} 条。`,
+                  `Excluded ${rejected + valid.length - verified.length} suggestions. Unverified or duplicate · ${rejected}. Outside selected lines · ${valid.length - verified.length}.`,
                 ),
               );
           }
@@ -901,6 +901,9 @@ export default function StudyAssistant({
                   onChange={(e) => setTitle(e.target.value)}
                 />
               </label>
+              <div role="status" className="study-review-count">
+                {t(`已采纳 ${items.filter(item=>item.checked).length} / ${items.length} 条`,`Selected ${items.filter(item=>item.checked).length} of ${items.length}`)}
+              </div>
               <small>
                 {t(
                   "请对照完整原句逐项勾选。修改内容或排期后需要重新勾选。",

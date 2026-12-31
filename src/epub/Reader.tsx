@@ -832,7 +832,7 @@ export default function Reader({
             tabIndex={0}
             aria-label={t("书籍正文", "Book text")}
             onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+              if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") {
                 e.preventDefault();
                 if (pending && window.innerWidth < 1180) return;
                 setNav(true);

@@ -9,6 +9,8 @@ export type Summary = {
   chapterTitle: string;
   chapters: number;
   progress: number;
+  opened?: number;
+  offShelf?: boolean;
   imported: boolean;
 };
 export type Opened = {

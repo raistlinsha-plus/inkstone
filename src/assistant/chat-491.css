@@ -1,0 +1,357 @@
+/* Keep conversation controls local to the second pane. */
+.workspace-shell .workbench-history > ul {
+  flex: 1;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.workspace-shell .workbench-history .chat-role-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--ui-line);
+  margin-top: 8px;
+}
+.workspace-shell .workbench-history .chat-role-footer > button {
+  min-width: 0;
+  width: auto;
+  padding: 4px 9px;
+}
+.workspace-shell .workbench-history .chat-role-footer > button:first-child {
+  flex: 1;
+}
+.workspace-shell
+  .workbench-history
+  .conversation-row
+  > button:first-child:not([aria-current]) {
+  font-weight: 400;
+}
+.mini-chat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ui-text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.mini-chat-badge > svg:not(.lucide) {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.modal.mini-chat {
+  display: grid;
+  gap: 12px;
+  width: min(536px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 18px;
+  background: var(--ui-surface);
+  box-shadow: 0 15px 48px #0003;
+  color: var(--ui-text);
+}
+.mini-chat :is(.mini-chat-head, .mini-chat-foot) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mini-chat .mini-chat-head > span:nth-child(2),
+.mini-chat .mini-chat-foot > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-muted);
+  font-size: 12px;
+  flex: 1;
+  margin-inline-start: 6px;
+}
+.mini-chat .mini-chat-foot > small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  margin-inline-end: 6px;
+}
+.modal.mini-chat button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  min-width: 32px;
+  border-radius: 9px;
+  padding: 5px;
+  color: var(--ui-muted);
+  border: none;
+  background: transparent;
+}
+.modal.mini-chat button:hover:not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.modal.mini-chat .mini-chat-foot button {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  border-radius: 16px;
+  padding: 7px;
+  font-size: 12px;
+}
+.modal.mini-chat button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.modal.mini-chat textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 78px;
+  max-height: 36vh;
+  margin: 0;
+  padding: 10px;
+  background: var(--ui-field);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.modal.mini-chat :is(textarea, button):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+
+/* A single row, including the version picker, remains in flow. */
+.assistant-timeline .assistant-path.turn-sr-only,
+.answer-versions .turn-sr-only,
+.assistant-timeline .assistant-answer-basis[data-direct="true"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.chat-action-row .answer-versions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+  margin-inline-end: 4px;
+}
+.chat-action-row .answer-version-picker {
+  position: relative;
+  color: var(--ui-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.answer-versions .answer-version-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.answer-version-picker:focus-within {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.chat-action-row .answer-versions button {
+  min-width: 26px;
+  padding: 3px;
+}
+.chat-action-row .answer-versions button:disabled {
+  opacity: 0.35;
+}
+.workbench-timeline .chat-reply-actions .chat-action-row {
+  gap: 3px;
+  align-items: center;
+}
+.workbench-timeline .chat-reply-actions .chat-action-row button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  width: auto;
+  min-inline-size: 30px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.workbench-timeline
+  .chat-reply-actions
+  .chat-action-row
+  button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--ui-hover);
+  color: var(--ui-text);
+}
+.workbench-timeline .chat-reply-actions .chat-action-row button:disabled {
+  cursor: default;
+}
+.workbench-timeline .chat-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.workbench-timeline .chat-secondary-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+}
+.workbench-timeline .chat-reply-details[hidden] {
+  display: none;
+}
+.workbench-timeline
+  .chat-question-group:not(:hover):not(:focus-within)
+  .chat-question-actions {
+  opacity: 0;
+}
+.workbench-timeline
+  .chat-question-group:is(:hover, :focus-within)
+  .chat-question-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .workbench-timeline
+    .chat-question-group:not(:hover):not(:focus-within)
+    .chat-question-actions {
+    opacity: 1;
+  }
+}
+
+/* Use the same compact controls at desktop and narrow widths. */
+.workspace-shell .knowledge-panel form.general-composer {
+  gap: 7px 6px;
+  border-radius: 20px;
+  box-shadow: 0 3px 18px #00000008;
+}
+form.general-composer .composer-tools {
+  position: relative;
+}
+form.general-composer .composer-tools .composer-tools-trigger {
+  display: inline-flex;
+}
+form.general-composer .composer-tools .composer-tools-actions {
+  display: none;
+}
+form.general-composer
+  .composer-tools[data-open="true"]
+  .composer-tools-actions {
+  display: grid;
+  position: absolute;
+  z-index: 12;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: max-content;
+  padding: 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  background: var(--ui-surface);
+  box-shadow: 0 4px 18px #0002;
+}
+form.general-composer .composer-tools-actions > button {
+  justify-content: flex-start;
+}
+form.general-composer .question-sources > .composer-add-source[aria-expanded],
+form.general-composer .composer-tools .composer-tools-trigger,
+form.general-composer .composer-web-toggle {
+  gap: 0;
+  font-size: 0;
+  padding: 0;
+  width: 31px;
+  height: 31px;
+  justify-content: center;
+}
+form.general-composer .composer-web-toggle :is(span, small),
+form.general-composer .composer-tools-trigger svg:last-child {
+  display: none;
+}
+form.general-composer .composer-web-toggle:has(input:checked) {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+form.general-composer .composer-send-row > .sr-turn {
+  container-type: normal;
+  border: none;
+  padding: 0;
+  min-width: 0;
+  max-width: min(43cqw, 330px);
+}
+form.general-composer .sr-current {
+  justify-content: flex-end;
+  gap: 3px;
+}
+form.general-composer .sr-current .sr-model {
+  max-width: 100%;
+  min-width: 0;
+}
+form.general-composer .sr-current > select {
+  width: auto;
+  max-width: 50%;
+  flex-shrink: 1;
+}
+form.general-composer .sr-current > span:first-child {
+  max-width: 40%;
+}
+form.general-composer:not(:has(.composer-selected-sources))
+  .sr-current
+  > span:first-child {
+  display: none;
+}
+form.general-composer .sr-current .sr-model span {
+  font-size: 13px;
+}
+form.general-composer .composer-send-row .sr-details {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: min(420px, 100%);
+  z-index: 13;
+  box-shadow: 0 6px 22px #0002;
+}
+@container (max-width:475px) {
+  form.general-composer .composer-send-row > .sr-turn {
+    max-width: 37cqw;
+  }
+  form.general-composer .question-sources {
+    gap: 2px;
+  }
+  form.general-composer .question-sources > .composer-add-source[aria-expanded],
+  form.general-composer .composer-tools .composer-tools-trigger,
+  form.general-composer .composer-web-toggle {
+    width: 28px;
+  }
+}
+
+.modal.mini-chat .mini-chat-preview {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: start;
+  padding: 8px 10px;
+  background: var(--ui-hover);
+  color: var(--ui-text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.modal.mini-chat .mini-chat-preview small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.modal.mini-chat .mini-chat-preview span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}

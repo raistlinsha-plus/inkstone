@@ -1,4 +1,5 @@
 export interface LibraryProject {
+  color?: number;
   systemTitle?: boolean;
   archived?: boolean;
   pinned?: boolean;

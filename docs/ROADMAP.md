@@ -1,12 +1,12 @@
 # Inkstone roadmap
 
-**[GitHub release 4.9.0](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0) · Mac build 10354** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
+**[GitHub release 4.9.1](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1) · Mac build 10355** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-The Mac app requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization. [Installation](QUICKSTART.en.md) · [4.9.0 guide](DELIVERY-v4.9.0.en.md)
+The Mac app requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization. [Installation](QUICKSTART.en.md) · [4.9.1 guide](DELIVERY-v4.9.1.en.md)
 
-## What is available in 4.9.0
+## What is available in 4.9.1
 
-The previous GitHub release was 4.8.0. The table shows where each change entered the product. The [history](HISTORY.md) explains the individual stages.
+The previous GitHub release was 4.9.0. The table shows where each change entered the product. The [history](HISTORY.md) explains the individual stages.
 
 | Stage | Available now | Boundary to keep in mind |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ The previous GitHub release was 4.8.0. The table shows where each change entered
 | [4.7.2](DELIVERY-v4.7.2.en.md) · GitHub 10352 | Rename or delete conversations from the list. Edit a question at its original position. View flowcharts with line breaks in labels. | The earlier branch remains available after editing. Mermaid preview continues to block external resources, callbacks and configuration directives. |
 | [4.8.0](DELIVERY-v4.8.0.en.md) · GitHub 10353 | Table paste, local image markup, reusable cards, Take action, prompts and model comparison. | Confirm source updates and preview the destination. Each plan writes to one note. |
 | [4.9.0](DELIVERY-v4.9.0.en.md) · GitHub 10354 | Read EPUBs, write in two panes, plan across spaces and let the assistant find evidence. | Detached snapshots are read-only. Check proposed evidence and select tasks explicitly. |
+| [4.9.1](DELIVERY-v4.9.1.en.md) · GitHub 10355 | Browse space trees, open Bookshelf and select models in batches. | Hiding a book keeps the file. Import a copy to back it up. |
 
 ## Proposed next steps
 

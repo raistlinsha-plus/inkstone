@@ -39,19 +39,25 @@ test("same-file mirror has no second writer, unsupported objects are excluded", 
   expect(result.current.mirrored).toBe(true);
   expect(result.current.p.document).toBeNull();
   expect(ipc).not.toHaveBeenCalled();
-  expect(["x.board.md", "x.mind.md", "x.epub", "x.png"].some(paneText)).toBe(
-    false,
-  );
+  expect(
+    [
+      "x.board.md",
+      "x.mind.md",
+      "x.mindmap.md",
+      "x.mindmap 副本2.md",
+      "x.board 副本.md",
+      "x.epub",
+      "x.png",
+    ].some(paneText),
+  ).toBe(false);
 });
 test("opening a peer with recovery data preserves the currently open peer", async () => {
   const { open, result, fail } = pane();
-  ipc
-    .mockResolvedValueOnce(file)
-    .mockResolvedValueOnce({
-      ...file,
-      path: "C.md",
-      draft: { content: "unsaved" },
-    });
+  ipc.mockResolvedValueOnce(file).mockResolvedValueOnce({
+    ...file,
+    path: "C.md",
+    draft: { content: "unsaved" },
+  });
   await open(file.path);
   await open("C.md");
   expect(result.current.peer).toBe(file.path);

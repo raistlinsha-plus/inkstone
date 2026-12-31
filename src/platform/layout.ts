@@ -1,4 +1,9 @@
-type PanePreference = "sidebar-closed" | "task-sidebar-closed" | "panel-open";
+type PanePreference =
+  | "chat-sidebar-closed"
+  | "books-sidebar-closed"
+  | "sidebar-closed"
+  | "task-sidebar-closed"
+  | "panel-open";
 
 export function readLayoutSetting(key: string): string | null {
   try {

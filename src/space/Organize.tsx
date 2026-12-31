@@ -1157,7 +1157,7 @@ export default function Organize({
           <>
             {last.queue && (
               <QueuePanel
-                key={last.token}
+                key={"queue:" + last.token}
                 job={last}
                 busy={locked}
                 run={(a) => perform(a)}

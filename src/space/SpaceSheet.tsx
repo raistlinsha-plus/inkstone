@@ -11,6 +11,8 @@ type Openers = {
   onGraphSource?: (target: AnswerSourceLink) => void;
 };
 export type SpaceLibrary = Openers & {
+  onSpaces?: () => void;
+  onBackup?: () => void;
   view: LibraryView;
   onBeforeAction: () => Promise<boolean>;
   onRefresh: () => Promise<void>;

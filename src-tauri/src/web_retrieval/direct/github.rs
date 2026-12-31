@@ -9,6 +9,7 @@ enum Kind {
     Metadata,
     Readme,
     Directory,
+    Release,
 }
 
 pub(super) struct Resource {
@@ -56,6 +57,7 @@ pub(super) fn resources(url: &Url) -> Option<Vec<Resource>> {
         ("", Kind::Metadata),
         ("/readme", Kind::Readme),
         ("/contents", Kind::Directory),
+        ("/releases/latest", Kind::Release),
     ]
     .into_iter()
     .map(|(suffix, kind)| {
@@ -107,6 +109,10 @@ impl Resource {
                 let (url, text) = readme(&payload, &self.name)?;
                 ("README", url, text)
             }
+            Kind::Release => {
+                let (url, text) = release(&payload, &self.name)?;
+                ("最新正式发布", url, text)
+            }
             Kind::Directory => {
                 let text = directory(&payload, &self.name)?;
                 ("根目录", self.endpoint.clone(), text)
@@ -123,7 +129,11 @@ impl Resource {
                 title: format!("{} · {label}", self.name),
                 fetched_at: chrono::DateTime::<Utc>::from(std::time::SystemTime::now())
                     .to_rfc3339(),
-                published_at: None,
+                published_at: if matches!(self.kind, Kind::Release) {
+                    Some(payload["published_at"].as_str()?.into())
+                } else {
+                    None
+                },
                 content_hash: files::hash(&text),
             },
             text,
@@ -137,6 +147,37 @@ fn field(value: &Value, max: usize) -> Option<String> {
         return None;
     }
     Some(text.chars().take(max).collect())
+}
+
+// A release is independent of the README on the default branch. Do not
+// follow links in release notes or treat an unsuccessful request as proof
+// that the project has never published a version.
+fn release(v: &Value, name: &str) -> Option<(Url, String)> {
+    if v["draft"] != false || v["prerelease"] != false {
+        return None;
+    }
+    let tag = v["tag_name"].as_str()?;
+    if tag.len() > 180
+        || tag.is_empty()
+        || tag.chars().any(|c| c.is_control() || c.is_whitespace())
+        || tag.split('/').any(|s| matches!(s, "" | "." | ".."))
+    {
+        return None;
+    }
+    let published = v["published_at"].as_str()?;
+    chrono::DateTime::parse_from_rfc3339(published).ok()?;
+    let mut url = direct_url(&format!("https://github.com/{name}/releases/tag"))?;
+    url.path_segments_mut().ok()?.extend(tag.split('/'));
+    if !v["html_url"].as_str()?.eq_ignore_ascii_case(url.as_str()) {
+        return None;
+    }
+    let body: String = v["body"]
+        .as_str()
+        .unwrap_or_default()
+        .chars()
+        .take(3000)
+        .collect();
+    Some((url, format!("GitHub 公开仓库 {name} 最新正式发布标签 {tag}，发布时间 {published}。以下为发布者说明。\n\n{body}")))
 }
 
 fn metadata(v: &Value, name: &str) -> Option<String> {

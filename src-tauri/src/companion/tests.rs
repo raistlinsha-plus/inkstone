@@ -574,7 +574,11 @@ fn pond_old_history_pause_unlock_clear_and_reopen() {
             },
         )
     };
-    assert!(choose(&initial).is_err());
+    let avatar = choose(&initial).unwrap();
+    assert_eq!(avatar.settings.character_id, "aji");
+    assert!(!avatar.pond.unlocked);
+    assert!(activity(root, "cloud", Some(ctx(&avatar))).is_err());
+    validate_snapshot(&database_path(root)).unwrap();
     seed(root, 12, 6);
     let c = open(root).unwrap();
     let mut d = load(&c).unwrap();
@@ -593,10 +597,11 @@ fn pond_old_history_pause_unlock_clear_and_reopen() {
     assert!(activity(root, "cloud", Some(ctx(&selected))).unwrap().cloud);
     activity(root, "clear", Some(ctx(&state(root).unwrap()))).unwrap();
     let empty = state(root).unwrap();
-    assert_eq!(empty.settings.character_id, "motuan");
+    assert_eq!(empty.settings.character_id, "aji");
     assert_eq!(empty.days, 6);
     assert!(!empty.pond.cloud);
     assert_eq!(empty.pond.days, 0);
     assert!(!empty.pond.enabled);
-    assert!(choose(&empty).is_err());
+    assert!(choose(&empty).is_ok());
+    validate_snapshot(&database_path(root)).unwrap();
 }

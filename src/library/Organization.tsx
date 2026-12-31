@@ -1,5 +1,5 @@
 import { dismissOnOutside, focusMenuButton } from "../platform/menu";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   Archive,
@@ -23,6 +23,7 @@ import SpaceNameDialog from "./SpaceNameDialog";
 import { imeBoundary, isImeEvent } from "../platform/ime";
 import type { LibraryProject, LibraryView } from "../library";
 export interface Layout {
+  profile?: {color:number;description:string};
   folders: string[];
   locations: Record<string, string>;
   pinned: boolean;
@@ -44,17 +45,28 @@ export function FolderTree({
   folders,
   selected,
   renderFiles,
+  addNote,
   onSelect,
 }: {
   renderFiles: (path: string) => React.ReactNode;
+  addNote?: (path: string) => void;
   folders: string[];
   selected: string;
   onSelect: (s: string) => void;
 }) {
   const [closed, set] = useState<string[]>([]);
+  const children = useMemo(() => {
+    const groups = new Map<string, string[]>();
+    for (const folder of folders) {
+      const parent = folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
+      const paths = groups.get(parent);
+      if (paths) paths.push(folder);
+      else groups.set(parent, [folder]);
+    }
+    return groups;
+  }, [folders]);
   function nodes(parent: string): React.ReactNode {
-    return folders
-      .filter((f) => f.split("/").slice(0, -1).join("/") === parent)
+    return (children.get(parent) ?? [])
       .map((f) => {
         const expanded = !closed.includes(f);
         return (
@@ -70,6 +82,7 @@ export function FolderTree({
                 {expanded ? <ChevronDown /> : <ChevronRight />}
               </button>
               <button
+                title={f}
                 data-library-drop-folder={f}
                 className={selected === f ? "selected" : ""}
                 onClick={() => {
@@ -80,6 +93,10 @@ export function FolderTree({
                 <Folder />
                 {f.split("/").pop()}
               </button>
+              {addNote && <button type="button" className="dc-add-note"
+                title={t("新建文档 · ", "New document in ")+f}
+                aria-label={t("新建文档 · ", "New document in ")+f}
+                onClick={()=>addNote(f)}><Plus size={14}/></button>}
             </div>
             {expanded && (
               <div className="folder-children">

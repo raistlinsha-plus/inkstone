@@ -11,6 +11,83 @@ pub struct Layout {
     locations: BTreeMap<String, String>,
     pinned: bool,
     archived: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    profile: Option<SpaceProfile>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SpaceProfile {
+    color: u8,
+    description: String,
+}
+
+#[derive(Serialize, Default)]
+pub struct CollectionMeta {
+    folder: String,
+    pinned: bool,
+}
+
+// Resolve folder paths and saved IDs only when a cross-space list is opened.
+// The active-only workspace_pins endpoint remains the only pin write scope.
+#[tauri::command]
+pub async fn library_collection_metadata(
+    state: State<'_, AppState>,
+) -> Result<BTreeMap<String, CollectionMeta>, String> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut db = library::conn(&data)?;
+        let tx = db.transaction().map_err(|e| e.to_string())?;
+        collection_metadata(&tx)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn collection_metadata(
+    db: &rusqlite::Connection,
+) -> Result<BTreeMap<String, CollectionMeta>, String> {
+    let err = |e: rusqlite::Error| e.to_string();
+    let mut query = db
+        .prepare(
+            "SELECT p.id,l.value,f.value FROM projects p
+         LEFT JOIN preferences l ON l.key='workspace.layout.v1:'||p.id
+         LEFT JOIN preferences f ON f.key='pins:'||p.id
+         WHERE l.key IS NOT NULL OR f.key IS NOT NULL",
+        )
+        .map_err(err)?;
+    let mut rows = query.query([]).map_err(err)?;
+    let mut result = BTreeMap::new();
+    let mut ready = db
+        .prepare("SELECT id FROM documents WHERE project=? AND status='ready'")
+        .map_err(err)?;
+    while let Some(row) = rows.next().map_err(err)? {
+        let project = row.get::<_, String>(0).map_err(err)?;
+        let raw = row.get::<_, Option<String>>(1).map_err(err)?;
+        let mut layout: Layout =
+            serde_json::from_str(raw.as_deref().unwrap_or("{}")).map_err(|e| e.to_string())?;
+        if layout.archived {
+            continue;
+        }
+        let saved = row.get::<_, Option<String>>(2).map_err(err)?;
+        let pins: BTreeSet<String> = serde_json::from_str(saved.as_deref().unwrap_or("[]"))
+            .map_err(|_| "置顶记录损坏，请先核对资料库")?;
+        if layout.locations.is_empty() && pins.is_empty() {
+            continue;
+        }
+        let ids = ready
+            .query_map([project], |r| r.get::<_, String>(0))
+            .map_err(err)?;
+        for id in ids {
+            let id = id.map_err(err)?;
+            let pinned = pins.contains(&id);
+            let folder = layout.locations.remove(&id).unwrap_or_default();
+            if pinned || !folder.is_empty() {
+                result.insert(id, CollectionMeta { folder, pinned });
+            }
+        }
+    }
+    Ok(result)
 }
 #[tauri::command]
 pub async fn library_layout(
@@ -145,6 +222,16 @@ pub(crate) fn change_layout(
             } else {
                 layout.locations.insert(id, v);
             }
+        }
+        Some("profile") => {
+            let profile: SpaceProfile = serde_json::from_str(&v).map_err(|_| "空间资料格式无效")?;
+            if profile.color > 5
+                || profile.description.chars().count() > 280
+                || profile.description.contains(char::is_control)
+            {
+                return Err("空间简介最多 280 个字符，请检查颜色与简介".into());
+            }
+            layout.profile = Some(profile);
         }
         Some("pin") => layout.pinned = v == "true",
         Some("archive") if project_id != "inbox" => {
@@ -379,6 +466,59 @@ pub async fn library_archived_preview(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn space_profile_is_scoped_and_preserves_folders() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path();
+        let project = library::create_project(data, "Reading").unwrap().id;
+        let change = |action: &str, value: &str| {
+            change_layout(
+                data,
+                project.clone(),
+                Some(action.into()),
+                Some(value.into()),
+                None,
+            )
+        };
+        change("folder", "Classics").unwrap();
+        assert!(change("profile", r#"{"color":6,"description":""}"#).is_err());
+        assert!(change(
+            "profile",
+            r#"{"color":4,"description":"test","archived":true}"#
+        )
+        .is_err());
+        change("profile", r#"{"color":2,"description":"本地笔记"}"#).unwrap();
+        let projects = library::list(data).unwrap().projects;
+        let row = projects.iter().find(|p| p.id == project).unwrap();
+        assert_eq!(row.color, Some(2));
+        assert!(projects
+            .iter()
+            .filter(|p| p.id != project)
+            .all(|p| p.color.is_none()));
+        let layout = change("pin", "true").unwrap();
+        assert!(layout.pinned && !layout.archived);
+        assert!(layout.folders.contains("Classics"));
+        assert_eq!(layout.profile.unwrap().description, "本地笔记");
+    }
+    #[test]
+    fn collection_excludes_deleted_archived_and_mismatched_bookmarks() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch(r#"
+        CREATE TABLE projects(id TEXT PRIMARY KEY);
+        CREATE TABLE documents(id TEXT PRIMARY KEY, project TEXT, status TEXT);
+        CREATE TABLE preferences(key TEXT PRIMARY KEY,value TEXT);
+        INSERT INTO projects VALUES ('a'),('b'),('c');
+        INSERT INTO documents VALUES ('d1','a','ready'),('d2','a','trashed'),('d3','b','ready'),('d4','c','ready');
+        INSERT INTO preferences VALUES
+         ('workspace.layout.v1:a','{"locations":{"d1":"Trips","d2":"Old","d4":"Wrong"}}'),
+         ('workspace.layout.v1:b','{"archived":true,"locations":{"d3":"Private"}}'),
+         ('pins:a','["d1","d2","d4"]'),('pins:b','["d3"]');
+        "#).unwrap();
+        let meta = collection_metadata(&db).unwrap();
+        assert_eq!(meta.len(), 1);
+        assert_eq!(meta["d1"].folder, "Trips");
+        assert!(meta["d1"].pinned);
+    }
     #[test]
     fn cancelled_import_keeps_its_folder_but_a_new_drop_uses_root() {
         let data = tempfile::tempdir().unwrap();

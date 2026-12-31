@@ -2,15 +2,46 @@
 
 **A local-first study for Mac.** Read an EPUB with your notes beside it. Write in Markdown, check AI answers against the original lines and schedule the next step.
 
-**[Download 4.9.0 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.0)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
+**[Download 4.9.1 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.1)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10354](docs/DELIVERY-v4.9.0.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
+Apple Silicon · macOS 13+ · [Build 10355](docs/DELIVERY-v4.9.1.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
 Your notes live on your Mac. **Reading, writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
-[![A Markdown note for a weekend photo walk, with a shot list, packing checklist and insert menu](docs/assets/v3/demo-en-editor.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
+[![Write a first draft alongside field notes, with a space tree on the left](docs/assets/v491/beside-en.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#screens)
 
-## New in 4.9.0
+## Inkstone 4.9.1 · From the bookshelf to a first draft
+
+Open **Bookshelf** and pick a book, then look in **Docs → All files**. The book there opens at the same reading position. Hide it from the shelf to tidy your reading list. Your notes and the file stay put.
+
+- **Find the right space.** Expand a space in Docs, follow its folder tree or use Recent and Favorites. Use the gear on the current space to inspect its settings.
+- **Ask a follow-up.** The conversation list lives beside the navigation rail. Switch answers in place, reopen a draft in the mini assistant and expand it before confirming changes.
+- **Choose a model.** Search a provider’s catalog, filter by capability and add several models together. Review the selection before saving.
+
+<details>
+<summary>See the bookshelf, file list, chat and model picker</summary>
+
+**Resume the same chapter**
+
+![Resume the same chapter](docs/assets/v491/shelf-en.png)
+
+**Find books and notes together**
+
+![Find books and notes together](docs/assets/v491/files-en.png)
+
+**Browse conversation history beside the answer**
+
+![Browse conversation history beside the answer](docs/assets/v491/chat-en.png)
+
+**Select models across groups before adding them**
+
+![Select models across groups before adding them](docs/assets/v491/discover-en.png)
+
+*Screens use sample documents and a simulated provider catalog.*
+
+</details>
+
+## Reading, writing and planning
 
 - **Read an EPUB offline.** Find a phrase, highlight it and add your own thoughts. Keep a sourced note or a knowledge card. If you ask a model, preview the exact text first. [Reading guide](docs/USER-MANUAL.en.md#epub)
 - **Put two documents side by side.** Edit a draft while checking another note, swap panes or open a read-only snapshot. Open a single local text file without importing its folder. [Working with two files](docs/USER-MANUAL.en.md#two-documents)
@@ -30,8 +61,6 @@ Your notes live on your Mac. **Reading, writing, keyword search, tasks and the c
 
 **“Are we meeting at three or three thirty?”** Your plan and a friend's update disagree. Select both notes and ask. The answer links back to the line that moved the meeting to 3:30 under the station clock. Open the citation before you change your plan.
 
-[![The answer compares both meeting times. The original update is open beside it.](docs/assets/v3/demo-en-qa.png)](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo)
-
 [Try the example](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) with fictional notes and preset answers, or [download the two Markdown files](https://raistlinsha-plus.github.io/inkstone/downloads/inkstone-photo-en.zip) and ask your own question in the app.
 
 **Now plan the shoot.** Sketch the route on a whiteboard, work out the shots in a mind map and add “charge batteries” to Friday's list. Drag a bar to move the whole plan or pull an end to shorten it. Moving a plan leaves its deadline intact.
@@ -41,9 +70,9 @@ Your notes live on your Mac. **Reading, writing, keyword search, tasks and the c
 ## Conversations and planning
 
 - **Manage a conversation where you see it.** Rename or delete a chat from its row. Edit a question in place and send it as a new branch, keeping the original answer. Mermaid diagrams in answers support common line breaks. [Edit a question](docs/USER-MANUAL.en.md#edit-question)
-- **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
+- **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, latest stable release, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
 - **Reschedule with a preview.** Drag bars, handles or a row grip. Pan the background of a planned row. Use the keyboard, cancel with Escape or undo the last change. [Gantt guide](docs/USER-MANUAL.en.md#gantt)
-- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.9.0.en.md)
+- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.9.1.en.md)
 
 ## What you can do
 
@@ -78,7 +107,7 @@ Your notes live on your Mac. **Reading, writing, keyword search, tasks and the c
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v4.9.0 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.1 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

@@ -1,0 +1,122 @@
+.companion-workspace-page .companion-appearance {
+  max-width: 780px;
+  margin: 16px auto 0;
+  color: var(--ui-text);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.companion-appearance .companion-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 0 0 28px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.companion-appearance .companion-preview > div:nth-child(2) {
+  flex: 1 1 205px;
+}
+.companion-appearance .companion-preview > div:first-child {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+}
+.companion-appearance .companion-preview svg:not(.lucide) {
+  width: 72px;
+  height: 72px;
+}
+.companion-workspace-page .companion-appearance h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.companion-workspace-page .companion-appearance p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 7px 0 0;
+  color: var(--ui-muted);
+}
+.companion-workspace-page .companion-appearance button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-surface);
+}
+.companion-workspace-page .companion-appearance button:not(:disabled):hover {
+  background: var(--ui-hover);
+}
+.companion-workspace-page .companion-appearance button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.companion-workspace-page .companion-appearance .companion-preview button {
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+}
+.companion-workspace-page
+  .companion-appearance
+  .companion-preview
+  button:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+.companion-appearance kbd {
+  padding: 2px 5px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  white-space: nowrap;
+}
+.companion-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.companion-workspace-page .companion-choices > button {
+  position: relative;
+  flex-direction: column;
+  min-height: 116px;
+  border-radius: 14px;
+}
+.companion-workspace-page .companion-choices > button[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.companion-choices > button > .lucide {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.companion-choices button > span {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+}
+.companion-workspace-page .companion-choices button > span > svg:not(.lucide) {
+  width: 58px;
+  height: 58px;
+}
+.companion-appearance-rows {
+  margin-top: 24px;
+}
+.companion-appearance-rows > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  border-top: 1px solid var(--ui-line);
+  padding-block: 13px;
+}
