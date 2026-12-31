@@ -15,6 +15,22 @@ pub(crate) struct Grant {
     pub work: bool,
 }
 
+impl Grant {
+    pub(crate) fn label(&self, data: &Path) -> Result<String, super::AccessError> {
+        // Do not open the desktop catalog for writing or invoke migrations in a CLI.
+        let catalog = super::open_readonly(&library::base(data).join("catalog.sqlite3"), 4)?;
+        let title: String = catalog
+            .query_row(
+                "SELECT title FROM projects WHERE id=?",
+                [&self.space],
+                |r| r.get(0),
+            )
+            .optional()?
+            .ok_or(super::AccessError::Denied)?;
+        Ok(format!("{:.8} · {} · {}", self.id, title, self.name))
+    }
+}
+
 fn write_store(data: &Path) -> Result<Connection, String> {
     let c = Connection::open(data.join(STORE)).map_err(|_| "无法打开本机连接设置")?;
     c.execute_batch("CREATE TABLE IF NOT EXISTS work_permissions(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS grants(id TEXT PRIMARY KEY, name TEXT NOT NULL, space TEXT NOT NULL, digest TEXT UNIQUE NOT NULL)").map_err(|_| "无法保存本机连接设置")?;

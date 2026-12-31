@@ -158,6 +158,67 @@ async fn paused_and_stopped_generations_ignore_late_results() {
 }
 
 #[tokio::test]
+async fn external_stop_while_queued_prevents_first_model_request() {
+    let (dir, state, server) = mock::setup().await;
+    let data = dir.path();
+    let app = app(state);
+    let state = app.state::<AppState>();
+    let first = state.chat_runs.register("first", "first").unwrap();
+    let _second = state.chat_runs.register("second", "second").unwrap();
+    let project = crate::library::create_project(data, "停止验收").unwrap().id;
+    let token =
+        grants::external_grant_create(app.state(), project.clone(), "终端".into(), Some(true))
+            .unwrap();
+    let owner = grants::external_grants(app.state()).unwrap().remove(0);
+    let queued = request(data, &owner, "work_create", "分析评审", "周一评审".into()).unwrap();
+    let id = queued["id"].as_str().unwrap();
+    work_control(
+        app.handle().clone(),
+        app.state(),
+        id.into(),
+        "resume".into(),
+    )
+    .await
+    .unwrap();
+
+    // Wait until this specific job has actually joined the full model queue.
+    let generation = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let r = get(&db(data).unwrap(), id).unwrap();
+            if r.run.log.iter().any(|step| step == "正在等候模型") {
+                break r.generation;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("external work did not reach the model queue");
+    let next = state.chat_runs.register("next", "next").unwrap();
+
+    // Simulate a CLI process that cannot signal the desktop's in-memory flag.
+    // Stop via the real external API, then immediately release just one slot.
+    assert!(CANCEL.lock().unwrap().remove(&generation).is_some());
+    let stopped = crate::external_access::request(data, &project, &token, "work_stop", id).unwrap();
+    assert_eq!(stopped["status"], "stopped");
+    drop(first);
+    tokio::select! {
+        _ = server.accept() => panic!("stopped work connected to the model"),
+        ready = next.ready(|_| {}) => ready.unwrap(),
+        _ = tokio::time::sleep(Duration::from_secs(2)) => panic!("stopped work held the model slot"),
+    }
+    // The next job could only obtain its slot after the stopped job released it.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), server.accept())
+            .await
+            .is_err()
+    );
+    let record = get(&db(data).unwrap(), id).unwrap();
+    assert_eq!(record.run.status, "stopped");
+    assert!(record.run.answer.is_empty());
+    no_effects(data);
+}
+
+#[tokio::test]
 async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     let (dir, state, server) = mock::setup().await;
     let data = dir.path();
@@ -199,6 +260,7 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     .await
     .unwrap();
     assert!(run.read_only && !run.full && !run.web);
+    assert_eq!(run.external, format!("{:.8} · 隔离验收 · 客户一", owner.id));
     let (s, b) = mock::receive(&server).await;
     assert!(b.to_string().contains("周一 15:00 评审"));
     mock::reply(s, 200, plan()).await;

@@ -8,6 +8,7 @@ pub(super) struct Model<'a> {
     pub state: &'a AppState,
     pub cfg: Provider,
     pub cancel: &'a AtomicBool,
+    pub external: Option<&'a crate::work::ExternalRun<'a>>,
 }
 
 impl<'a> Model<'a> {
@@ -17,11 +18,15 @@ impl<'a> Model<'a> {
             state,
             cfg: selected(state)?,
             cancel,
+            external: None,
         })
     }
 
     pub fn check(&self) -> Result<(), String> {
         active(self.cancel)?;
+        if let Some(run) = self.external {
+            run.check()?;
+        }
         let cfg = selected(self.state)?;
         if cfg.model != self.cfg.model
             || cfg.base_url != self.cfg.base_url

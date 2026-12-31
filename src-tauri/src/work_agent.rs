@@ -61,16 +61,22 @@ pub(crate) async fn run<R: tauri::Runtime>(
     read_only: bool,
     zone: String,
     cancel: Arc<AtomicBool>,
+    external: Option<&crate::work::ExternalRun<'_>>,
     progress: impl Fn(String) + Send + Sync,
 ) -> Result<Draft, String> {
     let state = app.state::<AppState>();
-    let selected = Model::new(&state, &cancel)?;
+    let mut selected = Model::new(&state, &cancel)?;
+    selected.external = external;
     let request = run_inner(
         &selected, &goal, materials, web, read_only, &zone, &progress,
     );
     tokio::select! {
         biased;
         _=crate::providers::wait_cancel(&cancel)=>Err(CANCELLED.into()),
+        err=async { match external {
+            Some(run) => run.interrupted().await,
+            None => std::future::pending().await,
+        }} => Err(err),
         result=tokio::time::timeout(Duration::from_secs(600),request)=>
             result.map_err(|_|"这次工作已达到 10 分钟上限，请拆分目标后重试。".to_string())?,
     }

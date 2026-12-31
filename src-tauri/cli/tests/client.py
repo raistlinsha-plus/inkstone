@@ -46,6 +46,8 @@ def fixture(data):
         catalog.executescript("""
             PRAGMA journal_mode=WAL;
             PRAGMA user_version=4;
+            CREATE TABLE projects(id TEXT PRIMARY KEY, title TEXT);
+            INSERT INTO projects VALUES('inbox','Inbox');
             CREATE TABLE documents(id TEXT, project TEXT, path TEXT, title TEXT, status TEXT);
         """)
         workspaces = data / "workspaces"

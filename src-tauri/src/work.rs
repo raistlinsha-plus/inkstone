@@ -403,6 +403,43 @@ pub(crate) async fn work_create(
     Ok(run)
 }
 
+// External tools live in other processes. Their stop operations cannot wake
+// CANCEL, so both queued and in-flight requests must observe durable state.
+pub(crate) struct ExternalRun<'a> {
+    data: &'a Path,
+    id: &'a str,
+    generation: &'a str,
+    grant: &'a str,
+}
+
+impl ExternalRun<'_> {
+    pub(crate) fn check(&self) -> Res<()> {
+        crate::external_access::grants::active(self.data, self.grant)?;
+        let c = Connection::open_with_flags(
+            self.data.join("work-runs.sqlite3"),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .map_err(|_| BUSY)?;
+        let current = get(&c, self.id)?;
+        if current.generation != self.generation
+            || current.run.status != "running"
+            || current.grant != self.grant
+        {
+            return Err(CHANGED.into());
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn interrupted(&self) -> String {
+        loop {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            if let Err(err) = self.check() {
+                return err;
+            }
+        }
+    }
+}
+
 fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
     let cancel = Arc::new(AtomicBool::new(false));
     let key = r.generation.clone();
@@ -427,9 +464,12 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
             {
                 progress("长文件最多使用前 12000 字。".into());
             }
-            if !r.grant.is_empty() {
-                crate::external_access::grants::active(&data, &r.grant)?;
-            }
+            let external = (!r.grant.is_empty()).then_some(ExternalRun {
+                data: &data,
+                id,
+                generation: &key,
+                grant: &r.grant,
+            });
             if get(&db(&data)?, id)?.generation != key {
                 return Err(CHANGED.into());
             }
@@ -443,6 +483,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                     r.run.read_only,
                     r.zone.clone(),
                     cancel.clone(),
+                    external.as_ref(),
                     progress,
                 ),
             )
@@ -937,7 +978,7 @@ pub(crate) fn request(
             )
             .map_err(|_| BadRequest)?;
             r.grant = grant.id.clone();
-            r.run.external = grant.name.clone();
+            r.run.external = grant.label(data)?;
             r.run.status = "paused".into();
             r.run.note("外部请求 · 继续会将目标和本连接有权读取的匹配片段交给默认模型，结果可由该连接读取。");
             insert(data, &r).map_err(|_| TemporarilyBusy)?;
