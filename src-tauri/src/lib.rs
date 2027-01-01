@@ -37,6 +37,7 @@ mod desktop_open;
 mod work;
 mod work_agent;
 mod work_desktop;
+mod work_computer;
 mod documents;
 mod reading_windows;
 #[cfg(test)]
@@ -1023,6 +1024,7 @@ async fn open_workspace(state: State<'_, AppState>, root: String) -> Result<Work
     check_idle(&state)?;
     let generation = state.workspace_generation.fetch_add(1, Ordering::SeqCst) + 1;
     work_desktop::stop();
+    work::host::inkstone_work_emergency_stop();
     let root = PathBuf::from(root)
         .canonicalize()
         .map_err(|_| "无法打开目录，请重新选择")?;
@@ -1668,7 +1670,13 @@ async fn search_guarded(
         saved=space_rules::resolve(&state.data_dir, &owner)?;
         &saved
     };
-    let requested_mode=requested_mode.or_else(|| (!rules.mode.is_empty()&&semantic).then_some(rules.mode.as_str()));
+    // Work obtains explicit per-run consent for multi-round search.
+    // A space default must never opt ordinary Work requests into it.
+    let requested_mode = requested_mode.or_else(|| {
+        (!rules.mode.is_empty() && semantic &&
+            (work_guard.is_none() || !matches!(rules.mode.as_str(),"deep"|"bridges")))
+            .then_some(rules.mode.as_str())
+    });
     if let Some(score)=rules.min_score {
         settings.rerank.min_score=if settings.rerank.strict {score.max(settings.rerank.min_score)}else{score};
     }
@@ -1703,6 +1711,12 @@ async fn search_guarded(
         }
         db::stats(&conn, &profile).embedding_ready
     };
+    if matches!(requested_mode, Some("bridges" | "deep")) {
+        return retrieval::sag2::search(
+            state, &ws, query, scope, catalogue, &settings, rules, requested_mode==Some("deep"),
+            cancel, fixed, work_guard, report,
+        ).await;
+    }
     let mut query_vector = None;
     let mut warnings = vec![];
     if query_adjusted {
@@ -2175,7 +2189,7 @@ async fn ask_pipeline(
     let without_document = reading::explicitly_chat(original);
     if scope.is_none() && followup_gate.is_none() && !strict && !without_document
         && options.decision.is_none() && options.selection.is_none() && options.history.is_none() && options.cards.is_empty()
-        && policy!=ReadingMode::General && retrieval_mode.as_deref()!=Some("keyword")
+        && policy!=ReadingMode::General && !matches!(retrieval_mode.as_deref(),Some("keyword"|"deep"|"bridges"))
         && !assistant_runtime::scoped_web_requested(original)
         && !assistant_runtime::inventory::resume(original)
         && options.branch.as_ref().is_none_or(|b| b.followup_sources.is_none()) {
@@ -2293,7 +2307,7 @@ async fn ask_pipeline(
     let budget = config.context_chars.saturating_sub(
         prompt_question.chars().count() + providers::ANSWER_SYSTEM.chars().count() + decision_len + 500,
     );
-    let direct = if scope.is_none() && followup_gate.is_none() && !weekday_continuation
+    let direct = if !matches!(retrieval_mode.as_deref(),Some("deep"|"bridges")) && scope.is_none() && followup_gate.is_none() && !weekday_continuation
         && !web_question.is_some_and(assistant_runtime::scoped_web_requested) {
         candidate_reading::knowledge::direct(state, &context_workspace, retrieval_question, budget, strict)?
     } else { None };
@@ -2362,6 +2376,7 @@ async fn ask_pipeline(
     let provider_reviewed = reviewed.stats.is_some_and(|stats| stats.calls > 0);
     let mut trace = assistant_sources::Trace::default();
     trace.steps.extend(reviewed.step);
+    if let Some(step)=retrieval::sag2::summary(&found){trace.steps.push(step);}
     if found.graph_revision.is_some(){trace.steps.push("知识图谱 · 按主体、别名和关系定位原文，与其他候选合并核验".into())}
     space_rules::record(&mut trace,revision);
     trace.steps.push(format!("检索 · {} 候选 · {} 条可用依据 · {} 处原文入选",found.candidate_count,found.evidence_count,sources.len()));
@@ -3377,6 +3392,7 @@ pub fn run() {
         .invoke_handler(main_commands(tauri::generate_handler![
             work::work_poll, work::work_redirect, work::recipes::work_recipes, external_access::grants::external_document_choices,
             work::changes::work_changes, note_tools::reference_snapshot, note_tools::save_clipping,
+            work::host::work_access_status, work::host::work_access_revoke, work::host::work_undo_move,
             work::work_create, work::work_list, work::work_edit, work::work_apply,
             work::work_control, work::work_pick_files, work::work_delete, work::work_reveal,
             work::desktop_fill, work_agent::work_probe, work_desktop::desktop_status,

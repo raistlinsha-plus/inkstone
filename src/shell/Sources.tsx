@@ -28,7 +28,9 @@ export default function Sources({
               s.evidence === false ? "candidate-label" : "evidence-label"
             }
           >
-            {s.evidence === false
+            {s.matchKind?.startsWith("bridge:")
+              ? <>{s.evidence === false ? t("关联线索", "Lead") : t("关联原文", "Related source")} · {s.matchKind.split(":").at(-1)}</>
+              : s.evidence === false
               ? msg("待核实候选")
               : s.matchKind === "local-lookup-wiki"
                 ? t("专题线索 · 原文","Topic hint · Original")

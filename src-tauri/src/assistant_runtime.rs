@@ -891,7 +891,7 @@ pub async fn general(
             return Ok(reading::clarify_chat_scope());
         }
         let effective = reading::retrieval_mode(memory, Some(mode), &rules.mode)?;
-        let strict = effective == Some("rerank") && {
+        let strict = matches!(effective, Some("rerank" | "deep")) && {
             let r = crate::settings(state)?.rerank;
             r.enabled && r.strict
         };
@@ -954,7 +954,7 @@ async fn general_inner(
     let mode = reading::retrieval_mode(memory, Some(mode), &rules.mode)?.unwrap_or(mode);
     let strict = settings.rerank.strict
         && retrieval::query_plan(Some(mode), mode != "keyword", settings.rerank.enabled)?.rerank;
-    if !strict && mode!="keyword" && selection.document_ids.is_empty() && selection.attachments.is_empty()
+    if !strict && !matches!(mode,"keyword"|"deep"|"bridges") && selection.document_ids.is_empty() && selection.attachments.is_empty()
         && selection.image.is_none() && selection.topic.is_none() && started.followup_sources.is_none()
         && memory.decision.is_none() && memory.selection.is_none() && memory.history.is_none() && memory.cards.is_empty()
         && policy!=assistant::memory::ReadingMode::General && !reading::explicitly_chat(&started.grounded_question)
@@ -967,7 +967,7 @@ async fn general_inner(
             }
         }
     }
-    if rules.local_lookup && !strict && mode != "keyword"
+    if rules.local_lookup && !strict && !matches!(mode,"keyword"|"deep"|"bridges")
         && selection.attachments.is_empty() && selection.image.is_none() && selection.topic.is_none()
         && started.followup_sources.is_none() && memory.selection.is_none() && memory.history.is_none()
         && memory.decision.is_none() && memory.cards.is_empty() && policy != assistant::memory::ReadingMode::General
@@ -1229,7 +1229,7 @@ async fn general_inner(
             let ws = documents::library_workspace(data, project)?;
             if selection.document_ids.is_empty() && clock.is_none() {
                 let plan_budget=config.context_chars.saturating_sub(2400+question.chars().count());
-                let direct=if !explicit && image.is_none() && resolved_day.is_none() && started.followup_sources.is_none() {
+                let direct=if !matches!(mode,"deep"|"bridges") && !explicit && image.is_none() && resolved_day.is_none() && started.followup_sources.is_none() {
                     knowledge::direct(state,&ws,question,plan_budget,strict)?
                 } else {None};
                 let found = if let Some(plan)=&direct { plan.receipt() } else { crate::search_workspace(
@@ -1248,6 +1248,7 @@ async fn general_inner(
                     steps.push("知识图谱 · 已合并关系、别名和原文候选".into());
                     graph_source=Some((ws.clone(),rev.clone()));
                 }
+                if let Some(step)=retrieval::sag2::summary(&found){steps.push(step);}
                 mode_used = found.retrieval_mode.clone();
                 rank_used = found.rerank_status.clone();
                 if let Some(warning) = &found.warning {

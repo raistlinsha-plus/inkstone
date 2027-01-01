@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.9.4 · GitHub release · Mac build 10358
+
+[Release guide](docs/DELIVERY-v4.9.4.en.md) · [中文指南](docs/DELIVERY-v4.9.4.md)
+
+- Keep working in one thread with follow-ups, queued requests, interruption and sources.
+- Read actual startup disk capacity offline. Flag historical zero-tool storage answers for rechecking.
+- Inspect and operate Mac windows, a temporary browser, files and terminal commands under explicit user control.
+- Follow evidence between notes with optional contextual reranking and scoped local CLI and MCP search.
+
 ## v4.9.3 · GitHub release · Mac build 10357
 
 [Release guide](docs/DELIVERY-v4.9.3.en.md) · [中文指南](docs/DELIVERY-v4.9.3.md)

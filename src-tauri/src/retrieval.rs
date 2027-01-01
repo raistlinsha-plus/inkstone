@@ -1,3 +1,4 @@
+pub(crate) mod sag2;
 use crate::{files, models::*};
 #[cfg(test)]
 use crate::db;
@@ -253,8 +254,10 @@ pub fn query_plan(
         None => (semantic, reranker_enabled),
         Some("keyword") => (false, false),
         Some("hybrid") => (true, false),
+        Some("deep") => (false, reranker_enabled),
+        Some("bridges") => (false, false),
         Some("rerank") => (true, reranker_enabled),
-        Some(_) => return Err("不支持的检索模式，请选择关键词、混合检索或混合加重排".into()),
+        Some(_) => return Err("不支持的检索方式，请重新选择".into()),
     };
     Ok(RetrievalPlan { semantic, rerank })
 }

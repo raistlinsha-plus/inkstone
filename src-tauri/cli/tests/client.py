@@ -170,7 +170,7 @@ def verify_session(binary, data, token, client):
     assert init["result"]["protocolVersion"] == "2025-11-25"
     rpc("notifications/initialized", notification=True)
     assert rpc("ping")["result"] == {}
-    docs = {"inkstone_status", "inkstone_search", "inkstone_read"}
+    docs = {"inkstone_status", "inkstone_search", "inkstone_deep_search", "inkstone_read"}
     assert {v["name"] for v in rpc("tools/list")["result"]["tools"]} == docs
     status = command("status")
     assert call("status") == status and status["read"] and not status["work"]
@@ -187,6 +187,10 @@ def verify_session(binary, data, token, client):
     assert (source["startLine"], source["endLine"], source["version"]) == (1, 1, hits[0]["version"])
     command("read", "--space", str(uuid.uuid4()), "--ref", citation, error="denied")
     assert call("search", {"query": "reading"}) == result
+    deep = command("deep_search", "--query", "reading")
+    assert deep["mode"] == "bridges" and deep["results"][0]["ref"] == citation
+    assert call("deep_search", {"query": "reading"}) == deep
+    call("deep_search", {"query": "reading", "scope": "other"}, error="bad_request")
     assert call("read", {"ref": citation}) == source
     assert before == fingerprints()
 
@@ -197,7 +201,7 @@ def verify_session(binary, data, token, client):
         grant_store.executemany("INSERT INTO work_permissions VALUES(?)", [("1",), ("2",)])
     assert call("status")["work"]
     assert command("work", "templates") == call("work_templates")
-    assert len(rpc("tools/list")["result"]["tools"]) == 8
+    assert len(rpc("tools/list")["result"]["tools"]) == 9
     rpc("tools/call", {"name": "inkstone_work_create", "arguments": {"goal": "ignored"}},
         notification=True)
     assert call("work_list") == []

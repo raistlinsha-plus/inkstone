@@ -12,7 +12,7 @@ import Shelf from "./epub/Shelf";
 import { ModeSwitch, WorkSidebar } from "./assistant/work/WorkNavigation";
 import {chatSources,pageAt} from "./assistant/work/research";
 import type {WorkAttachment} from "./assistant/work/api";
-import { hasDraft as hasWorkDraft, useWork } from "./assistant/work/useWork";
+import { useWork } from "./assistant/work/useWork";
 import { MiniChat } from "./assistant/MiniChat";
 import { Moon, Sun } from "lucide-react";
 import { setAppearance } from "./platform/appearance";
@@ -70,7 +70,7 @@ import ServiceDisclosure from "./assistant/ServiceDisclosure";
 import WebSearchSettings from "./assistant/WebSearchSettings";
 import { containsUrl, LinkPreview, useLinkPreview } from "./assistant/WebLinks";
 import { retrievalLabel, rerankLabel } from "./knowledge/retrievalLabels";
-import RetrievalOptions, { retrievalDisclosure } from "./knowledge/RetrievalOptions";
+import RetrievalOptions, { retrievalNotice } from "./knowledge/RetrievalOptions";
 import { TopicReviewLink } from "./knowledge/TopicReviewLink";
 import WikiPanel from "./knowledge/WikiPanel";
 import {priorDiscussion} from "./knowledge/decisionDiscussion";
@@ -261,7 +261,7 @@ const displayError = (e: unknown) => staleDraft(e) ? draftChanged() :
     .replace(/^CONFLICT:/, "");
 const basename = (path: string) => path.split("/").at(-1) ?? path;
 const modeLabel = (mode: string) =>
-  ({ keyword: "本地关键词", hybrid: "BM25 + 向量", rerank: "混合检索 + 重排" })[
+  ({ keyword: "本地关键词", hybrid: "BM25 + 向量", rerank: "混合检索 + 重排", deep: "深度查证", bridges: "本地多跳" })[
     mode
   ] ?? mode;
 
@@ -271,7 +271,7 @@ const answerExecution = (snapshot: AnswerSnapshot) => {
       ? "BM25 + 向量"
       : snapshot.retrievalMode === "bm25"
         ? "BM25"
-        : "等待检索";
+        : snapshot.retrievalMode ? retrievalLabel(snapshot.retrievalMode) : "等待检索";
   return `请求：${modeLabel(snapshot.mode)} · 实际：${actual}${snapshot.rerankStatus ? ` · ${rerankLabel(snapshot.rerankStatus)}` : ""}${snapshot.model ? ` · ${snapshot.model}` : " · 未调用问答模型"}`;
 };
 
@@ -1562,7 +1562,7 @@ export default function App() {
         return;
       }
       // File grants and unsubmitted work sources live only in this process.
-      if (hasWorkDraft(work.draft.current) && !(await confirm(
+      if (work.hasPendingDraft() && !(await confirm(
         t("工作草稿尚未提交。退出将丢弃目标和所选材料，仍要退出吗？", "Quit and discard the unsubmitted work goal and sources?"),
         {title:t("工作草稿","Work draft"),kind:"warning",okLabel:t("放弃并退出","Discard and quit"),cancelLabel:t("返回编辑","Keep editing")},
       ))) {
@@ -2392,7 +2392,7 @@ export default function App() {
     onSearch: () => {
       cancelSearch();
       setSearchScope("workspace");
-      if (!stats.embeddingReady) setRetrievalMode("keyword");
+      if (!stats.embeddingReady && retrievalMode !== "deep" && retrievalMode !== "bridges") setRetrievalMode("keyword");
       setQuery("");
       setResults([]);
       setSearched(false);
@@ -4170,7 +4170,7 @@ export default function App() {
     if (!settings.chat.enabled && !localSearch) {
       const canUseAppFacts = (reading === "auto" || reading === "general") && !excerpt && !historyBackground &&
         await invoke("local_version_question", {question: prompt}).catch(() => false);
-      const eligibleLookup = rules.localLookup !== false && retrievalMode !== "keyword" &&
+      const eligibleLookup = rules.localLookup !== false && !["keyword", "deep", "bridges"].includes(retrievalMode) &&
         reading !== "general" && !excerpt && !historyBackground &&
         (generalAsk
           ? plan?.projectId && !plan.attachments?.length && !plan.image && !plan.topic
@@ -4833,8 +4833,8 @@ export default function App() {
         {missingScope
           ? msg("请打开一篇文档，或在资料范围中选择空间。")
           : panel==="ask" && reading==="general" ? t("普通问答，本轮不发送文档。","Chat without the document this turn.")
-          : panel==="ask" && !!retrievalScopePath ? t("按问题读取已保存的原文或检索片段。普通问题不附文档。","Uses saved text or relevant passages. General questions omit the document.")
-          : msg(retrievalDisclosure[searchMode][panel])}
+          : panel==="ask" && !!retrievalScopePath && searchMode!=="deep" && searchMode!=="bridges" ? t("按问题读取已保存的原文或检索片段。普通问题不附文档。","Uses saved text or relevant passages. General questions omit the document.")
+          : retrievalNotice(searchMode, panel)}
       </small>
       {panel === "ask" && (dirty || indexDirty) && (
         <p className="knowledge-index-note" role="status">
@@ -4909,7 +4909,7 @@ export default function App() {
     )
       return;
     setScope("current");
-    if (searchingExample || !stats.embeddingReady) setRetrievalMode("keyword");
+    if (searchingExample || (!stats.embeddingReady && retrievalMode !== "deep" && retrievalMode !== "bridges")) setRetrievalMode("keyword");
     if (searchingExample) restoreDraftContext({ webAccess: "local-only" });
     openAsk();
   }
@@ -5303,7 +5303,8 @@ export default function App() {
     return () => window.removeEventListener("resize", measure);
   }, [splitView, sidebarWidth]);
   useLayoutEffect(() => setSplitSidebar(undefined), [mode, document?.path]);
-  const contextClosed = shelfActive ? shelfCollapsed : workbenchOpen ? chatCollapsed : showTaskNavigation ? taskSidebarClosed : splitView
+  const workDrawer = work.shown && work.compact;
+  const contextClosed = workDrawer ? true : shelfActive ? shelfCollapsed : workbenchOpen ? chatCollapsed : showTaskNavigation ? taskSidebarClosed : splitView
     ? splitSidebar ?? (sidebarClosed || tightSplit)
     : sidebarClosed;
   const sidebarTitle = work.shown ? t("工作列表","work history") : shelfActive ? t("书架导航", "bookshelf") : companionOpen ? t("同伴列表", "companions") : workbenchOpen
@@ -5524,7 +5525,12 @@ export default function App() {
           setQuickNote(false);
           await followNote(doc,open);
         }}/>}
-      <Titlebar singleFile={native?<SingleDocument fail={fail}/>:undefined}
+      <Titlebar singleFile={native?<>{work.access.active.length>0 && !work.shown &&
+        <button type="button" className="quick-search-trigger work-global-revoke"
+          title={work.access.error || t("收回所有工作对话的完全授权","Revoke full access for all work threads")}
+          disabled={work.access.revoking} onClick={()=>void work.access.revoke("")}>
+          {t("收回授权","Revoke access")} · {work.access.active.length}
+        </button>}<SingleDocument fail={fail}/></>:undefined}
         atDesk={!!desk}
         onDesk={workspace && !booting && !startupError ? desk?leaveDesk:()=>void showDesk():undefined}
         onBackup={native && workspace && !booting ? ()=>setBackupOpen(true) : undefined}
@@ -5536,9 +5542,9 @@ export default function App() {
             className="icon-button"
             aria-label={sidebarToggleLabel}
             title={sidebarToggleLabel}
-            aria-expanded={!contextClosed}
-            aria-controls="workspace-context-sidebar"
-            onClick={() => shelfActive ? collapseShelf(!shelfCollapsed) : workbenchOpen ? collapseChat(!chatCollapsed) : showTaskNavigation ? setTaskSidebarClosed(!contextClosed) : splitView ? setSplitSidebar(!contextClosed) : setSidebarClosed(!contextClosed)}
+            aria-expanded={workDrawer ? work.historyOpen : !contextClosed}
+            aria-controls={workDrawer ? undefined : "workspace-context-sidebar"}
+            onClick={() => workDrawer ? work.openHistory(true) : shelfActive ? collapseShelf(!shelfCollapsed) : workbenchOpen ? collapseChat(!chatCollapsed) : showTaskNavigation ? setTaskSidebarClosed(!contextClosed) : splitView ? setSplitSidebar(!contextClosed) : setSidebarClosed(!contextClosed)}
           >
             {contextClosed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
           </button>
@@ -5677,7 +5683,7 @@ export default function App() {
               ref={setCompanionNavigation}
             />
           ) : work.shown ? (
-            <WorkSidebar work={work}/>
+            !work.compact && <WorkSidebar work={work}/>
           ) : workbenchOpen ? (
             <ConversationSidebar onCompanion={native ? openCompanion : undefined}
               controller={assistant}
@@ -6554,7 +6560,7 @@ export default function App() {
             style={{ "--knowledge-width": `${panelWidth}px` } as CSSProperties}
           >
             <KnowledgePanelResizer preferredWidth={panelWidth} onResize={updatePanelWidth} />
-            {workSwitch && chatCollapsed && <div className="work-mode-inline">{workSwitch}</div>}
+            {workSwitch && (chatCollapsed || workDrawer) && <div className="work-mode-inline">{workSwitch}</div>}
             {panel === "search" && (
               <div className="panel-tabs">
                 {knowledgeModes}

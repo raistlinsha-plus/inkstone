@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use std::sync::atomic::AtomicBool;
 
 pub(super) struct Model<'a> {
+    pub host: Option<&'a crate::work::host::Host>,
     pub state: &'a AppState,
     pub cfg: Provider,
     pub cancel: &'a AtomicBool,
@@ -19,6 +20,7 @@ impl<'a> Model<'a> {
         active(cancel)?;
         Ok(Self {
             state,
+            host: None,
             cfg: selected(state)?,
             cancel,
             external: None,
@@ -147,7 +149,12 @@ pub(super) fn parse(value: &Value) -> Result<Reply, String> {
             || !name
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-            || arguments.len() > 1024
+            || arguments.len()
+                > if crate::work::host::Host::accepts(name) {
+                    16384
+                } else {
+                    1024
+                }
         {
             return Err(invalid.into());
         }

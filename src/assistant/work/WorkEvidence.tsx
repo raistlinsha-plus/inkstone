@@ -6,10 +6,12 @@ import WorkDialog from "./WorkDialog";
 import type { Sources } from "./WorkComposer";
 
 export function EvidenceDialog({
+  inline,
   source,
   workspace,
   close,
 }: {
+  inline?: boolean;
   source: WorkEvidence;
   workspace?: Sources;
   close: () => void;
@@ -63,8 +65,8 @@ export function EvidenceDialog({
       setPending(false);
     }
   }
-  return (
-    <WorkDialog title={"[" + source.id + "] " + source.label} close={close}>
+  const content = (
+    <>
       <p className="work-source-meta">
         {source.url}
         {source.bookId &&
@@ -111,6 +113,13 @@ export function EvidenceDialog({
           </blockquote>
         );
       })}
+    </>
+  );
+  return inline ? (
+    content
+  ) : (
+    <WorkDialog title={"[" + source.id + "] " + source.label} close={close}>
+      {content}
     </WorkDialog>
   );
 }

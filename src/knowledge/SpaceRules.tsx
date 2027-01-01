@@ -21,7 +21,7 @@ import { retrievalLabel, rerankLabel } from "./retrievalLabels";
 import "./space-rules.css";
 import {chatTarget,modelsFor} from "../modelCatalog";
 
-export type Mode = "keyword" | "hybrid" | "rerank";
+export type Mode = "keyword" | "hybrid" | "rerank" | "bridges" | "deep";
 export type ReadingMode = "auto" | "grounded" | "mixed" | "general";
 export type Excerpt = {
   hash: string;
@@ -143,6 +143,16 @@ function ReadingChoices({ general = true }: { general?: boolean }) {
     </>
   );
 }
+function HopHint({ mode, settings }: { mode: string; settings: Settings | null }) {
+  if (mode === "deep") return <small>
+    {t("最多扩展两轮。问题与候选原文将发送给重排服务，最多请求 18 次，可能计费。", "Up to two expansions. The reranker receives your question and candidate passages in up to 18 billable requests.")}
+    {" "}<Service url={settings?.rerank.endpoint} />
+  </small>;
+  if (mode === "bridges") return <small>
+    {t("沿编号和关键词在本机继续查找，关联命中仅作线索。", "Follow identifiers and keywords on this device. Related passages are leads.")}
+  </small>;
+  return null;
+}
 function ModeChoices({
   settings,
   inherit = false,
@@ -159,6 +169,10 @@ function ModeChoices({
       <option value="hybrid">{t("关键词 + 向量", "Hybrid")}</option>
       <option value="rerank" disabled={!settings?.rerank.enabled}>
         {t("混合 + 重排", "Hybrid + rerank")}
+      </option>
+      <option value="bridges">{t("本地多跳", "Local multi-hop")}</option>
+      <option value="deep" disabled={!settings?.rerank.enabled}>
+        {t("深度查证 · 多轮重排", "Deep search · rerank")}
       </option>
     </>
   );
@@ -530,6 +544,7 @@ export function SpaceRulesPanel({
               >
                 <ModeChoices settings={settings} inherit />
               </select>
+              <HopHint mode={draft.mode} settings={settings} />
             </label>
             {(
               [
@@ -714,8 +729,8 @@ export function SpaceRulesPanel({
               {busy ? t("检索中…", "Searching…") : t("测试检索", "Test")}
             </button>
           </div>
-          {(draft.mode !== "keyword" ||
-            (changed && base.rules.mode !== "keyword")) && (
+          {(!["keyword", "bridges"].includes(draft.mode) ||
+            (changed && !["keyword", "bridges"].includes(base.rules.mode))) && (
             <label className="sr-check">
               <input
                 type="checkbox"
@@ -743,8 +758,8 @@ export function SpaceRulesPanel({
               </>
             ) : (
               t(
-                "仅在本机检索关键词，不调用模型。结果为候选，尚未交给问答模型。",
-                "Local keywords only. These are candidates, not generated answers.",
+                "仅在本机检索，不调用模型。结果为候选，尚未交给问答模型。",
+                "Local search only. These are candidates, not generated answers.",
               )
             )}
           </small>
@@ -1014,6 +1029,7 @@ export function ReadingBar({
               >
                 <ModeChoices settings={settings} />
               </select>
+              <HopHint mode={mode} settings={settings} />
             </label>
           )}
           {withSources && reading !== "general" && (

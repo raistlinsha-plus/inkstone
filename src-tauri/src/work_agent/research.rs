@@ -32,6 +32,7 @@ pub(crate) struct Attachment {
 pub(crate) struct Research {
     pub space: String,
     pub review: bool,
+    pub deep: bool,
     pub services: Option<Services>,
     pub attachments: Vec<Attachment>,
 }
@@ -126,7 +127,7 @@ impl Research {
         self.review || !self.space.is_empty() || !self.attachments.is_empty()
     }
     pub(crate) fn validate(&self) -> Res<()> {
-        if self.services.is_some() && self.space.is_empty() {
+        if (self.deep || self.services.is_some()) && self.space.is_empty() {
             return Err(SPACE.into());
         }
         if self.space.len() > 4096
@@ -307,6 +308,57 @@ async fn branch(
     let ws = crate::workspace(state)?;
     if ws.root != Path::new(&scope.space) {
         return Err(SPACE.into());
+    }
+    if scope.deep {
+        let check = |settings: &crate::models::Settings, candidates: &[SearchResult]| {
+            model.check()?;
+            if let Some(services) = &scope.services {
+                services.check(settings)?;
+            }
+            check_hits(state, candidates)
+        };
+        let mode = if scope
+            .services
+            .as_ref()
+            .is_some_and(|s| !s.rerank.is_empty())
+        {
+            "deep"
+        } else {
+            "bridges"
+        };
+        let result = crate::search_guarded(
+            state,
+            query,
+            None,
+            true,
+            Some(mode),
+            model.cancel,
+            None,
+            Some(ws),
+            None,
+            Some(&check),
+        )
+        .await?;
+        model.check()?;
+        let method = if result.retrieval_mode == "deep" {
+            "深度查证 · 模型联合评分"
+        } else if mode == "deep" {
+            "重排未完成 · 本地多跳"
+        } else {
+            "本地多跳"
+        };
+        let mut hits = result.results;
+        if result.strict_reader_floor.is_some() {
+            hits.retain(|h| h.evidence);
+        }
+        let hops = hits
+            .iter()
+            .filter_map(|h| h.match_kind.strip_prefix("bridge:"))
+            .filter_map(|s| s.split(':').next())
+            .max()
+            .unwrap_or("0");
+        let note = format!("{method} · 扩展 {hops} 轮");
+        return Ok((hits, note));
     }
     if let Some(services) = &scope.services {
         let generation = crate::chat_runs::generation(state);
@@ -546,6 +598,20 @@ impl Investigation {
         {
             return Ok("请提供 1 到 3 条各不超过 120 字的检索词。".into());
         }
+        // One bounded multi-hop plan per work run. Subsequent tool calls
+        // may still look up narrowly targeted follow-ups on the local index.
+        let mut followup;
+        let scope = if scope.deep && self.searched {
+            followup = scope.clone();
+            followup.deep = false;
+            followup.services = None;
+            &followup
+        } else {
+            if scope.deep {
+                queries = vec![clip(&queries.join(" "), 360)];
+            }
+            scope
+        };
         self.reserve(&mut queries);
         if queries.is_empty() {
             return Ok(if self.limited {
@@ -566,12 +632,14 @@ impl Investigation {
         let mut left = budget;
         for (branch, hit) in hits {
             if left < 120
-                || items.len() >= 6
+                || items.len() >= if scope.deep { 10 } else { 6 }
                 || !seen.insert((hit.path.clone(), hit.start_line, hit.end_line, hit.id))
             {
                 continue;
             }
-            let cap = (budget / 6).max(120).min(left);
+            let cap = (budget / if scope.deep { 10 } else { 6 })
+                .max(120)
+                .min(left);
             if let Some(mut item) = corpus.indexed(
                 entry(&scope.space, &hit),
                 hit.text.clone(),
@@ -579,6 +647,10 @@ impl Investigation {
                 cap,
             ) {
                 item["branch"] = json!(branch);
+                if let Some(via) = hit.match_kind.strip_prefix("bridge:") {
+                    item["via"] = json!(via);
+                    item["notice"] = json!("这是关联线索，只有原文直接支持的事实才能引用。");
+                }
                 if !used.iter().any(|h| {
                     h.id == hit.id
                         && h.path == hit.path

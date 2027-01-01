@@ -33,9 +33,9 @@ pub(crate) fn retrieval_mode<'a>(
     default: &'a str,
 ) -> Result<Option<&'a str>, String> {
     let selected = match options.retrieval_override.as_deref() {
-        Some(mode @ ("keyword" | "hybrid" | "rerank")) => Some(mode),
+        Some(mode @ ("keyword" | "hybrid" | "rerank" | "deep" | "bridges")) => Some(mode),
         Some(_) => return Err("不支持的本轮检索方式".to_owned()),
-        None if matches!(requested, Some("keyword" | "rerank")) || default.is_empty() => requested,
+        None if matches!(requested, Some("keyword" | "rerank" | "deep" | "bridges")) || default.is_empty() => requested,
         None => Some(default),
     };
     retrieval::query_plan(selected, true, false)?;

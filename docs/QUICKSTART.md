@@ -1,6 +1,6 @@
 # 在 Mac 上开始使用 Inkstone
 
-**[下载 4.9.3 正式版 · Mac 构建 10357](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3)** · [交付说明](DELIVERY-v4.9.3.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
+**[下载 4.9.4 正式版 · Mac 构建 10358](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [交付说明](DELIVERY-v4.9.4.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](QUICKSTART.en.md)
 
 砚台是你的本地书房。先离线写一篇笔记，摘一句原文，再给待办排个日期。想问 AI 或请它改稿时，再连接模型。
 
@@ -15,11 +15,16 @@
 
 <a id="安装-480-正式版-mac-应用"></a>
 
-## 安装 4.9.3 正式版 Mac 应用
+
+## Inkstone 4.9.4 · 问完之后，接着做
+
+打开 **AI 助手 → 工作**，输入「本机的磁盘容量情况」，再问「还能存下 30 GB 吗？」。两次都直接读取这台 Mac 的启动磁盘，不用配置模型。容量条显示读取时间和可用空间。
+
+## 安装 4.9.4 正式版 Mac 应用
 
 适用于 **Apple Silicon Mac，macOS 13 及以上**。应用采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证。Windows 仅提供实验源码。
 
-1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3)展开 **Assets**，下载 `Inkstone-v4.9.3-macos-arm64.dmg` 和 `SHA256SUMS.txt`，放在同一文件夹。
+1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)展开 **Assets**，下载 `Inkstone-v4.9.4-macos-arm64.dmg` 和 `SHA256SUMS.txt`，放在同一文件夹。
 2. 在该文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS.txt`。确认上面这个磁盘映像文件名后显示 `OK`。校验失败时先停止安装，重新核对两个文件。
 3. 升级前保存编辑中的文稿和快记，先[校验整库备份](USER-MANUAL.zh-CN.md#my-data)，保留旧应用副本，再按 ⌘Q 退出。只关窗口时应用可能仍在运行。
 4. 打开磁盘映像，把 Inkstone 拖进「应用程序」，从这里启动，核对版本和构建号。若 macOS 阻止打开，请根据系统提醒查阅 Apple 的[安全打开 App 说明](https://support.apple.com/zh-cn/102445)。
@@ -174,15 +179,15 @@
 
 <a id="运行-480-源码"></a>
 
-## 运行 4.9.3 源码
+## 运行 4.9.4 源码
 
 先安装 Apple 命令行开发工具、Node 24.14.0、npm 11.9.0 和 Rust 1.99.1。工具链版本及目标架构记录在[工具链配置](../toolchain.json)。
 
 ```sh
-git clone --branch v4.9.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.4 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · [本机安装与升级](LOCAL-INSTALLATION.md)
+首次安装和编译需要联网下载依赖。看到 Inkstone 窗口后，保持开发命令运行即可开始试用。需要独立的本机应用时，运行 `npm run bundle`。生成的应用位于 `src-tauri/target/release/bundle/macos/Inkstone.app`。本机构建使用临时签名。[源码发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [本机安装与升级](LOCAL-INSTALLATION.md)

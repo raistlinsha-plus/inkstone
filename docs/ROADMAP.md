@@ -1,12 +1,12 @@
 # Inkstone roadmap
 
-**[GitHub release 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · Mac build 10357** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
+**[GitHub release 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac build 10358** · [简体中文](ROADMAP.zh-CN.md) · [Development history](HISTORY.md) · [Changelog](../CHANGELOG.md) · [Earlier plans](#earlier-plans)
 
-The Mac app requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization. [Installation](QUICKSTART.en.md) · [4.9.3 guide](DELIVERY-v4.9.3.en.md)
+The Mac app requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization. [Installation](QUICKSTART.en.md) · [4.9.4 guide](DELIVERY-v4.9.4.en.md)
 
-## What is available in 4.9.3
+## What is available in 4.9.4
 
-The previous GitHub release was 4.9.2. The table shows where each change entered the product. The [history](HISTORY.md) explains the individual stages.
+The previous GitHub release was 4.9.3. The table shows where each change entered the product. The [history](HISTORY.md) explains the individual stages.
 
 | Stage | Available now | Boundary to keep in mind |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ The previous GitHub release was 4.9.2. The table shows where each change entered
 | [4.9.1](DELIVERY-v4.9.1.en.md) · GitHub 10355 | Browse space trees, open Bookshelf and select models in batches. | Hiding a book keeps the file. Import a copy to back it up. |
 | [4.9.2](DELIVERY-v4.9.2.en.md) · GitHub 10356 | Work runs, scoped access, CLI, MCP and dismissible source notices. | Desktop control is limited to a blank TextEdit window on Mac. |
 | [4.9.3](DELIVERY-v4.9.3.en.md) · GitHub 10357 | Search a chosen space, review evidence, correct earlier tasks and events and save templates. | Automation expires with the run. |
+| [4.9.4](DELIVERY-v4.9.4.en.md) · GitHub 10358 | Work threads and Mac actions · SAG2 | Computer access is bound to one local thread. |
 
 ## Proposed next steps
 

@@ -49,10 +49,11 @@ fn plan() -> Value {
 async fn wait(data: &Path, id: &str, expected: &str) -> Record {
     for _ in 0..300 {
         let r = get(&db(data).unwrap(), id).unwrap();
-        assert_ne!(r.run.status, "failed", "{}", r.run.error);
         if r.run.status == expected {
             return r;
         }
+        assert_ne!(r.run.status, "failed", "{}", r.run.error);
+
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     panic!("工作没有进入预期状态 {expected}");
@@ -430,4 +431,72 @@ async fn resume_pins_the_displayed_model_and_provider_before_sending_sources() {
     mock::reply(stream, 200, plan()).await;
     wait(data, &id, "review").await;
     no_effects(data);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn storage_thread_uses_new_reading_without_a_provider_or_a_grant() {
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    let query = |goal: &str, parent: String| {
+        Record::new(
+            Input {
+                goal: goal.into(),
+                parent_id: parent,
+                zone: "UTC".into(),
+                ..Default::default()
+            },
+            vec![],
+        )
+        .unwrap()
+    };
+    let first = measure(query("本机的磁盘容量情况", String::new()));
+    assert_eq!(first.run.outcome, "verified");
+    assert!(first.run.destination.is_none() && first.run.storage.is_some());
+    insert(data, &first).unwrap();
+    let mut child = query("还能存下 30 GB 吗？", first.run.id.clone());
+    assert!(bind_parent(data, &mut child).unwrap());
+    assert!(storage::intent(&child.run.goal, true));
+    assert_eq!(child.run.thread_id, first.run.id);
+    assert!(child.lease.is_none() && child.run.storage.is_none());
+    let second = measure(child);
+    insert(data, &second).unwrap();
+    let saved = get(&db(data).unwrap(), &second.run.id).unwrap();
+    assert_eq!(saved.run.status, "done");
+    assert!(saved.run.storage.is_some() && saved.run.answer.contains("GB"));
+    assert!(saved.run.created > first.run.created);
+    let mut untrusted = query("来自外部", String::new());
+    untrusted.grant = "some-other-connection".into();
+    untrusted.run.finish("done");
+    insert(data, &untrusted).unwrap();
+    assert!(bind_parent(data, &mut query("继续", untrusted.run.id)).is_err());
+}
+
+#[tokio::test]
+async fn no_observation_cannot_complete_a_machine_request() {
+    let (dir, state, server) = mock::setup().await;
+    let app = app(state);
+    let mut r = Record::new(
+        Input {
+            goal: "请查看本机外接磁盘的容量".into(),
+            zone: "UTC".into(),
+            ..Default::default()
+        },
+        vec![],
+    )
+    .unwrap();
+    r.run.destination = Some(Destination::current(&app.state()).unwrap());
+    let id = r.run.id.clone();
+    insert(dir.path(), &r).unwrap();
+    launch(app.handle().clone(), dir.path().into(), r);
+    let (s, _) = mock::receive(&server).await;
+    mock::reply(
+        s,
+        200,
+        mock::answer(&json!({"answer":"未取得磁盘读数。","items":[]}).to_string()),
+    )
+    .await;
+    let r = wait(dir.path(), &id, "failed").await;
+    assert_eq!(r.run.outcome, "unverified");
+    assert!(r.run.storage.is_none() && !r.run.error.is_empty());
 }

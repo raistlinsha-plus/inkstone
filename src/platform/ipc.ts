@@ -70,6 +70,9 @@ export interface Commands {
   work_changes: Command<{id:string;request:import("../assistant/work/WorkChanges").Request}, import("../assistant/work/WorkChanges").View>;
   work_create: Command<{input: WorkInput}, Run>;
   work_list: Command<undefined, Run[]>;
+  work_access_status: Command<undefined, {active:string[];system:string;supported?:boolean}>;
+  work_access_revoke: Command<{threadId:string}, void>;
+  work_undo_move: Command<{id:string}, Run>;
   work_poll: Command<{known:[string,number][]}, Run[] | null>;
   work_redirect: Command<{id:string;revision:number;goal:string|null;skip:number[]},Run>;
   work_pick_files: Command<undefined, WorkFile[]>;

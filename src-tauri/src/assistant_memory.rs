@@ -314,7 +314,7 @@ impl TurnPolicy {
         if self
             .retrieval
             .as_deref()
-            .is_some_and(|m| !matches!(m, "keyword" | "hybrid" | "rerank"))
+            .is_some_and(|m| !matches!(m, "keyword" | "hybrid" | "rerank" | "deep" | "bridges"))
         {
             return Err("本轮检索方式无效".into());
         }

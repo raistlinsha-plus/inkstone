@@ -2,23 +2,22 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · [Release notes · Mac build 10357](DELIVERY-v4.9.3.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [Release notes · Mac build 10358](DELIVERY-v4.9.4.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
 
-## Inkstone 4.9.3 · Another date change, one calendar entry
+## Inkstone 4.9.4 · A follow-up can lead to action
 
-In **AI assistant → Work**, choose **Compare sources** and attach both venue confirmations. Turn on **Search this space** if you also want to check your earlier notes. Try this request.
+Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
 
-> Our reading group has moved again. Compare the old plan with the new confirmation. Show each change, its source and what I need to confirm. Leave my calendar alone for now.
+- **Stay in the thread.** Queue a follow-up, interrupt or stop. Expand the steps to inspect tool use and open a source to read the original.
+- **Follow a lead.** Why did the project slip? Try local multi-hop search to follow an issue number from meeting minutes to a second note. Opt in to additional reranking when appropriate.
+- **Work on your Mac.** Connect a model and approve steps individually. Inspect a window, use a temporary browser or run a command in a chosen directory. Full access lets a trusted thread change files outside the library, use the network and interact with apps. Revoke it from the title bar or press ⌃⌥⌘. to stop.
+- **Connect a local client.** CLI and MCP multi-hop searches stay within the connection’s document scope. External clients cannot inherit computer access.
 
-- **Trace the change.** Bring a passage and selected sources from Chat. Follow multiple leads in one authorized space. Ask for a separate check of facts and counterexamples.
-- **Correct the original.** Open a completed run, select the task or event and review the difference. Later manual edits are protected. Check the originals again when sources change.
-- **Save a template.** Keep the steps, input types and output format. A reminder brings you back to choose fresh materials and permissions.
-- **Chat and Work have separate histories.** Bring a passage from an answer into Work. Return to a document while the assistant checks sources.
-- **Choose access per run.** Review changes by default, stay read-only or choose Allow automation for specific actions. Confirm once in a native dialog and revoke at any time.
-- **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
-- **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.
+
+
+See [permissions, limits and examples](DELIVERY-v4.9.4.en.md).
 
 ## From the bookshelf to a first draft
 

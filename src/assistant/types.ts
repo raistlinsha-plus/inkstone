@@ -37,7 +37,7 @@ export interface Candidate {
   contextReceipt?: TransportReceipt | null;
   id: string;
   requestId: string;
-  requestedMode?: "keyword" | "hybrid" | "rerank";
+  requestedMode?: "keyword" | "hybrid" | "rerank" | "bridges" | "deep";
   status: "generating" | "complete" | "stopped" | "failed" | "source_changed";
   createdAt: string;
   error: string | null;

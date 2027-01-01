@@ -50,12 +50,13 @@ const run = (data: Partial<Run>): Run => ({
   ...data,
 });
 let data: Run[];
+let grants: string[];
 const calls = (name: string) => ipc.mock.calls.filter(([cmd]) => cmd === name);
 const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
 const planning = vi.fn();
 const sameSpace = vi.fn(() => true);
-function Harness() {
+function Harness({ offline = false }: { offline?: boolean }) {
   const work = useWork(true);
   return (
     <>
@@ -70,11 +71,15 @@ function Harness() {
             collapsed={false}
             planning={planning}
             configure={() => {}}
-            model={{
-              model: "test",
-              address: "https://example.invalid",
-              name: "demo",
-            }}
+            model={
+              offline
+                ? undefined
+                : {
+                    model: "test",
+                    address: "https://example.invalid",
+                    name: "demo",
+                  }
+            }
             sources={{
               root: "root",
               name: "阅读",
@@ -90,9 +95,19 @@ function Harness() {
 beforeEach(() => {
   setLanguagePreference("zh-CN");
   data = [];
+  grants = [];
   sameSpace.mockReturnValue(true);
   ipc.mockImplementation(async (name: string, args: any) => {
     if (name === "work_list") return [...data];
+    if (name === "work_poll") return null;
+    if (name === "work_access_status")
+      return { active: grants, system: "", supported: true };
+    if (name === "work_access_revoke") {
+      grants = grants.filter((id) => id !== args.threadId);
+      return;
+    }
+    if (name === "work_undo_move")
+      return { ...data[0], revision: 2, undoMove: false };
     if (name === "work_pick_files")
       return [{ id: "token", name: "阅读.md", size: 44 }];
     if (name === "read_file") return { content: "周末阅读计划" };
@@ -103,9 +118,20 @@ beforeEach(() => {
     if (name === "desktop_windows") return [{ id: "bound", title: "空白 1" }];
     let next: Run;
     const now = data[0];
-    if (name === "work_create")
-      next = run({ ...args.input, status: "running" });
-    else if (name === "work_control")
+    if (name === "work_create") {
+      const parent = data.find((r) => r.id === args.input.parentId);
+      next = run({
+        ...args.input,
+        status: "running",
+        ...(parent && {
+          threadId: parent.threadId || parent.id,
+          created: parent.created + 1000,
+          updated: parent.updated + 1000,
+          id: parent.id + "-next",
+        }),
+      });
+      if (args.input.computerFull) grants = [next.threadId || next.id];
+    } else if (name === "work_control")
       next = {
         ...now,
         revision: now.revision + 1,
@@ -144,7 +170,7 @@ beforeEach(() => {
         items: now.items.map((it) => ({ ...it, state: "done" })),
       };
     else throw Error(name);
-    data = [next];
+    data = [next, ...data.filter((r) => r.id !== next.id)];
     return next;
   });
 });
@@ -169,8 +195,10 @@ test("new work shares only deliberately chosen file tokens and editable text, pr
   fireEvent.change(screen.getByLabelText("工作目标"), {
     target: { value: "阅读建议" },
   });
+  click("添加资料或工具");
   click("本机文件");
   await screen.findByText("阅读.md");
+  click("添加资料或工具");
   click("空间文档");
   click("方案.md");
   await screen.findByDisplayValue(/周末阅读计划/);
@@ -181,7 +209,9 @@ test("new work shares only deliberately chosen file tokens and editable text, pr
   fireEvent.change(screen.getByLabelText("参考资料"), {
     target: { value: "只发送这一段" },
   });
+  click("确认后执行");
   click("授权自动执行");
+  click("完成");
   click("问答");
   click("工作");
   expect(screen.getByDisplayValue("阅读建议")).toBeTruthy();
@@ -207,6 +237,7 @@ test("space changes cannot silently attach content from another root", async () 
   sameSpace.mockReturnValue(false);
   render(<Harness />);
   click("工作");
+  click("添加资料或工具");
   click("空间文档");
   click("方案.md");
   await screen.findByText(/已切换空间/);
@@ -216,9 +247,12 @@ test("space changes cannot silently attach content from another root", async () 
 test("one-run authorization lists automatic actions and supports immediate withdrawal, pause and stop", async () => {
   render(<Harness />);
   click("工作");
+  fireEvent.click(screen.getByText("工作模板"));
   click("整理会议纪要");
+  click("确认后执行");
   click("授权自动执行");
   fireEvent.click(screen.getByLabelText("填入文本编辑"));
+  click("完成");
   click("开始工作");
   await screen.findByText("撤回自动执行");
   expect(calls("work_create")[0][1].input).toMatchObject({
@@ -320,6 +354,7 @@ test("template selection can be canceled without overwriting existing work", asy
   fireEvent.change(screen.getByLabelText("工作目标"), {
     target: { value: "原目标" },
   });
+  fireEvent.click(screen.getByText("工作模板"));
   click("整理会议纪要");
   click("保留草稿");
   expect(screen.getByDisplayValue("原目标")).toBeTruthy();
@@ -381,4 +416,230 @@ test("legacy records disclose the new recipient before binding it", async () => 
     model: "test",
     address: "https://example.invalid",
   });
+});
+
+const typeGoal = (goal: string) => {
+  const field = screen.getByLabelText("工作目标");
+  fireEvent.change(field, { target: { value: goal } });
+  return field;
+};
+test("local disk request without a model, with candidate confirmation and newline guarded", async () => {
+  render(<Harness offline />);
+  click("工作");
+  click("查磁盘容量");
+  const field = screen.getByLabelText("工作目标");
+  fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+  expect(calls("work_create")).toHaveLength(0);
+  fireEvent.keyDown(field, { key: "Enter" });
+  await screen.findByText("暂停");
+  const input = calls("work_create")[0][1].input;
+  expect(input.goal).toBe("本机的磁盘容量情况");
+  expect(input).not.toHaveProperty("destination");
+  expect(input).not.toHaveProperty("computerFull");
+  expect(calls("work_probe")).toHaveLength(0);
+});
+
+test("history groups attempts and a follow-up names only the latest turn, even after an older receipt changes", async () => {
+  const start = run({
+    goal: "磁盘容量",
+    status: "done",
+    outcome: "verified",
+    updated: 3000,
+    storage: {
+      scope: "启动磁盘共享 APFS 容器",
+      used: 316e9,
+      free: 184e9,
+      total: 500e9,
+      sampledAt: 1000,
+    },
+  });
+  const next = run({
+    id: "next",
+    threadId: start.id,
+    parentId: start.id,
+    created: 2000,
+    updated: 2000,
+    status: "done",
+    outcome: "answered",
+    goal: "还够吗",
+    answer: "有余量",
+  });
+  data = [start, next];
+  render(<Harness />);
+  click("工作");
+  const history = within(screen.getByRole("complementary"));
+  fireEvent.click(await history.findByText(start.goal));
+  expect(
+    screen.getByRole("img", { name: "已用 316 GB · 可用 184 GB" }),
+  ).toBeTruthy();
+  expect(history.queryByText("还够吗")).toBeNull();
+  expect(screen.getByText("有余量")).toBeTruthy();
+  typeGoal("如果再存一份呢？");
+  click("发送消息");
+  await screen.findByText("暂停");
+  expect(calls("work_create")[0][1].input).toMatchObject({
+    parentId: "next",
+    goal: "如果再存一份呢？",
+    files: [],
+    context: "",
+    full: false,
+  });
+  expect(document.querySelectorAll(".work-turn")).toHaveLength(3);
+  expect(document.querySelectorAll(".work-history > button")).toHaveLength(1);
+});
+
+test("old unverified disk runs offer a fresh read-only turn without replaying permissions", async () => {
+  await open(
+    run({
+      status: "failed",
+      outcome: "unverified",
+      goal: "本机的磁盘容量情况",
+      error: "未读取本机磁盘",
+    }),
+  );
+  expect(screen.queryByText("已完成")).toBeNull();
+  click("重新查询");
+  await screen.findByText("暂停");
+  const input = calls("work_create")[0][1].input;
+  expect(input).toMatchObject({
+    goal: "本机的磁盘容量情况",
+    parentId: "r",
+    readOnly: true,
+    full: false,
+    auto: [],
+  });
+  expect(input).not.toHaveProperty("destination");
+  expect(calls("work_control")).toHaveLength(0);
+});
+
+test("queued messages are editable, cancelable and can interrupt only after a confirmed stop", async () => {
+  await open(run({ status: "running" }));
+  const field = typeGoal("先调整时间");
+  fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+  click("编辑排队消息 1");
+  expect(screen.getByDisplayValue("先调整时间")).toBeTruthy();
+  click("排队");
+  click("取消排队 1");
+  typeGoal("只核对日期");
+  click("排队");
+  expect(calls("work_create")).toHaveLength(0);
+  click("改为立即执行 1");
+  await screen.findByText("已停止");
+  expect(calls("work_control")[0][1]).toEqual({ id: "r", action: "stop" });
+  expect(calls("work_create")[0][1].input).toMatchObject({
+    goal: "只核对日期",
+    parentId: "r",
+    web: false,
+    full: false,
+    files: [],
+    auto: [],
+  });
+  expect(screen.queryByLabelText("取消排队 1")).toBeNull();
+});
+
+test("full computer access is separate from selected-item automation and revocation affects the next turn", async () => {
+  await open(run({ status: "done", outcome: "answered" }));
+  click("确认后执行");
+  click("完全授权");
+  typeGoal("整理目录");
+  click("发送消息");
+  await screen.findByText("完全授权 · 收回");
+  expect(calls("work_create")[0][1].input).toMatchObject({
+    computerFull: true,
+    readOnly: false,
+    full: false,
+    auto: [],
+  });
+  click("完全授权 · 收回");
+  await screen.findByRole("button", { name: "确认后执行" });
+  expect(calls("work_access_revoke")[0][1]).toEqual({ threadId: "r" });
+  typeGoal("只整理清单");
+  click("现在调整");
+  await waitFor(() => expect(calls("work_create")).toHaveLength(2));
+  expect(calls("work_create")[1][1].input).not.toHaveProperty("computerFull");
+});
+
+test("deep research is explicit and local by default, with inline provenance and a reversible move", async () => {
+  await open(
+    run({
+      status: "done",
+      outcome: "executed",
+      undoMove: true,
+      sources: ["通知.md"],
+      evidence: [
+        {
+          id: 1,
+          label: "通知.md",
+          quotes: [{ line: 5, text: "集合时间改为周六" }],
+        },
+      ],
+    }),
+  );
+  click("查看依据 · 1");
+  expect(screen.getByText("集合时间改为周六")).toBeTruthy();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByText("集合时间改为周六")).toBeNull();
+  click("撤销移动");
+  await waitFor(() => expect(screen.queryByText("撤销移动")).toBeNull());
+  expect(calls("work_undo_move")[0][1]).toEqual({ id: "r" });
+  click("添加资料或工具");
+  expect(screen.queryByLabelText("深度查证")).toBeNull();
+  fireEvent.click(screen.getByLabelText("检索当前空间"));
+  fireEvent.click(screen.getByLabelText("深度查证"));
+  click("完成");
+  typeGoal("追查更正记录");
+  click("发送消息");
+  await screen.findByText("暂停");
+  expect(calls("work_create")[0][1].input.research).toEqual({
+    space: "root",
+    deep: true,
+    attachments: [],
+    review: false,
+  });
+});
+
+test("an unverified computer operation is editable without replaying it", async () => {
+  const goal = "把硬盘里的大文件移动到其他盘，看看还剩多少空间";
+  await open(
+    run({
+      goal,
+      status: "failed",
+      outcome: "unverified",
+      error: "尚未核实结果",
+    }),
+  );
+  expect(screen.queryByText("重新查询")).toBeNull();
+  click("调整后重试");
+  expect(screen.getByDisplayValue(goal)).toBeTruthy();
+  expect(calls("work_create")).toHaveLength(0);
+  expect(calls("work_control")).toHaveLength(0);
+});
+test("a queued turn advances after success without elevated permissions or attachments", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  try {
+    await open(run({ status: "running" }));
+    typeGoal("列出最新进展");
+    click("排队");
+    data = [
+      run({ status: "done", outcome: "verified", revision: 2, updated: 2000 }),
+    ];
+    click("刷新工作列表");
+    await waitFor(() => expect(calls("work_create")).toHaveLength(1), {
+      timeout: 2500,
+    });
+    expect(calls("work_create")[0][1].input).toMatchObject({
+      parentId: "r",
+      goal: "列出最新进展",
+      files: [],
+      context: "",
+      web: false,
+      full: false,
+      auto: [],
+    });
+    expect(calls("work_control")).toHaveLength(0);
+  } finally {
+    focus.mockRestore();
+  }
 });

@@ -1,6 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
+  ChevronDown,
+  ShieldAlert,
+  Square,
+  Plus,
+  ListPlus,
+  HardDrive,
+  Eye,
+  FileSearch,
+  MessageSquare,
+  Monitor,
   BadgeCheck,
   BookOpen,
   Check,
@@ -24,10 +34,13 @@ import {
 } from "./api";
 import {
   blankDraft,
+  hasDraft,
   errorMessage,
   type WorkController,
   type WorkDraft,
 } from "./useWork";
+import { Queue, useDelivery } from "./Delivery";
+import { retryStorage, threadId } from "./workThreads";
 import WorkDialog from "./WorkDialog";
 import "./research.css";
 import { mergePassages } from "./research";
@@ -149,7 +162,42 @@ function SourcePicker({
   );
 }
 
-type Permission = "ask" | "full" | "read";
+type Permission = "ask" | "full" | "read" | "computer";
+const modes = () => ({
+  read: {
+    label: t("仅分析", "Analyze only"),
+    Icon: Eye,
+    help: t(
+      "读取已选资料或本机概况，不执行修改。",
+      "Read selected sources or system facts without making changes.",
+    ),
+  },
+  ask: {
+    label: t("确认后执行", "Review first"),
+    Icon: ShieldCheck,
+    help: t(
+      "直接查询。修改内容或运行电脑操作前，先征得你的确认。",
+      "Read directly. Confirm changes and computer actions before proceeding.",
+    ),
+  },
+  computer: {
+    label: t("完全授权", "Full access"),
+    Icon: ShieldAlert,
+    help: t(
+      "本对话可用当前账户操作文件、终端、网络和获准应用，不再逐步询问。可能覆盖文件或发送数据，部分操作无法撤销。",
+      "This thread can use your files, shell, network and permitted apps without step-by-step prompts. It could overwrite files or send data. Some actions cannot be undone.",
+    ),
+  },
+  full: {
+    label: t("授权自动执行", "Allow automation"),
+    Icon: ListPlus,
+    help: t(
+      "只自动处理本次勾选的事项。保存位置和文本编辑窗口仍由你选择。",
+      "Only automate selected actions this turn. You still choose save destinations and TextEdit windows.",
+    ),
+  },
+});
+
 const types = ["task", "event", "report", "desktop"] as const;
 export default function WorkComposer({
   work,
@@ -162,7 +210,23 @@ export default function WorkComposer({
   model?: Model;
   configure: () => void;
 }) {
-  const [draft, setDraft] = useState(work.draft.current);
+  const current = work.current;
+  const id = current ? threadId(current) : "";
+  const [draft, setDraft] = useState(() =>
+    id
+      ? (work.drafts.current.get(id) ?? {
+          ...blankDraft(),
+          readOnly: !!current?.readOnly,
+        })
+      : work.draft.current,
+  );
+  const entry = useRef<HTMLTextAreaElement>(null);
+  const [dialog, setDialog] = useState<"tools" | "permissions" | "model">();
+  const close = () => setDialog(undefined);
+  const [deep, setDeep] = useState(false);
+  const [requestFull, setRequestFull] = useState(false);
+  const granted = !!id && work.access.active.includes(id);
+  const computer = granted || requestFull;
   const {
     goal,
     files,
@@ -191,7 +255,13 @@ export default function WorkComposer({
   const inScope = attachments.every((a) => !a.root || a.root === sources?.root);
   const research =
     attachments.length || space || review
-      ? { space, attachments, review, services }
+      ? {
+          space,
+          attachments,
+          review,
+          services,
+          ...(space && deep && { deep: true }),
+        }
       : undefined;
   // Never recover elevated permissions from a draft, template or previous run.
   const [auto, setAuto] = useState<string[]>([]);
@@ -210,11 +280,14 @@ export default function WorkComposer({
   }, []);
   useEffect(() => {
     setProbe("");
+    setRequestFull(false);
+    setDeep(false);
     setAuto([]);
     setSpace(undefined);
     setReview(false);
     setSemantic(false);
   }, [
+    model?.reference,
     model?.address,
     model?.model,
     sources?.root,
@@ -223,55 +296,106 @@ export default function WorkComposer({
     sources?.services?.rerank,
     sources?.services?.rerankModel,
   ]);
-  const locked = !!pending || work.starting;
-  const full = auto.length > 0;
-  const permission: Permission = readOnly ? "read" : full ? "full" : "ask";
+
+  const locked = !!pending || work.starting || !!work.access?.revoking;
+  const full = auto.length > 0 && !computer;
+  const permission: Permission = computer
+    ? "computer"
+    : readOnly
+      ? "read"
+      : full
+        ? "full"
+        : "ask";
+  const options = modes();
+  const active = options[permission];
   const goalOK = !!goal.trim() && goal.length <= 8000;
   const ready =
     goalOK &&
-    (contextSource || context.length <= 64000) &&
+    (!!contextSource || context.length <= 64000) &&
     sizeOK &&
     inScope &&
     files.length <= 5 &&
     !locked &&
-    !!model?.model;
+    (!space || space === sources?.root) &&
+    !current?.items.some((i) => i.state === "uncertain") &&
+    !(granted && work.access.error);
+
   function change(value: Partial<WorkDraft>) {
     if (!mounted.current) return;
     const updated = { ...draft, ...value };
-    work.draft.current = updated;
+    if (id) work.drafts.current.set(id, updated);
+    else work.draft.current = updated;
     setDraft(updated);
     setError("");
   }
-  function permissions(value: Permission) {
+  async function permissions(value: Permission) {
+    if (granted && value !== "computer" && !(await work.access.revoke(id)))
+      return;
+    if (!mounted.current) return;
     change({ readOnly: value === "read" });
-    setAuto(value === "full" ? [...types] : []);
+    setRequestFull(value === "computer" && !granted);
+    setAuto(value === "full" ? (auto.length ? auto : [...types]) : []);
+    if (value !== "full") close();
   }
-  async function start() {
-    if (!ready || !model) return;
-    work.setStarting(true);
+  function clear() {
+    const next = { ...blankDraft(), readOnly: readOnly && !computer };
+    if (id) work.drafts.current.set(id, next);
+    else work.draft.current = blankDraft();
+    setDraft(next);
     setError("");
-    try {
-      const run = await workApi.create({
-        destination: modelChoice(model),
-        goal: goal.trim(),
-        context: contextSource ? "" : context,
-        ...(research && { research }),
-        files: files.map((file) => file.id),
-        web,
-        readOnly,
-        full,
-        auto,
-        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
-      work.accept(run);
-      work.replace(blankDraft());
-      work.select(run.id);
-    } catch (e) {
-      setError(errorMessage(e));
-      setAuto([]);
-    } finally {
-      work.setStarting(false);
+    setAuto([]);
+    setRequestFull(false);
+    setShowText(false);
+    setSpace(undefined);
+    setReview(false);
+    setSemantic(false);
+    setDeep(false);
+    requestAnimationFrame(() => entry.current?.focus());
+  }
+  const delivery = useDelivery(
+    work,
+    {
+      ...(model?.model ? { destination: modelChoice(model) } : {}),
+      goal: goal.trim(),
+      context: contextSource ? "" : context,
+      ...(research && { research }),
+      files: files.map((file) => file.id),
+      web,
+      readOnly: readOnly && !computer,
+      full,
+      auto: full ? auto : [],
+      ...(computer ? { computerFull: true } : {}),
+    },
+    ready,
+    (problem) => {
+      setError(problem);
+      if (problem) {
+        setRequestFull(false);
+        setAuto([]);
+      }
+    },
+    clear,
+  );
+  const running = delivery.running;
+  const sendLabel = work.starting
+    ? t("正在创建…", "Starting…")
+    : running
+      ? t("现在调整", "Steer now")
+      : current
+        ? t("发送消息", "Send message")
+        : readOnly
+          ? t("只读核对", "Review")
+          : t("开始工作", "Start work");
+  useLayoutEffect(() => {
+    const node = entry.current;
+    if (node) {
+      node.style.height = "auto";
+      node.style.height = Math.min(126, Math.max(48, node.scrollHeight)) + "px";
     }
+  }, [goal]);
+  function fill(text: string) {
+    change({ goal: text });
+    requestAnimationFrame(() => entry.current?.focus());
   }
   async function pick() {
     setPending("pick");
@@ -310,265 +434,405 @@ export default function WorkComposer({
       setPending(undefined);
     }
   }
+
+  const addLabel = t("添加资料或工具", "Add sources or tools");
+  const modelLabel = model?.model || t("本机查询", "Local queries");
+  const previewOnly = running && !!goal.trim();
+  const withExtras = space || web || review || full;
   return (
     <div className="work-compose">
-      <h1>{t("要我帮你完成什么？", "What would you like to get done?")}</h1>
-      <p>
-        {t(
-          "说明目标和交付方式。可整理资料、创建任务与日程，或把文字填入指定窗口。",
-          "Describe your goal. I can compare sources, add tasks and events, or fill a window you select.",
-        )}
-      </p>
-      <div className="work-box">
-        <textarea
-          autoFocus
-          disabled={locked}
-          value={goal}
-          aria-label={t("工作目标", "Work goal")}
-          rows={4}
-          placeholder={t(
-            "例如，核对这两份会议纪要，整理变更并创建待办…",
-            "Compare these meeting notes and create tasks for the changes…",
-          )}
-          onChange={(e) => change({ goal: e.target.value })}
-          onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              (e.metaKey || e.ctrlKey) &&
-              !isImeEvent(e.nativeEvent) &&
-              !e.repeat
-            ) {
-              e.preventDefault();
-              void start();
-            }
-          }}
-        />
-        {goal.length > 7400 && <p aria-live="polite">{goal.length} / 8000</p>}
-        {files.length > 0 && (
-          <div className="work-files">
-            {files.map((file, i) => (
-              <button
-                key={file.id}
-                disabled={locked}
-                title={t("移除文件", "Remove file") + " · " + file.name}
-                onClick={() =>
-                  change({ files: files.filter((_, n) => i !== n) })
-                }
-              >
-                <FileText size={14} />
-                <span>{file.name}</span>
-                <small>{Math.ceil(file.size / 1024)} KB</small>
-                <X size={13} />
-              </button>
-            ))}
-          </div>
-        )}
-        {showText && (
-          <div className="work-context">
-            <div>
-              <span>{label || t("参考资料", "Reference text")}</span>
-              <small>
-                {context.length}
-                {!contextSource && " / 64000"}
-              </small>
-              <button
-                disabled={locked}
-                aria-label={t("移除资料", "Remove reference text")}
-                onClick={() => {
-                  change({ context: "", label: "", contextSource: undefined });
-                  setShowText(false);
-                }}
-              >
-                <X size={14} />
-              </button>
-            </div>
-            <textarea
-              rows={4}
-              aria-label={t("参考资料", "Reference text")}
-              value={context}
-              disabled={locked}
-              placeholder={t(
-                "在这里粘贴资料或编辑引用原文",
-                "Paste or edit the reference text here",
-              )}
-              onChange={(e) =>
-                change({
-                  context: e.target.value,
-                  contextSource: undefined,
-                  label: "",
-                })
-              }
-            />
-          </div>
-        )}
-        {!!references.length && (
-          <div className="work-references">
-            <small>
-              {t("只附上勾选的原文", "Include checked excerpts only")} ·{" "}
-              {references.filter((r) => r.checked).length}/{references.length}
-            </small>
-            {references.map(({ attachment: a, checked }, i) => (
-              <div className="work-reference" key={i}>
-                <input
-                  type="checkbox"
-                  disabled={locked}
-                  checked={checked}
-                  aria-label={a.label}
-                  onChange={() =>
-                    change({
-                      references: references.map((x, j) =>
-                        i === j ? { ...x, checked: !checked } : x,
-                      ),
-                    })
-                  }
-                />
-                <details>
-                  <summary>
-                    <ChevronRight size={13} /> {a.label}
-                  </summary>
-                  <p>
-                    {a.text.slice(0, 4000)}
-                    {a.text.length > 4000 &&
-                      t("…（仅预览前 4000 字）", "… (4,000 character preview)")}
-                  </p>
-                </details>
-                <button
-                  aria-label={t("移除", "Remove") + " " + a.label}
-                  disabled={locked}
-                  onClick={() =>
-                    change({ references: references.filter((_, j) => j !== i) })
-                  }
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="work-buttons work-tools">
+      <Queue
+        delivery={delivery}
+        dirty={hasDraft(draft)}
+        locked={locked || computer || !!withExtras}
+        onEdit={(text, read) => {
+          change({ goal: text, readOnly: read });
+          entry.current?.focus();
+        }}
+      />
+      {!goal && current?.outcome === "unverified" && !retryStorage(current) && (
+        <div className="work-followups">
           <button
-            onClick={() => void pick()}
-            disabled={locked || files.length >= 5}
-            title={t(
-              "最多 5 个 UTF-8 文件，单个不超过 256 KB",
-              "Up to 5 UTF-8 files, 256 KB each",
-            )}
-          >
-            <Paperclip size={15} />
-            {t("本机文件", "Files")}
-          </button>
-          {sources && (
-            <button disabled={locked} onClick={() => setPicker(true)}>
-              <BookOpen size={15} />
-              {t("空间文档", "Documents")}
-            </button>
-          )}
-          {!showText && (
-            <button disabled={locked} onClick={() => setShowText(true)}>
-              <Clipboard size={15} />
-              {t("粘贴资料", "Paste text")}
-            </button>
-          )}
-          <button
-            aria-pressed={web}
             disabled={locked}
-            onClick={() => change({ web: !web })}
+            title={t(
+              "只将上轮要求填入输入框，不会重新执行。",
+              "Copy the last goal to your draft without running it.",
+            )}
+            onClick={() => fill(current.goal)}
           >
-            <Globe2 size={15} />
-            {t("读取链接", "Read links")}
-            {web && <Check size={13} />}
-          </button>
-          <button
-            className="work-primary"
-            disabled={!ready}
-            onClick={() => void start()}
-            title={t("开始工作 · ⌘ / Ctrl + Enter", "Start · ⌘ / Ctrl + Enter")}
-          >
-            {work.starting
-              ? t("正在创建…", "Starting…")
-              : readOnly
-                ? t("只读核对", "Review")
-                : t("开始工作", "Start work")}
-            <ArrowUp size={15} />
+            {t("调整后重试", "Edit and retry")}
           </button>
         </div>
-      </div>
-      <div className="work-research">
-        {sources && (
-          <label title={sources.name}>
-            <input
-              type="checkbox"
-              checked={!!space}
-              disabled={locked}
-              onChange={(e) => {
-                setSpace(e.target.checked ? sources.root : undefined);
-                setSemantic(false);
-              }}
-            />
-            {t("检索当前空间", "Search this space")}
-          </label>
-        )}
-        {space && sources?.services && (
-          <label>
-            <input
-              type="checkbox"
-              checked={semantic}
-              disabled={locked}
-              onChange={(e) => setSemantic(e.target.checked)}
-            />
-            {t("沿用空间检索服务", "Use space search services")}
-          </label>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={review}
+      )}
+      {!running && !goal && current?.storage && !current.error && (
+        <div className="work-followups">
+          {[
+            t("还能存下 30 GB 吗？", "Can I fit another 30 GB?"),
+            t("重新查询本机磁盘容量", "Check disk capacity again"),
+          ].map((text) => (
+            <button key={text} disabled={locked} onClick={() => fill(text)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      {!current && !hasDraft(draft) && !withExtras && (
+        <div className="work-followups work-samples">
+          <button
             disabled={locked}
-            onChange={(e) => setReview(e.target.checked)}
-          />
-          {t("独立复核", "Independent review")}
-        </label>
+            onClick={() =>
+              fill(
+                t("本机的磁盘容量情况", "Check disk capacity on this computer"),
+              )
+            }
+          >
+            <HardDrive size={14} />
+            {t("查磁盘容量", "Check disk space")}
+          </button>
+          {sources && (
+            <button
+              disabled={locked}
+              onClick={() => {
+                fill(
+                  t(
+                    "核对最近一次评审的结论和依据，列出还缺哪些资料。",
+                    "Verify the latest review findings and point out any missing evidence.",
+                  ),
+                );
+                setDialog("tools");
+              }}
+            >
+              <FileSearch size={14} />
+              {t("跨文档查证", "Check sources")}
+            </button>
+          )}
+          <button
+            disabled={locked}
+            onClick={() => {
+              fill(
+                t(
+                  "整理以下会议记录，列出结论、尚待确认的问题和跟进事项。",
+                  "Summarize these meeting notes, including decisions, open questions and next steps.",
+                ),
+              );
+              setShowText(true);
+            }}
+          >
+            <MessageSquare size={14} />
+            {t("整理纪要", "Summarize notes")}
+          </button>
+        </div>
+      )}
+      <div className="work-box">
+        <div className="work-materials">
+          {files.length > 0 && (
+            <div className="work-files">
+              {files.map((file, i) => (
+                <button
+                  key={file.id}
+                  disabled={locked}
+                  title={t("移除文件", "Remove file") + " · " + file.name}
+                  onClick={() =>
+                    change({ files: files.filter((_, n) => i !== n) })
+                  }
+                >
+                  <FileText size={14} />
+                  <span>{file.name}</span>
+                  <small>{Math.ceil(file.size / 1024)} KB</small>
+                  <X size={13} />
+                </button>
+              ))}
+            </div>
+          )}
+          {showText && (
+            <div className="work-context">
+              <div>
+                <span>{label || t("参考资料", "Reference text")}</span>
+                <small>
+                  {context.length}
+                  {!contextSource && " / 64000"}
+                </small>
+                <button
+                  disabled={locked}
+                  aria-label={t("移除资料", "Remove reference text")}
+                  onClick={() => {
+                    change({
+                      context: "",
+                      label: "",
+                      contextSource: undefined,
+                    });
+                    setShowText(false);
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <textarea
+                rows={4}
+                aria-label={t("参考资料", "Reference text")}
+                value={context}
+                disabled={locked}
+                placeholder={t(
+                  "在这里粘贴资料或编辑引用原文",
+                  "Paste or edit the reference text here",
+                )}
+                onChange={(e) =>
+                  change({
+                    context: e.target.value,
+                    contextSource: undefined,
+                    label: "",
+                  })
+                }
+              />
+            </div>
+          )}
+          {!!references.length && (
+            <div className="work-references">
+              <small>
+                {t("只附上勾选的原文", "Include checked excerpts only")} ·{" "}
+                {references.filter((r) => r.checked).length}/{references.length}
+              </small>
+              {references.map(({ attachment: a, checked }, i) => (
+                <div className="work-reference" key={i}>
+                  <input
+                    type="checkbox"
+                    disabled={locked}
+                    checked={checked}
+                    aria-label={a.label}
+                    onChange={() =>
+                      change({
+                        references: references.map((x, j) =>
+                          i === j ? { ...x, checked: !checked } : x,
+                        ),
+                      })
+                    }
+                  />
+                  <details>
+                    <summary>
+                      <ChevronRight size={13} /> {a.label}
+                    </summary>
+                    <p>
+                      {a.text.slice(0, 4000)}
+                      {a.text.length > 4000 &&
+                        t(
+                          "…（仅预览前 4000 字）",
+                          "… (4,000 character preview)",
+                        )}
+                    </p>
+                  </details>
+                  <button
+                    aria-label={t("移除", "Remove") + " " + a.label}
+                    disabled={locked}
+                    onClick={() =>
+                      change({
+                        references: references.filter((_, j) => j !== i),
+                      })
+                    }
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {withExtras && (
+            <div className="work-files">
+              {space && (
+                <button disabled={locked} onClick={() => setDialog("tools")}>
+                  <FileSearch size={14} />
+                  <span>
+                    {deep ? t("深度查证", "Deep search") : t("检索", "Search")}{" "}
+                    · {sources?.name}
+                    {services ? t(" · 含检索服务", " · using services") : ""}
+                  </span>
+                </button>
+              )}
+              {web && (
+                <button
+                  disabled={locked}
+                  onClick={() => change({ web: false })}
+                >
+                  <Globe2 size={14} />
+                  {t("读取链接", "Read links")}
+                  <X size={12} />
+                </button>
+              )}
+              {review && (
+                <button disabled={locked} onClick={() => setReview(false)}>
+                  <BadgeCheck size={14} />
+                  {t("独立复核", "Independent review")}
+                  <X size={12} />
+                </button>
+              )}
+              {full && (
+                <button
+                  disabled={locked}
+                  onClick={() => setDialog("permissions")}
+                >
+                  {auto
+                    .map((k) => kindLabel(k as WorkItem["kind"]))
+                    .join(" · ")}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <textarea
+          autoFocus
+          ref={entry}
+          className="work-input"
+          readOnly={locked}
+          value={goal}
+          rows={2}
+          aria-label={t("工作目标", "Work goal")}
+          placeholder={
+            running
+              ? t(
+                  "补充要求，或把下一步加入队列…",
+                  "Steer this turn or queue a follow-up…",
+                )
+              : current
+                ? t(
+                    "接着问，或告诉我下一步做什么…",
+                    "Ask a follow-up or tell me what to do next…",
+                  )
+                : t("说说你想完成的事…", "What would you like to do?")
+          }
+          onChange={(e) => change({ goal: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey || isImeEvent(e.nativeEvent))
+              return;
+            e.preventDefault();
+            if (e.repeat || locked) return;
+            if (running && (e.ctrlKey || e.metaKey)) delivery.append();
+            else delivery.send();
+          }}
+        />
+        <div className="work-buttons work-tools">
+          <button
+            title={addLabel}
+            aria-label={addLabel}
+            disabled={locked}
+            className="work-add"
+            onClick={() => setDialog("tools")}
+          >
+            <Plus size={18} />
+          </button>
+          <button
+            className={computer ? "work-power" : "work-permission"}
+            disabled={locked}
+            aria-label={active.label}
+            aria-pressed="true"
+            aria-haspopup="dialog"
+            title={active.help}
+            onClick={() => {
+              void work.access.check();
+              setDialog("permissions");
+            }}
+          >
+            <active.Icon size={16} />
+            {active.label}
+            <ChevronDown size={13} />
+          </button>
+          <div className="work-tool-spacer" />
+          {previewOnly ? (
+            <>
+              <button
+                disabled={!delivery.canQueue}
+                onClick={delivery.append}
+                title={t(
+                  "只排队普通文字 · ⌘ / Ctrl + Enter",
+                  "Queue plain text · ⌘ / Ctrl + Enter",
+                )}
+              >
+                {t("排队", "Queue")}
+              </button>
+              <button
+                className="work-primary work-steer"
+                disabled={!ready}
+                onClick={delivery.send}
+                title={t(
+                  "停止本轮并带入新要求 · Enter",
+                  "Stop and continue with the new request · Enter",
+                )}
+              >
+                {sendLabel}
+              </button>
+            </>
+          ) : (
+            <>
+              {goal.length > 7400 && (
+                <small aria-live="polite">{goal.length} / 8000</small>
+              )}
+              <button
+                className="work-model-button"
+                aria-label={modelLabel}
+                disabled={locked}
+                onClick={() => setDialog("model")}
+                title={
+                  model?.model
+                    ? model.model + " · " + model.address
+                    : t(
+                        "本机容量查询无需模型，其他工作请先配置模型",
+                        "Local capacity checks need no model. Set one for other work.",
+                      )
+                }
+              >
+                {!model?.model && <Monitor size={15} />}
+                <span>{modelLabel}</span>
+                <ChevronDown size={13} />
+              </button>
+            </>
+          )}
+          {!running && (
+            <button
+              className="work-primary work-send"
+              aria-label={sendLabel}
+              disabled={!ready}
+              onClick={delivery.send}
+              title={sendLabel + " · Enter"}
+            >
+              <ArrowUp size={17} />
+            </button>
+          )}
+          {running && current && (
+            <button
+              className="work-primary work-send work-stop"
+              aria-label={t("停止工作", "Stop work")}
+              title={t("停止工作", "Stop work")}
+              disabled={locked}
+              onClick={async () => {
+                work.setStarting(true);
+                try {
+                  work.accept(await workApi.control(current.id, "stop"));
+                  void work.access.check();
+                } catch (e) {
+                  setError(errorMessage(e));
+                  void work.refresh();
+                } finally {
+                  work.setStarting(false);
+                }
+              }}
+            >
+              <Square size={13} fill="currentColor" />
+            </button>
+          )}
+        </div>
       </div>
-      {space && (
-        <p>
-          {t("仅本次工作可检索", "For this run only, search")}「{sources?.name}
-          」
+      {requestFull && !granted && (
+        <p className="work-warning">
           {t(
-            "，命中片段会发送至所选模型。",
-            " and send matching excerpts to the selected model.",
+            "发送时还需确认完全授权。本对话可直接修改文件、运行命令并操作已授权的应用。",
+            "Full access must be confirmed when sending. This thread can modify files, run commands and control permitted apps.",
           )}
         </p>
       )}
-      {services && (
+      {previewOnly && (
         <p>
           {t(
-            "按空间规则最多检索 12 条线索，可能产生额外用量。",
-            "Up to 12 queries using space settings. Extra usage may apply.",
-          )}
-          {services.embedding && (
-            <>
-              {" "}
-              {t("查询词发送至向量服务", "Queries to embedding service")}{" "}
-              {services.embeddingModel} · {services.embedding}
-            </>
-          )}
-          {services.rerank && (
-            <>
-              {" "}
-              {t(
-                "查询词与候选片段发送至重排服务",
-                "Queries and candidate excerpts to reranker",
-              )}{" "}
-              {services.rerankModel} · {services.rerank}
-            </>
-          )}
-        </p>
-      )}
-      {review && (
-        <p>
-          {t(
-            "由同一模型分别核对事实和反例，另用至多 2 次复核请求。",
-            "The same model reviews facts and counterexamples in up to two separate requests.",
+            "Enter 停止本轮并调整。⌘ / Ctrl + Enter 排队。已执行的操作会保留。",
+            "Enter stops this turn and steers. ⌘ / Ctrl + Enter queues. Existing changes are kept.",
           )}
         </p>
       )}
@@ -588,22 +852,6 @@ export default function WorkComposer({
           )}
         </p>
       )}
-      {web && (
-        <p>
-          {t(
-            "请把公开网页地址写在工作目标中。读取时会访问这些网站。",
-            "Include public URLs in your goal. These websites will be contacted.",
-          )}
-        </p>
-      )}
-      {!!files.length && (
-        <p>
-          {t(
-            "支持 UTF-8 的 MD、TXT、CSV。长文先读片段，按需检索全文。",
-            "UTF-8 MD, TXT or CSV. The model can search beyond the opening excerpts.",
-          )}
-        </p>
-      )}
       {!goalOK && goal.length > 8000 && (
         <p role="alert">
           {t(
@@ -620,117 +868,358 @@ export default function WorkComposer({
           )}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      <section className="work-access">
-        <div className="work-buttons">
-          <strong>
-            <ShieldCheck size={16} />
-            {t("本次权限", "Permissions")}
-          </strong>
-          <div
-            className="work-choice"
-            role="group"
-            aria-label={t("本次权限", "Permissions")}
-          >
-            {(["read", "ask", "full"] as const).map((mode, i) => (
+      {error && (
+        <p role="alert">
+          {error}
+          {!model?.model && (
+            <button onClick={configure}>
+              {t("配置模型", "Configure model")}
+            </button>
+          )}
+        </p>
+      )}
+      {work.access?.error && granted && (
+        <p role="alert">
+          {work.access.error}
+          <button onClick={() => void work.access.check()}>
+            {t("重新检查", "Check again")}
+          </button>
+        </p>
+      )}
+
+      {dialog === "tools" && (
+        <WorkDialog title={addLabel} close={close}>
+          <div className="work-buttons work-tools">
+            <button
+              onClick={() => {
+                close();
+                void pick();
+              }}
+              disabled={locked || files.length >= 5}
+              title={t(
+                "最多 5 个 UTF-8 文件，单个不超过 256 KB",
+                "Up to 5 UTF-8 files, 256 KB each",
+              )}
+            >
+              <Paperclip size={15} />
+              {t("本机文件", "Files")}
+            </button>
+            {sources && (
               <button
-                key={mode}
                 disabled={locked}
-                aria-pressed={mode === permission}
-                onClick={() => permissions(mode)}
+                onClick={() => {
+                  close();
+                  setPicker(true);
+                }}
               >
-                {
-                  [
-                    t("仅分析", "Analyze only"),
-                    t("确认后执行", "Review first"),
-                    t("授权自动执行", "Allow automation"),
-                  ][i]
-                }
+                <BookOpen size={15} />
+                {t("空间文档", "Documents")}
               </button>
-            ))}
+            )}
+            {!showText && (
+              <button
+                disabled={locked}
+                onClick={() => {
+                  close();
+                  setShowText(true);
+                }}
+              >
+                <Clipboard size={15} />
+                {t("粘贴资料", "Paste text")}
+              </button>
+            )}
+            <button
+              aria-pressed={web}
+              disabled={locked}
+              onClick={() => change({ web: !web })}
+            >
+              <Globe2 size={15} />
+              {t("读取链接", "Read links")}
+              {web && <Check size={13} />}
+            </button>
           </div>
-        </div>
-        {full && (
-          <div className="work-checks">
-            {types.map((kind) => (
-              <label key={kind}>
+          {web && (
+            <p>
+              {t(
+                "请把公开网页地址写在工作目标中。读取时会访问这些网站。",
+                "Include public URLs in your goal. These websites will be contacted.",
+              )}
+            </p>
+          )}
+          {!!files.length && (
+            <p>
+              {t(
+                "支持 UTF-8 的 MD、TXT、CSV。长文先读片段，按需检索全文。",
+                "UTF-8 MD, TXT or CSV. The model can search beyond the opening excerpts.",
+              )}
+            </p>
+          )}
+          <div className="work-research">
+            {sources && (
+              <label title={sources.name}>
                 <input
                   type="checkbox"
-                  checked={auto.includes(kind)}
+                  checked={!!space}
                   disabled={locked}
-                  onChange={(e) =>
-                    setAuto(
-                      e.target.checked
-                        ? [...auto, kind]
-                        : auto.filter((it) => it !== kind),
-                    )
-                  }
+                  onChange={(e) => {
+                    setSpace(e.target.checked ? sources.root : undefined);
+                    setSemantic(false);
+                    setDeep(false);
+                  }}
                 />
-                {kindLabel(kind)}
+                {t("检索当前空间", "Search this space")}
               </label>
-            ))}
+            )}
+
+            {!!space && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={deep}
+                  disabled={locked}
+                  onChange={(e) => setDeep(e.target.checked)}
+                />
+                {t("深度查证", "Deep search")}
+              </label>
+            )}
+            {space && sources?.services && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={semantic}
+                  disabled={locked}
+                  onChange={(e) => setSemantic(e.target.checked)}
+                />
+                {t("沿用空间检索服务", "Use space search services")}
+              </label>
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={review}
+                disabled={locked}
+                onChange={(e) => setReview(e.target.checked)}
+              />
+              {t("独立复核", "Independent review")}
+            </label>
           </div>
-        )}
-        <p>
-          {readOnly
-            ? t(
-                "仅分析资料，返回结论和依据。",
-                "Only analyze sources and return findings.",
-              )
-            : full
-              ? t(
-                  "仅限本次工作。授权后可自动执行勾选的操作，不逐项询问。保存位置和窗口仍由你选择，系统权限另行申请。可随时撤回，已完成的操作会保留。",
-                  "For this run only. After confirmation, checked actions may run automatically. Choose save destinations and windows yourself. System permissions are separate. You can revoke access at any time. Completed changes remain.",
-                )
-              : t(
-                  "写入前可逐项预览和修改，确认后才执行。电脑操作需另选窗口。",
-                  "Review and edit changes before applying them. Desktop actions require a separate window selection.",
-                )}
-        </p>
-      </section>
-      {model?.model ? (
-        <details className="work-model">
-          <summary>
-            <ChevronRight size={14} />
-            {t(
-              "目标和所附资料可能发送至",
-              "Goal and sources may be sent to",
-            )}{" "}
-            <b>{model.model}</b>
-          </summary>
-          <p>
-            {model.name} {model.address}
-          </p>
-          <div className="work-buttons">
-            <button disabled={locked} onClick={() => void probeModel()}>
-              <BadgeCheck size={15} />
-              {pending === "probe"
-                ? t("检测中…", "Checking…")
-                : t("检测工具调用", "Check tools")}
-            </button>
-            <button disabled={locked} onClick={configure}>
-              {t("模型设置", "Model settings")}
+          {space && (
+            <p>
+              {t("仅本次工作可检索", "For this run only, search")}「
+              {sources?.name}」
+              {t(
+                "，命中片段会发送至所选模型。",
+                " and send matching excerpts to the selected model.",
+              )}
+            </p>
+          )}
+
+          {space && deep && (
+            <p>
+              {t(
+                "沿问题编号、名称等线索再查最多两轮。",
+                "Follow names and identifiers for up to two extra rounds.",
+              )}{" "}
+              {services?.rerank
+                ? t(
+                    "将问题与候选原文分轮发给下方重排服务做证据评分，可能增加用量。",
+                    "Questions and candidate text will be sent to the reranker below in multiple rounds, which may incur extra charges.",
+                  )
+                : t(
+                    "未启用重排服务时，仅沿本地词项扩展查找。",
+                    "Without a reranker, expansion uses local terms only.",
+                  )}
+            </p>
+          )}
+          {services && (
+            <p>
+              {t(
+                "按空间规则最多检索 12 条线索，可能产生额外用量。",
+                "Up to 12 queries using space settings. Extra usage may apply.",
+              )}
+              {services.embedding && (
+                <>
+                  {" "}
+                  {t(
+                    "查询词发送至向量服务",
+                    "Queries to embedding service",
+                  )}{" "}
+                  {services.embeddingModel} · {services.embedding}
+                </>
+              )}
+              {services.rerank && (
+                <>
+                  {" "}
+                  {t(
+                    "查询词与候选片段发送至重排服务",
+                    "Queries and candidate excerpts to reranker",
+                  )}{" "}
+                  {services.rerankModel} · {services.rerank}
+                </>
+              )}
+            </p>
+          )}
+          {review && (
+            <p>
+              {t(
+                "由同一模型分别核对事实和反例，另用至多 2 次复核请求。",
+                "The same model reviews facts and counterexamples in up to two separate requests.",
+              )}
+            </p>
+          )}
+
+          <div className="work-buttons work-end">
+            <button className="work-primary" onClick={close}>
+              {t("完成", "Done")}
             </button>
           </div>
+        </WorkDialog>
+      )}
+      {dialog === "permissions" && (
+        <WorkDialog
+          title={t("本次权限", "Permissions")}
+          close={close}
+          busy={work.access.revoking}
+        >
+          <div className="work-grant-options">
+            {(["read", "ask", "computer", "full"] as const).map((k) => {
+              const { Icon, label, help } = options[k];
+              return (
+                <button
+                  key={k}
+                  disabled={
+                    locked ||
+                    (k === "computer" && work.access.supported === false)
+                  }
+                  aria-pressed={k === permission}
+                  aria-label={label}
+                  onClick={() => void permissions(k)}
+                >
+                  <Icon size={17} />
+                  <span>
+                    {label}
+                    <small>
+                      {k === "computer" && work.access.supported === false
+                        ? t(
+                            "完全授权目前仅支持 macOS。",
+                            "Full access currently requires macOS.",
+                          )
+                        : help}
+                    </small>
+                  </span>
+                  {k === permission && <Check size={16} />}
+                </button>
+              );
+            })}
+          </div>
+          {full && (
+            <div className="work-checks">
+              {types.map((kind) => (
+                <label key={kind}>
+                  <input
+                    type="checkbox"
+                    checked={auto.includes(kind)}
+                    disabled={locked}
+                    onChange={(e) =>
+                      setAuto(
+                        e.target.checked
+                          ? [...auto, kind]
+                          : auto.filter((it) => it !== kind),
+                      )
+                    }
+                  />
+                  {kindLabel(kind)}
+                </label>
+              ))}
+            </div>
+          )}
+
           <p>
             {t(
-              "检测最多发起 2 次模型请求，可能消耗额度。只发送随机校验值，不含文档。",
-              "The check may use up to two billable requests with a random test value. No documents are sent.",
+              "完全授权需在发送时确认。只对本机这条对话生效，锁屏、退出或撤销后失效。系统授权和登录仍由你处理。",
+              "Full access requires confirmation on send and ends on lock, quit or revocation. System permissions and sign-in remain yours.",
             )}
           </p>
-          {probe && <p role="status">{probe}</p>}
-        </details>
-      ) : (
-        <div className="work-buttons">
-          <p>{t("先设置默认问答模型", "Set a default chat model first")}</p>
-          <button
-            disabled={locked}
-            className="work-secondary"
-            onClick={configure}
-          >
-            {t("配置模型", "Configure model")}
-          </button>
-        </div>
+          {work.access.system && (
+            <p className="work-system">{work.access.system}</p>
+          )}
+          {work.access.error && <p role="alert">{work.access.error}</p>}
+          <div className="work-buttons work-end">
+            <button onClick={() => void work.access.check()}>
+              {t("重新检查", "Check again")}
+            </button>
+            {granted && (
+              <button onClick={() => void permissions("ask")} disabled={locked}>
+                {t("收回授权", "Revoke access")}
+              </button>
+            )}
+            <button className="work-primary" disabled={locked} onClick={close}>
+              {t("完成", "Done")}
+            </button>
+          </div>
+        </WorkDialog>
+      )}
+      {dialog === "model" && (
+        <WorkDialog
+          title={t("本次模型", "Model for this turn")}
+          close={close}
+          busy={!!pending}
+        >
+          <p>
+            {t(
+              "磁盘容量等本机直查无需模型。其他工作可能将目标、对话上下文、所选资料和工具返回内容发给默认问答模型。",
+              "Disk capacity queries work locally. Other requests may send goals, conversation context, selected materials and tool results to the default chat model.",
+            )}
+          </p>
+          {model?.model ? (
+            <>
+              <strong>{model.model}</strong>
+              <p>
+                {model.name} {model.address}
+              </p>
+              <div className="work-buttons">
+                <button disabled={locked} onClick={() => void probeModel()}>
+                  <BadgeCheck size={15} />
+                  {pending === "probe"
+                    ? t("检测中…", "Checking…")
+                    : t("检测工具调用", "Check tools")}
+                </button>
+                <button
+                  disabled={locked}
+                  onClick={() => {
+                    close();
+                    configure();
+                  }}
+                >
+                  {t("模型设置", "Model settings")}
+                </button>
+              </div>
+              <p>
+                {t(
+                  "检测最多发起 2 次模型请求，可能消耗额度。只发送随机校验值，不含文档。",
+                  "The check may use up to two billable requests with a random test value. No documents are sent.",
+                )}
+              </p>
+              {probe && <p role="status">{probe}</p>}
+            </>
+          ) : (
+            <div className="work-buttons">
+              <p>{t("先设置默认问答模型", "Set a default chat model first")}</p>
+              <button
+                disabled={locked}
+                className="work-secondary"
+                onClick={() => {
+                  close();
+                  configure();
+                }}
+              >
+                {t("配置模型", "Configure model")}
+              </button>
+            </div>
+          )}
+
+          {error && <p role="alert">{error}</p>}
+        </WorkDialog>
       )}
       {picker && sources && (
         <SourcePicker

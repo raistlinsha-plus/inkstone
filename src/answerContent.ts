@@ -13,7 +13,7 @@ export interface AnswerSnapshot {
   workspaceRoot: string;
   scopeLabel: string;
   scopePath: string | null;
-  mode: "keyword" | "hybrid" | "rerank";
+  mode: "keyword" | "hybrid" | "rerank" | "bridges" | "deep";
   model: string;
   createdAt: string;
   finishReason?: string;

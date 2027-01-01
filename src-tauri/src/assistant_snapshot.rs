@@ -75,7 +75,7 @@ pub fn validate_snapshot(path: &Path) -> Result<(), String> {
                 if candidate.model_reference.as_deref().is_some_and(|m| !crate::model_catalog::valid_reference(m)) {
                     return Err("会话候选的模型引用格式无效".into());
                 }
-                if !["keyword", "hybrid", "rerank"].contains(&candidate.requested_mode.as_str()) {
+                if !["keyword", "hybrid", "rerank", "deep", "bridges"].contains(&candidate.requested_mode.as_str()) {
                     return Err("会话检索方式无效".into());
                 }
                 if ![

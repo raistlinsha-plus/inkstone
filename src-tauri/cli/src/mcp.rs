@@ -302,6 +302,12 @@ mod tests {
             assert!(s
                 .process(json!({"jsonrpc":"2.0","method":"notifications/initialized"}))
                 .is_none());
+            let deep = descriptor(tool("deep_search").unwrap(), s.version);
+            assert_eq!(deep["name"], "inkstone_deep_search");
+            assert_eq!(deep["inputSchema"]["required"], json!(["query"]));
+            if expected != LEGACY {
+                assert_eq!(deep["annotations"]["readOnlyHint"], true);
+            }
             let pings = json!([
                 {"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"none"}},
                 {"jsonrpc":"2.0","method":"ping","id":"batch-1"},

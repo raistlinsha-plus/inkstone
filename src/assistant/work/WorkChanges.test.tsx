@@ -174,6 +174,8 @@ test("local change count stays inside secondary work history and skips inactive 
   ipc.mockResolvedValue({ ...view, changed: true, count: 2 });
   const work = {
     draft: { current: {} },
+    threads:new Map([[run.id,[run]]]),
+    access:{active:[]},
     runs: [
       { ...run, watching: true },
       { ...run, id: "foreign", external: "tool", watching: true },

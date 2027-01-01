@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { systemMessage, translate as t } from "../../i18n";
 import { workApi, type Run, type WorkAttachment, type WorkFile } from "./api";
 import "./work.css";
+import "./work-thread.css";
+import { groupTurns, threadId, type QueuedGoal } from "./workThreads";
+import { useComputerAccess } from "./useComputerAccess";
 
 export const runLabel = (status: Run["status"]) =>
   ({
@@ -51,6 +54,8 @@ export type WorkController = ReturnType<typeof useWork>;
 export function useWork(available: boolean) {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState("");
+  const [compact, setCompact] = useState(() => window.innerWidth < 876);
+  const [historyOpen, openHistory] = useState(false);
   const [runs, setRuns] = useState<Run[]>([]);
   const [problem, setProblem] = useState("");
   const [generation, reset] = useState(0);
@@ -58,7 +63,29 @@ export function useWork(available: boolean) {
   const [starting, setStarting] = useState(false);
   const draft = useRef(blankDraft());
   const shown = available && active;
-  const current = runs.find((r) => r.id === selected);
+  useEffect(() => {
+    if (!shown) {
+      openHistory(false);
+      return;
+    }
+    function measure() {
+      setCompact(window.innerWidth < 876);
+      if (window.innerWidth >= 876) openHistory(false);
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [shown]);
+  const threads = useMemo(() => groupTurns(runs), [runs]);
+  const turns = threads.get(selected) ?? [];
+  const current = turns.at(-1);
+  const drafts = useRef(new Map<string, WorkDraft>());
+  const positions = useRef(new Map<string, number>());
+  const queues = useRef(new Map<string, QueuedGoal[]>());
+  const hasPendingDraft = () =>
+    hasDraft(draft.current) ||
+    [...drafts.current.values()].some(hasDraft) ||
+    [...queues.current.values()].some((q) => q.length > 0);
   const sequence = useRef(0);
   const accept = useCallback((run: Run) => {
     ++sequence.current;
@@ -72,7 +99,15 @@ export function useWork(available: boolean) {
   const forget = (id: string) => {
     ++sequence.current;
     setRuns((prev) => prev.filter((r) => r.id !== id));
-    setSelected((prev) => (prev === id ? "" : prev));
+    const removed = runs.find((r) => r.id === id);
+    if (!removed) return;
+    const thread = threadId(removed);
+    if (threads.get(thread)?.length === 1) {
+      setSelected((prev) => (prev === thread ? "" : prev));
+      drafts.current.delete(thread);
+      positions.current.delete(thread);
+      queues.current.delete(thread);
+    }
   };
   const collect = useCallback(async (known?: [string, number][]) => {
     const version = ++sequence.current;
@@ -104,6 +139,7 @@ export function useWork(available: boolean) {
   }, []);
 
   const refresh = useCallback(() => collect(), [collect]);
+  const access = useComputerAccess(shown, refresh);
   useEffect(() => {
     if (!shown) return;
     void refresh();
@@ -143,6 +179,7 @@ export function useWork(available: boolean) {
   };
   const compose = (data: Partial<WorkDraft>) => {
     setActive(true);
+    openHistory(false);
     const next = { ...blankDraft(), ...data };
     if (hasDraft(draft.current)) setIncoming(next);
     else replace(next);
@@ -151,7 +188,20 @@ export function useWork(available: boolean) {
     shown,
     open: setActive,
     current,
-    select: setSelected,
+    threads,
+    turns,
+    drafts,
+    positions,
+    queues,
+    hasPendingDraft,
+    access,
+    compact,
+    historyOpen,
+    openHistory,
+    select: (id: string) => {
+      openHistory(false);
+      setSelected(id);
+    },
     runs,
     accept,
     forget,

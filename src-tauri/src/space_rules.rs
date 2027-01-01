@@ -57,7 +57,7 @@ impl Default for Rules {
 }
 impl Rules {
     pub fn validate(&self) -> Result<(), String> {
-        if !matches!(self.mode.as_str(), "" | "keyword" | "hybrid" | "rerank")
+        if !matches!(self.mode.as_str(), "" | "keyword" | "hybrid" | "rerank" | "deep" | "bridges")
             || !matches!(self.reading_mode.as_str(), "auto" | "grounded" | "mixed")
             || !(1..=60).contains(&self.recall)
             || !(1..=12).contains(&self.limit)
@@ -281,7 +281,9 @@ pub async fn preview_space_retrieval(
     rules.validate()?;
     let (ws, _) = current(&state, &root)?;
     let generation = state.workspace_generation.load(Ordering::SeqCst);
-    let mode = if !remote {
+    let mode = if !remote && matches!(rules.mode.as_str(), "bridges" | "deep") {
+        "bridges"
+    } else if !remote {
         "keyword"
     } else if rules.mode.is_empty() {
         "hybrid"

@@ -82,7 +82,7 @@ export function answerRecord(
   turn: Turn,
   candidate: Candidate,
   root: string,
-  mode: "keyword" | "hybrid" | "rerank",
+  mode: "keyword" | "hybrid" | "rerank" | "bridges" | "deep",
 ): AnswerRecord {
   const r = candidate.response;
   return {
@@ -113,6 +113,8 @@ export function answerRecord(
         candidate.requestedMode ??
         (r?.retrievalMode === "bm25"
           ? "keyword"
+          : r?.retrievalMode === "deep" || r?.retrievalMode === "bridges"
+            ? r.retrievalMode
           : r?.rerankStatus === "applied"
             ? "rerank"
             : r?.retrievalMode === "hybrid"
@@ -223,7 +225,7 @@ export function ConversationTimeline({
 }: {
   conversation: Conversation | null;
   root: string;
-  mode: "keyword" | "hybrid" | "rerank";
+  mode: "keyword" | "hybrid" | "rerank" | "bridges" | "deep";
   busy: boolean;
   switching?: boolean;
   progress?: string;

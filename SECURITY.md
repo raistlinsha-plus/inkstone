@@ -13,3 +13,7 @@ Scoped generation can include limited previous questions and enabled presentatio
 The app constrains Markdown/structured blocks, renderer frames and chart data. Citation identifiers and numeric presence are checks, not proof of semantic truth. Review AI output before using it. Backups validate paths, hashes and database contents and restore to a new directory for preview.
 
 Known dependency findings and the exact scope of checks are recorded in [the public readiness assessment](docs/GITHUB-READINESS-v0.7.md). Passing a scanner does not establish absence of vulnerabilities. Development servers listen on loopback; do not expose them to an untrusted network.
+
+## Mac actions in Work
+
+Review each action by default. Full access is an explicit grant to a local thread. Treat it like giving the selected model a shell with your account privileges. Untrusted pages, documents and tool results can contain malicious instructions. Commands may leave the working directory, change or delete data, start processes, access the network and expose private material. Work history and model replies may contain sensitive information. Revoke access from the title bar or use Control–Option–Command–period to stop. Verify any prior changes and external actions independently. System permissions are managed separately in macOS. External CLI and MCP grants cannot authorize computer tools.
