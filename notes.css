@@ -412,3 +412,20 @@ kbd { font:500 .88em ui-monospace,monospace; background:var(--panel); border:1px
 .revision-sample.applied button{background:#e2ece5;color:#193a2d}
 .revision-sample.applied del{display:none}
 .work-trial .work-modes {flex-wrap:wrap}
+
+/* Follow an issue ID from a meeting note to a retest. */
+#reschedule>div>blockquote {font-size:16px;background:var(--tint);border-radius:0 10px 10px 0}
+.clue-notes {padding:clamp(16px,2vw,30px);background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.clue-question {font-weight:620;background:var(--tint);color:var(--green);padding:10px 16px;border-radius:16px 16px 4px;width:fit-content;margin-left:auto;line-height:1.45;}
+.clue-notes ol {list-style:none;padding:0;margin:16px 0;font-size:15px;line-height:1.5}
+.clue-notes li {position:relative}
+.clue-notes li:not(:last-child)::before {position:absolute;content:"";left:24px;top:29px;bottom:-26px;border-left:1px dashed var(--line);pointer-events:none}
+.clue-notes button {width:100%;text-align:left;display:grid;grid-template-columns:32px 1fr;gap:12px;padding:12px 8px;border-radius:10px;color:var(--muted)}
+.clue-notes button:hover {background:var(--paper)}
+.clue-step {display:grid;place-items:center;position:relative;block-size:32px;border:1px solid var(--line);border-radius:50%;background:var(--panel);font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+.clue-notes [aria-pressed=true] .clue-step {background:var(--green);color:var(--on);border-color:var(--green)}
+.clue-notes b {display:block;color:var(--ink);font-weight:630;margin:2px 0 3px}
+.clue-notes [aria-pressed=true] {color:var(--ink)}
+.clue-notes mark {color:var(--green);background:var(--tint);border-radius:4px;padding:1px 3px;white-space:nowrap}
+.clue-notes #reading-result {font-size:15px;min-height:4.2em;text-wrap:pretty;margin:0;padding:15px 0 0;border-top:1px solid var(--line);color:var(--green);font-weight:550}
+@media(max-width:570px){.clue-notes button{gap:9px;padding:9px 0}.clue-notes li:not(:last-child)::before{left:16px}.clue-notes #reading-result{min-height:5.7em}}

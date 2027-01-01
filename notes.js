@@ -111,3 +111,24 @@
   syncAnchor();
   window.renderPhoto(document.documentElement.lang);
 })();
+
+// A self-contained walkthrough. No queries or visitor data leave this page.
+(() => {
+  const choices = [...document.querySelectorAll('[data-clue]')];
+  const result = document.getElementById('reading-result');
+  if (!result) return;
+  choices.forEach((button, i) => {
+    button.addEventListener('click', () => {
+      for (const choice of choices) choice.setAttribute('aria-pressed', String(choice === button));
+      result.textContent = button.dataset.text;
+    });
+    button.addEventListener('keydown', event => {
+      const delta = {ArrowUp:-1, ArrowDown:1}[event.key];
+      if (!delta) return;
+      event.preventDefault();
+      const next = choices[(i + delta + choices.length) % choices.length];
+      next.focus();
+      next.click();
+    });
+  });
+})();
