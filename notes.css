@@ -429,3 +429,26 @@ kbd { font:500 .88em ui-monospace,monospace; background:var(--panel); border:1px
 .clue-notes mark {color:var(--green);background:var(--tint);border-radius:4px;padding:1px 3px;white-space:nowrap}
 .clue-notes #reading-result {font-size:15px;min-height:4.2em;text-wrap:pretty;margin:0;padding:15px 0 0;border-top:1px solid var(--line);color:var(--green);font-weight:550}
 @media(max-width:570px){.clue-notes button{gap:9px;padding:9px 0}.clue-notes li:not(:last-child)::before{left:16px}.clue-notes #reading-result{min-height:5.7em}}
+
+/* The download and the Homebrew tap share a notarized disk image. */
+.install-options{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:center;gap:2px 12px;margin:14px auto 0}
+.install-options .requirements{margin:0}
+.brew-jump{font-size:13px;white-space:nowrap}
+#homebrew{margin:28px auto 0;max-width:584px}
+#brew-heading{margin:0 0 9px;font-size:15px;font-weight:600}
+.brew-command{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 16px;text-align:left}
+#brew-command{flex:1;min-width:0;text-wrap:balance;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#brew-copy{min-height:42px;min-width:78px;border-radius:8px;background:var(--tint);color:var(--green);font-size:14px;font-weight:600}
+#brew-copy:hover{box-shadow:inset 0 0 0 1px var(--green)}
+#brew-hint,#homebrew>a{font-size:14px;margin-top:8px}
+#brew-hint:empty{display:none}
+#homebrew>a{display:inline-block}
+@media(max-width:570px){
+  .brew-jump{font-size:12px}
+  .brew-command{padding-left:12px}
+  #brew-command{font-size:13px}
+  #brew-copy{min-width:64px;min-height:44px}
+}
+@media(max-width:370px){
+  .brew-command{flex-direction:column;align-items:stretch;padding:10px;text-align:center}
+}

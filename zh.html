@@ -30,10 +30,10 @@
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="inkstone.png">
 <script src="routes.js"></script>
-<link rel="stylesheet" href="notes.css?v=494">
+<link rel="stylesheet" href="notes.css?v=494-brew">
 <link rel="stylesheet" href="photo.css">
 <script defer src="photo.js"></script>
-<script defer src="notes.js?v=494"></script>
+<script defer src="notes.js?v=494-brew"></script>
 </head>
 <body>
 <a href="#main" class="skip">跳到正文</a>
@@ -57,7 +57,7 @@
 <h1><span>问完，</span><wbr><em>接着做。</em></h1>
 <p>在 Mac 上读书、写笔记、查原文。<br>把下一步交给工作助手，随时接着聊。</p>
 <div class="buttons"><a href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.4/Inkstone-v4.9.4-macos-arm64-notarized.dmg" class="solid"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载 Mac 版</a><a class="outline" href="#whats-new">试试查证<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
-<a class="requirements" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">4.9.4 · Apple Silicon · <span>macOS 13+</span> · <span>已公证 · 安装说明</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+<div class="install-options"><a class="requirements" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">4.9.4 · Apple Silicon · <span>macOS 13+</span> · <span>已公证</span></a><a class="brew-jump" href="#homebrew">Homebrew <span aria-hidden="true">↓</span></a></div>
 </div>
 <figure id="screens">
  <div role="group" aria-label="界面预览" class="tray"><button type="button" data-img="downloads/v494/work-zh-CN.png" data-description="工作 · 沿用原对话，核对来源后继续起草通知。虚构资料与模拟结果。" aria-pressed="true" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12q9 4 18 0M12 13v3"/></svg>工作</button><button type="button" data-img="downloads/v491/beside-zh-CN.png" data-description="4.9.1 示例 · 在「沿海散记」里并排打开书摘和拍摄手记。两篇稿子各自保存。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 3v18"/></svg>文档</button><button type="button" data-img="downloads/v491/files-zh-CN.png" data-description="4.9.1 示例 · 电子书和 Markdown 并列显示。按名称、作者或位置找文件。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h12v13H8zM4 8v12h12"/></svg>文件</button><button type="button" data-img="downloads/v491/shelf-zh-CN.png" data-description="4.9.1 示例 · 从书架接着读。移出书架后，文件和笔记都会保留。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q6 3 3 5v14q5-2 9 0 4-2 9 0V5q-5-2-9 1v13"/></svg>书架</button><button type="button" data-img="downloads/v493/work-chat-zh-CN.png" data-description="问答与工作并排，历史会话保留在第二栏。示例数据。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>问答</button><button type="button" data-img="downloads/v491/models-zh-CN.png" data-description="4.9.1 示例 · 先选服务商，再测试连接、发现模型。这里展示的是示例配置。" aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h8m4 0h6m-18 10h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>模型</button></div>
@@ -233,6 +233,15 @@
 <section id="get" class="wrap ending"><h2>从第一篇笔记开始</h2>
 <p>读电子书、写笔记、搜关键词、记任务和看日历都不需要配置模型。<br>想用 AI 时，再连接自己选择的服务。</p>
 <div class="buttons"><a class="solid" href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.4/Inkstone-v4.9.4-macos-arm64-notarized.dmg"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>下载 Mac 版</a><a class="outline" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">安装与校验<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<section id="homebrew" aria-labelledby="brew-heading">
+  <h3 id="brew-heading">用 Homebrew 安装</h3>
+  <div class="brew-command">
+    <code id="brew-command">brew install --cask raistlinsha-plus/tap/inkstone</code>
+    <button type="button" hidden id="brew-copy" data-done="已复制" data-manual="已选中命令，请按 ⌘C 复制。" aria-live="polite">复制</button>
+  </div>
+  <p id="brew-hint" role="status"></p>
+  <a href="https://github.com/raistlinsha-plus/homebrew-tap#readme">从手动安装切换与后续更新 <span aria-hidden="true">↗</span></a>
+</section>
 <div class="facts">
 <details><summary>「授权自动执行」和「完全授权」有什么区别？</summary><p>自动执行仅限这次勾选的事项。完全授权需要在本机确认，对当前工作对话有效。它可以运行命令、联网，也可能操作已登录的应用或删除空间外的文件。修改可能无法撤销。撤回、锁屏、切换空间或退出后需要重新授权。系统辅助功能权限需在系统设置中单独管理。</p></details>
 <details><summary>「仅分析」会调用模型吗？</summary><p>直接查询启动磁盘无需模型。其他工作可能将目标与所选资料发给问答模型并计费。「仅分析」不会写入。启用深度查证的重排服务后，最多额外请求 18 次。CLI 和 MCP 的本地多跳仅在连接允许的资料范围查找，无法取得电脑授权。</p></details>

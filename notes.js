@@ -132,3 +132,30 @@
     });
   });
 })();
+
+(() => {
+  const button = document.getElementById('brew-copy');
+  const code = document.getElementById('brew-command');
+  const hint = document.getElementById('brew-hint');
+  if (!code || !button || !hint) return;
+  const label = button.textContent;
+  let reset;
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    clearTimeout(reset);
+    hint.textContent = '';
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = button.dataset.done;
+      reset = setTimeout(() => { button.textContent = label; }, 2000);
+    } catch {
+      button.textContent = label;
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      hint.textContent = button.dataset.manual;
+    }
+  });
+})();
