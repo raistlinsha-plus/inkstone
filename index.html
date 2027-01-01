@@ -4,36 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'">
-<title>Inkstone 4.9.4 · Local notes and AI for Mac</title>
-<meta name="description" content="Write notes and read EPUBs offline. Trace an issue across documents, check free disk space and give the assistant permission to work on your Mac.">
+<title>Inkstone 4.9.6 · Local notes, research and AI revisions for Mac</title>
+<meta name="description" content="Organize notes into Wiki drafts and a graph offline on Mac. Compare a new notice with an existing event or draft, then approve each change in Work.">
 <link rel="canonical" href="https://raistlinsha-plus.github.io/inkstone/">
 <link rel="alternate" hreflang="zh-CN" href="https://raistlinsha-plus.github.io/inkstone/zh.html">
 <link rel="alternate" hreflang="en" href="https://raistlinsha-plus.github.io/inkstone/">
 <link rel="alternate" hreflang="x-default" href="https://raistlinsha-plus.github.io/inkstone/">
-<meta name="theme-color" content="#f9f9f4">
+<meta name="theme-color" content="#f9f9f4" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#14231f" media="(prefers-color-scheme:dark)">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://raistlinsha-plus.github.io/inkstone/">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="zh_CN">
-<meta property="og:title" content="Inkstone 4.9.4 · Local notes and AI for Mac">
-<meta property="og:description" content="Write notes and read EPUBs offline. Trace an issue across documents, check free disk space and give the assistant permission to work on your Mac.">
-<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share-en.png">
+<meta property="og:title" content="Inkstone 4.9.6 · Local notes, research and AI revisions for Mac">
+<meta property="og:description" content="Organize notes into Wiki drafts and a graph offline on Mac. Compare a new notice with an existing event or draft, then approve each change in Work.">
+<meta property="og:image" content="https://raistlinsha-plus.github.io/inkstone/share-en.png?v=496">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Inkstone 4.9.4 Work mode reviewing a sample reading group schedule">
+<meta property="og:image:alt" content="Inkstone 4.9.6 · Comparing two dates for the spring book club">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Inkstone 4.9.4 · Local notes and AI for Mac">
-<meta name="twitter:description" content="Write notes and read EPUBs offline. Trace an issue across documents, check free disk space and give the assistant permission to work on your Mac.">
-<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share-en.png">
-<meta name="twitter:image:alt" content="Inkstone 4.9.4 Work mode reviewing a sample reading group schedule">
+<meta name="twitter:title" content="Inkstone 4.9.6 · Local notes, research and AI revisions for Mac">
+<meta name="twitter:description" content="Organize notes into Wiki drafts and a graph offline on Mac. Compare a new notice with an existing event or draft, then approve each change in Work.">
+<meta name="twitter:image" content="https://raistlinsha-plus.github.io/inkstone/share-en.png?v=496">
+<meta name="twitter:image:alt" content="Inkstone 4.9.6 · Comparing two dates for the spring book club">
 <meta property="og:site_name" content="Inkstone">
 <link rel="icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="inkstone.png">
 <script src="routes.js"></script>
-<link rel="stylesheet" href="notes.css?v=494-brew">
+<link rel="stylesheet" href="notes.css?v=496">
 <link rel="stylesheet" href="photo.css">
 <script defer src="photo.js"></script>
-<script defer src="notes.js?v=494-brew"></script>
+<script defer src="notes.js?v=496"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
@@ -46,7 +47,7 @@
  <a class="wide" href="#library">Graph & wiki</a>
  <a class="wide" href="#week">Calendar</a>
  <a class="wide" href="#pet">Mini assistant</a>
- <a class="wide secondary" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#local-study">Guide</a>
+ <a class="wide secondary" href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#local-study">Guide</a>
  <a href="https://github.com/raistlinsha-plus/inkstone">GitHub<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
  <a class="switch" id="lang" href="zh.html" hreflang="zh-CN"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h11M7 2v3M4 8q2 5 7 7M11 5q-1 8-9 12M12 21l5-12 5 12m-8-4h6"/></svg>中文</a>
  </nav>
@@ -54,25 +55,83 @@
 <main id="main">
 <section class="masthead">
 <div class="intro">
-<h1><span>Ask once.</span> <em>Keep going.</em></h1>
-<p>Read, write and check your sources on Mac.<br> Ask your assistant to take the next step in the same thread.</p>
-<div class="buttons"><a href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.4/Inkstone-v4.9.4-macos-arm64-notarized.dmg" class="solid"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download for Mac</a><a class="outline" href="#whats-new">Trace a clue<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
-<div class="install-options"><a class="requirements" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">4.9.4 · Apple Silicon · <span>macOS 13+</span> · <span>Notarized</span></a><a class="brew-jump" href="#homebrew">Homebrew <span aria-hidden="true">↓</span></a></div>
+<h1><span>Plans change.</span> <em>Edit in place.</em></h1>
+<p>Read, write and organize notes offline on your Mac.<br> Let AI compare a notice with your event or draft. You approve each edit.</p>
+<div class="buttons"><a href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.6/Inkstone-v4.9.6-macos-arm64-notarized.dmg" class="solid"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download for Mac</a><a class="outline" href="#whats-new">Try an edit<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<div class="install-options"><a class="requirements" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">4.9.6 · Apple Silicon · <span>macOS 13+</span> · <span>Notarized</span></a><a class="brew-jump" href="#homebrew">Homebrew <span aria-hidden="true">↓</span></a></div>
 </div>
 <figure id="screens">
- <div role="group" aria-label="Screenshots" class="tray"><button type="button" data-img="downloads/v494/work-en.png" data-description="Work · Check sources and draft a notice in the same thread. Fictional data and simulated replies." aria-pressed="true" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12q9 4 18 0M12 13v3"/></svg>Work</button><button type="button" data-img="downloads/v491/beside-en.png" data-description="4.9.1 sample · Read a passage beside your shot list in the same space. Both notes save independently." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 3v18"/></svg>Docs</button><button type="button" data-img="downloads/v491/files-en.png" data-description="4.9.1 sample · Find EPUBs alongside Markdown files. Search by name, author or location." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h12v13H8zM4 8v12h12"/></svg>Files</button><button type="button" data-img="downloads/v491/shelf-en.png" data-description="4.9.1 sample · Pick up where you left off. Hiding a book from the shelf keeps its file and notes." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q6 3 3 5v14q5-2 9 0 4-2 9 0V5q-5-2-9 1v13"/></svg>Books</button><button type="button" data-img="downloads/v493/work-chat-en.png" data-description="Chat and Work sit side by side. Your conversations stay in the second column. Sample data." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>Chat</button><button type="button" data-img="downloads/v491/models-en.png" data-description="4.9.1 sample · Choose a provider, check its connection and explore models. Shown with a sample configuration." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h8m4 0h6m-18 10h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>Models</button></div>
- <div class="frame"><div class="titlebar"><span class="lights" aria-hidden="true"></span><b>Inkstone</b><a id="zoom" target="_blank" rel="noopener" title="Full size" aria-label="Full size" href="downloads/v494/work-en.png"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4h5v5M4 9V4h5m11 11v5h-5M9 20H4v-5"/></svg></a></div>
- <a class="stage" id="full" target="_blank" rel="noopener" href="downloads/v494/work-en.png"><img id="shot" alt="Work · Check sources and draft a notice in the same thread. Fictional data and simulated replies." width="1440" height="900" src="downloads/v494/work-en.png" fetchpriority="high"></a></div>
- <figcaption aria-live="polite" id="caption">Work · Check sources and draft a notice in the same thread. Fictional data and simulated replies.</figcaption>
+ <div role="group" aria-label="Screenshots" class="tray"><button type="button" data-img="downloads/v496/work-en.png" data-description="4.9.6 Work example · Choose Plans changed and paste the new book club notice. Fictional content and model." aria-pressed="true" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12q9 4 18 0M12 13v3"/></svg>Work</button><button type="button" data-img="downloads/v491/beside-en.png" data-description="4.9.1 sample · Read a passage beside your shot list in the same space. Both notes save independently." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM10 3v18"/></svg>Docs</button><button type="button" data-img="downloads/v491/files-en.png" data-description="4.9.1 sample · Find EPUBs alongside Markdown files. Search by name, author or location." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h12v13H8zM4 8v12h12"/></svg>Files</button><button type="button" data-img="downloads/v491/shelf-en.png" data-description="4.9.1 sample · Pick up where you left off. Hiding a book from the shelf keeps its file and notes." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q6 3 3 5v14q5-2 9 0 4-2 9 0V5q-5-2-9 1v13"/></svg>Books</button><button type="button" data-img="downloads/v493/work-chat-en.png" data-description="4.9.3 sample · Chat and Work sit side by side. Your conversations stay in the second column. Sample data." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8m-8 4h5"/></svg>Chat</button><button type="button" data-img="downloads/v491/models-en.png" data-description="4.9.1 sample · Choose a provider, check its connection and explore models. Shown with a sample configuration." aria-pressed="false" aria-controls="shot"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h8m4 0h6m-18 10h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>Models</button></div>
+ <div class="frame"><div class="titlebar"><span class="lights" aria-hidden="true"></span><b>Inkstone</b><a id="zoom" target="_blank" rel="noopener" title="Full size" aria-label="Full size" href="downloads/v496/work-en.png"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4h5v5M4 9V4h5m11 11v5h-5M9 20H4v-5"/></svg></a></div>
+ <a class="stage" id="full" target="_blank" rel="noopener" href="downloads/v496/work-en.png"><img id="shot" alt="4.9.6 Work example · Choose Plans changed and paste the new book club notice. Fictional content and model." width="2040" height="1287" src="downloads/v496/work-en.png" fetchpriority="high"></a></div>
+ <figcaption aria-live="polite" id="caption">4.9.6 Work example · Choose Plans changed and paste the new book club notice. Fictional content and model.</figcaption>
 </figure>
 </section>
-<div id="features" class="wrap jump"><a href="#whats-new">New in 4.9.4</a><a href="#access">Computer access</a><a href="#reschedule">Reschedule</a><a href="#books">Try an EPUB</a><a href="#cards">Cards</a><a href="#photo">Ask your notes</a><a href="#library">Search, graph & wiki</a><a href="#week">Tasks & calendar</a><a href="#pet">Mini assistant</a><a href="#models">Models</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/PRODUCT.en.md">All features<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div>
+<div id="features" class="wrap jump"><a href="#whats-new">New in 4.9.6</a><a href="#organize">Organize notes</a><a href="#trace">Follow a clue</a><a href="#access">Computer access</a><a href="#reschedule">Templates</a><a href="#books">Try an EPUB</a><a href="#cards">Cards</a><a href="#photo">Ask your notes</a><a href="#library">Search, graph & wiki</a><a href="#week">Tasks & calendar</a><a href="#pet">Mini assistant</a><a href="#models">Models</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/PRODUCT.en.md">All features<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a></div>
 <section id="whats-new" class="wrap spread release-overview">
- <div><p class="sectiontag">Inkstone 4.9.4 · Build 10358</p>
+ <div>
+  <p class="sectiontag">Inkstone 4.9.6 · Build 10360</p>
+  <h2>One new date. <br>Two places to check.</h2>
+  <p>Choose <strong>Plans changed</strong> in Work. Paste the notice, check the model and sources, then send. Choose <strong>Link a personal item</strong> and find the event. Compare the times and rooms before you save.</p>
+  <p>For the announcement, choose <strong>Revise a draft</strong> and link the paragraph. Confirm each change separately. Return to pending work in <strong>Needs attention</strong>.</p>
+  <nav aria-label="Release information"><a href="downloads/v496/compare-en.png" target="_blank" rel="noopener">See the in-app comparison ↗</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">Release notes ↗</a></nav>
+ </div>
+ <figure>
+  <div class="change-demo">
+   <header><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4M8 15l3 3 5-5"/></svg>Venue notice · March 2027</header>
+   <blockquote>The spring book club will meet on March 21 from 3 to 5 pm in the upstairs reading room.</blockquote>
+   <div role="group" aria-label="Choose a linked original" class="change-tabs" hidden>
+    <button type="button" aria-controls="edit-event" aria-pressed="true">Calendar event</button>
+    <button type="button" aria-controls="edit-note" aria-pressed="false">Brief paragraph</button>
+   </div>
+    <section id="edit-event" class="change-pane">
+     <h3>Spring book club · Shanghai time</h3>
+     <div class="change-lines">
+      <div><b>Before</b><del>Fri, Mar 19 · 14:00–16:00 · <span class="place">Ground floor hall</span></del></div>
+      <div><b data-saved="Saved">Proposed</b><ins>Sun, Mar 21 · 15:00–17:00 · <span class="place">Upstairs reading room</span></ins></div>
+     </div>
+     <small>Note kept · Volunteers arrive 30 minutes early.</small>
+     <div class="change-actions" hidden>
+      <button type="button" data-undo="Undo edit">Update this item</button>
+      <output data-saved="Updated 1 · Added 0" data-undone="Undone · Original restored">Awaiting review</output>
+     </div>
+    </section>
+    <section id="edit-note" class="change-pane">
+     <h3>Brief.md · Line 6</h3>
+     <div class="change-lines">
+      <div><b>Before</b><del>Join us on Friday at 2 pm in the ground floor hall.</del></div>
+      <div><b data-saved="Saved">Proposed</b><ins>Join us on Sunday at 3 pm in the upstairs reading room.</ins></div>
+     </div>
+     <small>The reading list and volunteer assignments stay as written.</small>
+     <div class="change-actions" hidden>
+      <button type="button" data-undo="Undo edit">Update this item</button>
+      <output data-saved="Updated 1 · Added 0" data-undone="Undone · Original restored">Awaiting review</output>
+     </div>
+    </section>
+  </div>
+  <figcaption>Switch items to try an edit or undo it. This fictional demo uses no model and never touches your calendar or files.</figcaption>
+ </figure>
+</section>
+<section id="organize" class="wrap spread reverse release-overview">
+ <div>
+  <p class="sectiontag">Work · Local organization</p>
+  <h2>Review a few notes. <br>Come back tomorrow.</h2>
+  <p>Select up to 10,000 saved Markdown or plain text notes and choose <strong>Organize knowledge</strong>. Review up to 20 at a time, offline. Return to the same space after restarting to resume an unchanged batch.</p>
+  <p>Check each quote and line number. Save selected facts to the graph and properties. Wiki drafts wait for publication. Take up to 12 excerpts into Work and check what you send.</p>
+  <p>Type <kbd>/</kbd> to choose from ten built-in skills and keep your draft and references.</p>
+  <nav aria-label="Note samples"><a href="downloads/v496/club-en.zip" download>Get the three book club notes · ZIP ↓</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/DELIVERY-v4.9.6.en.md">Read the guide ↗</a></nav>
+ </div>
+ <figure>
+  <a href="downloads/v496/wiki-en.png" target="_blank" rel="noopener"><img src="downloads/v496/wiki-en.png" alt="Review Wiki drafts beside their source references and line numbers" width="2160" height="1362" loading="lazy"></a>
+  <figcaption>4.9.6 preview · Fictional notes and simulated results. Click to enlarge.</figcaption>
+ </figure>
+</section>
+<section id="trace" class="wrap spread release-overview">
+ <div><p class="sectiontag">4.9.4 example · Local multi-hop</p>
   <h2>Why the delay? <br>Follow the ID.</h2>
   <p>The meeting notes give you an issue ID. Use Local multi-hop to follow it to the bug report and on to the retest. Open each source to read the original.</p>
   <p>In Work, select your space and turn on Deep search. It follows up to two more links locally. If you also enable reranking, the service receives your question and candidate passages and may charge for each batch.</p>
-  <nav aria-label="Try it yourself"><a href="downloads/v494/sources-en.zip" download>Get the three notes · ZIP ↓</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">Release notes ↗</a></nav>
+  <nav aria-label="Try it yourself"><a href="downloads/v494/sources-en.zip" download>Get the issue notes · ZIP ↓</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">Release notes ↗</a></nav>
  </div>
  <figure>
   <div class="clue-notes">
@@ -90,21 +149,21 @@
 <section id="access" class="wrap spread reverse pair">
  <div><p class="sectiontag">Work · Computer access</p>
   <h2>Will another <br>30 GB fit?</h2>
-  <p>Ask Work how much disk space is left, then follow up with “Can I fit another 30 GB?” Inkstone checks your startup disk again for each answer. No model required.</p>
+  <p>Choose Local queries only to check storage and battery health together, then ask “Will another 30 GB fit?” Inkstone checks the disk again. Battery data depends on your Mac. Neither check needs a model.</p>
   <p>To do more, connect a model and start with Review first. The assistant can inspect windows, work with files and run commands. Your model may receive the results.</p>
   <p>Full access lets this thread act as your Mac user. It can overwrite files and send data online. Use it only for trusted tasks. Revoke in the title bar or press ⌃⌥⌘. to stop.</p>
-  <p><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/EXTERNAL-TOOLS.en.md">Set separate document limits for CLI and MCP ↗</a></p>
+  <p><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/EXTERNAL-TOOLS.en.md">Set separate document limits for CLI and MCP ↗</a></p>
  </div>
  <figure class="view-pair" data-demo="run-demo">
    <a target="_blank" rel="noopener" href="downloads/v494/storage-en.png"><img src="downloads/v494/storage-en.png" alt="Check the startup disk in a Work thread" loading="lazy" width="1320" height="824"></a>
-   <figcaption><button type="button" id="run-demo" data-other="downloads/v494/sources-en.png" data-next="See source review" data-prev="See disk capacity" hidden>See source review</button><span>Simulated data · Click to enlarge</span></figcaption>
+   <figcaption><button type="button" id="run-demo" data-other="downloads/v494/sources-en.png" data-next="See source review" data-prev="See disk capacity" hidden>See source review</button><span>4.9.4 sample · Click to enlarge</span></figcaption>
  </figure>
 </section>
 <section id="reschedule" class="wrap spread release-overview">
- <div><p class="sectiontag">Work templates · Reading group</p>
+ <div><p class="sectiontag">4.9.3 example · Work templates</p>
   <h2>Plans change. <br>Keep one event.</h2><p>Bring a passage from Chat and check your notes. When the venue sends another update, reopen the original work and correct the same calendar entry.</p>
   <p>Start with the two sample notes. Then try “Latest update” in the example and apply just the time change.</p><blockquote>Use the venue confirmation to write a report on what changed. Add a task to revise the poster, put the meeting on my calendar and draft a notice for TextEdit.</blockquote>
-  <nav aria-label="Work example"><a href="downloads/v493/correction-en.png" target="_blank" rel="noopener">See the changes ↗</a><a href="downloads/v493/inkstone-4.9.3-en.mp4" target="_blank" rel="noopener">Watch 4.9.3 · 24s ↗</a><a href="downloads/v492/reading-group-en.zip" download>Get the notes · ZIP ↓</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">4.9.4 release notes ↗</a></nav>
+  <nav aria-label="Work example"><a href="downloads/v493/correction-en.png" target="_blank" rel="noopener">4.9.3 comparison ↗</a><a href="downloads/v493/inkstone-4.9.3-en.mp4" target="_blank" rel="noopener">Watch 4.9.3 · 24s ↗</a><a href="downloads/v492/reading-group-en.zip" download>4.9.2 notes · ZIP ↓</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">4.9.6 release notes ↗</a></nav>
  </div>
  <figure>
   <div class="work-trial">
@@ -137,7 +196,7 @@
   <h2>From a line in a book <br>to a shot list.</h2>
   <p>Open the sample in Books. Highlight the line about the stone steps and jot down the shot you have in mind. Reopen it from Docs → All files to resume at the same spot.</p>
   <p>Export reading notes as Markdown. Open them beside your shot list. The gear next to a space opens its sources, index and chat settings.</p>
-  <nav aria-label="Release information"><a href="downloads/v491/inkstone-en.mp4">Watch the 4.9.1 reading tour ↗</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">4.9.4 release notes ↗</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/HISTORY.md">Project history ↗</a></nav>
+  <nav aria-label="Release information"><a href="downloads/v491/inkstone-en.mp4">Watch the 4.9.1 reading tour ↗</a><a href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">4.9.6 release notes ↗</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/HISTORY.md">Project history ↗</a></nav>
  </div>
  <figure>
   <div class="reader-sample">
@@ -184,33 +243,33 @@
   <figcaption>Switch modes to see what stays the same. <a href="downloads/notes-480-en.zip" download>Download sample notes ↓</a></figcaption>
  </figure>
 </section>
-<section id="photo" class="wrap"><noscript>Enable JavaScript for the interactive example. <a href="downloads/v491/chat-en.png">View an example answer</a></noscript></section>
-<div class="takeaway wrap"><a href="downloads/inkstone-photo-en.zip" download><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download both Markdown notes</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/QUICKSTART.en.md#ask-your-own-question">Ask on your Mac · Guide<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<section id="photo" class="wrap"><noscript>Enable JavaScript for the interactive example. <a href="downloads/v491/chat-en.png">View a 4.9.1 example answer</a></noscript></section>
+<div class="takeaway wrap"><a href="downloads/inkstone-photo-en.zip" download><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download both Markdown notes</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/QUICKSTART.en.md#ask-your-own-question">Ask on your Mac · Guide<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
 <p class="wrap import-tip">Unzip and import both notes into one space. Skip to step 1 in the linked guide.</p>
 <section id="library" class="wrap spread">
  <div><p class="sectiontag">Search & organize · Reading notes</p>
  <h2>Remember the plot, <br>but not the title?</h2>
- <p>Select a passage and press ⇧⌘J to <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#reading-notes">save a thought</a>. When you find that note again, follow its link back to the original lines.</p>
- <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#organize-an-existing-collection">Explore the guide<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+ <p>Select a passage and press ⇧⌘J to <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#reading-notes">save a thought</a>. When you find that note again, follow its link back to the original lines.</p>
+ <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#organize-an-existing-collection">Explore the guide<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
  <div class="shelf"><div role="group" aria-label="Reading examples" class="modes"><button data-book="0" aria-controls="book0" aria-pressed="true">Keywords</button><button data-book="1" aria-controls="book1" aria-pressed="false">Meaning</button><button data-book="2" aria-controls="book2" aria-pressed="false">Properties & graph</button><button data-book="3" aria-controls="book3" aria-pressed="false">Wiki</button></div><div aria-live="polite"><div id="book0" class="passage" ><p>Remember “Under the Seas”? Local keyword search (BM25) can find the passage offline.</p><blockquote><strong>Twenty Thousand Leagues Under the Seas</strong><span>The moment we met Captain Nemo, I wanted to know why he chose to live under the sea.</span></blockquote></div><div id="book1" class="passage" hidden><p>Only recall a story about travelling in a submarine? Connect an embedding model to search by meaning.</p><blockquote><strong>A submarine voyage</strong><span>The Nautilus sets out across the Pacific. This is where I got my map out.</span></blockquote></div><div id="book2" class="passage" hidden><p>Extract titles and authors. Check the lines, then follow a link to other books by the same writer.</p><blockquote><strong>Jules Verne</strong><span>Verne wrote both Twenty Thousand Leagues Under the Seas and Around the World in Eighty Days.</span></blockquote></div><div id="book3" class="passage" hidden><p>Choose a few reading notes. Let AI draft a topic page and check the references before saving it to your space.</p><blockquote><strong>Travels in fiction</strong><span>Fogg is racing the clock. Captain Nemo wants to get as far from land as possible.</span></blockquote></div></div><small>Sample notes · Choose an option above. No model calls.</small></div>
 </section>
 <section id="week" class="wrap spread reverse">
 <div><p class="sectiontag">Tasks & calendar</p><h2>Friday night. <br>Charge the camera.</h2>
 <p>Open Tasks or Calendar to add personal items without choosing a space. Drag a task from a note onto the week and check it off to update the original. Filter by source in List, Board, Gantt or Calendar.</p>
 <p>Open Source notices to inspect, dismiss or restore a calendar warning.</p>
-<a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#tasks-and-calendar">Plan your week<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#tasks-and-calendar">Plan your week<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
 <div class="planner"><div class="weekhead"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4m-9 8h2m3 0h2"/></svg>Weekend photo walk<small>Example</small></div><div class="schematic"><b>Fri</b><time>20:00</time><span><input type="checkbox" id="charge"><label for="charge">Charge the camera</label></span><b>Sat</b><time>15:30</time><span>Meet under the station clock</span><b></b><time>18:10</time><span>Photograph the sunset</span></div><small id="done" aria-live="polite" data-on="Done · Charge the camera ✓">Try the checkbox. Reload to reset.</small></div>
 </section>
 <section id="planning" class="wrap spread release-overview">
  <div><p class="sectiontag">Web pages &amp; Gantt charts</p>
   <h2>What if it rains on Saturday?</h2>
-  <p><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#edit-question">Edit your earlier question</a> to ask, “What needs to move if we go on Sunday?” Resend it and keep the old thread. View Mermaid diagrams in replies. Rename or delete a chat from the conversation list.</p>
-  <p>Paste a public HTTPS link and check the domain before sending. Open <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#direct-links">Pages read</a> to see which pages informed the answer.</p>
-  <p>Drag a bar on the <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#gantt">Gantt chart</a> to reschedule the work. Due dates and time slots stay put.</p>
+  <p><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#edit-question">Edit your earlier question</a> to ask, “What needs to move if we go on Sunday?” Resend it and keep the old thread. View Mermaid diagrams in replies. Rename or delete a chat from the conversation list.</p>
+  <p>Paste a public HTTPS link and check the domain before sending. Open <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#direct-links">Pages read</a> to see which pages informed the answer.</p>
+  <p>Drag a bar on the <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#gantt">Gantt chart</a> to reschedule the work. Due dates and time slots stay put.</p>
 
  </div>
  <figure><a href="downloads/v472/gantt-en.png" target="_blank" rel="noopener"><img src="downloads/v472/gantt-en.png" width="1280" height="744" loading="lazy" alt="Photo walk Gantt chart showing when to check tides, scout the coast and charge batteries"></a>
- <figcaption>From checking the tides to shooting the sunset. <a href="downloads/v472/gantt-en.png" target="_blank" rel="noopener">Full size ↗</a></figcaption></figure>
+ <figcaption>4.7.2 sample · From checking the tides to shooting the sunset. <a href="downloads/v472/gantt-en.png" target="_blank" rel="noopener">Full size ↗</a></figcaption></figure>
 </section>
 <section id="pet" class="wrap spread pair">
   <div><p class="sectiontag">Mini assistant &amp; companions</p><h2>A question<br>mid-sentence?</h2>
@@ -232,8 +291,8 @@
 </section>
 <div class="wrap older"><span>More views · Earlier editions</span><a href="downloads/v3/demo-en-map.png">Mind map ↗</a><a href="downloads/v3/demo-en-board.png">Whiteboard ↗</a></div>
 <section id="get" class="wrap ending"><h2>Start with a single note.</h2>
-<p>Reading, writing, keyword search, tasks and calendars work offline. <br>Connect a model of your choice when you want AI.</p>
-<div class="buttons"><a class="solid" href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.4/Inkstone-v4.9.4-macos-arm64-notarized.dmg"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download for Mac</a><a class="outline" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4">Install &amp; verify<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
+<p>Reading, writing, keyword search, batch reviews and calendars work offline. <br>Connect a model of your choice when you want AI.</p>
+<div class="buttons"><a class="solid" href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.6/Inkstone-v4.9.6-macos-arm64-notarized.dmg"><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download for Mac</a><a class="outline" href="https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6">Install &amp; verify<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></a></div>
 <section id="homebrew" aria-labelledby="brew-heading">
   <h3 id="brew-heading">Install with Homebrew</h3>
   <div class="brew-command">
@@ -241,21 +300,25 @@
     <button type="button" hidden id="brew-copy" data-done="Copied" data-manual="Command selected. Press ⌘C to copy." aria-live="polite">Copy</button>
   </div>
   <p id="brew-hint" role="status"></p>
+  <p class="brew-info">Homebrew uses the same notarized DMG as the download above.</p>
   <a href="https://github.com/raistlinsha-plus/homebrew-tap#readme">Switching from a DMG and updating <span aria-hidden="true">↗</span></a>
 </section>
 <div class="facts">
-<details><summary>How does Full access differ from Allow automation?</summary><p>Allow automation applies to selected actions for one turn. Full access requires confirmation on your Mac and applies to this Work thread. It can run commands, connect to the network, use signed-in apps and delete files outside the space. Some changes cannot be undone. Revoking access, locking your Mac, switching spaces or quitting ends the grant. Manage macOS Accessibility separately in System Settings.</p></details>
-<details><summary>Does Analyze only use a model?</summary><p>Checking startup disk capacity runs locally without a model. Other requests may send your goal and selected material to the chat provider and incur charges. Analyze only makes no changes. Deep search with reranking may make up to 18 additional requests. CLI and MCP multi-hop search stays within the authorized documents and cannot grant computer access.</p></details>
+<details><summary>Does linking an item change it?</summary><p>Linking leaves the original untouched. Update plans and Revise a document suggest changes for your approval. Link up to 24 open personal tasks, one-off personal events or plain lines in managed Markdown or text notes per run. Notes must stay within 2 MiB before and after an edit. Undo an edit while the original still matches. After an interruption, check the original and receipt first.</p></details>
+<details><summary>Can I resume or undo a batch?</summary><p>Pause, continue or skip a batch. Return to an unchanged batch in the same space to find your selections and reading position. Each space keeps one undo record. A new batch replaces it, and records over 64 MiB last only for the session. Inkstone checks the originals and saved results again before undoing.</p></details>
+<details><summary>Can I move Work history and templates to another Mac?</summary><p>A library backup can include local Work history and personal templates. Both options default to off. The Work archive is limited to 128 MiB. Protect the unencrypted backup, which may contain private quotes. Verify it and restore a separate copy. History is read-only and templates can be saved as copies. Computer grants, reminders, queues and undo data stay behind. No actions replay.</p></details>
+<details><summary>How does Full access differ from Allow automation?</summary><p>Allow automation applies to selected actions for one turn. Full access requires confirmation on your Mac and applies to this Work thread. It can run commands, connect to the network, use signed-in apps and delete files outside the space. Some changes cannot be undone. Stopping, revoking access, locking your Mac, switching spaces or model services, or quitting ends the grant. Manage macOS Accessibility separately in System Settings.</p></details>
+<details><summary>Does Analyze only use a model?</summary><p>In <strong>Local queries only</strong>, Inkstone checks disk space and battery health offline without calling a model. Other requests may send your goal and selected material to the chat provider and incur charges. Analyze only makes no changes. Deep search with reranking may make up to 18 additional requests. CLI and MCP multi-hop search stays within the authorized documents and cannot grant computer access.</p></details>
 <details><summary>Which EPUBs can I open?</summary><p>Use unencrypted, reflowable EPUB 2 or 3 files. Fixed layouts, scripts and external resources are unsupported. Keep the original file. Choose Import a copy to include the book in library backups. Check the selected passage before sending it to a model.</p></details>
-<details><summary>Will it run on my Mac?</summary><p>Version 4.9.4 (build 10358) requires Apple Silicon and macOS 13 or later. The Mac download on this page is signed with Developer ID and notarized by Apple. Back up before upgrading. No stable Windows installer is available.</p></details>
-<details class="package"><summary>How can I verify this download?</summary><p>Save <a href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.4/SHA256SUMS-notarized.txt">SHA256SUMS-notarized.txt</a> alongside the notarized disk image. Open Terminal in that folder and run<code>shasum -a 256 -c SHA256SUMS-notarized.txt</code>Install only if the filename below is marked <strong>OK</strong>.</p><p>Inkstone-v4.9.4-macos-arm64-notarized.dmg · 76.7 MB (76,716,555 bytes)</p><code>SHA-256  1b39fa9487b3fd67b8d5ff9b3632d8d039da516e908daf2da424ca1072c0971a</code></details>
-<details><summary>Can I start without AI?</summary><p>Yes. In an empty library, choose <strong>Write a note</strong> on the desk. Type a few lines, check the destination and press ⌘Return. Click Inkstone at the top left to return. <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#local-study">Start at the desk</a></p></details>
-<details><summary>What data leaves my Mac?</summary><p>Writing and local image annotations stay on your Mac. Comparing answers sends the question to each selected provider and may incur separate charges. AI chat, embeddings, wiki drafts and image editing use the services you configure. Remote providers may receive text, images or web excerpts and charge for usage. To rewrite one sentence, <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#scoped-writing">select it and check the text you send</a>. Review the changes before replacing it. <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#services-and-privacy">Details</a></p></details>
-<details><summary>Can I keep related notes, boards and chats together?</summary><p>Turn on the optional <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#desk-groups">desk groups experiment</a> to group a route, gear map, location board and conversation in one space. Originals stay in place. Grouping items grants AI no extra access.</p></details>
-<details><summary>How do I keep my data when upgrading?</summary><p>Save notes and drafts first. In <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#my-data">My data and backups</a>, create and verify a full backup. Keep a copy of the old app. Quit Inkstone with ⌘Q before replacing it. After switching to the notarized version, macOS may ask for Accessibility or Automation permission again. Grant only what you need. To work in another editor, export readable files and attachments separately.</p></details>
+<details><summary>Will it run on my Mac?</summary><p>Version 4.9.6 (build 10360) requires Apple Silicon and macOS 13 or later. The Mac download on this page is signed with Developer ID and notarized by Apple. Back up before upgrading. No stable Windows installer is available.</p></details>
+<details class="package"><summary>How can I verify this download?</summary><p>Save <a href="https://github.com/raistlinsha-plus/inkstone/releases/download/v4.9.6/SHA256SUMS-notarized.txt">SHA256SUMS-notarized.txt</a> alongside the notarized disk image. Open Terminal in that folder and run<code>shasum -a 256 -c SHA256SUMS-notarized.txt</code>Install only if the filename below is marked <strong>OK</strong>.</p><p>Inkstone-v4.9.6-macos-arm64-notarized.dmg · 76.6 MB (76,551,572 bytes)</p><code>SHA-256  618be5b3d7cf8c59ec656895259bf774fec5e4dc519723c215c56ef81fd382c2</code></details>
+<details><summary>Can I start without AI?</summary><p>Yes. In an empty library, choose <strong>Write a note</strong> on the desk. Type a few lines, check the destination and press ⌘Return. Click Inkstone at the top left to return. <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#local-study">Start at the desk</a></p></details>
+<details><summary>What data leaves my Mac?</summary><p>Writing and local image annotations stay on your Mac. Comparing answers sends the question to each selected provider and may incur separate charges. Organize knowledge previews Wiki drafts and graph facts locally. AI chat, embeddings, model-assisted drafting and image editing use the services you configure. Remote providers may receive text, images or web excerpts and charge for usage. To rewrite one sentence, <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#scoped-writing">select it and check the text you send</a>. Review the changes before replacing it. <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#services-and-privacy">Details</a></p></details>
+<details><summary>Can I keep related notes, boards and chats together?</summary><p>Turn on the optional <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#desk-groups">desk groups experiment</a> to group a route, gear map, location board and conversation in one space. Originals stay in place. Grouping items grants AI no extra access.</p></details>
+<details><summary>How do I keep my data when upgrading?</summary><p>You can upgrade directly from 4.9.4 and get the changes from 4.9.5 as well. Save notes and drafts first. In <a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#my-data">My data and backups</a>, create and verify a full backup. Keep the old app, a matching snapshot of the data folder and copies of external files. Quit Inkstone with ⌘Q before replacing it. After switching to the notarized version, macOS may ask for Accessibility or Automation permission again. Grant only what you need. If you roll back, restore the app with its matching snapshot.</p></details>
 </div></section>
 </main>
 <footer class="wrap"><a class="wordmark" href="#top"><img src="inkstone.png" width="30" height="30" alt="">Inkstone</a>
-<div><a href="https://github.com/raistlinsha-plus/inkstone">GitHub</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/USER-MANUAL.en.md#local-study">User guide</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.4/docs/HISTORY.md">History</a><a href="examples.html?lang=en#workbench">More demos</a><a href="downloads/v493/inkstone-4.9.3-en.mp4">4.9.3 video</a><a href="https://github.com/raistlinsha-plus/inkstone/discussions">Discuss</a><a href="downloads/v494/inkstone-4.9.4-kit.zip">4.9.4 media kit</a></div>
+<div><a href="https://github.com/raistlinsha-plus/inkstone">GitHub</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/USER-MANUAL.en.md#local-study">User guide</a><a href="https://github.com/raistlinsha-plus/inkstone/blob/v4.9.6/docs/HISTORY.md">History</a><a href="examples.html?lang=en#workbench">More demos</a><a href="downloads/v493/inkstone-4.9.3-en.mp4">4.9.3 video</a><a href="https://github.com/raistlinsha-plus/inkstone/discussions">Discuss</a><a href="downloads/v496/inkstone-4.9.6-kit.zip">4.9.6 media kit</a></div>
 </footer>
 </body></html>

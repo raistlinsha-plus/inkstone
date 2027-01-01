@@ -27,6 +27,34 @@
     for (const item of modes)
       get(item.getAttribute('aria-controls')).hidden = item !== button;
   });
+  // These are two independent example edits. Switching views must not apply either.
+  const review = document.querySelector('.change-tabs');
+  if (review) {
+    const targets = [...review.querySelectorAll('button')];
+    const paneFor = button => get(button.getAttribute('aria-controls'));
+    wire(targets, active => {
+      for (const button of targets) paneFor(button).hidden = button !== active;
+    });
+    for (const [index, button] of targets.entries()) {
+      const pane = paneFor(button);
+      const actions = pane.querySelector('.change-actions');
+      const confirm = actions.querySelector('button');
+      const receipt = actions.querySelector('output');
+      const label = pane.querySelector('[data-saved]');
+      const original = label.textContent;
+      const update = confirm.textContent;
+      pane.hidden = index !== 0;
+      actions.hidden = false;
+      confirm.addEventListener('click', () => {
+        const saved = pane.classList.toggle('saved');
+        button.classList.toggle('saved', saved);
+        confirm.textContent = saved ? confirm.dataset.undo : update;
+        label.textContent = saved ? label.dataset.saved : original;
+        receipt.textContent = saved ? receipt.dataset.saved : receipt.dataset.undone;
+      });
+    }
+    review.hidden = false;
+  }
   const exercise = document.querySelector('.work-trial');
   if (exercise) {
     const controls = exercise.querySelector('.work-modes');

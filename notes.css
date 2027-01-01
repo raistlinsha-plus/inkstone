@@ -452,3 +452,58 @@ kbd { font:500 .88em ui-monospace,monospace; background:var(--panel); border:1px
 @media(max-width:370px){
   .brew-command{flex-direction:column;align-items:stretch;padding:10px;text-align:center}
 }
+
+/* 4.9.6 · One source, two independent changes. */
+#whats-new { border-top:0 }
+#whats-new>*,#organize>* { min-width:0 }
+.change-demo { background:var(--panel); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:18px; padding:clamp(18px,2.4vw,32px); text-align:start; font-variant-numeric:tabular-nums }
+.change-demo [hidden] { display:none }
+.change-demo header { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; color:var(--green) }
+.change-demo blockquote { font:clamp(18px,1.6vw,22px)/1.55 Georgia,"Songti SC","STSong",serif; background:none; padding:0; border:none; margin:12px 0 20px; text-wrap:pretty }
+.change-tabs { display:flex; border-bottom:1px solid var(--line); gap:22px }
+.change-tabs button { min-height:44px; font-size:15px; font-weight:550; border-bottom:2px solid transparent; color:var(--muted) }
+.change-tabs button[aria-pressed=true] { border-color:currentColor; color:var(--green) }
+.change-tabs button:hover { color:var(--green) }
+.change-tabs button.saved::after { content:" ✓"; color:var(--green) }
+.change-pane h3 { margin:20px 0 14px; font-size:17px; line-height:1.4; letter-spacing:-.02em }
+.change-lines { display:grid; gap:4px; font-size:15px; line-height:1.5 }
+.change-lines>div { display:grid; grid-template-columns:5em 1fr; align-items:baseline; gap:8px; background:var(--paper); color:var(--muted); border-radius:9px 9px 3px 3px; padding:11px 13px }
+.change-lines:lang(zh-CN)>div { grid-template-columns:3.5em 1fr }
+.change-lines b { font-size:13px; font-weight:600 }
+.change-lines>div:last-child { border-radius:3px 3px 9px 9px; color:var(--green); background:var(--tint) }
+.change-lines ins { text-decoration:none; font-weight:550 }
+.change-pane small { display:block; margin:12px 0 0; font-size:14px }
+.change-actions { display:flex; align-items:center; gap:8px 16px; margin:22px 0 0; flex-wrap:wrap }
+.change-actions button { padding:10px 18px; border-radius:10px; font-weight:600; font-size:15px; color:var(--on); background:var(--green); min-height:44px }
+.change-actions button:hover { box-shadow:0 4px 12px #21483825; text-decoration:underline; text-underline-offset:3px }
+.change-actions output { font-size:14px; color:var(--muted) }
+.saved .change-actions output { color:var(--green); font-weight:600 }
+.saved .change-actions button { color:var(--green); background:var(--tint) }
+#organize a:has(img) { display:block }
+@media(max-width:600px),(min-width:801px) and (max-width:1050px) {
+ .change-lines>div,.change-lines:lang(zh-CN)>div { grid-template-columns:1fr; gap:2px }
+ .change-tabs { gap:14px }
+ .change-tabs button { font-size:14px }
+ .change-actions { margin-top:15px; gap:8px 12px }
+ .change-actions button { font-size:14px; padding:9px 13px }
+ .change-actions output { font-size:13px }
+}
+@media(max-width:425px) {
+ .change-actions { align-items:stretch; flex-direction:column; text-align:center }
+ .change-tabs { gap:10px; justify-content:space-between }
+ .change-tabs button { font-size:13px }
+}
+@media(max-width:740px) {
+ .masthead .intro h1:lang(zh-CN) { font-size:clamp(28px,9.6vw,43px) }
+ .masthead .intro p { max-width:23em }
+}
+.masthead h1:lang(en) { letter-spacing:-.039em; word-spacing:.035em }
+.change-lines :is(del,ins) { text-wrap:pretty }
+.change-lines .place { white-space:nowrap }
+.facts .package p { overflow-wrap:anywhere }
+@media(max-width:800px) {
+ :is(#whats-new,#organize) h2:lang(zh-CN) br { display:initial }
+ .change-lines:lang(zh-CN) { text-wrap:pretty }
+}
+
+#homebrew .brew-info { color:var(--muted); font-size:14px; margin:14px auto 0; text-wrap:balance }
