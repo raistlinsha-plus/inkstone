@@ -231,3 +231,55 @@ fn untrusted_tool_calls_and_invented_actions_are_rejected() {
         assert!(plan::finish(&plan.to_string(), &corpus, false).is_err());
     }
 }
+
+#[tokio::test]
+async fn strict_local_requests_never_reach_even_a_loopback_proxy() {
+    let (_, state, server) = setup().await;
+    let cancel = AtomicBool::new(false);
+    let model = Model::new(&state, &cancel).unwrap();
+    for phrase in [
+        "不要外发",
+        "仅限本机",
+        "资料不能传到云端",
+        "只在这台电脑上处理",
+        "Do not upload anything.",
+        "offline only",
+    ] {
+        let goal = format!("{phrase} https://example.invalid/");
+        assert!(built_in_only(&goal));
+        let result = run_inner(
+            &model,
+            &goal,
+            vec![("memo".into(), "secret".into())],
+            true,
+            false,
+            "UTC",
+            &|_| {},
+        )
+        .await;
+        assert!(result.unwrap_err().contains("未发送资料"));
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(75), server.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[test]
+fn output_budget_retains_valid_json_cursor_and_latest_correction() {
+    let view = json!({"observation":"token","nextCursor":"token","controls":[{"label":"标记".repeat(300),"element":1,"action":"press"}],
+        "truncated":true,"title":"🔴".repeat(360),"excerpt":"正文".repeat(5000)});
+    let result = json!({"ok":true,"result":view.to_string()});
+    for budget in [700, 1000, 6500] {
+        let text = structured_observation(result.clone(), budget);
+        assert!(text.chars().count() <= budget);
+        let decoded: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(decoded["result"]["nextCursor"], "token");
+        assert_eq!(decoded["result"]["contextTruncated"], true);
+    }
+    assert!(preserve_tail(&format!("{} 改到周五", "文".repeat(2000)), 500).ends_with("改到周五"));
+    let prompt = plan::contract();
+    assert!(!prompt.contains("{items}"));
+    assert!(prompt.contains("references") && prompt.contains("60000"));
+}

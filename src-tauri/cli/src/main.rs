@@ -1,4 +1,6 @@
+mod interrupt;
 mod mcp;
+use std::sync::atomic::AtomicBool;
 
 use inkstone_lib::external_access::{self, AccessError};
 use serde_json::{json, Value};
@@ -71,6 +73,16 @@ fn run_tool(
     key: Option<&str>,
     template: Option<&str>,
 ) -> Result<Value, AccessError> {
+    run_cancellable(op, value, space, key, template, &AtomicBool::new(false))
+}
+fn run_cancellable(
+    op: &str,
+    value: &str,
+    space: Option<&str>,
+    key: Option<&str>,
+    template: Option<&str>,
+    cancel: &AtomicBool,
+) -> Result<Value, AccessError> {
     let from_env = env::var("INKSTONE_SPACE").ok();
     let space = space
         .or(from_env.as_deref())
@@ -79,8 +91,14 @@ fn run_tool(
     let token = env::var("INKSTONE_CLI_TOKEN").map_err(|_| AccessError::Denied)?;
     let data = data_dir()?;
     let result = match op {
-        "deep_search" => json!(external_access::deep_search(&data, space, &token, value)?),
-        "search" => json!(external_access::search(&data, space, &token, value)?),
+        "deep_search" | "search" => json!(external_access::search_cancellable(
+            &data,
+            space,
+            &token,
+            value,
+            op == "deep_search",
+            cancel
+        )?),
         "read" => json!(external_access::read(&data, space, &token, value)?),
         _ => external_access::with_options(&data, space, &token, op, value, key, template)?,
     };
@@ -150,6 +168,10 @@ fn parse(
 
 fn execute(args: &[String]) -> Result<Value, AccessError> {
     let (tool, space, value, key, template) = parse(args)?;
+    if matches!(tool.op, "search" | "deep_search") {
+        interrupt::install()?;
+        return run_cancellable(tool.op, value, space, key, template, &interrupt::CANCEL);
+    }
     run_tool(tool.op, value, space, key, template)
 }
 
@@ -168,7 +190,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     if args.as_slice() == ["mcp"] {
-        return match mcp::serve(std::io::stdin().lock(), std::io::stdout().lock()) {
+        return match mcp::serve(std::io::stdin().lock(), std::io::stdout()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -180,7 +202,7 @@ fn main() -> ExitCode {
         }
         Err(e) => {
             eprintln!("{}", json!({"protocolVersion":1,"error":e}));
-            ExitCode::from(1)
+            ExitCode::from(if e == AccessError::Cancelled { 130 } else { 1 })
         }
     }
 }

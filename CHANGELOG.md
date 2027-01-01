@@ -1,5 +1,25 @@
 # Changelog
 
+## v4.9.6 · GitHub release · Mac build 10360
+
+[Release guide](docs/DELIVERY-v4.9.6.en.md) · [中文指南](docs/DELIVERY-v4.9.6.md) · [Install or upgrade](docs/QUICKSTART.en.md#install-mac)
+
+This release includes all changes since 4.9.4, including the local 4.9.5 build below.
+
+- Link an open personal task, a one-time event or a saved paragraph to Work. Compare old and new values, check a source quote and confirm each change. Find pending reviews in **Needs attention**.
+- Organize up to 10,000 saved text notes locally in batches of 20. Resume an unchanged batch after restarting, verify sources before undoing and bring up to 12 passages into Work.
+- Preview PDF and EPUB excerpts with page or chapter references. Use `/` to choose from ten built-in skills. Combine startup disk and battery health checks in **Local queries only**.
+- Optionally include Work history and personal templates in full backups. Both options default to off. Restored history is read-only. Keep the unencrypted archive private.
+- Reuse Markdown parsing when offsets match. Add [synthetic retrieval tests](evals/v4.9.6/README.md) for evidence coverage and similar identifiers.
+
+## v4.9.5 · Local Mac build 10359
+
+[Development notes](docs/DELIVERY-v4.9.5.en.md) · [开发记录](docs/DELIVERY-v4.9.5.md) · Shipped in 4.9.6 without a separate GitHub download.
+
+- Organize saved notes locally, review Wiki proposals and graph facts, then attach the original passages to Work.
+- Share a skill catalogue, protect existing batches and check native action receipts on stop or undo.
+- Revalidate evidence, respect explicit model capabilities and cancel individual CLI or MCP searches.
+
 ## v4.9.4 · GitHub release · Mac build 10358
 
 [Release guide](docs/DELIVERY-v4.9.4.en.md) · [中文指南](docs/DELIVERY-v4.9.4.md)

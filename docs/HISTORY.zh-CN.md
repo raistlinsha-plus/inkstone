@@ -1,6 +1,6 @@
 # Inkstone 的开发历程
 
-**[GitHub 正式版 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac 构建 10358** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
+**[GitHub 正式版 4.9.6](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6) · Mac 构建 10360** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
 
 一份活动通知改了三次。今天要找的是最终开场时间，下周又有人问，为什么换了场地，还有谁没收到通知？Inkstone 从一款在 Mac 上写笔记、搜原文的工具起步，逐渐能帮你核对通知里的那句话，再把后续工作排进日程。
 
@@ -94,7 +94,7 @@
 
 **[4.7.2 · GitHub 正式版 · Mac 构建 10352](DELIVERY-v4.7.2.md)**　原来问的是周六的安排，现在活动改到周日。可以在原位置改问题，周六那场讨论仍保留在原分支里。回到会话列表，给这场讨论换个好找的名字，或直接删除会话。回答里的 Mermaid 流程图也能显示标签内的换行，预览仍会拦截可执行内容。
 
-Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad hoc 临时签名，未经 Apple 公证。升级前请阅读[安装说明](QUICKSTART.md)，并保留经校验的备份。
+当时的 4.7.2 Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad hoc 临时签名，未经 Apple 公证。升级前请阅读[安装说明](QUICKSTART.md)，并保留经校验的备份。
 
 [回到项目首页](../README.md) · [操作手册](USER-MANUAL.zh-CN.md) · [后续验证](ROADMAP.zh-CN.md)
 
@@ -136,3 +136,9 @@ Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad h
 ## 4.9.4 · 工作对话与电脑操作
 
 [4.9.4](DELIVERY-v4.9.4.md) · GitHub 10358 · 打开 **AI 助手 → 工作**，输入「本机的磁盘容量情况」，再问「还能存下 30 GB 吗？」。两次都直接读取这台 Mac 的启动磁盘，不用配置模型。容量条显示读取时间和可用空间。
+
+## 4.9.5–4.9.6 · 资料变了，接着上次的工作
+
+[本机开发版 4.9.5](DELIVERY-v4.9.5.md) · 10359 · 离线整理已保存的笔记，从图谱事实追溯到原句，再将所选引文带入工作。同期加入技能选择、电脑操作回执和按请求取消检索。
+
+[GitHub 正式版 4.9.6](DELIVERY-v4.9.6.md) · 10360 · 重启后可以接着核对同一批资料。收到新通知后，关联已有日程或报告段落，对照新旧内容，逐项确认更正。备份可附加只读工作存档。4.9.5 的改动随此版一并发布，没有单独的下载附件。

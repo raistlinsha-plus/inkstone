@@ -25,6 +25,8 @@ interface Coverage {
   wiki: boolean;
   companion: boolean;
   chunkRules: boolean;
+  workRuns?: number | null;
+  workTemplates?: number | null;
   desks: number;
   deskRefs: number;
   deskMissing: number;
@@ -155,6 +157,8 @@ export function DataCoverage({ value }: { value: Checked }) {
     [t("同伴记录库", "Companion database"), c.companion],
     [t("专题库", "Wiki database"), c.wiki],
     [t("切片规则", "Splitting rules"), c.chunkRules],
+    [t("工作历史", "Work history"), c.workRuns != null],
+    [t("个人工作模板", "Work templates"), c.workTemplates != null],
   ];
   const metrics: [string, number][] = [
     [t("空间", "Spaces"), c.projects],
@@ -166,6 +170,10 @@ export function DataCoverage({ value }: { value: Checked }) {
     [t("个人任务", "Personal tasks"), c.personalTasks],
     [t("案头", "Desk groups"), c.desks],
   ];
+  if (c.workRuns != null)
+    metrics.push([t("工作记录", "Work turns"), c.workRuns]);
+  if (c.workTemplates != null)
+    metrics.push([t("个人模板", "Templates"), c.workTemplates]);
   return (
     <div className="data-coverage">
       <CheckTimes value={value} />

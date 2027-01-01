@@ -192,6 +192,28 @@ def verify_session(binary, data, token, client):
     assert call("deep_search", {"query": "reading"}) == deep
     call("deep_search", {"query": "reading", "scope": "other"}, error="bad_request")
     assert call("read", {"ref": citation}) == source
+    # Hold authorization reads until the ping is answered. The event loop
+    # must process cancellation and a second request while A is waiting.
+    with database(data / "external-connections.sqlite3") as blocked:
+        blocked.execute("BEGIN EXCLUSIVE")
+        def search_frame(name, key):
+            return {"jsonrpc": "2.0", "id": key, "method": "tools/call",
+                    "params": {"name": name, "arguments": {"query": "reading"}}}
+        frames = [
+            search_frame("inkstone_deep_search", "pending-A"),
+            search_frame("inkstone_search", "pending-B"),
+            {"jsonrpc": "2.0", "id": "progress", "method": "ping"},
+        ]
+        client.stdin.write("".join(json.dumps(frame)+"\n" for frame in frames).encode())
+        client.stdin.flush()
+        assert json.loads(client.stdout.readline()) == {"jsonrpc":"2.0", "id":"progress", "result":{}}
+        rpc("notifications/cancelled", {"requestId":"pending-A"}, notification=True)
+        # Barrier ensures the cancellation arrived before releasing the lock.
+        assert rpc("ping")["result"] == {}
+    pair = [json.loads(client.stdout.readline()) for _ in range(2)]
+    replies = {r["id"]: r["result"]["structuredContent"] for r in pair}
+    assert replies["pending-A"]["error"] == "cancelled", pair
+    assert replies["pending-B"]["result"] == result, pair
     assert before == fingerprints()
 
     second_token = str(uuid.uuid4())

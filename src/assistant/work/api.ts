@@ -43,6 +43,9 @@ export function modelChoice({
   return { model, address, ...(reference && { reference }) };
 }
 export interface WorkInput {
+  skillId?: string;
+  builtInOnly?: boolean;
+  locale?: string;
   destination?: ModelChoice;
   parentId?: string;
   computerFull?: boolean;
@@ -73,6 +76,7 @@ export interface WorkItem {
   references?: number[];
 }
 export interface Run {
+  skillId?: string;
   threadId?: string;
   parentId?: string;
   outcome?:
@@ -85,6 +89,17 @@ export interface Run {
     scope: string;
   } | null;
   undoMove?: boolean;
+  builtInOnly?: boolean;
+  canCheckMove?: boolean;
+  localQuery?: "disk" | "both" | "battery" | "";
+  computerAction?: boolean;
+  canRetryStorage?: boolean;
+  receipts?: {
+    actionId: string;
+    tool: string;
+    state: "verified" | "unknown" | "rejected" | "undone" | "pending";
+    target: string;
+  }[];
   destination?: (ModelChoice & { name?: string }) | null;
   watching?: boolean;
   duplicates?: number[];
@@ -124,7 +139,13 @@ export interface WindowTarget {
   title: string;
 }
 export type Control =
-  "pause" | "resume" | "stop" | "revoke" | "reconcile" | "skipDesktop";
+  | "pause"
+  | "resume"
+  | "stop"
+  | "revoke"
+  | "reconcile"
+  | "skipDesktop"
+  | "checkMove";
 
 export const workApi = {
   list: () => invoke("work_list"),

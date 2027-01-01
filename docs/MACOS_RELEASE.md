@@ -1,8 +1,16 @@
 # macOS 公证发布手册
 
-本手册用于以后发布经过公证的安装包。当前 [v4.8.0 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.8.0)提供源码和 Apple Silicon Mac 安装包，采用临时签名，未经 Apple 公证。普通安装请看[快速开始](QUICKSTART.md)和[本机升级与回退](LOCAL-INSTALLATION.md)。
+[v4.9.6 正式版](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6) · Mac 构建 10360 · Apple Silicon · macOS 13+ · [安装及校验](QUICKSTART.md#install-mac) · [升级与回退](LOCAL-INSTALLATION.md)
 
-## 签名与提交
+## 4.9.6 公开下载
+
+本版通过 GitHub 和 [Homebrew](https://github.com/raistlinsha-plus/homebrew-tap) 分发采用 Developer ID 签名、经过 Apple 公证的 `Inkstone-v4.9.6-macos-arm64-notarized.dmg`。从同一发布页下载 `SHA256SUMS-notarized.txt`，在两份文件所在目录执行 `shasum -a 256 -c SHA256SUMS-notarized.txt`，确认 DMG 显示 `OK`。Homebrew Cask 应指向同一文件并校验相同的 SHA-256。
+
+## 早期 ZIP 公证流程 · v0.9.0-beta.1
+
+以下保留早期测试版的 ZIP 打包和验收步骤。命令中的版本、文件名、验收条件和许可清单均属于该历史版本。当前安装请使用上面的 DMG。
+
+### 签名与提交
 
 在 Apple Silicon Mac 上检出拟发布的 Git 提交，使用 `toolchain.json` 规定的工具链。确认仓库干净，CI 已验证相同源码树。钥匙串须有 Apple Developer 团队签发的 **Developer ID Application** 证书和对应私钥。公证工具使用同一团队的钥匙串配置档。Apple ID 路径需要 App 专用密码，在 `store-credentials` 提示时输入。 [Apple Developer ID 指南](https://developer.apple.com/developer-id/) · [Apple 公证命令行文档](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
 
@@ -38,7 +46,7 @@ python3 scripts/macos-notarized-release.py package \
 
 本版在签名后的应用信息内记录 `CFBundleShortVersionString=0.9.0`、`CFBundleVersion=9001` 与 `InkstoneReleaseVersion=0.9.0-beta.1`。完整测试版号用于匹配发行标签。 [Apple 版本字段](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring)
 
-## 核对待发布文件
+### 核对待发布文件
 
 预期得到 `inkstone-0.9.0-beta.1-macos-arm64.zip`、`notarization.json` 和 `SHA256SUMS.txt`。使用批准的源码提交和签名团队核对最终文件。可在另一台 Mac 上执行这一步，验证机无需持有签名证书或公证账户。
 
@@ -52,7 +60,7 @@ python3 scripts/macos-notarized-release.py verify \
 
 核对发布页草稿对应的 Git 标签和源码提交。公开二进制时同时提供最终 ZIP、回执和摘要。若发布页有多个制品，把各制品及回执的校验值合并到公开 `SHA256SUMS.txt`。将原始备份、钥匙串、完整公证日志和真实测试资料保存在本机。
 
-## 干净 Mac 验收
+### 干净 Mac 验收
 
 使用没有安装或运行过 Inkstone 的 Apple Silicon Mac 或干净虚拟机快照，至少覆盖最低支持的 macOS 版本和一个较新的版本。让 Gatekeeper 保持启用。通过 Safari 下载同一个待发布 ZIP，核对 SHA-256，确认仍有 `com.apple.quarantine`，随后在 Finder 解压并移到「应用程序」。这轮在首次启动前避免先做可能填充系统信任缓存的 CLI 评估。 [Apple DTS 的干净机器验收步骤](https://developer.apple.com/forums/thread/130560)
 
@@ -65,6 +73,6 @@ python3 scripts/macos-notarized-release.py verify \
 
 记录测试日期、macOS 版本及构建号、芯片、制品摘要、测试结果和可复现的问题。首次离线启动失败时，从未访问过测试包的快照重试。通过后再公开下载安装文件。
 
-## 二进制分发复核
+### 二进制分发复核
 
 复核拟发布二进制实际包含的运行时依赖、资源及上游署名，并核对归档内的 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md` 与适用许可文本。现有采集清单有 17 项缺少独立许可文件，包含开发依赖和可能进入 macOS/前端运行时的条目。逐项补充或记录来源与分发结论，再发布安装包。 [第三方许可清单](../THIRD_PARTY_NOTICES.md)

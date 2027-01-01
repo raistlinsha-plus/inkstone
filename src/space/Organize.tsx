@@ -496,6 +496,10 @@ export default function Organize({
     </button>
   );
   const messages: Record<string, string> = {
+    sessionUndo: t(
+      "本次修改较大，仅本次运行可撤销。",
+      "Large edit. Undo is available for this session only.",
+    ),
     importLimit: t(
       "本批已达 20 篇。请另起一批整理其余笔记。",
       "This batch has reached 20 notes. Start a new batch for the rest.",

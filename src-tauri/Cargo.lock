@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "inkstone"
-version = "4.9.4"
+version = "4.9.6"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1690,6 +1690,7 @@ dependencies = [
  "percent-encoding",
  "pulldown-cmark",
  "quick-xml",
+ "regex",
  "reqwest 0.12.28",
  "rusqlite",
  "security-framework-sys",
@@ -1711,11 +1712,13 @@ dependencies = [
 
 [[package]]
 name = "inkstone-cli"
-version = "4.9.4"
+version = "4.9.6"
 dependencies = [
  "dirs",
  "inkstone",
+ "libc",
  "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

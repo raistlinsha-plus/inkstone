@@ -66,6 +66,7 @@ export interface SpaceManagerProps {
   workspace: Workspace;
   library?: SpaceLibrary;
   initialTab?: SpaceTab;
+  initialSheet?: Sheet;
   initialIds?: string[];
   onTryQuestion?: (text: string) => void;
   initialPath?: string | null;
@@ -100,6 +101,7 @@ function Manager({
   workspace,
   library,
   initialTab = "overview",
+  initialSheet,
   initialIds,
   onTryQuestion,
   initialPath,
@@ -127,7 +129,7 @@ function Manager({
       )
     : undefined;
   const name = project?.title ?? workspace.name;
-  const [tool, setTool] = useState<"rename" | Sheet>();
+  const [tool, setTool] = useState<"rename" | Sheet | undefined>(initialSheet);
   const [reviewSource, setReviewSource] = useState<string>();
   const rename = useRef<HTMLButtonElement>(null);
   const active = project && library ? tool : undefined;

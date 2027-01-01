@@ -2,9 +2,9 @@
 
 **A local-first study for Mac.** Read an EPUB with your notes beside it. Write in Markdown, check AI answers against the original lines and schedule the next step.
 
-**[Download 4.9.4 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
+**[Download 4.9.6 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10358](docs/DELIVERY-v4.9.4.en.md) · The installer ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. [Install and verify](docs/QUICKSTART.en.md#install-mac)
+Apple Silicon · macOS 13+ · [Build 10360](docs/DELIVERY-v4.9.6.en.md) · The installer ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
 **New installation** · [Inkstone Homebrew tap](https://github.com/raistlinsha-plus/homebrew-tap) · [Switch from a DMG](docs/QUICKSTART.en.md#install-with-homebrew)
 
@@ -14,7 +14,15 @@ brew install --cask raistlinsha-plus/tap/inkstone
 
 Your notes live on your Mac. **Reading, writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
-## Inkstone 4.9.4 · A follow-up can lead to action
+## New in 4.9.6 · Pick up where you left off
+
+- **Reschedule an event.** In **AI Assistant → Work → Plans changed**, paste a revised invitation. Compare the proposed changes, link the existing event and confirm the new time. Use **Revise a draft** to update a paragraph in a saved report.
+- **Organize notes offline.** Select saved notes and choose **Organize knowledge**. Follow the citations back to the original lines, review Wiki drafts and graph facts, then save your choices. Restart Inkstone and resume the same batch on this Mac.
+- **Take a copy of your work.** Include local Work history or personal templates in a library backup. Both options are off by default. Protect the unencrypted archive. Restored history is read-only and carries no computer permissions.
+
+[Walk through the changes since 4.9.4](docs/DELIVERY-v4.9.6.en.md) · [Back up before upgrading](docs/USER-MANUAL.en.md#my-data)
+
+## Check sources and control Mac actions
 
 Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
 
@@ -89,7 +97,7 @@ Open **Bookshelf** and pick a book, then look in **Docs → All files**. The boo
 - **Manage a conversation where you see it.** Rename or delete a chat from its row. Edit a question in place and send it as a new branch, keeping the original answer. Mermaid diagrams in answers support common line breaks. [Edit a question](docs/USER-MANUAL.en.md#edit-question)
 - **Read a public link in chat.** Paste a public HTTPS address and a question. Check the host before sending, then expand the sources. A public GitHub repository overview can include its metadata, latest stable release, README and top-level entries. Direct reading needs a chat model and no search key. [Scope and limits](docs/USER-MANUAL.en.md#direct-links)
 - **Reschedule with a preview.** Drag bars, handles or a row grip. Pan the background of a planned row. Use the keyboard, cancel with Escape or undo the last change. [Gantt guide](docs/USER-MANUAL.en.md#gantt)
-- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [See the full upgrade](docs/DELIVERY-v4.9.4.en.md)
+- **Coming from 4.0?** This release also brings a desk for recent work, reading notes linked to passages, focused writing, recovery draft comparison and backup rehearsals. [Review the upgrade steps](docs/DELIVERY-v4.9.6.en.md)
 
 ## What you can do
 
@@ -124,7 +132,7 @@ Open **Bookshelf** and pick a book, then look in **Docs → All files**. The boo
 On an Apple Silicon Mac running macOS 13 or later, install Apple's command-line developer tools, Node **24.14.0**, npm **11.9.0** and Rust **1.99.1**. [Pinned toolchain](toolchain.json)
 
 ```sh
-git clone --branch v4.9.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.6 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

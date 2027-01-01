@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v4.9.4
+# Inkstone desktop user guide · v4.9.6
 
-**Mac Build 10358** · [Download 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [Release notes](DELIVERY-v4.9.4.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10360** · [Download 4.9.6](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6) · [Release notes](DELIVERY-v4.9.6.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 [New in 4.9](#new-in-49) · [EPUB](#epub) · [Two documents](#two-documents) · [Personal plans](#personal-plan) · [Take action](#review-actions)
 
@@ -21,9 +21,15 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 
 <a id="new-in-49"></a>
 
-## Try 4.9 with a reading group
+## New in 4.9.6 · Continue a review or update a plan
 
-## Inkstone 4.9.4 · A follow-up can lead to action
+**Organize knowledge offline.** Select two saved text notes in Documents and choose **Organize knowledge**. Open a source, check the original line and choose what to save. Wiki drafts need separate approval. Use **Check changes** after editing either note. You can reopen an unchanged batch on the same Mac. [Try the full workflow](DELIVERY-v4.9.6.en.md)
+
+**When plans change**, open Work → Plans changed. Paste the notice, check the proposed changes, link the original event and confirm its edits individually. Choose Revise a draft to update an existing paragraph. An optional Work archive preserves receipts and sources for reading on a restored copy. The archive is unencrypted and carries no execution grants.
+
+Type `/` to pick a skill. Use Local queries only to check storage or battery health offline. Review computer action receipts before retrying.
+
+## Check sources and control Mac actions
 
 Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
 
@@ -31,8 +37,6 @@ Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 G
 - **Follow a lead.** Why did the project slip? Try local multi-hop search to follow an issue number from meeting minutes to a second note. Opt in to additional reranking when appropriate.
 - **Work on your Mac.** Connect a model and approve steps individually. Inspect a window, use a temporary browser or run a command in a chosen directory. Full access lets a trusted thread change files outside the library, use the network and interact with apps. Revoke it from the title bar or press ⌃⌥⌘. to stop.
 - **Connect a local client.** CLI and MCP multi-hop searches stay within the connection’s document scope. External clients cannot inherit computer access.
-
-
 
 See [permissions, limits and examples](DELIVERY-v4.9.4.en.md).
 
@@ -743,6 +747,8 @@ Keep external originals and studio files separately. Quick drafts, reading posit
 - Under **Review ZIP contents**, check the count, names and missing items. Resolve omissions or adjust the scope and refresh the list. Unzip once to inspect pictures, text, URLs and links before sharing. To bring these files into another space, use **Import documents** there and select the extracted folder.
 
 ### Verify a backup and recover work
+
+Under **Include a Work archive**, choose **Local Work history** and **Personal Work templates** separately. Both default to off. Review the counts before moving the backup. The unencrypted Work archive may contain private goals, replies and quotations. It is limited to 128 MiB. Restored records are read-only. Save a template as a new copy to reuse it. Computer permissions, external jobs, reminders, queues and local undo data stay behind.
 
 Save forms, apply or cancel edits inside blocks and wait for active replies to finish. Open **My data and backups**. A full backup covers text, attachments, folders, history and recovery drafts across managed spaces. It may also include chats, topics and other local records. Check the verification report. Store backups, external originals and credentials separately. Sharing archives cannot restore a whole library.
 

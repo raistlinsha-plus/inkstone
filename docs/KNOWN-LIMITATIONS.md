@@ -1,10 +1,15 @@
 # Known limitations
 
-**[Inkstone 4.9.4 · Mac build 10358](DELIVERY-v4.9.4.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.9.6 · Mac build 10360](DELIVERY-v4.9.6.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md) · [中文说明](DELIVERY-v4.9.6.md)
 
+工作模式每批最多整理 20 篇已保存的笔记。跨文档归组限同一批次。阅读摘录仅供预览。每空间仅保留最近一批的撤销信息，超过 64 MiB 只能在本次运行中撤销。工作存档未加密，恢复后仅供查阅。仅本机查询支持的目标有限。多目标识别可能有遗漏。停止不能撤回已产生的外部效果。
+
+- **Correcting originals.** Link up to 24 targets per run. Open personal tasks, one-time personal events and individual plain lines in managed Markdown or text notes are eligible. Keep notes within 2 MiB before and after each edit. Verify manual changes or ambiguous matches before continuing.
+- **Offline review.** Select up to 10,000 saved text notes in batches of 20. Grouping applies within a batch. PDF and EPUB excerpts are for preview. Only the latest batch in each space can be undone. Undo records above 64 MiB last only for this session.
+- **Work archives.** Full backups exclude Work history and personal templates by default. Enable either separately. The 128 MiB Work archive is unencrypted. Restored history is read-only. External jobs, grants, reminders, execution queues and local undo records stay behind.
 - **Full access.** A trusted local thread can execute arbitrary shell commands as the current user, including destructive and network actions. Keep it off for untrusted content. The temporary browser uses a fresh session. Some windows lack accessible controls. A receipt does not prove a remote change.
 - **Verification.** Two-provider blind evaluations and a full native Accessibility matrix are outstanding. Corrections are limited to linked objects and supported note passages.
-- **Work.** Selected excerpts may be sent to the configured provider. Allow automation is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Work history stays on the device and is outside portable library backups. See [Work limits](DELIVERY-v4.9.4.en.md).
+- **Work.** Selected excerpts may be sent to the configured provider. Allow automation is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Check action receipts before retrying. Stopping cannot recall prior changes or transmissions. See [Work limits](DELIVERY-v4.9.6.en.md).
 - **EPUB.** Use unencrypted, reflowable text books. Reader layout, navigation and illustration support depend on the book. Embedded scripts, online assets and exact fixed layouts are outside this reader. Keep the original file.
 - **Two panes.** Edit two texts in one space or consult a read-only snapshot from another. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.
 - **Personal planning.** Your own tasks and events work without a space. Document tasks depend on access to their source. A missing or changed source can block a write.
@@ -20,7 +25,7 @@
 - **Organization.** Batches contain up to 20 notes. Sample counts and estimated fees are planning aids. Model assistance can incur provider charges. Inspect identities, amounts, scope and supporting lines before saving. Stopping a batch cannot recall a submitted request.
 - **Knowledge transfer.** A package can contain plaintext excerpts and personal decisions. It omits original files, service credentials, memory and standing permissions. Keep it private and use only trusted files. The package size limit is 48 MiB. Transfer depends on matching originals, skips ambiguous copies and preserves conflicting local records. Existing distinct graphs are not merged. Imported topics enter review. Generated comparison snapshots and tracking settings stay behind. Full backup is a separate operation.
 - **Memory and briefings.** Previously selected replies are background. Verify factual claims in current sources. Auto-resume can miss a relevant task or suggest an unwanted one. Check the preview. Excluding memory cards for a turn still saves the chat. A briefing covers checked materials only. Watch terms can miss paraphrases.
-- **Evaluation.** Read the [seven-way comparison](../evals/v3.7.2/RESULTS.md) for test conditions. Synthetic examples measure behavior on particular documents and questions. Long-term review effort and time saved on personal collections remain open questions.
+- **Evaluation.** The [4.9.6 synthetic tests](../evals/v4.9.6/README.md) check evidence coverage in the top ten results. Answer quality requires separate evaluation. Read the [seven-way comparison](../evals/v3.7.2/RESULTS.md) for test conditions. Synthetic examples measure behavior on particular documents and questions. Long-term review effort and time saved on personal collections remain open questions.
 
 ## Earlier release notes
 

@@ -1,5 +1,5 @@
 //! A wiki draft is an ordered reading guide. Source IDs do not come from models.
-//! Only a unique, explicitly labelled review ID can group different source notes.
+//! Only a unique, explicitly labelled record ID can group different source notes.
 use super::*;
 #[derive(Default)]
 pub(super) struct Builder {
@@ -58,6 +58,17 @@ fn heading(line: &str, role: &str) -> &'static str {
         _ => "要点",
     }
 }
+fn record_id(line: &str) -> Option<(&'static str, &str)> {
+    let (kind, value) = discover::pair(discover::clean(line))?;
+    let role = match kind {
+        "会议编号" | "Meeting ID" => "会议记录",
+        "评审编号" | "Review ID" => "评审记录",
+        "项目编号" | "Project ID" => "项目记录",
+        "活动编号" | "Event ID" => "活动记录",
+        _ => return None,
+    };
+    Some((role, value))
+}
 fn review(doc: &Doc) -> Option<(String, Option<String>)> {
     if doc.partial {
         return None;
@@ -68,19 +79,12 @@ fn review(doc: &Doc) -> Option<(String, Option<String>)> {
         if let Some((kind, name)) = discover::header(s) {
             subjects.insert(format!("{kind} · {name}"));
         }
-        if let Some((kind @ ("评审编号" | "会议编号" | "Review ID"), v)) =
-            discover::pair(discover::clean(s))
-        {
+        if let Some((role, v)) = record_id(s) {
             if v.len() <= 48
                 && v.bytes().any(|x| x.is_ascii_digit())
                 && v.bytes().any(|x| x.is_ascii_alphabetic())
                 && v.bytes().all(|x| x.is_ascii_alphanumeric() || x == b'-')
             {
-                let role = if kind == "会议编号" {
-                    "会议记录"
-                } else {
-                    "评审记录"
-                };
                 ids.insert(format!("{role} · {v}"));
             } else {
                 return None;
@@ -90,14 +94,25 @@ fn review(doc: &Doc) -> Option<(String, Option<String>)> {
     if ids.len() != 1 || subjects.len() > 1 {
         return None;
     }
-    Some((ids.pop_first()?, subjects.pop_first()))
+    let id = ids.pop_first()?;
+    let subject = subjects.pop_first();
+    // Project and event identifiers often occur as references. Require an
+    // explicit matching record type before treating one as the subject.
+    for name in ["项目", "活动"] {
+        if id.starts_with(name) && !subject.as_ref().is_some_and(|s| s.starts_with(name)) {
+            return None;
+        }
+    }
+    Some((id, subject))
 }
 
 impl Builder {
     pub(super) fn prepare(&mut self, docs: &[Doc]) {
+        let mut counts = HashMap::new();
         let mut titles = BTreeMap::<String, BTreeSet<String>>::new();
         for doc in docs {
             if let Some((id, name)) = review(doc) {
+                *counts.entry(id.clone()).or_insert(0usize) += 1;
                 titles.entry(id.clone()).or_default().extend(name);
                 self.reviews.insert(doc.id.clone(), (id.clone(), id));
             }
@@ -105,7 +120,7 @@ impl Builder {
         // Reused meeting numbers cannot justify joining two unrelated projects.
         self.reviews.retain(|_, (id, title)| {
             let names = &titles[id.as_str()];
-            if names.len() > 1 {
+            if names.len() > 1 || counts[id.as_str()] > 10 {
                 return false;
             }
             if let Some(name) = names.first() {
@@ -138,7 +153,9 @@ impl Builder {
             }
             let choice = choices.iter().position(|s| s.line == n);
             let label = heading(line, choice.map_or("", |i| choices[i].role.as_str()));
-            let priority = if matches!(label, "反对意见" | "支持理由" | "待确认") {
+            let priority = if review.is_some() && record_id(line).is_some() {
+                3
+            } else if matches!(label, "反对意见" | "支持理由" | "待确认") {
                 0
             } else if choice.is_some() {
                 1
@@ -178,20 +195,35 @@ impl Builder {
             let sections = &mut topic.sections;
             if sections.len() >= 10 {
                 self.limited = true;
-                if matches!(label, "要点" | "概览") || sections.iter().any(|s| s.heading == label)
-                {
+                let new_source = !sections.iter().any(|s| s.doc == doc.id);
+                let new_stance = !matches!(label, "要点" | "概览")
+                    && !sections.iter().any(|s| s.heading == label);
+                if !new_source && !new_stance {
                     continue;
                 }
-                // Keep at least one counterexample even if ten earlier rows
-                // all supported the proposal (or the opposite).
-                let Some(pos) = sections
+                // Keep both a voice for each source and every precious dissent.
+                let Some((pos, _)) = sections
                     .iter()
-                    .rposition(|s| matches!(s.heading.as_str(), "要点" | "概览"))
-                    .or_else(|| {
-                        sections.iter().rposition(|s| {
-                            sections.iter().filter(|t| t.heading == s.heading).count() > 1
-                        })
+                    .enumerate()
+                    .rev()
+                    .filter(|(_, s)| sections.iter().filter(|t| t.doc == s.doc).count() > 1)
+                    .map(|(i, s)| {
+                        (
+                            i,
+                            if record_id(&s.quote).is_some() {
+                                0
+                            } else if matches!(s.heading.as_str(), "要点" | "概览") {
+                                1
+                            } else if sections.iter().filter(|t| t.heading == s.heading).count() > 1
+                            {
+                                2
+                            } else {
+                                3
+                            },
+                        )
                     })
+                    .min_by_key(|(_, score)| *score)
+                    .filter(|(_, score)| *score < 3 || new_source)
                 else {
                     continue;
                 };

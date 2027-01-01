@@ -3,8 +3,12 @@
 use super::{invoke, tool, AccessError, Tool, TOOLS};
 use serde_json::{json, Value};
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     io::{self, BufRead, Read, Write},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
 };
 
 pub const VERSION: &str = "2025-11-25";
@@ -33,6 +37,9 @@ struct Session {
     phase: Phase,
     version: &'static str,
     ids: HashSet<Value>,
+    async_search: bool,
+    active: Arc<Mutex<HashMap<Value, Arc<AtomicBool>>>>,
+    pending: Vec<Job>,
 }
 
 fn error(id: &Value, code: i32, message: &str) -> Value {
@@ -65,7 +72,7 @@ fn descriptor(tool: &Tool, version: &str) -> Value {
     spec
 }
 
-fn call(tool: &Tool, args: Option<&Value>) -> Result<Value, AccessError> {
+fn call(tool: &Tool, args: Option<&Value>, cancel: &AtomicBool) -> Result<Value, AccessError> {
     if tool.op == "work_create" {
         let obj = args
             .and_then(Value::as_object)
@@ -103,18 +110,30 @@ fn call(tool: &Tool, args: Option<&Value>) -> Result<Value, AccessError> {
             .ok_or(AccessError::BadRequest)?,
         _ => return Err(AccessError::BadRequest),
     };
-    invoke(tool.op, value, None)
+    super::run_cancellable(tool.op, value, None, None, None, cancel)
 }
 
 fn tool_result(result: Result<Value, AccessError>, version: &str) -> Value {
     let failed = result.is_err();
     let value = result.unwrap_or_else(|err| {
         let hint = match err {
-            AccessError::RequestConflict => "This request ID already belongs to a different goal or template.",
+            AccessError::RequestConflict => {
+                "This request ID already belongs to a different goal or template."
+            }
             AccessError::Denied => "Check the space, token and work permission in Inkstone.",
             AccessError::BadRequest => "Check the tool arguments and INKSTONE_SPACE.",
-            AccessError::StaleReference | AccessError::ReferenceUnavailable => "Run inkstone_search again and use a current ref.",
-            _ => "Check the desktop app and its index. Check existing requests before resubmitting work.",
+            AccessError::StaleReference | AccessError::ReferenceUnavailable => {
+                "Run inkstone_search again and use a current ref."
+            }
+            AccessError::Cancelled => "Search cancelled.",
+            AccessError::TimedOut => "Search timed out. Narrow the search and retry.",
+            AccessError::IndexNotReady => "Check the space index in Inkstone.",
+            AccessError::TemporarilyBusy => "The service is busy. Retry shortly.",
+            AccessError::UpgradeRequired => "Update the CLI and desktop app to matching versions.",
+            AccessError::SearchFailed => {
+                "The search could not be completed. Retry with a narrower query."
+            }
+            AccessError::StorageUnavailable => "Check desktop storage availability.",
         };
         json!({"error":err,"hint":hint})
     });
@@ -152,6 +171,11 @@ impl Session {
         };
         let params = &request["params"];
         let Some(id) = request.get("id") else {
+            if method == "notifications/cancelled" && self.phase == Phase::Ready {
+                if let Some(cancel) = self.active.lock().ok()?.get(&params["requestId"]) {
+                    cancel.store(true, Ordering::SeqCst);
+                }
+            }
             if method == "notifications/initialized"
                 && self.phase == Phase::Initializing
                 && (request.get("params").is_none() || params.is_object())
@@ -222,7 +246,30 @@ impl Session {
                 else {
                     return Some(error(id, -32602, "Unknown tool"));
                 };
-                tool_result(call(definition, params.get("arguments")), self.version)
+                if self.async_search && matches!(definition.op, "search" | "deep_search") {
+                    let Ok(mut running) = self.active.lock() else {
+                        return Some(error(id, -32603, "Worker unavailable"));
+                    };
+                    // One worker per frame. Legacy batches stay serial inside
+                    // their worker and retain one ordered JSON array response.
+                    if !self.pending.is_empty() || running.len() < 2 {
+                        let cancel = Arc::new(AtomicBool::new(false));
+                        running.insert(id.clone(), Arc::clone(&cancel));
+                        self.pending.push(Job {
+                            id: id.clone(),
+                            tool: definition,
+                            args: params.get("arguments").cloned(),
+                            cancel,
+                        });
+                        return Some(json!({"jsonrpc":"2.0","id":id}));
+                    }
+                    tool_result(Err(AccessError::TemporarilyBusy), self.version)
+                } else {
+                    tool_result(
+                        call(definition, params.get("arguments"), &AtomicBool::new(false)),
+                        self.version,
+                    )
+                }
             }
             _ => return Some(error(id, -32601, "Method not found")),
         };
@@ -230,36 +277,101 @@ impl Session {
     }
 }
 
-pub fn serve(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
-    let mut session = Session::default();
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        let len = input
-            .by_ref()
-            .take(MAX_FRAME + 1)
-            .read_until(b'\n', &mut line)?;
-        if len == 0 {
-            return Ok(());
-        }
-        let res = if len as u64 > MAX_FRAME {
-            // Discard the remainder before parsing another message. In particular
-            // never execute the tail of an oversized frame as a new command.
-            if !line.ends_with(b"\n") {
-                input.skip_until(b'\n')?;
+struct Job {
+    id: Value,
+    tool: &'static Tool,
+    args: Option<Value>,
+    cancel: Arc<AtomicBool>,
+}
+fn write_frame(output: &Mutex<impl Write>, response: &Value) -> io::Result<()> {
+    let mut out = output
+        .lock()
+        .map_err(|_| io::Error::other("worker unavailable"))?;
+    writeln!(out, "{response}")?;
+    out.flush()
+}
+
+pub fn serve(mut input: impl BufRead, output: impl Write + Send) -> io::Result<()> {
+    let mut session = Session {
+        async_search: true,
+        ..Session::default()
+    };
+    let output = Mutex::new(output);
+    let failed = AtomicBool::new(false);
+    let status = std::thread::scope(|scope| {
+        let mut line = Vec::new();
+        loop {
+            line.clear();
+            let len = input
+                .by_ref()
+                .take(MAX_FRAME + 1)
+                .read_until(b'\n', &mut line)?;
+            if len == 0 {
+                return Ok(());
             }
-            Some(error(&Value::Null, -32600, "Message too large"))
-        } else {
-            match serde_json::from_slice(&line) {
-                Ok(request) => session.process(request),
-                Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
+            let res = if len as u64 > MAX_FRAME {
+                // Discard the remainder before parsing another message. In particular
+                // never execute the tail of an oversized frame as a new command.
+                if !line.ends_with(b"\n") {
+                    input.skip_until(b'\n')?;
+                }
+                Some(error(&Value::Null, -32600, "Message too large"))
+            } else {
+                match serde_json::from_slice(&line) {
+                    Ok(request) => session.process(request),
+                    Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
+                }
+            };
+            if failed.load(Ordering::SeqCst) {
+                return Err(io::Error::other("output unavailable"));
             }
-        };
-        if let Some(response) = res {
-            writeln!(output, "{response}")?;
-            output.flush()?;
+            if let Some(mut response) = res {
+                let pending = std::mem::take(&mut session.pending);
+                if pending.is_empty() {
+                    write_frame(&output, &response)?;
+                    continue;
+                }
+                let active = session.active.clone();
+                let version = session.version;
+                let output = &output;
+                let failed = &failed;
+                scope.spawn(move || {
+                    for job in pending {
+                        let result = call(job.tool, job.args.as_ref(), &job.cancel);
+                        // The lock orders cancellation against completion. A late
+                        // notification can never cancel a different request.
+                        active.lock().expect("request table").remove(&job.id);
+                        let value = tool_result(
+                            if job.cancel.load(Ordering::SeqCst) {
+                                Err(AccessError::Cancelled)
+                            } else {
+                                result
+                            },
+                            version,
+                        );
+                        if let Some(batch) = response.as_array_mut() {
+                            if let Some(item) = batch
+                                .iter_mut()
+                                .find(|item| item["id"] == job.id && item.get("error").is_none())
+                            {
+                                item["result"] = value;
+                            }
+                        } else {
+                            response["result"] = value;
+                        }
+                    }
+                    if write_frame(output, &response).is_err() {
+                        failed.store(true, Ordering::SeqCst);
+                    }
+                });
+            }
         }
+    });
+    status?;
+    if failed.load(Ordering::SeqCst) {
+        return Err(io::Error::other("output unavailable"));
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ export function Item({
   const original = source.text.split("\n")[i.line - 1]?.trim() ?? "";
   const check =
     i.kind === "task"
-      ? taskAssessment(i.text, i.quote, i.source, i.line, sources)
+      ? taskAssessment(i.text, i.quote, i.source, i.line, sources, i.origin)
       : undefined;
   const blocked = !!check && check.status !== "ready";
   const zone = currentTimeZone();

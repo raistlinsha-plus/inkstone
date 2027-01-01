@@ -186,16 +186,16 @@ export class RichMarkdownAdapter {
           to: node.position.end.offset,
           value: "",
         });
-      else visit(node);
+      else if (definitions.size) visit(node);
     }
     let next = source;
     for (const change of changes.sort((a, b) => b.from - a.from))
       next = next.slice(0, change.from) + change.value + next.slice(change.to);
     // Unsupported HTML/footnotes still receive the existing literal protection,
     // after only AST-confirmed references have become equivalent inline syntax.
-    const nodes = (parseMarkdown(next).children ?? []).filter((node) =>
-      unsupported(node),
-    );
+    // Reparse only if resolving references changed offsets or syntax.
+    const resolved = next === source ? tree : parseMarkdown(next);
+    const nodes = (resolved.children ?? []).filter((node) => unsupported(node));
     for (const node of nodes.reverse()) {
       const raw = next.slice(
         node.position.start.offset,

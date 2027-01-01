@@ -94,23 +94,18 @@ pub(crate) fn work_recipes(
 }
 
 pub(crate) fn shared(data: &Path, grant: &str) -> Res<Vec<(String, String, String)>> {
-    let mut out = vec![
-        (
-            "compare".into(),
-            "比较资料".into(),
-            "比较所选材料。区分不同版本和证据范围，逐项注明原文、差异和待核实之处。".into(),
-        ),
-        (
-            "check".into(),
-            "只读核对".into(),
-            "核对日期、版本和结论。列出依据、冲突与缺口。".into(),
-        ),
-        (
-            "minutes".into(),
-            "整理会议纪要".into(),
-            "根据材料整理会议纪要，分列决定、负责人、时间和仍待确认的问题。".into(),
-        ),
-    ];
+    #[derive(serde::Deserialize)]
+    struct Skill {
+        id: String,
+        title: String,
+        external: Option<String>,
+    }
+    let mut out: Vec<_> =
+        serde_json::from_str::<Vec<Skill>>(include_str!("../../../src/assistant/work/skills.json"))
+            .map_err(|_| BUSY)?
+            .into_iter()
+            .filter_map(|s| s.external.map(|prompt| (s.id, s.title, prompt)))
+            .collect();
     let path = data.join("work-runs.sqlite3");
     if path.is_file() {
         let c = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)

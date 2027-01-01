@@ -3,7 +3,7 @@ use crate::{calendar::global, library, personal_tasks};
 use serde_json::json;
 use std::fs;
 
-fn seed(data: &Path) -> (Context<'_>, String) {
+pub(super) fn seed(data: &Path) -> (Context<'_>, String) {
     let mut r = Record::new(
         Input {
             goal: "准备复盘".into(),
@@ -42,16 +42,16 @@ fn seed(data: &Path) -> (Context<'_>, String) {
         r.run.id,
     )
 }
-fn request(action: &str) -> Request {
+pub(super) fn request(action: &str) -> Request {
     Request {
         action: action.into(),
         ..Default::default()
     }
 }
-fn inspect(ctx: &Context, id: &str) -> View {
+pub(super) fn inspect(ctx: &Context, id: &str) -> View {
     execute(ctx, id, &request("inspect")).unwrap()
 }
-fn edit(v: &View, i: usize) -> Request {
+pub(super) fn edit(v: &View, i: usize) -> Request {
     let row = &v.rows[i];
     Request {
         version: v.version.clone(),

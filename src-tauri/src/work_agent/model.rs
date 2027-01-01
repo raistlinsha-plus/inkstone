@@ -13,6 +13,7 @@ pub(super) struct Model<'a> {
     generation: u64,
     pub research: Option<&'a super::Research>,
     pub hits: std::sync::Mutex<Vec<crate::models::SearchResult>>,
+    pub knowledge: std::sync::Mutex<Vec<crate::retrieval::sag2::Knowledge>>,
 }
 
 impl<'a> Model<'a> {
@@ -27,6 +28,7 @@ impl<'a> Model<'a> {
             generation: crate::chat_runs::generation(state),
             research: None,
             hits: Default::default(),
+            knowledge: Default::default(),
         })
     }
 
@@ -41,6 +43,9 @@ impl<'a> Model<'a> {
             }
             r.scope(self.state)?;
             r.verify(&self.state.data_dir, &[])?;
+            for stamp in self.knowledge.lock().map_err(|_| "资料暂不可用。")?.iter() {
+                stamp.verify(&self.state.data_dir, &crate::workspace(self.state)?)?;
+            }
             super::research::check_hits(
                 self.state,
                 &self.hits.lock().map_err(|_| "资料暂不可用。")?,

@@ -1,8 +1,9 @@
 //! A run may read only user-attached snapshots or the current, explicitly
 //! enabled managed index. Tool arguments contain search terms, never paths.
 use super::evidence::clip;
+use crate::retrieval::sag2::{backed_by_index, Budget, Knowledge};
 use crate::{
-    chunk_manager, db, files, library,
+    db, files, library,
     models::{SearchResult, Workspace},
     retrieval, AppState,
 };
@@ -79,6 +80,8 @@ pub(crate) struct Evidence {
     pub page: usize,
     pub url: String,
     pub indexed: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub knowledge: Option<Knowledge>,
 }
 impl From<&Attachment> for Evidence {
     fn from(a: &Attachment) -> Self {
@@ -194,18 +197,31 @@ impl Research {
             }
             source(data, &a.root, &a.path, &a.version, &a.document_id)?;
         }
+        let mut checked = vec![];
         for e in evidence.iter().filter(|e| e.indexed.is_some()) {
             if self.space.is_empty() || e.root != self.space {
                 return Err(SPACE.into());
             }
             source(data, &e.root, &e.path, &e.version, &e.document_id)?;
+            if let Some(stamp) = &e.knowledge {
+                if !checked.contains(&stamp) {
+                    stamp.verify(
+                        data,
+                        &Workspace {
+                            root: e.root.clone().into(),
+                            db: crate::workspace_index_path(data, Path::new(&e.root)),
+                        },
+                    )?;
+                    checked.push(stamp);
+                }
+            }
             // A removed slice may leave the file byte-for-byte unchanged.
             let db = db::inspect(&crate::workspace_index_path(data, Path::new(&e.root)))
                 .map_err(|_| CHANGED)?;
             for q in &e.quotes {
                 let live=db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM chunks WHERE path=? AND hash=? AND (?<0 OR id=?) AND instr(text,?)>0)",
-                    rusqlite::params![e.path,e.version,e.indexed,e.indexed,q.text],
+                    "SELECT EXISTS(SELECT 1 FROM chunks WHERE path=? AND hash=? AND (?<0 OR id=?) AND start_line<=? AND end_line>=? AND instr(text,?)>0)",
+                    rusqlite::params![e.path,e.version,e.indexed,e.indexed,q.line,q.line,q.text],
                     |row| row.get::<_,bool>(0)).unwrap_or(false);
                 if !live {
                     return Err(CHANGED.into());
@@ -250,24 +266,6 @@ fn available(
     Some(id)
 }
 
-// Graph and Wiki use synthetic IDs. They are routes to quotes, never
-// authority to read outside an active indexed slice, even for a known path.
-fn backed_by_index(c: &rusqlite::Connection, h: &SearchResult) -> bool {
-    if h.text.trim().is_empty() || h.end_line < h.start_line {
-        return false;
-    }
-    if h.id < 0 {
-        if !(h.match_kind.starts_with("wiki") || h.match_kind == "graph") {
-            return false;
-        }
-        return c.query_row("SELECT EXISTS(SELECT 1 FROM chunks WHERE path=? AND hash=? AND start_line<=? AND end_line>=? AND instr(text,?)>0)",
-            rusqlite::params![h.path,h.hash,h.start_line,h.end_line,h.text], |row|row.get(0)).unwrap_or(false);
-    }
-    chunk_manager::active_hit(c,h) && c.query_row(
-        "SELECT EXISTS(SELECT 1 FROM chunks WHERE id=? AND path=? AND hash=? AND text=? AND start_line=? AND end_line=?)",
-        rusqlite::params![h.id,h.path,h.hash,h.text,h.start_line,h.end_line],|row|row.get(0)).unwrap_or(false)
-}
-
 fn lookup(ws: Workspace, data: &Path, query: &str) -> Res<Vec<SearchResult>> {
     let index = db::inspect(&ws.db)?;
     let query = retrieval::knowledge_query(query);
@@ -303,6 +301,8 @@ async fn branch(
     model: &Model<'_>,
     scope: &Research,
     query: &str,
+    budget: &Budget,
+    stamp: &Knowledge,
 ) -> Res<(Vec<SearchResult>, String)> {
     let state = model.state;
     let ws = crate::workspace(state)?;
@@ -315,6 +315,9 @@ async fn branch(
             if let Some(services) = &scope.services {
                 services.check(settings)?;
             }
+            if let Some(used) = stamp.relevant(candidates) {
+                used.verify(&state.data_dir, &ws)?;
+            }
             check_hits(state, candidates)
         };
         let mode = if scope
@@ -326,7 +329,7 @@ async fn branch(
         } else {
             "bridges"
         };
-        let result = crate::search_guarded(
+        let result = crate::search_guarded_bounded(
             state,
             query,
             None,
@@ -334,9 +337,10 @@ async fn branch(
             Some(mode),
             model.cancel,
             None,
-            Some(ws),
+            Some(ws.clone()),
             None,
             Some(&check),
+            Some(budget),
         )
         .await?;
         model.check()?;
@@ -369,6 +373,9 @@ async fn branch(
                 || crate::workspace(state)?.root != ws.root
             {
                 return Err(SPACE.into());
+            }
+            if let Some(used) = stamp.relevant(candidates) {
+                used.verify(&state.data_dir, &ws)?;
             }
             check_hits(state, candidates)
         };
@@ -417,18 +424,55 @@ async fn branch(
 struct Batch {
     hits: Vec<(usize, SearchResult)>,
     failed: Vec<usize>,
+    stamps: Vec<Option<Knowledge>>,
 }
 
 async fn search(
     model: &Model<'_>,
     scope: &Research,
     queries: &[String],
+    budget: &Budget,
     progress: &impl Fn(String),
 ) -> Res<Batch> {
-    let groups =
-        futures_util::future::join_all(queries.iter().map(|q| branch(model, scope, q))).await;
+    let state = model.state;
+    let ws = crate::workspace(state)?;
+    if ws.root != Path::new(&scope.space) {
+        return Err(SPACE.into());
+    }
+    let rules = crate::space_rules::resolve(
+        &state.data_dir,
+        &crate::assistant::workspace_id(&state.data_dir, &ws),
+    )?;
+    let groups = futures_util::future::join_all(queries.iter().map(|q| async {
+        model.check()?;
+        let (stamp, _) = Knowledge::capture(
+            &state.data_dir,
+            &ws,
+            &retrieval::knowledge_query(q),
+            rules.wiki,
+            rules.mode != "keyword",
+        );
+        let (hits, note) = branch(model, scope, q, budget, &stamp).await?;
+        let stamp = stamp.relevant(&hits);
+        if let Some(stamp) = &stamp {
+            stamp.verify(&state.data_dir, &ws)?;
+        }
+        check_hits(state, &hits)?;
+        Ok::<_, String>((hits, note, stamp))
+    }))
+    .await;
     model.check()?;
-    Ok(merge(groups, progress))
+    let mut stamps = vec![];
+    let groups = groups
+        .into_iter()
+        .map(|r| {
+            stamps.push(r.as_ref().ok().and_then(|(_, _, stamp)| stamp.clone()));
+            r.map(|(hits, note, _)| (hits, note))
+        })
+        .collect();
+    let mut batch = merge(groups, progress);
+    batch.stamps = stamps;
+    Ok(batch)
 }
 
 fn merge(groups: Vec<Res<(Vec<SearchResult>, String)>>, progress: &impl Fn(String)) -> Batch {
@@ -456,6 +500,7 @@ fn merge(groups: Vec<Res<(Vec<SearchResult>, String)>>, progress: &impl Fn(Strin
     Batch {
         hits: hits.into_iter().map(|(_, n, h)| (n, h)).collect(),
         failed,
+        stamps: vec![],
     }
 }
 
@@ -487,6 +532,7 @@ pub(super) struct Investigation {
     failed: HashSet<String>,
     attempts: usize,
     limited: bool,
+    deep_budget: Option<Budget>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -598,20 +644,8 @@ impl Investigation {
         {
             return Ok("请提供 1 到 3 条各不超过 120 字的检索词。".into());
         }
-        // One bounded multi-hop plan per work run. Subsequent tool calls
-        // may still look up narrowly targeted follow-ups on the local index.
-        let mut followup;
-        let scope = if scope.deep && self.searched {
-            followup = scope.clone();
-            followup.deep = false;
-            followup.services = None;
-            &followup
-        } else {
-            if scope.deep {
-                queries = vec![clip(&queries.join(" "), 360)];
-            }
-            scope
-        };
+        // Preserve branch identity and term limits. Repeated investigations
+        // draw from the same budget, including retries of failed branches.
         self.reserve(&mut queries);
         if queries.is_empty() {
             return Ok(if self.limited {
@@ -624,29 +658,64 @@ impl Investigation {
         model.check()?;
         self.searched = true;
         progress(format!("正在查证 {} 条线索 · 当前空间", queries.len()));
-        let Batch { hits, failed } = search(model, scope, &queries, progress).await?;
+        let ledger = self
+            .deep_budget
+            .get_or_insert_with(|| Budget::new(queries.len()));
+        let Batch {
+            hits,
+            failed,
+            stamps,
+        } = search(model, scope, &queries, ledger, progress).await?;
         model.check()?;
         let mut used = model.hits.lock().map_err(|_| "资料暂不可用。")?;
-        let mut seen = HashSet::new();
-        let mut items = vec![];
+        let mut seen = std::collections::HashMap::new();
+        let mut covered = HashSet::new();
+        let mut items: Vec<Value> = vec![];
+        let mut guards = model.knowledge.lock().map_err(|_| "资料暂不可用。")?;
         let mut left = budget;
         for (branch, hit) in hits {
-            if left < 120
-                || items.len() >= if scope.deep { 10 } else { 6 }
-                || !seen.insert((hit.path.clone(), hit.start_line, hit.end_line, hit.id))
-            {
+            let (body, line) = if scope.deep && hit.rerank_score.is_some() {
+                ledger.excerpt(&queries[branch - 1], &hit)?
+            } else {
+                (hit.text.as_str(), hit.start_line)
+            };
+            let key = (
+                files::hash(body),
+                hit.path.clone(),
+                hit.hash.clone(),
+                hit.start_line,
+                hit.end_line,
+                hit.id,
+            );
+            if let Some(&index) = seen.get(&key) {
+                let v: &mut Value = &mut items[index];
+                if let Some(members) = v["branches"].as_array_mut() {
+                    if !members.contains(&json!(branch)) {
+                        members.push(json!(branch));
+                    }
+                }
+                covered.insert(branch);
+                continue;
+            }
+            if left < 120 || items.len() >= if scope.deep { 10 } else { 6 } {
                 continue;
             }
             let cap = (budget / if scope.deep { 10 } else { 6 })
                 .max(120)
                 .min(left);
-            if let Some(mut item) = corpus.indexed(
-                entry(&scope.space, &hit),
-                hit.text.clone(),
-                hit.start_line,
-                cap,
-            ) {
+            let mut origin = entry(&scope.space, &hit);
+            let stamp = stamps[branch - 1].as_ref();
+            origin.knowledge = stamp.cloned();
+            if let Some(mut item) = corpus.indexed(origin, body.to_owned(), line, cap) {
+                if let Some(stamp) = stamp {
+                    if !guards.contains(stamp) {
+                        guards.push(stamp.clone());
+                    }
+                }
+                covered.insert(branch);
+                seen.insert(key, items.len());
                 item["branch"] = json!(branch);
+                item["branches"] = json!([branch]);
                 if let Some(via) = hit.match_kind.strip_prefix("bridge:") {
                     item["via"] = json!(via);
                     item["notice"] = json!("这是关联线索，只有原文直接支持的事实才能引用。");
@@ -669,7 +738,22 @@ impl Investigation {
         } else if failed.is_empty() {
             progress("本轮没有可引用的片段，可更换关键词".into());
         }
-        Ok(self.finish_batch(&queries, &failed, items))
+        let empty = (1..=queries.len())
+            .filter(|i| !failed.contains(i) && !covered.contains(i))
+            .collect::<Vec<_>>();
+        let result = self.finish_batch(&queries, &failed, items);
+        if !empty.is_empty() && queries.len() > 1 {
+            let mut reply = match serde_json::from_str::<Value>(&result) {
+                Ok(Value::Array(items)) => json!({"excerpts":items}),
+                Ok(v) => v,
+                Err(_) => json!({"excerpts":[]}),
+            };
+            reply["missing_branches"] = json!(empty);
+            reply["coverage_note"] =
+                json!("这些线索没有取得可用原文，仅对应部分缺证，请另换关键词核对。");
+            return Ok(reply.to_string());
+        }
+        Ok(result)
     }
 }
 

@@ -2,9 +2,9 @@
 
 **Mac 上的本地书房。** 摊开一本 EPUB，边读边写 Markdown 笔记。让 AI 对照资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
+**[下载 Mac 版 4.9.6](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10358](DELIVERY-v4.9.4.md) · 以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10360](DELIVERY-v4.9.6.md) · 以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
 **全新安装** · [砚台 Homebrew 软件源](https://github.com/raistlinsha-plus/homebrew-tap) · [从手动安装切换](QUICKSTART.md#通过-homebrew-安装)
 
@@ -14,14 +14,22 @@ brew install --cask raistlinsha-plus/tap/inkstone
 
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
-## Inkstone 4.9.4 · 问完之后，接着做
+## 4.9.6 新功能 · 接着上次的工作
+
+- **改期时更新原日程。** 打开「AI 助手 → 工作 → 收到改期通知」，粘贴新通知，核对模型列出的变化。点「关联已有事项」选定原日程，核对时间、地点和备注，再确认更正。要改报告中的一段，可以选择「用新资料改稿」。
+- **离线整理笔记。** 多选已保存的笔记，点「整理知识库」。对照原文和行号，选择要保存的 Wiki 草稿和图谱事实。重启砚台后，可以在这台 Mac 上接着核对同一批资料。
+- **按需备份工作。** 整库备份可单独勾选本机工作历史和个人模板，默认均关闭。请妥善保管未加密的存档。恢复后工作记录只读，电脑操作授权不会迁移。
+
+[从 4.9.4 升级有哪些变化](DELIVERY-v4.9.6.md) · [升级前备份](USER-MANUAL.zh-CN.md#my-data)
+
+## 核对来源与控制电脑操作
 
 打开 **AI 助手 → 工作**，输入「本机的磁盘容量情况」，再问「还能存下 30 GB 吗？」。两次都直接读取这台 Mac 的启动磁盘，不用配置模型。容量条显示读取时间和可用空间。
 
 - **接着问。** 在同一条工作里追加要求、插话或停止。展开步骤查看用过的工具，点开来源回读原文。
 - **沿线索找原文。** 想知道项目为什么延期？试试「本地多跳」，从会议纪要里的事项编号找到另一篇笔记。需要进一步核对时可选择多轮重排。
 - **让 Mac 动手。** 默认逐步确认。选定模型后，可以让它查看窗口、在临时浏览器里操作网页，或在指定目录执行命令。仅对可信工作开启「完全授权」，它可以直接改动空间外的文件、联网及操作应用。可在标题栏收回，按 ⌃⌥⌘. 急停。
-- **查证和执行分别授权。** CLI 与 MCP 新增本地多跳检索，沿用连接的文档范围。外部连接无法取得工作对话的电脑授权。
+- **查证和执行分别授权。** CLI 与 MCP 支持本地多跳检索，沿用连接的文档范围。外部连接无法取得工作对话的电脑授权。
 
 ![工作对话中的启动盘容量，示例数据](assets/v494/work-zh-CN.png)
 
@@ -91,7 +99,7 @@ brew install --cask raistlinsha-plus/tap/inkstone
 - **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
 - **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、最新正式发布、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
 - **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
-- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.4.md)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看升级步骤](DELIVERY-v4.9.6.md)
 
 ## 砚台可以做什么
 
@@ -126,7 +134,7 @@ brew install --cask raistlinsha-plus/tap/inkstone
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.6 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

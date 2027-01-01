@@ -65,118 +65,11 @@ fn plain(s: &str) -> String {
     }
     out
 }
+#[path = "task_rules.rs"]
+pub(crate) mod task_rules;
+#[cfg(test)]
 pub(super) fn permitted(task: &str, line: &str) -> bool {
-    let lower = line.to_lowercase();
-    let task = task.trim().to_lowercase();
-    if task.is_empty()
-        || !lower.contains(&task)
-        || [
-            "如果",
-            "若",
-            "如需",
-            "除非",
-            "仅在",
-            "通过后",
-            "批准后",
-            "确认后",
-            "是否",
-            "尚未确定",
-            "未定",
-            "待定",
-            "待确认",
-            "待核实",
-            "未知",
-            "有待",
-            "pending",
-            "unclear",
-            "unknown",
-            "?",
-            "？",
-            "[x]",
-            "[✓]",
-            "已完成：",
-            "已完成:",
-            "only after",
-            "unless",
-        ]
-        .iter()
-        .any(|term| lower.contains(term))
-        || lower
-            .split_whitespace()
-            .any(|word| matches!(word, "if" | "when"))
-    {
-        return false;
-    }
-    let clause = lower
-        .split(['，', '。', '；', ';', ',', '！', '？'])
-        .find(|s| s.contains(&task))
-        .unwrap_or(&lower);
-    let mut cleaned = clause.to_string();
-    for term in [
-        "不要忘记",
-        "不要忘了",
-        "请勿忘记",
-        "别忘了",
-        "别忘记",
-        "do not forget to",
-        "don't forget to",
-    ] {
-        cleaned = cleaned.replace(term, "");
-    }
-    ![
-        "无需",
-        "无须",
-        "不必",
-        "不用",
-        "不要",
-        "暂不",
-        "不再",
-        "不得",
-        "禁止",
-        "停止",
-        "取消",
-        "作废",
-        "不需要",
-        "请勿",
-        "请别",
-        "不允许",
-        "暂停",
-        "撤销",
-        "撤回",
-        "不应",
-        "暂缓",
-        "勿",
-        "已完成",
-        "完成了",
-        "已退款",
-        "已发送",
-        "已确认",
-        "已经完成",
-        "已经提交",
-        "已经支付",
-        "已经处理",
-        "已通知",
-        "已支付",
-        "已经通知",
-        "已处理",
-        "已提交",
-        "已办结",
-        "已核对",
-        "do not",
-        "don't",
-        "never ",
-        "must not",
-        "skip ",
-        "done",
-        "finished",
-        "cancelled",
-        "canceled",
-        "no need to",
-        "already ",
-        "completed",
-    ]
-    .iter()
-    .any(|word| cleaned.contains(word))
+    task_rules::assess(task, line, std::iter::empty::<&str>()).is_ok()
 }
 fn valid_day(s: &str) -> bool {
     s.len() == 10 && s < "9999-12-31" && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").is_ok()
@@ -250,7 +143,7 @@ fn validate(plan: &Plan) -> Res<()> {
             || !original.contains(&item.quote)
             || (source.text.chars().count() < source.total
                 && source.text.split('\n').count() == item.line)
-            || (item.origin == "model" && source.text.match_indices(&item.quote).count() != 1)
+            || (item.origin == "model" && source.text.find(&item.quote) != source.text.rfind(&item.quote))
         {
             return Err(INVALID.into());
         }
@@ -262,33 +155,13 @@ fn validate(plan: &Plan) -> Res<()> {
                     .as_ref()
                     .filter(|m| m.id == item.id)
                     .ok_or(INVALID)?;
-                let mut later = source.text.split('\n').skip(item.line).map(str::trim);
-                let condition = later.clone().next().is_some_and(|line| {
-                    ["仅在", "前提", "条件", "only if", "provided", "unless"]
-                        .iter()
-                        .any(|p| line.to_lowercase().starts_with(p))
-                });
-                let correction = later.any(|line| {
-                    (line.contains("更正") || line.contains("撤回") || line.contains(&item.text))
-                        && [
-                            "取消",
-                            "无需",
-                            "不必",
-                            "作废",
-                            "撤回",
-                            "已完成",
-                            "已办结",
-                            "不再",
-                        ]
-                        .iter()
-                        .any(|term| line.contains(term))
-                });
-                if item.text.encode_utf16().count() > 120
-                    || !permitted(&item.text, original)
-                    || condition
-                    || correction
-                {
+                if item.text.encode_utf16().count() > 120 || original.find(&item.quote) != original.rfind(&item.quote) {
                     return Err(INVALID.into());
+                }
+                task_rules::assess(&item.text, original, source.text.split('\n').skip(item.line))
+                    .map_err(|code| format!("{INVALID} [{code}]"))?;
+                if plan.sources.iter().enumerate().any(|(i,s)| i + 1 != item.source && task_rules::conflicting(&item.text, &s.text)) {
+                    return Err(format!("{INVALID} [conflict]"));
                 }
                 let comment = serde_json::to_string(meta).map_err(|_| INVALID)?;
                 if comment.contains("-->") {

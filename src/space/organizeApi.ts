@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { invoke as invokeTyped } from "../platform/ipc";
 import { translate as t } from "../i18n";
 
 export const goals = ["fields", "graph", "wiki"] as const;
@@ -41,6 +42,7 @@ export type Estimate = {
   skipped: number;
 };
 export type Queue = {
+  work?: boolean;
   size: number;
   scanning: boolean;
   watch: boolean;
@@ -58,6 +60,8 @@ export type Queue = {
   price: number;
 };
 export type Job = {
+  batchLimit?: number;
+  scopeLimit?: number;
   queue?: Queue | null;
   columns?: string[];
   changed?: string[];
@@ -72,7 +76,10 @@ export type Job = {
   done: number;
   total: number;
   calls: number;
-  requestState?: Record<string, "validated" | "unknown" | "contextLimit" | "invalidModel" | "modelFailed">;
+  requestState?: Record<
+    string,
+    "validated" | "unknown" | "contextLimit" | "invalidModel" | "modelFailed"
+  >;
   limit: number;
   canUndo: boolean;
   model: string;
@@ -89,6 +96,7 @@ export type Job = {
   remote: boolean;
   result?: { facts: Fact[]; topics: Topic[]; warnings: string[] } | null;
   applied: boolean;
+  saved?: Goal[];
   stale: boolean;
   notes: string[];
   selected: string[];
@@ -130,6 +138,7 @@ export function organize(
   action: Action,
   options: Partial<Settings> & {
     token?: string;
+    previousToken?: string;
     selected?: string[];
     aliases?: Aliases;
   } = {},
@@ -252,4 +261,11 @@ export function refreshedSelection(
     aliases,
   );
   return [...fresh].filter((id) => !clashes.has(id));
+}
+
+// No job token: a sketch of checked excerpts can never enter the apply path.
+export function previewExcerpts(project: string, excerpts: string[]) {
+  return invokeTyped("organize", {
+    request: { project, action: "excerptPreview", excerpts },
+  });
 }

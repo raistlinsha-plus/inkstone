@@ -6,7 +6,12 @@ mod tests;
 use crate::{db, files, library, models::Workspace, retrieval};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::Serialize;
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+    time::{Duration, Instant},
+};
 
 const MAX_LINES: usize = 40;
 const MAX_CHARS: usize = 2_400;
@@ -18,6 +23,9 @@ pub enum AccessError {
     RequestConflict,
     BadRequest,
     IndexNotReady,
+    Cancelled,
+    TimedOut,
+    SearchFailed,
     UpgradeRequired,
     TemporarilyBusy,
     ReferenceUnavailable,
@@ -250,7 +258,7 @@ pub fn read(data: &Path, space: &str, token: &str, value: &str) -> Result<Excerp
 }
 
 pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Search, AccessError> {
-    run_search(data, space, token, query, false)
+    search_cancellable(data, space, token, query, false, &AtomicBool::new(false))
 }
 
 /// Local-only multi-hop retrieval. No provider keys, chat or desktop authority.
@@ -260,7 +268,43 @@ pub fn deep_search(
     token: &str,
     query: &str,
 ) -> Result<Search, AccessError> {
-    run_search(data, space, token, query, true)
+    search_cancellable(data, space, token, query, true, &AtomicBool::new(false))
+}
+
+/// Both CLI and MCP route their own cancellation token here. The deadline
+/// includes acquiring the read snapshot and verifying the final excerpts.
+pub fn search_cancellable(
+    data: &Path,
+    space: &str,
+    token: &str,
+    query: &str,
+    deep: bool,
+    cancel: &AtomicBool,
+) -> Result<Search, AccessError> {
+    let request = Request {
+        cancel,
+        deadline: Instant::now() + Duration::from_secs(45),
+    };
+    request.check()?;
+    let result = run_search(data, space, token, query, deep, &request);
+    request.check()?;
+    result
+}
+
+struct Request<'a> {
+    cancel: &'a AtomicBool,
+    deadline: Instant,
+}
+impl Request<'_> {
+    fn check(&self) -> Result<(), AccessError> {
+        if self.cancel.load(Ordering::SeqCst) {
+            return Err(AccessError::Cancelled);
+        }
+        if Instant::now() >= self.deadline {
+            return Err(AccessError::TimedOut);
+        }
+        Ok(())
+    }
 }
 
 fn run_search(
@@ -269,6 +313,7 @@ fn run_search(
     token: &str,
     query: &str,
     deep: bool,
+    request: &Request<'_>,
 ) -> Result<Search, AccessError> {
     let space = Space::open(data, space, token)?;
     if query.trim().is_empty() || query.chars().count() > 1500 {
@@ -278,6 +323,37 @@ fn run_search(
         return Err(AccessError::IndexNotReady);
     }
     let index = open_readonly(&space.workspace.db, 3)?;
+    request.check()?;
+    // A single FTS query can spend seconds inside SQLite. Interrupt just
+    // this request's connection, even while it is scanning a long posting list.
+    let interrupt = index.get_interrupt_handle();
+    let (finished, rx) = std::sync::mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            while matches!(
+                rx.recv_timeout(Duration::from_millis(20)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ) {
+                if request.check().is_err() {
+                    interrupt.interrupt();
+                    break;
+                }
+            }
+        });
+        let result = rank(&space, &index, query, deep, request);
+        drop(finished);
+        request.check()?;
+        result
+    })
+}
+
+fn rank(
+    space: &Space<'_>,
+    index: &Connection,
+    query: &str,
+    deep: bool,
+    request: &Request<'_>,
+) -> Result<Search, AccessError> {
     // Pin a single WAL read snapshot across FTS ranking and chunk lookup.
     index.execute_batch("BEGIN")?;
     let mut docs = space
@@ -299,26 +375,21 @@ fn run_search(
     {
         return Err(AccessError::IndexNotReady);
     }
+    request.check()?;
     let query = retrieval::knowledge_query(query);
     let ranked = if deep {
-        retrieval::sag2::local(
-            &index,
-            &space.workspace,
-            catalog,
-            &query,
-            &std::sync::atomic::AtomicBool::new(false),
-        )
-        .map_err(|_| AccessError::IndexNotReady)?
+        retrieval::sag2::local(index, &space.workspace, catalog, &query, request.cancel)
+            .map_err(|_| AccessError::SearchFailed)?
     } else {
         let lexical = if space.scope.documents.is_some() {
             let paths = catalog.keys().map(String::as_str).collect::<Vec<_>>();
-            db::lexical_in_paths(&index, &query, &paths)
+            db::lexical_in_paths(index, &query, &paths)
         } else {
-            db::lexical_scored(&index, &query, None)
+            db::lexical_scored(index, &query, None)
         }
-        .map_err(|_| AccessError::IndexNotReady)?;
-        let mut ranked = db::merge_candidates(&index, &space.workspace, &lexical, &[])
-            .map_err(|_| AccessError::IndexNotReady)?;
+        .map_err(|_| AccessError::SearchFailed)?;
+        let mut ranked = db::merge_candidates(index, &space.workspace, &lexical, &[])
+            .map_err(|_| AccessError::SearchFailed)?;
         ranked.retain_mut(|hit| {
             if let Some((id, title)) = catalog.get(&hit.path) {
                 hit.document_id = Some(id.clone());
@@ -334,6 +405,7 @@ fn run_search(
     };
     let mut results = vec![];
     for hit in ranked {
+        request.check()?;
         if hit.start_line == 0 || hit.end_line < hit.start_line {
             continue;
         }
@@ -352,8 +424,8 @@ fn run_search(
             Ok(mut excerpt) => {
                 // A line-addressed lookup may cover a neighboring, excluded
                 // portion of the same line. Return only the actual indexed hit.
-                if crate::chunk_manager::is_configured(&index, &hit.path) {
-                    if !crate::chunk_manager::active_hit(&index, &hit) {
+                if crate::chunk_manager::is_configured(index, &hit.path) {
+                    if !crate::chunk_manager::active_hit(index, &hit) {
                         continue;
                     }
                     let text = hit
@@ -379,7 +451,8 @@ fn run_search(
             Err(e) => return Err(e),
         }
     }
-    let current = grants::identity(data, token, space.id)?.scope;
+    request.check()?;
+    let current = grants::identity(space.data, space.token, space.id)?.scope;
     if results
         .iter()
         .any(|h| !current.permits(&h.excerpt.document_id))

@@ -1,5 +1,8 @@
+import { useLocale } from "../../i18n";
+import { SkillStart, SkillTrail, runTitle } from "./SkillFlow";
+import WorkKnowledge from "./WorkKnowledge";
 import { SaveRecipe } from "./Recipes";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { answerEntries, mergePassages } from "./research";
 import { EvidencePane, ThreadView, StorageMeter } from "./ThreadView";
 import {
@@ -84,12 +87,33 @@ export default function WorkPanel({
 }) {
   const run = work.current;
   const id = run ? threadId(run) : "";
-  const title = work.turns[0]?.goal;
+  const title = work.knowledge
+    ? t("整理知识库", "Organize knowledge")
+    : work.turns[0]
+      ? runTitle(work.turns[0])
+      : undefined;
   const [reference, setReference] = useState<{ turn: string; index: number }>();
   const evidence = work.turns.find((x) => x.id === reference?.turn)?.evidence;
   const selected = evidence?.find((x) => x.id === reference?.index);
   const { access } = work;
   const granted = access.active.includes(id);
+  const grantScope = JSON.stringify([
+    model?.address,
+    model?.reference,
+    model?.model,
+    sources?.root,
+  ]);
+  const previous = useRef({ id, grantScope });
+  useEffect(() => {
+    const last = previous.current;
+    if (
+      last.id &&
+      (last.id !== id || last.grantScope !== grantScope) &&
+      access.active.includes(last.id)
+    )
+      void access.revoke(last.id);
+    previous.current = { id, grantScope };
+  }, [id, grantScope]);
   const others = access.active.length - Number(granted);
   return (
     <div className="work-panel">
@@ -141,80 +165,127 @@ export default function WorkPanel({
           </button>
         )}
       </div>
-      <div className="work-body">
-        <div className="work-conversation">
-          <ThreadView
-            key={id}
-            id={id}
-            positions={work.positions.current}
-            last={run}
-          >
-            {!!work.problem && (
-              <p role="alert">
-                {work.problem}{" "}
-                <button onClick={() => void work.refresh()}>
-                  {t("重试", "Retry")}
-                </button>
-              </p>
-            )}
-            {!run && (
-              <div className="work-welcome">
-                <h1>
-                  {t("今天想完成什么？", "What would you like to get done?")}
-                </h1>
-                <p>
-                  {t(
-                    "说说你的目标，或添加一份资料开始。",
-                    "Describe your goal or add a source to begin.",
-                  )}
+      {work.knowledge ? (
+        <WorkKnowledge
+          key={JSON.stringify([sources?.project, work.knowledge.requestId])}
+          work={work}
+          sources={sources}
+          request={work.knowledge}
+        />
+      ) : (
+        <div className="work-body">
+          <div className="work-conversation">
+            <ThreadView
+              key={id}
+              id={id}
+              positions={work.positions.current}
+              last={run}
+            >
+              {!!work.problem && (
+                <p role="alert">
+                  {work.problem}{" "}
+                  <button onClick={() => void work.refresh()}>
+                    {t("重试", "Retry")}
+                  </button>
                 </p>
+              )}
+              {!run && (
+                <div className="work-welcome">
+                  <h1>
+                    {t("今天想完成什么？", "What would you like to get done?")}
+                  </h1>
+                  <p>
+                    {t(
+                      "说说你的目标，或添加一份资料开始。",
+                      "Describe your goal or add a source to begin.",
+                    )}
+                  </p>
+                  <SkillStart work={work} />
+                </div>
+              )}
+              {work.turns.map((turn) => (
+                <article
+                  className="work-turn"
+                  id={"work-turn-" + turn.id}
+                  key={turn.id}
+                >
+                  <Progress
+                    configure={configure}
+                    work={work}
+                    run={turn}
+                    planning={planning}
+                    workspace={sources}
+                    model={model}
+                    setSourceId={(index) =>
+                      setReference({ turn: turn.id, index })
+                    }
+                  />
+                </article>
+              ))}
+            </ThreadView>
+            {run?.external ? (
+              <div className="work-external-foot">
+                <button onClick={() => work.select("")}>
+                  <SquarePen size={15} />
+                  {t("新建本地工作", "Start a local thread")}
+                </button>
+              </div>
+            ) : (
+              <div className="work-dock">
+                <WorkComposer
+                  key={id + ":" + work.generation}
+                  work={work}
+                  model={model}
+                  sources={sources}
+                  configure={configure}
+                />
               </div>
             )}
-            {work.turns.map((turn) => (
-              <article className="work-turn" key={turn.id}>
-                <Progress
-                  configure={configure}
-                  work={work}
-                  run={turn}
-                  planning={planning}
-                  workspace={sources}
-                  model={model}
-                  setSourceId={(index) =>
-                    setReference({ turn: turn.id, index })
-                  }
-                />
-              </article>
-            ))}
-          </ThreadView>
-          {run?.external ? (
-            <div className="work-external-foot">
-              <button onClick={() => work.select("")}>
-                <SquarePen size={15} />
-                {t("新建本地工作", "Start a local thread")}
-              </button>
-            </div>
-          ) : (
-            <div className="work-dock">
-              <WorkComposer
-                key={id || work.generation}
-                work={work}
-                model={model}
-                sources={sources}
-                configure={configure}
-              />
-            </div>
+          </div>
+          {selected && evidence && reference && (
+            <EvidencePane
+              evidence={evidence}
+              selected={selected}
+              choose={(index) => setReference({ ...reference, index })}
+              close={() => setReference(undefined)}
+              workspace={sources}
+            />
           )}
         </div>
-        {selected && evidence && reference && (
-          <EvidencePane
-            evidence={evidence}
-            selected={selected}
-            choose={(index) => setReference({ ...reference, index })}
-            close={() => setReference(undefined)}
-            workspace={sources}
-          />
-        )}
-      </div>
+      )}
+      {work.skillConflict && (
+        <WorkDialog
+          close={work.cancelSkill}
+          title={t("如何使用这个技能？", "Use this skill")}
+        >
+          <p>
+            {t(
+              "已选的材料和引文会保留。可以保留原目标并附加技能，也可以替换目标。",
+              "Keep sources and passages. Add the skill or replace just the goal.",
+            )}
+          </p>
+          <div className="work-buttons work-end">
+            <button onClick={work.cancelSkill}>
+              {t("保留草稿", "Keep draft")}
+            </button>
+            <button
+              onClick={() =>
+                work.pickSkill(work.skillConflict!, undefined, "replace")
+              }
+            >
+              {t("替换草稿", "Replace draft")}
+            </button>
+            <button
+              className="work-primary"
+              onClick={() =>
+                work.pickSkill(work.skillConflict!, undefined, "merge")
+              }
+            >
+              {t("附加技能", "Add skill")}
+            </button>
+          </div>
+        </WorkDialog>
+      )}
       {work.compact && work.historyOpen && (
         <WorkDialog
           title={t("工作列表", "Work history")}
@@ -356,8 +427,19 @@ function Progress({
       lock(false);
     }
   }
-  const diskRetry = retryStorage(run);
+  const { language } = useLocale();
+  const diskRetry =
+    retryStorage(run) || (!!run.localQuery && run.status === "failed");
+  const retryGoal =
+    run.localQuery === "both" && run.outcome === "partial"
+      ? run.storage
+        ? t("电池健康度", "Battery health")
+        : t("本机磁盘容量", "Disk capacity")
+      : run.goal;
   const canResume =
+    !run.localQuery &&
+    !run.computerAction &&
+    !run.builtInOnly &&
     !diskRetry &&
     (status === "paused" ||
       (status === "failed" && !items.length && run.outcome !== "unverified"));
@@ -386,6 +468,7 @@ function Progress({
   return (
     <>
       <div className="work-goal">{run.goal}</div>
+      <SkillTrail run={run} />
       <details
         className={
           "work-log work-process" +
@@ -505,11 +588,10 @@ function Progress({
         {(status === "done" || status === "stopped") &&
           !run.readOnly &&
           !run.external &&
-          (items.length > 0 ||
-            run.watching ||
-            sources.length > 0 ||
-            !!run.evidence?.length) && (
+          !run.builtInOnly &&
+          !run.localQuery && (
             <WorkChanges
+              key={run.id}
               run={run}
               workspace={workspace}
               model={model}
@@ -568,6 +650,38 @@ function Progress({
           </details>
         )}
       </div>
+      {!!run.receipts?.length && (
+        <details className="work-receipts">
+          <summary>
+            {t("电脑操作记录", "Computer actions")} · {run.receipts.length}
+          </summary>
+          {run.receipts.map((r) => (
+            <p key={r.actionId}>
+              <strong>
+                {
+                  {
+                    verified: t("已核实", "Verified"),
+                    unknown: t("待核对", "Check needed"),
+                    pending: t("处理中", "Pending"),
+                    rejected: t("已拒绝", "Rejected"),
+                    undone: t("已撤销", "Undone"),
+                  }[r.state]
+                }
+              </strong>{" "}
+              · {r.tool} · {r.target}
+            </p>
+          ))}
+        </details>
+      )}
+      {run.canCheckMove && (
+        <button
+          className="work-secondary"
+          disabled={busy}
+          onClick={() => control("checkMove")}
+        >
+          {t("只读核对文件位置", "Check file location")}
+        </button>
+      )}
       {run.undoMove && (
         <button
           className="work-secondary"
@@ -586,7 +700,9 @@ function Progress({
               work.setStarting(true);
               try {
                 return await workApi.create({
-                  goal: run.goal,
+                  goal: retryGoal,
+                  locale: language,
+                  builtInOnly: true,
                   parentId: run.id,
                   zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                   context: "",

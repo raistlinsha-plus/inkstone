@@ -864,3 +864,68 @@ fn published_walkthrough_links_the_two_notes_and_cites_both() {
             .any(|s| s.text.contains(line) && s.start_line == 2));
     }
 }
+
+#[tokio::test]
+async fn sag2_and_regular_search_pin_reviewed_graph_before_and_after_source_change() {
+    use std::sync::atomic::AtomicBool;
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let (ws, g) = sample(data);
+    let state =
+        crate::evaluation_v086::isolated_state(data, Default::default(), Default::default())
+            .unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    crate::documents::refresh_project(data, "inbox").unwrap();
+    let mut c = library::conn(data).unwrap();
+    service::save(&mut c, &ws, "inbox", "", &g).unwrap();
+    let cancel = AtomicBool::new(false);
+    let q = "北方计划";
+    let mut revisions = vec![];
+    for mode in ["hybrid", "bridges"] {
+        let found = crate::search_guarded(
+            &state,
+            q,
+            None,
+            true,
+            Some(mode),
+            &cancel,
+            None,
+            Some(ws.clone()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(
+            found
+                .results
+                .iter()
+                .any(|h| h.match_kind == "graph" && h.text.contains("许青")),
+            "{mode} {:?}",
+            found.results
+        );
+        revisions.push(found.graph_revision.unwrap());
+    }
+    let doc = library::get(data, &g.sources[0].doc).unwrap();
+    std::fs::write(ws.root.join(&doc.path), "# 项目：南岛\n负责人：林琪").unwrap();
+    assert!(revisions
+        .iter()
+        .all(|rev| !recall::still_current(data, &ws, rev)));
+    for mode in ["hybrid", "bridges"] {
+        let found = crate::search_guarded(
+            &state,
+            q,
+            None,
+            true,
+            Some(mode),
+            &cancel,
+            None,
+            Some(ws.clone()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(!found.results.iter().any(|h| h.text.contains("许青")));
+    }
+}

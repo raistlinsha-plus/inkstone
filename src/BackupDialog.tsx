@@ -21,6 +21,7 @@ import {
   type Estimate,
   type Checked,
 } from "./library/DataCoverage";
+import WorkArchive from "./library/WorkArchive";
 import "./library/my-data.css";
 interface BackupReport extends Checked {
   path: string;
@@ -74,6 +75,12 @@ export default function BackupDialog({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [estimate, setEstimate] = useState<Estimate>();
+  const [work, setWork] = useState({ history: false, templates: false });
+  const includeWork = work.history || work.templates;
+  const estimateBackup = () =>
+    includeWork
+      ? call("library_backup_estimate", { work })
+      : call("library_backup_estimate");
   const [recent, setRecent] = useState(() => latestCheck(libraryId));
   const [exportSpace, chooseSpace] = useState(
     target?.projectId ?? projects?.[0]?.id ?? "",
@@ -124,7 +131,7 @@ export default function BackupDialog({
     try {
       if (kind === "estimate") {
         setEstimate(undefined);
-        const next = await call("library_backup_estimate");
+        const next = await estimateBackup();
         if (active.current) setEstimate(next);
       } else if (kind === "export") {
         const space = projects?.find((p) => p.id === exportSpace);
@@ -134,7 +141,7 @@ export default function BackupDialog({
           throw Error("请选择父目录并填写新的 ZIP 备份文件名");
         if (!(await onPrepare())) return;
         if (projects) {
-          const next = await call("library_backup_estimate");
+          const next = await estimateBackup();
           if (!active.current) return;
           setEstimate(next);
           if (next.issues.length)
@@ -147,6 +154,7 @@ export default function BackupDialog({
         }
         const result = await invoke<BackupReport>("library_create_backup", {
           target: parent.replace(/\/$/, "") + "/" + name.trim(),
+          ...(includeWork ? { work } : {}),
         });
         if (active.current) {
           setReport(result);
@@ -311,6 +319,7 @@ export default function BackupDialog({
               "Calendar and keyword indexes can be rebuilt locally. Rebuilding embeddings may use paid remote services.",
             )}
           </p>
+          <WorkArchive busy={busy} />
         </details>
         {!!projects?.length && (
           <details>
@@ -364,6 +373,39 @@ export default function BackupDialog({
       ) : null}
       <section className="backup-section">
         <h3>{t("1. 生成资料库备份", "1. Create a library backup")}</h3>
+        <fieldset className="backup-work-options" disabled={busy}>
+          <legend>
+            {t("附加工作存档 · 可选", "Include a Work archive · optional")}
+          </legend>
+          <div className="data-actions">
+            {(["history", "templates"] as const).map((key) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={work[key]}
+                  onChange={(e) => {
+                    setWork({ ...work, [key]: e.currentTarget.checked });
+                    setEstimate(undefined);
+                  }}
+                />
+                {key === "history"
+                  ? t("本机工作历史", "Local Work history")
+                  : t("个人工作模板", "Personal Work templates")}
+              </label>
+            ))}
+          </div>
+          <small>
+            {includeWork
+              ? t(
+                  "存档未加密，可能含私人文字与引文，请妥善保管。恢复后只读，不含外部工作、授权、提醒和执行队列。",
+                  "Keep this unencrypted archive private. Restored text and quotes are read-only. No external jobs, grants, reminders or queues are carried over.",
+                )
+              : t(
+                  "默认不备份工作历史与模板。",
+                  "Work history and templates are excluded by default.",
+                )}
+          </small>
+        </fieldset>
         <label>
           {msg("保存位置")}
           <div className="path-picker">
@@ -439,6 +481,15 @@ export default function BackupDialog({
               {validation.schemaVersion}
             </p>
             {validation.valid && <DataCoverage value={validation} />}
+            {validation.valid &&
+              (validation.coverage?.workRuns != null ||
+                validation.coverage?.workTemplates != null) && (
+                <WorkArchive
+                  key={validation.manifestHash}
+                  busy={busy}
+                  archive={{ path, manifestHash: validation.manifestHash }}
+                />
+              )}
             {validation.valid && (
               <small title={validation.manifestHash}>
                 SHA-256 · {validation.manifestHash.slice(0, 16)}…
@@ -547,6 +598,18 @@ export default function BackupDialog({
             {target && " · " + target.name}
           </p>
           <DataCoverage value={report} />
+          {report.mode === "backup" &&
+            (report.coverage?.workRuns != null ||
+              report.coverage?.workTemplates != null) && (
+              <WorkArchive
+                key={report.manifestHash}
+                busy={busy}
+                archive={{
+                  path: report.path,
+                  manifestHash: report.manifestHash,
+                }}
+              />
+            )}
           <p>
             {report.files} {msg("个文件 ·")}{" "}
             {(report.totalBytes / 1024 / 1024).toFixed(2)} MB

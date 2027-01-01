@@ -152,3 +152,65 @@ test("restore previews bind to the manifest that the user verified", async () =>
   });
   expect(latestCheck("synthetic")).toEqual(receipt);
 });
+
+test("work history and personal templates are independently opt-in and estimates use the chosen scope", async () => {
+  api.open.mockResolvedValue("/demo");
+  api.invoke.mockImplementation(async (cmd: string) =>
+    cmd === "library_backup_estimate"
+      ? {
+          files: 1,
+          totalBytes: 512,
+          maxTotal: 1000,
+          maxFile: 900,
+          maxFiles: 10,
+          projects: 1,
+          documents: 1,
+          drafts: 0,
+          location: "/data",
+          issues: [],
+        }
+      : {
+          ...receipt,
+          mode: "backup",
+          path: "/demo/history.zip",
+          files: 1,
+          totalBytes: 512,
+          warnings: [],
+        },
+  );
+  render(
+    <BackupDialog
+      onClose={vi.fn()}
+      onPrepare={async () => true}
+      onBusy={vi.fn()}
+    />,
+  );
+  const history = screen.getByRole("checkbox", {
+    name: "本机工作历史",
+  }) as HTMLInputElement;
+  const templates = screen.getByRole("checkbox", {
+    name: "个人工作模板",
+  }) as HTMLInputElement;
+  expect(history.checked || templates.checked).toBe(false);
+  fireEvent.click(history);
+  fireEvent.click(screen.getByRole("button", { name: "预估备份容量" }));
+  await waitFor(() => expect(history.disabled).toBe(false));
+  expect(api.invoke).toHaveBeenCalledWith("library_backup_estimate", {
+    work: { history: true, templates: false },
+  });
+  fireEvent.click(templates);
+  fireEvent.click(screen.getByRole("button", { name: "选择父目录" }));
+  const create = screen.getByRole("button", {
+    name: "生成并校验备份",
+  }) as HTMLButtonElement;
+  await waitFor(() => expect(create.disabled).toBe(false));
+  fireEvent.change(screen.getByLabelText("备份文件名"), {
+    target: { value: "history.zip" },
+  });
+  fireEvent.click(create);
+  await screen.findByText("备份已生成并校验");
+  expect(api.invoke).toHaveBeenCalledWith("library_create_backup", {
+    target: "/demo/history.zip",
+    work: { history: true, templates: true },
+  });
+});

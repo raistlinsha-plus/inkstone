@@ -1,0 +1,122 @@
+[
+  {
+    "id": "knowledge",
+    "title": "整理知识库",
+    "en": "Organize knowledge",
+    "goal": "",
+    "goalEn": "",
+    "readOnly": true,
+    "external": null,
+    "mode": "organize",
+    "outputs": [],
+    "followup": null
+  },
+  {
+    "id": "refresh",
+    "title": "更新已有知识",
+    "en": "Refresh knowledge",
+    "goal": "",
+    "goalEn": "",
+    "readOnly": true,
+    "external": null,
+    "mode": "refresh",
+    "outputs": [],
+    "followup": null
+  },
+  {
+    "id": "compare",
+    "title": "比较资料",
+    "en": "Compare sources",
+    "goal": "比较所附资料中的异同，注明依据，整理成一份 Markdown 报告。",
+    "goalEn": "Compare the attached sources and create a Markdown report with references.",
+    "readOnly": false,
+    "external": "比较所选材料。区分不同版本和证据范围，逐项注明原文、差异和待核实之处。",
+    "mode": "draft",
+    "outputs": ["report"],
+    "followup": null
+  },
+  {
+    "id": "minutes",
+    "title": "整理会议纪要",
+    "en": "Process meeting notes",
+    "goal": "根据会议纪要整理结论，核对已有任务和日程，排除重复、已完成或已取消事项。仅为有依据且已确认的行动拟出待办或日程，缺少负责人或时间时标为待核对。",
+    "goalEn": "Summarize decisions. Check existing tasks and events, exclude cancelled, completed or duplicate items. Draft only confirmed actions. Flag missing owners and times.",
+    "readOnly": false,
+    "external": "根据材料整理会议纪要，分列决定、负责人、时间和仍待确认的问题。",
+    "mode": "draft",
+    "outputs": ["task", "event", "report"],
+    "followup": null
+  },
+  {
+    "id": "report",
+    "title": "撰写报告",
+    "en": "Write a report",
+    "goal": "根据所选材料起草一份 Markdown 报告，按现状、依据、分歧和建议组织。每条核心判断列出可核对的出处，说明未覆盖的范围。",
+    "goalEn": "Draft a Markdown report covering findings, evidence, disagreements and recommendations. Cite each key point and identify coverage gaps.",
+    "readOnly": false,
+    "external": null,
+    "mode": "draft",
+    "outputs": ["report"],
+    "followup": ["生成简报", "Create brief"]
+  },
+  {
+    "id": "actions",
+    "title": "帮我做",
+    "en": "Take action",
+    "goal": "从材料中找出我需要跟进的事项，排除已取消、已完成和重复项。把时间或责任人不清楚的单列出来，其余拟为可确认的任务或日程。",
+    "goalEn": "Identify my follow-ups. Exclude cancelled, completed and duplicate items. Flag unclear dates and owners separately. Draft tasks and events for review.",
+    "readOnly": false,
+    "external": null,
+    "mode": "draft",
+    "outputs": ["task", "event"],
+    "followup": ["提取待办", "Extract tasks"]
+  },
+  {
+    "id": "textedit",
+    "title": "在文本编辑中起草",
+    "en": "Draft in TextEdit",
+    "goal": "根据所附资料写一则简短通知，填入「文本编辑」的空白文稿，不发送。",
+    "goalEn": "Draft a brief notice from the attached sources and fill a blank TextEdit document. Do not send it.",
+    "readOnly": false,
+    "external": null,
+    "mode": "draft",
+    "outputs": ["desktop"],
+    "followup": null
+  },
+  {
+    "id": "check",
+    "title": "只读核对",
+    "en": "Read-only review",
+    "goal": "核对资料的日期、版本和结论，标出冲突和缺失的依据。",
+    "goalEn": "Check dates, versions and conclusions. Identify conflicts and missing evidence.",
+    "readOnly": true,
+    "external": "核对日期、版本和结论。列出依据、冲突与缺口。",
+    "mode": "verify",
+    "outputs": [],
+    "followup": ["查证与溯源", "Verify sources"]
+  },
+  {
+    "id": "reschedule",
+    "title": "更新安排",
+    "en": "Update plans",
+    "goal": "从新通知提取原安排、变化后的时间、地点、负责人和依据。标出冲突或尚未确定的字段。仅输出核对表，由我关联并更正已有日程与任务，不新建事项，不声称已改动。",
+    "goalEn": "Compare the new notice with the original schedule. List time, location, owner, evidence and conflicts. Return only a review table. I will link and update the existing task or event. Do not create anything or claim a change.",
+    "readOnly": false,
+    "external": null,
+    "mode": "amend",
+    "outputs": [],
+    "followup": ["更新安排", "Update plans"]
+  },
+  {
+    "id": "revise",
+    "title": "修订旧稿",
+    "en": "Revise a document",
+    "goal": "从新资料提取影响原报告的事实，列出原说法、新依据和建议替换的段落。保留未变化的判断，标明缺证内容。仅给出修订建议，由我选择原文并确认，不新建文件。",
+    "goalEn": "Identify affected statements in the earlier report and propose replacement paragraphs supported by the new evidence. Flag missing sources. I will choose the original and confirm. Do not create files.",
+    "readOnly": false,
+    "external": null,
+    "mode": "amend",
+    "outputs": [],
+    "followup": ["修订旧稿", "Revise a document"]
+  }
+]

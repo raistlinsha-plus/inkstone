@@ -291,7 +291,8 @@ test("an asset-only active space can create its shared task list only after conf
   ]);
   expect(ipc.mock.calls[0][1]).toEqual({
     projectId: "a",
-    title: "Tasks.md",
+    purpose: "taskList",
+    language: "en",
     source: picked,
   });
   expect(ipc.mock.calls[1][1]).toMatchObject({
@@ -424,6 +425,7 @@ test("chat without notes saves confirmed personal tasks and never offers a negat
         { title: "通知参会人", quote: "通知参会人" },
         { title: "更新排期", quote: "请更新排期。" },
       ];
+    if (cmd === "personal_task_list") return [];
     if (cmd === "personal_tasks_from_chat") return ["hash"];
     throw Error(cmd);
   });
@@ -448,11 +450,86 @@ test("chat without notes saves confirmed personal tasks and never offers a negat
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(ipc.mock.calls.map((c) => c[0])).toEqual([
     "task_extract",
+    "personal_task_list",
     "personal_tasks_from_chat",
   ]);
-  const { quotes, contents } = ipc.mock.calls[1][1];
+  const { quotes, contents } = ipc.mock.calls[2][1];
   expect(quotes).toMatchObject([{ quote: "请更新排期。" }]);
   expect(contents[0]).toContain("更新排期");
   expect(contents[0]).not.toContain("参会人");
   expect(contents[0]).not.toContain("session");
+});
+
+test("the same source shows existing and proposed changes without merging equal titles", async () => {
+  const selection = "Write a guide.";
+  const row = choice(text, 3, 3 + selection.length)!;
+  const id = await actionId(source, "personal", row);
+  const original =
+    "- [ ] Earlier draft <!--inkstone-task:v1 " +
+    JSON.stringify({ id, due: "2026-12-31" }) +
+    "-->";
+  ipc.mockImplementation(async (cmd: string) => {
+    if (cmd === "personal_task_list") return [{ id, content: original }];
+    if (cmd === "personal_tasks_from_chat") return ["created"];
+    throw Error(cmd);
+  });
+  const close = vi.fn();
+  const open = (turnId: string) =>
+    render(
+      <ChatTaskDialog
+        message={{ text, selection, source: { ...source, turnId } }}
+        library={library}
+        currentProject=""
+        onClose={close}
+        beforeSave={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+  const first = open(source.turnId);
+  const save = () =>
+    screen.getByRole("button", { name: /Save personal tasks/ });
+  fireEvent.click(save());
+  expect(await screen.findByText(/Earlier draft.*2026-12-31/)).toBeTruthy();
+  expect(screen.getByText(/Proposed.*Write a guide/)).toBeTruthy();
+  expect(save().matches(":disabled")).toBe(true);
+  expect(ipc).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: /Keep originals/ }));
+  expect(screen.queryByText(/Earlier draft/)).toBeNull();
+  first.unmount();
+  open("different-turn");
+  fireEvent.click(save());
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  expect(ipc.mock.calls.at(-1)?.[1].quotes[0].taskId).not.toBe(id);
+});
+
+test("an existing space with other notes can reuse its default list and preserves choices on a draft conflict", async () => {
+  const onSaved = vi.fn();
+  ipc.mockResolvedValue({
+    id: "list",
+    data: { path: "Renamed.md", draft: { content: "unsaved" } },
+  });
+  render(
+    <ChatTaskDialog
+      message={{ text, selection: "Write a guide.", source }}
+      library={library}
+      currentProject=""
+      onClose={vi.fn()}
+      beforeSave={vi.fn()}
+      onSaved={onSaved}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Save to"), {
+    target: { value: "new:b" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Save to note/ }));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(ipc.mock.calls[0][1]).toMatchObject({
+    purpose: "taskList",
+    language: "en",
+    projectId: "b",
+  });
+  expect(
+    screen.getByLabelText<HTMLInputElement>("Write a guide.").checked,
+  ).toBe(true);
+  expect(onSaved).not.toHaveBeenCalled();
 });

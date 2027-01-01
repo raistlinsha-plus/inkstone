@@ -61,10 +61,9 @@ export function ThreadView({
       observer?.disconnect();
     };
   }, [id, positions]);
-  const prior = useRef(last?.id);
   useLayoutEffect(() => {
-    if (last?.id !== prior.current || following.current) latest();
-    prior.current = last?.id;
+    // A queued turn or a restored thread must not take the reader away from an earlier receipt.
+    if (following.current) latest();
   }, [last]);
   return (
     <div className="work-timeline">

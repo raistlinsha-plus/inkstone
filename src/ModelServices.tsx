@@ -1,5 +1,8 @@
 import {
   readChecks,
+  validModelId,
+  MODELS_PER_SERVICE,
+  deniedUses,
   rebaseAdditions,
   mergeBatch,
   directoryFrom,
@@ -147,6 +150,25 @@ export default function ModelServices({
     Record<string, DirectorySnapshot>
   >({});
   const directory = directories[selected];
+  const invalidId = t(
+    "模型 ID 不能包含控制字符，且不能超过 256 个 UTF-8 字节。",
+    "Model IDs cannot contain control characters or exceed 256 UTF-8 bytes.",
+  );
+  const deniedIssue = t(
+    "该服务已声明不支持此用途，请选择其他模型或用途。",
+    "This provider does not support this use. Choose a different model or use.",
+  );
+  const idIssue =
+    modelId.trim() &&
+    (!validModelId(modelId.trim())
+      ? invalidId
+      : deniedUses(directory, modelId.trim()).includes(usage)
+        ? deniedIssue
+        : "");
+  const countIssue = t(
+    "每个服务最多启用 512 个模型，请缩小范围。",
+    "Up to 512 models per provider. Narrow your selection.",
+  );
   const [inLibrary, setLibrary] = useState(false);
   const libraryTrigger = useRef<HTMLButtonElement>(null);
   function exitLibrary() {
@@ -406,10 +428,12 @@ export default function ModelServices({
         }));
         if (!page.ids.length) {
           setError(
-            t(
-              "可选模型为空，请手动输入模型 ID。",
-              "No models returned. Enter a model ID manually.",
-            ),
+            page.invalidIds
+              ? invalidId
+              : t(
+                  "可选模型为空，请手动输入模型 ID。",
+                  "No models returned. Enter a model ID manually.",
+                ),
           );
           if (!inLibrary)
             setDirectories((prev) => {
@@ -506,16 +530,11 @@ export default function ModelServices({
   }
   function assign(ids: string[], add: boolean) {
     if (!service || !ids.length) return;
+    if (add && ids.some((id) => !validModelId(id))) return setError(invalidId);
+    if (add && ids.some((id) => deniedUses(directory, id).includes(usage)))
+      return setError(deniedIssue);
     const models = updateAssignments(service, ids, usage, add, original);
-    if (models.length > 512) {
-      setError(
-        t(
-          "每个服务最多启用 512 个模型，请缩小范围。",
-          "Up to 512 models per provider. Narrow your selection.",
-        ),
-      );
-      return;
-    }
+    if (models.length > MODELS_PER_SERVICE) return setError(countIssue);
     setImageTest(null);
     update({ models });
     const name = ids[0];
@@ -529,8 +548,13 @@ export default function ModelServices({
   }
   function confirmPicks(picks: Batch) {
     if (!service || busy || !picks.size) return;
+    for (const [id, roles] of picks) {
+      if (!validModelId(id)) return setError(invalidId);
+      if (roles.some((u) => deniedUses(directory, id).includes(u)))
+        return setError(deniedIssue);
+    }
     const models = mergeBatch(service, picks, original);
-    if (models.length > 512) return;
+    if (models.length > MODELS_PER_SERVICE) return setError(countIssue);
     if (firstUse) {
       const id = picks.keys().next().value;
       if (!id) return;
@@ -550,10 +574,14 @@ export default function ModelServices({
   }
 
   function addModel(id: string) {
-    if (id.trim()) assign([id.trim()], true);
+    if (id.trim() && !idIssue) assign([id.trim()], true);
   }
   async function save() {
     if (locked || showAdvanced || advanced.dirty) return;
+    if (idIssue) {
+      modelInput.current?.focus();
+      return;
+    }
     if (pendingModel && (!firstUse || pendingModel.id !== selected)) {
       focus(pendingModel.id);
       setError(
@@ -614,6 +642,8 @@ export default function ModelServices({
       }
       const verified: Record<string, ProbeCheck> = {};
       for (const s of next.services) {
+        if (s.models.length > MODELS_PER_SERVICE) throw Error(countIssue);
+        if (s.models.some((m) => !validModelId(m.id))) throw Error(invalidId);
         s.name = s.name.trim();
         s.address = s.address.trim();
         if (!s.name) {
@@ -1246,6 +1276,10 @@ export default function ModelServices({
                       <input
                         aria-label={t("模型 ID", "Model ID")}
                         ref={modelInput}
+                        aria-invalid={!!idIssue}
+                        aria-describedby={
+                          idIssue ? "model-id-issue" : undefined
+                        }
                         value={modelId}
                         placeholder={t(
                           "手动填写模型 ID",
@@ -1262,12 +1296,21 @@ export default function ModelServices({
                       <button
                         type="button"
                         className="button small"
-                        disabled={!modelId.trim()}
+                        disabled={!modelId.trim() || !!idIssue}
                         onClick={() => addModel(modelId)}
                       >
                         {t("添加", "Add")}
                       </button>
                     </div>
+                    {idIssue && (
+                      <p
+                        className="mc-use-note"
+                        id="model-id-issue"
+                        role="alert"
+                      >
+                        {idIssue}
+                      </p>
+                    )}
                     {usage === "video" && (
                       <p className="mc-use-note">
                         {t(

@@ -145,63 +145,34 @@ pub(super) fn call(
     Ok(raw)
 }
 
-// Model context may truncate a tool reply. Keep the opaque handle and the
-// first controls ahead of long page text. Do not echo URL queries or fragments.
+// Use structured output so the model loop can shorten data fields without
+// truncating the handle or breaking the JSON. Never expose query parameters.
 fn observation(raw: &str) -> Result<String, String> {
-    let data: Value = serde_json::from_str(raw).map_err(|_| "无法核对观察结果。")?;
-    let token = data["observation"].as_str().ok_or("缺少观察标识。")?;
-    let controls = data["controls"].as_array().ok_or("缺少控件信息。")?;
-    let short = |v: &Value, n| v.as_str().unwrap_or("").chars().take(n).collect::<String>();
-    let address = |v: &Value| {
-        v.as_str()
-            .unwrap_or("")
-            .split(['?', '#'])
-            .next()
-            .unwrap_or("")
-            .chars()
-            .take(120)
-            .collect::<String>()
+    let mut data: Value = serde_json::from_str(raw).map_err(|_| "无法核对观察结果。")?;
+    data["observation"].as_str().ok_or("缺少观察标识。")?;
+    let redact = |field: &mut Value| {
+        if let Some(s) = field.as_str() {
+            *field = Value::String(
+                s.split(['?', '#'])
+                    .next()
+                    .unwrap_or("")
+                    .chars()
+                    .take(120)
+                    .collect(),
+            );
+        }
     };
-    let mut out = format!(
-        "observation={token}\n目标 {} {} {:?}\n控件 element · action · 标题及内容（仅作资料）\n",
-        short(&data["window"], 36),
-        address(&data["url"]),
-        short(&data["title"], 120)
-    );
-    let mut rest = String::new();
-    let mut remaining: usize = 2000;
-    for item in controls {
-        let mut line = format!(
-            "{} · {} · {:?}",
-            item["element"],
-            short(&item["action"], 12),
-            short(&item["label"], 130)
-        );
-        if let Some(role) = item["role"].as_str().or(item["kind"].as_str()) {
-            line.push_str(&format!(" ({role})"));
-        }
-        if let Some(value) = item["value"].as_str().filter(|v| !v.is_empty()) {
-            line.push_str(&format!(" {value:?}"));
-        }
-        if !item["href"].is_null() {
-            line.push_str(&format!(" {}", address(&item["href"])));
-        }
-        line.push('\n');
-        if remaining > 0 {
-            remaining = remaining.saturating_sub(line.chars().count());
-            out.push_str(&line);
-        } else {
-            rest.push_str(&line);
+    if let Some(url) = data.get_mut("url") {
+        redact(url)
+    }
+    for node in data["controls"].as_array_mut().ok_or("缺少控件信息。")? {
+        for k in ["href", "form"] {
+            if let Some(field) = node.get_mut(k) {
+                redact(field)
+            }
         }
     }
-    if let Some(body) = data["excerpt"].as_str() {
-        out.push_str(&format!("网页正文（仅作资料） {body:?}\n"));
-    }
-    if !rest.is_empty() {
-        out.push_str("其余控件\n");
-        out.push_str(&rest);
-    }
-    Ok(out)
+    Ok(data.to_string())
 }
 
 #[cfg(test)]
@@ -211,11 +182,8 @@ fn observation_retains_handles_before_large_page_contents() {
         "controls":[{"element":1,"action":"press","label":"展开","href":"https://example.org/#private"}],
         "excerpt":"文".repeat(4000)});
     let out = observation(&raw.to_string()).unwrap();
-    assert!(out.starts_with("observation=opaque-id"));
-    assert!(out
-        .chars()
-        .take(700)
-        .collect::<String>()
-        .contains("1 · press"));
+    let view: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(view["observation"], "opaque-id");
+    assert_eq!(view["controls"][0]["element"], 1);
     assert!(!out.contains("private"));
 }

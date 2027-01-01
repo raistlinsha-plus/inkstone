@@ -74,6 +74,7 @@ async fn native_stores_apply_and_undo_one_review() {
     assert_eq!(sheet(&s), initial);
     let v = handle(&s, req.clone()).await.unwrap();
     assert_eq!(v["canUndo"], true);
+    assert_eq!(v["saved"], json!(["fields", "graph", "wiki"]));
     assert!(sheet(&s).contains("1200元"));
     assert_eq!(count(&s, "knowledge_space_v1"), 1);
     assert!(count(&s, "changes") >= 1);
@@ -484,4 +485,112 @@ async fn queue_retry_rechecks_only_unavailable_notes_and_separates_names_by_sour
     step(&mut req, &applied, "undo");
     handle(&s, req).await.unwrap();
     assert!(!sheet(&s).contains("1200元"));
+}
+
+#[tokio::test]
+async fn work_cannot_replace_a_newer_preview_or_undo_slot() {
+    let (_tmp, s, mut req) = fixture();
+    let preview = handle(&s, req.clone()).await.unwrap();
+    let mut older = req.clone();
+    step(&mut older, &preview, "run");
+    older.previous_token = Some(String::new());
+    let result = prepare(&s, &mut req).await;
+    assert!(handle(&s, older.clone()).await.is_err());
+    older.previous_token = Some(result["token"].as_str().unwrap().into());
+    let written = handle(&s, req.clone()).await.unwrap();
+    assert!(handle(&s, older).await.is_err());
+    step(&mut req, &written, "undo");
+    assert!(handle(&s, req).await.is_ok());
+}
+
+#[tokio::test]
+async fn restart_keeps_a_local_undo_and_rechecks_sources_and_destinations() {
+    let (_tmp, s, mut r) = fixture();
+    let initial = sheet(&s);
+    prepare(&s, &mut r).await;
+    let saved = handle(&s, r.clone()).await.unwrap();
+    let key = (s.data_dir.clone(), "inbox".to_owned());
+    cache(&key, |c| *c = Cache::default());
+    step(&mut r, &saved, "status");
+    let reopened = handle(&s, r.clone()).await.unwrap();
+    assert_eq!(reopened["canUndo"], true);
+    step(&mut r, &reopened, "undo");
+    let undone = handle(&s, r.clone()).await.unwrap();
+    assert_eq!(undone["canUndo"], false);
+    assert_eq!(sheet(&s), initial);
+    assert_eq!(count(&s, "knowledge_space_v1"), 0);
+    assert_eq!(count(&s, "changes"), 0);
+    assert!(handle(&s, r.clone()).await.is_err());
+    step(&mut r, &undone, "apply");
+    let again = handle(&s, r.clone()).await.unwrap();
+    cache(&key, |c| *c = Cache::default());
+    let c = library::conn(&s.data_dir).unwrap();
+    let hand = sheet(&s).replace("1200", "3400");
+    c.execute(
+        "UPDATE preferences SET value=? WHERE key='inkstone.attributes.v1:inbox'",
+        [&hand],
+    )
+    .unwrap();
+    step(&mut r, &again, "status");
+    assert_eq!(handle(&s, r.clone()).await.unwrap()["canUndo"], false);
+    step(&mut r, &again, "undo");
+    assert!(handle(&s, r.clone()).await.is_err());
+    assert_eq!(sheet(&s), hand);
+    assert_eq!(count(&s, "knowledge_space_v1"), 1);
+    assert!(count(&s, "changes") > 0);
+    revise(&s, &r.ids[0]);
+    assert!(handle(&s, r).await.is_err());
+}
+
+#[tokio::test]
+async fn work_queue_cannot_replace_an_advanced_queue_or_replay_after_a_new_scope() {
+    let (_tmp, s, mut r) = fixture();
+    r.action = "queueEstimate".into();
+    r.previous_token = Some(String::new());
+    r.watch = true;
+    let preview = handle(&s, r.clone()).await.unwrap();
+    step(&mut r, &preview, "queueStart");
+    let queue = handle(&s, r.clone()).await.unwrap();
+    assert_eq!(queue["queue"]["work"], true);
+    assert!(handle(&s, r.clone()).await.is_err());
+    assert!(!queue::tick(&s, "inbox", false).unwrap());
+    step(&mut r, &queue, "queueNext");
+    let batch = handle(&s, r.clone()).await.unwrap();
+    assert_eq!(batch["docs"].as_array().unwrap().len(), 2);
+    r.action = "queueEstimate".into();
+    r.previous_token = None;
+    let est = handle(&s, r.clone()).await.unwrap();
+    step(&mut r, &est, "queueStart");
+    let advanced = handle(&s, r.clone()).await.unwrap();
+    assert_eq!(advanced["queue"]["work"], false);
+    r.previous_token = Some(advanced["token"].as_str().unwrap().into());
+    r.action = "queueEstimate".into();
+    assert!(handle(&s, r).await.is_err());
+}
+
+#[tokio::test]
+async fn selected_excerpts_are_a_local_preview_without_changing_review_or_scope() {
+    let (_tmp, s, mut r) = fixture();
+    let before = prepare(&s, &mut r).await;
+    r.action = "excerptPreview".into();
+    r.ids.clear();
+    r.excerpts = vec![
+        "项目：测试摘录\n负责人：小云\n测试原文".into(),
+        "活动：春游\n场地：公园".into(),
+    ];
+    let response = handle(&s, r.clone()).await.unwrap();
+    assert!(response.get("token").is_none());
+    assert_eq!(response["topics"].as_array().unwrap().len(), 2);
+    assert!(!response.to_string().contains("北岸"));
+    assert_eq!(
+        load(&library::conn(&s.data_dir).unwrap(), "inbox")
+            .unwrap()
+            .token,
+        before["token"]
+    );
+    r.remote = true;
+    assert!(handle(&s, r.clone()).await.is_err());
+    r.remote = false;
+    r.excerpts = vec!["x".into(); 13];
+    assert!(handle(&s, r).await.is_err());
 }

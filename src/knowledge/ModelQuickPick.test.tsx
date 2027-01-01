@@ -36,7 +36,8 @@ afterEach(() => {
   localStorage.clear();
 });
 test("provider and role distinguish duplicate IDs; filtering, keyboard selection, starred and inherited defaults work", () => {
-  const services = [fixture("alpha"), fixture("beta", true)];
+  const services = [fixture("alpha"), fixture("beta", true), fixture("gamma")];
+  services[2].models[0].id = "gpt-5-textonly";
   const opts = {
     settings: {
       modelCatalog: {
@@ -55,6 +56,10 @@ test("provider and role distinguish duplicate IDs; filtering, keyboard selection
   const { rerender } = render(<ModelQuickPick {...opts} />);
   const trigger = () => screen.getByText("test-chat", { selector: "span" });
   fireEvent.click(trigger());
+  expect(
+    screen.getByText("gpt-5-textonly", { selector: "b" }).parentElement!
+      .textContent,
+  ).toContain("未标注读图");
   const search = screen.getByRole("searchbox");
   expect(document.activeElement).toBe(search);
   expect(

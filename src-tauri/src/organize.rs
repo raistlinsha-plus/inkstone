@@ -5,6 +5,7 @@ pub(crate) mod engine;
 mod queue;
 #[cfg(test)]
 mod tests;
+mod undo;
 use crate::models::Provider;
 use crate::{attributes, files, library, maintenance, models::Workspace, AppState};
 use engine::{Doc, Draft};
@@ -20,6 +21,7 @@ use std::{
     },
 };
 use tauri::{Emitter, Manager};
+const BATCH: usize = 20;
 const CHANGED: &str =
     "资料、范围或设置已变化，请重新预览。 / Sources or settings changed. Preview again.";
 const BUSY: &str = "正在整理这个空间，请稍后重试。 / This space is busy.";
@@ -36,6 +38,7 @@ fn uid() -> String {
 pub(crate) struct Request {
     project: String,
     action: String,
+    excerpts: Vec<String>,
     from_queue: bool,
     price: f64,
     ids: Vec<String>,
@@ -45,6 +48,7 @@ pub(crate) struct Request {
     include_imports: bool,
     limit: usize,
     token: String,
+    previous_token: Option<String>,
     selected: Vec<String>,
     aliases: HashMap<String, String>,
 }
@@ -71,10 +75,14 @@ struct Job {
     calls: usize,
     request_state: HashMap<String, String>,
     applied: bool,
+    saved: Vec<String>,
     selected: Vec<String>,
     notes: Vec<String>,
     // A reservation with no matching live worker is interrupted, never silently replay a POST.
     interrupted: bool,
+    undo_digest: String,
+    undo_sheet_hash: Option<String>,
+    undo_graph_revision: Option<String>,
 }
 #[derive(Default)]
 struct Progress {
@@ -172,7 +180,7 @@ fn store(c: &Connection, project: &str, j: &Job) -> Res<()> {
 }
 fn plan(r: &Request) -> Res<Job> {
     if r.ids.is_empty()
-        || r.ids.len() > 20
+        || r.ids.len() > BATCH
         || r.ids.iter().any(|i| i.is_empty() || i.len() > 180)
         || r.ids.iter().collect::<HashSet<_>>().len() != r.ids.len()
         || r.goals.is_empty()
@@ -182,7 +190,7 @@ fn plan(r: &Request) -> Res<Job> {
             .any(|g| !matches!(g.as_str(), "fields" | "graph" | "wiki"))
         || r.goals.iter().collect::<HashSet<_>>().len() != r.goals.len()
         || r.include_imports && !r.watch
-        || r.remote && (r.watch || r.limit == 0 || r.limit > 20)
+        || r.remote && (r.watch || r.limit == 0 || r.limit > BATCH)
     {
         return Err("请选 1–20 篇资料和整理目标。持续整理仅限本机。 / Select 1–20 documents and a goal. Watching is local only.".into());
     }
@@ -210,7 +218,7 @@ fn docs_with(
     mut provider: Provider,
 ) -> Res<(Vec<Doc>, String)> {
     context(state, p)?;
-    if j.ids.len() > 20 {
+    if j.ids.len() > BATCH {
         return Err(CHANGED.into());
     }
 
@@ -315,6 +323,7 @@ fn view(state: &AppState, p: &str, j: Job, is_preview: bool) -> Res<Value> {
                 .map(|(_, d)| d.clone()),
         )
     });
+    let can_undo = !is_preview && (can_undo || undo::available(&state.data_dir, p, &j));
     let (docs, input) = docs_with(state, p, &j, provider)?;
     let current_revision = revision(state, p, &j)?;
     let stale = !is_preview
@@ -344,10 +353,15 @@ fn view(state: &AppState, p: &str, j: Job, is_preview: bool) -> Res<Value> {
             )
         })
         .unwrap_or((j.done, j.calls));
+    let can_undo = can_undo
+        && current_revision == j.wiki_revision
+        && !stale
+        && j.applied
+        && apply::destinations_match(state, p, &j);
     Ok(
-        json!({"token":token,"queue":j.queue.as_ref().map(|q|q.stats(&j)),"columns":columns,"changed":j.changed,"prior":j.prior,"carry":j.carry,"aliases":j.aliases,"watching":j.watching,"includeImports":j.include_imports,"paused":j.paused,"busy":busy,"done":done,"total":docs.len(),"calls":calls,"requestState":j.request_state,
- "limit":j.limit,"canUndo":can_undo&&!is_preview&&!stale&&j.applied,"model":model,"host":host,"docs":docs,"skipped":j.ids.len()-docs.len(),
- "goals":j.goals,"remote":j.remote,"applied":j.applied,"selected":j.selected,"stale":stale,"notes":j.notes,"result":result}),
+        json!({"token":token,"batchLimit":BATCH,"scopeLimit":queue::MAX_SCOPE,"queue":j.queue.as_ref().map(|q|q.stats(&j)),"columns":columns,"changed":j.changed,"prior":j.prior,"carry":j.carry,"aliases":j.aliases,"watching":j.watching,"includeImports":j.include_imports,"paused":j.paused,"busy":busy,"done":done,"total":docs.len(),"calls":calls,"requestState":j.request_state,
+ "limit":j.limit,"canUndo":can_undo,"model":model,"host":host,"docs":docs,"skipped":j.ids.len()-docs.len(),
+ "goals":j.goals,"remote":j.remote,"applied":j.applied,"saved":j.saved,"selected":j.selected,"stale":stale,"notes":j.notes,"result":result}),
     )
 }
 
@@ -378,7 +392,8 @@ async fn generate(
             }
             let (system, user) = engine::prompt(doc, &j.goals);
             if user.chars().count() + system.chars().count() > provider.context_chars {
-                j.request_state.insert(doc.id.clone(), "contextLimit".into());
+                j.request_state
+                    .insert(doc.id.clone(), "contextLimit".into());
                 j.notes.push("contextLimit".into());
                 progress.done.fetch_add(1, Ordering::Relaxed);
                 continue;
@@ -412,7 +427,8 @@ async fn generate(
                     responses.insert(doc.id.clone(), v);
                 }
                 Ok(_) => {
-                    j.request_state.insert(doc.id.clone(), "invalidModel".into());
+                    j.request_state
+                        .insert(doc.id.clone(), "invalidModel".into());
                     j.notes.push("invalidModel".into());
                 }
                 Err(_) => {
@@ -473,13 +489,15 @@ fn refresh(state: &AppState, p: &str, mut j: Job) -> Res<Job> {
         j.input = input;
         j.interrupted = false;
         j.applied = false;
+        j.undo_digest.clear();
+        j.saved.clear();
         j.selected.clear();
         j.done = fresh.len();
         j.notes = vec!["changed".into()];
-        if j.include_imports && j.ids.len() >= 20 {
+        if j.include_imports && j.ids.len() >= BATCH {
             j.notes.push("importLimit".into())
         }
-        store(&library::conn(&state.data_dir)?, p, &j)?;
+        undo::replace(state, p, &j)?;
     }
     Ok(j)
 }
@@ -488,6 +506,38 @@ async fn handle(state: &AppState, r: Request) -> Res<Value> {
     let ws = context(state, p)?;
     let key = (state.data_dir.clone(), p.clone());
     let action = r.action.as_str();
+    // Local, read-only sketch of excerpts already selected in a Work draft.
+    // These synthetic IDs cannot be used to apply, read files or start a queue.
+    if action == "excerptPreview" {
+        if r.remote
+            || r.watch
+            || !r.ids.is_empty()
+            || !(1..=12).contains(&r.excerpts.len())
+            || r.excerpts.iter().map(String::len).sum::<usize>() > 1024 * 1024
+            || r.excerpts.iter().any(|s| s.trim().is_empty())
+        {
+            return Err(
+                "请勾选 1–12 条摘录，合计不超过 1 MB。 / Select 1–12 excerpts up to 1 MB.".into(),
+            );
+        }
+        let sources: Vec<Doc> = r
+            .excerpts
+            .into_iter()
+            .enumerate()
+            .map(|(i, text)| Doc {
+                id: i.to_string(),
+                title: format!("摘录 {}", i + 1),
+                hash: files::hash(&text),
+                text,
+                partial: true,
+            })
+            .collect();
+        let draft = engine::generate(&sources, &HashMap::new(), &["wiki".into(), "graph".into()]);
+        return serde_json::to_value(draft).map_err(err);
+    }
+    if !r.excerpts.is_empty() {
+        return Err(CHANGED.into());
+    }
     if action == "queueEstimate" {
         return Ok(queue::estimate(state, &r, &load(&library::conn(&state.data_dir)?, p)?)?.1);
     }
@@ -540,12 +590,26 @@ async fn handle(state: &AppState, r: Request) -> Res<Value> {
     let mut job = load(&library::conn(&state.data_dir)?, p)?;
     if action == "run" {
         let _permit = maintenance::mutation(&state.data_dir)?;
+        // Recheck after acquiring the job lock. A preview alone is not permission
+        // to replace another batch or stop continuous maintenance.
+        if let Some(previous) = r.previous_token.as_ref() {
+            if previous != &job.token
+                || job.queue.as_ref().is_some_and(|q| !q.work)
+                || job.watching
+                || job.remote
+                || r.remote
+                || r.watch
+                || r.from_queue
+            {
+                return Err(CHANGED.into());
+            }
+        }
         let mut next = queue::bind(&r, &job)?;
         next.token = job.token.clone();
         let (batch, input) = docs(state, p, &next)?;
         next.wiki_revision = revision(state, p, &next)?;
         next.sources = hashes(&batch);
-        if next.include_imports && next.ids.len() >= 20 {
+        if next.include_imports && next.ids.len() >= BATCH {
             next.notes.push("importLimit".into())
         }
         if batch.is_empty() || preview(&input, &consent(&next), next.wiki_revision) != r.token {
@@ -555,7 +619,7 @@ async fn handle(state: &AppState, r: Request) -> Res<Value> {
         run.1.tokens.lock().map_err(err)?.1 = next.token.clone();
         next.input = input;
         next.interrupted = true;
-        store(&library::conn(&state.data_dir)?, p, &next)?;
+        undo::replace(state, p, &next)?;
         cache(&key, |c| {
             c.model = None;
             c.undo = None;
@@ -628,17 +692,22 @@ async fn handle(state: &AppState, r: Request) -> Res<Value> {
                 cache(&key, |c| c.undo = Some(undo));
             }
             "undo" if job.applied => {
-                if docs(state, p, &job)?.1 != job.input {
+                let (batch, input) = docs(state, p, &job)?;
+                if input != job.input {
                     return Err(CHANGED.into());
                 }
-                let undo = cache(&key, |c| c.undo.clone())
-                    .filter(|x| x.token == r.token)
-                    .ok_or(CHANGED)?;
+                if revision(state, p, &job)? != job.wiki_revision {
+                    return Err(CHANGED.into());
+                }
+                let undo = match cache(&key, |c| c.undo.clone()).filter(|x| x.token == r.token) {
+                    Some(u) => u,
+                    None => undo::resume(state, p, &job, &ws)?,
+                };
                 job.applied = false;
                 job.selected.clear();
                 job.token = uid();
                 job.notes = vec!["undone".into()];
-                apply::revert(state, p, &mut job, &undo)?;
+                apply::revert(state, &ws, p, &mut job, &undo, &batch)?;
                 cache(&key, |c| c.undo = None);
             }
             _ => return Err(CHANGED.into()),
@@ -723,7 +792,7 @@ pub(crate) fn import_scope(data: &std::path::Path, p: &str) -> Option<String> {
         && !j.remote
         && !j.paused
         && !j.interrupted
-        && j.ids.len() < 20)
+        && j.ids.len() < BATCH)
         .then_some(j.token)
 }
 pub(crate) fn receive_imports(
@@ -782,7 +851,7 @@ pub(crate) fn receive_imports(
     }
     let before = j.ids.len();
     for item in &result.items {
-        if j.ids.len() >= 20 {
+        if j.ids.len() >= BATCH {
             break;
         }
         let Some(id) = item

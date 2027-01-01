@@ -1341,11 +1341,15 @@ async fn workspace_set_pin(
 async fn library_create_backup(
     state: State<'_, AppState>,
     target: String,
+    work: Option<maintenance::portable_work::Options>,
 ) -> Result<maintenance::BackupReport, String> {
     check_idle(&state)?;
     let data = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        maintenance::create_backup(&data, &PathBuf::from(target))
+        match work {
+            Some(options) => maintenance::create_backup_with_options(&data, &PathBuf::from(target), options),
+            None => maintenance::create_backup(&data, &PathBuf::from(target)),
+        }
     })
     .await
     .map_err(|_| "备份任务未完成".to_string())?
@@ -1648,6 +1652,23 @@ async fn search_guarded(
     draft: Option<&space_rules::Rules>,
     work_guard: Option<&(dyn Fn(&Settings, &[SearchResult]) -> Result<(),String> + Sync)>,
 ) -> Result<SearchResponse, String> {
+    search_guarded_bounded(state,query,scope,semantic,requested_mode,cancel,progress,fixed_workspace,draft,work_guard,None).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn search_guarded_bounded(
+    state: &AppState,
+    query: &str,
+    scope: Option<&str>,
+    semantic: bool,
+    requested_mode: Option<&str>,
+    cancel: &AtomicBool,
+    progress: Option<(&tauri::AppHandle, &str)>,
+    fixed_workspace: Option<Workspace>,
+    draft: Option<&space_rules::Rules>,
+    work_guard: Option<&(dyn Fn(&Settings, &[SearchResult]) -> Result<(),String> + Sync)>,
+    budget: Option<&retrieval::sag2::Budget>,
+) -> Result<SearchResponse, String> {
     if query.trim().is_empty() || query.chars().count() > 1500 {
         return Err("请输入 1～1500 字符的查询内容".into());
     }
@@ -1714,7 +1735,7 @@ async fn search_guarded(
     if matches!(requested_mode, Some("bridges" | "deep")) {
         return retrieval::sag2::search(
             state, &ws, query, scope, catalogue, &settings, rules, requested_mode==Some("deep"),
-            cancel, fixed, work_guard, report,
+            cancel, fixed, work_guard, report, budget, draft.is_none(),
         ).await;
     }
     let mut query_vector = None;
@@ -3553,6 +3574,7 @@ pub fn run() {
             library_create_backup,
             library_validate_backup,
             maintenance::note::library_backup_note,
+            maintenance::portable_work::library_backup_work,
             library_restore_backup,
             begin_index,
             index_batch::next_index_batch,

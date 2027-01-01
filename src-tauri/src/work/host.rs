@@ -5,17 +5,23 @@ use crate::work_computer;
 use serde_json::{json, Value};
 use tauri_plugin_dialog::MessageDialogButtons;
 use tokio::sync::oneshot;
+pub(super) mod journal;
 mod ops;
+mod permission;
+mod proof;
+use proof::Totals;
+use tauri::Manager;
 
 #[derive(Default)]
 struct Policy {
     epoch: u64,
+    focused: String,
     grants: HashMap<String, (String, String)>,
     running: HashMap<String, (String, Cancel)>,
 }
 static POLICY: LazyLock<Mutex<Policy>> = LazyLock::new(Default::default);
 const DENIED: &str = "授权已失效或已停止，请核对当前状态。";
-const UNCERTAIN: &str = "结果待核对";
+
 impl Policy {
     fn revoke(&mut self, thread: &str) {
         self.epoch = self.epoch.wrapping_add(1);
@@ -41,6 +47,24 @@ pub(crate) fn work_access_revoke(thread_id: String) -> Res<()> {
     POLICY.lock().map_err(|_| BUSY)?.revoke(&thread_id);
     Ok(())
 }
+/// A grant belongs only to the currently active desktop conversation.
+pub(super) fn focus(thread: &str) -> Res<()> {
+    let mut p = POLICY.lock().map_err(|_| BUSY)?;
+    if p.focused != thread {
+        p.epoch = p.epoch.wrapping_add(1);
+        p.focused = thread.to_owned();
+    }
+    let stale: Vec<_> = p
+        .grants
+        .keys()
+        .filter(|k| k.as_str() != thread)
+        .cloned()
+        .collect();
+    for old in stale {
+        p.revoke(&old);
+    }
+    Ok(())
+}
 #[tauri::command]
 pub(crate) async fn work_access_status() -> Res<Value> {
     if work_computer::locked() {
@@ -63,6 +87,7 @@ fn approve<R: tauri::Runtime>(
     title: &str,
     text: String,
     button: &str,
+    cancel: &str,
 ) -> oneshot::Receiver<bool> {
     let (tx, rx) = oneshot::channel();
     app.dialog()
@@ -70,26 +95,43 @@ fn approve<R: tauri::Runtime>(
         .title(title)
         .buttons(MessageDialogButtons::OkCancelCustom(
             button.into(),
-            "取消".into(),
+            cancel.into(),
         ))
         .show(move |ok| {
             let _ = tx.send(ok);
         });
     rx
 }
+fn current_scope(state: &AppState, dst: &Destination, generation: u64) -> bool {
+    state.workspace_generation.load(Ordering::SeqCst) == generation
+        && Destination::current(state)
+            .is_ok_and(|d| d.choice == dst.choice && d.binding == dst.binding)
+}
 pub(super) async fn authorize(app: &AppHandle, r: &Record) -> Res<String> {
     if !cfg!(target_os = "macos") {
         return Err("完整电脑授权当前仅支持 Mac。".into());
     }
-    if r.run.read_only || !r.grant.is_empty() || work_computer::locked() {
+    if r.run.built_in_only
+        || crate::work_agent::local_only(&r.run.goal)
+        || r.run.read_only
+        || !r.grant.is_empty()
+        || work_computer::locked()
+    {
         return Err(DENIED.into());
     }
     let thread = r.run.thread_id.clone();
     let dst = r.run.destination.as_ref().ok_or(SERVICE_CHANGED)?;
+    let generation = r.authorization_generation;
+    if !current_scope(&app.state(), dst, generation) {
+        return Err(SERVICE_CHANGED.into());
+    }
     let binding =
         files::hash(serde_json::to_vec(&(dst, r.authorization_generation)).map_err(|_| BUSY)?);
     let epoch = {
         let mut p = POLICY.lock().map_err(|_| BUSY)?;
+        if p.focused != thread {
+            return Err(DENIED.into());
+        }
         if let Some((token, old)) = p.grants.get(&thread) {
             if old == &binding {
                 return Ok(token.clone());
@@ -98,28 +140,47 @@ pub(super) async fn authorize(app: &AppHandle, r: &Record) -> Res<String> {
         }
         p.epoch
     };
-    let message=format!("仅限本机当前工作对话。助手将可使用当前账户的文件（包括空间外）、网络、任意终端命令及获系统许可的应用，无需逐步确认。可能覆盖或删除文件、发送数据、操作已登录账户，且无法全部撤销。工具返回内容会交给 {} · {}。只对可信任务开启。\n\n锁屏、退出、切换空间或收回后失效。⌃⌥⌘. 紧急停止。系统验证仍需本人处理。\n\n当前目标：{}",dst.choice.model,dst.choice.address,r.run.goal.chars().take(220).collect::<String>());
-    if !approve(app, "开启完全授权？", message, "了解风险并开启")
+    let locale = permission::copy(&r.locale);
+    let message = locale.message(
+        &format!("{} · {}", dst.choice.model, dst.choice.address),
+        &crate::work_agent::preserve_tail(&r.run.goal, 220),
+    );
+    if !approve(app, locale.title, message, locale.allow, locale.cancel)
         .await
         .unwrap_or(false)
         || work_computer::locked()
     {
         return Err("已取消完全授权，未执行工作。".into());
     }
+    if !current_scope(&app.state(), dst, generation) {
+        return Err(SERVICE_CHANGED.into());
+    }
     let guard = work_computer::guard()?;
     let token = uid();
     {
         let mut p = POLICY.lock().map_err(|_| BUSY)?;
-        if epoch != p.epoch {
+        if epoch != p.epoch || p.focused != thread {
             return Err(DENIED.into());
         }
         p.grants.insert(thread.clone(), (token.clone(), binding));
     }
     let check = token.clone();
+    let app = app.clone();
+    let dst = dst.clone();
     tauri::async_runtime::spawn(async move {
         let _guard = guard;
         while POLICY.lock().is_ok_and(|p| p.valid(&thread, &check)) {
             tokio::time::sleep(Duration::from_millis(500)).await;
+            if !current_scope(&app.state(), &dst, generation) {
+                // The user may have stopped and reauthorized with a new
+                // provider while this watchdog was asleep.
+                if let Ok(mut p) = POLICY.lock() {
+                    if p.valid(&thread, &check) {
+                        p.revoke(&thread);
+                    }
+                }
+                break;
+            }
             if work_computer::locked() {
                 inkstone_work_emergency_stop();
                 break;
@@ -144,15 +205,6 @@ fn conflicts(old: &Move, next: &Move) -> bool {
         || same(&old.to, &next.from)
         || same(&old.to, &next.to)
 }
-#[derive(Default)]
-struct Totals {
-    reads: usize,
-    writes: usize,
-    failed: usize,
-    check_browser: bool,
-    check_desktop: bool,
-    effects: std::collections::HashSet<String>,
-}
 pub(crate) struct Host {
     data: PathBuf,
     id: String,
@@ -163,6 +215,9 @@ pub(crate) struct Host {
     prompt: Box<dyn Fn(String) -> oneshot::Receiver<bool> + Send + Sync>,
     totals: Mutex<Totals>,
     read_only: bool,
+    isolated: bool,
+    goal: String,
+    same_service: Box<dyn Fn() -> bool + Send + Sync>,
     pub(crate) history: Vec<Value>,
 }
 impl Drop for Host {
@@ -183,8 +238,12 @@ impl Host {
         history: Vec<Value>,
     ) -> Res<Self> {
         let dst = r.run.destination.as_ref().ok_or(SERVICE_CHANGED)?;
-        let service = format!("{} · {}", dst.choice.model, dst.choice.address);
-        let title: String = r.run.goal.chars().take(128).collect();
+        let service = permission::plain(&format!("{} · {}", dst.choice.model, dst.choice.address));
+        let title = permission::plain(&crate::work_agent::preserve_tail(&r.run.goal, 128));
+        let application = app.clone();
+        let approved = dst.clone();
+        let generation = r.authorization_generation;
+        let locale = permission::copy(&r.locale);
         let host = Self {
             data: data.into(),
             id: r.run.id.clone(),
@@ -194,15 +253,25 @@ impl Host {
             cancel,
             history,
             read_only: r.run.read_only,
+            goal: r.run.goal.clone(),
+            isolated: !r.run.skill_id.is_empty()
+                || r.run.built_in_only
+                || crate::work_agent::local_only(&r.run.goal)
+                || proof::material_only(r),
+            same_service: Box::new(move || {
+                current_scope(&application.state(), &approved, generation)
+            }),
             totals: Default::default(),
             prompt: Box::new(move |desc| {
                 approve(
                     &app,
-                    "允许本次电脑操作？",
+                    locale.once,
                     format!(
-                        "目标：{title}\n\n{desc}\n\n仅批准本次操作。返回的内容会交给 {service}。"
+                        "{} {title}\n\n{} {service}\n\n{desc}",
+                        locale.goal, locale.service
                     ),
-                    "仅允许这次",
+                    locale.single,
+                    locale.cancel,
                 )
             }),
         };
@@ -214,6 +283,10 @@ impl Host {
         Ok(host)
     }
     fn valid(&self) -> Res<()> {
+        if !(self.same_service)() {
+            work_access_revoke(self.thread.clone())?;
+            return Err(SERVICE_CHANGED.into());
+        }
         if self.cancel.load(Ordering::SeqCst)
             || work_computer::locked()
             || self
@@ -226,6 +299,9 @@ impl Host {
         Ok(())
     }
     pub(crate) fn register(&self, tools: &mut Value) {
+        if self.isolated {
+            return;
+        }
         let Some(list) = tools.as_array_mut() else {
             return;
         };
@@ -242,20 +318,10 @@ impl Host {
             || matches!(name, "system_storage" | "terminal_run")
     }
     pub(crate) fn outcome(&self) -> &'static str {
-        let t = self.totals.lock().unwrap();
-        if t.failed > 0 || t.check_desktop || t.check_browser {
-            if t.reads + t.writes > 0 {
-                "partial"
-            } else {
-                "unverified"
-            }
-        } else if t.writes > 0 {
-            "executed"
-        } else if t.reads > 0 {
-            "verified"
-        } else {
-            "answered"
-        }
+        self.totals.lock().unwrap().outcome(&self.goal)
+    }
+    pub(crate) fn missing(&self) -> Vec<&'static str> {
+        self.totals.lock().unwrap().missing(&self.goal)
     }
     pub(crate) async fn call(
         &self,
@@ -263,6 +329,9 @@ impl Host {
         args: &str,
         progress: &(impl Fn(String) + Send + Sync),
     ) -> Res<Value> {
+        if self.isolated {
+            return Err("本次工作仅使用授权资料，不允许使用电脑工具。".into());
+        }
         self.valid()?;
         let invalid = |reason: String| {
             self.totals.lock().unwrap().failed += 1;
@@ -283,18 +352,22 @@ impl Host {
                 r.run.storage = Some(d.clone());
                 Ok(())
             })?;
-            self.totals.lock().unwrap().reads += 1;
+            self.totals.lock().unwrap().record(name, &v);
             return Ok(json!(d));
         }
         if self.read_only {
             return Err("仅分析模式不能操作电脑。".into());
         }
-        let operation = match ops::Operation::parse(name, &v, &self.key) {
+        let mut operation = match ops::Operation::parse(name, &v, &self.key) {
             Ok(op) => op,
             Err(e) => return invalid(e),
         };
         let label = operation.label();
         let write = operation.writes();
+        if name == "browser_open" && self.totals.lock().unwrap().needs_page() {
+            return invalid("请先核对刚打开的页面，再跳转其他页面。".into());
+        }
+        let view = self.totals.lock().unwrap().view(&self.key, name, &v);
         if write {
             let sig = files::hash(serde_json::to_vec(&(name, &v)).map_err(|_| BUSY)?);
             if !self.totals.lock().unwrap().effects.insert(sig) {
@@ -326,85 +399,78 @@ impl Host {
             None
         };
         self.valid()?;
-        change(&self.data, &self.id, |r| {
-            if r.generation != self.key || r.run.status != "running" || !r.grant.is_empty() {
-                return Err(CHANGED.into());
-            }
-            if write {
-                r.computer_action = true;
-                r.pending_action = label.into();
-                r.run.outcome = "unverified".into()
-            }
-            r.run.note(format!("正在{label}"));
-            Ok(())
-        })?;
-        self.valid()?;
         let cancel = self.cancel.clone();
         let key = self.key.clone();
-        let result = tauri::async_runtime::spawn_blocking(move || operation.execute(&key, &cancel))
+        let data = self.data.clone();
+        let id = self.id.clone();
+        let tool = name.to_owned();
+        // Keep dispatch and durable receipt handling inside the blocking task.
+        // Dropping the async parent on Stop must not lose a late receipt.
+        let result =
+            tauri::async_runtime::spawn_blocking(move || -> Res<Result<String, ops::Fault>> {
+                if cancel.load(Ordering::SeqCst) {
+                    return Err(DENIED.into());
+                }
+                let movement = match operation.prepare() {
+                    Ok(m) => m,
+                    Err(e) => return Ok(Err(e.into())),
+                };
+                let worker = journal::Worker::new()?;
+                let action_id = &worker.0;
+                change(&data, &id, |r| {
+                    if r.generation != key
+                        || r.run.status != "running"
+                        || !r.grant.is_empty()
+                        || cancel.load(Ordering::SeqCst)
+                    {
+                        return Err(CHANGED.into());
+                    }
+                    if write {
+                        journal::begin(r, action_id, &tool, label, movement, operation.target())?;
+                    }
+                    r.run.note(format!("正在{label}"));
+                    Ok(())
+                })?;
+                let result = operation.execute(&key, &cancel).map(|(s, _)| s);
+                change(&data, &id, |r| {
+                    let state = match &result {
+                        Ok(_) => journal::State::Verified,
+                        Err(error) if error.uncertain() => journal::State::Unknown,
+                        Err(_) => journal::State::Rejected,
+                    };
+                    if write {
+                        if !journal::settle(r, action_id, state) {
+                            return Ok(());
+                        }
+                    } else if r.generation != key {
+                        return Ok(());
+                    }
+                    if state == journal::State::Verified {
+                        if let Some(binding) = view.as_deref() {
+                            journal::view(r, action_id, write, binding);
+                        }
+                    }
+                    r.run.note(match state {
+                        journal::State::Verified if write => format!("已{label} · 已收到操作回执"),
+                        journal::State::Verified => format!("已{label} · 已读取"),
+                        journal::State::Unknown => format!("{label}结果待核对，请勿重试。"),
+                        _ => format!("{label}未完成。"),
+                    });
+                    Ok(())
+                })?;
+                Ok(result)
+            })
             .await
-            .map_err(|_| "结果待核对，请检查目标。")?;
-        let observed = match result {
-            Ok((s, movement)) => {
-                change(&self.data, &self.id, |r| {
-                    // Preserve receipts even if Stop raced with the actual write.
-                    if let Some(m) = movement {
-                        if let Some(prior) = r
-                            .moves
-                            .iter_mut()
-                            .find(|old| old.stamp == m.stamp && old.to == m.from)
-                        {
-                            prior.to = m.to;
-                        } else {
-                            r.moves.push(m);
-                        }
-                        r.run.undo_move = true;
-                    }
-                    if r.generation == self.key {
-                        r.pending_action.clear();
-                    }
-                    r.run.note(format!(
-                        "已{label} · {}",
-                        if write {
-                            "已收到操作回执"
-                        } else {
-                            "已读取"
-                        }
-                    ));
-                    Ok(())
-                })?;
-                let mut t = self.totals.lock().unwrap();
-                if write {
-                    t.writes += 1
-                } else {
-                    t.reads += 1
-                }
-                match name {
-                    "desktop_press" => t.check_desktop = true,
-                    "browser_press" | "browser_open" => t.check_browser = true,
-                    "desktop_observe" => t.check_desktop = false,
-                    "browser_observe" => t.check_browser = false,
-                    _ => {}
-                }
-                json!({"ok":true,"result":s})
-            }
-            Err(e) => {
-                self.totals.lock().unwrap().failed += 1;
-                if write && e.contains(UNCERTAIN) {
-                    return Err(e);
-                }
-                change(&self.data, &self.id, |r| {
-                    if r.generation == self.key {
-                        r.pending_action.clear();
-                    }
-                    r.run.note(format!("{label}未完成，请检查目标状态。"));
-                    Ok(())
-                })?;
-                json!({"ok":false,"error":e})
-            }
-        };
+            .map_err(|_| "电脑操作中断，请核对目标。")??;
         self.valid()?;
-        Ok(observed)
+        match result {
+            Ok(text) => {
+                self.totals.lock().unwrap().record(name, &v);
+                Ok(json!({"ok":true,"result":text}))
+            }
+            Err(e) if e.uncertain() => Err(e.message()),
+            Err(e) => invalid(e.message()),
+        }
     }
 }
 #[tauri::command]
@@ -412,6 +478,7 @@ pub(crate) async fn work_undo_move(state: State<'_, AppState>, id: String) -> Re
     let data = state.data_dir.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let r = change(&data, &id, |r| {
+            journal::refresh(r);
             if !r.grant.is_empty()
                 || !r.run.undo_move
                 || !r.pending_action.is_empty()
@@ -420,8 +487,7 @@ pub(crate) async fn work_undo_move(state: State<'_, AppState>, id: String) -> Re
                 return Err(CHANGED.into());
             }
             ops::undo(&r.moves)?;
-            r.moves.clear();
-            r.run.undo_move = false;
+            journal::undone(r);
             r.run.note("已撤销移动并核对原位置");
             Ok(())
         })?;
@@ -443,6 +509,46 @@ mod tests {
         assert!(conflicts(&m("a", "b"), &m("B", "c")));
         assert!(conflicts(&m("a", "b"), &m("d", "A")));
         assert!(!conflicts(&m("a", "b"), &m("c", "d")));
+    }
+    #[test]
+    fn stopped_thread_waits_for_its_native_receipt_before_follow_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path();
+        let mut previous = Record::default();
+        previous.run.id = uid();
+        previous.run.thread_id = previous.run.id.clone();
+        previous.run.status = "running".into();
+        previous.generation = uid();
+        let id = previous.run.id.clone();
+        let worker = journal::Worker::new().unwrap();
+        journal::begin(
+            &mut previous,
+            &worker.0,
+            "desktop_press",
+            "点击",
+            None,
+            "A".into(),
+        )
+        .unwrap();
+        insert(data, &previous).unwrap();
+        interrupt(data, &id, "stop", None).unwrap();
+        let mut next = Record::default();
+        next.run.parent_id = id.clone();
+        assert!(bind_parent(data, &mut next).is_err());
+        let late = change(data, &id, |r| {
+            assert!(journal::settle(r, &worker.0, journal::State::Verified));
+            journal::view(r, &worker.0, true, "window-A");
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(late.run.status, "stopped");
+        assert!(bind_parent(data, &mut next).is_err());
+        change(data, &id, |r| {
+            journal::view(r, "read", false, "window-A");
+            Ok(())
+        })
+        .unwrap();
+        assert!(bind_parent(data, &mut next).is_ok());
     }
     #[test]
     fn grant_is_scoped_and_revoke_stops_inflight() {

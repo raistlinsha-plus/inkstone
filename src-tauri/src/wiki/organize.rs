@@ -3,7 +3,7 @@
 use super::*;
 use crate::organize::engine::{Doc, Topic};
 const STALE: &str = "专题或核验范围已变化，请重新核对。 / Recheck the changed topic.";
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Undo {
     previous: Policy,
     revision: i64,

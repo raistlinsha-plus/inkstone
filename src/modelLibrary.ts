@@ -7,6 +7,17 @@ import {
 } from "./modelCatalog";
 import { possibleUses } from "./modelDiscovery";
 
+// Match model_catalog.rs: counts are per provider, IDs are UTF-8 bytes.
+export const MODELS_PER_SERVICE = 512;
+export const MODEL_ID_BYTES = 256;
+const directoryLimit = 2000;
+const encoder = new TextEncoder();
+export const validModelId = (id: string) =>
+  !!id &&
+  id === id.trim() &&
+  !/[\p{Cc}\p{Cs}]/u.test(id) &&
+  encoder.encode(id).length <= MODEL_ID_BYTES;
+
 // A provider can return many thousands of variants. Keep the full id, including
 // its namespace and revision, as the stable identity used for all mutations.
 export function familyOf(id: string) {
@@ -140,6 +151,8 @@ export type DirectoryReceipt = {
   partial: boolean;
   duplicates: number;
   declared: Record<string, ModelUse[]>;
+  denied?: Record<string, ModelUse[]>;
+  invalidIds?: number;
 };
 
 export type DirectorySnapshot = DirectoryReceipt & {
@@ -152,7 +165,8 @@ export function directoryFrom(
   value: DirectoryReceipt | string[],
 ): DirectoryReceipt {
   const ids = Array.isArray(value) ? value : value.ids;
-  const page = ids.slice(0, 2000);
+  const valid = ids.filter(validModelId);
+  const page = valid.slice(0, directoryLimit);
   const unique = [...new Set(page)];
   return {
     ids: unique,
@@ -160,9 +174,24 @@ export function directoryFrom(
       page.length -
       unique.length +
       (Array.isArray(value) ? 0 : value.duplicates),
-    partial: ids.length > 2000 || (!Array.isArray(value) && value.partial),
+    partial:
+      valid.length > directoryLimit || (!Array.isArray(value) && value.partial),
     declared: Array.isArray(value) ? {} : value.declared,
+    denied: Array.isArray(value) ? {} : (value.denied ?? {}),
+    invalidIds:
+      ids.length -
+      valid.length +
+      (Array.isArray(value) ? 0 : (value.invalidIds ?? 0)),
   };
+}
+
+export function deniedUses(
+  directory: DirectoryReceipt | undefined,
+  id: string,
+) {
+  return directory?.denied && Object.hasOwn(directory.denied, id)
+    ? directory.denied[id]
+    : [];
 }
 
 // Changes are applied in one pass and may add more than one purpose to an ID.
@@ -231,7 +260,7 @@ export function rebaseAdditions(
     if ([...batch.keys()].some((id) => before.has(id) && !live.has(id)))
       return null;
     target.models = mergeBatch(target, batch);
-    if (target.models.length > 512) return null;
+    if (target.models.length > MODELS_PER_SERVICE) return null;
     added = true;
   }
   return added ? merged : null;

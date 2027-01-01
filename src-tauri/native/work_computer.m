@@ -211,6 +211,11 @@ static NSDictionary *control(id node, InkComputerTarget *t) {
 @property(nonatomic,copy) NSString *observation;
 @property(nonatomic,copy) NSArray *nodes;
 @property(nonatomic,copy) NSArray *metadata;
+@property(nonatomic,copy) NSArray *positions;
+@property(nonatomic,copy) NSArray *frontier;
+@property(nonatomic,copy) NSString *filter;
+@property(nonatomic,copy) NSString *expectedURL;
+@property(nonatomic) NSUInteger expectedVersion;
 @property(nonatomic,strong) InkWorkBrowser *browser;
 @property(nonatomic,copy) NSString *page;
 @property(nonatomic,copy) NSString *readURL;
@@ -258,17 +263,40 @@ static NSString *listWindows(InkWorkSession *s,NSString *bundle,InkCheck check) 
     s.windows=map;
     return json(@{@"app":bundle,@"windows":out});
 }
-static NSString *observe(InkWorkSession *s, InkComputerTarget *t,InkCheck check) {
+// Opaque one-use cursor over the accessible subtree, scoped to this work
+// session and window. Resumed pages revalidate node identity and order.
+static NSArray *childrenAt(id parent,NSUInteger start,NSUInteger count) {
+    CFArrayRef raw=NULL;
+    AXError result=AXUIElementCopyAttributeValues((__bridge AXUIElementRef)parent,
+                 kAXChildrenAttribute,start,count,&raw);
+    if (result!=kAXErrorSuccess || !raw) return @[];
+    return CFBridgingRelease(raw);
+}
+static BOOL stillAt(NSDictionary *position) {
+    id parent=position[@"parent"];
+    if (!parent) return YES;
+    return same(childrenAt(parent,[position[@"index"] unsignedIntegerValue],1).firstObject,position[@"node"]);
+}
+static NSString *observe(InkWorkSession *s, InkComputerTarget *t, NSDictionary *args, InkCheck check) {
     if (!validWindow(t,NO)) return stale;
-    NSMutableArray *queue=[NSMutableArray arrayWithObject:t.window], *nodes=[NSMutableArray array], *items=[NSMutableArray array], *summary=[NSMutableArray array];
-    NSUInteger budget=7200;
-    for (NSUInteger j=0;j<queue.count && items.count<60 && budget>0;j++) {
+    BOOL resume=args[@"cursor"]!=nil;
+    if (resume && (![args[@"cursor"] isEqual:s.observation]||s.target!=t||!s.frontier.count||now()>=s.expiry)) return stale;
+    NSMutableArray *queue=resume?[s.frontier mutableCopy]:[NSMutableArray arrayWithObject:@{@"node":t.window}];
+    NSString *query=resume?s.filter:args[@"query"];
+    s.observation=nil;s.frontier=nil;s.nodes=nil;s.metadata=nil;s.positions=nil;
+    NSMutableArray *nodes=[NSMutableArray array],*positions=[NSMutableArray array],*items=[NSMutableArray array],*summary=[NSMutableArray array];
+    NSUInteger budget=7200,j=0;
+    while (j<queue.count && items.count<60 && budget>0 && j<360) {
         if (!check.active(check.context)) return stopped;
-        id e=queue[j];
-        if (!owned(e,t.app.processIdentifier)) continue;
-        NSDictionary *item=j ? control(e,t) : nil;
-        if (item) {
+        NSDictionary *position=queue[j++];
+        id e=position[@"node"];
+        if (!owned(e,t.app.processIdentifier)||!stillAt(position)) return stale;
+        BOOL more=position[@"offset"]!=nil;
+        NSDictionary *item=(!more&&e!=t.window)?control(e,t):nil;
+        if (item && (!query.length||[item[@"label"] localizedCaseInsensitiveContainsString:query]||
+            [item[@"value"] localizedCaseInsensitiveContainsString:query])) {
             [nodes addObject:e];
+            [positions addObject:position];
             [items addObject:item];
             NSDictionary *info=@{@"element":@(items.count),@"role":item[@"role"],@"action":item[@"action"],
                  @"label":item[@"label"],@"value":clean(item[@"value"],300)};
@@ -276,24 +304,35 @@ static NSString *observe(InkWorkSession *s, InkComputerTarget *t,InkCheck check)
             NSUInteger used=[info.description length];
             budget=used<budget?budget-used:0;
         }
-        if (queue.count>=360 || [attr(e,kAXSubroleAttribute) isEqual:@"AXSecureTextField"] ||
+        if ([attr(e,kAXSubroleAttribute) isEqual:@"AXSecureTextField"] ||
             [attr(e,CFSTR("AXProtectedContent")) boolValue]) continue;
-        CFArrayRef raw=NULL;
-        if (AXUIElementCopyAttributeValues((__bridge AXUIElementRef)e,kAXChildrenAttribute,0,MIN(64,360-queue.count),&raw)==kAXErrorSuccess) {
-            NSArray *children=CFBridgingRelease(raw);
-            if (children) [queue addObjectsFromArray:children];
+        NSUInteger start=[position[@"offset"] unsignedIntegerValue];
+        if (start && !same(childrenAt(e,start-1,1).firstObject,position[@"last"])) return stale;
+        NSArray *children=childrenAt(e,start,64);
+        for (NSUInteger k=0;k<children.count;k++) {
+            [queue addObject:@{@"node":children[k],@"parent":e,@"index":@(start+k)}];
         }
+        if (children.count==64) {
+            NSMutableDictionary *next=[position mutableCopy];
+            next[@"offset"]=@(start+children.count);next[@"last"]=children.lastObject;
+            [queue addObject:next];
+        }
+        if (queue.count-j>4096) return @"ERR:窗口结构过大，请缩小范围或手动接管。";
     }
     if (!current(check) || !validWindow(t,NO)) return stale;
-    if (!items.count) return @"ERR:这个窗口没有可访问的文字或控件，未尝试点击。请手动接管。";
-    s.observation=newID();s.expiry=now()+90;s.target=t;s.nodes=nodes;s.metadata=items;
-    return json(@{@"window":t.token,@"title":clean(t.title,260),@"observation":s.observation,@"controls":summary});
+    if (!items.count && !query.length && j>=queue.count && !resume) return @"ERR:这个窗口没有可访问的文字或控件，未尝试点击。请手动接管。";
+    s.frontier=[queue subarrayWithRange:NSMakeRange(j,queue.count-j)];
+    s.filter=query;
+    s.observation=newID();s.expiry=now()+90;s.target=t;s.nodes=nodes;s.metadata=items;s.positions=positions;
+    return json(@{@"window":t.token,@"title":clean(t.title,260),@"observation":s.observation,@"controls":summary,
+        @"visited":@(j),@"truncated":@(s.frontier.count>0),@"nextCursor":s.frontier.count?s.observation:NSNull.null});
 }
 static NSString *act(InkWorkSession *s,NSDictionary *args,BOOL press,BOOL describe,InkCheck check) {
     NSUInteger index=[args[@"element"] unsignedIntegerValue]-1;
     if (![s.observation isEqual:args[@"observation"]] || now()>=s.expiry || index>=s.nodes.count) return stale;
     InkComputerTarget *t=s.target;
     id node=s.nodes[index];
+    if (!stillAt(s.positions[index])) return stale;
     NSDictionary *item=s.metadata[index];
     if (![item[@"action"] isEqual:press?@"press":@"set_text"]) return stale;
     if (describe) return [NSString stringWithFormat:@"%@ · %@\n%@ #%lu %@ %@\n%@",
@@ -387,7 +426,7 @@ static NSString *browserCall(InkWorkSession *s,NSString *name,NSDictionary *args
         if (!url.host.length || url.user || url.password || ![url.scheme isEqual:@"https"] ||
             ![url.absoluteString isEqual:args[@"url"]]) return @"ERR:请使用完整 HTTPS 网址。";
         if (describe) return [NSString stringWithFormat:@"在本次工作独立的临时浏览器中打开网页\n%@",url.absoluteString];
-        s.page=nil;s.controls=nil;s.readURL=nil;
+        s.page=nil;s.controls=nil;s.readURL=nil;s.expectedURL=nil;
         __block BOOL launched=NO;
         dispatch_sync(dispatch_get_main_queue(), ^{
             if (!current(check)) return;
@@ -402,8 +441,10 @@ static NSString *browserCall(InkWorkSession *s,NSString *name,NSDictionary *args
             [NSThread sleepForTimeInterval:0.08];
             NSUInteger v;
             NSString *loaded=location(s.browser,&v);
-            if (loaded && s.browser.committed && s.browser.loaded)
+            if (loaded && s.browser.committed && s.browser.loaded) {
+                s.expectedURL=loaded;s.expectedVersion=v;
                 return [NSString stringWithFormat:@"已加载 %@，请用 browser_observe 核对当前页面。", [NSURL URLWithString:loaded].host];
+            }
         }
         return unknown;
     }
@@ -419,6 +460,9 @@ static NSString *browserCall(InkWorkSession *s,NSString *name,NSDictionary *args
     request[@"name"]=name;
     NSString *link=nil;
     if (reading) {
+        if (s.expectedURL && (![s.expectedURL isEqual:url] || revision!=s.expectedVersion)) return stale;
+        if (args[@"cursor"] && (![s.page isEqual:args[@"cursor"]] || now()>=s.pageExpiry ||
+            ![s.url isEqual:url] || s.version!=revision)) return stale;
         if (describe) {
             s.readURL=url;
             s.readVersion=revision;
@@ -466,18 +510,24 @@ static NSString *browserCall(InkWorkSession *s,NSString *name,NSDictionary *args
         NSDictionary *data=[NSJSONSerialization JSONObjectWithData:[result dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
         if (![data isKindOfClass:NSDictionary.class] || ![data[@"controls"] isKindOfClass:NSArray.class] ||
             ![data[@"observation"] isEqual:request[@"observation"]] || ![data[@"url"] isEqual:url]) return stale;
+        s.expectedURL=nil;
         s.url=url;s.version=revision;s.page=data[@"observation"];s.pageExpiry=now()+90;s.controls=data[@"controls"];
         return result;
     }
     if ([result isEqual:@"stale"]) return stale;
     if ([result isEqual:@"verified"] && [last isEqual:url] && revision==after)
         return @"已回读网页输入框，内容一致。没有点击提交。";
-    if (press && [result isEqual:@"toggled"]) return @"已回读到目标控件状态变化，请重新读取页面核对结果。";
+    if (press && [result isEqual:@"toggled"] && [last isEqual:url] && revision==after) {
+        s.expectedURL=last;s.expectedVersion=after;
+        return @"已回读到目标控件状态变化，请重新读取页面核对结果。";
+    }
     if (press && link.length) {
         for (int i=0;i<50 && current(check);i++) {
             last=location(b,&after);
-            if ([last isEqual:link] && (![url isEqual:last] || revision!=after))
+            if ([last isEqual:link] && (![url isEqual:last] || revision!=after)) {
+                s.expectedURL=last;s.expectedVersion=after;
                 return @"已核对导航目标，请用 browser_observe 检查页面。";
+            }
             [NSThread sleepForTimeInterval:0.08];
         }
     }
@@ -502,7 +552,7 @@ static NSString *run(InkWorkSession *s,NSDictionary *input,InkCheck check,NSStri
         InkComputerTarget *t=s.windows[args[@"window"]];
         if (!t || now()>=t.expiry) return stale;
         return describe ? [NSString stringWithFormat:@"读取窗口中的可访问文本与控件\n%@ · %@",t.app.bundleIdentifier,clean(t.title,260)]
-                        : observe(s,t,check);
+                        : observe(s,t,args,check);
     }
     if ([name isEqual:@"desktop_set_text"] || [name isEqual:@"desktop_press"])
         return act(s,args,[name isEqual:@"desktop_press"],describe,check);

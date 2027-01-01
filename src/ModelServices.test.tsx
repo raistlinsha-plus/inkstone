@@ -540,3 +540,80 @@ test("a concurrent destination change must not retarget an unsaved addition or i
   expect(ui.getByText("mine",{selector:"strong"})).toBeTruthy();
   expect(invoke).toHaveBeenCalledTimes(1);
 });
+
+test("explicit negative capability beats family inference and still allows unknown IDs", async () => {
+  const {ui, button, edit} = openSettings();
+  edit("服务模板", "AIHubMix");
+  const denied = ["gpt-5-textonly", "acme-vl", "acme-new-visionless"];
+  const unknown = "private-custom";
+  invoke.mockResolvedValue({
+    ids: [...denied, unknown, "gpt-5-ok"], partial: false, duplicates: 0,
+    declared: {"gpt-5-textonly": ["chat"]}, denied: Object.fromEntries(denied.map(id => [id, ["vision"]])),
+  });
+  fireEvent.click(button("获取模型"));
+  await ui.findByText("gpt-5-ok");
+  const usage = ui.getByRole("combobox", {name: "模型用途"});
+  fireEvent.change(usage, {target: {value:"vision"}});
+  for (const id of denied) expect(button(id).matches(":disabled")).toBe(true);
+  expect(button(unknown).matches(":disabled")).toBe(false);
+  fireEvent.click(button("只看推荐 · 多模态"));
+  for (const id of denied) expect(ui.queryByText(id)).toBeNull();
+  expect(ui.getByText("gpt-5-ok")).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(1);
+});
+
+test("manual and first-chat entry enforce UTF-8 bytes before saving the catalog", async () => {
+  const limit = "模".repeat(85) + "a";
+  const ui = render(<SettingsModal chatSetupOnly value={base} onSave={vi.fn()} onClose={vi.fn()} />);
+  fireEvent.change(ui.getByLabelText("服务模板"), {target:{value:"DeepSeek"}});
+  const input = ui.getByLabelText("模型 ID");
+  const add = ui.getByRole("button", {name:"添加"});
+  fireEvent.change(input, {target:{value:limit+"a"}});
+  expect(add.matches(":disabled")).toBe(true);
+  expect(ui.getByText(/256 个 UTF-8 字节/)).toBeTruthy();
+  fireEvent.keyDown(input, {key:"Enter"});
+  fireEvent.click(ui.getByRole("button", {name:"保存并返回对话"}));
+  expect(invoke).not.toHaveBeenCalled();
+  fireEvent.change(input, {target:{value:limit}});
+  expect(add.matches(":disabled")).toBe(false);
+  fireEvent.click(add);
+  expect(ui.queryByText(/256 个 UTF-8 字节/)).toBeNull();
+});
+
+test("a refreshed denial blocks a pending addition without changing existing assignments", async () => {
+  const service: ModelService = {
+    id:"stable", name:"Gateway", address:"https://models.test/v1", enabled:true, hasKey:true,
+    models:[{id:"gpt-5-old",reference:"old",uses:["vision"]}],
+  };
+  const value ={...base,modelCatalog:{revision:1,services:[service],defaults:{vision:"old"}}};
+  const ui = render(<SettingsModal value={value} onClose={vi.fn()} onSave={vi.fn()}/>);
+  const button=(name:string)=>ui.getByRole("button",{name});
+  const page = {ids:["gpt-5-old","gpt-5-new"],partial:false,duplicates:0,declared:{}};
+  invoke.mockResolvedValueOnce(page).mockResolvedValueOnce({
+    ...page, denied: {"gpt-5-new":["vision"],"gpt-5-old":["vision"]},
+  });
+  fireEvent.click(button("获取模型"));
+  await ui.findByText("gpt-5-new");
+  fireEvent.change(ui.getByRole("combobox", {name:"模型用途"}), {target:{value:"vision"}});
+  fireEvent.click(button("gpt-5-new"));
+  fireEvent.click(button("同步"));
+  await waitFor(()=>expect(button("gpt-5-new").matches(":disabled")).toBe(true));
+  expect(button("gpt-5-old").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(button("预览添加"));
+  expect(button("确认添加").matches(":disabled")).toBe(true);
+  expect(ui.getByText(/服务已声明不支持/)).toBeTruthy();
+  expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+test("directory batches reject overlong IDs before presenting the selection", async () => {
+  const {ui,button,edit} = openSettings();
+  edit("服务模板","AIHubMix");
+  const id = "模".repeat(85);
+  invoke.mockResolvedValueOnce([id, id+"a", id+"ab", "invalid\u0001id"]);
+  fireEvent.click(button("获取模型"));
+  await ui.findByText(/已跳过无效模型 ID.*2$/);
+  expect(button(id)).toBeTruthy();
+  expect(button(id+"a")).toBeTruthy();
+  expect(ui.queryByText(id+"ab")).toBeNull();
+  expect(ui.queryByText("invalid\u0001id")).toBeNull();
+});

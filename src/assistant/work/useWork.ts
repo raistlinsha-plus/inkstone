@@ -1,3 +1,5 @@
+import { skills, withSkill } from "./skills";
+import { mergePassages } from "./research";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { systemMessage, translate as t } from "../../i18n";
 import { workApi, type Run, type WorkAttachment, type WorkFile } from "./api";
@@ -24,6 +26,10 @@ export function finished(run: Run) {
 }
 
 export type WorkDraft = {
+  skillId?: string;
+  skillPrompt?: string;
+  skillSeparate?: boolean;
+  builtInOnly?: boolean;
   contextSource?: WorkAttachment;
   references?: { attachment: WorkAttachment; checked: boolean }[];
   goal: string;
@@ -62,6 +68,15 @@ export function useWork(available: boolean) {
   const [incoming, setIncoming] = useState<WorkDraft>();
   const [starting, setStarting] = useState(false);
   const draft = useRef(blankDraft());
+  const openSequence = useRef(0);
+  const [knowledge, setKnowledge] = useState<{
+    requestId: number;
+    project?: string;
+    ids?: string[];
+    update?: boolean;
+  }>();
+  const [skillConflict, setSkillConflict] = useState<string>();
+
   const shown = available && active;
   useEffect(() => {
     if (!shown) {
@@ -152,6 +167,7 @@ export function useWork(available: boolean) {
   const activeRuns = runs.filter(
     (r) =>
       ["running", "applying"].includes(r.status) ||
+      r.receipts?.some((a) => a.state === "pending") ||
       (r.status === "review" && r.full && !r.desktopReady),
   );
   useEffect(() => {
@@ -171,7 +187,65 @@ export function useWork(available: boolean) {
   useEffect(() => {
     if (!available) setActive(false);
   }, [available]);
+  function openKnowledge(project?: string, ids?: string[], update = false) {
+    if (starting) return;
+    openHistory(false);
+    setActive(true);
+    setKnowledge({ project, ids, update, requestId: ++openSequence.current });
+    if (selected && access.active.includes(selected))
+      void access.revoke(selected);
+  }
+  function pickSkill(
+    key: string,
+    passages?: WorkAttachment[],
+    mode?: "merge" | "replace",
+  ) {
+    if (starting) return;
+    const skill = skills().find((s) => s.id === key);
+    if (!skill) return;
+    if (skill.local) {
+      openKnowledge(undefined, undefined, skill.mode === "refresh");
+      return;
+    }
+    const id = current && !current.external ? selected : "";
+    const old = id
+      ? (drafts.current.get(id) ?? {
+          ...blankDraft(),
+          readOnly: !!current?.readOnly,
+          builtInOnly: current?.builtInOnly,
+        })
+      : draft.current;
+    if (
+      !mode &&
+      !passages &&
+      old.goal.trim() &&
+      old.goal !== "/" &&
+      old.goal !== old.skillPrompt
+    ) {
+      setSkillConflict(key);
+      openHistory(false);
+      return;
+    }
+    const next = withSkill(
+      mode === "replace" ? { ...old, goal: "" } : old,
+      key,
+    );
+    if (passages)
+      next.references = mergePassages(
+        old.references ?? [],
+        passages.map((attachment) => ({ attachment, checked: true })),
+      );
+    if (id) drafts.current.set(id, next);
+    else draft.current = next;
+    if (id && access.active.includes(id)) void access.revoke(id);
+    setSelected(id);
+    openHistory(false);
+    setSkillConflict(undefined);
+    setKnowledge(undefined);
+    reset((n) => n + 1);
+  }
   const replace = (next: WorkDraft) => {
+    setKnowledge(undefined);
     draft.current = next;
     setIncoming(undefined);
     setSelected("");
@@ -187,6 +261,12 @@ export function useWork(available: boolean) {
   return {
     shown,
     open: setActive,
+    openKnowledge,
+    knowledge,
+    closeKnowledge: () => setKnowledge(undefined),
+    pickSkill,
+    skillConflict,
+    cancelSkill: () => setSkillConflict(undefined),
     current,
     threads,
     turns,
@@ -199,6 +279,8 @@ export function useWork(available: boolean) {
     historyOpen,
     openHistory,
     select: (id: string) => {
+      setKnowledge(undefined);
+      setSkillConflict(undefined);
       openHistory(false);
       setSelected(id);
     },

@@ -21,6 +21,7 @@ pub(crate) mod host;
 #[cfg(test)]
 mod integration;
 pub(crate) mod recipes;
+mod skills;
 mod storage;
 #[cfg(test)]
 mod tests;
@@ -118,6 +119,8 @@ impl Destination {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Run {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    skill_id: String,
     #[serde(default)]
     thread_id: String,
     #[serde(default)]
@@ -127,7 +130,19 @@ pub(crate) struct Run {
     #[serde(default)]
     storage: Option<storage::Storage>,
     #[serde(default)]
+    local_query: String,
+    #[serde(default)]
     undo_move: bool,
+    #[serde(default)]
+    can_retry_storage: bool,
+    #[serde(default)]
+    can_check_move: bool,
+    #[serde(default)]
+    computer_action: bool,
+    #[serde(default)]
+    receipts: Vec<host::journal::Receipt>,
+    #[serde(default)]
+    built_in_only: bool,
     #[serde(default)]
     destination: Option<Destination>,
     #[serde(default)]
@@ -182,8 +197,11 @@ impl Run {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Input {
+    skill_id: String,
     parent_id: String,
     computer_full: bool,
+    built_in_only: Option<bool>,
+    locale: String,
     destination: Option<ModelChoice>,
     goal: String,
     files: Vec<String>,
@@ -215,6 +233,12 @@ struct Record {
     #[serde(default)]
     pending_action: String,
     #[serde(default)]
+    pending_receipt: Option<host::journal::Pending>,
+    #[serde(default)]
+    locale: String,
+    #[serde(skip)]
+    requested_privacy: Option<bool>,
+    #[serde(default)]
     computer_action: bool,
     #[serde(default)]
     changes: changes::Ledger,
@@ -236,6 +260,7 @@ struct Record {
 }
 impl Record {
     fn new(input: Input, inputs: Vec<Source>) -> Res<Self> {
+        skills::validate(&input)?;
         input.research.validate()?;
         let goal = input.goal.trim().to_string();
         if goal.is_empty()
@@ -260,6 +285,9 @@ impl Record {
         let mut r = Self {
             run: Run {
                 id: uid(),
+                skill_id: input.skill_id,
+                built_in_only: input.built_in_only.unwrap_or(false)
+                    || crate::work_agent::built_in_only(&goal),
                 goal,
                 created: time,
                 updated: time,
@@ -273,6 +301,8 @@ impl Record {
             },
             session: SESSION.clone(),
             generation: uid(),
+            locale: input.locale,
+            requested_privacy: input.built_in_only,
             zone: input.zone,
             context: input.context,
             research: input.research,
@@ -391,6 +421,9 @@ fn change(data: &Path, id: &str, f: impl FnOnce(&mut Record) -> Res<()>) -> Res<
         .map_err(|_| BUSY)?;
     let mut r = get(&tx, id)?;
     f(&mut r)?;
+    if r.computer_action || !r.moves.is_empty() {
+        host::journal::refresh(&mut r);
+    }
     r.run.revision += 1;
     r.run.updated = now().max(r.run.updated.saturating_add(1));
     tx.execute(
@@ -430,12 +463,25 @@ fn list(data: &Path) -> Res<Vec<Run>> {
             })?
         }
         storage::correct_legacy(&mut r.run);
-        if !r.pending_action.is_empty() {
+        host::journal::refresh(&mut r);
+        r.run.can_retry_storage = r.grant.is_empty()
+            && r.run.external.is_empty()
+            && r.run.storage.is_none()
+            && r.run.items.is_empty()
+            && !r.computer_action
+            && r.inputs.is_empty()
+            && r.context.is_empty()
+            && !r.research.enabled()
+            && r.run.outcome == "unverified"
+            && storage::intent(&r.run.goal, false);
+        if !r.pending_action.is_empty() && r.run.status != "running" {
             r.run.error = format!(
                 "{}的结果待核对。请先检查目标，避免重复执行。",
                 r.pending_action
             );
-            r.run.outcome = "unverified".into();
+            if r.run.status != "stopped" {
+                r.run.outcome = "unverified".into();
+            }
         }
         out.push(r.run);
     }
@@ -574,12 +620,15 @@ fn conversation(data: &Path, r: &Record) -> Res<Vec<serde_json::Value>> {
     }
     let c = db(data)?;
     let mut id = r.run.parent_id.clone();
-    for _ in 0..6 {
+    for _ in 0..12 {
         if id.is_empty() {
             break;
         }
         let Ok(old) = get(&c, &id) else { break };
         if !old.grant.is_empty()
+            || old.run.built_in_only != r.run.built_in_only
+            || crate::work_agent::local_only(&old.run.goal)
+                != crate::work_agent::local_only(&r.run.goal)
             || (!old.run.thread_id.is_empty() && old.run.thread_id != r.run.thread_id)
         {
             break;
@@ -593,12 +642,14 @@ fn conversation(data: &Path, r: &Record) -> Res<Vec<serde_json::Value>> {
             {
                 break;
             }
-        } else if old.run.storage.is_none() {
+        } else {
+            // Pure built-in observations have no approved model recipient.
+            // Follow-up measurements re-read the device outside this path.
             break;
         }
-        out.push(serde_json::json!({"request":old.run.goal.chars().take(500).collect::<String>(),
-            "response":old.run.answer.chars().take(1350).collect::<String>(),"status":old.run.status,
-            "outcome":old.run.outcome,"moves":old.moves.len()}));
+        out.push(serde_json::json!({"request":crate::work_agent::preserve_tail(&old.run.goal,500),
+            "response":crate::work_agent::preserve_tail(&old.run.answer,850),"status":old.run.status,
+            "outcome":old.run.outcome,"moves":old.moves.len(),"receipts":old.run.receipts.iter().rev().take(3).map(|a|serde_json::json!({"tool":a.tool,"state":a.state})).collect::<Vec<_>>()}));
         id = old.run.parent_id;
     }
     out.reverse();
@@ -613,6 +664,23 @@ fn bind_parent(data: &Path, r: &mut Record) -> Res<bool> {
     {
         return Err("请先完成或停止前一轮工作。".into());
     }
+    // A stop can commit before the native executor returns. A new turn
+    // must not race a late receipt, or repeat an unconfirmed side effect.
+    if !previous.pending_action.is_empty()
+        || previous.pending_receipt.is_some()
+        || previous.run.items.iter().any(|i| i.state == "uncertain")
+        || previous.run.receipts.iter().any(|a| {
+            matches!(
+                a.state,
+                host::journal::State::Pending | host::journal::State::Unknown
+            )
+        })
+    {
+        return Err("上一轮有待核对的操作。请先检查结果，再继续或另开新工作。".into());
+    }
+    if previous.run.built_in_only && r.requested_privacy.is_none() {
+        r.run.built_in_only = true;
+    }
     r.run.thread_id = if previous.run.thread_id.is_empty() {
         previous.run.id.clone()
     } else {
@@ -620,7 +688,7 @@ fn bind_parent(data: &Path, r: &mut Record) -> Res<bool> {
     };
     r.run.created = r.run.created.max(previous.run.created.saturating_add(1));
     r.run.updated = r.run.created;
-    Ok(previous.run.storage.is_some() || storage::intent(&previous.run.goal, false))
+    Ok(previous.run.storage.is_some())
 }
 pub(crate) fn requires_observation(goal: &str) -> bool {
     let s = goal.to_lowercase();
@@ -639,6 +707,12 @@ pub(crate) fn requires_observation(goal: &str) -> bool {
             "查看本机",
             "电脑上",
             "我的磁盘",
+            "电池电量",
+            "电池还剩",
+            "电池状态",
+            "battery level",
+            "battery status",
+            "磁盘和电池",
             "下载文件夹",
             "写入备忘录",
             "在备忘录",
@@ -669,23 +743,6 @@ pub(crate) fn requires_observation(goal: &str) -> bool {
         .iter()
         .any(|k| s.contains(k))
 }
-fn measure(mut r: Record) -> Record {
-    match storage::read() {
-        Ok(d) => {
-            r.run.answer = d.answer(&r.run.goal);
-            r.run.storage = Some(d);
-            r.run.finish("done");
-            r.run.outcome = "verified".into();
-            r.run.note("已读取启动磁盘 · 1 次本机查询，未调用模型");
-        }
-        Err(e) => {
-            r.run.finish("failed");
-            r.run.error = e;
-            r.run.note("未能读取本机容量");
-        }
-    }
-    r
-}
 #[tauri::command]
 pub(crate) async fn work_create(
     state: State<'_, AppState>,
@@ -704,20 +761,31 @@ pub(crate) async fn work_create(
     let choice = input.destination.clone();
     let mut r = Record::new(input, sources)?;
     let follow = bind_parent(&state.data_dir, &mut r)?;
-    if storage::intent(&r.run.goal, follow)
-        && r.inputs.is_empty()
-        && r.context.is_empty()
-        && r.research.attachments.is_empty()
-    {
+    host::focus(&r.run.thread_id)?;
+    if r.run.built_in_only {
+        host::work_access_revoke(r.run.thread_id.clone())?;
+        r.run.web = false;
+        r.run.read_only = true;
+        r.run.disarm();
+    }
+    if let Some(query) = storage::query(&r.run.goal, follow).filter(|_| {
+        r.run.skill_id.is_empty()
+            && r.inputs.is_empty()
+            && r.context.is_empty()
+            && r.research.attachments.is_empty()
+            && !r.research.enabled()
+            && !r.run.web
+    }) {
         let data = state.data_dir.clone();
         return tauri::async_runtime::spawn_blocking(move || {
-            let record = measure(r);
+            let record = storage::measure(r, query);
             insert(&data, &record)?;
             Ok(record.run)
         })
         .await
         .map_err(|_| BUSY)?;
     }
+    require_model_scope(&r)?;
     let destination = Destination::approved(&state, choice.as_ref(), None)?;
     r.run.destination = Some(destination);
     r.authorization_generation = state.workspace_generation.load(Ordering::SeqCst);
@@ -794,6 +862,15 @@ impl ExternalRun<'_> {
     }
 }
 
+fn require_model_scope(r: &Record) -> Res<()> {
+    if !r.run.local_query.is_empty() || r.run.storage.is_some() {
+        return Err("请重新进行本机查询，不会将此记录发送给模型。".into());
+    }
+    if r.run.built_in_only || crate::work_agent::built_in_only(&r.run.goal) {
+        return Err("仅使用内置工具时，此目标暂不支持。未调用任何服务，未发送资料。".into());
+    }
+    Ok(())
+}
 fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
     let cancel = Arc::new(AtomicBool::new(false));
     let key = r.generation.clone();
@@ -812,6 +889,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
         };
         let mut local_refs = Vec::new();
         let result = async {
+            require_model_scope(&r)?;
             let materials = r.materials()?;
             local_refs = changes::local_references(&materials, r.inputs.len());
             let external = (!r.grant.is_empty()).then_some(ExternalRun {
@@ -841,7 +919,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                     r.run.goal.clone(),
                     materials,
                     r.run.web,
-                    r.run.read_only,
+                    skills::check_only(&r.run),
                     r.zone.clone(),
                     cancel.clone(),
                     external.as_ref(),
@@ -863,6 +941,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
             let result = result.and_then(|draft| {
                 cur.verify_external(&data)?;
                 if !cur.run.read_only {
+                    skills::review_output(&cur.run, &draft.items)?;
                     effects::validate(&draft.items, &cur.zone)?;
                 }
                 Ok(draft)
@@ -1019,6 +1098,17 @@ fn interrupt(data: &Path, id: &str, action: &str, owner: Option<&str>) -> Res<Re
     }
     if owner.is_none() {
         crate::work_desktop::stop();
+        if action == "stop" && r.grant.is_empty() {
+            // Empty string means revoke *all*. Legacy threads use the run ID.
+            let thread = if r.run.thread_id.is_empty() {
+                &r.run.id
+            } else {
+                &r.run.thread_id
+            };
+            if !thread.is_empty() {
+                host::work_access_revoke(thread.clone())?;
+            }
+        }
     }
     Ok(r)
 }
@@ -1032,8 +1122,17 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
 ) -> Res<Run> {
     let data = &state.data_dir;
     match action.as_str() {
+        "checkMove" => {
+            let data = data.to_owned();
+            tauri::async_runtime::spawn_blocking(move || {
+                change(&data, &id, host::journal::check).map(|r| r.run)
+            })
+            .await
+            .map_err(|_| BUSY)?
+        }
         "resume" => {
             let r = change(data, &id, |r| {
+                require_model_scope(r)?;
                 if !matches!(r.run.status.as_str(), "paused" | "failed") || !r.run.items.is_empty()
                 {
                     return Err(CHANGED.into());
@@ -1118,6 +1217,8 @@ fn redirect(r: &mut Record, revision: u64, goal: Option<String>, skip: &[usize])
     if let Some(text) = goal {
         let text = text.trim();
         if r.computer_action
+            || !run.local_query.is_empty()
+            || run.storage.is_some()
             || !skip.is_empty()
             || !run.items.is_empty()
             || !matches!(run.status.as_str(), "paused" | "failed")

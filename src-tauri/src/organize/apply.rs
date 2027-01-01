@@ -2,7 +2,7 @@
 use super::*;
 use crate::{graph::organize as graph, wiki::organize as wiki};
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub(super) struct Undo {
     pub token: String,
     prior: Vec<String>,
@@ -12,6 +12,30 @@ pub(super) struct Undo {
     wiki: Option<wiki::Undo>,
 }
 
+impl Undo {
+    pub(super) fn bind(&mut self, ws: &Workspace) {
+        if let Some(graph) = self.graph.as_mut() {
+            graph.bind(ws)
+        }
+    }
+}
+// Keep the button accurate after a manual edit without reading the full undo payload.
+// The write transaction still repeats all checks independently of this preview.
+pub(super) fn destinations_match(state: &AppState, p: &str, job: &Job) -> bool {
+    if job.undo_graph_revision.is_none() && job.undo_sheet_hash.is_none() {
+        return true;
+    }
+    let Ok(c) = library::conn(&state.data_dir) else {
+        return false;
+    };
+    job.undo_graph_revision
+        .as_ref()
+        .is_none_or(|version| graph::saved_revision(&c, p).is_ok_and(|v| v == *version))
+        && job
+            .undo_sheet_hash
+            .as_ref()
+            .is_none_or(|hash| attributes::read_sheet(&c, p).is_ok_and(|v| files::hash(v) == *hash))
+}
 fn sheet(
     c: &Connection,
     p: &str,
@@ -203,6 +227,7 @@ pub(super) fn commit(
         }
     }
     let mut c = library::conn(&state.data_dir)?;
+    undo::attach(&c, &state.data_dir)?;
     if !topics.is_empty() {
         wiki::attach(&c, &state.data_dir)?
     }
@@ -236,6 +261,16 @@ pub(super) fn commit(
     {
         return Err("没有可写入的新内容，已保留现有成果。请检查原文、已有列或同名专题。 / No new items could be saved. Check the source, columns and topic titles.".into());
     }
+    j.saved.clear();
+    if sheet.is_some() {
+        j.saved.push("fields".into());
+    }
+    if graph.as_ref().is_some_and(graph::Undo::changed) {
+        j.saved.push("graph".into());
+    }
+    if wiki.as_ref().is_some_and(wiki::Undo::changed) {
+        j.saved.push("wiki".into());
+    }
     let prior = std::mem::replace(
         &mut j.prior,
         d.facts
@@ -256,16 +291,24 @@ pub(super) fn commit(
     }
     check_sources(&tx, ws, p, batch)?;
     queue::complete(j, false);
-    store(&tx, p, j)?;
-    tx.commit().map_err(err)?;
-    Ok(Undo {
+    j.undo_sheet_hash = sheet.as_ref().map(|(_, digest)| digest.clone());
+    j.undo_graph_revision = if graph.as_ref().is_some_and(graph::Undo::changed) {
+        Some(graph::saved_revision(&tx, p)?)
+    } else {
+        None
+    };
+    let slot = Undo {
         token: j.token.clone(),
         sheet,
         graph,
         wiki,
         prior,
         carry,
-    })
+    };
+    undo::save(&tx, p, j, &slot)?;
+    store(&tx, p, j)?;
+    tx.commit().map_err(err)?;
+    Ok(slot)
 }
 fn check_sources(c: &Connection, ws: &Workspace, p: &str, batch: &[Doc]) -> Res<()> {
     let db = crate::db::inspect(&ws.db)?;
@@ -285,8 +328,16 @@ fn check_sources(c: &Connection, ws: &Workspace, p: &str, batch: &[Doc]) -> Res<
     }
     Ok(())
 }
-pub(super) fn revert(state: &AppState, p: &str, job: &mut Job, undo: &Undo) -> Res<()> {
+pub(super) fn revert(
+    state: &AppState,
+    ws: &Workspace,
+    p: &str,
+    job: &mut Job,
+    undo: &Undo,
+    batch: &[Doc],
+) -> Res<()> {
     let mut c = library::conn(&state.data_dir)?;
+    undo::attach(&c, &state.data_dir)?;
     if undo.wiki.is_some() {
         wiki::attach(&c, &state.data_dir)?
     }
@@ -310,9 +361,19 @@ pub(super) fn revert(state: &AppState, p: &str, job: &mut Job, undo: &Undo) -> R
         wiki::revert(&tx, p, wiki)?;
         job.wiki_revision = wiki::current(&tx, p)?;
     }
+    let current = state.workspace.lock().map_err(err)?;
+    if current.as_ref().is_none_or(|w| w.root != ws.root) {
+        return Err(CHANGED.into());
+    }
+    check_sources(&tx, ws, p, batch)?;
     job.carry = undo.carry.clone();
     job.prior = undo.prior.clone();
     queue::uncomplete(job);
+    undo::clear(&tx, p)?;
+    job.undo_digest.clear();
+    job.undo_sheet_hash = None;
+    job.undo_graph_revision = None;
+    job.saved.clear();
     store(&tx, p, job)?;
     tx.commit().map_err(err)
 }

@@ -2,7 +2,9 @@
 
 [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
 
-Inkstone 4.9.4 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
+Inkstone 4.9.6 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
+
+In [4.9.6](DELIVERY-v4.9.6.en.md), press Ctrl+C to interrupt a CLI search or cancel an individual MCP request by ID. Check for `cancelled`, `timed_out`, `search_failed` or `index_not_ready`. Linking and correcting an original stays in the desktop app. External clients cannot resume work from an archive.
 
 ## Choose what to share
 

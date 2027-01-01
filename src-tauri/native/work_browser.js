@@ -1,9 +1,12 @@
 // Called only in WKContentWorld.defaultClientWorld. The host provides a
 // structured "request"; no part of a model reply is interpreted as JS.
 // Hand over credential pages instead of trying to enter secrets.
+const previous = globalThis.inkObservation;
+delete globalThis.inkObservation;
+const changed = previous && (previous.changed || previous.watch.takeRecords().length);
+previous?.watch.disconnect();
 if ([...document.querySelectorAll('input[type="password"],input[autocomplete="one-time-code"],input[autocomplete^="cc-"]')]
     .some(node => node.getClientRects().length && getComputedStyle(node).visibility === "visible")) {
-  delete globalThis.inkObservation;
   return "takeover";
 }
 const isText = (node) =>
@@ -41,23 +44,41 @@ function item(node) {
     form: node.form?.action, method: node.form?.method,
   };
 }
-const state = () => clean(document.body?.innerText, 3600);
+const state = () => clean(document.body?.innerText ?? document.body?.textContent, 3600);
 if (request.name === "browser_observe") {
+  const prior = request.cursor ? previous : null;
+  if (request.cursor && (!prior || changed || prior.id !== request.cursor ||
+      prior.url !== location.href || !prior.more || request.query)) return "stale";
+  const query = prior?.query || clean(request.query, 80).toLowerCase();
   const controls = [], refs = [];
   const nodes = document.querySelectorAll("a[href],button,input,textarea,[role=button]");
-  for (let i = 0; i < Math.min(nodes.length, 1800) && controls.length < 60; i++) {
-    const node = nodes[i], meta = item(node);
+  const nodeStart = prior?.nodeOffset || 0;
+  let nodeOffset = nodeStart;
+  for (; nodeOffset < Math.min(nodes.length, nodeStart + 1800) && controls.length < 60; nodeOffset++) {
+    const node = nodes[nodeOffset], meta = item(node);
     if (!meta || meta.href.length > 1000 || meta.form?.length > 1000) continue;
+    if (query && !meta.label.toLowerCase().includes(query)) continue;
     controls.push({element: controls.length+1, label:meta.label, action:meta.action,
       href:meta.href || undefined, form:meta.form, kind:meta.kind, value:clean(meta.value)});
     refs.push({node, signature:JSON.stringify(meta)});
   }
-  globalThis.inkObservation = {refs, url:location.href, id:request.observation};
+  // Keep cursor state in the isolated client world. The caller cannot choose
+  // an arbitrary DOM index or revive references from another page.
+  const body = document.body?.innerText ?? document.body?.textContent ?? "";
+  const start = prior?.textOffset ?? (query ? Math.max(0,body.toLowerCase().indexOf(query)-400) : 0);
+  let textOffset = Math.min(body.length,start+3600);
+  if (textOffset<body.length && /[\uD800-\uDBFF]/.test(body[textOffset-1])) textOffset--;
+  const more = nodeOffset<nodes.length || textOffset<body.length;
+  const snapshot = {refs, url:location.href, id:request.observation, more, query, nodeOffset, textOffset};
+  snapshot.watch = new MutationObserver(()=>{snapshot.changed=true; snapshot.watch.disconnect();});
+  snapshot.watch.observe(document,{subtree:true,childList:true,attributes:true,characterData:true});
+  globalThis.inkObservation = snapshot;
   return JSON.stringify({url:location.href, title:clean(document.title), observation:request.observation,
-    excerpt:state(), controls});
+    excerpt:body.slice(start,textOffset), controls, truncated:more, nextCursor:more?request.observation:null,
+    range:{nodeStart,nodeOffset,textStart:start,textOffset}});
 }
-const snap = globalThis.inkObservation;
-delete globalThis.inkObservation;
+if (changed) return "stale";
+const snap=previous;
 const target = snap?.refs[request.element-1];
 if (!target || snap.url !== location.href || snap.id !== request.observation ||
     request.url !== location.href || Date.now() > request.deadline)

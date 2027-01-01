@@ -102,6 +102,7 @@ interface Props {
   onIndex?: () => void;
   onBackup?: () => void;
   onManage?: () => void;
+  onKnowledge?: (ids:string[])=>void;
   onOrganize?: (ids: string[]) => void;
   onChunks?: (path:string) => void;
   onTopics?: (ids?: string[]) => void;
@@ -150,7 +151,7 @@ function LibraryBrowserView({
   onPin,
   onIndex,
   onBackup,
-  onTopics, onManage, onOrganize, onChunks, onCompose,
+  onTopics, onManage, onOrganize, onKnowledge, onChunks, onCompose,
   firstUseGuide,
 }: Props) {
   const [sheet, setSheet] = useState<{id:string; kind:Sheet}>();
@@ -1370,6 +1371,10 @@ function LibraryBrowserView({
               <FileText size={15} /> {t("选资料写笔记","Write from sources")} · {selectedNotes.length}
             </button>
           )}
+          {onKnowledge && project.id===projectId && selectedNotes.length>0 && (
+            <button className="attr-entry" disabled={busy} type="button" onClick={()=>onKnowledge(selectedNotes)}>
+              <Network size={15}/>{t("整理知识库","Organize knowledge")} · {selectedNotes.length}
+            </button>)}
           {onOrganize && project.id === projectId && (
             <button className="attr-entry" disabled={busy} type="button" onClick={() => onOrganize(selectedNotes)}>
               <Sparkles size={15} />

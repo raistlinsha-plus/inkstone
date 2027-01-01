@@ -2,11 +2,17 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [Release notes · Mac build 10358](DELIVERY-v4.9.4.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.6](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6) · [Release notes · Mac build 10360](DELIVERY-v4.9.6.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The [Homebrew cask and recommended DMG](QUICKSTART.en.md#install-mac) install the same app, signed with Developer ID and notarized by Apple. Windows support is experimental and source only.
 
-## Inkstone 4.9.4 · A follow-up can lead to action
+## New in 4.9.6 · Continue a review or update a plan
+
+**Organize knowledge offline.** Select two saved text notes in Documents and choose **Organize knowledge**. Open a source, check the original line and choose what to save. Wiki drafts need separate approval. Use **Check changes** after editing either note. You can reopen an unchanged batch on the same Mac. [Try the full workflow](DELIVERY-v4.9.6.en.md)
+
+**When plans change**, open Work → Plans changed. Paste the notice, check the proposed changes, link the original event and confirm its edits individually. Choose Revise a draft to update an existing paragraph. An optional Work archive preserves receipts and sources for reading on a restored copy. The archive is unencrypted and carries no execution grants.
+
+## Check sources and control Mac actions
 
 Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
 
@@ -14,8 +20,6 @@ Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 G
 - **Follow a lead.** Why did the project slip? Try local multi-hop search to follow an issue number from meeting minutes to a second note. Opt in to additional reranking when appropriate.
 - **Work on your Mac.** Connect a model and approve steps individually. Inspect a window, use a temporary browser or run a command in a chosen directory. Full access lets a trusted thread change files outside the library, use the network and interact with apps. Revoke it from the title bar or press ⌃⌥⌘. to stop.
 - **Connect a local client.** CLI and MCP multi-hop searches stay within the connection’s document scope. External clients cannot inherit computer access.
-
-
 
 See [permissions, limits and examples](DELIVERY-v4.9.4.en.md).
 
