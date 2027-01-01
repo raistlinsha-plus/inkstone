@@ -22,12 +22,12 @@ Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 G
 
 ## Install Inkstone 4.9.4 for Mac
 
-Requires **Apple Silicon and macOS 13 or later**. The Mac app has an ad hoc signature, no Developer ID signature and no Apple notarization. Windows support is experimental and source only.
+Requires **Apple Silicon and macOS 13 or later**. This release includes two disk images. The one ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. The original ad hoc image remains available for verifying earlier downloads. Windows support is experimental and source only.
 
-1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4), download `Inkstone-v4.9.4-macos-arm64.dmg` and `SHA256SUMS.txt` to the same folder.
-2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
+1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4), download the image ending in `-notarized.dmg` and `SHA256SUMS-notarized.txt` to the same folder.
+2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS-notarized.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
 3. If upgrading, save edits and quick notes, [verify a library backup](USER-MANUAL.en.md#my-data), keep a copy of the previous app and quit with ⌘Q. Closing the window can leave Inkstone running.
-4. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
+4. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. After upgrading from the ad hoc build, macOS may ask for Accessibility or Automation access again. Grant only the permissions you need. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
 
 Want a preview first? Try the [weekend photo walk](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) in your browser. It uses prepared answers and needs no installation or key.
 

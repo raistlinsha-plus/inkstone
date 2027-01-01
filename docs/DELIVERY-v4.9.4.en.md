@@ -1,6 +1,6 @@
 # Inkstone 4.9.4 · Work threads and Mac actions
 
-[v4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac build 10358 · Apple Silicon · macOS 13+ · Ad hoc signed without Apple notarization.
+[v4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac build 10358 · Apple Silicon · macOS 13+ · The installer ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple.
 
 ## Inkstone 4.9.4 · A follow-up can lead to action
 
