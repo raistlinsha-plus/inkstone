@@ -4,7 +4,7 @@
 
 **[Download 4.9.4 for Mac](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [Try two notes in your browser](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) · [All features](docs/PRODUCT.en.md) · [User manual](docs/USER-MANUAL.en.md) · **[简体中文](docs/README.zh-CN.md)**
 
-Apple Silicon · macOS 13+ · [Build 10358](docs/DELIVERY-v4.9.4.en.md) · Ad hoc signed, without Apple notarization. [Install and verify](docs/QUICKSTART.en.md#install-mac)
+Apple Silicon · macOS 13+ · [Build 10358](docs/DELIVERY-v4.9.4.en.md) · The installer ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
 Your notes live on your Mac. **Reading, writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 

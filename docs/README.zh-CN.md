@@ -4,7 +4,7 @@
 
 **[下载 Mac 版 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10358](DELIVERY-v4.9.4.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10358](DELIVERY-v4.9.4.md) · 以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 

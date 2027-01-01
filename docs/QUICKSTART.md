@@ -22,12 +22,12 @@
 
 ## 安装 4.9.4 正式版 Mac 应用
 
-适用于 **Apple Silicon Mac，macOS 13 及以上**。应用采用 ad hoc 临时签名，没有 Developer ID 签名，未经 Apple 公证。Windows 仅提供实验源码。
+适用于 **Apple Silicon Mac，macOS 13 及以上**。同一版本有两份磁盘映像。以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。旧包采用临时签名，仅供核对历史下载。Windows 仅提供实验源码。
 
-1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)展开 **Assets**，下载 `Inkstone-v4.9.4-macos-arm64.dmg` 和 `SHA256SUMS.txt`，放在同一文件夹。
-2. 在该文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS.txt`。确认上面这个磁盘映像文件名后显示 `OK`。校验失败时先停止安装，重新核对两个文件。
+1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)展开 **Assets**，将以 `-notarized.dmg` 结尾的公证版和 `SHA256SUMS-notarized.txt` 下载到同一文件夹。
+2. 在该文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS-notarized.txt`。确认上面这个磁盘映像文件名后显示 `OK`。校验失败时先停止安装，重新核对两个文件。
 3. 升级前保存编辑中的文稿和快记，先[校验整库备份](USER-MANUAL.zh-CN.md#my-data)，保留旧应用副本，再按 ⌘Q 退出。只关窗口时应用可能仍在运行。
-4. 打开磁盘映像，把 Inkstone 拖进「应用程序」，从这里启动，核对版本和构建号。若 macOS 阻止打开，请根据系统提醒查阅 Apple 的[安全打开 App 说明](https://support.apple.com/zh-cn/102445)。
+4. 打开磁盘映像，把 Inkstone 拖进「应用程序」，从这里启动，核对版本和构建号。从临时签名版升级后，macOS 可能要求重新授权辅助功能或自动化。只授予所需权限。若 macOS 阻止打开，请根据系统提醒查阅 Apple 的[安全打开 App 说明](https://support.apple.com/zh-cn/102445)。
 
 想先看看界面？打开网页上的[周末去海边拍日落](https://raistlinsha-plus.github.io/inkstone/zh.html#photo)，试试预设问答，无需下载或密钥。
 

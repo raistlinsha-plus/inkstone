@@ -1,6 +1,6 @@
 # Inkstone 4.9.4 · 工作对话与电脑操作
 
-[v4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac 构建 10358 · Apple Silicon · macOS 13+ · 临时签名，未经 Apple 公证。
+[v4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac 构建 10358 · Apple Silicon · macOS 13+ · 以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。
 
 ## Inkstone 4.9.4 · 问完之后，接着做
 
