@@ -2,18 +2,18 @@
 
 [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
 
-Inkstone 4.9.2 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
+Inkstone 4.9.3 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
 
 ## Choose what to share
 
-Open **Settings → External tools**. Name the tool and choose a space. The connection covers documents that are ready now and any that become ready later. Use a dedicated space to share a smaller collection.
+Open **Settings → External tools**. Name the connection, choose its space and optionally set an expiry. Whole-space access includes future documents. A selection of specific documents stays limited to those IDs.
 
 | Choose | What the tool can do |
 | --- | --- |
 | **Create read-only connection** | Check permissions, search by keyword and read versioned excerpts. Search works with the desktop app closed once the index is ready. |
 | **Allow read-only work requests**, then **Create work connection** | Also submit a goal and list, inspect or stop requests from this connection. Each new request waits for your approval in the desktop app. |
 
-**External tools have no computer control through this connection.** Even full access for another Inkstone job stays separate. Save the space ID and the credential shown once after creation. Keep model API keys separate.
+**External tools have no computer control through this connection.** Even automation for another Inkstone job stays separate. Save the space ID and the credential shown once after creation. Keep model API keys separate.
 
 ## Check the connection from Terminal
 
@@ -62,12 +62,13 @@ Ask your client to “Search Inkstone for reading activity, read the first match
 | `status` | `inkstone_status` | None |
 | `search --query …` | `inkstone_search` | `query` |
 | `read --ref …` | `inkstone_read` | `ref` |
-| `work create --goal …` | `inkstone_work_create` | `goal` |
+| `work templates` | `inkstone_work_templates` | — |
+| `work create --goal … [--template ID] [--request-id KEY]` | `inkstone_work_create` | `goal`, `template?`, `requestId?` |
 | `work list` | `inkstone_work_list` | None |
 | `work get --id …` | `inkstone_work_get` | `id` |
 | `work stop --id …` | `inkstone_work_stop` | `id` |
 
-Read-only connections list the first three tools. Work connections list all seven. MCP uses the configured space and credential from the environment. Tool arguments cannot override them. The process listens only on stdio and opens no network port. It follows MCP 2025-11-25 [initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool calls](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), with JSON Schema 2020-12 input schemas. The input limit is 256 KiB per message and 65,536 requests with unique IDs per session. Tool execution errors set `isError`.
+Read-only connections list the first three tools. Work connections list all eight. MCP uses the configured space and credential from the environment. Tool arguments cannot override them. The process listens only on stdio and opens no network port. It follows MCP 2025-11-25 [initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool calls](https://modelcontextprotocol.io/specification/2025-11-25/server/tools), with JSON Schema 2020-12 input schemas. The input limit is 256 KiB per message and 65,536 requests with unique IDs per session. Tool execution errors set `isError`.
 
 The server negotiates 2025-11-25, [2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools), [2025-03-26](https://modelcontextprotocol.io/specification/2025-03-26/basic) and [2024-11-05](https://modelcontextprotocol.io/specification/2024-11-05/server/tools). It proposes 2025-11-25 for unknown versions. All versions receive JSON text. The two newest versions also receive `structuredContent`. Only 2025-03-26 accepts batches, with up to 32 messages per batch. Send initialization separately.
 
@@ -110,3 +111,14 @@ $env:INKSTONE_CLI_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Co
 & $cli search --query 'reading activity'
 Remove-Item Env:INKSTONE_CLI_TOKEN, Env:INKSTONE_SPACE
 ```
+
+## Retry with one request ID
+
+Work connections can use built-in and explicitly shared templates. Repeating the second command returns the same work record. Changing the goal or template under the same ID returns `request_conflict`. Create a new connection after expiry.
+
+```zsh
+"$cli" work templates
+"$cli" work create --template check --request-id reading-01 --goal "Check the venue"
+```
+
+The [read-only example](../examples/work/evidence.py) reads two pages of public GitHub releases or queries a configured local MCP connection. Review the terminal output before pasting an excerpt into Work.

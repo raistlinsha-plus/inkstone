@@ -9,6 +9,9 @@ pub(super) struct Model<'a> {
     pub cfg: Provider,
     pub cancel: &'a AtomicBool,
     pub external: Option<&'a crate::work::ExternalRun<'a>>,
+    generation: u64,
+    pub research: Option<&'a super::Research>,
+    pub hits: std::sync::Mutex<Vec<crate::models::SearchResult>>,
 }
 
 impl<'a> Model<'a> {
@@ -19,6 +22,9 @@ impl<'a> Model<'a> {
             cfg: selected(state)?,
             cancel,
             external: None,
+            generation: crate::chat_runs::generation(state),
+            research: None,
+            hits: Default::default(),
         })
     }
 
@@ -26,6 +32,17 @@ impl<'a> Model<'a> {
         active(self.cancel)?;
         if let Some(run) = self.external {
             run.check()?;
+        }
+        if let Some(r) = self.research {
+            if self.generation != crate::chat_runs::generation(self.state) {
+                return Err("空间已切换，请重新核对工作范围。".into());
+            }
+            r.scope(self.state)?;
+            r.verify(&self.state.data_dir, &[])?;
+            super::research::check_hits(
+                self.state,
+                &self.hits.lock().map_err(|_| "资料暂不可用。")?,
+            )?;
         }
         let cfg = selected(self.state)?;
         if cfg.model != self.cfg.model

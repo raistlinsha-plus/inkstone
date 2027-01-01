@@ -196,11 +196,14 @@ def verify_session(binary, data, token, client):
         grant_store.execute("INSERT INTO grants VALUES('2','Other client','inbox',?)", (digest(second_token),))
         grant_store.executemany("INSERT INTO work_permissions VALUES(?)", [("1",), ("2",)])
     assert call("status")["work"]
-    assert len(rpc("tools/list")["result"]["tools"]) == 7
+    assert command("work", "templates") == call("work_templates")
+    assert len(rpc("tools/list")["result"]["tools"]) == 8
     rpc("tools/call", {"name": "inkstone_work_create", "arguments": {"goal": "ignored"}},
         notification=True)
     assert call("work_list") == []
-    created = call("work_create", {"goal": "reading"})
+    created = call("work_create", {"goal": "reading", "requestId": "r1", "template": "check"})
+    assert command("work", "create", "--goal", "reading", "--request-id", "r1", "--template", "check") == created
+    call("work_create", {"goal": "changed", "requestId":"r1"},error="request_conflict")
     assert created["status"] == "paused" and created["requiresApproval"]
     assert command("work", "list") == [created]
     assert command("work", "get", "--id", created["id"]) == created

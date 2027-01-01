@@ -29,6 +29,7 @@ export interface LibraryView {
   pendingImports: ImportTask[];
 }
 export interface ImportItem {
+  bookId?: string;
   source: string;
   status: string;
   documentId: string | null;

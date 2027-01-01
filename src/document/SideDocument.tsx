@@ -21,7 +21,7 @@ import { useDocumentPersistence } from "./useDocumentPersistence";
 import { registerOtherPane } from "./otherPane";
 import Editor, { type EditorHandle } from "../Editor";
 import type { FileEntry, Workspace } from "../types";
-import type { LibraryDocument } from "../library";
+import type { LibraryDocument, LibraryProject } from "../library";
 import type { NoteSpace } from "../library/NoteLinks";
 import { translate as t } from "../i18n";
 import { segmented } from "../rich/sections";
@@ -62,6 +62,10 @@ export function useSideDocument(props: Props) {
   const [shown, show] = useState(false),
     [picking, pick] = useState(false),
     [loading, load] = useState(false);
+  const [reference, setReference] = useState<{
+    title: string;
+    content: string;
+  }>();
   const [mirrored, mirror] = useState(false),
     [flipped, flip] = useState(false),
     [source, setSource] = useState(false);
@@ -88,6 +92,7 @@ export function useSideDocument(props: Props) {
     p.docRef.current = null;
     p.setDocument(null);
     show(false);
+    setReference(undefined);
     mirror(false);
     pick(false);
     p.setDraftError("");
@@ -204,6 +209,45 @@ export function useSideDocument(props: Props) {
     p.setDraftError("");
     p.setSaveWarning("");
   }
+  async function openReference(
+    documentId: string,
+    projectId: string,
+    title: string,
+  ) {
+    if (
+      disabled ||
+      changing.current ||
+      !root ||
+      projectId === workspaceRef.current?.managedProjectId
+    )
+      return false;
+    changing.current = true;
+    load(true);
+    try {
+      await drain();
+      const ticket = ++epoch.current;
+      if(workspaceRef.current?.root!==root)return false;
+      const content = await invoke("reference_snapshot", {
+        projectId,
+        documentId,
+      });
+      if (ticket !== epoch.current || workspaceRef.current?.root !== root)
+        return false;
+      await drain();
+      if(ticket!==epoch.current || workspaceRef.current?.root!==root)return false;
+      clear();
+      setReference({ title, content });
+      mirror(true);
+      show(true);
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    } finally {
+      changing.current = false;
+      load(false);
+    }
+  }
   async function open(path: string) {
     if (disabled || changing.current || !paneText(path)) return;
     if (path === p.docRef.current?.path) {
@@ -238,6 +282,7 @@ export function useSideDocument(props: Props) {
         throw Error(t("文档位置已变化。", "Document moved."));
       install(path, f.content, f.hash);
       pick(false);
+      setReference(undefined);
       mirror(false);
       setSource(!/\.(md|markdown)$/i.test(path) || segmented(f.content));
       show(true);
@@ -315,6 +360,8 @@ export function useSideDocument(props: Props) {
     shown,
     show,
     mirrored,
+    reference,
+    openReference,
     flipped,
     flip,
     source,
@@ -334,31 +381,53 @@ export function SidePicker({
   pane: s,
   ws,
   docs,
+  projects = [],
+  onReference,
 }: {
   pane: Pane;
   ws: Workspace;
   docs: LibraryDocument[];
+  projects?: LibraryProject[];
+  onReference?: () => void;
 }) {
   const [q, setQ] = useState("");
-  const rows = ws.managedProjectId
-    ? docs
-        .filter(
-          (d) =>
-            d.projectId === ws.managedProjectId &&
-            d.status === "ready" &&
-            paneText(d.path),
-        )
-        .map((d) => ({ path: d.path, title: d.title }))
-    : list(ws.files).map((path) => ({ path, title: path }));
+  const [space, setSpace] = useState("");
+  const others = projects.filter(
+    (project) => !project.archived && project.id !== ws.managedProjectId,
+  );
+  const chosen = others.find((project) => project.id === space);
+  const rows =
+    space || ws.managedProjectId
+      ? docs
+          .filter(
+            (d) =>
+              d.projectId === (space || ws.managedProjectId) &&
+              d.status === "ready" &&
+              paneText(d.path),
+          )
+          .map((d) => ({ path: d.path, title: d.title }))
+      : list(ws.files).map((path) => ({ path, title: path }));
   const visible = rows
     .filter(
       (r) =>
         r.title.toLowerCase().includes(q.toLowerCase()) ||
         r.path.toLowerCase().includes(q.toLowerCase()),
     )
-    .sort(
-      (a, b) => Number(a.path === s.primary) - Number(b.path === s.primary),
+    .sort((a, b) =>
+      space ? 0 : Number(a.path === s.primary) - Number(b.path === s.primary),
     );
+  async function choose(path: string) {
+    if (!space) return s.open(path);
+    const doc = docs.find(
+      (d) => d.projectId === space && d.path === path && d.status === "ready",
+    );
+    if (
+      chosen &&
+      doc &&
+      (await s.openReference(doc.id, space, chosen.title + " / " + doc.title))
+    )
+      onReference?.();
+  }
   return (
     <ModalDialog
       className="beside-pick"
@@ -373,16 +442,51 @@ export function SidePicker({
           <X size={16} />
         </button>
       </div>
+      {!!others.length && (
+        <label className="reference-space">
+          {t("查看范围", "Browse")}
+          <select
+            aria-label={t("查看范围", "Browse")}
+            value={space}
+            disabled={s.loading}
+            onChange={(e) => {
+              setSpace(e.target.value);
+              setQ("");
+            }}
+          >
+            <option value="">
+              {ws.name} · {t("当前空间", "Current space")}
+            </option>
+            {others.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title} · {t("只读参照", "Reference only")}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {space && (
+        <small className="reference-notice">
+          {t(
+            "只读快照 · 不切换空间，不附加到问答。",
+            "Read-only snapshot. Keeps the current space and stays out of chat.",
+          )}
+        </small>
+      )}
       <input
         autoFocus
-        placeholder={t("搜索同一空间的文档", "Find a document in this space")}
+        placeholder={
+          space
+            ? t("搜索参照文档", "Find a reference")
+            : t("搜索同一空间的文档", "Find a document in this space")
+        }
         aria-label={t("搜索文档", "Search documents")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !isImeEvent(e.nativeEvent) && visible[0]) {
             e.preventDefault();
-            void s.open(visible[0].path);
+            void choose(visible[0].path);
           }
         }}
       />
@@ -391,18 +495,20 @@ export function SidePicker({
           <button
             disabled={s.loading}
             key={d.path}
-            onClick={() => void s.open(d.path)}
+            onClick={() => void choose(d.path)}
             title={d.path}
           >
             <span>{d.title}</span>
             <small>
-              {d.path === s.primary
-                ? t("同文只读", "Read-only mirror")
-                : d.path === s.peer
-                  ? t("已打开", "Open")
-                  : d.path === d.title
-                    ? ""
-                    : d.path}
+              {space
+                ? d.path
+                : d.path === s.primary
+                  ? t("同文只读", "Read-only mirror")
+                  : d.path === s.peer
+                    ? t("已打开", "Open")
+                    : d.path === d.title
+                      ? ""
+                      : d.path}
             </small>
           </button>
         ))}
@@ -440,7 +546,7 @@ export function SideDocument({
   pane: s,
   root,
   main,
-  title,
+  title: originalTitle,
   space,
   primaryHandle,
   openMain,
@@ -455,7 +561,8 @@ export function SideDocument({
 }) {
   const { p } = s,
     d = p.document;
-  const mainBody = s.mirrored ? main : null;
+  const title = s.reference?.title ?? originalTitle;
+  const mainBody = s.reference?.content ?? (s.mirrored ? main : null);
   const [tab, select] = useState(false);
   const region = useRef<HTMLDivElement>(null);
   const [compact, fit] = useState(false);
@@ -467,8 +574,8 @@ export function SideDocument({
     return () => obs.disconnect();
   }, []);
   useLayoutEffect(() => {
-    select(true);
-  }, [s.shown, d?.path]);
+    select(!s.reference);
+  }, [s.shown, d?.path,s.reference]);
   useLayoutEffect(() => {
     const parent = region.current?.parentElement;
     if (!parent) return;
@@ -480,7 +587,7 @@ export function SideDocument({
   const detach = () =>
     invoke("detach_reading", {
       title,
-      content: p.syncEditor()?.content ?? main,
+      content: s.reference?.content ?? p.syncEditor()?.content ?? main,
     }).catch(s.fail);
   const act = (name: string, icon: React.ReactNode, fn: () => void) => (
     <button title={name} aria-label={name} onClick={fn}>
@@ -644,7 +751,9 @@ export function SideDocument({
           <>
             <pre className="beside-mirror">{mainBody}</pre>
             <div className="beside-status">
-              {t("同一文档 · 只读镜像", "Read-only mirror")}
+              {s.reference
+                ? t("只读快照 · 不附加到问答", "Read-only · excluded from chat")
+                : t("同一文档 · 只读镜像", "Read-only mirror")}
               <button
                 onClick={() => {
                   if (compact) select(false);

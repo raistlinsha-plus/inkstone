@@ -1,15 +1,19 @@
+import { Recipes } from "./Recipes";
 import {
   BriefcaseBusiness,
   CheckCheck,
   ChevronRight,
   ClipboardList,
   FolderSearch,
+  FileText,
+  ListChecks,
   RefreshCw,
   Sparkles,
   SquarePen,
   TextCursorInput,
 } from "lucide-react";
 import { translate as t } from "../../i18n";
+import { useTracked } from "./WorkChanges";
 import { hasDraft, runLabel, type WorkController } from "./useWork";
 
 export function ModeSwitch({
@@ -48,6 +52,7 @@ export function ModeSwitch({
 }
 
 export function WorkSidebar({ work }: { work: WorkController }) {
+  const tracked = useTracked(work.runs);
   const templates = [
     {
       icon: FolderSearch,
@@ -63,6 +68,22 @@ export function WorkSidebar({ work }: { work: WorkController }) {
       goal: t(
         "根据会议纪要整理结论，创建已明确的任务和日程。时间或负责人不确定的事项请列出让我核对。",
         "Summarize the meeting and create confirmed tasks and calendar events. Flag missing dates or owners for me.",
+      ),
+    },
+    {
+      icon: FileText,
+      title: t("撰写报告", "Write a report"),
+      goal: t(
+        "根据所选材料起草一份 Markdown 报告，按现状、依据、分歧和建议组织。每条核心判断列出可核对的出处，说明未覆盖的范围。",
+        "Draft a Markdown report covering findings, evidence, disagreements and recommendations. Cite each key point and identify coverage gaps.",
+      ),
+    },
+    {
+      icon: ListChecks,
+      title: t("帮我做", "Take action"),
+      goal: t(
+        "从材料中找出我需要跟进的事项，排除已取消、已完成和重复项。把时间或责任人不清楚的单列出来，其余拟为可确认的任务或日程。",
+        "Identify my follow-ups. Exclude cancelled, completed and duplicate items. Flag unclear dates and owners separately. Draft tasks and events for review.",
       ),
     },
     {
@@ -118,8 +139,12 @@ export function WorkSidebar({ work }: { work: WorkController }) {
             title={run.goal}
           >
             <span>{run.goal}</span>
-            <small>
-              {run.external ? t("外部", "External") : runLabel(run.status)}
+            <small className={tracked.has(run.id) ? "work-changed" : undefined}>
+              {tracked.has(run.id)
+                ? t("有更正", "Changed") + " · " + tracked.get(run.id)
+                : run.external
+                  ? t("外部", "External")
+                  : runLabel(run.status)}
             </small>
           </button>
         ))}
@@ -129,6 +154,7 @@ export function WorkSidebar({ work }: { work: WorkController }) {
           <ChevronRight size={13} />
           {t("工作模板", "Templates")}
         </summary>
+        <Recipes work={work} />
         {templates.map(({ icon: Icon, title, goal, readOnly }) => (
           <button
             key={title}

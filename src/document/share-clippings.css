@@ -1,0 +1,133 @@
+.clip-share.modal {
+  width: min(900px, 93vw);
+  height: min(720px, 88vh);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.clip-share :is(header, footer, .clip-controls) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+.clip-share header strong {
+  font-size: 17px;
+}
+.clip-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+  gap: 18px;
+}
+.clip-columns section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.clip-share .clip-controls {
+  font-size: 13px;
+  min-height: 32px;
+}
+.clip-controls select {
+  max-width: 62%;
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  color: var(--ui-text);
+  padding: 6px;
+}
+.clip-controls button,
+.clip-share header button {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--ui-muted);
+}
+.clip-share :is(button[aria-pressed="true"], .chosen) {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.clip-share label {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.clip-share input {
+  margin-top: 4px;
+  accent-color: var(--ui-accent);
+}
+.clip-list label {
+  padding: 10px;
+  cursor: pointer;
+  border-radius: 9px;
+  margin-bottom: 3px;
+}
+.clip-list label:hover {
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+.clip-share :is(.clip-preview, .clip-list) {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.clip-preview {
+  background: var(--ui-paper);
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+}
+.clip-preview pre,
+.clip-list span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.clip-preview img {
+  width: 100%;
+  display: block;
+}
+.clip-share :is(small, p) {
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+.clip-share :is(p, pre) {
+  padding: 12px;
+}
+.clip-share [role="alert"] {
+  color: var(--ui-warning-text);
+  font-size: 13px;
+}
+@media (max-width: 660px) {
+  .clip-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+  }
+  .clip-share footer {
+    flex-wrap: wrap;
+  }
+}
+.modal-backdrop .modal.clip-share,
+.modal-backdrop .modal.beside-pick {
+  color: var(--ui-text);
+  background: var(--ui-overlay);
+  border-color: var(--ui-line);
+}
+.modal.clip-share .clip-preview {
+  background: transparent;
+  border: 0;
+}
+.clip-preview img {
+  border-radius: 10px;
+}
+.clip-preview pre {
+  background: var(--ui-paper);
+  border-radius: 10px;
+  color: var(--ui-text);
+  font-size: 14px;
+  line-height: 1.75;
+}

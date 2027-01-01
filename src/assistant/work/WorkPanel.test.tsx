@@ -165,7 +165,7 @@ test("new work shares only deliberately chosen file tokens and editable text, pr
   render(<Harness />);
   expect(calls("work_list")).toHaveLength(0);
   click("工作");
-  expect(button("每次询问").getAttribute("aria-pressed")).toBe("true");
+  expect(button("确认后执行").getAttribute("aria-pressed")).toBe("true");
   fireEvent.change(screen.getByLabelText("工作目标"), {
     target: { value: "阅读建议" },
   });
@@ -181,17 +181,18 @@ test("new work shares only deliberately chosen file tokens and editable text, pr
   fireEvent.change(screen.getByLabelText("参考资料"), {
     target: { value: "只发送这一段" },
   });
-  click("完全访问");
+  click("授权自动执行");
   click("问答");
   click("工作");
   expect(screen.getByDisplayValue("阅读建议")).toBeTruthy();
-  expect(button("每次询问").getAttribute("aria-pressed")).toBe("true");
+  expect(button("确认后执行").getAttribute("aria-pressed")).toBe("true");
   expect(calls("work_create")).toHaveLength(0);
   expect(calls("work_probe")).toHaveLength(0);
   click("开始工作");
   await screen.findByText("暂停");
   expect(calls("work_create")[0][1].input).toEqual({
     goal: "阅读建议",
+    destination: { model: "test", address: "https://example.invalid" },
     files: ["token"],
     context: "只发送这一段",
     readOnly: false,
@@ -216,16 +217,16 @@ test("one-run authorization lists automatic actions and supports immediate withd
   render(<Harness />);
   click("工作");
   click("整理会议纪要");
-  click("完全访问");
+  click("授权自动执行");
   fireEvent.click(screen.getByLabelText("填入文本编辑"));
   click("开始工作");
-  await screen.findByText("撤回完全访问");
+  await screen.findByText("撤回自动执行");
   expect(calls("work_create")[0][1].input).toMatchObject({
     full: true,
     auto: ["task", "event", "report"],
   });
-  click("撤回完全访问");
-  await waitFor(() => expect(screen.queryByText("撤回完全访问")).toBeNull());
+  click("撤回自动执行");
+  await waitFor(() => expect(screen.queryByText("撤回自动执行")).toBeNull());
   click("暂停");
   await screen.findByText("继续工作");
   click("继续工作");
@@ -300,6 +301,7 @@ test("external work stays paused until explicit approval and warns of readback",
   expect(ipc).toHaveBeenCalledWith("work_control", {
     id: "r",
     action: "resume",
+    destination: { model: "test", address: "https://example.invalid" },
   });
 });
 
@@ -323,7 +325,7 @@ test("template selection can be canceled without overwriting existing work", asy
   expect(screen.getByDisplayValue("原目标")).toBeTruthy();
   click("只读核对");
   click("替换草稿");
-  expect(button("只读").getAttribute("aria-pressed")).toBe("true");
+  expect(button("仅分析").getAttribute("aria-pressed")).toBe("true");
   expect(calls("work_create")).toHaveLength(0);
 });
 
@@ -348,5 +350,35 @@ test("full access requires choosing a window but skips the second prompt only fo
     runId: "r",
     text,
     id: "bound",
+  });
+});
+
+test("resuming never silently changes services, even for matching model IDs", async () => {
+  await open(
+    run({
+      status: "paused",
+      destination: {
+        name: "本地",
+        model: "test",
+        address: "http://localhost:11434/v1",
+      },
+    }),
+  );
+  expect(screen.getByText(/http:\/\/localhost:11434/)).toBeTruthy();
+  expect(screen.getByText(/https:\/\/example.invalid/)).toBeTruthy();
+  expect(button("继续工作").hasAttribute("disabled")).toBe(true);
+  click("继续工作");
+  expect(calls("work_control")).toHaveLength(0);
+});
+
+test("legacy records disclose the new recipient before binding it", async () => {
+  await open(run({ status: "failed" }));
+  expect(screen.getByText(/旧版工作未记录原服务/)).toBeTruthy();
+  expect(calls("work_control")).toHaveLength(0);
+  click("同意并继续");
+  await screen.findByText("暂停");
+  expect(calls("work_control")[0][1].destination).toEqual({
+    model: "test",
+    address: "https://example.invalid",
   });
 });

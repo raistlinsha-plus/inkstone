@@ -2,7 +2,7 @@ import { MindFind } from "./MindFind";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import {
-  Check,
+  Check, ArrowUp, ArrowDown, Undo2, Redo2,
   ChevronDown,
   CornerDownRight,
   Download,
@@ -42,6 +42,8 @@ import MindNodeMenu, { type NodeCommand, type NodeMenuAnchor } from "./MindNodeM
 import "./editable-mind.css";
 
 interface Props {
+  sections?: 'edit'|'read';
+  sectionSelection?:string;
   onReviewChanges?:()=>void;
   remainingSlots?: number;
   tree: CanvasNode;
@@ -186,6 +188,8 @@ function NodeShape({
 
 export default function EditableMindCanvas({
   tree,
+  sections,
+  sectionSelection,
   onReviewChanges,
   remainingSlots = Infinity,
   source,
@@ -200,7 +204,7 @@ export default function EditableMindCanvas({
   onLocateNode,
 }: Props) {
   const canAct = (box: PlacedNode, action: Action) =>
-    (remainingSlots > 0 || (action !== "child" && action !== "sibling")) && allowsNodeAction(box, action);
+    (!sections || (sections==="edit" && action==="rename")) && (remainingSlots > 0 || (action !== "child" && action !== "sibling")) && allowsNodeAction(box, action);
   const draftKey = viewKey + ":canvas-name";
   const viewportKey = viewKey + ":editable-canvas";
   const [draft, setDraft] = useState<Draft | undefined>(() => {
@@ -209,6 +213,7 @@ export default function EditableMindCanvas({
     return saved;
   });
   const [selected, select] = useState(draft?.id || tree.id);
+  useEffect(()=>{ if(sectionSelection)select(sectionSelection) },[sectionSelection]);
   const [nodeMenu, setNodeMenu] = useState<NodeMenuAnchor>();
   const closeNodeMenu = useCallback(() => setNodeMenu(undefined), []);
   useEffect(closeNodeMenu, [source, viewKey, closeNodeMenu]);
@@ -622,6 +627,10 @@ export default function EditableMindCanvas({
     }
     const rect = hitNode.getBoundingClientRect();
     const frac = (y - rect.top) / Math.max(1, rect.height);
+    if(sections){
+      if(origin.parent!==target.parent || !target.node.movable)return;
+      return {target:target.node.id,placement:frac<0.5?"before":"after"};
+    }
     const placement = !target.parent ? "child" : frac < 0.27 ? "before" : frac > 0.73 ? "after" : "child";
     const parent = placement === "child" ? target : target.parent;
     if (parent?.node.canAddChild !== false) return { target: target.node.id, placement };
@@ -802,7 +811,14 @@ export default function EditableMindCanvas({
         </button>}
         {onReviewChanges&&<button type="button" disabled={!!draft} onClick={onReviewChanges}><FileText/>{t("查看变化","Review changes")}</button>}
         {remainingSlots === 0 && <span role="status">{t("已达 500 个节点上限。删除节点后可继续新增。", "500-node limit reached. Delete a node to add another.")}</span>}
-        <button
+        {sections==="read" && <span role="status">{t("此结构仅供查看，请在正文中编辑。","Read-only outline. Edit in the note.")}</span>}
+        {sections==="edit" && <>
+          <button disabled={!!draft||!moveNeighbor(current,"up")} onClick={()=>runNodeCommand(current,"up")} title={t("上移整节 · Alt+↑","Move section up · Alt+↑")}><ArrowUp/>{t("上移整节","Move up")}</button>
+          <button disabled={!!draft||!moveNeighbor(current,"down")} onClick={()=>runNodeCommand(current,"down")} title={t("下移整节 · Alt+↓","Move section down · Alt+↓")}><ArrowDown/>{t("下移整节","Move down")}</button>
+          <button disabled={!!draft} onClick={()=>onHistory(true)} aria-label={t("撤销","Undo")} title={t("撤销","Undo")}><Undo2/></button>
+          <button disabled={!!draft} onClick={()=>onHistory(false)} aria-label={t("重做","Redo")} title={t("重做","Redo")}><Redo2/></button>
+        </>}
+        {!sections && <><button
           disabled={!!draft || !canAct(current, "child")}
           title={t("新增子节点 · Tab", "Add child · Tab")}
           onClick={() => start("child")}
@@ -817,23 +833,23 @@ export default function EditableMindCanvas({
         >
           <GitBranch />
           {t("新增同级", "Add sibling")}
-        </button>
-        <button
+        </button></>}
+        {sections!=="read" && <button
           disabled={!!draft || !canAct(current, "rename")}
           aria-label={t("重命名", "Rename")}
           title={t("重命名 · F2", "Rename · F2")}
           onClick={() => start("rename")}
         >
           <Pencil />
-        </button>
-        <button
+        </button>}
+        {!sections && <button
           disabled={!!draft || !canAct(current, "delete")}
           aria-label={t("删除子树", "Delete branch")}
           title={t("删除子树", "Delete branch")}
           onClick={() => start("delete")}
         >
           <Trash2 />
-        </button>
+        </button>}
         {onLocateNode && (
           <button
             disabled={!!draft}
@@ -1076,7 +1092,7 @@ export default function EditableMindCanvas({
               <input
                 ref={input}
                 aria-label={t("脑图节点名称", "Node name")}
-                title={t("Enter 保存，Shift+Enter 继续添加同级，⌘/Ctrl+Enter 继续添加子节点", "Enter to save, Shift+Enter for another sibling, Cmd/Ctrl+Enter for a child")}
+                title={sections?t("Enter 预览","Enter to preview"):t("Enter 保存，Shift+Enter 继续添加同级，⌘/Ctrl+Enter 继续添加子节点", "Enter to save, Shift+Enter for another sibling, Cmd/Ctrl+Enter for a child")}
                 value={draft.value}
                 onChange={(e) => setDraft({ ...draft, value: e.target.value })}
               />
@@ -1104,7 +1120,7 @@ export default function EditableMindCanvas({
               >
                 <Check />
               </button>
-              {draft.action !== "delete" && <>
+              {!sections && draft.action !== "delete" && <>
                 <button type="button" disabled={!!stale || !draft.value.trim() || !canContinue("sibling")}
                   aria-label={t("保存并新增同级", "Save and add a sibling")}
                   title={t("保存并新增同级 · Shift+Enter", "Save and add a sibling · Shift+Enter")}

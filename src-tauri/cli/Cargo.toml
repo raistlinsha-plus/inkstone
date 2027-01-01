@@ -1,6 +1,6 @@
 [package]
 name = "inkstone-cli"
-version = "4.9.2"
+version = "4.9.3"
 edition = "2021"
 license = "Apache-2.0"
 description = "Local CLI and MCP stdio tools for authorized Inkstone spaces"

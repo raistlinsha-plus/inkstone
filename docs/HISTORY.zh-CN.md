@@ -1,6 +1,6 @@
 # Inkstone 的开发历程
 
-**[GitHub 正式版 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · Mac 构建 10356** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
+**[GitHub 正式版 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · Mac 构建 10357** · [English](HISTORY.md) · [操作手册](USER-MANUAL.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [路线图](ROADMAP.zh-CN.md)
 
 一份活动通知改了三次。今天要找的是最终开场时间，下周又有人问，为什么换了场地，还有谁没收到通知？Inkstone 从一款在 Mac 上写笔记、搜原文的工具起步，逐渐能帮你核对通知里的那句话，再把后续工作排进日程。
 
@@ -128,3 +128,7 @@ Mac 安装包要求 **Apple Silicon 和 macOS 13 或更高版本**，采用 ad h
 - **授权按本次工作生效。** 默认每次询问。也可以只读，或选择「完全访问」，勾选允许自动执行的操作，在系统对话框确认。随时可以撤回。
 - **外部工具按连接授权。** Mac 安装包内置 CLI 与 MCP。连接默认只读，可单独允许提交待批准的只读工作。[接入步骤](EXTERNAL-TOOLS.zh-CN.md)
 - **任务页更清爽。** 异常日历块收进「来源提示」，可以打开原文、选择不再提醒或恢复提醒。
+
+## 4.9.3 · 让原来的安排跟上变化
+
+[4.9.3](DELIVERY-v4.9.3.md) · GitHub 10357 · 工作可检索授权空间、复核原文、维护原任务和日程、存模板。 · 自动执行按次授权。

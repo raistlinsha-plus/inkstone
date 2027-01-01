@@ -207,3 +207,49 @@ fn scoped_work_cannot_promote_read_only_or_cross_clients() {
     grants::revoke(data, &grants::identity(data, &a, "inbox").unwrap().id).unwrap();
     assert!(matches!(req(&a, "work_get", id), Err(AccessError::Denied)));
 }
+
+#[test]
+fn narrowed_grants_are_enforced_on_search_read_and_existing_work() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let (first, ws) = fixture(data, "inbox", "秋日读书计划");
+    let later = library::create_document(data, "inbox", "第二篇.md", "秋日读书计划 数字").unwrap();
+    index(&ws, &later, "秋日读书计划 数字");
+    let token = grants::create_limited(
+        data,
+        "inbox",
+        "限时",
+        true,
+        grants::Scope {
+            documents: Some(vec![first.id]),
+            expires: Some(
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|v| v.as_millis() as i64)
+                    .unwrap_or(i64::MAX)
+                    + 60000,
+            ),
+        },
+    )
+    .unwrap();
+    let results = search(data, "inbox", &token, "秋日读书计划").unwrap();
+    assert_eq!(results.results.len(), 1);
+    let stolen = Reference {
+        doc: &later.id,
+        hash: &files::hash("秋日读书计划 数字"),
+        start: 1,
+        end: 1,
+    }
+    .encode("inbox");
+    assert!(read(data, "inbox", &token, &stolen).is_err());
+    let owner = grants::identity(data, &token, "inbox").unwrap().id;
+    let c = Connection::open(data.join("external-connections.sqlite3")).unwrap();
+    c.execute(
+        "UPDATE connection_policy SET policy=json_set(policy,'$.expires',1) WHERE id=?",
+        [&owner],
+    )
+    .unwrap();
+    assert!(grants::active(data, &owner).is_err());
+    assert!(search(data, "inbox", &token, "秋日").is_err());
+    assert!(request(data, "inbox", &token, "work_templates", "").is_err());
+}

@@ -1022,6 +1022,7 @@ async fn open_workspace(state: State<'_, AppState>, root: String) -> Result<Work
     desktop_test::workspace(&state.data_dir, std::path::Path::new(&root))?;
     check_idle(&state)?;
     let generation = state.workspace_generation.fetch_add(1, Ordering::SeqCst) + 1;
+    work_desktop::stop();
     let root = PathBuf::from(root)
         .canonicalize()
         .map_err(|_| "无法打开目录，请重新选择")?;
@@ -1627,6 +1628,24 @@ async fn search_with_rules(
     fixed_workspace: Option<Workspace>,
     draft: Option<&space_rules::Rules>,
 ) -> Result<SearchResponse, String> {
+    search_guarded(state,query,scope,semantic,requested_mode,cancel,progress,fixed_workspace,draft,None).await
+}
+
+// Work can explicitly opt into the same search pipeline as knowledge Q&A.
+// Check the pinned permission again after Keychain or other asynchronous waits.
+#[allow(clippy::too_many_arguments)]
+async fn search_guarded(
+    state: &AppState,
+    query: &str,
+    scope: Option<&str>,
+    semantic: bool,
+    requested_mode: Option<&str>,
+    cancel: &AtomicBool,
+    progress: Option<(&tauri::AppHandle, &str)>,
+    fixed_workspace: Option<Workspace>,
+    draft: Option<&space_rules::Rules>,
+    work_guard: Option<&(dyn Fn(&Settings, &[SearchResult]) -> Result<(),String> + Sync)>,
+) -> Result<SearchResponse, String> {
     if query.trim().is_empty() || query.chars().count() > 1500 {
         return Err("请输入 1～1500 字符的查询内容".into());
     }
@@ -1668,7 +1687,8 @@ async fn search_with_rules(
         }
     };
     report("keyword", "正在检索本地关键词");
-    let config = settings.embedding;
+    if let Some(check)=work_guard { check(&settings,&[])?; }
+    let config = settings.embedding.clone();
     let profile = providers::fingerprint(&config);
     let catalogue = managed_sources(&state.data_dir, &ws)?;
     let ready = {
@@ -1695,6 +1715,7 @@ async fn search_with_rules(
         report("embedding", "正在获取语义向量并融合本地候选");
         let attempt = async {
             let key = read_key(state, "embedding", &config.base_url, cancel).await?;
+            if let Some(check)=work_guard { check(&settings,&[])?; }
             let vecs = providers::embed(
                 &state.client,
                 &config,
@@ -1780,7 +1801,7 @@ async fn search_with_rules(
         results.retain(|hit|chunk_manager::active_hit(&conn,hit));
     }
     retrieval::mark_lexical_evidence(query, &mut results);
-    let reranker = settings.rerank;
+    let reranker = settings.rerank.clone();
     let mut rerank_status = if plan.rerank {
         "no-candidates"
     } else if requested_mode.is_some() && requested_mode != Some("rerank") {
@@ -1817,6 +1838,7 @@ async fn search_with_rules(
                 results[..count].iter().all(|hit| chunk_manager::active_hit(&conn, hit))
             };
             if !active { return Err("候选片段已变化，请重新检索".into()); }
+            if let Some(check)=work_guard { check(&settings,&results[..count])?; }
             providers::rerank(
                 &state.client,
                 &reranker,
@@ -3353,6 +3375,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(main_commands(tauri::generate_handler![
+            work::work_poll, work::work_redirect, work::recipes::work_recipes, external_access::grants::external_document_choices,
+            work::changes::work_changes, note_tools::reference_snapshot, note_tools::save_clipping,
             work::work_create, work::work_list, work::work_edit, work::work_apply,
             work::work_control, work::work_pick_files, work::work_delete, work::work_reveal,
             work::desktop_fill, work_agent::work_probe, work_desktop::desktop_status,

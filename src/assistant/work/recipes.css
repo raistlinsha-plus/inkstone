@@ -1,0 +1,68 @@
+.work-docs-picker {
+  padding: 10px 12px;
+  background: var(--ui-surface);
+  border-radius: 10px;
+}
+.work-docs-picker > div {
+  max-height: 168px;
+  overflow: auto;
+}
+.work-docs-picker label,
+.work-dialog label.recipe-grant {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  overflow-wrap: anywhere;
+}
+.work-docs-picker small {
+  display: block;
+  color: var(--ui-muted);
+  margin-block: 4px;
+}
+.work-docs-picker input[type="checkbox"],
+.recipe-grant input {
+  flex: none;
+  width: 15px;
+  accent-color: var(--ui-accent);
+}
+.recipe-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.recipe-row button:first-child {
+  justify-content: flex-start;
+}
+.recipe-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-sidebar .work-templates {
+  max-height: 48%;
+  overflow: auto;
+}
+.work-sidebar .work-templates > summary {
+  position: sticky;
+  top: 0;
+  background: var(--ui-surface);
+  z-index: 1;
+}
+.workspace-shell .recipe-row button.recipe-due {
+  grid-column: 1/-1;
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.work-dialog textarea[rows="2"] {
+  min-height: 58px;
+}
+.recipe-sharing {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ui-surface);
+  overflow-wrap: anywhere;
+}
+.recipe-sharing p {
+  margin: 0 0 6px;
+}

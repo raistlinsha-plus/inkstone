@@ -251,6 +251,7 @@ export default function TaskList({
     chat: [MessageCircle, t("来自问答", "From conversations")],
   } as const;
   const unplanned = rows.filter((r) => r.state.unscheduled).length;
+  const compareTitle = useMemo(() => new Intl.Collator(language).compare, [language]);
   const ordered = useMemo(
     () =>
       rows.slice().sort((a, b) => {
@@ -262,11 +263,11 @@ export default function TaskList({
               : a.state.sort.localeCompare(b.state.sort);
         return (
           order ||
-          a.row.task.title.localeCompare(b.row.task.title, language) ||
+          compareTitle(a.row.task.title, b.row.task.title) ||
           a.row.task.line - b.row.task.line
         );
       }),
-    [rows, sort, language, view],
+    [rows, sort, compareTitle, view],
   );
   const manual = sort === "manual" || manualOrder.length > 0;
   const tree = useTaskTree(ordered, {

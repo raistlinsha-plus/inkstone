@@ -1,6 +1,6 @@
 # How Inkstone grew
 
-**[GitHub release 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · Mac build 10356** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
+**[GitHub release 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · Mac build 10357** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 An event notice changes three times. First you need the correct start time. A week later, someone asks why the venue changed and who still needs to be notified. Inkstone began as a way to write and search notes on a Mac. Its development has followed what happens next, from checking a sentence in the original to rescheduling the work it set in motion.
 
@@ -129,3 +129,7 @@ Check the evidence and dates. Edit a title, select just the task and event, then
 - **Choose access per run.** Review changes by default, stay read-only or choose Full access for specific actions. Confirm once in a native dialog and revoke at any time.
 - **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
 - **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.
+
+## 4.9.3 · Keeping earlier plans up to date
+
+[4.9.3](DELIVERY-v4.9.3.en.md) · GitHub 10357 · Search a chosen space, review evidence, correct earlier tasks and events and save templates. · Automation expires with the run.

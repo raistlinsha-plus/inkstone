@@ -409,3 +409,89 @@ mod tests {
         assert_eq!(fs::read(root.join(name)).unwrap(), b"edited");
     }
 }
+
+// A side-by-side reference has no workspace switch, writer, chat scope, or
+// document-open side effects. Only a catalogue id can identify the snapshot.
+fn read_reference(data: &Path, project: &str, id: &str) -> Result<String, String> {
+    let _guard = maintenance::mutation(data)?;
+    let doc = library::get(data, id)?;
+    if doc.project_id != project
+        || doc.status != "ready"
+        || organization::is_archived(data, project)?
+    {
+        return Err("参照文档已不可用，请重新选择。".into());
+    }
+    let root = library::existing_project_root(&library::conn(data)?, data, project)?;
+    let source = files::resolve(&root, &doc.path, false)?;
+    let content = files::read_text(&source)?;
+    if content.len() > 4 * 1024 * 1024 {
+        return Err("参照快照上限为 4 MiB，请在原空间打开此文档。".into());
+    }
+    Ok(content)
+}
+
+#[tauri::command]
+pub async fn reference_snapshot(
+    state: State<'_, AppState>,
+    project_id: String,
+    document_id: String,
+) -> Result<String, String> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || read_reference(&data, &project_id, &document_id))
+        .await
+        .map_err(|_| "无法读取参照文档".to_string())?
+}
+
+#[tauri::command]
+pub async fn save_clipping(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    format: String,
+    content: String,
+) -> Result<bool, String> {
+    let (ext, label, bytes) = match format.as_str() {
+        "png" => ("png", "PNG", crate::png_export_bytes(&content)?),
+        "md" if !content.trim().is_empty() && content.len() <= 1024 * 1024 => {
+            ("md", "Markdown", content.into_bytes())
+        }
+        _ => return Err("摘录格式或长度无效。".into()),
+    };
+    let Some(target) =
+        crate::export_destination::choose(&app, &format!("Inkstone-摘录.{ext}"), label, ext)
+            .await?
+    else {
+        return Ok(false);
+    };
+    files::require_document_path(&target)?;
+    if target.starts_with(&state.data_dir) {
+        return Err("请在资料库之外选择新文件。".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut temp = tempfile::NamedTempFile::new_in(target.parent().ok_or("位置无效")?)
+            .map_err(|e| e.to_string())?;
+        temp.write_all(&bytes)
+            .and_then(|_| temp.as_file().sync_all())
+            .map_err(|e| e.to_string())?;
+        temp.persist_noclobber(&target)
+            .map_err(|_| "未能导出，请选择可写位置和新文件名。")?;
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "无法导出摘录".to_string())?
+}
+
+#[cfg(test)]
+mod reference_tests {
+    use super::*;
+    #[test]
+    fn reference_requires_correct_active_project_and_ready_document() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        let project = library::create_project(d, "参照").unwrap();
+        let note = library::create_document(d, &project.id, "同名.md", "读书").unwrap();
+        assert!(read_reference(d, "inbox", &note.id).is_err());
+        assert_eq!(read_reference(d, &project.id, &note.id).unwrap(), "读书");
+        library::trash(d, &note.id, false).unwrap();
+        assert!(read_reference(d, &project.id, &note.id).is_err());
+    }
+}

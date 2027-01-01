@@ -125,3 +125,16 @@ test("a failed draft removal cannot revive a committed note",async()=>{
     expect((screen.getByLabelText("快记正文") as HTMLTextAreaElement).value).toBe("");
   } finally { remove.mockRestore(); }
 });
+
+test("capture an explicit selection into an existing offline draft before switching to file import",()=>{
+  const p=props(),files=vi.fn();
+  const app=render(<QuickNote {...p} selection={()=>"  选中的文字  "} importFiles={files}/>);
+  type("草稿");
+  fireEvent.click(screen.getByText("加入选段"));
+  fireEvent.click(screen.getByText("导入文件…"));
+  expect(files).toHaveBeenCalledWith("space");
+  expect(invoke).not.toHaveBeenCalled();
+  app.unmount();
+  render(<QuickNote {...p}/>);
+  expect((screen.getByLabelText("快记正文") as HTMLTextAreaElement).value).toBe("草稿\n\n选中的文字");
+});

@@ -211,3 +211,11 @@
 .mind-branches .mind-tools input{width:140px;flex:1}
 .mind-branches small{margin:0 12px;color:var(--ui-muted);font-size:12px}
 .mind-branches>.graph-preview{flex:1;min-height:0}
+.section-review.modal{width:min(660px,90vw);display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
+.section-review-diff{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow:auto;max-height:45vh}
+.section-review-diff section{min-width:0;padding:13px;background:var(--ui-surface);border-radius:10px}
+.section-review-diff pre{white-space:pre-wrap;font:inherit;line-height:1.6;margin:8px 0 0}
+.section-review small{color:var(--ui-muted)}
+.section-review-diff section:last-child{background:var(--ui-selected);color:var(--ui-accent)}
+.modal-backdrop .modal.section-review{background:var(--ui-overlay);color:var(--ui-text);border-color:var(--ui-line)}
+.modal.section-review .modal-actions{margin-top:0;border-color:var(--ui-line);justify-content:flex-end}

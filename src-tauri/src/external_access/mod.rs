@@ -15,6 +15,7 @@ const MAX_CHARS: usize = 2_400;
 #[serde(rename_all = "snake_case")]
 pub enum AccessError {
     Denied,
+    RequestConflict,
     BadRequest,
     IndexNotReady,
     UpgradeRequired,
@@ -54,14 +55,24 @@ struct Space<'a> {
     token: &'a str,
     workspace: Workspace,
     catalog: Connection,
+    scope: grants::Scope,
 }
 
 impl<'a> Space<'a> {
     fn open(data: &'a Path, id: &'a str, token: &'a str) -> Result<Self, AccessError> {
+        let scope = grants::identity(data, token, id)?.scope;
+        Self::authorized(data, id, token, scope)
+    }
+
+    fn authorized(
+        data: &'a Path,
+        id: &'a str,
+        token: &'a str,
+        scope: grants::Scope,
+    ) -> Result<Self, AccessError> {
         if id != "inbox" && uuid::Uuid::parse_str(id).is_err() {
             return Err(AccessError::Denied);
         }
-        grants::authorize(data, token, id)?;
         let base = library::base(data);
         let catalog = open_readonly(&base.join("catalog.sqlite3"), 4)?;
         let parent = base
@@ -79,9 +90,13 @@ impl<'a> Space<'a> {
             token,
             workspace: Workspace { root, db },
             catalog,
+            scope,
         })
     }
     fn source(&self, doc: &str) -> Result<Source, AccessError> {
+        if !self.scope.permits(doc) {
+            return Err(AccessError::ReferenceUnavailable);
+        }
         self.catalog
             .query_row(
                 "SELECT title,path FROM documents WHERE project=? AND id=? AND status='ready'",
@@ -246,7 +261,7 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
     let mut docs = space
         .catalog
         .prepare("SELECT path,id,title FROM documents WHERE project=? AND status='ready'")?;
-    let catalog = docs
+    let mut catalog = docs
         .query_map([space.id], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -254,6 +269,7 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
             ))
         })?
         .collect::<Result<HashMap<_, _>, _>>()?;
+    catalog.retain(|_, (id, _)| space.scope.permits(id));
     if !catalog.is_empty()
         && !index.query_row("SELECT EXISTS(SELECT 1 FROM documents)", [], |r| {
             r.get::<_, bool>(0)
@@ -262,8 +278,13 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
         return Err(AccessError::IndexNotReady);
     }
     let query = retrieval::knowledge_query(query);
-    let lexical =
-        db::lexical_scored(&index, &query, None).map_err(|_| AccessError::IndexNotReady)?;
+    let lexical = if space.scope.documents.is_some() {
+        let paths = catalog.keys().map(String::as_str).collect::<Vec<_>>();
+        db::lexical_in_paths(&index, &query, &paths)
+    } else {
+        db::lexical_scored(&index, &query, None)
+    }
+    .map_err(|_| AccessError::IndexNotReady)?;
     let mut ranked = db::merge_candidates(&index, &space.workspace, &lexical, &[])
         .map_err(|_| AccessError::IndexNotReady)?;
     ranked.retain_mut(|hit| {
@@ -336,6 +357,36 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
     })
 }
 
+// Retain only document/version/line references and their displayed titles
+// alongside the bounded excerpts. Never retain a CLI or MCP credential.
+#[derive(Default)]
+pub(crate) struct WorkMaterials {
+    pub text: String,
+    pub references: Vec<(String, String)>,
+}
+
+pub(crate) fn verify_work_sources(
+    data: &Path,
+    owner: &str,
+    references: &[(String, String)],
+) -> Result<(), AccessError> {
+    let grant = grants::list(data)
+        .map_err(|_| AccessError::Denied)?
+        .into_iter()
+        .find(|g| g.id == owner && g.work)
+        .ok_or(AccessError::Denied)?;
+    let space = Space::authorized(data, &grant.space, "", grant.scope)?;
+    for (encoded, title) in references {
+        let source = Reference::parse(&grant.space, encoded)?;
+        // Read to verify the current file and its version. Never replace the
+        // original bounded excerpt with a whole line or newly added content.
+        if space.excerpt(&source)?.title != *title {
+            return Err(AccessError::StaleReference);
+        }
+    }
+    grants::active(data, owner).map_err(|_| AccessError::Denied)
+}
+
 /// All transports use the same connection-specific authority. Never accept a
 /// path, capability, model configuration or list of tools from the client.
 pub fn request(
@@ -345,38 +396,87 @@ pub fn request(
     op: &str,
     value: &str,
 ) -> Result<serde_json::Value, AccessError> {
+    with_options(data, space, token, op, value, None, None)
+}
+pub fn with_options(
+    data: &Path,
+    space: &str,
+    token: &str,
+    op: &str,
+    value: &str,
+    request_id: Option<&str>,
+    template: Option<&str>,
+) -> Result<serde_json::Value, AccessError> {
     let grant = grants::identity(data, token, space)?;
+    if (request_id.is_some() || template.is_some()) && op != "work_create"
+        || request_id.is_some_and(|k| {
+            k.is_empty()
+                || k.len() > 96
+                || !k
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        })
+    {
+        return Err(AccessError::BadRequest);
+    }
     if op == "status" {
         return Ok(serde_json::json!({"work":grant.work,"space":space,"read":true}));
     }
     if !grant.work {
         return Err(AccessError::Denied);
     }
-    let context = if op == "work_create" {
+    if op == "work_templates" {
+        let list = crate::work::recipes::shared(data, &grant.id)
+            .map_err(|_| AccessError::StorageUnavailable)?;
+        grants::active(data, &grant.id).map_err(|_| AccessError::Denied)?;
+        return Ok(serde_json::json!(list
+            .into_iter()
+            .map(|(id, name, steps)| serde_json::json!({"id":id,"name":name,"instructions":steps}))
+            .collect::<Vec<_>>()));
+    }
+    let mut context = WorkMaterials::default();
+    if op == "work_create" {
         if value.trim().is_empty() || value.chars().count() > 1500 {
             return Err(AccessError::BadRequest);
         }
-        // Only use evidence accessible through this same grant.
         match search(data, space, token, value) {
-            Ok(results) => results
-                .results
-                .iter()
-                .take(4)
-                .map(|h| {
-                    format!(
+            Ok(results) => {
+                for hit in results.results.into_iter().take(4) {
+                    let excerpt = hit.excerpt;
+                    if !context.text.is_empty() {
+                        context.text.push_str("\n\n");
+                    }
+                    context.text.push_str(&format!(
                         "{} · L{}–{}\n{}",
-                        h.excerpt.title, h.excerpt.start_line, h.excerpt.end_line, h.excerpt.text
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-            Err(AccessError::IndexNotReady) => String::new(),
+                        excerpt.title, excerpt.start_line, excerpt.end_line, excerpt.text
+                    ));
+                    context.references.push((hit.reference, excerpt.title));
+                }
+            }
+            Err(AccessError::IndexNotReady) => {}
             Err(e) => return Err(e),
         }
+    }
+    let goal = if let Some(t) = template {
+        let (_, _, steps) = crate::work::recipes::shared(data, &grant.id)
+            .map_err(|_| AccessError::StorageUnavailable)?
+            .into_iter()
+            .find(|r| r.0 == t)
+            .ok_or(AccessError::Denied)?;
+        format!("{value}\n\n{steps}")
     } else {
-        String::new()
+        value.into()
     };
-    let result = crate::work::request(data, &grant, op, value, context)?;
+    let payload = files::hash(&serde_json::json!([template, value, goal]).to_string());
+    let result = crate::work::request_with_key(
+        data,
+        &grant,
+        op,
+        &goal,
+        context,
+        request_id.unwrap_or_default(),
+        &payload,
+    )?;
     grants::active(data, &grant.id).map_err(|_| AccessError::Denied)?;
     Ok(result)
 }

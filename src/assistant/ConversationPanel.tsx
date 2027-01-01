@@ -251,7 +251,7 @@ export function ConversationTimeline({
   revisionProvider?: RevisionProvider;
   reviewProvider?: RevisionProvider;
   onIllustrate?: (text: string) => void;
-  onWork?: (text:string,selected:boolean)=>void;
+  onWork?: (text:string,selected:boolean,sources:(SearchResult|undefined)[])=>void;
   reuse?: SourceReuse;
   onContinue?:()=>void;
   onNextBatch?:(turnId: string, aggregate?: boolean)=>void;
@@ -772,7 +772,7 @@ export function ConversationTimeline({
             onCopy={() => onCopy(transferable)}
             onSave={() => onTransfer("save", transferable)}
             onWork={onWork && record.complete && (!candidate || candidate.status==="complete") && record.text.trim()
-              ? (selection)=>onWork(selection || record.text, !!selection) : undefined}
+              ? (selection)=>onWork(selection || record.text, !!selection, citations) : undefined}
             onClipError={onError}
             onClip={turn&&candidate&&onClip&&record.complete&&record.text.trim()
              ? (text,selected)=>onClip(turn,candidate,text,selected):undefined}

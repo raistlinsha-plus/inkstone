@@ -98,7 +98,7 @@ function codes(source: string) {
 }
 // References/HTML protected as one raw block may contain nested fences. Their
 // identities must not be reassigned to the next visible JSON or diagram block.
-export function visibleCodeIndices(source: string) {
+export function visibleCodeIndices(source: string, tree = parseMarkdown(source)) {
   const indices: number[] = [];
   let ordinal = 0;
   function visit(node: MarkdownNode, visible: boolean) {
@@ -108,8 +108,7 @@ export function visibleCodeIndices(source: string) {
     }
     node.children?.forEach((child) => visit(child, visible));
   }
-  const tree = parseMarkdown(source),
-    definitions = definitionsOf(tree);
+  const definitions = definitionsOf(tree);
   for (const node of tree.children ?? [])
     if (node.type !== "definition")
       visit(node, !unsupported(node, definitions));
@@ -257,6 +256,7 @@ export class RichMarkdownAdapter {
           result.slice(node.position.end.offset);
       }
     }
+    if(!this.definitions.length)return result;
     const existingDefinitions = new Set(
       (parseMarkdown(result).children ?? [])
         .filter((node) => node.type === "definition")

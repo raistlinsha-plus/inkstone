@@ -15,7 +15,7 @@ fn app(state: AppState) -> tauri::App<MockRuntime> {
 fn begin(app: &tauri::App<MockRuntime>, read_only: bool, auto: &[&str]) -> String {
     // Start at the native confirmation boundary, with a synthetic grant
     // issued for these exact actions. There is no persisted default grant.
-    let record = Record::new(
+    let mut record = Record::new(
         Input {
             goal: "按材料创建一个任务和日程".into(),
             context: "2027-01-04 15:00 到 16:00 评审，提前准备".into(),
@@ -29,6 +29,7 @@ fn begin(app: &tauri::App<MockRuntime>, read_only: bool, auto: &[&str]) -> Strin
     )
     .unwrap();
     let data = app.state::<AppState>().data_dir.clone();
+    record.run.destination = Some(Destination::current(&app.state()).unwrap());
     insert(&data, &record).unwrap();
     let id = record.run.id.clone();
     launch(app.handle().clone(), data, record);
@@ -38,8 +39,8 @@ fn begin(app: &tauri::App<MockRuntime>, read_only: bool, auto: &[&str]) -> Strin
 fn plan() -> Value {
     mock::answer(
         &json!({"answer":"周一 15:00 评审 [1]。","items":[
-            {"kind":"task","title":"准备评审","start":"2027-01-04"},
-            {"kind":"event","title":"评审","start":"2027-01-04T15:00","end":"2027-01-04T16:00"}
+            {"kind":"task","title":"准备评审","start":"2027-01-04","references":[1]},
+            {"kind":"event","title":"评审","start":"2027-01-04T15:00","end":"2027-01-04T16:00","references":[1]}
         ]})
         .to_string(),
     )
@@ -136,8 +137,15 @@ async fn paused_and_stopped_generations_ignore_late_results() {
     let app = app(state);
     let id = begin(&app, false, &["task", "event"]);
     let (first, _) = mock::receive(&server).await;
-    let control =
-        |action: &str| work_control(app.handle().clone(), app.state(), id.clone(), action.into());
+    let control = |action: &str| {
+        work_control(
+            app.handle().clone(),
+            app.state(),
+            id.clone(),
+            action.into(),
+            Some(Destination::current(&app.state()).unwrap().choice),
+        )
+    };
     let paused = control("pause").await.unwrap();
     assert_eq!(paused.status, "paused");
     assert!(!paused.full);
@@ -157,6 +165,79 @@ async fn paused_and_stopped_generations_ignore_late_results() {
     no_effects(data);
 }
 
+fn external_doc(data: &Path, space: &str) -> (String, PathBuf) {
+    let text = "周一 15:00 评审";
+    let doc = crate::library::create_document(data, space, "评审.md", text).unwrap();
+    let root = crate::library::project_root(data, space).unwrap();
+    let path = crate::workspace_index_path(data, &root);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut index = crate::db::open(&path).unwrap();
+    crate::db::refresh_lexical(
+        &mut index,
+        &doc.path,
+        &files::hash(text),
+        &crate::db::local_chunks(text, &doc.path, 900),
+        &doc.title,
+    )
+    .unwrap();
+    (doc.id, root.join(doc.path))
+}
+
+#[tokio::test]
+async fn external_approval_rejects_old_unbound_context_and_stale_or_removed_sources() {
+    let (dir, state, server) = mock::setup().await;
+    let data = dir.path();
+    let app = app(state);
+    let space = crate::library::create_project(data, "授权复核").unwrap().id;
+    let (doc, path) = external_doc(data, &space);
+    let token = grants::external_grant_create(
+        app.state(),
+        space.clone(),
+        "工作".into(),
+        Some(true),
+        Some(grants::Scope {
+            documents: Some(vec![doc.clone()]),
+            expires: None,
+        }),
+    )
+    .unwrap();
+    let owner = grants::external_grants(app.state()).unwrap().remove(0);
+    let queued =
+        crate::external_access::request(data, &space, &token, "work_create", "评审").unwrap();
+    let id = queued["id"].as_str().unwrap();
+    let original = get(&db(data).unwrap(), id).unwrap();
+    assert_eq!(original.external_refs.len(), 1);
+    assert!(original.context.contains("周一 15:00 评审"));
+    assert!(!serde_json::to_string(&original).unwrap().contains(&token));
+    original.verify_external(data).unwrap();
+    let resume = |id: &str| {
+        work_control(
+            app.handle().clone(),
+            app.state(),
+            id.to_owned(),
+            "resume".into(),
+            Some(Destination::current(&app.state()).unwrap().choice),
+        )
+    };
+    let legacy = request(data, &owner, "work_create", "旧工作", "旧版摘录".into()).unwrap();
+    assert!(resume(legacy["id"].as_str().unwrap()).await.is_err());
+    let text = std::fs::read(&path).unwrap();
+    files::write_atomic(&path, b"changed").unwrap();
+    assert!(resume(id).await.is_err());
+    files::write_atomic(&path, &text).unwrap();
+    crate::library::conn(data)
+        .unwrap()
+        .execute("UPDATE documents SET status='trashed' WHERE id=?", [&doc])
+        .unwrap();
+    assert!(resume(id).await.is_err());
+    assert_eq!(get(&db(data).unwrap(), id).unwrap().run.status, "paused");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), server.accept())
+            .await
+            .is_err()
+    );
+}
+
 #[tokio::test]
 async fn external_stop_while_queued_prevents_first_model_request() {
     let (dir, state, server) = mock::setup().await;
@@ -166,17 +247,24 @@ async fn external_stop_while_queued_prevents_first_model_request() {
     let first = state.chat_runs.register("first", "first").unwrap();
     let _second = state.chat_runs.register("second", "second").unwrap();
     let project = crate::library::create_project(data, "停止验收").unwrap().id;
-    let token =
-        grants::external_grant_create(app.state(), project.clone(), "终端".into(), Some(true))
-            .unwrap();
-    let owner = grants::external_grants(app.state()).unwrap().remove(0);
-    let queued = request(data, &owner, "work_create", "分析评审", "周一评审".into()).unwrap();
+    let token = grants::external_grant_create(
+        app.state(),
+        project.clone(),
+        "终端".into(),
+        Some(true),
+        None,
+    )
+    .unwrap();
+    external_doc(data, &project);
+    let queued =
+        crate::external_access::request(data, &project, &token, "work_create", "评审").unwrap();
     let id = queued["id"].as_str().unwrap();
     work_control(
         app.handle().clone(),
         app.state(),
         id.into(),
         "resume".into(),
+        Some(Destination::current(&app.state()).unwrap().choice),
     )
     .await
     .unwrap();
@@ -224,20 +312,20 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     let data = dir.path();
     let app = app(state);
     let project = crate::library::create_project(data, "隔离验收").unwrap().id;
-    grants::external_grant_create(app.state(), project.clone(), "客户一".into(), Some(true))
-        .unwrap();
-    grants::external_grant_create(app.state(), project, "客户二".into(), Some(true)).unwrap();
+    external_doc(data, &project);
+    let token = grants::external_grant_create(
+        app.state(),
+        project.clone(),
+        "客户一".into(),
+        Some(true),
+        None,
+    )
+    .unwrap();
+    grants::external_grant_create(app.state(), project, "客户二".into(), Some(true), None).unwrap();
     let grants = grants::external_grants(app.state()).unwrap();
     let owner = &grants[0];
     let create = || {
-        request(
-            data,
-            owner,
-            "work_create",
-            "创建评审任务",
-            "周一 15:00 评审".into(),
-        )
-        .unwrap()
+        crate::external_access::request(data, &owner.space, &token, "work_create", "评审").unwrap()
     };
     let queued = create();
     let id = queued["id"].as_str().unwrap();
@@ -256,6 +344,7 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
         app.state(),
         id.into(),
         "resume".into(),
+        Some(Destination::current(&app.state()).unwrap().choice),
     )
     .await
     .unwrap();
@@ -276,6 +365,7 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
         app.state(),
         id.into(),
         "resume".into(),
+        Some(Destination::current(&app.state()).unwrap().choice),
     )
     .await
     .unwrap();
@@ -283,5 +373,61 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     grants::external_grant_revoke(app.state(), owner.id.clone()).unwrap();
     let _ = mock::write(s, 200, plan()).await;
     assert!(wait(data, id, "stopped").await.run.answer.is_empty());
+    no_effects(data);
+}
+
+#[tokio::test]
+async fn resume_pins_the_displayed_model_and_provider_before_sending_sources() {
+    let (dir, state, server) = mock::setup().await;
+    let data = dir.path();
+    let app = app(state);
+    let state = app.state::<AppState>();
+    let original = Destination::current(&state).unwrap();
+    let mut other = original.choice.clone();
+    other.address = "https://another.invalid".into();
+    assert!(Destination::approved(&state, Some(&other), None).is_err());
+    assert!(Destination::approved(&state, None, None).is_err());
+    let mut different_key = crate::work_agent::selected(&state).unwrap();
+    different_key.key_slot = Some("changed".into());
+    assert!(original.check(&different_key).is_err());
+
+    let id = begin(&app, false, &["task"]);
+    let (_pending, _) = mock::receive(&server).await;
+    let control = |action: &str, shown| {
+        work_control(
+            app.handle().clone(),
+            app.state(),
+            id.clone(),
+            action.into(),
+            shown,
+        )
+    };
+    control("pause", None).await.unwrap();
+    let pinned = get(&db(data).unwrap(), &id)
+        .unwrap()
+        .run
+        .destination
+        .unwrap();
+    assert!(pinned.choice == original.choice);
+    // A stale UI cannot approve a new backend model. Even if the UI refreshed,
+    // a new model cannot receive the original material under the original approval.
+    state.settings.lock().unwrap().chat.model = "another-model".into();
+    let changed = Destination::current(&state).unwrap();
+    assert!(control("resume", Some(original.choice.clone()))
+        .await
+        .is_err());
+    assert!(control("resume", Some(changed.choice)).await.is_err());
+    assert_eq!(get(&db(data).unwrap(), &id).unwrap().run.status, "paused");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(60), server.accept())
+            .await
+            .is_err()
+    );
+    state.settings.lock().unwrap().chat.model = original.choice.model.clone();
+    let resumed = control("resume", Some(original.choice)).await.unwrap();
+    assert!(!resumed.full);
+    let (stream, _) = mock::receive(&server).await;
+    mock::reply(stream, 200, plan()).await;
+    wait(data, &id, "review").await;
     no_effects(data);
 }

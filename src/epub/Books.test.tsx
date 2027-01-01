@@ -220,3 +220,27 @@ it("creates a grounded card, opens a chapter, restores a saved quote and exports
     ),
   );
 });
+
+it("copies a linked EPUB once with exact notes, skips duplicate bytes, and isolates bad and cancelled entries",async()=>{
+  const {importBook}=await import("./importBook");
+  const notes=JSON.stringify({...restore(""),chapter:1,para:1,writing:"私人记录"});
+  let imported=false;
+  ipc.mockImplementation(async(cmd,args:any)=>{
+    if(cmd==="epub_open"){
+      if(args.path==="bad.epub")throw Error("bad");
+      return {...pack,revision:4,notes,imported};
+    }
+    if(cmd==="epub_resource")return source[args.name];
+    if(cmd==="epub_store"){
+      expect(args.save).toMatchObject({copy:true,revision:4,notes,summary:{chapter:1}});
+      imported=true;
+      return 5;
+    }
+    throw Error(cmd);
+  });
+  expect((await importBook("bad.epub",()=>false))?.status).toBe("failed");
+  expect(await importBook("book.epub",()=>true)).toBeNull();
+  expect((await importBook("book.epub",()=>false))?.status).toBe("imported");
+  expect((await importBook("renamed.epub",()=>false))?.status).toBe("skipped");
+  expect(ipc.mock.calls.filter(([cmd])=>cmd==="epub_store")).toHaveLength(1);
+});

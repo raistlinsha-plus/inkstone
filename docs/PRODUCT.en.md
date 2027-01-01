@@ -2,20 +2,21 @@
 
 **A local study on your Mac.** Keep a quote with your own thoughts and a link back to the passage. Put a checklist item on your calendar, then follow it back to the note a few days later. You can do all of this offline without a model key.
 
-[Download 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · [Release notes · Mac build 10356](DELIVERY-v4.9.2.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
+[Download 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · [Release notes · Mac build 10357](DELIVERY-v4.9.3.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
 Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
 
-## Inkstone 4.9.2 · From a conversation to a checked result
+## Inkstone 4.9.3 · Another date change, one calendar entry
 
-Give **AI assistant → Work** the original poster and a new venue confirmation. Try this request.
+In **AI assistant → Work**, choose **Compare sources** and attach both venue confirmations. Turn on **Search this space** if you also want to check your earlier notes. Try this request.
 
-> Compare the poster with the confirmation. List the changes, add a task to revise the poster, put the meeting on my calendar and draft a notice.
+> Our reading group has moved again. Compare the old plan with the new confirmation. Show each change, its source and what I need to confirm. Leave my calendar alone for now.
 
-Check the evidence and dates. Edit a title, select just the task and event, then confirm. To take the notice into TextEdit, open a new blank document, choose its window and save the text yourself.
-
+- **Trace the change.** Bring a passage and selected sources from Chat. Follow multiple leads in one authorized space. Ask for a separate check of facts and counterexamples.
+- **Correct the original.** Open a completed run, select the task or event and review the difference. Later manual edits are protected. Check the originals again when sources change.
+- **Save a template.** Keep the steps, input types and output format. A reminder brings you back to choose fresh materials and permissions.
 - **Chat and Work have separate histories.** Bring a passage from an answer into Work. Return to a document while the assistant checks sources.
-- **Choose access per run.** Review changes by default, stay read-only or choose Full access for specific actions. Confirm once in a native dialog and revoke at any time.
+- **Choose access per run.** Review changes by default, stay read-only or choose Allow automation for specific actions. Confirm once in a native dialog and revoke at any time.
 - **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
 - **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.
 

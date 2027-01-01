@@ -41,7 +41,7 @@ import {
 } from "./book";
 type ReaderProps = Pick<
   Props,
-  "settings" | "refresh" | "projects" | "projectId"
+  "settings" | "refresh" | "projects" | "projectId" | "onWork"
 > & {
   start: Loaded;
   back: () => void;
@@ -121,8 +121,15 @@ export default function Reader({
   projects,
   back,
   onClose,
+  onWork,
 }: ReaderProps) {
   const { book, load } = start;
+  function sendToWork(mark:Mark){
+    onWork?.({
+      label:Array.from(book.title+" · "+mark.chapterTitle).slice(0,220).join(""),
+      bookId:book.id, chapter:mark.chapter+1,paragraph:mark.para+1,text:mark.text
+    });
+  }
   const [blocks, setBlocks] = useState(start.blocks),
     [state, setState] = useState<Notes>(start.notes),
     live = useRef(start.notes);
@@ -1183,6 +1190,7 @@ export default function Reader({
                             <button onClick={() => make("card")}>
                               {t("存为卡片", "Create card")}
                             </button>
+                            {onWork && <button disabled={working} onClick={()=>sendToWork(draft)}>{t("转为工作","Send to Work")}</button>}
                             <button onClick={() => toggle("ask")}>
                               <Sparkles />
                               {t("问选段", "Ask")}
@@ -1230,6 +1238,7 @@ export default function Reader({
                         <blockquote>{m.text}</blockquote>
                         <p>{m.thought}</p>
                         <div className="ep-actions">
+                          {onWork && <button disabled={working} onClick={()=>sendToWork(m)}>{t("转为工作","Send to Work")}</button>}
                           <button onClick={() => void go(m.chapter, m.para, m)}>
                             <BookOpen />
                             {t("回到原文", "Source")}

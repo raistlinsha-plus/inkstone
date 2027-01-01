@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { SaveRecipe } from "./Recipes";
+import { useState, useMemo } from "react";
+import { answerEntries, mergePassages } from "./research";
+import { EvidenceDialog } from "./WorkEvidence";
 import {
   ArrowRight,
   CalendarDays,
@@ -18,7 +21,13 @@ import {
 import Answer from "../../Answer";
 import CopyTextButton from "../../CopyTextButton";
 import { systemMessage, translate as t } from "../../i18n";
-import { workApi, type Control, type Run, type WorkItem } from "./api";
+import {
+  workApi,
+  modelChoice,
+  type Control,
+  type Run,
+  type WorkItem,
+} from "./api";
 import {
   errorMessage,
   finished,
@@ -32,8 +41,20 @@ import WorkComposer, {
   type Model,
   type Sources,
 } from "./WorkComposer";
+import WorkChanges from "./WorkChanges";
 import WorkDialog from "./WorkDialog";
 
+export function tally(writes: number, zh: boolean) {
+  return zh
+    ? writes
+      ? "本次写入 " + writes + " 项，另有 1 项需指定「文本编辑」空白窗口。"
+      : "仅填入草稿。下一步请选择「文本编辑」空白窗口。"
+    : writes
+      ? "Apply " +
+        writes +
+        " now. Choose a blank TextEdit window separately for one draft."
+      : "Draft only. Choose a blank TextEdit window next.";
+}
 type OpenPlanning = (where: "calendar" | "tasks", day?: string) => void;
 
 export default function WorkPanel({
@@ -81,7 +102,14 @@ export default function WorkPanel({
             </p>
           )}
           {run ? (
-            <Progress work={work} run={run} planning={planning} />
+            <Progress
+              configure={configure}
+              work={work}
+              run={run}
+              planning={planning}
+              workspace={sources}
+              model={model}
+            />
           ) : (
             <WorkComposer
               work={work}
@@ -104,6 +132,21 @@ export default function WorkPanel({
             )}
           </p>
           <div className="work-buttons work-end">
+            {!!work.incoming.references?.length && !work.incoming.context && (
+              <button
+                onClick={() =>
+                  work.replace({
+                    ...work.draft.current,
+                    references: mergePassages(
+                      work.draft.current.references ?? [],
+                      work.incoming?.references ?? [],
+                    ),
+                  })
+                }
+              >
+                {t("追加到草稿", "Add to existing draft")}
+              </button>
+            )}
             <button onClick={work.discardIncoming}>
               {t("保留草稿", "Keep draft")}
             </button>
@@ -152,12 +195,18 @@ const itemState = (item: WorkItem) =>
   })[item.state];
 
 function Progress({
+  configure,
+  workspace,
+  model,
   work,
   run,
   planning,
 }: {
   work: WorkController;
   run: Run;
+  configure: () => void;
+  workspace?: Sources;
+  model?: Model;
   planning: OpenPlanning;
 }) {
   const [busy, setBusy] = useState(false);
@@ -167,9 +216,16 @@ function Progress({
   const [preview, setPreview] = useState<{ index: number; run: Run }>();
   const [desktop, setDesktop] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [amending, amend] = useState<{ before: Run; goal: string }>();
   const { id, status, items, log, answer, sources } = run;
+  const citations = useMemo(() => answerEntries(run.evidence), [run.evidence]);
+  const [sourceId, setSourceId] = useState(0);
+  const currentSource = run.evidence?.find((entry) => entry.id === sourceId);
   const pending = items.flatMap((i, n) => (i.state === "pending" ? [n] : []));
-  const selected = pending.filter((n) => !unchecked.includes(n));
+  const duplicate = (n: number) => !!run.duplicates?.includes(n);
+  const selected = pending.filter(
+    (n) => !unchecked.includes(n) && !duplicate(n),
+  );
   const writes = selected.filter((n) => items[n].kind !== "desktop");
   const desktopItem = items.find(
     (i) => i.kind === "desktop" && i.state === "pending",
@@ -195,13 +251,29 @@ function Progress({
       lock(false);
     }
   }
-  const control = (action: Control) =>
-    void execute(() => workApi.control(id, action));
+  const canResume =
+    status === "paused" || (status === "failed" && !items.length);
+  const pinned = run.destination;
+  const changed =
+    !!pinned &&
+    (pinned.model !== model?.model ||
+      pinned.address !== model?.address ||
+      pinned.reference !== model?.reference);
+  const control = (action: Control) => {
+    if (action === "resume" && (!model || changed)) return;
+    void execute(() =>
+      workApi.control(
+        id,
+        action,
+        action === "resume" && model ? modelChoice(model) : undefined,
+      ),
+    );
+  };
   return (
     <>
       <div className="work-buttons work-run-info">
         <span>{new Date(run.created).toLocaleString()}</span>
-        {run.readOnly && <span>{t("只读", "Read only")}</span>}
+        {run.readOnly && <span>{t("仅分析", "Analyze only")}</span>}
         {run.web && <span>{t("可读取链接", "Link access")}</span>}
         {run.full && (
           <button
@@ -210,10 +282,21 @@ function Progress({
             onClick={() => control("revoke")}
           >
             <ShieldCheck size={15} />
-            {t("撤回完全访问", "Revoke full access")}
+            {t("撤回自动执行", "Revoke automation")}
           </button>
         )}
       </div>
+      {pinned && !canResume && (
+        <details className="work-log">
+          <summary>
+            <ChevronRight size={14} />
+            {t("本次模型", "Run model")} · {pinned.model}
+          </summary>
+          <p style={{ overflowWrap: "anywhere" }}>
+            {pinned.name} · {pinned.address}
+          </p>
+        </details>
+      )}
       {run.full && (
         <p>
           {t("本次允许自动执行", "Authorized this run")} ·{" "}
@@ -249,8 +332,8 @@ function Progress({
         <div className="work-answer">
           <Answer
             text={answer}
-            sources={[]}
-            onOpen={() => {}}
+            sources={citations}
+            onOpen={(entry) => setSourceId(entry.id)}
             viewKey={"work/" + id}
           />
         </div>
@@ -267,12 +350,30 @@ function Progress({
             </summary>
             <ol>
               {sources.map((source, i) => (
-                <li key={i}>{source}</li>
+                <li key={i}>
+                  {run.evidence?.[i] ? (
+                    <button
+                      className="work-cite"
+                      onClick={() => setSourceId(run.evidence![i].id)}
+                    >
+                      {source}
+                    </button>
+                  ) : (
+                    source
+                  )}
+                </li>
               ))}
             </ol>
           </details>
         )}
       </div>
+      {currentSource && (
+        <EvidenceDialog
+          source={currentSource}
+          workspace={workspace}
+          close={() => setSourceId(0)}
+        />
+      )}
       {items.length > 0 && (
         <>
           <h2>
@@ -287,9 +388,9 @@ function Progress({
                 {waiting && item.state === "pending" && (
                   <input
                     type="checkbox"
-                    checked={!unchecked.includes(n)}
+                    checked={selected.includes(n)}
                     aria-label={item.title}
-                    disabled={busy}
+                    disabled={busy || duplicate(n)}
                     onChange={(e) =>
                       setUnchecked(
                         e.target.checked
@@ -303,6 +404,38 @@ function Progress({
                 <div className="work-item-caption">
                   <strong>{item.title}</strong>
                   <small>{itemLabel(item)}</small>
+                  {item.state === "pending" && duplicate(n) && (
+                    <small className="wc-hit">
+                      {t(
+                        "同名同时间的事项已存在。已排除，可在预览中修改。",
+                        "An item with this title and date already exists. Excluded. Edit it in Preview.",
+                      )}
+                    </small>
+                  )}
+                  {!!item.references?.length ? (
+                    <small className="work-ref-list">
+                      {t("依据", "Sources")}
+                      {item.references.map((n) => (
+                        <button
+                          type="button"
+                          className="work-cite"
+                          key={n}
+                          onClick={() => setSourceId(n)}
+                        >
+                          [{n}]
+                        </button>
+                      ))}
+                    </small>
+                  ) : (
+                    item.state === "pending" && (
+                      <small>
+                        {t(
+                          "未标注依据，请核对",
+                          "No source cited. Check before applying.",
+                        )}
+                      </small>
+                    )
+                  )}
                   {item.receipt && <small>{systemMessage(item.receipt)}</small>}
                 </div>
                 <div className="work-item-actions">
@@ -350,6 +483,16 @@ function Progress({
           })}
         </>
       )}
+      {(status === "done" || status === "stopped") &&
+        !run.readOnly &&
+        !run.external && (
+          <WorkChanges
+            run={run}
+            workspace={workspace}
+            model={model}
+            accept={work.accept}
+          />
+        )}
       {run.error && <p role="alert">{systemMessage(run.error)}</p>}
       {error && <p role="alert">{error}</p>}
       {uncertain && status !== "applying" && (
@@ -371,13 +514,54 @@ function Progress({
       {waiting &&
         desktopItem &&
         selected.some((n) => items[n].kind === "desktop") && (
-          <p>
-            {t(
-              "电脑操作还需指定「文本编辑」中的空白窗口。",
-              "To fill TextEdit, choose a blank window in the next step.",
-            )}
-          </p>
+          <p>{t(tally(writes.length, true), tally(writes.length, false))}</p>
         )}
+      {canResume && (
+        <div role="status" style={{ overflowWrap: "anywhere" }}>
+          {changed && (
+            <p>
+              {t("原模型", "Original model")} · <strong>{pinned.model}</strong>{" "}
+              · {pinned.name} · {pinned.address}
+            </p>
+          )}
+          {model?.model && (
+            <p>
+              {changed
+                ? t("当前默认", "Current default")
+                : t("继续时发送至", "Resume with")}{" "}
+              · <strong>{model.model}</strong> · {model.name} · {model.address}
+            </p>
+          )}
+          {!model?.model || changed ? (
+            <div className="work-buttons">
+              <span>
+                {changed
+                  ? t(
+                      "请切回原服务和模型后继续，材料尚未发送给新服务。",
+                      "Switch back to the original service and model. Materials were not sent to another service.",
+                    )
+                  : t(
+                      "请先设置默认问答模型。",
+                      "Choose a default chat model first.",
+                    )}
+              </span>
+              <button disabled={busy} onClick={configure}>
+                {t("模型设置", "Model settings")}
+              </button>
+            </div>
+          ) : (
+            !pinned &&
+            !run.external && (
+              <p>
+                {t(
+                  "旧版工作未记录原服务。确认后将用上方模型重新处理原材料。",
+                  "This older run has no saved provider. Confirm to reprocess the original materials with the model above.",
+                )}
+              </p>
+            )
+          )}
+        </div>
+      )}
       <div className="work-buttons work-actions">
         {ready && (
           <>
@@ -408,6 +592,84 @@ function Progress({
             <ArrowRight size={15} />
           </button>
         )}
+        {waiting && selected.length < pending.length && !!selected.length && (
+          <button
+            disabled={busy}
+            onClick={() =>
+              void execute(async () => {
+                const updated = await workApi.redirect(
+                  run,
+                  null,
+                  pending.filter((i) => !selected.includes(i)),
+                );
+                setUnchecked([]);
+                return updated;
+              })
+            }
+          >
+            {t(
+              "只保留勾选项，暂不写入",
+              "Keep selected drafts without applying",
+            )}
+          </button>
+        )}
+        {!run.external &&
+          !items.length &&
+          ["paused", "failed"].includes(status) && (
+            <button
+              disabled={busy}
+              onClick={() => amend({ before: run, goal: run.goal })}
+            >
+              <SquarePen size={14} />
+              {t("修改目标", "Edit goal")}
+            </button>
+          )}
+        {amending && (
+          <WorkDialog
+            title={t("修改工作目标", "Change work goal")}
+            busy={busy}
+            close={() => amend(undefined)}
+          >
+            <label>
+              {t("新的目标", "New goal")}
+              <textarea
+                rows={5}
+                maxLength={8000}
+                value={amending.goal}
+                onChange={(e) => amend({ ...amending, goal: e.target.value })}
+              />
+            </label>
+            <p>
+              {t(
+                "保留原材料，撤回自动执行。保存后点击继续，重新核对材料。",
+                "Keep the original sources and revoke automatic actions. Resume after saving to recheck sources.",
+              )}
+            </p>
+            {error && <p role="alert">{error}</p>}
+            <div className="work-buttons work-end">
+              <button onClick={() => amend(undefined)} disabled={busy}>
+                {t("取消", "Cancel")}
+              </button>
+              <button
+                className="work-primary"
+                disabled={busy || !amending.goal.trim()}
+                onClick={() =>
+                  void execute(async () => {
+                    const updated = await workApi.redirect(
+                      amending.before,
+                      amending.goal,
+                      [],
+                    );
+                    amend(undefined);
+                    return updated;
+                  })
+                }
+              >
+                {t("保存修改", "Save changes")}
+              </button>
+            </div>
+          </WorkDialog>
+        )}
         {uncertain && (status === "review" || status === "stopped") && (
           <button
             className="work-secondary"
@@ -417,7 +679,7 @@ function Progress({
             {t("重新核对", "Recheck")}
           </button>
         )}
-        {status === "running" && (
+        {(status === "running" || status === "applying" || applying) && (
           <button
             className="work-secondary"
             disabled={busy}
@@ -427,14 +689,14 @@ function Progress({
             {t("暂停", "Pause")}
           </button>
         )}
-        {(status === "paused" || (status === "failed" && !items.length)) && (
+        {canResume && (
           <button
             className="work-primary"
-            disabled={busy}
+            disabled={busy || changed || !model?.model}
             onClick={() => control("resume")}
           >
             <Play size={14} />
-            {run.external
+            {run.external || !pinned
               ? t("同意并继续", "Approve and continue")
               : status === "paused"
                 ? t("继续工作", "Resume")
@@ -447,6 +709,7 @@ function Progress({
             {t("停止工作", "Stop work")}
           </button>
         )}
+        {run.status === "done" && !run.external && <SaveRecipe run={run} />}
         {done && !run.external && (
           <>
             <button

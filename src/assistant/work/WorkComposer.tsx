@@ -15,7 +15,13 @@ import {
 } from "lucide-react";
 import { translate as t } from "../../i18n";
 import { isImeEvent } from "../../platform/ime";
-import { workApi, type WorkItem } from "./api";
+import {
+  workApi,
+  modelChoice,
+  type WorkItem,
+  type WorkAttachment,
+  type SearchServices,
+} from "./api";
 import {
   blankDraft,
   errorMessage,
@@ -23,14 +29,19 @@ import {
   type WorkDraft,
 } from "./useWork";
 import WorkDialog from "./WorkDialog";
+import "./research.css";
+import { mergePassages } from "./research";
 
 export interface Sources {
   root: string;
   name: string;
   documents: () => string[];
+  describe?: (path: string) => { id: string; title: string } | undefined;
+  services?: SearchServices;
   sameSpace: () => boolean;
 }
 export interface Model {
+  reference?: string;
   model: string;
   address: string;
   name: string;
@@ -50,7 +61,7 @@ function SourcePicker({
 }: {
   sources: Sources;
   close: () => void;
-  add: (value: string, label: string) => void;
+  add: (attachment: WorkAttachment) => void;
 }) {
   const [scope] = useState(sources);
   const [paths] = useState(scope.documents);
@@ -58,7 +69,10 @@ function SourcePicker({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const matches = paths.filter((path) =>
-    path.toLowerCase().includes(query.trim().toLowerCase()),
+    [path, scope.describe?.(path)?.title]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
   async function read(path: string) {
     setBusy(true);
@@ -72,14 +86,16 @@ function SourcePicker({
             "This document is unavailable or you changed spaces. Choose again.",
           ),
         );
-      if (file.content.length > 64000)
-        throw new Error(
-          t(
-            "这篇文档较长，请粘贴需要的段落。",
-            "This document is too large. Paste the relevant excerpts.",
-          ),
-        );
-      add(file.content, path);
+      const doc = scope.describe?.(path);
+      add({
+        label: doc?.title || path,
+        documentId: doc?.id,
+        path,
+        root: scope.root,
+        version: file.hash,
+        text: file.content,
+        line: 1,
+      });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -114,7 +130,7 @@ function SourcePicker({
         {matches.slice(0, 100).map((path) => (
           <button key={path} onClick={() => void read(path)} disabled={busy}>
             <FileText size={15} />
-            <span>{path}</span>
+            <span title={path}>{scope.describe?.(path)?.title || path}</span>
           </button>
         ))}
         {!matches.length && (
@@ -147,7 +163,36 @@ export default function WorkComposer({
   configure: () => void;
 }) {
   const [draft, setDraft] = useState(work.draft.current);
-  const { goal, files, context, web, readOnly, label } = draft;
+  const {
+    goal,
+    files,
+    context,
+    web,
+    readOnly,
+    label,
+    references = [],
+    contextSource,
+  } = draft;
+  const [space, setSpace] = useState<string>();
+  const [review, setReview] = useState(false);
+  const [semantic, setSemantic] = useState(false);
+  const services = space && semantic ? sources?.services : undefined;
+  const attachments = references.flatMap((r) =>
+    r.checked ? [r.attachment] : [],
+  );
+  if (contextSource) attachments.unshift(contextSource);
+  const sizeOK =
+    attachments.length <= 12 &&
+    attachments.reduce(
+      (n, item) => n + new TextEncoder().encode(item.text).length,
+      0,
+    ) <=
+      1024 * 1024;
+  const inScope = attachments.every((a) => !a.root || a.root === sources?.root);
+  const research =
+    attachments.length || space || review
+      ? { space, attachments, review, services }
+      : undefined;
   // Never recover elevated permissions from a draft, template or previous run.
   const [auto, setAuto] = useState<string[]>([]);
   const [showText, setShowText] = useState(!!context);
@@ -166,14 +211,27 @@ export default function WorkComposer({
   useEffect(() => {
     setProbe("");
     setAuto([]);
-  }, [model?.address, model?.model]);
+    setSpace(undefined);
+    setReview(false);
+    setSemantic(false);
+  }, [
+    model?.address,
+    model?.model,
+    sources?.root,
+    sources?.services?.embedding,
+    sources?.services?.embeddingModel,
+    sources?.services?.rerank,
+    sources?.services?.rerankModel,
+  ]);
   const locked = !!pending || work.starting;
   const full = auto.length > 0;
   const permission: Permission = readOnly ? "read" : full ? "full" : "ask";
   const goalOK = !!goal.trim() && goal.length <= 8000;
   const ready =
     goalOK &&
-    context.length <= 64000 &&
+    (contextSource || context.length <= 64000) &&
+    sizeOK &&
+    inScope &&
     files.length <= 5 &&
     !locked &&
     !!model?.model;
@@ -189,13 +247,15 @@ export default function WorkComposer({
     setAuto(value === "full" ? [...types] : []);
   }
   async function start() {
-    if (!ready) return;
+    if (!ready || !model) return;
     work.setStarting(true);
     setError("");
     try {
       const run = await workApi.create({
+        destination: modelChoice(model),
         goal: goal.trim(),
-        context,
+        context: contextSource ? "" : context,
+        ...(research && { research }),
         files: files.map((file) => file.id),
         web,
         readOnly,
@@ -307,12 +367,15 @@ export default function WorkComposer({
           <div className="work-context">
             <div>
               <span>{label || t("参考资料", "Reference text")}</span>
-              <small>{context.length} / 64000</small>
+              <small>
+                {context.length}
+                {!contextSource && " / 64000"}
+              </small>
               <button
                 disabled={locked}
                 aria-label={t("移除资料", "Remove reference text")}
                 onClick={() => {
-                  change({ context: "", label: "" });
+                  change({ context: "", label: "", contextSource: undefined });
                   setShowText(false);
                 }}
               >
@@ -328,8 +391,58 @@ export default function WorkComposer({
                 "在这里粘贴资料或编辑引用原文",
                 "Paste or edit the reference text here",
               )}
-              onChange={(e) => change({ context: e.target.value })}
+              onChange={(e) =>
+                change({
+                  context: e.target.value,
+                  contextSource: undefined,
+                  label: "",
+                })
+              }
             />
+          </div>
+        )}
+        {!!references.length && (
+          <div className="work-references">
+            <small>
+              {t("只附上勾选的原文", "Include checked excerpts only")} ·{" "}
+              {references.filter((r) => r.checked).length}/{references.length}
+            </small>
+            {references.map(({ attachment: a, checked }, i) => (
+              <div className="work-reference" key={i}>
+                <input
+                  type="checkbox"
+                  disabled={locked}
+                  checked={checked}
+                  aria-label={a.label}
+                  onChange={() =>
+                    change({
+                      references: references.map((x, j) =>
+                        i === j ? { ...x, checked: !checked } : x,
+                      ),
+                    })
+                  }
+                />
+                <details>
+                  <summary>
+                    <ChevronRight size={13} /> {a.label}
+                  </summary>
+                  <p>
+                    {a.text.slice(0, 4000)}
+                    {a.text.length > 4000 &&
+                      t("…（仅预览前 4000 字）", "… (4,000 character preview)")}
+                  </p>
+                </details>
+                <button
+                  aria-label={t("移除", "Remove") + " " + a.label}
+                  disabled={locked}
+                  onClick={() =>
+                    change({ references: references.filter((_, j) => j !== i) })
+                  }
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            ))}
           </div>
         )}
         <div className="work-buttons work-tools">
@@ -380,6 +493,101 @@ export default function WorkComposer({
           </button>
         </div>
       </div>
+      <div className="work-research">
+        {sources && (
+          <label title={sources.name}>
+            <input
+              type="checkbox"
+              checked={!!space}
+              disabled={locked}
+              onChange={(e) => {
+                setSpace(e.target.checked ? sources.root : undefined);
+                setSemantic(false);
+              }}
+            />
+            {t("检索当前空间", "Search this space")}
+          </label>
+        )}
+        {space && sources?.services && (
+          <label>
+            <input
+              type="checkbox"
+              checked={semantic}
+              disabled={locked}
+              onChange={(e) => setSemantic(e.target.checked)}
+            />
+            {t("沿用空间检索服务", "Use space search services")}
+          </label>
+        )}
+        <label>
+          <input
+            type="checkbox"
+            checked={review}
+            disabled={locked}
+            onChange={(e) => setReview(e.target.checked)}
+          />
+          {t("独立复核", "Independent review")}
+        </label>
+      </div>
+      {space && (
+        <p>
+          {t("仅本次工作可检索", "For this run only, search")}「{sources?.name}
+          」
+          {t(
+            "，命中片段会发送至所选模型。",
+            " and send matching excerpts to the selected model.",
+          )}
+        </p>
+      )}
+      {services && (
+        <p>
+          {t(
+            "按空间规则最多检索 12 条线索，可能产生额外用量。",
+            "Up to 12 queries using space settings. Extra usage may apply.",
+          )}
+          {services.embedding && (
+            <>
+              {" "}
+              {t("查询词发送至向量服务", "Queries to embedding service")}{" "}
+              {services.embeddingModel} · {services.embedding}
+            </>
+          )}
+          {services.rerank && (
+            <>
+              {" "}
+              {t(
+                "查询词与候选片段发送至重排服务",
+                "Queries and candidate excerpts to reranker",
+              )}{" "}
+              {services.rerankModel} · {services.rerank}
+            </>
+          )}
+        </p>
+      )}
+      {review && (
+        <p>
+          {t(
+            "由同一模型分别核对事实和反例，另用至多 2 次复核请求。",
+            "The same model reviews facts and counterexamples in up to two separate requests.",
+          )}
+        </p>
+      )}
+      {!sizeOK && (
+        <p role="alert">
+          {t(
+            "选中的原文请控制在 12 份、共 1 MiB 内。",
+            "Select at most 12 excerpts totaling 1 MiB.",
+          )}
+        </p>
+      )}
+      {!inScope && (
+        <p role="alert">
+          {t(
+            "已切换空间，请移除其他空间的材料或返回原空间。",
+            "Remove sources from another space or switch back.",
+          )}
+        </p>
+      )}
       {web && (
         <p>
           {t(
@@ -391,8 +599,8 @@ export default function WorkComposer({
       {!!files.length && (
         <p>
           {t(
-            "支持 UTF-8 的 MD、TXT、CSV，每个文件最多读取前 12,000 字。",
-            "UTF-8 MD, TXT or CSV. The model receives an overview of up to 12,000 characters per file.",
+            "支持 UTF-8 的 MD、TXT、CSV。长文先读片段，按需检索全文。",
+            "UTF-8 MD, TXT or CSV. The model can search beyond the opening excerpts.",
           )}
         </p>
       )}
@@ -404,7 +612,7 @@ export default function WorkComposer({
           )}
         </p>
       )}
-      {context.length > 64000 && (
+      {!contextSource && context.length > 64000 && (
         <p role="alert">
           {t(
             "参考资料请精简到 64,000 字以内。",
@@ -433,9 +641,9 @@ export default function WorkComposer({
               >
                 {
                   [
-                    t("只读", "Read only"),
-                    t("每次询问", "Ask first"),
-                    t("完全访问", "Full access"),
+                    t("仅分析", "Analyze only"),
+                    t("确认后执行", "Review first"),
+                    t("授权自动执行", "Allow automation"),
                   ][i]
                 }
               </button>
@@ -528,22 +736,21 @@ export default function WorkComposer({
         <SourcePicker
           sources={sources}
           close={() => setPicker(false)}
-          add={(text, path) => {
-            const next = [context, path + "\n" + text]
-              .filter(Boolean)
-              .join("\n\n");
-            if (next.length > 64000)
-              throw new Error(
-                t(
-                  "资料总量超过 64,000 字，请粘贴需要的段落。",
-                  "Sources exceed 64,000 characters. Paste excerpts instead.",
-                ),
-              );
-            change({
-              context: next,
-              label: context ? t("参考资料", "Reference text") : path,
-            });
-            setShowText(true);
+          add={(attachment) => {
+            if (!context) {
+              change({
+                context: attachment.text,
+                label: attachment.label,
+                contextSource: attachment,
+              });
+              setShowText(true);
+            } else {
+              change({
+                references: mergePassages(references, [
+                  { attachment, checked: true },
+                ]),
+              });
+            }
             setPicker(false);
           }}
         />

@@ -834,6 +834,8 @@ fn excluded(name: &str) -> bool {
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportPreview {
+    books: Vec<String>,
+    sources: Vec<String>,
     documents: usize,
     images: usize,
     attachments: usize,
@@ -900,20 +902,25 @@ fn inputs(paths: &[String], include_attachments: bool) -> (Vec<Input>, ImportPre
             if !e.file_type().is_file() {
                 continue;
             }
-            if !files::supported(e.path()) && !crate::media::supported(e.path()) && office::extension(e.path()).is_none() {
+            if e.path().extension().and_then(|v| v.to_str()).is_some_and(|v| v.eq_ignore_ascii_case("epub")) {
+                if seen.insert(e.path().to_path_buf()) {
+                    // EPUBs belong to the shared book catalogue. Never pass a ZIP
+                    // through the text importer or create a second document.
+                    report.books.push(e.path().display().to_string());
+                }
+            } else if !files::supported(e.path()) && !crate::media::supported(e.path()) && office::extension(e.path()).is_none() {
                 report.skipped += 1;
                 if report.skipped <= 8 {
                     warnings.push(format!("{}：不支持的格式", e.path().display()));
                 }
                 continue;
-            }
-            if seen.insert(e.path().to_path_buf()) {
+            } else if seen.insert(e.path().to_path_buf()) {
                 files.push(Input {
                     path: e.path().to_path_buf(),
                     allowed: allowed.clone(),
                 });
             }
-            if files.len() >= 2000 {
+            if files.len() + report.books.len() >= 2000 {
                 warnings.push("本次最多导入 2000 篇，请分批导入。".into());
                 break 'selections;
             }
@@ -1010,6 +1017,8 @@ fn preview_import(
     skip: bool,
 ) -> Result<ImportPreview, String> {
     let (incoming, mut preview) = inputs(paths, attachments);
+    preview.books.sort();
+    preview.sources = incoming.iter().map(|i| i.path.display().to_string()).collect();
     let Some(project) = project.filter(|_| skip) else {
         return Ok(preview);
     };
@@ -2099,6 +2108,21 @@ mod tests {
         trash(d.path(), id, true).unwrap();
         rename(d.path(), id, "新标题.md").unwrap();
         assert_eq!(get(d.path(), id).unwrap().title, "新标题.md");
+    }
+    #[test]
+    fn mixed_books_are_distinct_from_document_inputs() {
+        let source = tempfile::tempdir().unwrap();
+        let dir = source.path().canonicalize().unwrap();
+        let book = dir.join("Novel.EPUB");
+        fs::write(&book, "validate only when opening").unwrap();
+        fs::write(dir.join("Note.md"), "note").unwrap();
+        fs::write(dir.join("Photo.png"), "image").unwrap();
+        let paths = [dir.display().to_string(), book.display().to_string()];
+        let (items, report) = inputs(&paths, true);
+        assert_eq!(report.books, [book.display().to_string()]);
+        assert_eq!((report.documents, report.images, report.skipped), (1, 1, 0));
+        assert_eq!(items.len(), 2);
+        assert!(!items.iter().any(|input| input.path == book));
     }
     #[test]
     fn folder_preflight_distinguishes_gallery_images_from_linked_assets() {

@@ -45,6 +45,11 @@ fn descriptor(tool: &Tool, version: &str) -> Value {
         schema["properties"][key] = json!({"type":"string","minLength":1});
         schema["required"] = json!([key]);
     }
+    if tool.op == "work_create" {
+        schema["properties"]["requestId"] =
+            json!({"type":"string","pattern":"^[a-zA-Z0-9_.-]{1,96}$"});
+        schema["properties"]["template"] = json!({"type":"string","minLength":1});
+    }
     let mut spec = json!({
         "name":format!("inkstone_{}",tool.op),
         "description":tool.description,
@@ -61,6 +66,33 @@ fn descriptor(tool: &Tool, version: &str) -> Value {
 }
 
 fn call(tool: &Tool, args: Option<&Value>) -> Result<Value, AccessError> {
+    if tool.op == "work_create" {
+        let obj = args
+            .and_then(Value::as_object)
+            .ok_or(AccessError::BadRequest)?;
+        if obj
+            .keys()
+            .any(|k| !matches!(k.as_str(), "goal" | "template" | "requestId"))
+        {
+            return Err(AccessError::BadRequest);
+        }
+        let get = |key: &str| {
+            obj.get(key)
+                .map(|v| {
+                    v.as_str()
+                        .filter(|s| !s.trim().is_empty())
+                        .ok_or(AccessError::BadRequest)
+                })
+                .transpose()
+        };
+        return super::run_tool(
+            tool.op,
+            get("goal")?.ok_or(AccessError::BadRequest)?,
+            None,
+            get("requestId")?,
+            get("template")?,
+        );
+    }
     let value = match (tool.param, args) {
         (None, None) => "",
         (None, Some(Value::Object(obj))) if obj.is_empty() => "",
@@ -78,6 +110,7 @@ fn tool_result(result: Result<Value, AccessError>, version: &str) -> Value {
     let failed = result.is_err();
     let value = result.unwrap_or_else(|err| {
         let hint = match err {
+            AccessError::RequestConflict => "This request ID already belongs to a different goal or template.",
             AccessError::Denied => "Check the space, token and work permission in Inkstone.",
             AccessError::BadRequest => "Check the tool arguments and INKSTONE_SPACE.",
             AccessError::StaleReference | AccessError::ReferenceUnavailable => "Run inkstone_search again and use a current ref.",

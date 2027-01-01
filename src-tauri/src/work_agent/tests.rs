@@ -5,7 +5,7 @@ async fn multi_turn_retrieval_then_calendar_check_then_verified_draft() {
     let (_dir, state, server) = setup().await;
     let cancel = AtomicBool::new(false);
     let model = Model::new(&state, &cancel).unwrap();
-    let doc = format!("{}\n开会改为 2027-01-01 10:00。", "旧版资料".repeat(2400));
+    let doc = format!("{}\n开会改为 2027-01-01 10:00。", "旧版资料".repeat(4800));
     let log = std::sync::Mutex::new(vec![]);
     let progress = |s: String| log.lock().unwrap().push(s);
     let run = run_inner(

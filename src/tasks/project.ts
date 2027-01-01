@@ -7,7 +7,7 @@ import {
 } from "../content/calendar";
 import { progressPrefix } from "../content/taskProgress";
 import { planPrefix } from "../content/tasksPlan";
-import { scanTrackedTasks, type TrackedTask } from "../content/tasks";
+import { readTaskMarker, scanTrackedTasks, type TrackedTask } from "../content/tasks";
 export interface ProjectTask {
   document: CalendarDocument;
   task: TrackedTask;
@@ -64,6 +64,28 @@ type Projection = Pick<CalendarDocument, "hash" | "content" | "taskHash" | "task
 };
 const projection = new WeakMap<CalendarDocument, Projection>();
 
+// Personal records usually contain just one taskLine. Avoid building a
+// Markdown syntax tree per record for this unambiguous plain-text subset.
+// Rich titles, progress, plans and legacy formats still use the full scanner.
+function personalTaskLine(content: string): TrackedTask[] | undefined {
+  if (content.length > 3600) return;
+  const match = /^- \[([ x])\] ([\p{L}\p{N}\p{M} ，。！？、：；（）《》.!,?:;()-]+) (<!--inkstone-task:v1 [^<>\r\n]+-->)$/u.exec(content);
+  if (!match || match[2] !== match[2].trim()) return;
+  const meta = readTaskMarker(match[3]);
+  if (!meta) return;
+  return [{
+    ...meta,
+    title: match[2],
+    done: match[1] === "x",
+    line: 1,
+    checkFrom: 3,
+    titleFrom: 6,
+    markerFrom: content.length - match[3].length,
+    markerTo: content.length,
+    duplicate: false,
+  }];
+}
+
 function tasksForDocument(document: CalendarDocument) {
   const { hash, content, taskHash, taskRows } = document;
   const previous = projection.get(document);
@@ -86,7 +108,7 @@ function tasksForDocument(document: CalendarDocument) {
     !content.includes(planPrefix) &&
     !content.includes(progressPrefix)
       ? taskRows
-      : scanTrackedTasks(content);
+      : (document.personal ? personalTaskLine(content) : undefined) ?? scanTrackedTasks(content);
   const rows = tasks.map((task) => ({ document, task }));
   projection.set(document, { hash, content, taskHash, taskRows, rows });
   return rows;

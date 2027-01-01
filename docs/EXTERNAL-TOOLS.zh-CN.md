@@ -2,18 +2,18 @@
 
 [English](EXTERNAL-TOOLS.en.md) · [中文操作手册](USER-MANUAL.zh-CN.md)
 
-Inkstone 4.9.2 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
+Inkstone 4.9.3 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
 
 ## 选好授权范围
 
-打开「设置 → 外部工具」，填写工具名称、选择空间。授权覆盖空间内现在和以后就绪的文档。只想分享少量材料时，请先建立专用空间。
+打开「设置 → 外部工具」。为连接命名并选择空间。可只勾选指定文档，并设置到期时间。整空间授权包含以后就绪的文档，按文档授权不包含之后新增的文档。
 
 | 入口 | 允许的操作 |
 | --- | --- |
 | 创建只读连接 | 查看连接权限、搜索关键词、读取指定版本的原文片段。索引就绪后，桌面关闭也能查。 |
 | 勾选「允许提交只读工作」，再点「创建工作连接」 | 额外允许提交目标、列出、查看和停止本连接的工作。每次新请求都会暂停，等待你在桌面同意。 |
 
-**连接不能操作电脑。** 即使在 Inkstone 内为其他工作开启了完全访问，外部请求也无法借用该授权。创建后保存空间 ID 和只展示一次的连接凭据。请勿将模型 API 密钥填入此处。
+**连接不能操作电脑。** 即使在 Inkstone 内为其他工作开启了授权自动执行，外部请求也无法借用该授权。创建后保存空间 ID 和只展示一次的连接凭据。请勿将模型 API 密钥填入此处。
 
 ## 先用终端核对
 
@@ -62,12 +62,13 @@ read -r 'REF_ID?搜索结果中的 ref '
 | `status` | `inkstone_status` | 无 |
 | `search --query …` | `inkstone_search` | `query` |
 | `read --ref …` | `inkstone_read` | `ref` |
-| `work create --goal …` | `inkstone_work_create` | `goal` |
+| `work templates` | `inkstone_work_templates` | — |
+| `work create --goal … [--template ID] [--request-id KEY]` | `inkstone_work_create` | `goal`, `template?`, `requestId?` |
 | `work list` | `inkstone_work_list` | 无 |
 | `work get --id …` | `inkstone_work_get` | `id` |
 | `work stop --id …` | `inkstone_work_stop` | `id` |
 
-只读连接列出前三项。工作连接列出全部七项。MCP 从环境变量读取空间和凭据，工具参数不能改选空间。进程只使用本机 stdio，不监听网络端口。协议采用 [MCP 2025-11-25 的初始化流程](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)、[stdio 传输](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)和[工具调用](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)，输入模式采用 JSON Schema 2020-12。每条消息限 256 KiB，单次连接最多处理 65,536 个带唯一 ID 的请求。工具执行错误标记为 `isError`。
+只读连接列出前三项。工作连接列出全部八项。MCP 从环境变量读取空间和凭据，工具参数不能改选空间。进程只使用本机 stdio，不监听网络端口。协议采用 [MCP 2025-11-25 的初始化流程](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)、[stdio 传输](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)和[工具调用](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)，输入模式采用 JSON Schema 2020-12。每条消息限 256 KiB，单次连接最多处理 65,536 个带唯一 ID 的请求。工具执行错误标记为 `isError`。
 
 协商支持 2025-11-25、[2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)、[2025-03-26](https://modelcontextprotocol.io/specification/2025-03-26/basic) 和 [2024-11-05](https://modelcontextprotocol.io/specification/2024-11-05/server/tools)。收到未知版本时，服务器提出 2025-11-25。所有版本都返回 JSON 文本，2025-06-18 和 2025-11-25 还提供 `structuredContent`。仅 2025-03-26 接收批量消息，每批上限 32 项，初始化需单独发送。
 
@@ -108,3 +109,14 @@ $env:INKSTONE_CLI_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host '�
 & $cli search --query '阅读活动'
 Remove-Item Env:INKSTONE_CLI_TOKEN, Env:INKSTONE_SPACE
 ```
+
+## 用同一个请求编号重试
+
+工作连接可用内置模板和明确分享的模板。先运行以下命令。第二条可原样重发，桌面仍只有一条工作。更换目标或模板时请换编号，否则返回 `request_conflict`。凭据到期后请重新连接。
+
+```zsh
+"$cli" work templates
+"$cli" work create --template check --request-id reading-01 --goal "Check the venue"
+```
+
+[只读实验脚本](../examples/work/evidence.py) 可分别读取公开 GitHub 发布表前两页或用已配置的本机 MCP 搜索。结果只输出到终端，请检查后再决定是否贴到工作里。

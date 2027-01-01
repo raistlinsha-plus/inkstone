@@ -139,3 +139,60 @@ fn reject_calendar_gaps_metadata_and_unknown_actions() {
     r.run.items[0].kind = "shell".into();
     assert!(effects::validate(&r.run.items, &r.zone).is_err());
 }
+#[test]
+fn review_matrix_and_revision_fence() {
+    for mask in 0..16 {
+        let mut r = fixture();
+        let selected: Vec<_> = (0..4).filter(|n| mask & (1 << n) != 0).collect();
+        assert_eq!(prepare(&mut r, 1, &selected).is_ok(), mask != 0);
+        if mask != 0 {
+            for (index, i) in r.run.items.iter().enumerate() {
+                assert_eq!(i.state == "pending", selected.contains(&index))
+            }
+        }
+    }
+    let mut r = fixture();
+    r.run.items[1].state = "done".into();
+    r.run.items[3].body = "保留手改通知".into();
+    let before = r.generation.clone();
+    let tmp = tempfile::tempdir().unwrap();
+    insert(tmp.path(), &r).unwrap();
+    let mut after = change(tmp.path(), &r.run.id, |r| redirect(r, 1, None, &[2])).unwrap();
+    assert_ne!(before, after.generation);
+    assert_eq!(after.run.items[1].state, "done");
+    assert_eq!(after.run.items[2].state, "skipped");
+    assert_eq!(after.run.items[3].body, "保留手改通知");
+    assert!(!after.run.full);
+    assert!(prepare(&mut after, 1, &[0, 3]).is_err());
+    after.run.items[0].state = "uncertain".into();
+    assert!(redirect(&mut after, 2, None, &[3]).is_err());
+}
+
+#[test]
+fn paused_local_goals_are_editable_after_restart_without_restoring_permissions() {
+    let temp = tempfile::tempdir().unwrap();
+    for status in ["paused", "failed"] {
+        let mut r = fixture();
+        r.run.items.clear();
+        r.ops.clear();
+        r.session = uid();
+        r.run.status = status.into();
+        insert(temp.path(), &r).unwrap();
+        let run = list(temp.path())
+            .unwrap()
+            .into_iter()
+            .find(|run| run.id == r.run.id)
+            .unwrap();
+        assert!(!run.full && run.auto.is_empty());
+        let mut restored = get(&db(temp.path()).unwrap(), &run.id).unwrap();
+        redirect(
+            &mut restored,
+            run.revision,
+            Some("调整后的目标".into()),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(restored.run.goal, "调整后的目标");
+        assert!(!restored.run.full);
+    }
+}

@@ -1,3 +1,4 @@
+import { parseMarkdown } from "../content/blocks";
 import { visibleCodeIndices } from "./markdown";
 import type { Node } from "@milkdown/kit/prose/model";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -10,6 +11,7 @@ import {
 import {
   contentBlockIdentities,
   rememberBlockIdentities,
+  rememberNoBlocks,
 } from "../preview/blockIdentity";
 export interface BlockIdentity {
   pos: number;
@@ -30,8 +32,9 @@ function codeNodes(doc: Node) {
   return entries;
 }
 function initial(doc: Node, scope: string, source: string) {
-  const allKeys = contentBlockIdentities(scope, source);
-  const keys = visibleCodeIndices(source).map((index) => allKeys[index]);
+  const tree = parseMarkdown(source);
+  const allKeys = contentBlockIdentities(scope, source, tree);
+  const keys = visibleCodeIndices(source, tree).map((index) => allKeys[index]);
   let at = 0;
   return codeNodes(doc).map((entry) => ({
     ...entry,
@@ -106,11 +109,19 @@ export function rememberVisualBlockIdentities(
   state: EditorState,
 ) {
   const entries = blockIdentityKey.getState(state);
-  if (entries)
-    rememberBlockIdentities(
-      scope,
-      source,
-      entries.filter((entry) => !raw(entry.node)).map((entry) => entry.id),
-      visibleCodeIndices(source),
-    );
+  if (!entries) return;
+  // Raw wrappers are code nodes too. A plain document has no visible or
+  // protected fences. Fail closed for possible Markdown-only code syntax.
+  if (!entries.length && !/(?:\x60{3}|~~~| {4}|\t)/.test(source)) {
+    rememberNoBlocks(scope, source);
+    return;
+  }
+  const tree = parseMarkdown(source);
+  rememberBlockIdentities(
+    scope,
+    source,
+    entries.filter((entry) => !raw(entry.node)).map((entry) => entry.id),
+    visibleCodeIndices(source, tree),
+    tree,
+  );
 }

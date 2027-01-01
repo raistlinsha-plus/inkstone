@@ -35,12 +35,46 @@ type Query = Scope & {
   requestId: string;
 };
 type MarkTarget=import("../assistant/ImageEditReference").NoteSelection;
+export interface Recipe {
+  id: string;
+  name: string;
+  steps: string;
+  format: string;
+  remindAt: number | null;
+  share: string[];
+}
+export type Grant = {
+  id: string;
+  name: string;
+  space: string;
+  work?: boolean;
+  documents?: string[];
+  expires?: number;
+};
+
 export interface Commands {
+  external_document_choices: Command<{ space: string }, [string, string][]>;
+  external_grants: Command<undefined, Grant[]>;
+  external_grant_create: Command<{
+    space: string;
+    name: string;
+    work?: boolean;
+    policy?: { documents: string[] | null; expires: number | null };
+  }, string>;
+  external_grant_revoke: Command<{ id: string }, void>;
+  work_recipes: Command<{
+    save?: Recipe;
+    remove?: string;
+    dismiss?: [string, number];
+  }, Recipe[]>;
+  work_changes: Command<{id:string;request:import("../assistant/work/WorkChanges").Request}, import("../assistant/work/WorkChanges").View>;
   work_create: Command<{input: WorkInput}, Run>;
   work_list: Command<undefined, Run[]>;
+  work_poll: Command<{known:[string,number][]}, Run[] | null>;
+  work_redirect: Command<{id:string;revision:number;goal:string|null;skip:number[]},Run>;
   work_pick_files: Command<undefined, WorkFile[]>;
   work_probe: Command<undefined, boolean>;
-  work_control: Command<{id: string; action: Control}, Run>;
+  work_control: Command<{id: string; action: Control; destination?: WorkInput["destination"]}, Run>;
   work_apply: Command<{id: string; revision: number; indices: number[]}, Run>;
   work_delete: Command<{id: string}, void>;
   work_reveal: Command<{id: string; index: number}, void>;
@@ -72,6 +106,8 @@ export interface Commands {
   epub_store: Command<{save:{summary:import("../epub/book").Summary;notes:string;revision:number;copy:boolean}},number>;
   epub_forget: Command<{id:string; imported:boolean},void>;
   epub_export: Command<{content:string},boolean>;
+  reference_snapshot: Command<{ projectId: string; documentId: string }, string>;
+  save_clipping: Command<{ format: "md" | "png"; content: string }, boolean>;
   note_source_snapshot: Command<{ documentId: string }, import("../library/NoteLinks").Snapshot>;
   annotation_original: Command<{target:MarkTarget},{hash:string;url:string}>;
   annotation_usages: Command<{target:MarkTarget;hash:string},{entries:import("../assistant/LocalMarkup").Use[];incomplete:boolean}>;
