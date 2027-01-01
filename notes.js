@@ -35,7 +35,19 @@
     const count = exercise.querySelector('output');
     const reset = get('work-reset');
     controls.hidden = reset.hidden = false;
+    const patch=exercise.querySelector('.revision-sample');
+    const apply=patch.querySelector('button');
+    const state=patch.querySelector('[aria-live]');
+    function edit(changed) {
+      apply.textContent=changed?apply.dataset.undo:apply.dataset.update;
+      state.textContent=changed?state.dataset.done:state.dataset.start;
+      patch.classList.toggle('applied',changed);
+    }
+    apply.addEventListener('click',()=>edit(!patch.classList.contains('applied')));
     wire(choices, active => {
+      patch.hidden=active!==choices[2];
+      exercise.querySelector('fieldset').hidden=!patch.hidden;
+      count.hidden=!patch.hidden;
       for (const choice of choices)
         get(choice.getAttribute('aria-controls')).hidden = choice !== active;
     });
@@ -45,6 +57,7 @@
     }
     exercise.addEventListener('change', updateCount);
     reset.addEventListener('click', () => {
+      edit(false);
       choices[1].click();
       for (const box of checks) box.checked = box.defaultChecked;
       updateCount();

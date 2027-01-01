@@ -404,3 +404,11 @@ kbd { font:500 .88em ui-monospace,monospace; background:var(--panel); border:1px
 @media (max-width:355px){
   .tray button { padding-inline:0; font-size:11px; }
 }
+
+.work-trial [hidden]{display:none!important}
+.work-trial .revision-sample{padding:20px 8px;line-height:1.55}
+.revision-sample del{opacity:.62}
+.revision-sample button{border:0;border-radius:20px;padding:9px 16px;background:#1c503e;color:white;cursor:pointer;font:inherit}
+.revision-sample.applied button{background:#e2ece5;color:#193a2d}
+.revision-sample.applied del{display:none}
+.work-trial .work-modes {flex-wrap:wrap}
