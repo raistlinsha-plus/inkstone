@@ -4,7 +4,7 @@
 
 [4.9 实操](#new-in-49) · [EPUB 电子书](#epub) · [并排文档](#two-documents) · [个人计划](#personal-plan) · [帮我做](#review-actions)
 
-砚台是一间本地书房。先在 Mac 上收集资料、阅读、写作、安排任务，再按需要连接服务。公开安装包适用于 Apple Silicon 和 macOS 13 及以上，采用临时签名，未经 Apple 公证。
+砚台是一间本地书房。先在 Mac 上收集资料、阅读、写作、安排任务，再按需要连接服务。公开安装包适用于 Apple Silicon 和 macOS 13 及以上。[Homebrew 和官网](QUICKSTART.md#install-mac)提供同一份经过 Apple 公证的安装包。
 
 刚装好？[先离线写一篇](#首次使用)。已有 Markdown 文件？[导入副本](#导入文件并跟进原件变化)。从旧版升级？先[核对备份](#my-data)，再看[书桌与快记](#local-study)。
 

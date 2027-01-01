@@ -36,11 +36,13 @@
 
 ## 安装 Mac 版
 
-1. 打开 [Mac 正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)，从同一页的 Assets 下载 DMG 和 `SHA256SUMS.txt`。放进同一新目录，保留原文件名。在这个目录打开终端，执行 `shasum -a 256 -c SHA256SUMS.txt`。确认对应的 DMG 文件名后显示 `OK`。如不匹配，先停止安装，核对文件和下载来源。
+可以[用 Homebrew 安装和更新](QUICKSTART.md#通过-homebrew-安装)，也可以按下列步骤手动安装。两种方式使用同一份经过 Apple 公证的磁盘映像。
+
+1. 打开 [Mac 正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)，从同一页的 Assets 下载以 `-notarized.dmg` 结尾的文件和 `SHA256SUMS-notarized.txt`。放进同一新目录，保留原文件名。在这个目录打开终端，执行 `shasum -a 256 -c SHA256SUMS-notarized.txt`。确认对应的 DMG 文件名后显示 `OK`。如不匹配，先停止安装，核对文件和下载来源。
 2. **已有安装时**，先按下文完成备份和预演。按 ⌘Q 正常退出，保留旧版应用及整个资料根目录的配套副本，另行备份外部原件。若提示还有未保存内容，请处理提示后再退出。
 3. 打开磁盘映像，将 Inkstone 拖到「应用程序」，推出映像，从安装位置启动。核对版本与原有资料，具体检查项见[后续更新约定](#后续更新约定)。
 
-Mac 版使用 ad hoc 临时签名，未使用 Developer ID，未经 Apple 公证。校验文件通过后，macOS 仍可能阻止首次打开。请根据实际提示查阅 [Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)。
+从旧版切换到 Developer ID 签名版时，macOS 可能再次询问自动化或辅助功能权限。按需授权。遇到安全提醒时请查阅 [Apple 对安全提醒的说明](https://support.apple.com/zh-cn/102445)。
 
 ## 唯一日常入口
 

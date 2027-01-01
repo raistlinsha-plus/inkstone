@@ -24,6 +24,25 @@ Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 G
 
 Requires **Apple Silicon and macOS 13 or later**. This release includes two disk images. The one ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. The original ad hoc image remains available for verifying earlier downloads. Windows support is experimental and source only.
 
+### Install with Homebrew
+
+The [Inkstone tap](https://github.com/raistlinsha-plus/homebrew-tap) downloads the same notarized image as the website. Homebrew verifies the checksum for you.
+
+If you installed manually, check the available version with `brew info --cask raistlinsha-plus/tap/inkstone`. Wait if your copy is newer. Save your work, verify a library backup, quit with ⌘Q and move the old Inkstone.app out of Applications. Keep that copy until you have checked your library.
+
+```sh
+brew install --cask raistlinsha-plus/tap/inkstone
+```
+
+Open Inkstone from Applications. For future updates, back up your library and quit Inkstone before running these commands.
+
+```sh
+brew update
+brew upgrade --cask raistlinsha-plus/tap/inkstone
+```
+
+### Install from a disk image
+
 1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4), download the image ending in `-notarized.dmg` and `SHA256SUMS-notarized.txt` to the same folder.
 2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS-notarized.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
 3. If upgrading, save edits and quick notes, [verify a library backup](USER-MANUAL.en.md#my-data), keep a copy of the previous app and quit with ⌘Q. Closing the window can leave Inkstone running.

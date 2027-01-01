@@ -6,6 +6,12 @@
 
 Apple Silicon · macOS 13+ · [Build 10358](docs/DELIVERY-v4.9.4.en.md) · The installer ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. [Install and verify](docs/QUICKSTART.en.md#install-mac)
 
+**New installation** · [Inkstone Homebrew tap](https://github.com/raistlinsha-plus/homebrew-tap) · [Switch from a DMG](docs/QUICKSTART.en.md#install-with-homebrew)
+
+```sh
+brew install --cask raistlinsha-plus/tap/inkstone
+```
+
 Your notes live on your Mac. **Reading, writing, keyword search, tasks and the calendar work offline.** Connect a model of your choice for AI chat or drafting. You can start with existing files.
 
 ## Inkstone 4.9.4 · A follow-up can lead to action

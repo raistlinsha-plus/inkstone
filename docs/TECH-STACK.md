@@ -101,7 +101,7 @@ EPUB 文件和书架按同一书籍 ID 读取。旧隐藏记录保持不可见�
 
 `toolchain.json` 固定 Node.js 24.14.0、npm 11.9.0、Rust 1.99.1 和默认目标 `aarch64-apple-darwin`。Rust 工程采用 2021 edition，桌面应用和命令行工具同属 `src-tauri/Cargo.toml` 声明的工作区。前端由 TypeScript 编译检查、Vite 生成静态资源，桌面端由 Tauri 加载。安装好的 Mac 应用使用系统 WebKit，日常运行无需另开 Node.js 开发服务器。
 
-`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.9.4 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
+`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.9.4 发布源码和 Apple Silicon Mac 磁盘映像。[Homebrew Cask](https://github.com/raistlinsha-plus/homebrew-tap/blob/main/Casks/inkstone.rb) 指向采用 Developer ID 签名、通过 Apple 公证的 DMG，按 SHA-256 校验。原临时签名包保留供历史核对。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
 
 以下组件版本取自两份锁文件。前端文件从 `src` 起算，原生模块从 `src-tauri/src` 起算。定位构建入口可看根目录 `package.json` 与 `scripts/desktop.mjs`。
 

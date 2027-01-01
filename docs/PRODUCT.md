@@ -4,7 +4,7 @@
 
 [下载 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [本版说明 · Mac 构建 10358](DELIVERY-v4.9.4.md) · [快速开始](QUICKSTART.md) · [用户手册](USER-MANUAL.zh-CN.md#首次使用) · [开发历程](HISTORY.zh-CN.md) · [English](PRODUCT.en.md)
 
-适用于 macOS 13 及以上的 Apple Silicon Mac。应用采用临时签名，未经 Apple 公证，系统可能阻止首次打开。Windows 仅提供实验性源码。
+适用于 macOS 13 及以上的 Apple Silicon Mac。[Homebrew 和官网](QUICKSTART.md#install-mac)提供同一份经过 Apple 公证的安装包。Windows 仅提供实验性源码。
 
 ## Inkstone 4.9.4 · 问完之后，接着做
 
