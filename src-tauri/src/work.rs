@@ -1,4 +1,4 @@
-//! A local work journal. Models can suggest drafts only. The host owns all
+//! A local work journal. Models propose actions. The host owns all
 //! capabilities, approval revisions, execution and verification.
 use crate::{files, AppState};
 use rusqlite::{params, Connection, TransactionBehavior};
@@ -17,9 +17,11 @@ use tauri_plugin_dialog::DialogExt;
 
 pub(crate) mod changes;
 mod effects;
+pub(crate) mod host;
 #[cfg(test)]
 mod integration;
 pub(crate) mod recipes;
+mod storage;
 #[cfg(test)]
 mod tests;
 type Res<T> = Result<T, String>;
@@ -117,6 +119,16 @@ impl Destination {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Run {
     #[serde(default)]
+    thread_id: String,
+    #[serde(default)]
+    parent_id: String,
+    #[serde(default)]
+    outcome: String,
+    #[serde(default)]
+    storage: Option<storage::Storage>,
+    #[serde(default)]
+    undo_move: bool,
+    #[serde(default)]
     destination: Option<Destination>,
     #[serde(default)]
     watching: bool,
@@ -154,6 +166,15 @@ impl Run {
         self.auto.clear();
     }
     fn finish(&mut self, status: &str) {
+        match status {
+            "stopped" => self.outcome = "stopped".into(),
+            "running" | "paused" => self.outcome.clear(),
+            "failed" => self.outcome = "unverified".into(),
+            "done" if self.items.iter().any(|i| i.state == "done") => {
+                self.outcome = "executed".into()
+            }
+            _ => {}
+        }
         self.status = status.into();
         self.disarm();
     }
@@ -161,6 +182,8 @@ impl Run {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Input {
+    parent_id: String,
+    computer_full: bool,
     destination: Option<ModelChoice>,
     goal: String,
     files: Vec<String>,
@@ -185,6 +208,14 @@ pub(crate) struct Pick {
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Record {
+    #[serde(skip)]
+    lease: Option<String>,
+    #[serde(default)]
+    moves: Vec<host::Move>,
+    #[serde(default)]
+    pending_action: String,
+    #[serde(default)]
+    computer_action: bool,
     #[serde(default)]
     changes: changes::Ledger,
     run: Run,
@@ -248,6 +279,8 @@ impl Record {
             inputs,
             ..Default::default()
         };
+        r.run.thread_id = r.run.id.clone();
+        r.run.parent_id = input.parent_id;
         r.run.note("已收到目标");
         Ok(r)
     }
@@ -396,6 +429,14 @@ fn list(data: &Path) -> Res<Vec<Run>> {
                 Ok(())
             })?
         }
+        storage::correct_legacy(&mut r.run);
+        if !r.pending_action.is_empty() {
+            r.run.error = format!(
+                "{}的结果待核对。请先检查目标，避免重复执行。",
+                r.pending_action
+            );
+            r.run.outcome = "unverified".into();
+        }
         out.push(r.run);
     }
     Ok(out)
@@ -524,6 +565,127 @@ async fn confirm(app: &AppHandle, r: &Run) -> Res<()> {
     }
     Ok(())
 }
+// Only user-visible previous turns, never source payloads or approvals. Stop
+// when a parent has been deleted or the configured recipient changed.
+fn conversation(data: &Path, r: &Record) -> Res<Vec<serde_json::Value>> {
+    let mut out = vec![];
+    if r.run.parent_id.is_empty() || !r.grant.is_empty() {
+        return Ok(out);
+    }
+    let c = db(data)?;
+    let mut id = r.run.parent_id.clone();
+    for _ in 0..6 {
+        if id.is_empty() {
+            break;
+        }
+        let Ok(old) = get(&c, &id) else { break };
+        if !old.grant.is_empty()
+            || (!old.run.thread_id.is_empty() && old.run.thread_id != r.run.thread_id)
+        {
+            break;
+        }
+        if let Some(d) = old.run.destination.as_ref() {
+            if !r
+                .run
+                .destination
+                .as_ref()
+                .is_some_and(|v| d.choice == v.choice && d.binding == v.binding)
+            {
+                break;
+            }
+        } else if old.run.storage.is_none() {
+            break;
+        }
+        out.push(serde_json::json!({"request":old.run.goal.chars().take(500).collect::<String>(),
+            "response":old.run.answer.chars().take(1350).collect::<String>(),"status":old.run.status,
+            "outcome":old.run.outcome,"moves":old.moves.len()}));
+        id = old.run.parent_id;
+    }
+    out.reverse();
+    Ok(out)
+}
+fn bind_parent(data: &Path, r: &mut Record) -> Res<bool> {
+    if r.run.parent_id.is_empty() {
+        return Ok(false);
+    }
+    let previous = get(&db(data)?, &r.run.parent_id)?;
+    if !previous.grant.is_empty() || matches!(previous.run.status.as_str(), "running" | "applying")
+    {
+        return Err("请先完成或停止前一轮工作。".into());
+    }
+    r.run.thread_id = if previous.run.thread_id.is_empty() {
+        previous.run.id.clone()
+    } else {
+        previous.run.thread_id.clone()
+    };
+    r.run.created = r.run.created.max(previous.run.created.saturating_add(1));
+    r.run.updated = r.run.created;
+    Ok(previous.run.storage.is_some() || storage::intent(&previous.run.goal, false))
+}
+pub(crate) fn requires_observation(goal: &str) -> bool {
+    let s = goal.to_lowercase();
+    if ["如何", "教程", "什么是", "怎么查", "解释", "how to"]
+        .iter()
+        .any(|k| s.contains(k))
+    {
+        return false;
+    }
+    storage::intent(&s, false)
+        || [
+            "本机磁盘",
+            "外接磁盘",
+            "外接硬盘",
+            "查询本机",
+            "查看本机",
+            "电脑上",
+            "我的磁盘",
+            "下载文件夹",
+            "写入备忘录",
+            "在备忘录",
+            "打开网页",
+            "运行命令",
+            "执行命令",
+            "运行终端",
+            "当前窗口",
+            "电脑的磁盘",
+            "磁盘容量",
+            "本机的硬盘",
+            "我的硬盘",
+            "这台电脑",
+            "我的电脑",
+            "查看桌面",
+            "打开浏览器",
+            "新建备忘录",
+            "移动文件",
+            "运行脚本",
+            "终端执行",
+            "current window",
+            "my hard drive",
+            "my computer",
+            "this mac",
+            "run command",
+            "my disk",
+        ]
+        .iter()
+        .any(|k| s.contains(k))
+}
+fn measure(mut r: Record) -> Record {
+    match storage::read() {
+        Ok(d) => {
+            r.run.answer = d.answer(&r.run.goal);
+            r.run.storage = Some(d);
+            r.run.finish("done");
+            r.run.outcome = "verified".into();
+            r.run.note("已读取启动磁盘 · 1 次本机查询，未调用模型");
+        }
+        Err(e) => {
+            r.run.finish("failed");
+            r.run.error = e;
+            r.run.note("未能读取本机容量");
+        }
+    }
+    r
+}
 #[tauri::command]
 pub(crate) async fn work_create(
     state: State<'_, AppState>,
@@ -538,19 +700,52 @@ pub(crate) async fn work_create(
             .map(|k| picks.get(k).cloned().ok_or("请重新选择材料。"))
             .collect::<Result<Vec<_>, _>>()?
     };
-    let destination = Destination::approved(&state, input.destination.as_ref(), None)?;
+    let request_full = input.computer_full;
+    let choice = input.destination.clone();
     let mut r = Record::new(input, sources)?;
+    let follow = bind_parent(&state.data_dir, &mut r)?;
+    if storage::intent(&r.run.goal, follow)
+        && r.inputs.is_empty()
+        && r.context.is_empty()
+        && r.research.attachments.is_empty()
+    {
+        let data = state.data_dir.clone();
+        return tauri::async_runtime::spawn_blocking(move || {
+            let record = measure(r);
+            insert(&data, &record)?;
+            Ok(record.run)
+        })
+        .await
+        .map_err(|_| BUSY)?;
+    }
+    let destination = Destination::approved(&state, choice.as_ref(), None)?;
     r.run.destination = Some(destination);
     r.authorization_generation = state.workspace_generation.load(Ordering::SeqCst);
     r.research.scope(&state)?;
     r.research.verify(&state.data_dir, &[])?;
+    if request_full {
+        if r.run.full || r.run.read_only {
+            return Err("请仅选择一种授权方式。".into());
+        }
+        r.lease = Some(host::authorize(&app, &r).await?);
+        if r.authorization_generation != state.workspace_generation.load(Ordering::SeqCst) {
+            host::work_access_revoke(r.run.thread_id.clone())?;
+            return Err(CHANGED.into());
+        }
+        r.run.note("完全授权 · 仅当前本机工作对话");
+    }
     if r.run.full {
         confirm(&app, &r.run).await?;
         drop(r.write_scope(&state)?);
         r.run.note("已授权本次工作自动执行选定操作");
     }
     let data = state.data_dir.clone();
-    insert(&data, &r)?;
+    if let Err(e) = insert(&data, &r) {
+        if r.lease.is_some() {
+            host::work_access_revoke(r.run.thread_id.clone())?;
+        }
+        return Err(e);
+    }
     let run = r.run.clone();
     launch(app, data, r);
     Ok(run)
@@ -628,6 +823,17 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
             if get(&db(&data)?, id)?.generation != key {
                 return Err(CHANGED.into());
             }
+            let host = if external.is_none() {
+                Some(host::Host::new(
+                    app.clone(),
+                    &data,
+                    &r,
+                    cancel.clone(),
+                    conversation(&data, &r)?,
+                )?)
+            } else {
+                None
+            };
             tokio::time::timeout(
                 Duration::from_secs(610),
                 crate::work_agent::run(
@@ -639,6 +845,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                     r.zone.clone(),
                     cancel.clone(),
                     external.as_ref(),
+                    host.as_ref(),
                     &r.research,
                     r.run.destination.as_ref().ok_or(SERVICE_CHANGED)?,
                     progress,
@@ -664,7 +871,11 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
             match result {
                 Err(e) => {
                     run.finish("failed");
-                    run.error = e;
+                    run.error = if cur.computer_action {
+                        format!("{e} 请先核对已经执行的电脑操作。")
+                    } else {
+                        e
+                    };
                     run.note("工作未完成");
                 }
                 Ok(draft) => {
@@ -685,9 +896,35 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                         run.error = "独立复核未完整返回，请核对依据。本次不会自动写入。".into();
                         run.note("复核不完整，已关闭自动执行");
                     }
+                    if !run.items.is_empty() && matches!(draft.outcome, "unverified" | "partial") {
+                        run.disarm();
+                        run.outcome = draft.outcome.into();
+                        if run.error.is_empty() {
+                            run.error =
+                                "部分结果未核实，已暂停自动执行。请先检查草稿和目标状态。".into();
+                        }
+                    }
                     if run.items.is_empty() {
-                        run.finish("done");
-                        run.note("已完成查证");
+                        let outcome = draft.outcome;
+                        if outcome == "unverified" || outcome == "partial" {
+                            run.finish("failed");
+                            run.error = if outcome == "partial" {
+                                "只完成了部分步骤，请核对操作结果。"
+                            } else {
+                                "尚未取得可核实的结果。请检查工具或权限后继续。"
+                            }
+                            .into();
+                            run.outcome = outcome.into();
+                            run.note("未完成全部查证");
+                        } else {
+                            run.finish("done");
+                            run.outcome = outcome.into();
+                            run.note(match outcome {
+                                "verified" => "已核实来源",
+                                "executed" => "操作已回读",
+                                _ => "已回答",
+                            });
+                        }
                     } else {
                         if (!run.sources.is_empty() || !cur.research.space.is_empty())
                             && run.items.iter().any(|item| item.references.is_empty())
@@ -801,6 +1038,9 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
                 {
                     return Err(CHANGED.into());
                 }
+                if !r.pending_action.is_empty() || r.computer_action {
+                    return Err("已有电脑操作记录，请核对目标后在本对话继续，避免重复执行。".into());
+                }
                 r.verify_external(data)?;
                 // Legacy runs and new external requests have no original binding.
                 // Only an explicit resume for the displayed service can create it.
@@ -877,7 +1117,8 @@ fn redirect(r: &mut Record, revision: u64, goal: Option<String>, skip: &[usize])
     }
     if let Some(text) = goal {
         let text = text.trim();
-        if !skip.is_empty()
+        if r.computer_action
+            || !skip.is_empty()
             || !run.items.is_empty()
             || !matches!(run.status.as_str(), "paused" | "failed")
             || text.is_empty()
@@ -927,9 +1168,13 @@ pub(crate) fn work_redirect(
 
 #[tauri::command]
 pub(crate) fn work_delete(state: State<'_, AppState>, id: String) -> Res<()> {
+    let record = get(&db(&state.data_dir)?, &id)?;
     let count=db(&state.data_dir)?.execute("DELETE FROM runs WHERE id=? AND json_extract(record,'$.changes.pending') IS NULL AND json_extract(record,'$.run.status') NOT IN ('running','applying')",[id]).map_err(|_|BUSY)?;
     if count != 1 {
         return Err("请先停止工作。".into());
+    }
+    if !record.run.thread_id.is_empty() {
+        host::work_access_revoke(record.run.thread_id)?;
     }
     Ok(())
 }
@@ -1296,7 +1541,7 @@ pub(crate) fn request_with_key(
     if !grant.work || grant.id.is_empty() {
         return Err(Denied);
     }
-    let summary = |r: &Run| json!({"id":r.id,"goal":r.goal,"status":r.status,"updated":r.updated,"requiresApproval":r.status=="paused"});
+    let summary = |r: &Run| json!({"id":r.id,"goal":r.goal,"status":r.status,"outcome":r.outcome,"updated":r.updated,"requiresApproval":r.status=="paused"});
     match op {
         "work_create" => {
             let mut r = Record::new(

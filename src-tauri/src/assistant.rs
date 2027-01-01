@@ -882,7 +882,7 @@ pub fn begin_with_reading(
     requested_web_access: Option<WebAccess>,
     options: &mut memory::Options,
 ) -> Result<Started, String> {
-    if !["keyword", "hybrid", "rerank"].contains(&requested_mode) {
+    if !["keyword", "hybrid", "rerank", "deep", "bridges"].contains(&requested_mode) {
         return Err("未知检索方式".into());
     }
     let _permit = maintenance::mutation(data)?;

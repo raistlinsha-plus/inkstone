@@ -16,7 +16,7 @@ fn main() {
         };
         let mut objects = Vec::new();
         println!("cargo:rerun-if-changed=native/aji.h");
-        for source in ["native/media.m", "native/window_lifecycle.m", "native/motuan.m", "native/document_pdf.m", "native/work_desktop.m"] {
+        for source in ["native/media.m", "native/window_lifecycle.m", "native/motuan.m", "native/document_pdf.m", "native/work_desktop.m", "native/work_computer.m"] {
             println!("cargo:rerun-if-changed={source}");
             let object = out
                 .join(std::path::Path::new(source).file_stem().unwrap())
@@ -51,6 +51,7 @@ fn main() {
             "AppKit",
             "ApplicationServices",
             "Carbon",
+            "WebKit",
             "PDFKit",
             "Foundation",
             "Vision",

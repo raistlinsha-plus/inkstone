@@ -2,29 +2,24 @@
 
 **Mac 上的本地书房。** 摊开一本 EPUB，边读边写 Markdown 笔记。让 AI 对照资料回答，点开引用核对原文，再把下一步排进日历。
 
-**[下载 Mac 版 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
+**[下载 Mac 版 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [免安装试问两篇笔记](https://raistlinsha-plus.github.io/inkstone/zh.html#photo) · [完整功能](PRODUCT.md) · [用户手册](USER-MANUAL.zh-CN.md) · [English](../README.md)
 
-Apple Silicon · macOS 13+ · [构建 10357](DELIVERY-v4.9.3.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
+Apple Silicon · macOS 13+ · [构建 10358](DELIVERY-v4.9.4.md) · 临时签名，未经 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
-## Inkstone 4.9.3 · 通知又改了，日历里只留一场
+## Inkstone 4.9.4 · 问完之后，接着做
 
-打开 **AI 助手 → 工作**，选「比较资料」，加入两份确认函。需要查旧笔记时，勾选「检索当前空间」。可以从这个问题开始。
+打开 **AI 助手 → 工作**，输入「本机的磁盘容量情况」，再问「还能存下 30 GB 吗？」。两次都直接读取这台 Mac 的启动磁盘，不用配置模型。容量条显示读取时间和可用空间。
 
-> 读书会改期了。对照上次的安排和新确认函，把变动、依据和需要我确认的地方列成表。先别写入。
+- **接着问。** 在同一条工作里追加要求、插话或停止。展开步骤查看用过的工具，点开来源回读原文。
+- **沿线索找原文。** 想知道项目为什么延期？试试「本地多跳」，从会议纪要里的事项编号找到另一篇笔记。需要进一步核对时可选择多轮重排。
+- **让 Mac 动手。** 默认逐步确认。选定模型后，可以让它查看窗口、在临时浏览器里操作网页，或在指定目录执行命令。仅对可信工作开启「完全授权」，它可以直接改动空间外的文件、联网及操作应用。可在标题栏收回，按 ⌃⌥⌘. 急停。
+- **查证和执行分别授权。** CLI 与 MCP 新增本地多跳检索，沿用连接的文档范围。外部连接无法取得工作对话的电脑授权。
 
-- **查旧资料。** 从问答带入选段和勾选的出处。工作可在授权空间里分头找线索，回到原文核对。需要第二遍检查时，打开独立复核。
-- **改已有安排。** 在已完成工作的记录里选中原任务或日程，查看前后差异，再确认更正。之后手改的内容会保留。原文有变化时可重新核对。
-- **下次接着用。** 把步骤、所需材料类型和输出格式存为模板。到期后提醒你重新选材，授权只对当次工作生效。
-- **问答和工作各有历史。** 从回答转到工作，带上本次需要的文字。运行时可以切回文档，回来查看步骤和结果。
-- **授权按本次工作生效。** 默认「确认后执行」。也可以选择「仅分析」，或选择「授权自动执行」，勾选允许自动执行的操作，在系统对话框确认。随时可以撤回。
-- **外部工具按连接授权。** Mac 安装包内置 CLI 与 MCP。连接默认只读，可单独允许提交待批准的只读工作。[接入步骤](EXTERNAL-TOOLS.zh-CN.md)
-- **任务页更清爽。** 异常日历块收进「来源提示」，可以打开原文、选择不再提醒或恢复提醒。
+![工作对话中的启动盘容量，示例数据](assets/v494/work-zh-CN.png)
 
-![示例数据演示一次工作中的四种交付选项](assets/v493/work-review-zh-CN.png)
-
-*界面演示使用合成资料，工作结果随模型而异。*
+[在对话中核对原文，查看示例](assets/v494/sources-zh-CN.png) · [授权范围、限制与示例](DELIVERY-v4.9.4.md)
 
 ## 从书架到初稿
 
@@ -90,7 +85,7 @@ Apple Silicon · macOS 13+ · [构建 10357](DELIVERY-v4.9.3.md) · 临时签名
 - **在原处管理问答。** 会话行末可以改名或删除。点「修改问题」就地改写，重新发送会保留原来的回答和分支。问答里的 Mermaid 图表兼容常用换行写法。[修改历史问题](USER-MANUAL.zh-CN.md#edit-question)
 - **在问答里读网页。** 贴入公开 HTTPS 链接和问题，发送前核对域名，回答后展开来源。贴入 GitHub 公开仓库首页，可读取仓库信息、最新正式发布、README 和根目录。直读链接需要问答模型，无需搜索密钥。[查看范围与限制](USER-MANUAL.zh-CN.md#direct-links)
 - **在甘特图里拖动排期。** 拖动时预览落点日期，拖行首排序，在已有计划的空白处平移时间轴。也可以用键盘操作，按 Esc 取消，保存后可撤销。[查看操作方法](USER-MANUAL.zh-CN.md#gantt)
-- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.3.md)
+- **从 4.0 升级？** 这次还带来了书桌、带出处的摘录、选区改写、多篇起草、旧稿对照和备份恢复预演。[查看完整升级说明](DELIVERY-v4.9.4.md)
 
 ## 砚台可以做什么
 
@@ -125,7 +120,7 @@ Apple Silicon · macOS 13+ · [构建 10357](DELIVERY-v4.9.3.md) · 临时签名
 在运行 macOS 13 或以上版本的 Apple Silicon Mac 上准备 Apple 命令行开发工具、Node **24.14.0**、npm **11.9.0** 和 Rust **1.99.1**，然后运行下面的命令。[工具版本](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.3 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.4 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop

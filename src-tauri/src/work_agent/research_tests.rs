@@ -333,3 +333,139 @@ async fn no_tool_service_gets_one_scoped_lookup_and_marks_skipped_review() {
     assert!(!draft.answer.contains("未取得"));
     assert!(draft.answer.contains("未能完成独立复核"));
 }
+
+#[tokio::test]
+async fn sag2_work_rescores_the_shared_pool_without_out_of_scope_text() {
+    let (dir, state, server) = setup().await;
+    let ws = fixtures(
+        dir.path(),
+        "范围内",
+        &[
+            ("纪要", "本次发布暂缓。阻塞项见 INC-047。"),
+            ("缺陷", "INC047，缺少图片。复测批次为 B318。"),
+            ("回归", "B318，记录审核通过。"),
+        ],
+    );
+    let _unrelated = fixtures(
+        dir.path(),
+        "其他空间",
+        &[("合同", "本次发布 INC047 未授权项目。")],
+    );
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let cfg = {
+        let mut cfg = state.settings.lock().unwrap();
+        cfg.rerank.enabled = true;
+        cfg.rerank.strict = true;
+        cfg.rerank.endpoint = format!("{}/rerank", cfg.chat.base_url);
+        cfg.rerank.model = "mock-rank".into();
+        cfg.clone()
+    };
+    let cancel = AtomicBool::new(false);
+    let scope = Research {
+        space: ws.root.to_string_lossy().into_owned(),
+        deep: true,
+        services: Some(research::Services {
+            rerank: cfg.rerank.endpoint,
+            rerank_model: cfg.rerank.model,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mut model = Model::new(&state, &cancel).unwrap();
+    model.research = Some(&scope);
+    let mut investigation = research::Investigation::default();
+    let mut corpus = Corpus::default();
+    let run = investigation.retrieve(
+        vec!["这次发布为什么延期，后来解决了吗？".into()],
+        &scope,
+        &model,
+        &mut corpus,
+        3200,
+        &|_| {},
+    );
+    let mock = async {
+        for n in 1..=3 {
+            let (s, b) = receive(&server).await;
+            let docs = b["documents"].as_array().unwrap();
+            assert_eq!(docs.len(), n, "{b}");
+            let prompt = b["query"].as_str().unwrap();
+            assert_eq!(prompt.contains("INC-047"), n > 1);
+            assert_eq!(prompt.contains("B318"), n > 2);
+            assert!(!b.to_string().contains("未授权项目"));
+            assert!(!b.to_string().contains(&scope.space));
+            let scores = (0..n)
+                .map(|i| json!({"index":i,"relevance_score":0.95}))
+                .collect::<Vec<_>>();
+            reply(s, 200, json!({"results":scores})).await;
+        }
+    };
+    let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(12), async {
+        tokio::join!(run, mock)
+    })
+    .await
+    .unwrap();
+    let result = result.unwrap();
+    assert!(
+        result.contains("审核通过") && result.contains("2:B318"),
+        "{result}"
+    );
+    assert_eq!(model.hits.lock().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn sag2_a_broken_judge_cannot_silently_pass_strict_mode() {
+    let (dir, state, server) = setup().await;
+    let ws = fixtures(
+        dir.path(),
+        "测试",
+        &[
+            ("纪要", "发布暂停，见 INC047。"),
+            ("退回记录", "INC047 验收退回。"),
+        ],
+    );
+    *state.workspace.lock().unwrap() = Some(ws);
+    let cancel = AtomicBool::new(false);
+    for strict in [true, false] {
+        {
+            let mut cfg = state.settings.lock().unwrap();
+            cfg.rerank.enabled = true;
+            cfg.rerank.strict = strict;
+            cfg.rerank.endpoint = format!("{}/rerank", cfg.chat.base_url);
+            cfg.rerank.model = "mock-rank".into();
+        }
+        let run = crate::search_guarded(
+            &state,
+            "发布",
+            None,
+            true,
+            Some("deep"),
+            &cancel,
+            None,
+            None,
+            None,
+            None,
+        );
+        let mock = async {
+            let (s, _) = receive(&server).await;
+            reply(s, 200, json!({"results":[]})).await;
+        };
+        let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(8), async {
+            tokio::join!(run, mock)
+        })
+        .await
+        .unwrap();
+        let r = result.unwrap();
+        assert_eq!(r.retrieval_mode, "bridges");
+        assert!(r.warning.is_some());
+        assert_eq!(r.evidence_count, if strict { 0 } else { 1 });
+        assert_eq!(
+            r.rerank_status,
+            if strict {
+                "strict-unavailable"
+            } else {
+                "fallback"
+            }
+        );
+        assert!(r.results.iter().all(|h| h.rerank_score.is_none()));
+    }
+}

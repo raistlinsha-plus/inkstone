@@ -1,9 +1,10 @@
 # Known limitations
 
-**[Inkstone 4.9.3 · Mac build 10357](DELIVERY-v4.9.3.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.9.4 · Mac build 10358](DELIVERY-v4.9.4.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
 
+- **Full access.** A trusted local thread can execute arbitrary shell commands as the current user, including destructive and network actions. Keep it off for untrusted content. The temporary browser uses a fresh session. Some windows lack accessible controls. A receipt does not prove a remote change.
 - **Verification.** Two-provider blind evaluations and a full native Accessibility matrix are outstanding. Corrections are limited to linked objects and supported note passages.
-- **Work.** Selected excerpts may be sent to the configured provider. Allow automation is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Work history stays on the device and is outside portable library backups. See [Work limits](DELIVERY-v4.9.3.en.md).
+- **Work.** Selected excerpts may be sent to the configured provider. Allow automation is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Work history stays on the device and is outside portable library backups. See [Work limits](DELIVERY-v4.9.4.en.md).
 - **EPUB.** Use unencrypted, reflowable text books. Reader layout, navigation and illustration support depend on the book. Embedded scripts, online assets and exact fixed layouts are outside this reader. Keep the original file.
 - **Two panes.** Edit two texts in one space or consult a read-only snapshot from another. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.
 - **Personal planning.** Your own tasks and events work without a space. Document tasks depend on access to their source. A missing or changed source can block a write.

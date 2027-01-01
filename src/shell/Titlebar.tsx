@@ -84,8 +84,8 @@ export default function Titlebar({
             <h3>{t("此版本的变化", "In this version")}</h3>
             <p>
               {t(
-                "在文档侧栏浏览空间与目录，从书架继续阅读。问答与迷你助手共享草稿，在设置中搜索、检测并添加模型。",
-                "Browse spaces and folders, resume reading on the Bookshelf and take your chat draft into the mini assistant. Find, test and add models in Settings.",
+                "在工作对话里连续追问，查看每一步的依据。输入「本机的磁盘容量情况」即可离线查看容量。查资料时可沿原文线索继续检索，操作 Mac 时可逐步确认或为当前对话开启完全授权。",
+                "Follow up in Work, inspect sources and try “Free disk space?” offline. Trace connections across notes. Approve Mac actions individually or grant full access to a trusted thread.",
               )}
             </p>
             {/Mac/i.test(navigator.platform) && (

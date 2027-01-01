@@ -11,6 +11,10 @@ typedef bool (*InkCurrent)(uint64_t);
 // so an unresponsive target cannot prevent delivery of the stop shortcut.
 static EventHotKeyRef emergency;
 static EventHandlerRef handler;
+// Share this chord with work sessions. All modifications are on the main queue.
+extern void inkstone_work_emergency_stop(void);
+static unsigned workGuards;
+static id workSleep, workSession, workScreen, workLock;
 static uint64_t active;
 static InkStop onStop;
 static id resigned, keyLost, sleeping, sessionChanged, screensOff;
@@ -25,8 +29,7 @@ bool ink_desktop_trusted(bool prompt) {
 static void releaseShortcut(uint64_t epoch) {
     if (active != epoch || !epoch) return;
     active = 0;
-    if (emergency) UnregisterEventHotKey(emergency);
-    emergency = NULL;
+    if (emergency && !workGuards) { UnregisterEventHotKey(emergency); emergency = NULL; }
     if (resigned) [NSNotificationCenter.defaultCenter removeObserver:resigned];
     if (keyLost) [NSNotificationCenter.defaultCenter removeObserver:keyLost];
     NSNotificationCenter *center = NSWorkspace.sharedWorkspace.notificationCenter;
@@ -44,12 +47,56 @@ void ink_desktop_disarm(uint64_t epoch) {
 
 static OSStatus shortcutPressed(EventHandlerCallRef caller, EventRef event, void *unused) {
     EventHotKeyID key = {0};
-    if (!active || !onStop ||
-        GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
+    if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
                           sizeof key, NULL, &key) != noErr ||
         key.signature != shortcut.signature || key.id != shortcut.id) return eventNotHandledErr;
-    onStop(active);
+    if (active && onStop) onStop(active);
+    if (workGuards) inkstone_work_emergency_stop();
     return noErr;
+}
+
+static bool registerEmergency(void) {
+    if (emergency) return true;
+    EventTypeSpec event = {kEventClassKeyboard, kEventHotKeyPressed};
+    if (!handler && InstallApplicationEventHandler(shortcutPressed, 1, &event, NULL,
+                                                    &handler) != noErr) return false;
+    return RegisterEventHotKey(kVK_ANSI_Period, controlKey | optionKey | cmdKey,
+                               shortcut, GetApplicationEventTarget(), kEventHotKeyExclusive,
+                               &emergency) == noErr;
+}
+
+bool ink_computer_guard(void) {
+    __block bool ok = false;
+    void (^acquire)(void) = ^{
+        if (!registerEmergency()) return;
+        ok = true;
+        if (workGuards++ != 0) return;
+        NSNotificationCenter *center = NSWorkspace.sharedWorkspace.notificationCenter;
+        NSOperationQueue *main = NSOperationQueue.mainQueue;
+        void (^interrupt)(NSNotification *) = ^(NSNotification *note) {
+            if (workGuards) inkstone_work_emergency_stop();
+        };
+        workSleep = [center addObserverForName:NSWorkspaceWillSleepNotification object:nil queue:main usingBlock:interrupt];
+        workSession = [center addObserverForName:NSWorkspaceSessionDidResignActiveNotification object:nil queue:main usingBlock:interrupt];
+        workScreen = [center addObserverForName:NSWorkspaceScreensDidSleepNotification object:nil queue:main usingBlock:interrupt];
+        workLock = [NSDistributedNotificationCenter.defaultCenter addObserverForName:@"com.apple.screenIsLocked"
+                      object:nil queue:main usingBlock:interrupt];
+    };
+    if (NSThread.isMainThread) acquire(); else dispatch_sync(dispatch_get_main_queue(), acquire);
+    return ok;
+}
+
+void ink_computer_unguard(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!workGuards || --workGuards) return;
+        NSNotificationCenter *center = NSWorkspace.sharedWorkspace.notificationCenter;
+        [center removeObserver:workSleep];
+        [center removeObserver:workSession];
+        [center removeObserver:workScreen];
+        [NSDistributedNotificationCenter.defaultCenter removeObserver:workLock];
+        workSleep = workSession = workScreen = workLock = nil;
+        if (emergency && !active) { UnregisterEventHotKey(emergency); emergency = NULL; }
+    });
 }
 
 static BOOL foreground(void) {
@@ -65,12 +112,7 @@ bool ink_desktop_arm(uint64_t epoch, InkStop stop, InkCurrent current) {
     dispatch_sync(dispatch_get_main_queue(), ^{
         if (!current(epoch) || !foreground()) return;
         if (active) releaseShortcut(active);
-        EventTypeSpec event = {kEventClassKeyboard, kEventHotKeyPressed};
-        if (!handler && InstallApplicationEventHandler(shortcutPressed, 1, &event, NULL,
-                                                        &handler) != noErr) return;
-        if (RegisterEventHotKey(kVK_ANSI_Period, controlKey | optionKey | cmdKey,
-                               shortcut, GetApplicationEventTarget(), kEventHotKeyExclusive,
-                               &emergency) != noErr) return;
+        if (!registerEmergency()) return;
         active = epoch;
         onStop = stop;
         void (^cancel)(NSNotification *) = ^(NSNotification *n) {

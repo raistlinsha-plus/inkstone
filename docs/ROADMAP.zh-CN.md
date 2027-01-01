@@ -1,12 +1,12 @@
 # 砚台产品路线图
 
-**[GitHub 正式版 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · Mac 构建 10357** · [English](ROADMAP.md) · [开发历程](HISTORY.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [历史规划](#历史规划)
+**[GitHub 正式版 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac 构建 10358** · [English](ROADMAP.md) · [开发历程](HISTORY.zh-CN.md) · [逐版变更](../CHANGELOG.md) · [历史规划](#历史规划)
 
-Mac 应用要求 Apple Silicon 和 macOS 13 或更高版本，采用 ad hoc 临时签名，未经 Apple 公证。[安装说明](QUICKSTART.md) · [4.9.3 操作指南](DELIVERY-v4.9.3.md)
+Mac 应用要求 Apple Silicon 和 macOS 13 或更高版本，采用 ad hoc 临时签名，未经 Apple 公证。[安装说明](QUICKSTART.md) · [4.9.4 操作指南](DELIVERY-v4.9.4.md)
 
-## 4.9.3 已经可以做什么
+## 4.9.4 已经可以做什么
 
-上一版 GitHub 正式版是 4.9.2。下表列出各项变化最初出现的阶段。[开发历程](HISTORY.zh-CN.md)逐版说明了这些变化的来由。
+上一版 GitHub 正式版是 4.9.3。下表列出各项变化最初出现的阶段。[开发历程](HISTORY.zh-CN.md)逐版说明了这些变化的来由。
 
 | 阶段 | 已经可以使用 | 使用边界 |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Mac 应用要求 Apple Silicon 和 macOS 13 或更高版本，采用 ad hoc 临�
 | [4.9.1](DELIVERY-v4.9.1.md) · GitHub 10355 | 文档空间目录、一级书架、迷你助手和批量选模型。 | 移出书架只改变可见性，备份原书须导入副本。 |
 | [4.9.2](DELIVERY-v4.9.2.md) · GitHub 10356 | 问答和工作、按次授权、CLI 与 MCP、可关闭的来源提示。 | 电脑操作限 Mac 文本编辑的指定空白窗口。 |
 | [4.9.3](DELIVERY-v4.9.3.md) · GitHub 10357 | 工作可检索授权空间、复核原文、维护原任务和日程、存模板。 | 自动执行按次授权。 |
+| [4.9.4](DELIVERY-v4.9.4.md) · GitHub 10358 | 工作对话与电脑操作 · SAG2 | 电脑权限绑定本机当前对话。 |
 
 ## 后续计划
 

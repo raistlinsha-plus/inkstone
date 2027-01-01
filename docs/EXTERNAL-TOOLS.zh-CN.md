@@ -2,7 +2,7 @@
 
 [English](EXTERNAL-TOOLS.en.md) · [中文操作手册](USER-MANUAL.zh-CN.md)
 
-Inkstone 4.9.3 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
+Inkstone 4.9.4 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
 
 ## 选好授权范围
 
@@ -120,3 +120,15 @@ Remove-Item Env:INKSTONE_CLI_TOKEN, Env:INKSTONE_SPACE
 ```
 
 [只读实验脚本](../examples/work/evidence.py) 可分别读取公开 GitHub 发布表前两页或用已配置的本机 MCP 搜索。结果只输出到终端，请检查后再决定是否贴到工作里。
+
+## 本地多跳检索
+
+沿用当前连接的可读范围。检索不调用重排服务或聊天模型，不能操作电脑。
+
+```sh
+"$cli" deep_search --query "展览为什么改期"
+```
+
+MCP `inkstone_deep_search` · `{"query":"INC-047"}`
+
+返回 `mode=bridges`，可从 `via` 找到检索线索，按 `ref` 读取对应版本原文。

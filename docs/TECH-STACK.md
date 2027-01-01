@@ -1,10 +1,10 @@
 # 砚台 Inkstone 技术栈与版本演进
 
-**[4.9.3 正式版 · Mac 构建 10357](DELIVERY-v4.9.3.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
+**[4.9.4 正式版 · Mac 构建 10358](DELIVERY-v4.9.4.md)** · [用户手册](USER-MANUAL.zh-CN.md) · [开发历程](HISTORY.zh-CN.md) · [工具链版本](../toolchain.json)
 
-## 4.9.3 · 工作执行与本机连接
+## 4.9.4 · 电脑工具与查证
 
-工作调度与写入回读位于 Rust 的 `work` 模块。模型循环仅能调用只读工具。SQLite 保存运行状态与操作回执，自动权限绑定进程和本次工作。CLI 与 MCP stdio 共享 `external_access` 的空间及连接校验。Mac 端用辅助功能访问用户指定的空白文本编辑窗口。
+`work/host.rs` 在本机校验对话、授权和停止状态。`work_computer` 连接辅助功能和临时 WebKit 会话。`work/storage.rs` 独立读取磁盘容量。`retrieval/sag2` 负责多跳检索和可选多轮重排。外部工具按连接检查授权，仅提供本地多跳。
 
 ## 4.9.1 · 文件视图与书架
 
@@ -26,7 +26,7 @@ EPUB 文件和书架按同一书籍 ID 读取。旧隐藏记录保持不可见�
 
 ## 4.7 · 运行边界和验证
 
-仍使用 React、TypeScript、Vite、Tauri、Rust 和 SQLite。未引入新运行时。语言包和三个面板按需加载，业务层通过类型化命令访问桌面能力。目录写事务负责受管文件最终复核，草稿锁保护恢复副本，网页搜索权限按轮保存并在请求前复核。详见[架构与诊断](ARCHITECTURE-4A.zh-CN.md)及[操作说明](DELIVERY-v4.9.3.md)。
+仍使用 React、TypeScript、Vite、Tauri、Rust 和 SQLite。未引入新运行时。语言包和三个面板按需加载，业务层通过类型化命令访问桌面能力。目录写事务负责受管文件最终复核，草稿锁保护恢复副本，网页搜索权限按轮保存并在请求前复核。详见[架构与诊断](ARCHITECTURE-4A.zh-CN.md)及[操作说明](DELIVERY-v4.9.4.md)。
 
 ## 4.0 · 比较、草稿与保存
 
@@ -101,7 +101,7 @@ EPUB 文件和书架按同一书籍 ID 读取。旧隐藏记录保持不可见�
 
 `toolchain.json` 固定 Node.js 24.14.0、npm 11.9.0、Rust 1.99.1 和默认目标 `aarch64-apple-darwin`。Rust 工程采用 2021 edition，桌面应用和命令行工具同属 `src-tauri/Cargo.toml` 声明的工作区。前端由 TypeScript 编译检查、Vite 生成静态资源，桌面端由 Tauri 加载。安装好的 Mac 应用使用系统 WebKit，日常运行无需另开 Node.js 开发服务器。
 
-`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.9.3 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
+`src-tauri/tauri.conf.json` 指定应用标识 `local.inkstone.desktop`、系统最低版本 macOS 13.0 和打包资源。v4.9.4 发布源码和 Apple Silicon Mac 磁盘映像。应用使用 ad hoc 临时签名，未经 Apple 公证，首次打开可能被系统阻止。Windows 11 x64 仍属工程候选。安装包可用性需按平台分别验证。
 
 以下组件版本取自两份锁文件。前端文件从 `src` 起算，原生模块从 `src-tauri/src` 起算。定位构建入口可看根目录 `package.json` 与 `scripts/desktop.mjs`。
 

@@ -43,11 +43,14 @@ export function modelChoice({
   return { model, address, ...(reference && { reference }) };
 }
 export interface WorkInput {
-  destination: ModelChoice;
+  destination?: ModelChoice;
+  parentId?: string;
+  computerFull?: boolean;
   research?: {
     space?: string;
     attachments: WorkAttachment[];
     review?: boolean;
+    deep?: boolean;
     services?: SearchServices;
   };
   goal: string;
@@ -70,6 +73,18 @@ export interface WorkItem {
   references?: number[];
 }
 export interface Run {
+  threadId?: string;
+  parentId?: string;
+  outcome?:
+    "answered" | "verified" | "executed" | "partial" | "unverified" | "stopped";
+  storage?: {
+    total: number;
+    free: number;
+    used: number;
+    sampledAt: number;
+    scope: string;
+  } | null;
+  undoMove?: boolean;
   destination?: (ModelChoice & { name?: string }) | null;
   watching?: boolean;
   duplicates?: number[];
@@ -113,6 +128,9 @@ export type Control =
 
 export const workApi = {
   list: () => invoke("work_list"),
+  access: () => invoke("work_access_status"),
+  revoke: (threadId: string) => invoke("work_access_revoke", { threadId }),
+  undoMove: (id: string) => invoke("work_undo_move", { id }),
   poll: (known: [string, number][]) => invoke("work_poll", { known }),
   redirect: ({ id, revision }: Run, goal: string | null, skip: number[]) =>
     invoke("work_redirect", { id, revision, goal, skip }),

@@ -1,9 +1,18 @@
 import { SaveRecipe } from "./Recipes";
 import { useState, useMemo } from "react";
 import { answerEntries, mergePassages } from "./research";
-import { EvidenceDialog } from "./WorkEvidence";
+import { EvidencePane, ThreadView, StorageMeter } from "./ThreadView";
+import {
+  processing,
+  threadId,
+  outcomeLabel,
+  retryStorage,
+} from "./workThreads";
 import {
   ArrowRight,
+  BookOpen,
+  MoreHorizontal,
+  History,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
@@ -43,6 +52,7 @@ import WorkComposer, {
 } from "./WorkComposer";
 import WorkChanges from "./WorkChanges";
 import WorkDialog from "./WorkDialog";
+import { WorkSidebar } from "./WorkNavigation";
 
 export function tally(writes: number, zh: boolean) {
   return zh
@@ -73,53 +83,147 @@ export default function WorkPanel({
   collapsed: boolean;
 }) {
   const run = work.current;
+  const id = run ? threadId(run) : "";
+  const title = work.turns[0]?.goal;
+  const [reference, setReference] = useState<{ turn: string; index: number }>();
+  const evidence = work.turns.find((x) => x.id === reference?.turn)?.evidence;
+  const selected = evidence?.find((x) => x.id === reference?.index);
+  const { access } = work;
+  const granted = access.active.includes(id);
+  const others = access.active.length - Number(granted);
   return (
     <div className="work-panel">
       <div className="workbench-page-bar">
-        <span className="workbench-page-title" title={run?.goal}>
-          {run?.goal || t("新工作", "New work")}
-        </span>
-        {run && (
-          <span role="status" className="work-state">
-            {runLabel(run.status)}
-          </span>
+        {work.compact && (
+          <button
+            aria-label={t("最近工作", "Recent work")}
+            title={t("最近工作", "Recent work")}
+            aria-haspopup="dialog"
+            onClick={() => work.openHistory(true)}
+          >
+            <History size={16} />
+          </button>
         )}
-        {collapsed && run && (
+        <span className="workbench-page-title" title={title}>
+          {title || t("新工作", "New work")}
+        </span>
+        {run &&
+          (processing(run) ||
+            run.status === "review" ||
+            run.status === "paused") && (
+            <span role="status" className="work-state">
+              {runLabel(run.status)}
+            </span>
+          )}
+        {granted && (
+          <button
+            className="work-revoke"
+            disabled={access.revoking}
+            onClick={() => void access.revoke(id)}
+          >
+            <ShieldCheck size={14} />
+            {t("完全授权 · 收回", "Full access · revoke")}
+          </button>
+        )}
+        {others > 0 && (
+          <button
+            className="work-revoke"
+            disabled={access.revoking}
+            onClick={() => void access.revoke("")}
+          >
+            {t("收回全部授权", "Revoke all grants")} · {access.active.length}
+          </button>
+        )}
+        {collapsed && !work.compact && run && (
           <button onClick={() => work.select("")}>
             <SquarePen size={15} />
             {t("新工作", "New work")}
           </button>
         )}
       </div>
-      <div key={run?.id ?? work.generation} className="work-scroll">
-        <div className="work-page">
-          {!!work.problem && (
-            <p role="alert">
-              {work.problem}{" "}
-              <button onClick={() => void work.refresh()}>
-                {t("重试", "Retry")}
+      <div className="work-body">
+        <div className="work-conversation">
+          <ThreadView
+            key={id}
+            id={id}
+            positions={work.positions.current}
+            last={run}
+          >
+            {!!work.problem && (
+              <p role="alert">
+                {work.problem}{" "}
+                <button onClick={() => void work.refresh()}>
+                  {t("重试", "Retry")}
+                </button>
+              </p>
+            )}
+            {!run && (
+              <div className="work-welcome">
+                <h1>
+                  {t("今天想完成什么？", "What would you like to get done?")}
+                </h1>
+                <p>
+                  {t(
+                    "说说你的目标，或添加一份资料开始。",
+                    "Describe your goal or add a source to begin.",
+                  )}
+                </p>
+              </div>
+            )}
+            {work.turns.map((turn) => (
+              <article className="work-turn" key={turn.id}>
+                <Progress
+                  configure={configure}
+                  work={work}
+                  run={turn}
+                  planning={planning}
+                  workspace={sources}
+                  model={model}
+                  setSourceId={(index) =>
+                    setReference({ turn: turn.id, index })
+                  }
+                />
+              </article>
+            ))}
+          </ThreadView>
+          {run?.external ? (
+            <div className="work-external-foot">
+              <button onClick={() => work.select("")}>
+                <SquarePen size={15} />
+                {t("新建本地工作", "Start a local thread")}
               </button>
-            </p>
-          )}
-          {run ? (
-            <Progress
-              configure={configure}
-              work={work}
-              run={run}
-              planning={planning}
-              workspace={sources}
-              model={model}
-            />
+            </div>
           ) : (
-            <WorkComposer
-              work={work}
-              model={model}
-              sources={sources}
-              configure={configure}
-            />
+            <div className="work-dock">
+              <WorkComposer
+                key={id || work.generation}
+                work={work}
+                model={model}
+                sources={sources}
+                configure={configure}
+              />
+            </div>
           )}
         </div>
+        {selected && evidence && reference && (
+          <EvidencePane
+            evidence={evidence}
+            selected={selected}
+            choose={(index) => setReference({ ...reference, index })}
+            close={() => setReference(undefined)}
+            workspace={sources}
+          />
+        )}
       </div>
+      {work.compact && work.historyOpen && (
+        <WorkDialog
+          title={t("工作列表", "Work history")}
+          drawer
+          close={() => work.openHistory(false)}
+        >
+          <WorkSidebar work={work} />
+        </WorkDialog>
+      )}
       {work.incoming && (
         <WorkDialog
           title={t("替换工作草稿？", "Replace this draft?")}
@@ -195,6 +299,7 @@ const itemState = (item: WorkItem) =>
   })[item.state];
 
 function Progress({
+  setSourceId,
   configure,
   workspace,
   model,
@@ -204,6 +309,7 @@ function Progress({
 }: {
   work: WorkController;
   run: Run;
+  setSourceId: (id: number) => void;
   configure: () => void;
   workspace?: Sources;
   model?: Model;
@@ -219,8 +325,6 @@ function Progress({
   const [amending, amend] = useState<{ before: Run; goal: string }>();
   const { id, status, items, log, answer, sources } = run;
   const citations = useMemo(() => answerEntries(run.evidence), [run.evidence]);
-  const [sourceId, setSourceId] = useState(0);
-  const currentSource = run.evidence?.find((entry) => entry.id === sourceId);
   const pending = items.flatMap((i, n) => (i.state === "pending" ? [n] : []));
   const duplicate = (n: number) => !!run.duplicates?.includes(n);
   const selected = pending.filter(
@@ -244,6 +348,7 @@ function Progress({
     try {
       const result = await action();
       if (result) work.accept(result);
+      if (work.access.active.length) void work.access.check();
     } catch (e) {
       setError(errorMessage(e));
       void work.refresh();
@@ -251,8 +356,17 @@ function Progress({
       lock(false);
     }
   }
+  const diskRetry = retryStorage(run);
   const canResume =
-    status === "paused" || (status === "failed" && !items.length);
+    !diskRetry &&
+    (status === "paused" ||
+      (status === "failed" && !items.length && run.outcome !== "unverified"));
+  const latest = run.id === work.current?.id;
+  const summary =
+    processing(run) && log.length
+      ? systemMessage(log[log.length - 1])
+      : outcomeLabel(run) || runLabel(status);
+
   const pinned = run.destination;
   const changed =
     !!pinned &&
@@ -271,31 +385,56 @@ function Progress({
   };
   return (
     <>
-      <div className="work-buttons work-run-info">
-        <span>{new Date(run.created).toLocaleString()}</span>
-        {run.readOnly && <span>{t("仅分析", "Analyze only")}</span>}
-        {run.web && <span>{t("可读取链接", "Link access")}</span>}
-        {run.full && (
-          <button
-            className="work-revoke"
-            disabled={busy}
-            onClick={() => control("revoke")}
-          >
-            <ShieldCheck size={15} />
-            {t("撤回自动执行", "Revoke automation")}
-          </button>
+      <div className="work-goal">{run.goal}</div>
+      <details
+        className={
+          "work-log work-process" +
+          (processing(run) ? " is-running" : "") +
+          (run.outcome === "unverified" || run.outcome === "partial"
+            ? " needs-review"
+            : "")
+        }
+      >
+        <summary>
+          <ChevronRight size={14} />
+          <span role="status">{summary}</span>
+          {!!log.length && (
+            <small>
+              {" "}
+              · {log.length}{" "}
+              {t("条记录", log.length === 1 ? "entry" : "entries")}
+            </small>
+          )}
+        </summary>
+        <div className="work-buttons work-run-info">
+          <span>{new Date(run.created).toLocaleString()}</span>
+          {run.readOnly && <span>{t("仅分析", "Analyze only")}</span>}
+          {run.web && <span>{t("可读取链接", "Link access")}</span>}
+          {pinned && (
+            <span
+              title={[pinned.name, pinned.address].filter(Boolean).join(" · ")}
+            >
+              {t("本次模型", "Run model")} · {pinned.model}
+            </span>
+          )}
+        </div>
+        {!!log.length && (
+          <ol>
+            {log.map((step, n) => (
+              <li key={n}>{systemMessage(step)}</li>
+            ))}
+          </ol>
         )}
-      </div>
-      {pinned && !canResume && (
-        <details className="work-log">
-          <summary>
-            <ChevronRight size={14} />
-            {t("本次模型", "Run model")} · {pinned.model}
-          </summary>
-          <p style={{ overflowWrap: "anywhere" }}>
-            {pinned.name} · {pinned.address}
-          </p>
-        </details>
+      </details>
+      {run.full && (
+        <button
+          className="work-revoke"
+          disabled={busy}
+          onClick={() => control("revoke")}
+        >
+          <ShieldCheck size={15} />
+          {t("撤回自动执行", "Revoke automation")}
+        </button>
       )}
       {run.full && (
         <p>
@@ -314,20 +453,7 @@ function Progress({
           )}
         </p>
       )}
-      <h1 className="work-goal">{run.goal}</h1>
-      {log.length > 0 && (
-        <details className="work-log">
-          <summary>
-            <ChevronRight size={14} />
-            {systemMessage(log[log.length - 1])}
-          </summary>
-          <ol>
-            {log.map((step, n) => (
-              <li key={n}>{systemMessage(step)}</li>
-            ))}
-          </ol>
-        </details>
-      )}
+      {run.storage && <StorageMeter data={run.storage} />}
       {answer && (
         <div className="work-answer">
           <Answer
@@ -342,37 +468,142 @@ function Progress({
         {answer && (
           <CopyTextButton text={answer} label={t("复制结果", "Copy result")} />
         )}
-        {sources.length > 0 && (
-          <details className="work-log">
-            <summary>
-              <ChevronRight size={14} />
-              {t("查看依据", "Sources")} · {sources.length}
+        {run.evidence?.length && run.evidence.length >= sources.length ? (
+          <button
+            className="work-open-evidence"
+            onClick={() => setSourceId(run.evidence![0].id)}
+          >
+            <BookOpen size={14} />
+            {t("查看依据", "Sources")} · {run.evidence.length}
+          </button>
+        ) : (
+          sources.length > 0 && (
+            <details className="work-log">
+              <summary>
+                <ChevronRight size={14} />
+                {t("查看依据", "Sources")} · {sources.length}
+              </summary>
+              <ol>
+                {sources.map((source, i) => (
+                  <li key={i}>
+                    {run.evidence?.[i] ? (
+                      <button
+                        className="work-cite"
+                        onClick={() => setSourceId(run.evidence![i].id)}
+                      >
+                        {source}
+                      </button>
+                    ) : (
+                      source
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )
+        )}
+        {(status === "done" || status === "stopped") &&
+          !run.readOnly &&
+          !run.external &&
+          (items.length > 0 ||
+            run.watching ||
+            sources.length > 0 ||
+            !!run.evidence?.length) && (
+            <WorkChanges
+              run={run}
+              workspace={workspace}
+              model={model}
+              accept={work.accept}
+            />
+          )}
+        {done && (
+          <details className="work-log work-more">
+            <summary
+              aria-label={t("更多操作", "More actions")}
+              title={t("更多操作", "More actions")}
+            >
+              <MoreHorizontal size={17} />
             </summary>
-            <ol>
-              {sources.map((source, i) => (
-                <li key={i}>
-                  {run.evidence?.[i] ? (
+            <div className="work-buttons">
+              {run.status === "done" && !run.external && (
+                <SaveRecipe run={run} />
+              )}
+              {done && !run.external && (
+                <>
+                  <button
+                    className="work-secondary"
+                    disabled={busy}
+                    onClick={() => work.compose({ goal: run.goal })}
+                  >
+                    <SquarePen size={15} />
+                    {t("复用目标", "Reuse goal")}
+                  </button>
+                  {answer && (
                     <button
-                      className="work-cite"
-                      onClick={() => setSourceId(run.evidence![i].id)}
+                      disabled={busy}
+                      onClick={() =>
+                        work.compose({
+                          label: t("上次工作结果", "Previous result"),
+                          context: answer,
+                        })
+                      }
                     >
-                      {source}
+                      {t("基于结果新建工作", "Start with result")}
                     </button>
-                  ) : (
-                    source
                   )}
-                </li>
-              ))}
-            </ol>
+                </>
+              )}
+              {done && (
+                <button
+                  className="work-delete"
+                  disabled={busy}
+                  title={t("删除记录", "Delete record")}
+                  aria-label={t("删除记录", "Delete record")}
+                  onClick={() => setConfirm(true)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </div>
           </details>
         )}
       </div>
-      {currentSource && (
-        <EvidenceDialog
-          source={currentSource}
-          workspace={workspace}
-          close={() => setSourceId(0)}
-        />
+      {run.undoMove && (
+        <button
+          className="work-secondary"
+          disabled={busy || processing(work.current)}
+          onClick={() => void execute(() => workApi.undoMove(id))}
+        >
+          {t("撤销移动", "Undo move")}
+        </button>
+      )}
+      {latest && diskRetry && (
+        <button
+          className="work-secondary"
+          disabled={busy || work.starting}
+          onClick={() =>
+            void execute(async () => {
+              work.setStarting(true);
+              try {
+                return await workApi.create({
+                  goal: run.goal,
+                  parentId: run.id,
+                  zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                  context: "",
+                  files: [],
+                  web: false,
+                  readOnly: true,
+                  full: false,
+                  auto: [],
+                });
+              } finally {
+                work.setStarting(false);
+              }
+            })
+          }
+        >
+          {t("重新查询", "Check again")}
+        </button>
       )}
       {items.length > 0 && (
         <>
@@ -483,16 +714,6 @@ function Progress({
           })}
         </>
       )}
-      {(status === "done" || status === "stopped") &&
-        !run.readOnly &&
-        !run.external && (
-          <WorkChanges
-            run={run}
-            workspace={workspace}
-            model={model}
-            accept={work.accept}
-          />
-        )}
       {run.error && <p role="alert">{systemMessage(run.error)}</p>}
       {error && <p role="alert">{error}</p>}
       {uncertain && status !== "applying" && (
@@ -703,47 +924,10 @@ function Progress({
                 : t("重试", "Retry")}
           </button>
         )}
-        {!done && (
+        {!done && (!latest || run.external || !processing(run)) && (
           <button disabled={busy} onClick={() => control("stop")}>
             <Square size={14} />
             {t("停止工作", "Stop work")}
-          </button>
-        )}
-        {run.status === "done" && !run.external && <SaveRecipe run={run} />}
-        {done && !run.external && (
-          <>
-            <button
-              className="work-secondary"
-              disabled={busy}
-              onClick={() => work.compose({ goal: run.goal })}
-            >
-              <SquarePen size={15} />
-              {t("复用目标", "Reuse goal")}
-            </button>
-            {answer && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  work.compose({
-                    label: t("上次工作结果", "Previous result"),
-                    context: answer,
-                  })
-                }
-              >
-                {t("基于结果新建工作", "Start with result")}
-              </button>
-            )}
-          </>
-        )}
-        {done && (
-          <button
-            className="work-delete"
-            disabled={busy}
-            title={t("删除记录", "Delete record")}
-            aria-label={t("删除记录", "Delete record")}
-            onClick={() => setConfirm(true)}
-          >
-            <Trash2 size={15} />
           </button>
         )}
       </div>

@@ -226,6 +226,8 @@ pub struct Hit {
     #[serde(rename = "ref")]
     reference: String,
     evidence: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    via: Option<String>,
     #[serde(flatten)]
     excerpt: Excerpt,
 }
@@ -248,6 +250,26 @@ pub fn read(data: &Path, space: &str, token: &str, value: &str) -> Result<Excerp
 }
 
 pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Search, AccessError> {
+    run_search(data, space, token, query, false)
+}
+
+/// Local-only multi-hop retrieval. No provider keys, chat or desktop authority.
+pub fn deep_search(
+    data: &Path,
+    space: &str,
+    token: &str,
+    query: &str,
+) -> Result<Search, AccessError> {
+    run_search(data, space, token, query, true)
+}
+
+fn run_search(
+    data: &Path,
+    space: &str,
+    token: &str,
+    query: &str,
+    deep: bool,
+) -> Result<Search, AccessError> {
     let space = Space::open(data, space, token)?;
     if query.trim().is_empty() || query.chars().count() > 1500 {
         return Err(AccessError::BadRequest);
@@ -278,26 +300,38 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
         return Err(AccessError::IndexNotReady);
     }
     let query = retrieval::knowledge_query(query);
-    let lexical = if space.scope.documents.is_some() {
-        let paths = catalog.keys().map(String::as_str).collect::<Vec<_>>();
-        db::lexical_in_paths(&index, &query, &paths)
+    let ranked = if deep {
+        retrieval::sag2::local(
+            &index,
+            &space.workspace,
+            catalog,
+            &query,
+            &std::sync::atomic::AtomicBool::new(false),
+        )
+        .map_err(|_| AccessError::IndexNotReady)?
     } else {
-        db::lexical_scored(&index, &query, None)
-    }
-    .map_err(|_| AccessError::IndexNotReady)?;
-    let mut ranked = db::merge_candidates(&index, &space.workspace, &lexical, &[])
-        .map_err(|_| AccessError::IndexNotReady)?;
-    ranked.retain_mut(|hit| {
-        if let Some((id, title)) = catalog.get(&hit.path) {
-            hit.document_id = Some(id.clone());
-            hit.title = Some(title.clone());
-            true
+        let lexical = if space.scope.documents.is_some() {
+            let paths = catalog.keys().map(String::as_str).collect::<Vec<_>>();
+            db::lexical_in_paths(&index, &query, &paths)
         } else {
-            false
+            db::lexical_scored(&index, &query, None)
         }
-    });
-    retrieval::mark_lexical_evidence(&query, &mut ranked);
-    retrieval::finish_ranking(&mut ranked);
+        .map_err(|_| AccessError::IndexNotReady)?;
+        let mut ranked = db::merge_candidates(&index, &space.workspace, &lexical, &[])
+            .map_err(|_| AccessError::IndexNotReady)?;
+        ranked.retain_mut(|hit| {
+            if let Some((id, title)) = catalog.get(&hit.path) {
+                hit.document_id = Some(id.clone());
+                hit.title = Some(title.clone());
+                true
+            } else {
+                false
+            }
+        });
+        retrieval::mark_lexical_evidence(&query, &mut ranked);
+        retrieval::finish_ranking(&mut ranked);
+        ranked
+    };
     let mut results = vec![];
     for hit in ranked {
         if hit.start_line == 0 || hit.end_line < hit.start_line {
@@ -335,14 +369,23 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
                 results.push(Hit {
                     reference: reference.encode(space.id),
                     evidence: hit.evidence,
+                    via: hit.match_kind.strip_prefix("bridge:").map(str::to_owned),
                     excerpt,
                 });
             }
-            Err(AccessError::StaleReference | AccessError::ReferenceUnavailable) => continue,
+            Err(AccessError::StaleReference | AccessError::ReferenceUnavailable) if !deep => {
+                continue
+            }
             Err(e) => return Err(e),
         }
     }
-    space.verify_grant()?;
+    let current = grants::identity(data, token, space.id)?.scope;
+    if results
+        .iter()
+        .any(|h| !current.permits(&h.excerpt.document_id))
+    {
+        return Err(AccessError::Denied);
+    }
     let status = if results.is_empty() {
         "no_results"
     } else if results.iter().any(|h| h.evidence) {
@@ -352,7 +395,7 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
     };
     Ok(Search {
         status,
-        mode: "bm25",
+        mode: if deep { "bridges" } else { "bm25" },
         results,
     })
 }

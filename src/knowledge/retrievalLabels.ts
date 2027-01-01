@@ -13,6 +13,8 @@ const labels = new Map<string, Message>([
 ]);
 
 export const retrievalLabel = (code: string, readingDocument = false) => {
+  if (code === "deep") return t("深度查证 · 多轮重排", "Deep search · rerank");
+  if (code === "bridges") return t("本地多跳", "Local multi-hop");
   if (code === "local-missing") return t("本机查找 · 缺少依据", "Local lookup · Missing evidence");
   if (code === "local-choice") return t("本机查找 · 待区分人员", "Local lookup · Choose a person");
   if (code === "local-decision") return t("本机查找 · 决定与异议", "Local lookup · Decisions and objections");

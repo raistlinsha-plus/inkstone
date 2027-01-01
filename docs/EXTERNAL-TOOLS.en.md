@@ -2,7 +2,7 @@
 
 [简体中文](EXTERNAL-TOOLS.zh-CN.md) · [Desktop guide](USER-MANUAL.en.md)
 
-Inkstone 4.9.3 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
+Inkstone 4.9.4 for Mac includes `inkstone-cli`. You can run it from a terminal or connect an MCP client over standard input and output. Each connection grants access to one managed space. Start with a test note and create separate credentials for each client.
 
 ## Choose what to share
 
@@ -122,3 +122,15 @@ Work connections can use built-in and explicitly shared templates. Repeating the
 ```
 
 The [read-only example](../examples/work/evidence.py) reads two pages of public GitHub releases or queries a configured local MCP connection. Review the terminal output before pasting an excerpt into Work.
+
+## Local multi-hop search
+
+Search stays within the current connection’s scope. It uses no model, reranker or computer actions.
+
+```sh
+"$cli" deep_search --query "Why was the exhibition postponed?"
+```
+
+MCP `inkstone_deep_search` · `{"query":"INC-047"}`
+
+Check `mode=bridges`, follow `via` and use `ref` to read the corresponding revision.

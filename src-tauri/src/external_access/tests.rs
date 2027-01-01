@@ -253,3 +253,41 @@ fn narrowed_grants_are_enforced_on_search_read_and_existing_work() {
     assert!(search(data, "inbox", &token, "秋日").is_err());
     assert!(request(data, "inbox", &token, "work_templates", "").is_err());
 }
+
+#[test]
+fn sag2_restricted_tokens_never_expand_beyond_their_documents() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let (first, ws) = fixture(data, "inbox", "本次发布暂停。详见 INC-047。");
+    let second =
+        library::create_document(data, "inbox", "测试.md", "INC047 缺图，见 B318。").unwrap();
+    index(&ws, &second, "INC047 缺图，见 B318。");
+    let third = library::create_document(data, "inbox", "第三篇.md", "B318 非授权文本。").unwrap();
+    index(&ws, &third, "B318 非授权文本。");
+    let token = grants::create_limited(
+        data,
+        "inbox",
+        "查找",
+        false,
+        grants::Scope {
+            documents: Some(vec![first.id, second.id]),
+            expires: None,
+        },
+    )
+    .unwrap();
+    let results = deep_search(data, "inbox", &token, "发布").unwrap();
+    assert_eq!(results.mode, "bridges");
+    assert_eq!(results.results.len(), 2);
+    assert_eq!(results.results[1].via.as_deref(), Some("1:INC-047"));
+    assert!(!results.results[1].evidence);
+    assert!(!serde_json::to_string(&results)
+        .unwrap()
+        .contains("非授权文本"));
+    let excerpt = read(data, "inbox", &token, &results.results[1].reference).unwrap();
+    assert!(excerpt.text.contains("缺图"));
+    grants::revoke(data, &grants::identity(data, &token, "inbox").unwrap().id).unwrap();
+    assert!(matches!(
+        deep_search(data, "inbox", &token, "发布"),
+        Err(AccessError::Denied)
+    ));
+}

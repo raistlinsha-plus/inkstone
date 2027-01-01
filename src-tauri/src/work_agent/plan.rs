@@ -150,6 +150,7 @@ pub(super) fn finish(text: &str, corpus: &Corpus, read_only: bool) -> Result<Dra
         }
     }
     Ok(Draft {
+        outcome:"answered",
         answer: answer.to_owned(),
         items,
         sources,
