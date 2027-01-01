@@ -12,7 +12,8 @@ concurrency:
 jobs:
   verify:
     runs-on: macos-15-intel
-    timeout-minutes: 50
+    # Intel runners cross-compile the desktop and bundled CLI in separate release builds.
+    timeout-minutes: 90
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
