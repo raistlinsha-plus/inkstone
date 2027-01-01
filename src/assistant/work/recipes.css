@@ -57,3 +57,12 @@
 .work-dialog textarea[rows="2"] {
   min-height: 58px;
 }
+.recipe-sharing {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ui-surface);
+  overflow-wrap: anywhere;
+}
+.recipe-sharing p {
+  margin: 0 0 6px;
+}

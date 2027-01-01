@@ -33,7 +33,7 @@ pub(super) fn choices(ctx: &Context, r: &Record) -> Vec<Watch> {
             input: Some(i),
             doc: None,
             seen: s.hash.clone(),
-            references: vec![],
+            references: r.changes.local_refs.get(i).copied().flatten().into_iter().collect(),
         })
         .collect();
     let Some(ws) = &ctx.ws else { return choices };

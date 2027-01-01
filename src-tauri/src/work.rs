@@ -198,6 +198,8 @@ struct Record {
     zone: String,
     inputs: Vec<Source>,
     grant: String,
+    #[serde(default)]
+    external_refs: Vec<(String, String)>,
     ops: Vec<String>,
     destinations: HashMap<usize, PathBuf>,
 }
@@ -278,6 +280,21 @@ impl Record {
         }
         Ok(out)
     }
+    fn verify_external(&self, data: &Path) -> Res<()> {
+        if self.grant.is_empty() {
+            return Ok(());
+        }
+        crate::external_access::grants::active(data, &self.grant)?;
+        if self.external_refs.is_empty() {
+            // Older queued excerpts have no trustworthy document binding.
+            if self.context.is_empty() {
+                return Ok(());
+            }
+            return Err("旧版外部工作无法核对原文，请通过原连接重新提交。".into());
+        }
+        crate::external_access::verify_work_sources(data, &self.grant, &self.external_refs)
+            .map_err(|_| "外部工作材料已变化或不在授权范围内，请通过原连接重新提交。".into())
+    }
     fn recover(&mut self) -> bool {
         if self.session == *SESSION {
             return false;
@@ -288,6 +305,8 @@ impl Record {
         match self.run.status.as_str() {
             "running" => self.run.status = "paused".into(),
             "applying" | "review" => self.run.status = "review".into(),
+            // Editing a local paused goal needs the current session too.
+            "paused" | "failed" => return self.grant.is_empty() && self.run.items.is_empty(),
             _ => return false,
         }
         self.run
@@ -547,7 +566,7 @@ pub(crate) struct ExternalRun<'a> {
 }
 
 impl ExternalRun<'_> {
-    pub(crate) fn check(&self) -> Res<()> {
+    fn current(&self) -> Res<Record> {
         crate::external_access::grants::active(self.data, self.grant)?;
         let c = Connection::open_with_flags(
             self.data.join("work-runs.sqlite3"),
@@ -561,13 +580,19 @@ impl ExternalRun<'_> {
         {
             return Err(CHANGED.into());
         }
-        Ok(())
+        Ok(current)
+    }
+
+    // Model::check runs after waiting for a slot and immediately before
+    // each request. The cancellation timer need only poll durable state.
+    pub(crate) fn check(&self) -> Res<()> {
+        self.current()?.verify_external(self.data)
     }
 
     pub(crate) async fn interrupted(&self) -> String {
         loop {
             tokio::time::sleep(Duration::from_millis(250)).await;
-            if let Err(err) = self.check() {
+            if let Err(err) = self.current() {
                 return err;
             }
         }
@@ -590,8 +615,10 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                 Ok(())
             });
         };
+        let mut local_refs = Vec::new();
         let result = async {
             let materials = r.materials()?;
+            local_refs = changes::local_references(&materials, r.inputs.len());
             let external = (!r.grant.is_empty()).then_some(ExternalRun {
                 data: &data,
                 id,
@@ -626,16 +653,14 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
             if cur.generation != key || cur.run.status != "running" {
                 return Err(CHANGED.into());
             }
-            let run = &mut cur.run;
             let result = result.and_then(|draft| {
-                if !cur.grant.is_empty() {
-                    crate::external_access::grants::active(&data, &cur.grant)?;
-                }
-                if !run.read_only {
+                cur.verify_external(&data)?;
+                if !cur.run.read_only {
                     effects::validate(&draft.items, &cur.zone)?;
                 }
                 Ok(draft)
             });
+            let run = &mut cur.run;
             match result {
                 Err(e) => {
                     run.finish("failed");
@@ -646,6 +671,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                     run.answer = draft.answer;
                     run.sources = draft.sources;
                     run.evidence = draft.evidence;
+                    cur.changes.local_refs = local_refs;
                     if !run.read_only {
                         run.items = draft.items;
                     }
@@ -775,9 +801,7 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
                 {
                     return Err(CHANGED.into());
                 }
-                if !r.grant.is_empty() {
-                    crate::external_access::grants::active(data, &r.grant)?;
-                }
+                r.verify_external(data)?;
                 // Legacy runs and new external requests have no original binding.
                 // Only an explicit resume for the displayed service can create it.
                 r.run.destination = Some(Destination::approved(
@@ -1245,14 +1269,25 @@ fn request(
     value: &str,
     context: String,
 ) -> Result<serde_json::Value, crate::external_access::AccessError> {
-    request_with_key(data, grant, op, value, context, "", "")
+    request_with_key(
+        data,
+        grant,
+        op,
+        value,
+        crate::external_access::WorkMaterials {
+            text: context,
+            ..Default::default()
+        },
+        "",
+        "",
+    )
 }
 pub(crate) fn request_with_key(
     data: &Path,
     grant: &crate::external_access::grants::Grant,
     op: &str,
     value: &str,
-    context: String,
+    context: crate::external_access::WorkMaterials,
     key: &str,
     payload: &str,
 ) -> Result<serde_json::Value, crate::external_access::AccessError> {
@@ -1267,7 +1302,7 @@ pub(crate) fn request_with_key(
             let mut r = Record::new(
                 Input {
                     goal: value.into(),
-                    context,
+                    context: context.text,
                     zone: "UTC".into(),
                     read_only: true,
                     ..Default::default()
@@ -1276,6 +1311,7 @@ pub(crate) fn request_with_key(
             )
             .map_err(|_| BadRequest)?;
             r.grant = grant.id.clone();
+            r.external_refs = context.references;
             r.run.external = grant.label(data)?;
             r.run.status = "paused".into();
             r.run.note("外部请求 · 继续会将目标和本连接有权读取的匹配片段交给默认模型，结果可由该连接读取。");
@@ -1306,6 +1342,7 @@ pub(crate) fn request_with_key(
             }
             let mut res = summary(&r.run);
             if r.run.status == "done" {
+                r.verify_external(data).map_err(|_| ReferenceUnavailable)?;
                 res["answer"] = json!(r.run.answer);
                 res["sources"] = json!(r.run.sources);
             }

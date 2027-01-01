@@ -148,6 +148,10 @@ fn watch_only_selected_file_mute_one_revision_and_reject_stale_confirmations() {
             path: p.clone(),
             hash: files::hash("旧决定"),
         });
+        r.context = "前置摘录".into();
+        r.changes.local_refs = local_references(&r.materials()?, r.inputs.len());
+        r.run.items[0].references = vec![1];
+        r.run.items[1].references = vec![2];
         Ok(())
     })
     .unwrap();
@@ -182,6 +186,7 @@ fn watch_only_selected_file_mute_one_revision_and_reject_stale_confirmations() {
     fs::write(&p, "更正二").unwrap();
     let v = inspect(&ctx, &id);
     assert!(v.changed && v.excerpt == "更正二");
+    assert!(!v.rows[0].affected && v.rows[1].affected);
     let v = execute(
         &ctx,
         &id,
@@ -456,4 +461,46 @@ fn pending_effects_of_another_work_already_claim_the_target() {
         Ok(())
     })
     .unwrap();
+}
+
+#[test]
+fn task_changed_to_a_series_cannot_be_rebased_or_undone_as_an_individual_task() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ctx, id) = seed(dir.path());
+    let mut q = edit(&inspect(&ctx, &id), 1);
+    q.fields.title = "已改标题".into();
+    let updated = execute(&ctx, &id, &q).unwrap();
+    let old = personal_tasks::list(ctx.data).unwrap().pop().unwrap();
+    let series = format!("{}\n\n<!--inkstone-series:v1 {} 7 1 4-->", old.content, old.id);
+    personal_tasks::batch(ctx.data, &[personal_tasks::Change {
+        id: old.id,
+        expected_hash: old.hash,
+        content: series.clone(),
+    }]).unwrap();
+    let v = inspect(&ctx, &id);
+    assert!(v.rows[1].error.contains("重复规则"));
+    assert!(v.rows[1].undo.is_empty());
+    let mut changed = edit(&updated, 1);
+    changed.version = v.version;
+    changed.hash = files::hash(&series);
+    changed.rebase = true;
+    changed.fields.start = "2027-01-08".into();
+    assert!(execute(&ctx, &id, &changed).is_err());
+    changed.action = "undo".into();
+    changed.undo = updated.rows[1].undo.clone();
+    assert!(execute(&ctx, &id, &changed).is_err());
+    assert_eq!(personal_tasks::list(ctx.data).unwrap()[0].content, series);
+}
+
+#[test]
+fn file_references_follow_material_ids_not_names_or_empty_files() {
+    let materials = vec![
+        ("本次选段".into(), "旧摘录".into()),
+        ("同名.md".into(), "第一版".into()),
+        ("空白.md".into(), " \r\n".into()),
+        ("同名.md".into(), "第二版".into()),
+    ];
+    assert_eq!(local_references(&materials, 3), vec![Some(2), None, Some(3)]);
+    assert_eq!(local_references(&materials[1..], 3), vec![Some(1), None, Some(2)]);
+    assert!(local_references(&materials, 0).is_empty());
 }

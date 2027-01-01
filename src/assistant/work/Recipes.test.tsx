@@ -47,3 +47,24 @@ test("has no original text or inherited access and does not start overdue work",
     goal: saved.steps + "\n\n" + saved.format,
   });
 });
+
+test("an unavailable connection cannot silently keep access to an edited recipe", async () => {
+  setLanguagePreference("zh-CN");
+  const saved = { ...suggestion(), name: "周报", share: ["external"] };
+  invoke.mockImplementation(async (cmd: string) => {
+    if (cmd === "external_grants") throw Error("offline");
+    return [saved];
+  });
+  render(<Recipes work={{ compose: vi.fn() } as unknown as WorkController} />);
+  fireEvent.click(await screen.findByLabelText("编辑 周报"));
+  const save = await screen.findByText("保存模板");
+  expect(save.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByText("取消全部共享"));
+  expect(save.hasAttribute("disabled")).toBe(false);
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(invoke).toHaveBeenCalledWith("work_recipes", {
+      save: { ...saved, share: [] },
+    }),
+  );
+});

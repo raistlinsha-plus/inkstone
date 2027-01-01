@@ -88,8 +88,11 @@ function Form({ initial, close }: { initial: Recipe; close: () => void }) {
       )
       .catch(() => {});
   }, []);
+  const unresolved = r.share.some(
+    (id) => !grants.some((grant) => grant.id === id),
+  );
   async function save(remove = false) {
-    if (busy) return;
+    if (busy || (!remove && unresolved)) return;
     setBusy(true);
     setError("");
     try {
@@ -166,6 +169,26 @@ function Form({ initial, close }: { initial: Recipe; close: () => void }) {
           }
         />
       </label>
+      {!!r.share.length && (
+        <div className="recipe-sharing">
+          <p role="status">
+            {unresolved
+              ? t(
+                  "尚未核实全部共享连接。请稍候，或取消共享后保存。",
+                  "Some connections are unverified. Wait or stop sharing before saving.",
+                )
+              : t(
+                  "保存后，以下连接可读取修改过的内容。",
+                  "These connections will see your edits when you save.",
+                )}
+            {" "}
+            {grants.filter((g) => r.share.includes(g.id)).map((g) => g.name).join(" · ")}
+          </p>
+          <button disabled={busy} onClick={() => change({ ...r, share: [] })}>
+            {t("取消全部共享", "Stop sharing with all")}
+          </button>
+        </div>
+      )}
       {!!grants.length && (
         <details>
           <summary>
@@ -212,7 +235,7 @@ function Form({ initial, close }: { initial: Recipe; close: () => void }) {
         <button
           className="work-primary"
           disabled={
-            busy || !r.name.trim() || !r.steps.trim() || !r.format.trim()
+            busy || unresolved || !r.name.trim() || !r.steps.trim() || !r.format.trim()
           }
           onClick={() => void save()}
         >

@@ -60,10 +60,19 @@ struct Space<'a> {
 
 impl<'a> Space<'a> {
     fn open(data: &'a Path, id: &'a str, token: &'a str) -> Result<Self, AccessError> {
+        let scope = grants::identity(data, token, id)?.scope;
+        Self::authorized(data, id, token, scope)
+    }
+
+    fn authorized(
+        data: &'a Path,
+        id: &'a str,
+        token: &'a str,
+        scope: grants::Scope,
+    ) -> Result<Self, AccessError> {
         if id != "inbox" && uuid::Uuid::parse_str(id).is_err() {
             return Err(AccessError::Denied);
         }
-        let scope = grants::identity(data, token, id)?.scope;
         let base = library::base(data);
         let catalog = open_readonly(&base.join("catalog.sqlite3"), 4)?;
         let parent = base
@@ -269,8 +278,13 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
         return Err(AccessError::IndexNotReady);
     }
     let query = retrieval::knowledge_query(query);
-    let lexical =
-        db::lexical_scored(&index, &query, None).map_err(|_| AccessError::IndexNotReady)?;
+    let lexical = if space.scope.documents.is_some() {
+        let paths = catalog.keys().map(String::as_str).collect::<Vec<_>>();
+        db::lexical_in_paths(&index, &query, &paths)
+    } else {
+        db::lexical_scored(&index, &query, None)
+    }
+    .map_err(|_| AccessError::IndexNotReady)?;
     let mut ranked = db::merge_candidates(&index, &space.workspace, &lexical, &[])
         .map_err(|_| AccessError::IndexNotReady)?;
     ranked.retain_mut(|hit| {
@@ -343,6 +357,36 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
     })
 }
 
+// Retain only document/version/line references and their displayed titles
+// alongside the bounded excerpts. Never retain a CLI or MCP credential.
+#[derive(Default)]
+pub(crate) struct WorkMaterials {
+    pub text: String,
+    pub references: Vec<(String, String)>,
+}
+
+pub(crate) fn verify_work_sources(
+    data: &Path,
+    owner: &str,
+    references: &[(String, String)],
+) -> Result<(), AccessError> {
+    let grant = grants::list(data)
+        .map_err(|_| AccessError::Denied)?
+        .into_iter()
+        .find(|g| g.id == owner && g.work)
+        .ok_or(AccessError::Denied)?;
+    let space = Space::authorized(data, &grant.space, "", grant.scope)?;
+    for (encoded, title) in references {
+        let source = Reference::parse(&grant.space, encoded)?;
+        // Read to verify the current file and its version. Never replace the
+        // original bounded excerpt with a whole line or newly added content.
+        if space.excerpt(&source)?.title != *title {
+            return Err(AccessError::StaleReference);
+        }
+    }
+    grants::active(data, owner).map_err(|_| AccessError::Denied)
+}
+
 /// All transports use the same connection-specific authority. Never accept a
 /// path, capability, model configuration or list of tools from the client.
 pub fn request(
@@ -390,30 +434,29 @@ pub fn with_options(
             .map(|(id, name, steps)| serde_json::json!({"id":id,"name":name,"instructions":steps}))
             .collect::<Vec<_>>()));
     }
-    let context = if op == "work_create" {
+    let mut context = WorkMaterials::default();
+    if op == "work_create" {
         if value.trim().is_empty() || value.chars().count() > 1500 {
             return Err(AccessError::BadRequest);
         }
-        // Only use evidence accessible through this same grant.
         match search(data, space, token, value) {
-            Ok(results) => results
-                .results
-                .iter()
-                .take(4)
-                .map(|h| {
-                    format!(
+            Ok(results) => {
+                for hit in results.results.into_iter().take(4) {
+                    let excerpt = hit.excerpt;
+                    if !context.text.is_empty() {
+                        context.text.push_str("\n\n");
+                    }
+                    context.text.push_str(&format!(
                         "{} · L{}–{}\n{}",
-                        h.excerpt.title, h.excerpt.start_line, h.excerpt.end_line, h.excerpt.text
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n\n"),
-            Err(AccessError::IndexNotReady) => String::new(),
+                        excerpt.title, excerpt.start_line, excerpt.end_line, excerpt.text
+                    ));
+                    context.references.push((hit.reference, excerpt.title));
+                }
+            }
+            Err(AccessError::IndexNotReady) => {}
             Err(e) => return Err(e),
         }
-    } else {
-        String::new()
-    };
+    }
     let goal = if let Some(t) = template {
         let (_, _, steps) = crate::work::recipes::shared(data, &grant.id)
             .map_err(|_| AccessError::StorageUnavailable)?

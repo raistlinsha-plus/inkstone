@@ -165,6 +165,79 @@ async fn paused_and_stopped_generations_ignore_late_results() {
     no_effects(data);
 }
 
+fn external_doc(data: &Path, space: &str) -> (String, PathBuf) {
+    let text = "周一 15:00 评审";
+    let doc = crate::library::create_document(data, space, "评审.md", text).unwrap();
+    let root = crate::library::project_root(data, space).unwrap();
+    let path = crate::workspace_index_path(data, &root);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut index = crate::db::open(&path).unwrap();
+    crate::db::refresh_lexical(
+        &mut index,
+        &doc.path,
+        &files::hash(text),
+        &crate::db::local_chunks(text, &doc.path, 900),
+        &doc.title,
+    )
+    .unwrap();
+    (doc.id, root.join(doc.path))
+}
+
+#[tokio::test]
+async fn external_approval_rejects_old_unbound_context_and_stale_or_removed_sources() {
+    let (dir, state, server) = mock::setup().await;
+    let data = dir.path();
+    let app = app(state);
+    let space = crate::library::create_project(data, "授权复核").unwrap().id;
+    let (doc, path) = external_doc(data, &space);
+    let token = grants::external_grant_create(
+        app.state(),
+        space.clone(),
+        "工作".into(),
+        Some(true),
+        Some(grants::Scope {
+            documents: Some(vec![doc.clone()]),
+            expires: None,
+        }),
+    )
+    .unwrap();
+    let owner = grants::external_grants(app.state()).unwrap().remove(0);
+    let queued =
+        crate::external_access::request(data, &space, &token, "work_create", "评审").unwrap();
+    let id = queued["id"].as_str().unwrap();
+    let original = get(&db(data).unwrap(), id).unwrap();
+    assert_eq!(original.external_refs.len(), 1);
+    assert!(original.context.contains("周一 15:00 评审"));
+    assert!(!serde_json::to_string(&original).unwrap().contains(&token));
+    original.verify_external(data).unwrap();
+    let resume = |id: &str| {
+        work_control(
+            app.handle().clone(),
+            app.state(),
+            id.to_owned(),
+            "resume".into(),
+            Some(Destination::current(&app.state()).unwrap().choice),
+        )
+    };
+    let legacy = request(data, &owner, "work_create", "旧工作", "旧版摘录".into()).unwrap();
+    assert!(resume(legacy["id"].as_str().unwrap()).await.is_err());
+    let text = std::fs::read(&path).unwrap();
+    files::write_atomic(&path, b"changed").unwrap();
+    assert!(resume(id).await.is_err());
+    files::write_atomic(&path, &text).unwrap();
+    crate::library::conn(data)
+        .unwrap()
+        .execute("UPDATE documents SET status='trashed' WHERE id=?", [&doc])
+        .unwrap();
+    assert!(resume(id).await.is_err());
+    assert_eq!(get(&db(data).unwrap(), id).unwrap().run.status, "paused");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), server.accept())
+            .await
+            .is_err()
+    );
+}
+
 #[tokio::test]
 async fn external_stop_while_queued_prevents_first_model_request() {
     let (dir, state, server) = mock::setup().await;
@@ -182,8 +255,9 @@ async fn external_stop_while_queued_prevents_first_model_request() {
         None,
     )
     .unwrap();
-    let owner = grants::external_grants(app.state()).unwrap().remove(0);
-    let queued = request(data, &owner, "work_create", "分析评审", "周一评审".into()).unwrap();
+    external_doc(data, &project);
+    let queued =
+        crate::external_access::request(data, &project, &token, "work_create", "评审").unwrap();
     let id = queued["id"].as_str().unwrap();
     work_control(
         app.handle().clone(),
@@ -238,7 +312,8 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     let data = dir.path();
     let app = app(state);
     let project = crate::library::create_project(data, "隔离验收").unwrap().id;
-    grants::external_grant_create(
+    external_doc(data, &project);
+    let token = grants::external_grant_create(
         app.state(),
         project.clone(),
         "客户一".into(),
@@ -250,14 +325,7 @@ async fn external_client_is_approval_gated_read_only_and_bound_to_one_grant() {
     let grants = grants::external_grants(app.state()).unwrap();
     let owner = &grants[0];
     let create = || {
-        request(
-            data,
-            owner,
-            "work_create",
-            "创建评审任务",
-            "周一 15:00 评审".into(),
-        )
-        .unwrap()
+        crate::external_access::request(data, &owner.space, &token, "work_create", "评审").unwrap()
     };
     let queued = create();
     let id = queued["id"].as_str().unwrap();

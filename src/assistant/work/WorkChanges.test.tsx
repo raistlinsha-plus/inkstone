@@ -186,3 +186,47 @@ test("local change count stays inside secondary work history and skips inactive 
   await history.findByText("有更正 · 2");
   expect(requests()).toEqual([{ action: "poll" }]);
 });
+
+test("新说明、来源摘录和失败重试都不能提交旧建议，保留手写内容", async () => {
+  let unavailable = false;
+  ipc.mockImplementation(async (_, { request: q }: { request: Request }) => {
+    if (q.action === "suggest") {
+      if (unavailable) throw new Error("服务暂不可用");
+      return { ...view, run: null, suggested: { ...fields, title: "旧建议" }, quote: "替换标题" };
+    }
+    return { ...view, tracking: "通知.md", changed: true, excerpt: "新说明" };
+  });
+  render(<WorkChanges {...props} />);
+  click("更新原件");
+  fireEvent.click(await screen.findByRole("button", { name: "更正" }));
+  const correction = screen.getByLabelText("更正说明");
+  const apply = button("确认更新这一项") as HTMLButtonElement;
+  const suggest = async () => {
+    click("生成建议");
+    await screen.findByDisplayValue("旧建议");
+  };
+  fireEvent.change(correction, { target: { value: "替换标题" } });
+  await suggest();
+  expect(apply.disabled).toBe(false);
+  fireEvent.change(correction, { target: { value: "改时间" } });
+  expect(apply.disabled).toBe(true);
+  expect(screen.queryByDisplayValue("旧建议")).toBeNull();
+  await suggest();
+  click("带入来源前 4000 字");
+  expect(apply.disabled).toBe(true);
+  await suggest();
+  unavailable = true;
+  click("生成建议");
+  await screen.findByRole("alert");
+  expect(apply.disabled).toBe(true);
+  expect(screen.queryByDisplayValue("旧建议")).toBeNull();
+  expect(requests().some(q => q.action === "apply")).toBe(false);
+  unavailable = false;
+  await suggest();
+  fireEvent.change(screen.getByLabelText("备注与地点"), { target: { value: "保留这行手写备注" } });
+  fireEvent.change(correction, { target: { value: "再改一次" } });
+  expect(screen.queryByDisplayValue("旧建议")).toBeNull();
+  expect(screen.getByDisplayValue("保留这行手写备注")).toBeTruthy();
+  click("确认更新这一项");
+  await waitFor(() => expect(requests().at(-1)?.fields).toEqual({ ...fields, body: "保留这行手写备注" }));
+});

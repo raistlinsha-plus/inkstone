@@ -829,6 +829,31 @@ fn lexical_page(
     offset: usize,
     count: usize,
 ) -> Result<Vec<RankedHit>, String> {
+    scoped_lexical_page(conn, query, scope, None, offset, count)
+}
+
+// Apply the connection's allowlist before LIMIT so unrelated matches cannot
+// displace all the readable hits. A supplied empty list grants no documents.
+pub(crate) fn lexical_in_paths(
+    conn: &Connection,
+    query: &str,
+    paths: &[&str],
+) -> Result<Vec<RankedHit>, String> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let allowed = serde_json::to_string(paths).map_err(|e| e.to_string())?;
+    scoped_lexical_page(conn, query, None, Some(&allowed), 0, 60)
+}
+
+fn scoped_lexical_page(
+    conn: &Connection,
+    query: &str,
+    scope: Option<&str>,
+    paths: Option<&str>,
+    offset: usize,
+    count: usize,
+) -> Result<Vec<RankedHit>, String> {
     let mut tokens = query_terms(query);
     for alias in crate::evidence::lexical_aliases(query) {
         for token in query_terms(&alias) {
@@ -845,10 +870,10 @@ fn lexical_page(
     if terms.is_empty() {
         return Ok(vec![]);
     }
-    let sql="SELECT chunk_fts.rowid,bm25(chunk_fts,5.0,3.0,2.0,1.0),c.hash FROM chunk_fts JOIN chunks c ON c.id=chunk_fts.rowid WHERE chunk_fts MATCH ?1 AND (?2 IS NULL OR c.path=?2) ORDER BY bm25(chunk_fts,5.0,3.0,2.0,1.0),chunk_fts.rowid LIMIT ?3 OFFSET ?4";
+    let sql="SELECT chunk_fts.rowid,bm25(chunk_fts,5.0,3.0,2.0,1.0),c.hash FROM chunk_fts JOIN chunks c ON c.id=chunk_fts.rowid WHERE chunk_fts MATCH ?1 AND (?2 IS NULL OR c.path=?2) AND (?5 IS NULL OR c.path IN (SELECT value FROM json_each(?5))) ORDER BY bm25(chunk_fts,5.0,3.0,2.0,1.0),chunk_fts.rowid LIMIT ?3 OFFSET ?4";
     conn.prepare(sql)
         .and_then(|mut q| {
-            q.query_map(params![terms, scope, count, offset], |r| {
+            q.query_map(params![terms, scope, count, offset, paths], |r| {
                 Ok(RankedHit {
                     id: r.get(0)?,
                     score: r.get(1)?,
@@ -1372,4 +1397,24 @@ mod version_snapshot_tests {
         assert_eq!(current[0].vector_rank, Some(1));
         assert!(!current[0].evidence);
     }
+}
+
+#[test]
+fn connection_scope_precedes_the_lexical_candidate_limit() {
+    let c = Connection::open_in_memory().unwrap();
+    c.execute_batch(
+        "CREATE TABLE chunks(id INTEGER PRIMARY KEY, path TEXT, hash TEXT);
+         CREATE VIRTUAL TABLE chunk_fts USING fts5(title,heading,field_path,text);
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<65)
+         INSERT INTO chunks SELECT i, i||'.md', 'h' FROM n;
+         INSERT INTO chunk_fts(rowid,title,heading,field_path,text)
+         SELECT id,'','','','reading' FROM chunks;",
+    ).unwrap();
+    let all = lexical_scored(&c, "reading", None).unwrap();
+    assert_eq!(all.len(), 60);
+    assert!(!all.iter().any(|r| r.id == 65));
+    assert!(lexical_in_paths(&c, "reading", &[]).unwrap().is_empty());
+    let allowed = lexical_in_paths(&c, "reading", &["65.md"]).unwrap();
+    assert_eq!(allowed.len(), 1);
+    assert_eq!(allowed[0].id, 65);
 }

@@ -162,9 +162,13 @@ function Edit({
   close: () => void;
   model?: Model;
 }) {
-  const [fields, setFields] = useState(
+  const [manual, setManual] = useState(
     undo && row.previous ? row.previous : row.fields,
   );
+  // Keep user edits separate so a new instruction or failed retry can
+  // invalidate the previous suggestion without losing hand-written changes.
+  const [proposal, setProposal] = useState<Fields | null>(null);
+  const fields = proposal ?? manual;
   const [correction, correct] = useState("");
   const [quote, cite] = useState("");
   const [question, askUser] = useState("");
@@ -179,6 +183,19 @@ function Edit({
         ? ["title", "start", "end", "body"]
         : ["title", "start"];
   const diffs = keys.filter((k) => row.fields[k] !== fields[k]);
+  function revise(text: string) {
+    correct(text);
+    setProposal(null);
+    cite("");
+    askUser("");
+    fail("");
+  }
+  function edit(key: keyof Fields, value: string) {
+    setManual({ ...manual, [key]: value });
+    if (proposal) setProposal({ ...proposal, [key]: value });
+    askUser("");
+    cite("");
+  }
   async function submit(suggest: boolean) {
     if (busy) return;
     run(true);
@@ -187,6 +204,7 @@ function Edit({
     try {
       const target = { key: row.key, hash: row.hash };
       if (suggest && model) {
+        setProposal(null);
         cite("");
         const result = await send({
           ...target,
@@ -196,7 +214,11 @@ function Edit({
           address: model.address,
         });
         if (result.suggested) {
-          setFields(result.suggested);
+          const next = { ...manual };
+          for (const k of keys) {
+            if (result.suggested[k] !== row.fields[k]) next[k] = result.suggested[k];
+          }
+          setProposal(next);
           cite(result.quote);
         } else {
           askUser(
@@ -268,11 +290,7 @@ function Edit({
             disabled={busy}
             maxLength={4000}
             value={correction}
-            onChange={(e) => {
-              correct(e.target.value);
-              cite("");
-              askUser("");
-            }}
+            onChange={(e) => revise(e.target.value)}
           />
           <p>
             {t(
@@ -285,11 +303,7 @@ function Edit({
             {view.changed && view.excerpt && (
               <button
                 disabled={busy}
-                onClick={() => {
-                  correct(view.excerpt);
-                  cite("");
-                  askUser("");
-                }}
+                onClick={() => revise(view.excerpt)}
               >
                 {t("带入来源前 4000 字", "Use first 4,000 characters")}
               </button>
@@ -320,10 +334,7 @@ function Edit({
                   disabled={busy}
                   maxLength={row.kind === "note" ? 3000 : 2000}
                   value={fields[k]}
-                  onChange={(e) => {
-                    askUser("");
-                    setFields({ ...fields, [k]: e.target.value });
-                  }}
+                  onChange={(e) => edit(k, e.target.value)}
                 />
               ) : (
                 <input
@@ -337,10 +348,7 @@ function Edit({
                   maxLength={120}
                   disabled={busy}
                   value={fields[k]}
-                  onChange={(e) => {
-                    askUser("");
-                    setFields({ ...fields, [k]: e.target.value });
-                  }}
+                  onChange={(e) => edit(k, e.target.value)}
                 />
               )}
             </label>

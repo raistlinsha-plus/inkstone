@@ -37,12 +37,32 @@ struct Watch {
 }
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Ledger {
+    #[serde(default)]
+    pub(super) local_refs: Vec<Option<usize>>,
     note: Option<Note>,
     watch: Vec<Watch>,
     originals: HashMap<String, Fields>,
     latest: HashMap<String, Entry>,
     pending: Option<Entry>,
 }
+// Record::materials puts selected files last, after any pasted text.
+// Corpus::attach only numbers nonblank inputs. Bind these original positions
+// before files change, including when several have identical basenames.
+pub(super) fn local_references(materials: &[(String, String)], files: usize) -> Vec<Option<usize>> {
+    let (context, inputs) = materials.split_at(materials.len().saturating_sub(files));
+    let mut next = context.iter().filter(|(_, t)| !t.trim().is_empty()).count();
+    inputs
+        .iter()
+        .map(|(_, text)| {
+            if text.trim().is_empty() {
+                return None;
+            }
+            next += 1;
+            Some(next)
+        })
+        .collect()
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Request {

@@ -234,6 +234,7 @@ impl Live {
                     || row.duplicate()
                     || row.is_done()
                     || !raw.starts_with("- [ ] ")
+                    || raw.contains("<!--inkstone-series:")
                     || raw.contains("<!--inkstone-repeat")
                     || raw.contains("<!--inkstone-recur")
                 {

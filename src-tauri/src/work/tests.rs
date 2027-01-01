@@ -167,3 +167,32 @@ fn review_matrix_and_revision_fence() {
     after.run.items[0].state = "uncertain".into();
     assert!(redirect(&mut after, 2, None, &[3]).is_err());
 }
+
+#[test]
+fn paused_local_goals_are_editable_after_restart_without_restoring_permissions() {
+    let temp = tempfile::tempdir().unwrap();
+    for status in ["paused", "failed"] {
+        let mut r = fixture();
+        r.run.items.clear();
+        r.ops.clear();
+        r.session = uid();
+        r.run.status = status.into();
+        insert(temp.path(), &r).unwrap();
+        let run = list(temp.path())
+            .unwrap()
+            .into_iter()
+            .find(|run| run.id == r.run.id)
+            .unwrap();
+        assert!(!run.full && run.auto.is_empty());
+        let mut restored = get(&db(temp.path()).unwrap(), &run.id).unwrap();
+        redirect(
+            &mut restored,
+            run.revision,
+            Some("调整后的目标".into()),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(restored.run.goal, "调整后的目标");
+        assert!(!restored.run.full);
+    }
+}
