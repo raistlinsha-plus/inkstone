@@ -4,7 +4,7 @@
 
 [New in 4.9](#new-in-49) · [EPUB](#epub) · [Two documents](#two-documents) · [Personal plans](#personal-plan) · [Take action](#review-actions)
 
-Inkstone is a local study for reading, writing and planning. Work on your Mac and connect services when you need them. The public build requires Apple Silicon and macOS 13 or later. It is ad hoc signed and has no Apple notarization.
+Inkstone is a local study for reading, writing and planning. Work on your Mac and connect services when you need them. The public build requires Apple Silicon and macOS 13 or later. The [Homebrew cask and recommended DMG](QUICKSTART.en.md#install-mac) install the same app, signed with Developer ID and notarized by Apple.
 
 Just installed? [Write offline](#first-steps). Have Markdown files? [Import a copy](#import-files-and-check-for-changes). Upgrading? [Check a backup](#my-data), then explore [the desk](#local-study).
 

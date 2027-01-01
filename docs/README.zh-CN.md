@@ -6,6 +6,12 @@
 
 Apple Silicon · macOS 13+ · [构建 10358](DELIVERY-v4.9.4.md) · 以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。[安装与校验](QUICKSTART.md#install-mac)
 
+**全新安装** · [砚台 Homebrew 软件源](https://github.com/raistlinsha-plus/homebrew-tap) · [从手动安装切换](QUICKSTART.md#通过-homebrew-安装)
+
+```sh
+brew install --cask raistlinsha-plus/tap/inkstone
+```
+
 笔记保存在你的 Mac 上。**阅读、写作、关键词搜索、任务和日历都能离线使用。** 想让 AI 参与时，再接入自己选择的模型。可以直接从已有的文件开始。
 
 ## Inkstone 4.9.4 · 问完之后，接着做

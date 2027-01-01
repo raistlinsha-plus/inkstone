@@ -24,6 +24,25 @@
 
 适用于 **Apple Silicon Mac，macOS 13 及以上**。同一版本有两份磁盘映像。以 `-notarized.dmg` 结尾的安装包采用 Developer ID 签名，已通过 Apple 公证。旧包采用临时签名，仅供核对历史下载。Windows 仅提供实验源码。
 
+### 通过 Homebrew 安装
+
+[砚台维护的 Homebrew 软件源](https://github.com/raistlinsha-plus/homebrew-tap)使用与官网相同的公证版安装包，Homebrew 会自动核对校验值。
+
+如果之前手动安装过，请先运行 `brew info --cask raistlinsha-plus/tap/inkstone` 比对版本。若本机版本较新，请等软件源更新。切换前保存文稿、校验整库备份，按 ⌘Q 退出，将原来的 Inkstone.app 移出「应用程序」。确认资料正常前，请保留旧应用和对应备份。
+
+```sh
+brew install --cask raistlinsha-plus/tap/inkstone
+```
+
+从「应用程序」打开 Inkstone。以后更新时先备份并退出砚台，再运行以下命令。
+
+```sh
+brew update
+brew upgrade --cask raistlinsha-plus/tap/inkstone
+```
+
+### 手动安装磁盘映像
+
 1. 在[正式版发布页](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)展开 **Assets**，将以 `-notarized.dmg` 结尾的公证版和 `SHA256SUMS-notarized.txt` 下载到同一文件夹。
 2. 在该文件夹打开终端，运行 `shasum -a 256 -c SHA256SUMS-notarized.txt`。确认上面这个磁盘映像文件名后显示 `OK`。校验失败时先停止安装，重新核对两个文件。
 3. 升级前保存编辑中的文稿和快记，先[校验整库备份](USER-MANUAL.zh-CN.md#my-data)，保留旧应用副本，再按 ⌘Q 退出。只关窗口时应用可能仍在运行。

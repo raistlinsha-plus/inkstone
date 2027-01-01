@@ -4,7 +4,7 @@
 
 [Download 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · [Release notes · Mac build 10358](DELIVERY-v4.9.4.en.md) · [Quick start](QUICKSTART.en.md) · [User guide](USER-MANUAL.en.md#first-steps) · [Development history](HISTORY.md) · [简体中文](PRODUCT.md)
 
-Requires an Apple Silicon Mac running macOS 13 or later. The app is ad hoc signed without Apple notarization. macOS may block first launch. Windows support is experimental and source only.
+Requires an Apple Silicon Mac running macOS 13 or later. The [Homebrew cask and recommended DMG](QUICKSTART.en.md#install-mac) install the same app, signed with Developer ID and notarized by Apple. Windows support is experimental and source only.
 
 ## Inkstone 4.9.4 · A follow-up can lead to action
 
