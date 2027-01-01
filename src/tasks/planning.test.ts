@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { mergeOrder, readOrder, saveOrder } from "./timelineOrder";
-import { planningDocuments, setPersonalRow } from "./personal";
+import { planningDocuments, personalRow, setPersonalRow } from "./personal";
+import { projectTasks } from "./project";
+import { scanTrackedTasks, setTaskPlan, taskLine } from "../content/tasks";
 import { documentCalendars } from "../content/calendar";
 
 afterEach(() => localStorage.clear());
@@ -63,4 +65,28 @@ it("reuses unchanged projections, isolates personal records and keeps deferred n
   const removed = setPersonalRow(next, { id: "t", content: "", hash: "" });
   expect(removed).toEqual([next[0]]);
   expect(setPersonalRow(removed, task)[0].personal).toBe(true);
+});
+
+it("projects plain personal tasks with exact Markdown offsets and keeps complex or invalid records consistent", () => {
+  const id = "21d79f4a-146f-4fb0-a255-d30793d6a770";
+  const task = { id, title: "评审准备第10000项", due: "2027-01-02" };
+  const line = taskLine(task);
+  const examples = [
+    line,
+    taskLine({ ...task, title: "Review 12 (中文) - 2027", done: true }),
+    taskLine({ ...task, waiting: true, followOn: "2027-01-04" }),
+    taskLine({ ...task, inProgress: true }),
+    taskLine({ ...task, title: "**重要**，请检查 🗓️" }),
+    setTaskPlan(line, id, { start: "2027-01-01", end: "2027-01-02" }),
+    line + "\n" + line,
+    "> " + line,
+    line.replace("2027-01-02", "2027-02-30"),
+    line.replace('"due":', '"due":"2027-01-01","due":'),
+  ];
+  for (const content of examples) {
+    const doc = personalRow({ id, content, hash: "1" });
+    expect(projectTasks([doc]).map(({ task }) => task)).toEqual(
+      scanTrackedTasks(content),
+    );
+  }
 });

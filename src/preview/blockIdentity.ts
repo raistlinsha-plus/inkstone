@@ -169,11 +169,12 @@ export function rememberBlockIdentities(
   source: string,
   keys: string[],
   visibleIndices?: number[],
+  tree?: MarkdownNode,
 ) {
-  const blocks = blocksOf(source);
+  const blocks = blocksOf(source, tree);
   if (visibleIndices) {
     if (visibleIndices.length !== keys.length) return;
-    const merged = contentBlockIdentities(scope, source);
+    const merged = contentBlockIdentities(scope, source, tree);
     visibleIndices.forEach((index, i) => {
       merged[index] = keys[i];
     });
@@ -185,4 +186,11 @@ export function rememberBlockIdentities(
     blocks: blocks.map((b, i) => ({ ...b, key: keys[i] })),
     source,
   });
+}
+
+// Prose without code blocks has no keys to reconcile. Keep the transition
+// from the last deletion, but don't write an empty snapshot for every key.
+export function rememberNoBlocks(scope:string, source:string){
+  if(load(scope).at(-1)?.blocks.length)
+    store(scope,{hash:hash(source),blocks:[],source});
 }

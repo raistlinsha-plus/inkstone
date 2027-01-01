@@ -1,0 +1,146 @@
+.wc-panel {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+.wc-panel > .work-buttons:first-child {
+  margin-inline-start: -8px;
+}
+.wc-panel [aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.wc-row,
+.wc-track {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  color: var(--ui-muted);
+  border-bottom: 1px solid var(--ui-line);
+}
+.wc-row > div,
+.wc-track > span {
+  min-width: min(135px, 80%);
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.wc-row strong {
+  display: block;
+  font-weight: 500;
+  color: var(--ui-text);
+}
+.wc-row small {
+  margin: 0;
+}
+.wc-track {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-selected);
+}
+.work-history small.work-changed,
+.wc-track,
+.wc-diff ins {
+  color: var(--ui-accent);
+}
+.wc-panel > .work-buttons:last-of-type {
+  margin-top: 8px;
+}
+.wc-panel summary,
+.wc-assist > summary {
+  color: var(--ui-accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  margin-block: 8px;
+  font-size: 13px;
+}
+.wc-callout,
+.wc-diff,
+.wc-assist[open],
+.wc-quote {
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--ui-text) 4%, transparent);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.wc-callout strong {
+  font-weight: 600;
+}
+.wc-callout p {
+  margin-bottom: 6px;
+}
+.work-dialog .wc-callout label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wc-assist[open] > summary {
+  margin-top: 0;
+}
+.wc-assist textarea,
+.wc-fields :is(textarea, input) {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.wc-assist .work-buttons {
+  justify-content: flex-end;
+}
+.wc-quote,
+.wc-diff {
+  margin: 0;
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wc-quote {
+  border-inline-start: 2px solid var(--ui-accent);
+  background: transparent;
+  border-radius: 0;
+  padding-block: 0;
+  color: var(--ui-muted);
+}
+.wc-fields {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.work-dialog .wc-fields label {
+  flex-basis: 100%;
+  color: var(--ui-muted);
+}
+.work-dialog .wc-fields label.wc-time {
+  flex: 1 0 min(200px, 100%);
+}
+.wc-diff > div + div {
+  margin-top: 10px;
+}
+.wc-diff :is(ins, del) {
+  display: block;
+  font-size: 13px;
+}
+.wc-diff del {
+  color: var(--ui-muted);
+  text-decoration-color: var(--ui-control-line);
+}
+.wc-diff ins {
+  text-decoration: none;
+}
+.wc-options small {
+  min-width: 3em;
+  color: var(--ui-muted);
+}
+.wc-hit {
+  font-size: 12px;
+  color: var(--ui-accent);
+  padding-inline-end: 8px;
+}
+.wc-snapshot summary {
+  font-size: 12px;
+  margin: 3px 0;
+}

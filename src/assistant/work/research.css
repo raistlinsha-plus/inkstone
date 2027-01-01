@@ -1,0 +1,89 @@
+.work-research,
+.work-research label,
+.work-reference,
+.work-references summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ui-muted);
+  font-size: 13px;
+}
+.work-research {
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  margin: 10px 6px 4px;
+}
+.work-research label,
+.work-reference input {
+  cursor: pointer;
+}
+.work-research input,
+.work-reference input {
+  accent-color: var(--ui-accent);
+  margin: 0;
+}
+.work-research label:has(:checked),
+.work-research label:hover {
+  color: var(--ui-text);
+}
+.work-references {
+  margin: 6px;
+  padding: 7px 10px;
+  background: var(--ui-surface);
+  border-radius: 10px;
+}
+.work-reference {
+  align-items: start;
+  padding-top: 4px;
+}
+.work-reference input {
+  margin-top: 7px;
+}
+.work-reference details {
+  min-width: 0;
+  flex: 1;
+}
+.work-reference summary {
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+.work-reference p,
+.work-source-quote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.work-source-quote {
+  border-left: 2px solid var(--ui-accent);
+  padding: 4px 12px;
+  margin: 10px 0;
+}
+.work-source-quote mark {
+  color: var(--ui-accent);
+  background: var(--ui-selected);
+}
+.work-source-quote small {
+  display: block;
+  color: var(--ui-muted);
+}
+.work-source-quote > span {
+  display: block;
+}
+.work-dialog .work-source-meta,
+.work-panel .work-log li button.work-cite {
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.work-panel .work-item-caption .work-ref-list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.workspace-shell .work-panel button.work-cite {
+  color: var(--ui-accent);
+  padding: 3px 6px;
+  min-height: 24px;
+  font-size: 12px;
+  white-space: normal;
+}

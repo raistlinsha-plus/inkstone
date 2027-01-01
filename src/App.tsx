@@ -10,6 +10,8 @@ import PageReader from "./library/PageReader";
 import { lazy as lazyBookReader, Suspense as BookBoundary } from "react";
 import Shelf from "./epub/Shelf";
 import { ModeSwitch, WorkSidebar } from "./assistant/work/WorkNavigation";
+import {chatSources,pageAt} from "./assistant/work/research";
+import type {WorkAttachment} from "./assistant/work/api";
 import { hasDraft as hasWorkDraft, useWork } from "./assistant/work/useWork";
 import { MiniChat } from "./assistant/MiniChat";
 import { Moon, Sun } from "lucide-react";
@@ -194,6 +196,7 @@ import { officeImportLink } from "./library/officeOriginal";
 import WorkspaceRail from "./shell/WorkspaceRail";
 import StudyDesk from "./shell/StudyDesk";
 import {captureEditorReturn} from "./companion/editorReturn";
+import ShareClippings, { type ClipSeed } from "./document/ShareClippings";
 import QuickNote, { type QuickNoteQuit } from "./shell/QuickNote";
 import Titlebar from "./shell/Titlebar";
 import KnowledgePanelResizer from "./shell/KnowledgePanelResizer";
@@ -949,6 +952,7 @@ export default function App() {
   const [fileName, setFileName] = useState("");
   const [nameError, setNameError] = useState("");
   const nameMutation = useRef<PendingMutation | null>(null);
+  const [clipSeed,setClipSeed]=useState<ClipSeed>();
   const [fileMenu, setFileMenu] = useState(false);
   const fileMenuRoot = useRef<HTMLDivElement>(null);
   const fileTrigger = useRef<HTMLButtonElement>(null);
@@ -3946,7 +3950,17 @@ export default function App() {
     saveAssistantDraft(current.path, draft);
     expandDocumentChat();
   }
-  function askFromSelection() {
+  async function passageToWork(attachment:WorkAttachment,book=false){
+    if(work.starting||navigationBlocked()||citationReturn)return;
+    if(book && (!bookQuit.current || !(await bookQuit.current())))return;
+    if(!(await openGeneralAsk()))return;
+    if(book){
+      setBookRequest(undefined);
+      window.dispatchEvent(new Event("inkstone:books-closed"));
+    }
+    work.compose({references:[{attachment,checked:true}]});
+  }
+  function askFromSelection(toWork=false) {
     const current = syncEditor();
     const selected = editorHandle.current?.selectedText();
     if (!selected?.trim() || !current || navigationBlocked() || generalAsk) return;
@@ -3964,6 +3978,19 @@ export default function App() {
       fail(t("无法唯一定位这段文字，请在源码中重新选取。","Select this passage in Source to locate it precisely."));return;
     }
     const before=body.slice(0,start).split("\n"),after=body.slice(0,start+part.length).split("\n");
+    if(toWork){
+      if(part.includes("本页没有可提取文字，尚未执行 OCR。")){
+        fail(t("此页缺少可读取文字。请先识别页面或选择有文字的页面。","This page has no extractable text. Run OCR or choose a page with text."));return;
+      }
+      const page=pageAt(body.slice(0,start));
+      void passageToWork({
+        label:titleOf(current.path)+(page?" · "+t("第 "+page+" 页","Page "+page):""),
+        text:part,line:before.length,page,
+        ...(workspace?.managedProjectId?{root:workspace.root,path:current.path,version:current.hash,
+          documentId:libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===current.path&&d.status==="ready")?.id}:{})
+      });
+      return;
+    }
     const selection={path:current.path,hash:current.hash,startLine:before.length,startColumn:before.at(-1)!.length+1,endLine:after.length,endColumn:after.at(-1)!.length+1};
     const excerpt = selected.split(/\r?\n/).map(line => "> " + line).join("\n");
     const block = t("文档选段", "Selected passage") + " · " + titleOf(current.path) + "\n" + excerpt;
@@ -5473,14 +5500,23 @@ export default function App() {
         open={(d, source) => openLibraryDocument(d, source ? {...source,id:0,path:d.path,text:"",heading:"",score:1,requireVersion:true} : undefined)}
         warn={msg => notify(msg)}
       />}
-      {side.picking&&workspace&&<SidePicker pane={side} ws={workspace} docs={libraryView.documents}/>}
+      {side.picking&&workspace&&<SidePicker pane={side} ws={workspace} docs={libraryView.documents} projects={libraryView.projects} onReference={()=>requestAnimationFrame(()=>editorHandle.current?.focus())}/>}
       {bookRequest && native && <BookBoundary fallback={null}>
         <BookShelf start={bookRequest} projects={activeProjects} settings={settings} projectId={workspace?.managedProjectId ?? undefined}
           refresh={async () => { setIndexDirty(true); await refreshLibrary(); await refreshFiles(); }}
+          onWork={!work.starting && !citationReturn ? source=>void passageToWork(source,true):undefined}
           fromShelf={shelfActive} quit={bookQuit} close={() => {setBookRequest(undefined);window.dispatchEvent(new Event("inkstone:books-closed"))}} />
       </BookBoundary>}
+      {clipSeed && <ShareClippings seed={clipSeed} docs={libraryView.documents} close={()=>setClipSeed(undefined)}/>}
       {quickNote && <QuickNote quitGuard={quickNoteGuard} library={libraryId ?? "default"} projects={activeProjects}
-        current={workspace?.managedProjectId} close={()=>setQuickNote(false)}
+        current={activeProjects.find(p=>p.id==="inbox"&&!p.archived)?.id ?? workspace?.managedProjectId} close={()=>setQuickNote(false)}
+        selection={!desk && !generalAsk ? ()=>editorHandle.current?.selectedText() ?? "" : undefined}
+        importFiles={projectId=>{
+          if (navigationBlocked() || importRequest) return;
+          window.dispatchEvent(new Event("inkstone:stay-after-capture"));
+          setQuickNote(false);
+          setImportRequest({projectId,paths:[],folder:""});
+        }}
         begin={()=>{if(navigationBlocked()||noteFollowing.current) return false;libraryProps.onMutationBusy(true);return true;}}
         end={()=>libraryProps.onMutationBusy(false)}
         saved={async (doc,open)=>{
@@ -6058,10 +6094,12 @@ export default function App() {
                       : document.content.includes("](inkstone-source:v2/") && <ReadingButton selection={false} action={() => readingNotes.current?.sources()}/>
                   )}
                   {!citationReturn && !generalAsk && !isPhoto && !boardVisible && rangeOwner === document.path + ":" + document.revision + ":" + mode && (
+                    <>{native && <button className="button small ask-selection" type="button" disabled={busy || composerLocked || work.starting}
+                      onMouseDown={e=>e.preventDefault()} onClick={()=>askFromSelection(true)}>{t("转为工作","Send to Work")}</button>}
                     <button className="button small ask-selection" type="button" disabled={busy || composerLocked}
-                      onMouseDown={e => e.preventDefault()} onClick={askFromSelection}>
+                      onMouseDown={e => e.preventDefault()} onClick={()=>askFromSelection()}>
                       <Sparkles size={15} />{t("问选区", "Ask about selection")}
-                    </button>
+                    </button></>
                   )}
                   {!citationReturn && !generalAsk && !boardVisible && (
                     <button
@@ -6159,6 +6197,12 @@ export default function App() {
                       >
                         {msg("重命名文件")}
                       </button>
+                      {native && !isPhoto && /\.(?:md|markdown|txt)$/i.test(document.path) &&
+                        <button role="menuitem" tabIndex={-1} disabled={busy} onClick={()=>{
+                          setFileMenu(false);
+                          setClipSeed({source:docRef.current?.content ?? document.content,path:document.path,
+                            project:workspace?.managedProjectId ?? undefined,selection:editorHandle.current?.selectedText()?.trim()??""});
+                        }}>{t("分享摘录…","Share excerpts…")}</button>}
                       {native && readingDoc && !citationReturn && !generalAsk && mode !== "mindmap" &&
                         <button role="menuitem" tabIndex={-1} disabled={busy || saving}
                           aria-keyshortcuts="Meta+Shift+J Control+Shift+J" aria-label={t("记下想法","Add thought")}
@@ -6679,6 +6723,13 @@ export default function App() {
                     root:workspace.root,
                     name:workspace.name,
                     sameSpace:()=>workspaceRef.current?.root===workspace.root,
+                    describe:path=>libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===path&&d.status==="ready"),
+                    services:settings && (settings.embedding.enabled||settings.rerank.enabled)?{
+                      embedding:settings.embedding.enabled?settings.embedding.baseUrl:"",
+                      embeddingModel:settings.embedding.enabled?settings.embedding.model:"",
+                      rerank:settings.rerank.enabled?settings.rerank.endpoint:"",
+                      rerankModel:settings.rerank.enabled?settings.rerank.model:""
+                    }:undefined,
                     documents:()=>libraryView.documents.filter(doc=>doc.projectId===workspace.managedProjectId &&
                       doc.status==="ready" && /\.(md|markdown|txt|csv)$/i.test(doc.path)).map(doc=>doc.path),
                   }:undefined}/>
@@ -6842,9 +6893,13 @@ export default function App() {
                     } : undefined}
                     general={generalAsk}
                     onIllustrate={generalAsk ? text => void openChatImage(false, text) : undefined}
-                    onWork={workAvailable && !work.starting && !editingQuestion ? (text,selected)=>{
+                    onWork={workAvailable && !work.starting && !editingQuestion ? (text,selected,entries)=>{
                       setCitationPreview(undefined);
-                      work.compose({context:text,label:selected?t("来自问答 · 所选文字","From chat · selection"):t("来自问答 · 此回答","From chat · answer")});
+                      const references=chatSources(entries,workspace?.managedProjectId?{
+                        root:workspace.root,project:workspace.managedProjectId,
+                        document:id=>libraryView.documents.find(d=>d.id===id&&d.status==="ready"&&d.projectId===workspace.managedProjectId)?.path,
+                      }:undefined);
+                      work.compose({context:text,references,label:selected?t("来自问答 · 所选文字","From chat · selection"):t("来自问答 · 此回答","From chat · answer")});
                     } : undefined}
                     reviewProvider={reviewTarget && {model: reviewTarget.model, baseUrl: reviewTarget.address}}
                     revisionProvider={settings?.chat.enabled ? {model: settings.chat.model, baseUrl: settings.chat.baseUrl} : undefined}
@@ -7833,6 +7888,7 @@ export default function App() {
           initialPaths={importRequest.paths}
           task={importRequest.task}
           onBooks={native ? () => {setImportRequest(null);setBookRequest({pick:true})} : undefined}
+          onOpenBook={id=>{setImportRequest(null);setBookRequest({id})}}
           onClose={() => setImportRequest(null)}
           onBusy={(next) => {
             importBusyRef.current = next;

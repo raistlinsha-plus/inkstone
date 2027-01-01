@@ -1,6 +1,6 @@
-# Inkstone desktop user guide · v4.9.2
+# Inkstone desktop user guide · v4.9.3
 
-**Mac Build 10356** · [Download 4.9.2](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.2) · [Release notes](DELIVERY-v4.9.2.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
+**Mac Build 10357** · [Download 4.9.3](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.3) · [Release notes](DELIVERY-v4.9.3.en.md) · [Install and verify](QUICKSTART.en.md#install-mac) · [Development history](HISTORY.md) · [简体中文手册](USER-MANUAL.zh-CN.md)
 
 [New in 4.9](#new-in-49) · [EPUB](#epub) · [Two documents](#two-documents) · [Personal plans](#personal-plan) · [Take action](#review-actions)
 
@@ -23,16 +23,30 @@ Just installed? [Write offline](#first-steps). Have Markdown files? [Import a co
 
 ## Try 4.9 with a reading group
 
-## Inkstone 4.9.2 · From a conversation to a checked result
+## Inkstone 4.9.3 · Another date change, one calendar entry
 
-Give **AI assistant → Work** the original poster and a new venue confirmation. Try this request.
+In **AI assistant → Work**, choose **Compare sources** and attach both venue confirmations. Turn on **Search this space** if you also want to check your earlier notes. Try this request.
 
-> Compare the poster with the confirmation. List the changes, add a task to revise the poster, put the meeting on my calendar and draft a notice.
+> Our reading group has moved again. Compare the old plan with the new confirmation. Show each change, its source and what I need to confirm. Leave my calendar alone for now.
 
-Check the evidence and dates. Edit a title, select just the task and event, then confirm. To take the notice into TextEdit, open a new blank document, choose its window and save the text yourself.
+- **Trace the change.** Bring a passage and selected sources from Chat. Follow multiple leads in one authorized space. Ask for a separate check of facts and counterexamples.
+- **Correct the original.** Open a completed run, select the task or event and review the difference. Later manual edits are protected. Check the originals again when sources change.
+- **Save a template.** Keep the steps, input types and output format. A reminder brings you back to choose fresh materials and permissions.
+
+### Review a correction in Work
+
+1. Select the answer version and passage in Chat. Bring just the sources you need into Work and edit the text before starting.
+2. Add EPUB excerpts, PDF pages with selectable text or documents. Only **Search this space** permits finding other material in the active space. Wiki and graph matches lead back to verifiable text. For hybrid retrieval, select **Use space search services** after checking the embedding and reranking endpoints. Queries and candidate passages may be sent to these services. Public links require a separate choice.
+3. Use **Analyze only** for findings, **Review first** to select drafts or **Allow automation** to authorize specific actions in this run. Pause to revise the goal, save and resume to check again. Choose save locations and blank TextEdit windows yourself. After changing model or provider, switch back or start a new run and reselect sources.
+4. Reopen a completed run to inspect a task, calendar entry or selected note passage. Review each change before applying it. If the original has changed, check the current version. Undo protects later edits. Corrections cover unfinished personal tasks and one-time events from this run, plus a selected plain line in a managed note. Local tracking runs while the Work sidebar is open.
+5. Save the procedure as a template. Choose a reminder or share it with specific connections. Check your own instructions for private information first. Open Work after a reminder is due and choose fresh sources. Opening a template only prepares a draft.
+
+### Write and share
+
+Keep a read-only snapshot from another space beside the active note. It stays out of model context unless you explicitly select material. Rename or move supported headings in the outline map. Check mixed imports item by item. Select passages and review the local image or Markdown preview before sharing.
 
 - **Chat and Work have separate histories.** Bring a passage from an answer into Work. Return to a document while the assistant checks sources.
-- **Choose access per run.** Review changes by default, stay read-only or choose Full access for specific actions. Confirm once in a native dialog and revoke at any time.
+- **Choose access per run.** Review changes by default, stay read-only or choose Allow automation for specific actions. Confirm once in a native dialog and revoke at any time.
 - **Connect a local client.** The Mac app includes a CLI and an MCP server. Enable read-only work requests separately for each connection. [Setup guide](EXTERNAL-TOOLS.en.md)
 - **Keep planning quiet.** Open Source notices to inspect or dismiss an unreadable calendar block. You can restore a notice later.
 
@@ -42,7 +56,7 @@ Check the evidence and dates. Edit a title, select just the task and event, then
 2. Attach up to five UTF-8 MD, TXT or CSV files of up to 256 KiB each. Work takes at most the first 12,000 characters per file. Saved space text and pasted passages form a snapshot of up to 64,000 characters. The model budget can shorten long sources further. Put public links in the goal and enable link reading to use them.
 3. Read-only work allows up to four model requests and eight tool calls. Other runs allow twelve requests and thirty calls. The model loop is limited to ten minutes. Support depends on the provider. Check conclusions against the cited text.
 4. Review up to twelve items, including at most one Markdown report and one TextEdit draft. Personal tasks and events work without a space. Choose a new file for the report. Restart with fresh input if the selected files change.
-5. Full access applies only to selected action types for one run. Unexpected types return to review. Pausing or restarting clears approval. Resuming repeats research. Stopping preserves completed work. Check uncertain outcomes before proceeding. Local history includes goals, excerpts and results. Save important outputs separately. Removing a record leaves delivered items in place.
+5. Allow automation applies only to selected action types for one run. Unexpected types return to review. Pausing or restarting clears approval. Resuming repeats research. Stopping preserves completed work. Check uncertain outcomes before proceeding. Local history includes goals, excerpts and results. Save important outputs separately. Removing a record leaves delivered items in place.
 6. TextEdit integration is experimental. It requires macOS Accessibility access and a selected blank TextEdit document. Window selection expires after 60 seconds. Use ⌃⌥⌘. to interrupt or copy the text manually. Inkstone leaves saving and sending to you. It cannot run arbitrary commands. Manage OS permissions in System Settings.
 7. Create a connection in Settings → External tools. Save the token when it appears. If work requests are enabled, a client can submit read-only goals for desktop approval and retrieve its own results. Desktop permissions stay separate. Revoke a connection to invalidate its token.
 
@@ -661,7 +675,7 @@ Task: Request a breakdown of rent
 
 1. In **Documents**, open the settings beside your space name. Under **Manage this space**, open **Workbench**, select North Bank followed by South Bank, then choose **Read & compare**. You can choose 1–12 saved `.md`, `.markdown` or `.txt` documents.
 2. Inspect amounts A and B. The first two clear amounts in source order are used initially. Choose a different pair if needed. The difference is B − A. South Bank costs CNY 400 more. Select a document name and line number to see the surrounding lines in place. Check the project, currency and amount. Choosing **Open source** leaves Workbench and discards unsaved edits. The comparison understands CNY, including 元 and 万元. Other currencies remain visible as quotes without conversion.
-3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Checking a passage alone adds a citation. Adding a task locks its citation. To deselect the passage, remove the linked task first. Each note can include up to 48 passages and 12 tasks.
+3. Read the arguments for and against each proposal. Write a recommendation such as “Check the indoor backup at North Bank before spending the extra CNY 400.” This is your judgment. Select the supporting passages. Use **Add task** beside a proposed action, edit its title and set an optional due date. You can also choose **New task**. Checking a passage alone adds a citation. Adding a task locks its citation. To deselect the passage, remove the linked treview first. Each note can include up to 48 passages and 12 tasks.
 4. To preserve the reasoning, choose **Record decision** during **Review & draft**. Check the evidence and confirm in the separate dialog. Later, open **Decisions and comparisons** to check the original lines. Its separate fixed-scope comparison can revisit two to five project notes.
 5. Choose **Preview work note** to inspect the Markdown. Copy the text, return to editing or choose **Create note**. The new note contains your selected tasks as `- [ ]` lines. The source notes stay intact. If you picked the wrong tasks, choose **Undo note** on the result screen before opening the note. This moves the unchanged working note to Trash. A separately saved decision stays in place. After editing a saved note, review changes in the note itself.
 

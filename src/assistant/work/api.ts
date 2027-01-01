@@ -5,7 +5,51 @@ export interface WorkFile {
   name: string;
   size: number;
 }
+export interface WorkAttachment {
+  label: string;
+  text: string;
+  root?: string;
+  path?: string;
+  version?: string;
+  documentId?: string;
+  line?: number;
+  bookId?: string;
+  chapter?: number;
+  paragraph?: number;
+  page?: number;
+}
+export interface WorkEvidence extends Omit<WorkAttachment, "text" | "line"> {
+  id: number;
+  quotes: { line: number; text: string }[];
+  url?: string;
+  indexed?: number | null;
+}
+export type SearchServices = {
+  embedding: string;
+  embeddingModel: string;
+  rerank: string;
+  rerankModel: string;
+};
+export type ModelChoice = {
+  model: string;
+  address: string;
+  reference?: string;
+};
+export function modelChoice({
+  model,
+  address,
+  reference,
+}: ModelChoice): ModelChoice {
+  return { model, address, ...(reference && { reference }) };
+}
 export interface WorkInput {
+  destination: ModelChoice;
+  research?: {
+    space?: string;
+    attachments: WorkAttachment[];
+    review?: boolean;
+    services?: SearchServices;
+  };
   goal: string;
   context: string;
   files: string[];
@@ -23,8 +67,12 @@ export interface WorkItem {
   end: string;
   state: "pending" | "done" | "skipped" | "uncertain";
   receipt: string;
+  references?: number[];
 }
 export interface Run {
+  destination?: (ModelChoice & { name?: string }) | null;
+  watching?: boolean;
+  duplicates?: number[];
   id: string;
   revision: number;
   created: number;
@@ -49,6 +97,7 @@ export interface Run {
   error: string;
   items: WorkItem[];
   sources: string[];
+  evidence?: WorkEvidence[];
 }
 export interface DesktopStatus {
   supported: boolean;
@@ -64,13 +113,16 @@ export type Control =
 
 export const workApi = {
   list: () => invoke("work_list"),
+  poll: (known: [string, number][]) => invoke("work_poll", { known }),
+  redirect: ({ id, revision }: Run, goal: string | null, skip: number[]) =>
+    invoke("work_redirect", { id, revision, goal, skip }),
   pick: () => invoke("work_pick_files"),
   document: (path: string, workspaceRoot: string) =>
     invoke("read_file", { path, workspaceRoot }),
   probe: () => invoke("work_probe"),
   create: (input: WorkInput) => invoke("work_create", { input }),
-  control: (id: string, action: Control) =>
-    invoke("work_control", { id, action }),
+  control: (id: string, action: Control, destination?: ModelChoice) =>
+    invoke("work_control", { id, action, ...(destination && { destination }) }),
   edit: (
     { id, revision }: Run,
     index: number,

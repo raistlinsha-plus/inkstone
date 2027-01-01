@@ -15,6 +15,7 @@ const MAX_CHARS: usize = 2_400;
 #[serde(rename_all = "snake_case")]
 pub enum AccessError {
     Denied,
+    RequestConflict,
     BadRequest,
     IndexNotReady,
     UpgradeRequired,
@@ -54,6 +55,7 @@ struct Space<'a> {
     token: &'a str,
     workspace: Workspace,
     catalog: Connection,
+    scope: grants::Scope,
 }
 
 impl<'a> Space<'a> {
@@ -61,7 +63,7 @@ impl<'a> Space<'a> {
         if id != "inbox" && uuid::Uuid::parse_str(id).is_err() {
             return Err(AccessError::Denied);
         }
-        grants::authorize(data, token, id)?;
+        let scope = grants::identity(data, token, id)?.scope;
         let base = library::base(data);
         let catalog = open_readonly(&base.join("catalog.sqlite3"), 4)?;
         let parent = base
@@ -79,9 +81,13 @@ impl<'a> Space<'a> {
             token,
             workspace: Workspace { root, db },
             catalog,
+            scope,
         })
     }
     fn source(&self, doc: &str) -> Result<Source, AccessError> {
+        if !self.scope.permits(doc) {
+            return Err(AccessError::ReferenceUnavailable);
+        }
         self.catalog
             .query_row(
                 "SELECT title,path FROM documents WHERE project=? AND id=? AND status='ready'",
@@ -246,7 +252,7 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
     let mut docs = space
         .catalog
         .prepare("SELECT path,id,title FROM documents WHERE project=? AND status='ready'")?;
-    let catalog = docs
+    let mut catalog = docs
         .query_map([space.id], |r| {
             Ok((
                 r.get::<_, String>(0)?,
@@ -254,6 +260,7 @@ pub fn search(data: &Path, space: &str, token: &str, query: &str) -> Result<Sear
             ))
         })?
         .collect::<Result<HashMap<_, _>, _>>()?;
+    catalog.retain(|_, (id, _)| space.scope.permits(id));
     if !catalog.is_empty()
         && !index.query_row("SELECT EXISTS(SELECT 1 FROM documents)", [], |r| {
             r.get::<_, bool>(0)
@@ -345,12 +352,43 @@ pub fn request(
     op: &str,
     value: &str,
 ) -> Result<serde_json::Value, AccessError> {
+    with_options(data, space, token, op, value, None, None)
+}
+pub fn with_options(
+    data: &Path,
+    space: &str,
+    token: &str,
+    op: &str,
+    value: &str,
+    request_id: Option<&str>,
+    template: Option<&str>,
+) -> Result<serde_json::Value, AccessError> {
     let grant = grants::identity(data, token, space)?;
+    if (request_id.is_some() || template.is_some()) && op != "work_create"
+        || request_id.is_some_and(|k| {
+            k.is_empty()
+                || k.len() > 96
+                || !k
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        })
+    {
+        return Err(AccessError::BadRequest);
+    }
     if op == "status" {
         return Ok(serde_json::json!({"work":grant.work,"space":space,"read":true}));
     }
     if !grant.work {
         return Err(AccessError::Denied);
+    }
+    if op == "work_templates" {
+        let list = crate::work::recipes::shared(data, &grant.id)
+            .map_err(|_| AccessError::StorageUnavailable)?;
+        grants::active(data, &grant.id).map_err(|_| AccessError::Denied)?;
+        return Ok(serde_json::json!(list
+            .into_iter()
+            .map(|(id, name, steps)| serde_json::json!({"id":id,"name":name,"instructions":steps}))
+            .collect::<Vec<_>>()));
     }
     let context = if op == "work_create" {
         if value.trim().is_empty() || value.chars().count() > 1500 {
@@ -376,7 +414,26 @@ pub fn request(
     } else {
         String::new()
     };
-    let result = crate::work::request(data, &grant, op, value, context)?;
+    let goal = if let Some(t) = template {
+        let (_, _, steps) = crate::work::recipes::shared(data, &grant.id)
+            .map_err(|_| AccessError::StorageUnavailable)?
+            .into_iter()
+            .find(|r| r.0 == t)
+            .ok_or(AccessError::Denied)?;
+        format!("{value}\n\n{steps}")
+    } else {
+        value.into()
+    };
+    let payload = files::hash(&serde_json::json!([template, value, goal]).to_string());
+    let result = crate::work::request_with_key(
+        data,
+        &grant,
+        op,
+        &goal,
+        context,
+        request_id.unwrap_or_default(),
+        &payload,
+    )?;
     grants::active(data, &grant.id).map_err(|_| AccessError::Denied)?;
     Ok(result)
 }

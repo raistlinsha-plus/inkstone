@@ -1,3 +1,4 @@
+import DocumentMindmap from "./DocumentMindmap";
 import MindChanges from "./MindChanges";
 import MindBranches from "./MindBranches";
 import type {NoteSpace} from "../library/NoteLinks";
@@ -26,7 +27,12 @@ interface Props {
   onLocate?: (line: number) => void;
 }
 
-export default function StandaloneMindmap({ noteSpace,title, source, viewKey, format = "markdown", onApply, onError, onHistory, onLocate, onOpenSource }: Props) {
+export default function StandaloneMindmap(props:Props) {
+  if (props.onLocate && props.format !== "mermaid") return <DocumentMindmap {...props} onLocate={props.onLocate}/>;
+  return <FullMap {...props}/>;
+}
+
+function FullMap({ noteSpace,title, source, viewKey, format = "markdown", onApply, onError, onHistory, onLocate, onOpenSource }: Props) {
   const [diff,showDiff]=useState(false);
   const [review,setReview]=useState<OriginRequest>();
   const { body:rawBody, style, offset, positions, lineCount } = useMemo(() => mindPresentation(source, format), [source, format]);

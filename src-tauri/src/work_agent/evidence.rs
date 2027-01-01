@@ -1,5 +1,8 @@
 //! All model tools operate on snapshots, never paths, executable text or URLs.
-use super::model::Call;
+use super::{
+    model::Call,
+    research::{Evidence, Quote},
+};
 use chrono::{Datelike, NaiveDate};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -13,7 +16,7 @@ struct Fragment {
 struct Document {
     label: String,
     fragments: Vec<Fragment>,
-    quotes: Vec<String>,
+    origin: Evidence,
 }
 
 #[derive(Default)]
@@ -26,23 +29,35 @@ pub(super) fn clip(text: &str, limit: usize) -> String {
 impl Corpus {
     pub fn add(&mut self, label: String, body: String) {
         // Avoid losing the tail of long extracted paragraphs, including HTML.
+        self.attach(
+            Evidence {
+                label,
+                ..Default::default()
+            },
+            body,
+            1,
+        );
+    }
+    pub fn attach(&mut self, mut origin: Evidence, body: String, start: usize) {
         let mut fragments = Vec::new();
         for (index, line) in body.lines().enumerate() {
             let mut text = line.trim();
             while !text.is_empty() {
                 let end = text.char_indices().nth(360).map_or(text.len(), |(i, _)| i);
                 fragments.push(Fragment {
-                    line: index + 1,
+                    line: index + start.max(1),
                     text: text[..end].to_owned(),
                 });
                 text = &text[end..];
             }
         }
         if !fragments.is_empty() {
+            origin.id = self.0.len() + 1;
+            origin.label = origin.label.replace(['\r', '\n'], " ");
             self.0.push(Document {
-                label: label.replace(['\r', '\n'], " "),
+                label: origin.label.clone(),
                 fragments,
-                quotes: vec![],
+                origin,
             });
         }
     }
@@ -55,15 +70,103 @@ impl Corpus {
         self.0
             .iter()
             .enumerate()
-            .filter(|(_, d)| !d.quotes.is_empty())
-            .map(|(i, d)| format!("[{}] {} · {}", i + 1, d.label, d.quotes.join(" · ")))
+            .filter(|(_, d)| !d.origin.quotes.is_empty())
+            .map(|(i, d)| {
+                format!(
+                    "[{}] {} · {}",
+                    i + 1,
+                    d.label,
+                    d.origin
+                        .quotes
+                        .iter()
+                        .take(1)
+                        .chain(
+                            d.origin
+                                .quotes
+                                .iter()
+                                .skip(d.origin.quotes.len().saturating_sub(3).max(1))
+                        )
+                        .map(|q| format!("第 {} 行「{}」", q.line, clip(&q.text, 132)))
+                        .collect::<Vec<_>>()
+                        .join(" · ")
+                )
+            })
             .collect()
     }
 
+    pub fn evidence(&self) -> Vec<Evidence> {
+        self.0
+            .iter()
+            .filter(|d| !d.origin.quotes.is_empty())
+            .map(|d| d.origin.clone())
+            .collect()
+    }
+    pub fn review(&self, budget: usize) -> Vec<Value> {
+        let count = self
+            .0
+            .iter()
+            .filter(|d| !d.origin.quotes.is_empty())
+            .count()
+            .max(1);
+        let mut list = vec![];
+        for d in self.0.iter().filter(|d| !d.origin.quotes.is_empty()) {
+            let mut left = (budget / count).saturating_sub(96);
+            let mut snippets = vec![];
+            // Prefer recent targeted reads over the document preamble.
+            for q in d.origin.quotes.iter().rev() {
+                if left < 32 {
+                    break;
+                }
+                let quote = json!({"line":q.line,"text":clip(&q.text,left.saturating_sub(30))});
+                left = left.saturating_sub(quote.to_string().chars().count());
+                snippets.push(quote);
+            }
+            list.push(json!({"id":d.origin.id,"name":clip(&d.label,60),"quotes":snippets}));
+        }
+        list
+    }
+    pub fn indexed(
+        &mut self,
+        origin: Evidence,
+        body: String,
+        line: usize,
+        budget: usize,
+    ) -> Option<Value> {
+        if !body.trim().is_empty() && self.len() < 30 {
+            let id = if let Some(pos) = self.0.iter().position(|d| {
+                d.origin.indexed == origin.indexed
+                    && d.origin.path == origin.path
+                    && d.fragments
+                        .first()
+                        .is_some_and(|f| f.line == line && body.trim_start().starts_with(&f.text))
+            }) {
+                pos
+            } else {
+                self.attach(origin, body, line);
+                self.len() - 1
+            };
+            let d = &mut self.0[id];
+            let mut left = budget;
+            let mut parts = Vec::new();
+            for n in 0..d.fragments.len() {
+                if left < 12 || parts.len() == 8 {
+                    break;
+                }
+                let text = clip(&d.fragments[n].text, left);
+                left = left.saturating_sub(text.chars().count() + 12);
+                parts.push(d.observe(n, &text));
+            }
+            Some(
+                json!({"id":id+1,"name":clip(&d.label,100),"parts":d.fragments.len(),"excerpts":parts}),
+            )
+        } else {
+            None
+        }
+    }
     pub fn observed(&self, id: usize) -> bool {
         id.checked_sub(1)
             .and_then(|i| self.0.get(i))
-            .is_some_and(|d| !d.quotes.is_empty())
+            .is_some_and(|d| !d.origin.quotes.is_empty())
     }
 
     pub fn initial(&mut self, budget: usize) -> (Vec<Value>, bool) {
@@ -148,12 +251,15 @@ impl Corpus {
 impl Document {
     fn observe(&mut self, j: usize, text: &str) -> String {
         let line = self.fragments[j].line;
-        let quote = format!("第 {line} 行「{}」", clip(text, 72));
-        if !self.quotes.contains(&quote) {
-            if self.quotes.len() == 3 {
-                self.quotes.remove(1);
+        let quotes = &mut self.origin.quotes;
+        if !quotes.iter().any(|q| q.line == line && q.text == text) {
+            if quotes.len() >= 14 {
+                quotes.remove(2);
             }
-            self.quotes.push(quote);
+            quotes.push(Quote {
+                line,
+                text: text.into(),
+            });
         }
         format!("{}: {text}", j + 1)
     }
@@ -201,7 +307,7 @@ enum Tool {
     Weekday { date: String },
 }
 
-fn function(name: &str, desc: &str, properties: Value, required: &[&str]) -> Value {
+pub(super) fn function(name: &str, desc: &str, properties: Value, required: &[&str]) -> Value {
     json!({"type":"function","function":{"name":name, "description":desc,
         "parameters":{"type":"object","properties":properties,"required":required,"additionalProperties":false}}})
 }

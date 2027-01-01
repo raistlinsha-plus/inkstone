@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.9.3 · GitHub release · Mac build 10357
+
+[Release guide](docs/DELIVERY-v4.9.3.en.md) · [中文指南](docs/DELIVERY-v4.9.3.md)
+
+- Follow selected evidence from Chat into Work. Search the authorized space, compare sources and request parallel checks.
+- Pause and revise a goal, keep selected drafts, review corrections and protect later edits on undo.
+- Save procedures as templates. Scope CLI and MCP grants to documents and expiry dates. Retry by request ID.
+- Import mixed materials, consult a second space, edit an outline and prepare excerpts for sharing.
+
 ## v4.9.2 · GitHub release · Mac build 10356
 
 [Release guide](docs/DELIVERY-v4.9.2.en.md) · [中文指南](docs/DELIVERY-v4.9.2.md)

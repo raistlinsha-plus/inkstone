@@ -25,6 +25,7 @@ struct Proposal {
     body: String,
     start: String,
     end: String,
+    references: Vec<usize>,
 }
 
 fn datetime(text: &str) -> Option<NaiveDateTime> {
@@ -71,6 +72,7 @@ impl Proposal {
             body: self.body,
             start: self.start,
             end: self.end,
+            references: self.references,
             ..Default::default()
         })
     }
@@ -124,9 +126,15 @@ pub(super) fn finish(text: &str, corpus: &Corpus, read_only: bool) -> Result<Dra
             return Err("一次最多 12 项，请合并同类条目。");
         }
         for proposal in plan.items {
-            let item = proposal
+            let mut item = proposal
                 .into_item()
                 .ok_or("请按规定检查条目标题、正文、时间与类型。时间不确定时请在回答中询问。")?;
+            item.references.sort_unstable();
+            item.references.dedup();
+            if item.references.len() > 30 || item.references.iter().any(|&id| !corpus.observed(id))
+            {
+                return Err("条目中的 references 必须是已读的材料编号数组。");
+            }
             if item.kind == "report" {
                 citations(&item.body, corpus)?;
             }
@@ -145,5 +153,7 @@ pub(super) fn finish(text: &str, corpus: &Corpus, read_only: bool) -> Result<Dra
         answer: answer.to_owned(),
         items,
         sources,
+        evidence: corpus.evidence(),
+        review_incomplete: false,
     })
 }

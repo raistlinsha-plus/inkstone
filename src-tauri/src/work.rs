@@ -15,9 +15,11 @@ use std::{
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
+pub(crate) mod changes;
 mod effects;
 #[cfg(test)]
 mod integration;
+pub(crate) mod recipes;
 #[cfg(test)]
 mod tests;
 type Res<T> = Result<T, String>;
@@ -48,10 +50,78 @@ pub(crate) struct Item {
     pub end: String,
     pub state: String,
     pub receipt: String,
+    pub references: Vec<usize>,
 }
+// Only the visible service identity crosses IPC. Resolve the credential binding
+// from the backend, and validate it again when the worker acquires its model.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ModelChoice {
+    model: String,
+    address: String,
+    reference: Option<String>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Destination {
+    #[serde(flatten)]
+    choice: ModelChoice,
+    name: String,
+    binding: String,
+}
+const SERVICE_CHANGED: &str = "问答服务已变化，请核对默认模型和服务后重试。";
+impl Destination {
+    fn current(state: &AppState) -> Res<Self> {
+        let cfg = crate::work_agent::selected(state)?;
+        let settings = crate::settings(state)?;
+        let catalog = crate::model_catalog::Catalog::current(&state.data_dir, &settings)?;
+        let (service, model) = catalog.selected("chat").ok_or(SERVICE_CHANGED)?;
+        let current = Self {
+            choice: ModelChoice {
+                model: model.id.clone(),
+                address: service.address.clone(),
+                reference: Some(model.reference.clone()),
+            },
+            name: service.name.clone(),
+            binding: files::hash(&service.credential_slot),
+        };
+        current.check(&cfg)?;
+        Ok(current)
+    }
+    pub(crate) fn check(&self, cfg: &crate::models::Provider) -> Res<()> {
+        if cfg.model != self.choice.model
+            || cfg.base_url != self.choice.address
+            || files::hash(cfg.key_slot.as_deref().unwrap_or("chat")) != self.binding
+        {
+            return Err(SERVICE_CHANGED.into());
+        }
+        Ok(())
+    }
+    fn approved(
+        state: &AppState,
+        shown: Option<&ModelChoice>,
+        original: Option<&Self>,
+    ) -> Res<Self> {
+        let current = Self::current(state)?;
+        if shown != Some(&current.choice)
+            || original.is_some_and(|old| old.choice != current.choice)
+        {
+            return Err(SERVICE_CHANGED.into());
+        }
+        if original.is_some_and(|old| old.binding != current.binding) {
+            return Err("原服务凭据已更换，请重新创建工作并核对材料。".into());
+        }
+        Ok(current)
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Run {
+    #[serde(default)]
+    destination: Option<Destination>,
+    #[serde(default)]
+    watching: bool,
+    #[serde(default)]
+    duplicates: Vec<usize>,
     desktop_ready: bool,
     id: String,
     revision: u64,
@@ -68,6 +138,8 @@ pub(crate) struct Run {
     error: String,
     items: Vec<Item>,
     sources: Vec<String>,
+    #[serde(default)]
+    evidence: Vec<crate::work_agent::Evidence>,
     external: String,
 }
 impl Run {
@@ -89,9 +161,11 @@ impl Run {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct Input {
+    destination: Option<ModelChoice>,
     goal: String,
     files: Vec<String>,
     context: String,
+    research: crate::work_agent::Research,
     web: bool,
     read_only: bool,
     full: bool,
@@ -111,10 +185,16 @@ pub(crate) struct Pick {
 }
 #[derive(Default, Serialize, Deserialize)]
 struct Record {
+    #[serde(default)]
+    changes: changes::Ledger,
     run: Run,
     session: String,
+    #[serde(default)]
+    authorization_generation: u64,
     generation: String,
     context: String,
+    #[serde(default)]
+    research: crate::work_agent::Research,
     zone: String,
     inputs: Vec<Source>,
     grant: String,
@@ -123,6 +203,7 @@ struct Record {
 }
 impl Record {
     fn new(input: Input, inputs: Vec<Source>) -> Res<Self> {
+        input.research.validate()?;
         let goal = input.goal.trim().to_string();
         if goal.is_empty()
             || goal.chars().count() > 8000
@@ -161,11 +242,27 @@ impl Record {
             generation: uid(),
             zone: input.zone,
             context: input.context,
+            research: input.research,
             inputs,
             ..Default::default()
         };
         r.run.note("已收到目标");
         Ok(r)
+    }
+    // A space change consumes the automatic grant, even when the user returns
+    // to the same path. Manual review can issue a fresh, single-use grant.
+    fn write_scope<'a>(
+        &self,
+        state: &'a AppState,
+    ) -> Res<std::sync::MutexGuard<'a, Option<crate::models::Workspace>>> {
+        self.research.scope(state)?;
+        self.research.verify(&state.data_dir, &self.run.evidence)?;
+        self.materials()?;
+        let guard = state.workspace.lock().map_err(|_| BUSY)?;
+        if self.authorization_generation != state.workspace_generation.load(Ordering::SeqCst) {
+            return Err("空间已切换，请重新核对本次操作。".into());
+        }
+        Ok(guard)
     }
     fn materials(&self) -> Res<Vec<(String, String)>> {
         let mut out = vec![];
@@ -177,7 +274,7 @@ impl Record {
             if files::hash(&text) != s.hash {
                 return Err("所选文件已更改，请重新选择材料并新建工作。".into());
             }
-            out.push((name(&s.path), text.chars().take(12000).collect()));
+            out.push((name(&s.path), text));
         }
         Ok(out)
     }
@@ -209,6 +306,10 @@ fn insert(data: &Path, r: &Record) -> Res<()> {
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|_| BUSY)?;
+    insert_with(&tx, r)?;
+    tx.commit().map_err(|_| BUSY).map_err(String::from)
+}
+fn insert_with(tx: &Connection, r: &Record) -> Res<()> {
     let count:i64=tx.query_row("SELECT count(*) FROM runs WHERE owner=? AND json_extract(record,'$.run.status') IN ('running','paused','review','applying')",[&r.grant],|row|row.get(0)).map_err(|_|BUSY)?;
     if count >= if r.grant.is_empty() { 64 } else { 10 } {
         return Err("有太多未完成的工作，请先停止部分工作。".into());
@@ -223,7 +324,7 @@ fn insert(data: &Path, r: &Record) -> Res<()> {
         ],
     )
     .map_err(|_| BUSY)?;
-    tx.commit().map_err(|_| BUSY).map_err(String::from)
+    Ok(())
 }
 fn get(c: &Connection, id: &str) -> Res<Record> {
     let s: String = c
@@ -239,7 +340,7 @@ fn change(data: &Path, id: &str, f: impl FnOnce(&mut Record) -> Res<()>) -> Res<
     let mut r = get(&tx, id)?;
     f(&mut r)?;
     r.run.revision += 1;
-    r.run.updated = now();
+    r.run.updated = now().max(r.run.updated.saturating_add(1));
     tx.execute(
         "UPDATE runs SET record=?,updated=? WHERE id=?",
         params![
@@ -257,6 +358,7 @@ fn list(data: &Path) -> Res<Vec<Run>> {
     let mut q = c
         .prepare("SELECT record FROM runs WHERE id IN (SELECT id FROM runs ORDER BY updated DESC,rowid DESC LIMIT 100)
             OR json_extract(record,'$.run.status') IN ('running','applying','review','paused')
+            OR json_extract(record,'$.run.watching')=1 OR json_extract(record,'$.changes.pending') IS NOT NULL
             ORDER BY updated DESC,rowid DESC")
         .map_err(|_| BUSY)?;
     let records = q
@@ -285,6 +387,32 @@ pub(crate) async fn work_list(state: State<'_, AppState>) -> Res<Vec<Run>> {
     tauri::async_runtime::spawn_blocking(move || list(&d))
         .await
         .map_err(|_| BUSY)?
+}
+
+// Poll only the active jobs. History and large evidence snapshots are fetched
+// on focus, or if any active job actually changed.
+#[tauri::command]
+pub(crate) async fn work_poll(
+    state: State<'_, AppState>,
+    known: Vec<(String, u64)>,
+) -> Res<Option<Vec<Run>>> {
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let c = db(&data)?;
+        for (id, stamp) in known {
+            if c.query_row("SELECT updated FROM runs WHERE id=?", [id], |row| {
+                row.get::<_, u64>(0)
+            })
+            .ok()
+                != Some(stamp)
+            {
+                return list(&data).map(Some);
+            }
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|_| BUSY)?
 }
 
 fn name(path: &Path) -> String {
@@ -371,7 +499,7 @@ async fn confirm(app: &AppHandle, r: &Run) -> Res<()> {
         })
         .collect::<Vec<_>>()
         .join("、");
-    app.dialog().message(format!("允许自动执行「{types}」。模型可能出错，已完成的操作会保留。保存位置和目标窗口仍由你选择。结束、暂停或撤回后失效。\n\n本次目标：{}",r.goal.chars().take(180).collect::<String>())).title("本次工作开启完全访问？").buttons(MessageDialogButtons::OkCancel).show(move|ok|{let _=tx.send(ok);});
+    app.dialog().message(format!("允许自动执行「{types}」。模型可能出错，已完成的操作会保留。保存位置和目标窗口仍由你选择。结束、暂停或撤回后失效。\n\n本次目标：{}",r.goal.chars().take(180).collect::<String>())).title("授权本次工作自动执行？").buttons(MessageDialogButtons::OkCancel).show(move|ok|{let _=tx.send(ok);});
     if !rx.await.unwrap_or(false) {
         return Err("已取消授权，未启动工作。".into());
     }
@@ -391,9 +519,15 @@ pub(crate) async fn work_create(
             .map(|k| picks.get(k).cloned().ok_or("请重新选择材料。"))
             .collect::<Result<Vec<_>, _>>()?
     };
+    let destination = Destination::approved(&state, input.destination.as_ref(), None)?;
     let mut r = Record::new(input, sources)?;
+    r.run.destination = Some(destination);
+    r.authorization_generation = state.workspace_generation.load(Ordering::SeqCst);
+    r.research.scope(&state)?;
+    r.research.verify(&state.data_dir, &[])?;
     if r.run.full {
         confirm(&app, &r.run).await?;
+        drop(r.write_scope(&state)?);
         r.run.note("已授权本次工作自动执行选定操作");
     }
     let data = state.data_dir.clone();
@@ -458,12 +592,6 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
         };
         let result = async {
             let materials = r.materials()?;
-            if r.inputs
-                .iter()
-                .any(|s| std::fs::metadata(&s.path).is_ok_and(|m| m.len() > 12000))
-            {
-                progress("长文件最多使用前 12000 字。".into());
-            }
             let external = (!r.grant.is_empty()).then_some(ExternalRun {
                 data: &data,
                 id,
@@ -484,6 +612,8 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                     r.zone.clone(),
                     cancel.clone(),
                     external.as_ref(),
+                    &r.research,
+                    r.run.destination.as_ref().ok_or(SERVICE_CHANGED)?,
                     progress,
                 ),
             )
@@ -515,6 +645,7 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                 Ok(draft) => {
                     run.answer = draft.answer;
                     run.sources = draft.sources;
+                    run.evidence = draft.evidence;
                     if !run.read_only {
                         run.items = draft.items;
                     }
@@ -523,10 +654,33 @@ fn launch<R: tauri::Runtime>(app: AppHandle<R>, data: PathBuf, r: Record) {
                         item.receipt.clear();
                         cur.ops.push(uid());
                     }
+                    if draft.review_incomplete {
+                        run.disarm();
+                        run.error = "独立复核未完整返回，请核对依据。本次不会自动写入。".into();
+                        run.note("复核不完整，已关闭自动执行");
+                    }
                     if run.items.is_empty() {
                         run.finish("done");
                         run.note("已完成查证");
                     } else {
+                        if (!run.sources.is_empty() || !cur.research.space.is_empty())
+                            && run.items.iter().any(|item| item.references.is_empty())
+                        {
+                            run.note("部分草稿未标明依据，请逐项核对。");
+                            run.disarm();
+                        }
+                        match effects::duplicates(&data, run, &cur.zone) {
+                            Ok(indices) if !indices.is_empty() => {
+                                run.duplicates = indices;
+                                run.disarm();
+                                run.note("发现同名同时间的事项，已暂停自动执行。");
+                            }
+                            Err(_) => {
+                                run.disarm();
+                                run.note("暂时无法排除重复，请先核对草稿。");
+                            }
+                            _ => {}
+                        }
                         if !run.items.iter().all(|i| run.auto.contains(&i.kind)) {
                             run.disarm();
                         }
@@ -563,6 +717,10 @@ fn interrupt(data: &Path, id: &str, action: &str, owner: Option<&str>) -> Res<Re
         key = r.generation.clone();
         let run = &mut r.run;
         match action {
+            "pause" if run.status == "applying" => {
+                run.finish("review");
+                run.note("已暂停写入。请核对已完成项，再调整剩余操作。");
+            }
             "pause" if run.status == "running" => {
                 run.finish("paused");
                 run.note("已暂停，继续时将重新查证。");
@@ -607,6 +765,7 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
     state: State<'_, AppState>,
     id: String,
     action: String,
+    destination: Option<ModelChoice>,
 ) -> Res<Run> {
     let data = &state.data_dir;
     match action.as_str() {
@@ -619,6 +778,16 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
                 if !r.grant.is_empty() {
                     crate::external_access::grants::active(data, &r.grant)?;
                 }
+                // Legacy runs and new external requests have no original binding.
+                // Only an explicit resume for the displayed service can create it.
+                r.run.destination = Some(Destination::approved(
+                    &state,
+                    destination.as_ref(),
+                    r.run.destination.as_ref(),
+                )?);
+                r.research.scope(&state)?;
+                r.research.verify(data, &r.run.evidence)?;
+                r.materials()?;
                 r.run.finish("running");
                 r.run.error.clear();
                 r.generation = uid();
@@ -672,9 +841,69 @@ pub(crate) async fn work_control<R: tauri::Runtime>(
         other => Ok(interrupt(data, &id, other, None)?.run),
     }
 }
+fn redirect(r: &mut Record, revision: u64, goal: Option<String>, skip: &[usize]) -> Res<()> {
+    let run = &mut r.run;
+    if r.session != *SESSION
+        || run.revision != revision
+        || !r.grant.is_empty()
+        || run.desktop_ready
+        || run.items.iter().any(|i| i.state == "uncertain")
+    {
+        return Err(CHANGED.into());
+    }
+    if let Some(text) = goal {
+        let text = text.trim();
+        if !skip.is_empty()
+            || !run.items.is_empty()
+            || !matches!(run.status.as_str(), "paused" | "failed")
+            || text.is_empty()
+            || text.chars().count() > 8000
+        {
+            return Err(CHANGED.into());
+        }
+        run.note(format!("已调整目标，原目标 · {}", run.goal));
+        run.goal = text.into();
+        run.answer.clear();
+        run.sources.clear();
+        run.evidence.clear();
+        run.error.clear();
+        run.finish("paused");
+    } else {
+        if run.status != "review"
+            || skip.is_empty()
+            || skip.len() > run.items.len()
+            || skip
+                .iter()
+                .any(|&index| run.items.get(index).is_none_or(|i| i.state != "pending"))
+        {
+            return Err(CHANGED.into());
+        }
+        for &index in skip {
+            run.items[index].state = "skipped".into();
+        }
+        run.note("已修改待办范围。已写入的项目和保留的草稿不变。");
+        run.disarm();
+        if !run.items.iter().any(|i| i.state == "pending") {
+            run.finish("done")
+        }
+    }
+    r.generation = uid();
+    Ok(())
+}
+#[tauri::command]
+pub(crate) fn work_redirect(
+    state: State<'_, AppState>,
+    id: String,
+    revision: u64,
+    goal: Option<String>,
+    skip: Vec<usize>,
+) -> Res<Run> {
+    Ok(change(&state.data_dir, &id, |r| redirect(r, revision, goal, &skip))?.run)
+}
+
 #[tauri::command]
 pub(crate) fn work_delete(state: State<'_, AppState>, id: String) -> Res<()> {
-    let count=db(&state.data_dir)?.execute("DELETE FROM runs WHERE id=? AND json_extract(record,'$.run.status') NOT IN ('running','applying')",[id]).map_err(|_|BUSY)?;
+    let count=db(&state.data_dir)?.execute("DELETE FROM runs WHERE id=? AND json_extract(record,'$.changes.pending') IS NULL AND json_extract(record,'$.run.status') NOT IN ('running','applying')",[id]).map_err(|_|BUSY)?;
     if count != 1 {
         return Err("请先停止工作。".into());
     }
@@ -682,7 +911,7 @@ pub(crate) fn work_delete(state: State<'_, AppState>, id: String) -> Res<()> {
 }
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn work_edit(
+pub(crate) async fn work_edit(
     state: State<'_, AppState>,
     id: String,
     revision: u64,
@@ -692,27 +921,33 @@ pub(crate) fn work_edit(
     start: String,
     end: String,
 ) -> Res<Run> {
-    Ok(change(&state.data_dir, &id, |r| {
-        if r.run.status != "review" || r.run.revision != revision {
-            return Err(CHANGED.into());
-        }
-        let i = r
-            .run
-            .items
-            .get_mut(index)
-            .filter(|i| i.state == "pending")
-            .ok_or(CHANGED)?;
-        i.title = title;
-        i.body = body;
-        i.start = start;
-        i.end = end;
-        effects::validate(&r.run.items, &r.zone)?;
-        r.run.desktop_ready = false;
-        r.run.disarm();
-        r.run.error.clear();
-        Ok(())
-    })?
-    .run)
+    let data = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        change(&data, &id, |r| {
+            if r.run.status != "review" || r.run.revision != revision {
+                return Err(CHANGED.into());
+            }
+            let i = r
+                .run
+                .items
+                .get_mut(index)
+                .filter(|i| i.state == "pending")
+                .ok_or(CHANGED)?;
+            i.title = title;
+            i.body = body;
+            i.start = start;
+            i.end = end;
+            effects::validate(&r.run.items, &r.zone)?;
+            r.run.duplicates = effects::duplicates(&data, &r.run, &r.zone)?;
+            r.run.desktop_ready = false;
+            r.run.disarm();
+            r.run.error.clear();
+            Ok(())
+        })
+        .map(|r| r.run)
+    })
+    .await
+    .map_err(|_| BUSY)?
 }
 #[tauri::command]
 pub(crate) async fn work_apply(
@@ -759,7 +994,33 @@ async fn apply<R: tauri::Runtime>(
     revision: u64,
     indices: Vec<usize>,
 ) -> Res<Run> {
-    let record = change(data, id, |r| prepare(r, revision, &indices))?;
+    use tauri::Manager;
+    let state = app.state::<AppState>();
+    let record = change(data, id, |r| {
+        if !r.run.full {
+            r.authorization_generation = state.workspace_generation.load(Ordering::SeqCst);
+        }
+        drop(r.write_scope(&state)?);
+        if r.run.revision != revision
+            || r.run.status != "review"
+            || !r.grant.is_empty()
+            || r.run.read_only
+        {
+            return Err(CHANGED.into());
+        }
+        let duplicates = effects::duplicates(data, &r.run, &r.zone)?;
+        if duplicates.iter().any(|i| indices.contains(i)) {
+            r.run.duplicates = duplicates;
+            r.run.disarm();
+            r.run.error = "同名同时间的事项已存在，请调整或跳过重复项。".into();
+            return Ok(());
+        }
+        r.run.duplicates.clear();
+        prepare(r, revision, &indices)
+    })?;
+    if record.run.status != "applying" {
+        return Ok(record.run);
+    }
     let guard = |r: &Record| {
         if r.generation == record.generation && r.run.status == "applying" {
             Ok(())
@@ -802,15 +1063,25 @@ async fn apply<R: tauri::Runtime>(
             // never retried automatically, even after a crash between effect and receipt.
             change(data, id, |r| {
                 guard(r)?;
-                r.materials()?;
+                drop(r.write_scope(&state)?);
                 if let Some(path) = dest {
                     r.destinations.insert(n, path);
                 }
                 r.run.items[n].state = "uncertain".into();
                 Ok(())
             })?;
+            let mut interrupted = None;
             change(data, id, |r| {
                 guard(r)?;
+                let _workspace = match r.write_scope(&state) {
+                    Ok(guard) => guard,
+                    Err(error) => {
+                        // Nothing was attempted. The item is safe to review again.
+                        interrupted = Some(error);
+                        r.run.items[n].state = "pending".into();
+                        return Ok(());
+                    }
+                };
                 let receipt = effects::write(data, r, n)?;
                 if !effects::verify(data, r, n)? {
                     return Err("无法核对写入结果，请检查目标。".into());
@@ -820,6 +1091,9 @@ async fn apply<R: tauri::Runtime>(
                 r.run.note(format!("已核对 · {}", i.title));
                 Ok(())
             })?;
+            if let Some(error) = interrupted {
+                return Err(error);
+            }
         }
         Ok::<(), String>(())
     }
@@ -849,6 +1123,15 @@ async fn apply<R: tauri::Runtime>(
 #[tauri::command]
 pub(crate) fn work_reveal(state: State<'_, AppState>, id: String, index: usize) -> Res<()> {
     let r = get(&db(&state.data_dir)?, &id)?;
+    if r.run
+        .items
+        .get(index)
+        .is_none_or(|i| i.kind != "report" || i.state != "done")
+        || index >= r.ops.len()
+        || !effects::verify(&state.data_dir, &r, index).unwrap_or(false)
+    {
+        return Err("报告已移动或内容已改变，无法确认是原文件。请重新选择。".into());
+    }
     let path = r
         .destinations
         .get(&index)
@@ -889,8 +1172,10 @@ fn desktop_index(r: &Record, text: &str) -> Res<usize> {
         .position(|i| i.kind == "desktop" && i.state == "pending" && i.body == text)
         .ok_or_else(|| CHANGED.into())
 }
-pub(crate) fn check_desktop(data: &Path, id: &str, text: &str) -> Res<()> {
-    desktop_index(&get(&db(data)?, id)?, text).map(|_| ())
+pub(crate) fn check_desktop(state: &AppState, id: &str, text: &str) -> Res<()> {
+    let record = get(&db(&state.data_dir)?, id)?;
+    drop(record.write_scope(state)?);
+    desktop_index(&record, text).map(|_| ())
 }
 #[tauri::command]
 pub(crate) async fn desktop_fill(
@@ -902,6 +1187,7 @@ pub(crate) async fn desktop_fill(
     let data = &state.data_dir;
     let mut n = 0;
     let r = change(data, &run_id, |r| {
+        let _workspace = r.write_scope(&state)?;
         n = desktop_index(r, &text)?;
         r.run.desktop_ready = false;
         r.run.status = "applying".into();
@@ -951,12 +1237,24 @@ pub(crate) fn revoke_owner(data: &Path, id: &str) {
         }
     }
 }
-pub(crate) fn request(
+#[cfg(test)]
+fn request(
     data: &Path,
     grant: &crate::external_access::grants::Grant,
     op: &str,
     value: &str,
     context: String,
+) -> Result<serde_json::Value, crate::external_access::AccessError> {
+    request_with_key(data, grant, op, value, context, "", "")
+}
+pub(crate) fn request_with_key(
+    data: &Path,
+    grant: &crate::external_access::grants::Grant,
+    op: &str,
+    value: &str,
+    context: String,
+    key: &str,
+    payload: &str,
 ) -> Result<serde_json::Value, crate::external_access::AccessError> {
     use crate::external_access::AccessError::*;
     use serde_json::json;
@@ -981,8 +1279,8 @@ pub(crate) fn request(
             r.run.external = grant.label(data)?;
             r.run.status = "paused".into();
             r.run.note("外部请求 · 继续会将目标和本连接有权读取的匹配片段交给默认模型，结果可由该连接读取。");
-            insert(data, &r).map_err(|_| TemporarilyBusy)?;
-            Ok(summary(&r.run))
+            let submitted = recipes::submit(data, &r, key, payload)?;
+            Ok(summary(&submitted))
         }
         "work_list" => {
             let c = db(data).map_err(|_| StorageUnavailable)?;

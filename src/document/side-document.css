@@ -279,3 +279,20 @@
   font-size: 13px;
   padding-left: 6px;
 }
+.beside-pick .reference-space {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:13px;
+  color:var(--ui-muted);
+}
+.reference-space select {
+  flex:1;
+  min-width:0;
+  background:var(--ui-field);
+  border:1px solid var(--ui-line);
+  padding:6px;
+  color:var(--ui-text);
+  border-radius:8px;
+}
+.reference-notice {color:var(--ui-accent)}

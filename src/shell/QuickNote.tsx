@@ -8,7 +8,7 @@ import {
   storeDraft,
   settleDraft,
 } from "../space/quickNote";
-import { Check, X } from "lucide-react";
+import { Check, X, FileUp, TextQuote } from "lucide-react";
 import type { LibraryProject, LibraryDocument } from "../library";
 import { isTaskNote } from "../library/mediaTypes";
 import ModalDialog from "../ModalDialog";
@@ -23,6 +23,8 @@ export interface QuickNoteQuit {
 
 export default function QuickNote({
   quitGuard,
+  importFiles,
+  selection,
   library,
   projects,
   current,
@@ -32,6 +34,8 @@ export default function QuickNote({
   saved,
 }: {
   quitGuard?: Ref<QuickNoteQuit>;
+  importFiles?: (project:string) => void;
+  selection?: () => string;
   library: string;
   projects: LibraryProject[];
   current?: string | null;
@@ -41,6 +45,7 @@ export default function QuickNote({
   saved: (note: LibraryDocument, open: boolean) => void;
 }) {
   const [draft, setDraft] = useState(() => recover(library, projects, current));
+  const [passage, setPassage] = useState(()=>selection?.().trim() || "");
   const original = useRef(draft);
   const recovered = !!(original.current.text || original.current.title);
   const [created, setCreated] = useState<LibraryProject>();
@@ -371,6 +376,19 @@ export default function QuickNote({
         )}
       </div>
       <div className="modal-actions">
+        {passage && <button type="button" className="button ghost"
+          disabled={busy || draft.pending}
+          onClick={()=>{
+            edit({text:[draft.text,passage].filter(Boolean).join("\n\n")});
+            setPassage("");
+            body.current?.focus();
+          }}><TextQuote size={15}/>{t("加入选段","Add selection")}</button>}
+        {importFiles && draft.project && !missingDestination && <button type="button" className="button ghost"
+          title={t("打开导入预览，保留本机草稿","Open import preview and keep this local draft")}
+          disabled={busy || warning || draft.pending}
+          onClick={()=>{ if(!lock.current) importFiles(draft.project); }}>
+          <FileUp size={15}/>{t("导入文件…","Import files…")}</button>}
+
         <button
           className="button"
           disabled={busy || !valid}

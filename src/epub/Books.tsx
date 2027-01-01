@@ -36,6 +36,7 @@ export type Loaded = {
   mark?: string;
 };
 export type Props = {
+  onWork?: (source:import("../assistant/work/api").WorkAttachment)=>void;
   start: OpenBook;
   fromShelf?: boolean;
   projects: LibraryProject[];
@@ -50,6 +51,7 @@ const error = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export default function Books({
   start,
   fromShelf,
+  onWork,
   projects,
   projectId,
   settings,
@@ -185,6 +187,7 @@ export default function Books({
         <Reader
           key={reading.book.id}
           start={reading}
+          onWork={onWork}
           guard={guard}
           refresh={refresh}
           settings={settings}

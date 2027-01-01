@@ -70,7 +70,7 @@ pub async fn desktop_windows(
     text: String,
 ) -> Result<Vec<DesktopWindow>, String> {
     check_text(&text)?;
-    work::check_desktop(&state.data_dir, &run_id, &text)?;
+    work::check_desktop(&state, &run_id, &text)?;
     platform::scan(app, run_id, text).await
 }
 

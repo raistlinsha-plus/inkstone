@@ -43,6 +43,7 @@ interface Props {
   initialPaths: string[];
   task?: ImportTask;
   onBooks?: () => void;
+  onOpenBook?: (id:string) => void;
   onClose: () => void;
   onFinished: (r: ImportResult) => Promise<void>;
   onBusy: (busy: boolean) => void;
@@ -56,6 +57,7 @@ export default function ImportDialog({
   initialPaths,
   task,
   onBooks,
+  onOpenBook,
   onClose,
   onFinished,
   onBusy,
@@ -76,6 +78,8 @@ export default function ImportDialog({
   const target = view.projects.find((p) => p.id === project && !p.archived);
   const folder = project === projectId ? folderPath : "";
   const [preview, setPreview] = useState<{
+    books?: string[];
+    sources?: string[];
     documents: number;
     images: number;
     attachments: number;
@@ -83,6 +87,9 @@ export default function ImportDialog({
     existing: number;
     warnings: string[];
   } | null>(null);
+  const [includeBooks,setIncludeBooks] = useState(true);
+  const cancelBooks = useRef(false), inBooks = useRef(false);
+  const books = includeBooks ? preview?.books ?? [] : [];
   const [previewError, setPreviewError] = useState("");
   const [previewAttempt, retryPreview] = useState(0);
   const targetId = target?.id;
@@ -154,9 +161,10 @@ export default function ImportDialog({
           ? undefined
           : [
               {
-                name: t("文档与图片", "Documents and images"),
+                name: t("文档、图片与电子书", "Documents, images and books"),
                 extensions: [
                   "md",
+                  "epub",
                   "markdown",
                   "txt",
                   "pdf",
@@ -195,10 +203,12 @@ export default function ImportDialog({
       !paths.length ||
       !target ||
       !preview ||
-      !(preview.documents + preview.images)
+      !(preview.documents + preview.images + books.length)
     )
       return;
     inFlight.current = true;
+    cancelBooks.current = false;
+    const queue = retry.length ? books.filter(path=>retry.some(i=>i.source === path)) : books;
     activeJob.current = "";
     setBusy(true);
     setStopping(false);
@@ -228,6 +238,21 @@ export default function ImportDialog({
       });
       copied = true;
       retiredJobs.current.add(response.jobId);
+      if (!response.cancelled && queue.length) {
+        inBooks.current=true;
+        const total=response.items.length+queue.length;
+        setProgress({done:response.items.length,total});
+        const {importBook}=await import("./epub/importBook");
+        for(const source of queue){
+          if(cancelBooks.current || !mounted.current){ response.cancelled=true; break; }
+          const item=await importBook(source,()=>cancelBooks.current || !mounted.current);
+          if(!item){ response.cancelled=true; break; }
+          response.items.push(item);
+          setItems([...retained,...response.items]);
+          setProgress({done:response.items.length,total});
+        }
+        window.dispatchEvent(new Event("inkstone:books-closed"));
+      }
       if (mounted.current) {
         setResult(response);
         setItems([...retained, ...response.items]);
@@ -243,6 +268,7 @@ export default function ImportDialog({
       }
     } finally {
       if (activeJob.current) retiredJobs.current.add(activeJob.current);
+      inBooks.current = false;
       inFlight.current = false;
       if (mounted.current) {
         setBusy(false);
@@ -254,6 +280,8 @@ export default function ImportDialog({
   const stop = async () => {
     if (!inFlight.current || stopping) return;
     setStopping(true);
+    cancelBooks.current=true;
+    if(inBooks.current)return;
     try {
       await invoke("cancel_import");
     } catch (e) {
@@ -392,6 +420,18 @@ export default function ImportDialog({
             {t("张独立图片", "standalone images")} · {preview.attachments}{" "}
             {t("项附件", "assets")} · {preview.skipped} {t("项跳过", "skipped")}
           </p>
+          {!!preview.books?.length && <label>
+            <input type="checkbox" checked={includeBooks} disabled={locked}
+              onChange={e=>setIncludeBooks(e.target.checked)}/>
+            {t("电子书","Books")} · {preview.books.length} {t("本，保存本机副本，自动跳过相同电子书","copies, skip identical books automatically")}
+          </label>}
+          {(!!preview.books?.length || !!preview.sources?.length) && <details>
+            <summary>{t("查看每个文件的去向","Review file destinations")}</summary>
+            <ul className="import-paths">
+              {preview.books?.map(path=><li key={path} title={path}>{path.split(/[\\/]/).pop()} → {includeBooks?t("电子书","Books"):t("跳过","Skip")}</li>)}
+              {preview.sources?.map(path=><li key={path} title={path}>{path.split(/[\\/]/).pop()} → {target?.title}{folder && " / "+folder}</li>)}
+            </ul>
+          </details>}
           {skip && (
             <p>
               {t(
@@ -475,6 +515,8 @@ export default function ImportDialog({
             <div className={"import-item " + i.status} key={i.source + n}>
               <span title={i.source}>{location(i.source)}</span>
               <small>{i.message}</small>
+              {i.bookId && !busy && onOpenBook && <button onClick={()=>onOpenBook(i.bookId!)}>
+                {t("打开电子书","Open book")}</button>}
               {i.documentId &&
                 (i.status === "imported" || i.status === "skipped") &&
                 !busy && (
@@ -536,7 +578,7 @@ export default function ImportDialog({
                 !paths.length ||
                 !target ||
                 !preview ||
-                !(preview.documents + preview.images)
+                !(preview.documents + preview.images + books.length)
               }
               onClick={() => void run(retryFailed ? failed : [])}
             >

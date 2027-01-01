@@ -112,3 +112,24 @@ test("a draft blocks a write only in its own space, a conflict prevents closing"
   });
   expect(result.current.peer).toBeUndefined();
 });
+test("an identically named note in another space stays a detached read-only snapshot", async () => {
+  const { open, result, workspaceRef } = pane();
+  ipc.mockResolvedValueOnce("secondary");
+  await act(async () => {
+    expect(await result.current.openReference("note", "B", "B / A.md")).toBe(
+      true,
+    );
+  });
+  expect(ipc).toHaveBeenCalledWith("reference_snapshot", {
+    documentId: "note",
+    projectId: "B",
+  });
+  expect(result.current.reference?.content).toBe("secondary");
+  expect(result.current.p.document).toBeNull();
+  expect(result.current.peer).toBeUndefined();
+  expect(workspaceRef.current.managedProjectId).toBe("space");
+  await act(() => result.current.drain());
+  await open("A.md");
+  expect(ipc).toHaveBeenCalledOnce();
+  expect(result.current.reference).toBeUndefined();
+});

@@ -478,3 +478,29 @@ test("mixed PDF reports only pages without text and skips completed OCR",async()
   const missing="本页没有可提取文字，尚未执行 OCR。";
   expect(pendingPdfPages(["## 第 1 页","","文字","## 第 2 页","",missing,"## 第 3 页","",missing,"## Page 3 · OCR","","结果"].join("\n"))).toEqual([2]);
 });
+
+test("a folder with regular documents, an existing EPUB and a broken EPUB shows independent results",async()=>{
+  const onOpenBook=vi.fn(),onFinished=vi.fn().mockResolvedValue(undefined);
+  const paths=["/tmp/book.epub","/tmp/bad.epub"];
+  api.preflight.mockResolvedValue({documents:1,images:1,attachments:0,skipped:0,existing:0,warnings:[],books:paths,sources:["/tmp/a.md","/tmp/c.png"]});
+  api.invoke.mockImplementation(async(cmd,args)=>{
+    if(cmd==="library_import")return {jobId:"a",projectId:"p",cancelled:false,warnings:[],items:[
+      {source:"/tmp/a.md",status:"imported",documentId:"note",message:"笔记"},
+      {source:"/tmp/c.png",status:"imported",documentId:"pic",message:"图片"},
+    ]};
+    if(cmd==="epub_open" && args.path===paths[0])return {id:"book",imported:true};
+    if(cmd==="epub_open")throw Error("broken EPUB");
+    throw Error(cmd);
+  });
+  render(<ImportDialog view={{projects:[{id:"p",title:"手记"}],documents:[],pendingImports:[]}}
+    projectId="p" initialPaths={["/tmp"]} onBusy={vi.fn()} onClose={vi.fn()}
+    onOpen={vi.fn()} onFinished={onFinished} onOpenBook={onOpenBook}/>);
+  await screen.findByText("查看每个文件的去向");
+  expect(screen.getByText("book.epub → 电子书")).toBeTruthy();
+  expect(screen.getByText("a.md → 手记")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"复制导入"}));
+  await screen.findByText(/broken EPUB/);
+  expect(onFinished.mock.calls[0][0].items.map((i:{status:string})=>i.status)).toEqual(["imported","imported","skipped","failed"]);
+  fireEvent.click(screen.getByRole("button",{name:"打开电子书"}));
+  expect(onOpenBook).toHaveBeenCalledWith("book");
+});

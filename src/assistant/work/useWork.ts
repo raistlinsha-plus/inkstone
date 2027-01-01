@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { systemMessage, translate as t } from "../../i18n";
-import { workApi, type Run, type WorkFile } from "./api";
+import { workApi, type Run, type WorkAttachment, type WorkFile } from "./api";
 import "./work.css";
 
 export const runLabel = (status: Run["status"]) =>
@@ -21,6 +21,8 @@ export function finished(run: Run) {
 }
 
 export type WorkDraft = {
+  contextSource?: WorkAttachment;
+  references?: { attachment: WorkAttachment; checked: boolean }[];
   goal: string;
   context: string;
   label: string;
@@ -37,7 +39,12 @@ export const blankDraft = (): WorkDraft => ({
   readOnly: false,
 });
 export const hasDraft = (draft: WorkDraft) =>
-  !!(draft.context || draft.goal || draft.files.length);
+  !!(
+    draft.context ||
+    draft.goal ||
+    draft.files.length ||
+    draft.references?.length
+  );
 const newestFirst = (a: Run, b: Run) => b.updated - a.updated;
 export type WorkController = ReturnType<typeof useWork>;
 
@@ -67,10 +74,11 @@ export function useWork(available: boolean) {
     setRuns((prev) => prev.filter((r) => r.id !== id));
     setSelected((prev) => (prev === id ? "" : prev));
   };
-  const refresh = useCallback(async () => {
+  const collect = useCallback(async (known?: [string, number][]) => {
     const version = ++sequence.current;
     try {
-      const list = await workApi.list();
+      const list = known ? await workApi.poll(known) : await workApi.list();
+      if (!list) return;
       if (version !== sequence.current) return;
       list.sort(newestFirst);
       setRuns((old) =>
@@ -95,6 +103,7 @@ export function useWork(available: boolean) {
     }
   }, []);
 
+  const refresh = useCallback(() => collect(), [collect]);
   useEffect(() => {
     if (!shown) return;
     void refresh();
@@ -104,24 +113,25 @@ export function useWork(available: boolean) {
       window.removeEventListener("focus", refresh);
     };
   }, [shown, refresh]);
-  const running = runs.some(
+  const activeRuns = runs.filter(
     (r) =>
       ["running", "applying"].includes(r.status) ||
       (r.status === "review" && r.full && !r.desktopReady),
   );
   useEffect(() => {
-    if (!shown || !running) return;
+    if (!shown || !activeRuns.length) return;
     let live = true;
     let timer = window.setTimeout(tick, 1000);
     async function tick() {
-      if (!document.hidden) await refresh();
+      if (!document.hidden)
+        await collect(activeRuns.map((r) => [r.id, r.updated]));
       if (live) timer = window.setTimeout(tick, 1000);
     }
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [shown, running, refresh]);
+  }, [shown, runs, collect]);
   useEffect(() => {
     if (!available) setActive(false);
   }, [available]);

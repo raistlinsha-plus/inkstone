@@ -33,56 +33,109 @@ export function patchSource(source: string, changes: ChangeSet, eol: string) {
   return value + source.slice(last);
 }
 
+// Keep offsets only. The two source strings here belong to one mounted editor.
+// The parsed document and private text are never shared with another pane.
+function ranges(text: string) {
+  return (parseMarkdown(text).children ?? [])
+    .filter((n) => n.type !== "definition")
+    .map((n) => ({
+      from: n.position.start.offset,
+      to: n.position.end.offset,
+      plain:
+        n.type === "paragraph" &&
+        n.children?.length === 1 &&
+        n.children[0].type === "text",
+    }));
+}
+type Range = ReturnType<typeof ranges>[number];
+
+// Restrict the shortcut to an entire, non-empty prose line. Punctuation that
+// could introduce a Markdown construct, links, indentation, additional lines,
+// definitions and table edits all go through the full parser.
+const plainLine = /^[\p{L}\p{N}\p{M}，。；？！、《》“”‘’：（）…— ]+$/u;
+function simpleEdit(
+  original: string,
+  baseline: string,
+  next: string,
+  old: Range[],
+  normalized: Range[],
+) {
+  let first = 0;
+  while (
+    first < baseline.length &&
+    first < next.length &&
+    baseline[first] === next[first]
+  )
+    first++;
+  const i = normalized.findIndex((block) => block.to >= first);
+  const b = normalized[i];
+  const a = old[i];
+  if (!b?.plain || !a.plain || first < b.from) return;
+  const stop = b.to + next.length - baseline.length;
+  if (
+    stop <= b.from ||
+    stop < first ||
+    baseline.slice(b.to) !== next.slice(stop)
+  )
+    return;
+  const value = next.slice(b.from, stop);
+  if (
+    value.trim() !== value ||
+    !plainLine.test(value) ||
+    !plainLine.test(baseline.slice(b.from, b.to))
+  )
+    return;
+  return original.slice(0, a.from) + value + original.slice(a.to);
+}
+
 // When the serializer has canonicalized unrelated surrounding syntax, transplant
-// only the changed blocks. Skip uncertain alignments rather than guessing.
+// only changed blocks. Cache the immutable baseline ranges per editor instead of
+// reparsing two large, unchanged documents after every compositionend.
+export function sourceReconciler(original: string, baseline: string) {
+  let old: Range[] | undefined;
+  let normalized: Range[] | undefined;
+  return (next: string) => {
+    if (next === baseline) return original;
+    if (original === baseline || !original) return next;
+    old ??= ranges(original);
+    normalized ??= ranges(baseline);
+    if (!old.length || old.length !== normalized.length) return next;
+    const simple = simpleEdit(original, baseline, next, old, normalized);
+    if (simple !== undefined) return simple;
+    const updated = ranges(next);
+    if (updated.length !== normalized.length) return next;
+    let lastSource = 0,
+      lastBaseline = 0,
+      lastNext = 0;
+    const out: string[] = [];
+    for (let i = 0; i < old.length; i++) {
+      const a = old[i],
+        b = normalized[i],
+        c = updated[i];
+      // Do not swallow hard breaks, blank lines or changed definitions.
+      if (baseline.slice(lastBaseline, b.from) !== next.slice(lastNext, c.from))
+        return next;
+      lastBaseline = b.to;
+      lastNext = c.to;
+      const value = next.slice(c.from, c.to);
+      if (value === baseline.slice(b.from, b.to)) continue;
+      const ending = original.slice(a.from).match(/\r\n|\n|\r/)?.[0] ?? "\n";
+      out.push(
+        original.slice(lastSource, a.from),
+        value.replace(/\r\n|\n|\r/g, ending),
+      );
+      lastSource = a.to;
+    }
+    if (!out.length || baseline.slice(lastBaseline) !== next.slice(lastNext))
+      return next;
+    return out.join("") + original.slice(lastSource);
+  };
+}
+
 export function preserveSurroundings(
   original: string,
   baseline: string,
   next: string,
 ) {
-  if (next === baseline) return original;
-  if (original === baseline || !original) return next;
-  const blocks = (s: string) =>
-    (parseMarkdown(s).children ?? []).filter((n) => n.type !== "definition");
-  const old = blocks(original),
-    normalized = blocks(baseline),
-    updated = blocks(next);
-  if (
-    !old.length ||
-    old.length !== normalized.length ||
-    updated.length !== normalized.length
-  )
-    return next;
-  const edits: { from: number; to: number; value: string }[] = [];
-  for (let i = 0; i < old.length; i++) {
-    const a = old[i],
-      b = normalized[i],
-      c = updated[i];
-    const value = next.slice(c.position.start.offset, c.position.end.offset);
-    if (
-      value === baseline.slice(b.position.start.offset, b.position.end.offset)
-    )
-      continue;
-    const from = a.position.start.offset,
-      to = a.position.end.offset;
-    const ending = original.slice(from).match(/\r\n|\n|\r/)?.[0] ?? "\n";
-    edits.push({ from, to, value: value.replace(/\r\n|\n|\r/g, ending) });
-  }
-  if (!edits.length) return next;
-  // Do not swallow added/removed hard breaks or changed definitions.
-  const gaps = (s: string, nodes: typeof old) =>
-    nodes
-      .map((n, i) =>
-        s.slice(
-          i ? nodes[i - 1].position.end.offset : 0,
-          n.position.start.offset,
-        ),
-      )
-      .concat(s.slice(nodes[nodes.length - 1].position.end.offset));
-  const prior = gaps(baseline, normalized);
-  if (gaps(next, updated).some((s, i) => prior[i] !== s)) return next;
-  let out = original;
-  for (const edit of edits.reverse())
-    out = out.slice(0, edit.from) + edit.value + out.slice(edit.to);
-  return out;
+  return sourceReconciler(original, baseline)(next);
 }

@@ -3,7 +3,7 @@ use crate::{calendar::global, personal_tasks};
 use serde_json::{json, Value};
 use std::io::Write;
 
-fn instant(value: &str, zone: &str) -> Res<chrono::DateTime<chrono_tz::Tz>> {
+pub(super) fn instant(value: &str, zone: &str) -> Res<chrono::DateTime<chrono_tz::Tz>> {
     let fmt = "%Y-%m-%dT%H:%M";
     let date = chrono::NaiveDateTime::parse_from_str(value, fmt).map_err(|_| "请检查日程时间。")?;
     if date.format(fmt).to_string() != value {
@@ -58,14 +58,14 @@ pub(super) fn validate(items: &[Item], zone: &str) -> Res<()> {
     }
     Ok(())
 }
-fn task(i: &Item, id: &str) -> String {
+pub(super) fn task(i: &Item, id: &str) -> String {
     let mut meta = json!({"id":id});
     if !i.start.is_empty() {
         meta["due"] = json!(i.start)
     }
     format!("- [ ] {} <!--inkstone-task:v1 {meta}-->", i.title.trim())
 }
-fn event(i: &Item, id: &str, zone: &str) -> Res<Value> {
+pub(super) fn event(i: &Item, id: &str, zone: &str) -> Res<Value> {
     Ok(
         json!({"id":id,"title":i.title,"allDay":false,"status":"planned","timeZone":zone,"start":instant(&i.start,zone)?.to_rfc3339(),"end":instant(&i.end,zone)?.to_rfc3339(),"notes":i.body}),
     )
@@ -146,4 +146,101 @@ pub(super) fn verify(data: &Path, r: &Record, n: usize) -> Res<bool> {
             .is_some_and(|p| read_text(p).ok().as_deref() == Some(&i.body)),
         _ => false,
     })
+}
+
+// This local check never gives existing tasks or unrelated calendar details
+// to a provider. Compare only open, dated/undated like-for-like objects.
+pub(super) fn duplicates(data: &Path, run: &Run, zone: &str) -> Res<Vec<usize>> {
+    let todo = run
+        .items
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| i.state == "pending");
+    let check_tasks = todo.clone().any(|(_, i)| i.kind == "task");
+    let check_events = todo.clone().any(|(_, i)| i.kind == "event");
+    if !check_tasks && !check_events {
+        return Ok(Vec::new());
+    }
+    let mut tasks = std::collections::HashSet::new();
+    let mut events = std::collections::HashSet::new();
+    let normalize = |s: &str| {
+        s.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase()
+    };
+    if check_tasks {
+        let view = global::all(data, None)?;
+        let mut remember = |row: &crate::calendar::tasks::TaskRow| {
+            if !row.is_done() && !row.duplicate() {
+                tasks.insert((
+                    normalize(row.title()),
+                    row.date_field("due").unwrap_or_default().to_string(),
+                ));
+            }
+        };
+        for doc in view.documents {
+            doc.task_rows.iter().for_each(&mut remember)
+        }
+        for task in view.personal_tasks {
+            crate::calendar::tasks::rows(&task.content)
+                .iter()
+                .for_each(&mut remember)
+        }
+    }
+    if check_events {
+        let doc = global::personal_calendar(data)?;
+        let json = parse(&doc.content)?;
+        for e in json["events"].as_array().ok_or(CHANGED)? {
+            if e["allDay"] != false || e["status"] != "planned" {
+                continue;
+            }
+            if let (Some(title), Some(start)) = (e["title"].as_str(), e["start"].as_str()) {
+                if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(start) {
+                    events.insert((normalize(title), dt.timestamp()));
+                }
+            }
+        }
+    }
+    // Approval runs inside work::change's IMMEDIATE transaction. A second
+    // job may not have published its effects yet, e.g. a report picker is
+    // still open. Treat those pending identities as claimed too.
+    let journal = Connection::open_with_flags(
+        data.join("work-runs.sqlite3"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .map_err(|_| BUSY)?;
+    let mut claims=journal.prepare("SELECT json_extract(record,'$.zone'),json_extract(record,'$.run.items') FROM runs WHERE id<>?1 AND owner='' AND json_extract(record,'$.run.status')='applying'").map_err(|_| BUSY)?;
+    let mut rows = claims.query([&run.id]).map_err(|_| BUSY)?;
+    while let Some(row) = rows.next().map_err(|_| BUSY)? {
+        let tz: String = row.get(0).map_err(|_| BUSY)?;
+        let pending: String = row.get(1).map_err(|_| BUSY)?;
+        let pending: Vec<Item> = serde_json::from_str(&pending).map_err(|_| BUSY)?;
+        for i in pending
+            .into_iter()
+            .filter(|i| matches!(i.state.as_str(), "pending" | "uncertain"))
+        {
+            match i.kind.as_str() {
+                "task" => {
+                    tasks.insert((normalize(&i.title), i.start));
+                }
+                "event" => {
+                    events.insert((normalize(&i.title), instant(&i.start, &tz)?.timestamp()));
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut found = vec![];
+    for (n, i) in todo {
+        let duplicate = match i.kind.as_str() {
+            "task" => !tasks.insert((normalize(&i.title), i.start.clone())),
+            "event" => !events.insert((normalize(&i.title), instant(&i.start, zone)?.timestamp())),
+            _ => false,
+        };
+        if duplicate {
+            found.push(n)
+        }
+    }
+    Ok(found)
 }

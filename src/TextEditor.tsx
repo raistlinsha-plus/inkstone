@@ -1,4 +1,4 @@
-import { patchSource, preserveSurroundings,toView,toSource } from "./rich/sourceRevision";
+import { patchSource, sourceReconciler,toView,toSource } from "./rich/sourceRevision";
 import { segmented } from "./rich/sections";
 import { boardCardId } from "./board/outline";
 import { msg, translate } from "./i18n";
@@ -963,6 +963,7 @@ export default function TextEditor({
         );
         // A single input may produce repeated cursor, toolbar and save reads.
         // ProseMirror documents are immutable. Cache only the current revision.
+        const reconcile = sourceReconciler(content, serializedBaseline);
         let cachedDoc = baseline, cachedSource = content;
         readCurrent.current = () => {
           const doc = crepe.editor.action(ctx => ctx.get(editorViewCtx).state.doc);
@@ -973,7 +974,7 @@ export default function TextEditor({
           if (doc === cachedDoc) return cachedSource;
           if (doc.eq(baseline)) return content;
           const next = richAdapter.serialize(crepe.getMarkdown());
-          cachedSource = preserveSurroundings(content,serializedBaseline,next);
+          cachedSource = reconcile(next);
           cachedDoc = doc;
           return cachedSource;
         };

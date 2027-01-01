@@ -1,10 +1,11 @@
 # Known limitations
 
-**[Inkstone 4.9.2 · Mac build 10356](DELIVERY-v4.9.2.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
+**[Inkstone 4.9.3 · Mac build 10357](DELIVERY-v4.9.3.en.md)** · [User guide](USER-MANUAL.en.md) · [Installation](QUICKSTART.en.md) · [Development history](HISTORY.md)
 
-- **Work.** Selected excerpts may be sent to the configured provider. Full access is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Work history stays on the device and is outside portable library backups. See [Work limits](DELIVERY-v4.9.2.en.md).
+- **Verification.** Two-provider blind evaluations and a full native Accessibility matrix are outstanding. Corrections are limited to linked objects and supported note passages.
+- **Work.** Selected excerpts may be sent to the configured provider. Allow automation is per run and limited to the enabled actions. TextEdit support is experimental and requires macOS Accessibility permission. Work history stays on the device and is outside portable library backups. See [Work limits](DELIVERY-v4.9.3.en.md).
 - **EPUB.** Use unencrypted, reflowable text books. Reader layout, navigation and illustration support depend on the book. Embedded scripts, online assets and exact fixed layouts are outside this reader. Keep the original file.
-- **Two panes.** Choose two texts from the same workspace. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.
+- **Two panes.** Edit two texts in one space or consult a read-only snapshot from another. The second view of one file and a detached snapshot are read-only. A snapshot holds up to 4 MiB and stays at the captured revision. Open single file uses manual saves. Check changes made outside Inkstone before closing.
 - **Personal planning.** Your own tasks and events work without a space. Document tasks depend on access to their source. A missing or changed source can block a write.
 - **Cards and annotations.** Following a source previews changes. Updating a saved quote takes confirmation. The review pass is bounded to 48 references and 10 documents, up to 300,000 characters per document. Local annotation accepts PNG and JPEG up to 8 MB, 8,192 pixels per side and 16 million pixels. Image replacement is atomic per note. A later conflict does not roll back earlier notes.
 - **Take action.** One managed space, one to five saved texts, up to 16 evidence lines and eight selected items. Up to four model requests per plan. Saves to one target, with protected undo from recent history. Take action cannot publish decisions or operate other apps. Exact quotes can still support an incorrect interpretation. Check superseding notices and dates.

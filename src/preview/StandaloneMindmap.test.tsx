@@ -213,3 +213,16 @@ test("find reveals a hidden branch, cycles through hits and exits to the highlig
   fireEvent.keyDown(find,{key:"Escape"});
   expect(screen.queryByRole("searchbox")).toBeNull();
 });
+
+test("a regular note previews a heading rename and requires approval before writing",()=>{
+  const source="# 日记\n\n一段正文。\n\n## 沿途\n\n> 句子\n";
+  const props={source,title:"日记",viewKey:"outline-review",onLocate:vi.fn(),onError:vi.fn(),onApply:vi.fn(),onHistory:vi.fn()};
+  render(<StandaloneMindmap {...props}/>);
+  expect(screen.queryByRole("button",{name:"新增子节点"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"重命名"}));
+  fireEvent.change(screen.getByRole("textbox",{name:"脑图节点名称"}),{target:{value:"明天"}});
+  fireEvent.click(screen.getByRole("button",{name:"保存"}));
+  expect(props.onApply).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"应用到原文"}));
+  expect(props.onApply).toHaveBeenCalledWith(source,source.replace("日记","明天"));
+});
