@@ -53,3 +53,59 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+.backup-modal .backup-work-options,
+.backup-modal .archive-paper {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ui-accent) 5%, transparent);
+  border: 1px solid var(--ui-line);
+}
+.backup-modal .backup-work-options legend {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 0 4px;
+}
+.backup-modal .backup-work-options label {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  cursor: pointer;
+}
+.backup-modal .backup-work-options input {
+  padding: 0;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ui-accent);
+}
+.backup-modal :is(.backup-work-options, .archive-paper) small {
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.backup-modal .work-archive {
+  min-width: 0;
+  margin-top: 10px;
+}
+.backup-modal .archive-paper :is(p, strong) {
+  max-height: 32vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.backup-modal .archive-paper [aria-pressed="true"] {
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+}
+.backup-modal .archive-pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}

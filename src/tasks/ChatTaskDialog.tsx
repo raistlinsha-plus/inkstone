@@ -9,7 +9,12 @@ import type { FileData, SaveResult } from "../types";
 import { useLocale } from "../i18n";
 import { documentChatTasks, chatOrigin } from "./TaskChat";
 import { assessTask } from "../assistant/taskEvidence";
-import { appendTrackedTasks, taskLine } from "../content/tasks";
+import {
+  appendTrackedTasks,
+  taskLine,
+  scanTrackedTasks,
+  type TrackedTask,
+} from "../content/tasks";
 import {
   actionId,
   choice,
@@ -60,7 +65,7 @@ export default function ChatTaskDialog({
   onUpdateNote?: () => void;
   onOpenResult?: (projectId: string, path: string) => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const office = message.office;
   const [saveAnswer, setSaveAnswer] = useState(!!office);
   const [noteTitle, setNoteTitle] = useState(office?.title ?? "");
@@ -124,16 +129,22 @@ export default function ChatTaskDialog({
   });
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [existing, setExisting] = useState<Map<ActionChoice, TrackedTask>>(
+    new Map(),
+  );
   const [working, setWorking] = useState(false);
   const lock = useRef(false);
   const activeExtraction = useRef<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [generation, reload] = useState(0);
   const selectedNote = docs.some((doc) => doc.id === documentId);
-  const createTaskList = activeProject && docs.length === 0;
+  const createTaskList =
+    activeProject &&
+    ((!documentId && docs.length === 0) || documentId === "new:" + project);
   useEffect(() => {
     let current = true;
     setTarget(null);
+    setExisting(new Map());
     setError("");
     if (selectedNote && !saveAnswer)
       void invoke<FileData>("task_document", { projectId: project, documentId })
@@ -256,6 +267,18 @@ export default function ChatTaskDialog({
       target &&
       !target.data.missing &&
       !target.data.draft);
+  // IDs are derived from the exact source, scalar offset and destination.
+  // Two equal titles from different sources must remain independent.
+  function reviewExisting(ids: string[], current: TrackedTask[]) {
+    const byId = new Map(current.map((task) => [task.id.toLowerCase(), task]));
+    const repeated = new Map<ActionChoice, TrackedTask>();
+    ids.forEach((id, index) => {
+      const prior = byId.get(id);
+      if (prior) repeated.set(selected[index], prior);
+    });
+    setExisting(repeated);
+    return repeated.size > 0;
+  }
   async function save() {
     if (!ready || lock.current || (!selected.length && !saveAnswer)) return;
     lock.current = true;
@@ -270,8 +293,20 @@ export default function ChatTaskDialog({
             quote: r.quote,
             fromQuestion: !!r.fromQuestion,
             startChar: r.startChar,
+            ...(r.model && { modelTitle: r.title.trim() }),
           })),
         );
+        const ids = quotes.map((q) => q.taskId);
+        const previous = await invokeTyped("personal_task_list", {});
+        if (
+          reviewExisting(
+            ids,
+            previous
+              .filter((row) => ids.includes(row.id))
+              .flatMap((row) => scanTrackedTasks(row.content)),
+          )
+        )
+          return;
         const contents = quotes.map(({ taskId: id }, i) => {
           const item = selected[i];
           return (
@@ -349,7 +384,8 @@ export default function ChatTaskDialog({
         beforeSave("");
         destination = await invoke<Destination>("task_prepare_chat_note", {
           projectId: project,
-          title: t("任务清单.md", "Tasks.md"),
+          purpose: "taskList",
+          language,
           source: message.source,
         });
       }
@@ -369,6 +405,13 @@ export default function ChatTaskDialog({
           ...(r.due ? { due: r.due } : {}),
         })),
       );
+      if (
+        reviewExisting(
+          tasks.map((task) => task.id),
+          scanTrackedTasks(data.content),
+        )
+      )
+        return;
       const after = appendTrackedTasks(data.content, tasks);
       beforeSave(id);
       const result = await invoke<SaveResult>("task_save_from_chat", {
@@ -380,6 +423,7 @@ export default function ChatTaskDialog({
         quotes: tasks.map((task, i) => ({
           taskId: task.id,
           startChar: selected[i].startChar,
+          ...(selected[i].model && { modelTitle: task.title }),
           quote: selected[i].quote,
           fromQuestion: !!selected[i].fromQuestion,
         })),
@@ -631,7 +675,7 @@ export default function ChatTaskDialog({
               setProject(
                 doc?.projectId ?? (id.startsWith("new:") ? id.slice(4) : ""),
               );
-              setDocumentId(doc?.id ?? "");
+              setDocumentId(doc?.id ?? (id.startsWith("new:") ? id : ""));
             }}
           >
             <option value="">{t("个人任务", "Personal tasks")}</option>
@@ -644,21 +688,20 @@ export default function ChatTaskDialog({
               );
               return (
                 <optgroup key={p.id} label={p.title}>
-                  {notes.length ? (
-                    notes.map((d) => (
-                      <option value={d.id} key={d.id}>
-                        {p.title} / {d.title}
-                      </option>
-                    ))
-                  ) : (
-                    <option value={"new:" + p.id}>
-                      {p.title} /{" "}
-                      {t(
-                        "任务清单（确认保存时创建）",
-                        "Task list (created on save)",
-                      )}
+                  {notes.map((d) => (
+                    <option value={d.id} key={d.id}>
+                      {p.title} / {d.title}
                     </option>
-                  )}
+                  ))}
+                  <option value={"new:" + p.id}>
+                    {p.title} /{" "}
+                    {notes.length
+                      ? t("空间任务清单", "Space task list")
+                      : t(
+                          "任务清单（确认保存时创建）",
+                          "Task list (created on save)",
+                        )}
+                  </option>
                 </optgroup>
               );
             })}
@@ -688,17 +731,20 @@ export default function ChatTaskDialog({
             <label>
               {t("目标 Markdown 文档", "Destination Markdown note")}
               <select
-                disabled={working || !activeProject || createTaskList}
+                disabled={working || !activeProject || !docs.length}
                 value={documentId}
                 onChange={(e) => setDocumentId(e.target.value)}
               >
-                <option value="">
-                  {createTaskList
-                    ? t(
+                {!!docs.length && (
+                  <option value="">{t("选择文档", "Choose a note")}</option>
+                )}
+                <option value={docs.length ? "new:" + project : ""}>
+                  {docs.length
+                    ? t("空间任务清单", "Space task list")
+                    : t(
                         "任务清单（确认保存时创建）",
                         "Task list (created on save)",
-                      )
-                    : t("选择文档", "Choose a note")}
+                      )}
                 </option>
                 {docs.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -736,6 +782,60 @@ export default function ChatTaskDialog({
           )}
         </p>
       )}
+      {selected.some((row) => existing.has(row)) && (
+        <div className="chat-task-duplicates" role="status">
+          <strong>
+            {t(
+              "同一原句已有任务，未重复添加",
+              "This passage already has a task. Nothing was added.",
+            )}
+          </strong>
+          {selected.map((row, index) => {
+            const prior = existing.get(row);
+            if (!prior) return null;
+            const changed =
+              row.title.trim() !== prior.title || row.due !== (prior.due ?? "");
+            return (
+              <div key={index}>
+                <div>
+                  {t("已有", "Existing")} · {prior.title}
+                  {prior.due && " · " + prior.due}
+                  {prior.done && " · " + t("已完成", "Completed")}
+                </div>
+                {changed && (
+                  <div>
+                    {t("本次建议", "Proposed")} · {row.title}
+                    {row.due && " · " + row.due}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <small>
+            {t(
+              "如需修改，请打开原任务。其余选择已保留。",
+              "Edit the original task to update it. Your other selections are preserved.",
+            )}
+          </small>
+          <button
+            type="button"
+            disabled={working}
+            onClick={() => {
+              setRows((old) =>
+                old.map((row) =>
+                  existing.has(row) ? { ...row, selected: false } : row,
+                ),
+              );
+              setExisting(new Map());
+            }}
+          >
+            {t(
+              "保留原任务，取消勾选重复项",
+              "Keep originals and deselect duplicates",
+            )}
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert">
           {error}{" "}
@@ -758,7 +858,7 @@ export default function ChatTaskDialog({
             working ||
             (!saveAnswer && selected.length === 0) ||
             (saveAnswer && (!activeProject || !noteTitle.trim())) ||
-            selected.some((r) => !r.title.trim())
+            selected.some((r) => !r.title.trim() || existing.has(r))
           }
           onClick={(e) => {
             const invalid = e.currentTarget

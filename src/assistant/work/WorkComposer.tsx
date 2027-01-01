@@ -1,3 +1,5 @@
+import { useLocale } from "../../i18n";
+import { skills, effectiveGoal } from "./skills";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -40,12 +42,22 @@ import {
   type WorkDraft,
 } from "./useWork";
 import { Queue, useDelivery } from "./Delivery";
-import { retryStorage, threadId } from "./workThreads";
+import {
+  retryStorage,
+  threadId,
+  processing as processingCurrent,
+} from "./workThreads";
 import WorkDialog from "./WorkDialog";
 import "./research.css";
 import { mergePassages } from "./research";
 
 export interface Sources {
+  project?: string;
+  dirtyPath?: string;
+  advanced?: (ids: string[]) => void;
+  openDocument?: (path: string, line: number) => void;
+  topics?: () => void;
+  graph?: () => void;
   root: string;
   name: string;
   documents: () => string[];
@@ -210,6 +222,7 @@ export default function WorkComposer({
   model?: Model;
   configure: () => void;
 }) {
+  const { language } = useLocale();
   const current = work.current;
   const id = current ? threadId(current) : "";
   const [draft, setDraft] = useState(() =>
@@ -217,6 +230,7 @@ export default function WorkComposer({
       ? (work.drafts.current.get(id) ?? {
           ...blankDraft(),
           readOnly: !!current?.readOnly,
+          builtInOnly: current?.builtInOnly,
         })
       : work.draft.current,
   );
@@ -298,7 +312,26 @@ export default function WorkComposer({
   ]);
 
   const locked = !!pending || work.starting || !!work.access?.revoking;
-  const full = auto.length > 0 && !computer;
+  const local = !!draft.builtInOnly;
+  const full = auto.length > 0 && !computer && !local;
+  const [slash, setSlash] = useState(false);
+  const [activeSkill, setActiveSkill] = useState(0);
+  const catalogue = skills();
+  const selectedSkill = catalogue.find((s) => s.id === draft.skillId);
+  const allowedOutputs = types.filter(
+    (k) =>
+      !selectedSkill || selectedSkill.outputs.some((output) => output === k),
+  );
+  const needsReview = selectedSkill?.mode === "amend";
+  const mismatch =
+    !!selectedSkill &&
+    (local ||
+      computer ||
+      (readOnly && needsReview) ||
+      (!readOnly && selectedSkill.readOnly));
+  const finalGoal = effectiveGoal(draft);
+  const goalSize = Array.from(finalGoal).length,
+    contextSize = Array.from(context).length;
   const permission: Permission = computer
     ? "computer"
     : readOnly
@@ -308,16 +341,30 @@ export default function WorkComposer({
         : "ask";
   const options = modes();
   const active = options[permission];
-  const goalOK = !!goal.trim() && goal.length <= 8000;
+  const hasInput =
+    !!goal.trim() ||
+    files.length > 0 ||
+    !!context.trim() ||
+    attachments.length > 0;
+  const goalOK = !!finalGoal && goalSize <= 8000 && (!needsReview || hasInput);
   const ready =
     goalOK &&
-    (!!contextSource || context.length <= 64000) &&
+    !mismatch &&
+    (!!contextSource || contextSize <= 64000) &&
     sizeOK &&
     inScope &&
+    (!local || (!files.length && !context && !research && !web && !computer)) &&
     files.length <= 5 &&
     !locked &&
     (!space || space === sources?.root) &&
     !current?.items.some((i) => i.state === "uncertain") &&
+    !(
+      current &&
+      !processingCurrent(current) &&
+      current.receipts?.some(
+        (r) => r.state === "unknown" || r.state === "pending",
+      )
+    ) &&
     !(granted && work.access.error);
 
   function change(value: Partial<WorkDraft>) {
@@ -332,13 +379,17 @@ export default function WorkComposer({
     if (granted && value !== "computer" && !(await work.access.revoke(id)))
       return;
     if (!mounted.current) return;
-    change({ readOnly: value === "read" });
+    change({ readOnly: value === "read", builtInOnly: false });
     setRequestFull(value === "computer" && !granted);
-    setAuto(value === "full" ? (auto.length ? auto : [...types]) : []);
+    setAuto(value === "full" ? (auto.length ? auto : [...allowedOutputs]) : []);
     if (value !== "full") close();
   }
   function clear() {
-    const next = { ...blankDraft(), readOnly: readOnly && !computer };
+    const next = {
+      ...blankDraft(),
+      readOnly: readOnly && !computer,
+      builtInOnly: local,
+    };
     if (id) work.drafts.current.set(id, next);
     else work.draft.current = blankDraft();
     setDraft(next);
@@ -355,8 +406,11 @@ export default function WorkComposer({
   const delivery = useDelivery(
     work,
     {
-      ...(model?.model ? { destination: modelChoice(model) } : {}),
-      goal: goal.trim(),
+      ...(!local && model?.model ? { destination: modelChoice(model) } : {}),
+      locale: language,
+      builtInOnly: local,
+      goal: finalGoal,
+      ...(selectedSkill && !local && { skillId: selectedSkill.id }),
       context: contextSource ? "" : context,
       ...(research && { research }),
       files: files.map((file) => file.id),
@@ -383,9 +437,11 @@ export default function WorkComposer({
       ? t("现在调整", "Steer now")
       : current
         ? t("发送消息", "Send message")
-        : readOnly
-          ? t("只读核对", "Review")
-          : t("开始工作", "Start work");
+        : local
+          ? t("本机查询", "Check locally")
+          : readOnly
+            ? t("只读核对", "Review")
+            : t("开始工作", "Start work");
   useLayoutEffect(() => {
     const node = entry.current;
     if (node) {
@@ -436,7 +492,12 @@ export default function WorkComposer({
   }
 
   const addLabel = t("添加资料或工具", "Add sources or tools");
-  const modelLabel = model?.model || t("本机查询", "Local queries");
+  const modelLabel = local
+    ? t("仅本机", "Local only")
+    : model?.model ||
+      (selectedSkill
+        ? t("配置模型", "Configure model")
+        : t("本机查询", "Local queries"));
   const previewOnly = running && !!goal.trim();
   const withExtras = space || web || review || full;
   return (
@@ -464,6 +525,22 @@ export default function WorkComposer({
           </button>
         </div>
       )}
+      {!running &&
+        current?.receipts?.some(
+          (r) => r.state === "unknown" || r.state === "pending",
+        ) && (
+          <div className="wk-chip">
+            <small>
+              {t(
+                "上轮操作仍待核对。请先检查结果，或另开新工作。",
+                "Check the last action or start a new thread.",
+              )}
+            </small>
+            <button onClick={() => work.select("")}>
+              {t("另开新工作", "New thread")}
+            </button>
+          </div>
+        )}
       {!running && !goal && current?.storage && !current.error && (
         <div className="work-followups">
           {[
@@ -476,7 +553,7 @@ export default function WorkComposer({
           ))}
         </div>
       )}
-      {!current && !hasDraft(draft) && !withExtras && (
+      {!current && !selectedSkill && !hasDraft(draft) && !withExtras && (
         <div className="work-followups work-samples">
           <button
             disabled={locked}
@@ -549,7 +626,7 @@ export default function WorkComposer({
               <div>
                 <span>{label || t("参考资料", "Reference text")}</span>
                 <small>
-                  {context.length}
+                  {contextSize}
                   {!contextSource && " / 64000"}
                 </small>
                 <button
@@ -678,6 +755,92 @@ export default function WorkComposer({
             </div>
           )}
         </div>
+        {selectedSkill && (
+          <div className="wk-chip">
+            <button
+              type="button"
+              title={selectedSkill.prompt}
+              disabled={locked}
+              onClick={() =>
+                change({
+                  skillId: undefined,
+                  skillPrompt: undefined,
+                  skillSeparate: false,
+                  goal: goal === draft.skillPrompt ? "" : goal,
+                })
+              }
+            >
+              {selectedSkill.title} ×
+            </button>
+            {mismatch ? (
+              <button
+                onClick={() => setDialog("permissions")}
+                disabled={locked}
+              >
+                {t("请核对技能权限", "Review skill permissions")}
+              </button>
+            ) : (
+              <small>
+                {draft.skillSeparate && !needsReview
+                  ? selectedSkill.prompt
+                  : needsReview
+                    ? t(
+                        "先核对变化，再选原件确认修改。",
+                        "Compare first, then choose and confirm each edit.",
+                      )
+                    : selectedSkill.mode === "verify"
+                      ? t("仅核对已选资料", "Check selected sources only")
+                      : t("可准备", "Can draft") +
+                        " · " +
+                        allowedOutputs.map(kindLabel).join(" / ")}
+              </small>
+            )}
+          </div>
+        )}
+        {local && (
+          <div className="wk-chip">
+            <button disabled={locked} onClick={() => setDialog("permissions")}>
+              {t(
+                "仅本机 · 查磁盘和电池，不发送给模型",
+                "Local only · disk and battery, no model calls",
+              )}
+            </button>
+            {(files.length > 0 || context || research || web) && (
+              <small>
+                {t(
+                  "请移除材料并关闭检索，或切换权限。",
+                  "Remove sources and search, or change permissions.",
+                )}
+              </small>
+            )}
+          </div>
+        )}
+        {slash && (
+          <div
+            className="wk-slash"
+            role="listbox"
+            aria-label={t("内置技能", "Built-in skills")}
+          >
+            {catalogue.map((s, i) => (
+              <button
+                role="option"
+                aria-selected={i === activeSkill}
+                ref={(node) => {
+                  if (node && activeSkill === i)
+                    node.scrollIntoView?.({ block: "nearest" });
+                }}
+                key={s.id}
+                onClick={() => {
+                  setSlash(false);
+                  if (s.local) change({ goal: "" });
+                  work.pickSkill(s.id);
+                }}
+              >
+                {s.title}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea
           autoFocus
           ref={entry}
@@ -687,20 +850,68 @@ export default function WorkComposer({
           rows={2}
           aria-label={t("工作目标", "Work goal")}
           placeholder={
-            running
-              ? t(
-                  "补充要求，或把下一步加入队列…",
-                  "Steer this turn or queue a follow-up…",
-                )
-              : current
+            needsReview
+              ? selectedSkill?.id === "reschedule"
                 ? t(
-                    "接着问，或告诉我下一步做什么…",
-                    "Ask a follow-up or tell me what to do next…",
+                    "粘贴改期通知，或添加通知文件…",
+                    "Paste the new schedule or attach the notice…",
                   )
-                : t("说说你想完成的事…", "What would you like to do?")
+                : t(
+                    "补充需要修订的内容，或添加新资料…",
+                    "Describe the change or attach the new information…",
+                  )
+              : running
+                ? t(
+                    "补充要求，或把下一步加入队列…",
+                    "Steer this turn or queue a follow-up…",
+                  )
+                : current
+                  ? t(
+                      "接着问，或告诉我下一步做什么…",
+                      "Ask a follow-up or tell me what to do next…",
+                    )
+                  : t(
+                      "说说你想完成的事，输入 / 选择技能…",
+                      "Describe your goal or type / for skills…",
+                    )
           }
-          onChange={(e) => change({ goal: e.target.value })}
+          onChange={(e) => {
+            change({ goal: e.target.value });
+            setSlash(
+              e.target.value === "/" &&
+                !isImeEvent(e.nativeEvent as KeyboardEvent),
+            );
+            setActiveSkill(0);
+          }}
           onKeyDown={(e) => {
+            if (slash && !isImeEvent(e.nativeEvent)) {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setSlash(false);
+                change({ goal: "" });
+                return;
+              }
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveSkill(
+                  (activeSkill +
+                    (e.key === "ArrowDown" ? 1 : -1) +
+                    catalogue.length) %
+                    catalogue.length,
+                );
+                return;
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                if (!locked && !e.repeat) {
+                  const s = catalogue[activeSkill];
+                  setSlash(false);
+                  if (s.local) change({ goal: "" });
+                  work.pickSkill(s.id);
+                }
+                return;
+              }
+            }
             if (e.key !== "Enter" || e.shiftKey || isImeEvent(e.nativeEvent))
               return;
             e.preventDefault();
@@ -722,7 +933,9 @@ export default function WorkComposer({
           <button
             className={computer ? "work-power" : "work-permission"}
             disabled={locked}
-            aria-label={active.label}
+            aria-label={
+              local ? t("仅本机查询", "Local queries only") : active.label
+            }
             aria-pressed="true"
             aria-haspopup="dialog"
             title={active.help}
@@ -732,7 +945,7 @@ export default function WorkComposer({
             }}
           >
             <active.Icon size={16} />
-            {active.label}
+            {local ? t("仅本机查询", "Local queries only") : active.label}
             <ChevronDown size={13} />
           </button>
           <div className="work-tool-spacer" />
@@ -762,21 +975,27 @@ export default function WorkComposer({
             </>
           ) : (
             <>
-              {goal.length > 7400 && (
-                <small aria-live="polite">{goal.length} / 8000</small>
+              {goalSize > 7400 && (
+                <small aria-live="polite">{goalSize} / 8000</small>
               )}
               <button
                 className="work-model-button"
                 aria-label={modelLabel}
                 disabled={locked}
-                onClick={() => setDialog("model")}
+                onClick={() =>
+                  selectedSkill && !model?.model && !local
+                    ? configure()
+                    : setDialog(local ? "permissions" : "model")
+                }
                 title={
-                  model?.model
-                    ? model.model + " · " + model.address
-                    : t(
-                        "本机容量查询无需模型，其他工作请先配置模型",
-                        "Local capacity checks need no model. Set one for other work.",
-                      )
+                  local
+                    ? t("不调用模型", "No model calls")
+                    : model?.model
+                      ? model.model + " · " + model.address
+                      : t(
+                          "本机容量查询无需模型，其他工作请先配置模型",
+                          "Local capacity checks need no model. Set one for other work.",
+                        )
                 }
               >
                 {!model?.model && <Monitor size={15} />}
@@ -852,7 +1071,7 @@ export default function WorkComposer({
           )}
         </p>
       )}
-      {!goalOK && goal.length > 8000 && (
+      {!goalOK && goalSize > 8000 && (
         <p role="alert">
           {t(
             "工作目标请控制在 8,000 字以内。",
@@ -860,7 +1079,7 @@ export default function WorkComposer({
           )}
         </p>
       )}
-      {!contextSource && context.length > 64000 && (
+      {!contextSource && contextSize > 64000 && (
         <p role="alert">
           {t(
             "参考资料请精简到 64,000 字以内。",
@@ -1082,39 +1301,83 @@ export default function WorkComposer({
           busy={work.access.revoking}
         >
           <div className="work-grant-options">
-            {(["read", "ask", "computer", "full"] as const).map((k) => {
-              const { Icon, label, help } = options[k];
-              return (
-                <button
-                  key={k}
-                  disabled={
-                    locked ||
-                    (k === "computer" && work.access.supported === false)
-                  }
-                  aria-pressed={k === permission}
-                  aria-label={label}
-                  onClick={() => void permissions(k)}
-                >
-                  <Icon size={17} />
-                  <span>
-                    {label}
-                    <small>
-                      {k === "computer" && work.access.supported === false
-                        ? t(
-                            "完全授权目前仅支持 macOS。",
-                            "Full access currently requires macOS.",
-                          )
-                        : help}
-                    </small>
-                  </span>
-                  {k === permission && <Check size={16} />}
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              aria-pressed={local}
+              disabled={locked || !!selectedSkill}
+              onClick={async () => {
+                if (granted && !(await work.access.revoke(id))) return;
+                if (!mounted.current) return;
+                setAuto([]);
+                setRequestFull(false);
+                setDeep(false);
+                setReview(false);
+                setSemantic(false);
+                setSpace(undefined);
+                change({ builtInOnly: true, web: false, readOnly: true });
+                close();
+              }}
+            >
+              <Monitor size={16} />
+              <span>
+                <strong>{t("仅本机查询", "Local queries only")}</strong>
+                <small>
+                  {t(
+                    "只读取磁盘容量和电池健康度。其他请求留在草稿中，不联系模型或网站。",
+                    "Check disk space and battery health. Other requests stay in your draft, with no model or web traffic.",
+                  )}
+                </small>
+              </span>
+            </button>
+            {selectedSkill && (
+              <p>
+                {t(
+                  "此技能不操作电脑。移除技能后可使用完全授权。",
+                  "This skill does not control the computer. Remove it to use full access.",
+                )}
+              </p>
+            )}
+            {(["read", "ask", "computer", "full"] as const)
+              .filter(
+                (k) =>
+                  !selectedSkill ||
+                  (k === "read" && !needsReview) ||
+                  (k === "ask" && !selectedSkill.readOnly) ||
+                  (k === "full" && !!allowedOutputs.length),
+              )
+              .map((k) => {
+                const { Icon, label, help } = options[k];
+                return (
+                  <button
+                    key={k}
+                    disabled={
+                      locked ||
+                      (k === "computer" && work.access.supported === false)
+                    }
+                    aria-pressed={k === permission}
+                    aria-label={label}
+                    onClick={() => void permissions(k)}
+                  >
+                    <Icon size={17} />
+                    <span>
+                      {label}
+                      <small>
+                        {k === "computer" && work.access.supported === false
+                          ? t(
+                              "完全授权目前仅支持 macOS。",
+                              "Full access currently requires macOS.",
+                            )
+                          : help}
+                      </small>
+                    </span>
+                    {k === permission && <Check size={16} />}
+                  </button>
+                );
+              })}
           </div>
           {full && (
             <div className="work-checks">
-              {types.map((kind) => (
+              {allowedOutputs.map((kind) => (
                 <label key={kind}>
                   <input
                     type="checkbox"

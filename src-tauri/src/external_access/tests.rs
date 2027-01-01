@@ -291,3 +291,41 @@ fn sag2_restricted_tokens_never_expand_beyond_their_documents() {
         Err(AccessError::Denied)
     ));
 }
+
+#[test]
+fn cancelled_timed_out_and_unindexed_searches_have_distinct_wire_errors() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    let (_, ws) = fixture(data, "inbox", "秋日读书计划");
+    let token = grants::create(data, "inbox", "取消查询").unwrap();
+    let cancel = AtomicBool::new(true);
+    for deep in [false, true] {
+        assert!(matches!(
+            search_cancellable(data, "inbox", &token, "计划", deep, &cancel),
+            Err(AccessError::Cancelled)
+        ));
+        assert!(
+            search_cancellable(data, "inbox", &token, "计划", deep, &AtomicBool::new(false))
+                .is_ok()
+        );
+    }
+    cancel.store(false, Ordering::SeqCst);
+    let expired = Request {
+        cancel: &cancel,
+        deadline: Instant::now(),
+    };
+    assert_eq!(expired.check(), Err(AccessError::TimedOut));
+    std::fs::remove_file(ws.db).unwrap();
+    assert!(matches!(
+        deep_search(data, "inbox", &token, "计划"),
+        Err(AccessError::IndexNotReady)
+    ));
+    for (code, label) in [
+        (AccessError::Cancelled, "cancelled"),
+        (AccessError::TimedOut, "timed_out"),
+        (AccessError::Denied, "denied"),
+        (AccessError::SearchFailed, "search_failed"),
+    ] {
+        assert_eq!(serde_json::to_value(code).unwrap(), label);
+    }
+}

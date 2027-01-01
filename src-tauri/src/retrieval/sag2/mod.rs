@@ -2,8 +2,11 @@
 //! FTS5. An optional contextual reranker judges the pool anew before each
 //! expansion. Local-only consumers get a distinct, unscored route.
 mod index;
+mod knowledge;
+pub(crate) use knowledge::{backed_by_index, Knowledge};
 mod scored;
 mod terms;
+mod window;
 
 use crate::{
     chunk_manager, db,
@@ -11,7 +14,7 @@ use crate::{
 };
 use index::{Bounds, Catalog};
 use rusqlite::Connection;
-pub(crate) use scored::search;
+pub(crate) use scored::{search, Budget};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     sync::atomic::{AtomicBool, Ordering},
@@ -21,7 +24,8 @@ use terms::Term;
 
 type Result<T> = std::result::Result<T, String>;
 const SEEDS: usize = 6;
-const LANES: usize = 12;
+const LANES: usize = 2 * SEEDS;
+const RESULT_LIMIT: usize = 10;
 const NEW_PER_HOP: usize = 48;
 const HOPS: usize = 2;
 const STOP: &str = "查证已达到时限，请缩小检索范围。";
@@ -46,6 +50,7 @@ struct Engine<'a> {
     expanded: HashSet<i64>,
     activated: HashSet<String>,
     links: HashMap<i64, Link>,
+    windows: HashMap<i64, window::Window>,
     pool: Vec<SearchResult>,
     // Local signal retained independently of the model for honest fallback.
     initial: HashMap<i64, f64>,
@@ -73,6 +78,7 @@ impl<'a> Engine<'a> {
             expanded: HashSet::new(),
             activated: HashSet::new(),
             links: HashMap::new(),
+            windows: HashMap::new(),
             pool: vec![],
             initial: HashMap::new(),
             frequency: HashMap::new(),
@@ -148,7 +154,7 @@ impl<'a> Engine<'a> {
             .map_or(0., |h| h.score);
         let mut count = 0;
         for h in &self.pool {
-            if count == SEEDS {
+            if count == SEEDS.min(self.width) {
                 break;
             }
             if !self.expanded.insert(h.id) {
@@ -187,7 +193,18 @@ impl<'a> Engine<'a> {
                 .then(b.0.total_cmp(&a.0))
                 .then(a.2.key.cmp(&b.2.key))
         });
-        chosen.truncate(LANES);
+        let lanes = LANES.min(self.width);
+        if chosen.len() > lanes {
+            // Give each contributing source one bridge before letting a single
+            // identifier-heavy chunk consume the whole expansion budget.
+            let mut parents = HashSet::new();
+            let (mut lead, tail): (Vec<_>, Vec<_>) = chosen
+                .into_iter()
+                .partition(|(_, id, _)| parents.insert(*id));
+            lead.extend(tail);
+            chosen = lead;
+        }
+        chosen.truncate(lanes);
         for (_, _, t) in &chosen {
             self.activated.insert(t.key.clone());
         }
@@ -286,6 +303,29 @@ impl<'a> Engine<'a> {
             }
         }
         if scored {
+            let valid_edges: HashSet<i64> = self
+                .pool
+                .iter()
+                .filter_map(|h| {
+                    let link = self.links.get(&h.id)?;
+                    let parent = self.pool.iter().find(|p| p.id == link.parent)?;
+                    (self.sent(parent, &link.term) && self.sent(h, &link.term)).then_some(h.id)
+                })
+                .collect();
+            let valid_roots: HashSet<i64> = self
+                .pool
+                .iter()
+                .filter(|h| {
+                    !self.links.contains_key(&h.id)
+                        && self.query.iter().any(|t| self.sent(h, t))
+                        && self
+                            .query
+                            .iter()
+                            .filter(|t| t.code)
+                            .all(|t| self.sent(h, t))
+                })
+                .map(|h| h.id)
+                .collect();
             // A multi-part question often asks for an explanation that is
             // absent from the first passage. Accept an anchor for the chain
             // only if a separately scored child confirms the *same* ID in
@@ -299,7 +339,7 @@ impl<'a> Engine<'a> {
                     (link.hop == 1
                         && link.term.code
                         && h.rerank_score.is_some_and(|v| v >= threshold)
-                        && terms::contains(&h.text, &link.term))
+                        && valid_edges.contains(&h.id))
                     .then_some(link.parent)
                 })
                 .collect::<HashSet<_>>();
@@ -307,21 +347,18 @@ impl<'a> Engine<'a> {
                 if !h.evidence
                     && anchors.contains(&h.id)
                     && h.rerank_score.is_some_and(|v| v >= threshold)
-                    && self.query.iter().any(|t| terms::contains(&h.text, t))
-                    && self
-                        .query
-                        .iter()
-                        .filter(|t| t.code)
-                        .all(|t| terms::contains(&h.text, t))
+                    && valid_roots.contains(&h.id)
                 {
                     h.evidence = true;
-                    h.match_kind = "reranked".into();
+                    if !h.match_kind.starts_with("wiki") && h.match_kind != "graph" {
+                        h.match_kind = "reranked".into();
+                    }
                 }
             }
             let mut supported = self
                 .pool
                 .iter()
-                .filter(|h| h.evidence)
+                .filter(|h| h.evidence && h.rerank_score.is_some_and(|s| s >= floor.unwrap_or(0.5)))
                 .map(|h| h.id)
                 .collect::<HashSet<_>>();
             for depth in 1..=HOPS {
@@ -330,7 +367,7 @@ impl<'a> Engine<'a> {
                         if link.hop == depth
                             && supported.contains(&link.parent)
                             && hit.rerank_score.is_some_and(|v| v >= floor.unwrap_or(0.5))
-                            && terms::contains(&hit.text, &link.term)
+                            && valid_edges.contains(&hit.id)
                         {
                             hit.evidence = true;
                             supported.insert(hit.id);
@@ -355,7 +392,8 @@ impl<'a> Engine<'a> {
                 chain.push(parent);
                 node = parent;
             }
-            if chain.iter().filter(|v| !included.contains(&v.id)).count() + out.len() > 10 {
+            if chain.iter().filter(|v| !included.contains(&v.id)).count() + out.len() > RESULT_LIMIT
+            {
                 continue;
             }
             for v in chain.into_iter().rev() {
@@ -365,7 +403,7 @@ impl<'a> Engine<'a> {
                     out.push(v.clone());
                 }
             }
-            if out.len() == 10 {
+            if out.len() == RESULT_LIMIT {
                 break;
             }
         }

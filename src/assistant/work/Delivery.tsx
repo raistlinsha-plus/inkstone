@@ -20,7 +20,10 @@ export function useDelivery(
   const current = work.current;
   const id = current ? threadId(current) : "";
   const running = processing(current);
-  const pin = JSON.stringify(message.destination ?? null);
+  const pin = JSON.stringify([
+    message.destination ?? null,
+    !!message.builtInOnly,
+  ]);
   const busy = useRef(false);
   const [queue, setQueue] = useState<QueuedGoal[]>(
     () => (id && work.queues.current.get(id)) || [],
@@ -35,8 +38,10 @@ export function useDelivery(
     !!current &&
     !current.external &&
     !message.web &&
+    !message.skillId &&
     !message.full &&
     !message.computerFull &&
+    !message.builtInOnly &&
     !message.context &&
     !message.files.length &&
     !message.research;
@@ -74,6 +79,7 @@ export function useDelivery(
     !!current &&
     !current.external &&
     !message.computerFull &&
+    !message.builtInOnly &&
     !message.full &&
     !work.access.error &&
     !work.access.active.includes(id) &&
@@ -100,6 +106,7 @@ export function useDelivery(
       const input: Message = queued
         ? {
             goal: queued.goal,
+            locale: message.locale,
             context: "",
             files: [],
             web: false,
@@ -114,8 +121,12 @@ export function useDelivery(
       if (current && processing(current)) {
         const interrupted = await workApi.control(current.id, "stop");
         work.accept(interrupted);
+        void work.access.check();
         if (
           interrupted.status !== "stopped" ||
+          interrupted.receipts?.some(
+            (r) => r.state === "unknown" || r.state === "pending",
+          ) ||
           interrupted.items.some((i) => i.state === "uncertain")
         ) {
           throw Error(
@@ -126,8 +137,14 @@ export function useDelivery(
           );
         }
       }
+      const next = { ...input };
+      if (current && processing(current)) {
+        delete next.computerFull;
+        next.full = false;
+        next.auto = [];
+      }
       const result = await workApi.create({
-        ...input,
+        ...next,
         ...(current && !current.external ? { parentId: current.id } : {}),
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });

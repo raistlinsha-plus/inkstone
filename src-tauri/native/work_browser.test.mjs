@@ -14,7 +14,7 @@ function fixture(html) {
   const {document}=window;
   window.HTMLElement.prototype.getClientRects=function(){return this.hidden?[]:[{}]};
   const exec=window.Function("request",body);
-  const observe=()=>exec({name:"browser_observe",observation:"snapshot"});
+  const observe=(opts={})=>exec({name:"browser_observe",observation:"snapshot",...opts});
   const act=(name,element,extra={})=>exec({name,element,observation:"snapshot",deadline:Date.now()+5000,url:window.location.href,...extra});
   return {window,document,observe,act};
 }
@@ -69,4 +69,29 @@ test("button readback distinguishes a real toggle from an unverified action",()=
   f.observe();
   assert.equal(f.act("browser_press",1),"toggled");
   assert.equal(button.getAttribute("aria-expanded"),"true");
+});
+
+test("59 through 90 controls and long text can be paged or located by label",()=>{
+  for (const total of [59,60,61,90]) {
+    const f=fixture("<p>"+"文".repeat(3900)+"尾注</p>"+Array.from({length:total},(_,i)=>`<button aria-label="B${i+1}"></button>`).join(""));
+    const one=JSON.parse(f.observe());
+    assert.equal(one.controls.length, Math.min(60,total));
+    assert.equal(one.truncated,true);
+    const two=JSON.parse(f.observe({cursor:one.nextCursor,observation:"second"}));
+    assert.equal(two.controls.length,Math.max(0,total-60));
+    if(total>60)assert.equal(two.controls[0].label,"B61");
+    assert.equal(two.truncated,false);
+    assert.ok(two.excerpt.includes("尾注"));
+    assert.equal(f.observe({cursor:one.nextCursor}),"stale");
+    if(total>60)assert.equal(JSON.parse(f.observe({query:"B61"})).controls[0].label,"B61");
+  }
+});
+test("moving a node invalidates a cursor and a press even if the label is unchanged",()=>{
+  const f=fixture('<button aria-label="first"></button><button aria-label="second"></button>'+"文".repeat(4000));
+  const reorder=()=>f.document.body.append(f.document.querySelector("button"));
+  const page=JSON.parse(f.observe());
+  reorder();
+  assert.equal(f.observe({cursor:page.nextCursor}),"stale");
+  f.observe(); reorder();
+  assert.equal(f.act("browser_press",1),"stale");
 });

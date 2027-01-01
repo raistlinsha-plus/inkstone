@@ -96,3 +96,13 @@
 .chat-task-evidence {display:grid; gap:4px;color:var(--ui-muted);overflow-wrap:anywhere}
 .chat-task-evidence:empty {display:none}
 .chat-task-evidence [role=status] {color:var(--ui-warning,var(--ui-text)); font-weight:500}
+.chat-task-duplicates {
+  display: grid;
+  gap: 8px;
+  border-inline-start: 3px solid var(--ui-control-line);
+  background: var(--ui-surface);
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.chat-task-duplicates small { color: var(--ui-muted); }
+.chat-task-duplicates button { justify-self: start; }

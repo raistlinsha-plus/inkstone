@@ -57,6 +57,8 @@ impl Source {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Quote {
+    #[serde(default)]
+    model_title: Option<String>,
     task_id: String,
     #[serde(default)]
     from_question: bool,
@@ -121,20 +123,50 @@ pub struct PreparedNote {
     data: FileData,
 }
 
+// A localized label is never a file path. Only the first creation uses
+// the locale; the remembered note belongs to the space and survives renames.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum NotePurpose {
+    TaskList,
+}
+fn task_list_name(purpose: Option<NotePurpose>, language: Option<&str>, title: Option<&str>) -> Result<&'static str, String> {
+    match (purpose, language, title) {
+        (Some(NotePurpose::TaskList), Some(locale), None) => match locale {
+            "zh-CN" => Ok("任务清单.md"),
+            "zh-TW" => Ok("任務清單.md"),
+            "en" => Ok("Tasks.md"),
+            "ja" => Ok("タスクリスト.md"),
+            "ko" => Ok("작업 목록.md"),
+            "es" => Ok("Lista de tareas.md"),
+            "fr" => Ok("Liste des tâches.md"),
+            "de" => Ok("Aufgabenliste.md"),
+            _ => Err("任务清单语言无效".into()),
+        },
+        // Retain the two accepted legacy wire values, never arbitrary names.
+        (None, None, Some("任务清单.md")) => Ok("任务清单.md"),
+        (None, None, Some("Tasks.md")) => Ok("Tasks.md"),
+        _ => Err("任务清单名称无效".into()),
+    }
+}
+
 #[tauri::command]
 pub fn task_prepare_chat_note(
     state: State<'_, AppState>,
     project_id: String,
-    title: String,
+    purpose: Option<NotePurpose>,
+    language: Option<String>,
+    title: Option<String>,
     source: Source,
 ) -> Result<PreparedNote, String> {
+    let title = task_list_name(purpose, language.as_deref(), title.as_deref())?;
     let data = &state.data_dir;
     let owner = source.owner(data, &state)?;
     if !source.general && owner != format!("managed:{project_id}") {
         return Err("请选择会话所在空间的文档".into());
     }
     source.text(&read(&open(data)?, &owner, &source.conversation_id)?)?;
-    prepare_task_note(data, &project_id, &title)
+    prepare_task_note(data, &project_id, title)
 }
 
 /// Keep one answer note per candidate and destination. Recover its current contents on retry.
@@ -188,9 +220,6 @@ pub(crate) fn prepare_office_note(
 }
 
 fn prepare_task_note(data: &Path, project: &str, title: &str) -> Result<PreparedNote, String> {
-    if !matches!(title, "任务清单.md" | "Tasks.md") {
-        return Err("任务清单名称无效".into());
-    }
     let _permit = maintenance::mutation(data)?;
     let ws = documents::library_workspace(data, project)?;
     documents::with_write_lock(&ws.root, || {
@@ -319,7 +348,8 @@ fn save_actions(
     for q in &quotes {
         if !tracked
             .iter()
-            .any(|r| r.id() == q.task_id && !r.duplicate())
+            .any(|r| r.id() == q.task_id && !r.duplicate()
+                && q.model_title.as_deref().is_none_or(|title| r.title() == title))
         {
             return Err("任务标记无效或重复，请核对原文".into());
         }
@@ -369,6 +399,10 @@ fn verify_origins(
         {
             return Err("所选任务或来源已变化，请重新预览".into());
         }
+        if let Some(title) = &q.model_title {
+            crate::scoped_writing::review::task_rules::chat(title, &q.quote, text)
+                .map_err(|code| format!("请重新核对原句和行动。 / Check the source action. [{code}]"))?;
+        }
         let digest = files::hash(&q.quote);
         let affected=tx.execute("INSERT INTO task_origins(document_id,task_id,conversation_id,turn_id,candidate_id,start_char,char_count,digest) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(document_id,task_id) DO UPDATE SET digest=excluded.digest WHERE conversation_id=excluded.conversation_id AND turn_id=excluded.turn_id AND candidate_id IS excluded.candidate_id AND start_char=excluded.start_char AND digest=excluded.digest",
           params![document_id,q.task_id,source.conversation_id,source.turn_id,candidate_id,q.start_char,q.quote.chars().count(),digest]).map_err(super::err)?;
@@ -396,6 +430,15 @@ fn save_personal_actions(
     let tx = c
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(super::err)?;
+    for (q, content) in quotes.iter().zip(&contents) {
+        if let Some(title) = &q.model_title {
+            if !crate::calendar::tasks::rows(content).iter().any(|r| {
+                r.id() == q.task_id && !r.duplicate() && r.title() == title
+            }) {
+                return Err("所选任务与预览不一致。".into());
+            }
+        }
+    }
     verify_origins(&tx, GENERAL_OWNER, PERSONAL, &source, &quotes)?;
     let changes = quotes
         .into_iter()
@@ -919,7 +962,7 @@ mod workflow {
         let save = |from| {
             save_personal_actions(data,Source{
             conversation_id:convo.id.clone(),turn_id:run.turn_id.clone(),candidate_id:None,general:true,
-        },vec![Quote{task_id:id.clone(),from_question:false,start_char:from,quote:"Draft a guide".into()}],
+        },vec![Quote{model_title:None,task_id:id.clone(),from_question:false,start_char:from,quote:"Draft a guide".into()}],
         vec![format!("- [ ] Write guide <!--inkstone-task:v1 {{\"id\":\"{id}\"}}-->\n\n<!--inkstone-origin:chat-->")])
         };
         assert!(save(0).is_err());
@@ -983,6 +1026,7 @@ mod workflow {
                     general: false,
                 },
                 vec![Quote {
+                    model_title: None,
                     task_id: id.into(),
                     from_question: false,
                     start_char: from,
@@ -1122,4 +1166,35 @@ fn clip_refuses_stale_note_and_does_not_append_twice() {
     let add = || append_clip(data, "inbox", &doc.id, &old, "> 一段旅行");
     assert_eq!(add().unwrap().after, "# Day\n\n> 一段旅行\n");
     assert!(add().is_err());
+}
+
+
+#[test]
+fn default_list_name_is_not_a_path_and_stays_bound_across_locales() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path();
+    library::project_root(data, "inbox").unwrap();
+    let personal = library::create_document(data, "inbox", "任务清单.md", "不可覆盖").unwrap();
+    let mut id = None;
+    for lang in ["zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "en"] {
+        let name = task_list_name(Some(NotePurpose::TaskList), Some(lang), None).unwrap();
+        let project = library::create_project(data, lang).unwrap().id;
+        let local = prepare_task_note(data, &project, name).unwrap();
+        assert_eq!(library::get(data, &local.id).unwrap().title, name);
+        assert_eq!(prepare_task_note(data, &project, "Tasks.md").unwrap().id, local.id);
+        let note = prepare_task_note(data, "inbox", name).unwrap();
+        assert_ne!(note.id, local.id);
+        if let Some(first) = &id {
+            assert_eq!(&note.id, first);
+            assert_eq!(library::get(data, &note.id).unwrap().title, "行动.md");
+        } else {
+            assert_ne!(note.id, personal.id);
+            library::rename(data, &note.id, "行动.md").unwrap();
+            id = Some(note.id);
+        }
+    }
+    assert!(task_list_name(None, None, Some("Tasks.md")).is_ok());
+    assert!(task_list_name(None, None, Some("../Tasks.md")).is_err());
+    assert!(task_list_name(Some(NotePurpose::TaskList), Some("../ja"), None).is_err());
+    assert!(task_list_name(Some(NotePurpose::TaskList), Some("ja"), Some("Tasks.md")).is_err());
 }

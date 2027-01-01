@@ -4,12 +4,13 @@
 use super::*;
 use std::collections::BTreeSet;
 
-const MAX_SCOPE: usize = 10_000;
-const SLICE: usize = 20;
+pub(super) const MAX_SCOPE: usize = 10_000;
+const SLICE: usize = BATCH;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Queue {
+    pub(super) work: bool,
     epoch: String,
     scope: Vec<String>,
     watch: bool,
@@ -40,7 +41,7 @@ impl Queue {
     }
     pub(super) fn stats(&self, job: &Job) -> Value {
         json!({
-            "size":self.scope.len(), "scanning":self.running(), "watch":self.watch,
+            "work":self.work,"size":self.scope.len(), "scanning":self.running(), "watch":self.watch,
             "imports":self.imports, "paused":self.paused,
             "scanned":self.scanned,"total":self.remaining.len()+self.scanned,
             "pending":self.ready.len(), "reviewed":self.reviewed.len(),
@@ -107,6 +108,21 @@ pub(super) fn estimate(state: &AppState, r: &Request, last: &Job) -> Res<(Job, V
     {
         return Err(CHANGED.into());
     }
+    // Only Work passes this lock. Do not replace a separate advanced job or
+    // broaden the approved scope between estimating and starting a local queue.
+    if let Some(previous) = r.previous_token.as_ref() {
+        if previous != &last.token
+            || last.queue.as_ref().is_some_and(|q| !q.work)
+            || last.watching
+            || last.remote
+            || r.limit != 0
+            || r.from_queue
+            || r.goals.len() != 3
+            || !last.token.is_empty() && last.goals.len() != 3
+        {
+            return Err(CHANGED.into());
+        }
+    }
     let mut sample = r.clone();
     sample.ids.truncate(SLICE);
     let mut j = plan(&sample)?;
@@ -130,6 +146,7 @@ pub(super) fn estimate(state: &AppState, r: &Request, last: &Job) -> Res<(Job, V
     );
     let links = draft.facts.iter().filter(|f| f.kind == "entity").count();
     let q = Queue {
+        work: r.previous_token.is_some(),
         scope: r.ids.clone(),
         watch: r.watch,
         imports: r.include_imports,
@@ -239,7 +256,14 @@ pub(super) fn change(state: &AppState, r: &Request, mut job: Job, key: &Key) -> 
         job.token = uid();
     }
     context(state, p)?;
-    store(&library::conn(&state.data_dir)?, p, &job)?;
+    if matches!(
+        action,
+        "queueStart" | "queueNext" | "queueSkip" | "queueLocal"
+    ) {
+        undo::replace(state, p, &job)?;
+    } else {
+        store(&library::conn(&state.data_dir)?, p, &job)?;
+    }
     cache(key, |c| {
         if matches!(
             action,

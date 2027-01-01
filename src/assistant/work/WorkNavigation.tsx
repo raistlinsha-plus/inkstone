@@ -1,3 +1,5 @@
+import { runTitle, pendingReview } from "./SkillFlow";
+import { skills } from "./skills";
 import { useState } from "react";
 import { processing, threadId, outcomeLabel } from "./workThreads";
 import { Recipes } from "./Recipes";
@@ -64,68 +66,36 @@ export function ModeSwitch({
 export function WorkSidebar({ work }: { work: WorkController }) {
   const tracked = useTracked(work.runs);
   const [search, setSearch] = useState<string>();
+  const [onlyAttention, setOnlyAttention] = useState(false);
+  const reviewIds = new Set(
+    [...work.threads]
+      .filter(([, runs]) =>
+        runs.some((r) => pendingReview(r) || tracked.get(r.id)),
+      )
+      .map(([id]) => id),
+  );
   const query = (search ?? "").toLocaleLowerCase().trim();
   const matches = [...work.threads.values()].filter(
     (turns) =>
-      !query ||
-      turns.some(
-        (run) =>
-          run.goal.toLocaleLowerCase().includes(query) ||
-          run.answer.toLocaleLowerCase().includes(query),
-      ),
+      (!onlyAttention || reviewIds.has(threadId(turns[0]))) &&
+      (!query ||
+        turns.some(
+          (run) =>
+            runTitle(run).toLocaleLowerCase().includes(query) ||
+            run.goal.toLocaleLowerCase().includes(query) ||
+            run.answer.toLocaleLowerCase().includes(query),
+        )),
   );
 
-  const templates = [
-    {
-      icon: FolderSearch,
-      title: t("比较资料", "Compare sources"),
-      goal: t(
-        "比较所附资料中的异同，注明依据，整理成一份 Markdown 报告。",
-        "Compare the attached sources and create a Markdown report with references.",
-      ),
-    },
-    {
-      icon: ClipboardList,
-      title: t("整理会议纪要", "Process meeting notes"),
-      goal: t(
-        "根据会议纪要整理结论，创建已明确的任务和日程。时间或负责人不确定的事项请列出让我核对。",
-        "Summarize the meeting and create confirmed tasks and calendar events. Flag missing dates or owners for me.",
-      ),
-    },
-    {
-      icon: FileText,
-      title: t("撰写报告", "Write a report"),
-      goal: t(
-        "根据所选材料起草一份 Markdown 报告，按现状、依据、分歧和建议组织。每条核心判断列出可核对的出处，说明未覆盖的范围。",
-        "Draft a Markdown report covering findings, evidence, disagreements and recommendations. Cite each key point and identify coverage gaps.",
-      ),
-    },
-    {
-      icon: ListChecks,
-      title: t("帮我做", "Take action"),
-      goal: t(
-        "从材料中找出我需要跟进的事项，排除已取消、已完成和重复项。把时间或责任人不清楚的单列出来，其余拟为可确认的任务或日程。",
-        "Identify my follow-ups. Exclude cancelled, completed and duplicate items. Flag unclear dates and owners separately. Draft tasks and events for review.",
-      ),
-    },
-    {
-      icon: TextCursorInput,
-      title: t("在文本编辑中起草", "Draft in TextEdit"),
-      goal: t(
-        "根据所附资料写一则简短通知，填入「文本编辑」的空白文稿，不发送。",
-        "Draft a brief notice from the attached sources and fill a blank TextEdit document. Do not send it.",
-      ),
-    },
-    {
-      icon: CheckCheck,
-      title: t("只读核对", "Read-only review"),
-      readOnly: true,
-      goal: t(
-        "核对资料的日期、版本和结论，标出冲突和缺失的依据。",
-        "Check dates, versions and conclusions. Identify conflicts and missing evidence.",
-      ),
-    },
-  ];
+  const templates = skills().filter((s) => !s.local);
+  const skillIcons: Record<string, typeof FileText> = {
+    compare: FolderSearch,
+    minutes: ClipboardList,
+    report: FileText,
+    actions: ListChecks,
+    textedit: TextCursorInput,
+    check: CheckCheck,
+  };
   return (
     <div className="work-sidebar">
       <div className="work-new-row">
@@ -183,11 +153,25 @@ export function WorkSidebar({ work }: { work: WorkController }) {
             <RefreshCw size={14} />
           </button>
         </div>
+        {(reviewIds.size > 0 || onlyAttention) && (
+          <button
+            className="work-review-filter"
+            aria-pressed={onlyAttention}
+            onClick={() => setOnlyAttention(!onlyAttention)}
+          >
+            <ClipboardList size={14} />
+            <span>{t("待我处理", "Needs attention")}</span>
+            <small>{reviewIds.size}</small>
+            {onlyAttention && <X size={12} />}
+          </button>
+        )}
         {matches.length === 0 && (
           <p>
-            {query
-              ? t("没有匹配的工作", "No matching work")
-              : t("开始后可在这里查看进度", "Progress will appear here")}
+            {onlyAttention && !reviewIds.size
+              ? t("已处理完毕", "All caught up")
+              : query
+                ? t("没有匹配的工作", "No matching work")
+                : t("开始后可在这里查看进度", "Progress will appear here")}
           </p>
         )}
         {matches.map((turns) => {
@@ -225,11 +209,22 @@ export function WorkSidebar({ work }: { work: WorkController }) {
                 : last.storage
                   ? HardDrive
                   : MessageSquare;
-          const title = turns[0].goal;
+          const title = runTitle(turns[0]);
           return (
             <button
               key={id}
-              onClick={() => work.select(id)}
+              onClick={() => {
+                work.select(id);
+                const target =
+                  onlyAttention &&
+                  turns.find((r) => pendingReview(r) || tracked.get(r.id));
+                if (target)
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById("work-turn-" + target.id)
+                      ?.scrollIntoView?.({ block: "start" }),
+                  );
+              }}
               disabled={work.starting}
               aria-current={
                 work.current && threadId(work.current) === id
@@ -256,6 +251,14 @@ export function WorkSidebar({ work }: { work: WorkController }) {
           );
         })}
       </div>
+      <button
+        className="work-knowledge-launch"
+        disabled={work.starting}
+        onClick={() => work.openKnowledge()}
+      >
+        <Layers size={16} />
+        <span>{t("整理知识库", "Organize knowledge")}</span>
+      </button>
       <details className="work-templates">
         <summary>
           <ChevronRight size={13} />
@@ -263,16 +266,19 @@ export function WorkSidebar({ work }: { work: WorkController }) {
           {t("工作模板", "Templates")}
         </summary>
         <Recipes work={work} />
-        {templates.map(({ icon: Icon, title, goal, readOnly }) => (
-          <button
-            key={title}
-            disabled={work.starting}
-            onClick={() => work.compose({ goal, readOnly: !!readOnly })}
-          >
-            <Icon size={15} />
-            <span>{title}</span>
-          </button>
-        ))}
+        {templates.map(({ id, title }) => {
+          const Icon = skillIcons[id] ?? FileText;
+          return (
+            <button
+              key={title}
+              disabled={work.starting}
+              onClick={() => work.pickSkill(id)}
+            >
+              <Icon size={15} />
+              <span>{title}</span>
+            </button>
+          );
+        })}
       </details>
     </div>
   );

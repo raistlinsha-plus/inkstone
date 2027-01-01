@@ -1,8 +1,12 @@
 # 将 Inkstone 接入本机 AI 工具
 
+[4.9.6](DELIVERY-v4.9.6.md) 的更新安排与修订旧稿仍在桌面端使用。CLI 与 MCP 不接收电脑授权，无法恢复执行旧工作。
+
+CLI 查询可用 Ctrl+C 中止。MCP 支持按请求 ID 取消，区分 `cancelled`、`timed_out`、`search_failed` 和 `index_not_ready`。外部连接只使用授权文档，不能继承桌面控制权限。
+
 [English](EXTERNAL-TOOLS.en.md) · [中文操作手册](USER-MANUAL.zh-CN.md)
 
-Inkstone 4.9.4 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
+Inkstone 4.9.6 的 Mac 安装包内置 `inkstone-cli`。可以在终端使用它，也可以让支持 MCP 的客户端通过标准输入输出调用它。每个连接只授权一个受管空间。建议为每个工具单独创建连接，先用一篇测试笔记验证。
 
 ## 选好授权范围
 

@@ -469,3 +469,257 @@ async fn sag2_a_broken_judge_cannot_silently_pass_strict_mode() {
         assert!(r.results.iter().all(|h| h.rerank_score.is_none()));
     }
 }
+
+#[tokio::test]
+async fn sag2_branches_preserve_late_ids_shared_hits_and_individual_gaps() {
+    let (dir, state, _server) = setup().await;
+    let ws = fixtures(
+        dir.path(),
+        "多路",
+        &[("甲", "A01 计划"), ("乙", "B01 采购"), ("丙", "C99 放行")],
+    );
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let scope = Research {
+        space: ws.root.to_string_lossy().into_owned(),
+        deep: true,
+        ..Default::default()
+    };
+    let cancel = AtomicBool::new(false);
+    let mut model = Model::new(&state, &cancel).unwrap();
+    model.research = Some(&scope);
+    let query = |prefix: char| {
+        (1..=16)
+            .map(|n| format!("{prefix}{n:02}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut queries = vec![query('A'), query('B'), "C99".into()];
+    for _ in 0..3 {
+        let mut corpus = Corpus::default();
+        let raw = research::Investigation::default()
+            .retrieve(queries.clone(), &scope, &model, &mut corpus, 3200, &|_| {})
+            .await
+            .unwrap();
+        let result: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        for (index, q) in queries.iter().enumerate() {
+            assert!(
+                result
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["branch"] == index + 1 && row.to_string().contains(&q[..3])),
+                "{raw}"
+            );
+        }
+        queries.rotate_left(1);
+    }
+    let raw = research::Investigation::default()
+        .retrieve(
+            vec!["C99".into(), "NONEXISTENT".into(), "放行".into()],
+            &scope,
+            &model,
+            &mut Corpus::default(),
+            3200,
+            &|_| {},
+        )
+        .await
+        .unwrap();
+    let result: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(result["excerpts"][0]["branches"], json!([1, 3]), "{raw}");
+    assert_eq!(result["missing_branches"], json!([2]));
+}
+
+#[tokio::test]
+async fn sag2_cancel_after_first_request_does_not_expand_the_next_round() {
+    let (dir, state, server) = setup().await;
+    let ws = fixtures(
+        dir.path(),
+        "取消",
+        &[("纪要", "发布 INC047"), ("缺陷", "INC047 复测")],
+    );
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    {
+        let mut cfg = state.settings.lock().unwrap();
+        cfg.rerank.enabled = true;
+        cfg.rerank.endpoint = format!("{}/rerank", cfg.chat.base_url);
+        cfg.rerank.model = "mock-rank".into();
+    }
+    let cancel = AtomicBool::new(false);
+    let query = crate::search_guarded(
+        &state,
+        "发布",
+        None,
+        true,
+        Some("deep"),
+        &cancel,
+        None,
+        Some(ws),
+        None,
+        None,
+    );
+    let mock = async {
+        let (socket, _) = receive(&server).await;
+        cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        drop(socket);
+    };
+    let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(12), async {
+        tokio::join!(query, mock)
+    })
+    .await
+    .unwrap();
+    assert!(result.is_err());
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(100), server.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn sag2_and_regular_work_use_only_published_wiki_originals_and_recheck_withdrawal() {
+    use crate::{
+        organize::engine,
+        wiki::{eval37, organize},
+    };
+    let (dir, state, _server) = setup().await;
+    let data = dir.path();
+    let text="# 项目：北岸阅读计划\n负责人：许青（P-07）\n预算：1200元\n支持理由：借阅方便\n反对意见：雨天缺少场地";
+    let doc = library::create_document(data, "inbox", "原文.md", text).unwrap();
+    crate::documents::refresh_project(data, "inbox").unwrap();
+    let ws = crate::documents::library_workspace(data, "inbox").unwrap();
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let docs = [engine::Doc {
+        id: doc.id.clone(),
+        title: doc.title.clone(),
+        hash: files::hash(text),
+        text: text.into(),
+        partial: false,
+    }];
+    let draft = engine::generate(&docs, &Default::default(), &["wiki".into()]);
+    let mut topic = draft.topics[0].clone();
+    topic.title = "Orchid".into();
+    {
+        let mut c = library::conn(data).unwrap();
+        organize::attach(&c, data).unwrap();
+        let tx = c.transaction().unwrap();
+        assert!(
+            organize::apply(&tx, &ws, "inbox", &[&topic], &docs, &mut vec![])
+                .unwrap()
+                .changed()
+        );
+        tx.commit().unwrap();
+    }
+    let cancel = AtomicBool::new(false);
+    for deep in [false, true] {
+        let scope = Research {
+            space: ws.root.to_string_lossy().into_owned(),
+            deep,
+            ..Default::default()
+        };
+        let mut model = Model::new(&state, &cancel).unwrap();
+        model.research = Some(&scope);
+        let mut corpus = Corpus::default();
+        research::Investigation::default()
+            .retrieve(
+                vec!["Orchid".into()],
+                &scope,
+                &model,
+                &mut corpus,
+                4000,
+                &|_| {},
+            )
+            .await
+            .unwrap();
+        assert!(corpus.evidence().is_empty(), "Pending Wiki leaked");
+    }
+    eval37::authorize(data, vec![doc.id.clone()]);
+    eval37::publish(data, "Cobalt", "Cobalt", vec![eval37::original(&doc, text)]);
+    let mut evidence = vec![];
+    for deep in [false, true] {
+        let scope = Research {
+            space: ws.root.to_string_lossy().into_owned(),
+            deep,
+            ..Default::default()
+        };
+        let mut model = Model::new(&state, &cancel).unwrap();
+        model.research = Some(&scope);
+        let mut corpus = Corpus::default();
+        let raw = research::Investigation::default()
+            .retrieve(
+                vec!["Cobalt".into()],
+                &scope,
+                &model,
+                &mut corpus,
+                4000,
+                &|_| {},
+            )
+            .await
+            .unwrap();
+        assert!(raw.contains("许青") && !raw.contains("Cobalt"), "{raw}");
+        assert!(corpus.evidence()[0].knowledge.is_some());
+        model.check().unwrap();
+        scope.verify(data, &corpus.evidence()).unwrap();
+        evidence.push((scope, corpus.evidence()));
+    }
+    eval37::authorize(data, vec![]);
+    for (scope, items) in evidence {
+        assert!(scope.verify(data, &items).is_err());
+    }
+}
+
+#[tokio::test]
+async fn sag2_work_passes_only_the_scored_excerpt_to_the_reader() {
+    let (dir, state, server) = setup().await;
+    let body = format!("OMITTED {} C99 verified", "甲".repeat(490));
+    let ws = fixtures(dir.path(), "实际送评", &[("资料", &body)]);
+    *state.workspace.lock().unwrap() = Some(ws.clone());
+    let scope = {
+        let mut cfg = state.settings.lock().unwrap();
+        cfg.rerank.enabled = true;
+        cfg.rerank.max_input_chars = 128;
+        cfg.rerank.endpoint = format!("{}/rerank", cfg.chat.base_url);
+        cfg.rerank.model = "mock-rank".into();
+        Research {
+            space: ws.root.to_string_lossy().into_owned(),
+            deep: true,
+            services: Some(research::Services {
+                rerank: cfg.rerank.endpoint.clone(),
+                rerank_model: cfg.rerank.model.clone(),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    };
+    let cancel = AtomicBool::new(false);
+    let mut model = Model::new(&state, &cancel).unwrap();
+    model.research = Some(&scope);
+    let mut investigation = research::Investigation::default();
+    let mut corpus = Corpus::default();
+    let run = investigation.retrieve(
+        vec!["C99".into()],
+        &scope,
+        &model,
+        &mut corpus,
+        4000,
+        &|_| {},
+    );
+    let mock = async {
+        let (socket, request) = receive(&server).await;
+        let sent = request["documents"][0].as_str().unwrap();
+        assert!(sent.contains("C99") && !sent.contains("OMITTED"));
+        reply(
+            socket,
+            200,
+            json!({"results":[{"index":0,"relevance_score":0.96}]}),
+        )
+        .await;
+    };
+    let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(12), async {
+        tokio::join!(run, mock)
+    })
+    .await
+    .unwrap();
+    let raw = result.unwrap();
+    assert!(raw.contains("C99") && !raw.contains("OMITTED"), "{raw}");
+    scope.verify(dir.path(), &corpus.evidence()).unwrap();
+}

@@ -26,7 +26,16 @@ fn backup_local_snapshot() {
     assert!(out.starts_with(&artifacts));
     let target = out.join("before-update.inkstone.zip");
     assert!(!target.exists());
-    let backup = maintenance::create_backup(&data, &target).unwrap();
+    let with_work = std::env::var("INKSTONE_BACKUP_WORK").as_deref() == Ok("all");
+    let backup = maintenance::create_backup_with_options(
+        &data,
+        &target,
+        maintenance::portable_work::Options {
+            history: with_work,
+            templates: with_work,
+        },
+    )
+    .unwrap();
     let validation = serde_json::to_value(maintenance::validate_backup(&target).unwrap()).unwrap();
     assert_eq!(validation["valid"], true, "{validation}");
     // Exercise the same publish-to-a-new-directory path offered in Settings.
@@ -36,6 +45,12 @@ fn backup_local_snapshot() {
         serde_json::to_value(maintenance::restore_backup(&target, &restored, &data).unwrap())
             .unwrap();
     assert_eq!(rehearsal["manifestHash"], validation["manifestHash"]);
+    for field in ["workRuns", "workTemplates"] {
+        assert_eq!(validation["coverage"][field].is_number(), with_work);
+        assert_eq!(rehearsal["coverage"][field], validation["coverage"][field]);
+    }
+    assert_eq!(restored.join("work-archive.v1.json").exists(), with_work);
+    assert!(!restored.join("work-runs.sqlite3").exists());
     let identities = |path: &std::path::Path| {
         let view = crate::library::list(path).unwrap();
         view.documents

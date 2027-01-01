@@ -16,3 +16,24 @@ test("date navigation requires a schedule intent rather than any dated question"
   expect(routes("今天？")).toBe(true);
   expect(routes("查询2026-10-31至2026-11-02的日程")).toBe(true);
 });
+
+test.each([
+  ["明天有哪几场会议？", true],
+  ["查找本周的《日历功能说明书》", false],
+  ["下周产品评审的会议纪要", false],
+  ["本周会议安排的纪要写了什么？", false],
+  ["今天向量检索", false],
+  ["下周有哪些事项？", true],
+  ["查找今天更新的《预约系统发布说明》", false],
+  ["本周《日程》", false],
+  ["明天《项目发布》会议几点开始？", true],
+  ["查看今天的预约系统说明", false],
+  ["2026-10-02 meeting minutes", false],
+])("route %s without taking a document title as intent", (text, expected) => {
+  const range = dateQuery(
+    text,
+    new Date("2026-10-28T02:00:00Z"),
+    "Asia/Shanghai",
+  );
+  expect(range && isCalendarIntent(text, range.terms)).toBe(expected);
+});

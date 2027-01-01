@@ -4,6 +4,8 @@ import {
   Bell,
   Check,
   ChevronRight,
+  Link2,
+  Search,
   FilePenLine,
   ListChecks,
   RefreshCw,
@@ -26,6 +28,8 @@ interface Fields {
   end: string;
 }
 interface Row {
+  path?: string | null;
+  basis?: { label: string; version: string; quote?: string } | null;
   kind: "event" | "task" | "note";
   label: string;
   key: string;
@@ -33,6 +37,9 @@ interface Row {
   hash: string;
   conflict: boolean;
   affected?: boolean;
+  linked?: boolean;
+  allDay?: boolean;
+  source?: number | null;
   original?: Fields | null;
   fields: Fields;
   previous: Fields | null;
@@ -46,6 +53,9 @@ export interface Request {
     | "apply"
     | "undo"
     | "suggest"
+    | "discover"
+    | "bind"
+    | "assign"
     | "link"
     | "unlink"
     | "watch"
@@ -61,13 +71,32 @@ export interface Request {
   root?: string;
   path?: string;
   input?: number;
+  source?: number;
   all?: boolean;
   line?: number;
   correction?: string;
+  quote?: string;
   model?: string;
   address?: string;
 }
+interface Candidate {
+  key: string;
+  kind: "task" | "event";
+  hash: string;
+  title: string;
+  start: string;
+  zone: string;
+}
+interface TrackedSource {
+  label: string;
+  before: string;
+  current: string;
+  changed: boolean;
+  excerpt: string;
+}
 export interface View {
+  candidates?: Candidate[];
+  sources?: TrackedSource[];
   run: Run | null;
   rows: Row[];
   files: string[];
@@ -130,7 +159,8 @@ export function useTracked(runs: Run[]) {
 type Dialog =
   | { mode: "update" | "undo"; row: Row }
   | { mode: "link" | "watch" }
-  | { mode: "unlink" };
+  | { mode: "bind"; choices: Candidate[] }
+  | { mode: "unlink"; target: Row };
 type Send = (request: Request) => Promise<View>;
 const labels = (kind: Row["kind"]) => ({
   title: t("标题", "Title"),
@@ -171,11 +201,26 @@ function Edit({
   const fields = proposal ?? manual;
   const [correction, correct] = useState("");
   const [quote, cite] = useState("");
+  const [saveCitation, save] = useState(false);
   const [question, askUser] = useState("");
   const [error, fail] = useState("");
   const [busy, run] = useState(false);
   const [rebase, verify] = useState(false);
   const names = labels(row.kind);
+  if (row.allDay) names.end = t("结束日期（不含当天）", "End date (exclusive)");
+  const source = row.source == null ? undefined : view.sources?.[row.source];
+  const excerpt = source ? source.excerpt : view.excerpt;
+  const citations =
+    view.run?.evidence?.flatMap((e) =>
+      e.quotes
+        .filter((q) => q.text.trim().length > 0 && q.text.length <= 4000)
+        .map((q) => ({
+          text: q.text,
+          label: e.label + (q.line ? " · L" + q.line : ""),
+        })),
+    ) ?? [];
+  const guided =
+    view.run?.skillId === "revise" || view.run?.skillId === "reschedule";
   const keys: (keyof Fields)[] =
     row.kind === "note"
       ? ["body"]
@@ -183,7 +228,11 @@ function Edit({
         ? ["title", "start", "end", "body"]
         : ["title", "start"];
   const diffs = keys.filter((k) => row.fields[k] !== fields[k]);
+  const displayValue = (k: keyof Fields, value: string) =>
+    (k === "start" || k === "end" ? value.replace("T", " ") : value) ||
+    t("空", "Empty");
   function revise(text: string) {
+    save(false);
     correct(text);
     setProposal(null);
     cite("");
@@ -191,6 +240,7 @@ function Edit({
     fail("");
   }
   function edit(key: keyof Fields, value: string) {
+    save(false);
     setManual({ ...manual, [key]: value });
     if (proposal) setProposal({ ...proposal, [key]: value });
     askUser("");
@@ -204,6 +254,7 @@ function Edit({
     try {
       const target = { key: row.key, hash: row.hash };
       if (suggest && model) {
+        save(false);
         setProposal(null);
         cite("");
         const result = await send({
@@ -216,7 +267,8 @@ function Edit({
         if (result.suggested) {
           const next = { ...manual };
           for (const k of keys) {
-            if (result.suggested[k] !== row.fields[k]) next[k] = result.suggested[k];
+            if (result.suggested[k] !== row.fields[k])
+              next[k] = result.suggested[k];
           }
           setProposal(next);
           cite(result.quote);
@@ -230,7 +282,13 @@ function Edit({
         await send(
           undo
             ? { ...target, action: "undo", undo: row.undo }
-            : { ...target, action: "apply", fields, rebase },
+            : {
+                ...target,
+                action: "apply",
+                fields,
+                rebase,
+                ...(saveCitation && quote && { quote }),
+              },
         );
         close();
       }
@@ -254,6 +312,18 @@ function Edit({
         {row.label}
         {row.zone && " · " + row.zone}
       </p>
+      {source && (
+        <div className="wc-origin">
+          <span>
+            {t("关联依据", "Linked source")} · {source.label}
+          </span>
+          <small title={source.current}>
+            {source.before.slice(0, 8)}
+            {source.changed ? " → " + source.current.slice(0, 8) : ""}
+          </small>
+          {excerpt && <blockquote className="wc-quote">{excerpt}</blockquote>}
+        </div>
+      )}
       {row.conflict && (
         <div className="wc-callout">
           <strong>{t("原件有手动改动", "The original has changed")}</strong>
@@ -275,11 +345,33 @@ function Edit({
         </div>
       )}
       {!undo && model && (
-        <details className="wc-assist" open={view.changed || undefined}>
+        <details className="wc-assist" open={!!excerpt || guided || undefined}>
           <summary>
             <Sparkles size={14} />
             {t("根据更正说明起草", "Draft a correction")}
           </summary>
+          {citations.length > 0 && (
+            <label className="wc-source-choice">
+              {t("本轮引文", "Evidence from this run")}
+              <select
+                value=""
+                disabled={busy}
+                onChange={(e) => {
+                  if (e.target.value)
+                    revise(citations[Number(e.target.value)].text);
+                }}
+              >
+                <option value="">
+                  {t("选一句填入更正说明", "Use a quote as instructions")}
+                </option>
+                {citations.map(({ label, text }, i) => (
+                  <option value={i} key={i}>
+                    {label} · {text.slice(0, 70)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <textarea
             aria-label={t("更正说明", "Correction")}
             placeholder={t(
@@ -300,12 +392,11 @@ function Edit({
             {model.model} · {model.address}
           </p>
           <div className="work-buttons">
-            {view.changed && view.excerpt && (
-              <button
-                disabled={busy}
-                onClick={() => revise(view.excerpt)}
-              >
-                {t("带入来源前 4000 字", "Use first 4,000 characters")}
+            {view.changed && excerpt && (
+              <button disabled={busy} onClick={() => revise(excerpt)}>
+                {source
+                  ? t("带入关联来源节选", "Use linked excerpt")
+                  : t("带入来源前 4000 字", "Use first 4,000 characters")}
               </button>
             )}
             <button
@@ -320,6 +411,22 @@ function Edit({
         </details>
       )}
       {quote && <blockquote className="wc-quote">{quote}</blockquote>}
+      {quote &&
+        source?.excerpt.includes(quote) &&
+        Array.from(quote).length <= 400 && (
+          <label className="wc-source-choice">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={saveCitation}
+              onChange={(e) => save(e.target.checked)}
+            />
+            {t(
+              "在本地回执保留这句原文",
+              "Keep this quote in the local receipt",
+            )}
+          </label>
+        )}
       {!undo && (
         <div className="wc-fields">
           {keys.map((k) => (
@@ -341,7 +448,7 @@ function Edit({
                   type={
                     k === "title"
                       ? "text"
-                      : row.kind === "task"
+                      : row.kind === "task" || row.allDay
                         ? "date"
                         : "datetime-local"
                   }
@@ -358,10 +465,13 @@ function Edit({
       {diffs.length > 0 && (
         <div className="wc-diff" aria-label={t("更改预览", "Changes")}>
           {diffs.map((k) => (
-            <div key={k}>
+            <div
+              key={k}
+              className={k === "start" || k === "end" ? "wc-dates" : undefined}
+            >
               <strong>{names[k]}</strong>
-              <del>{row.fields[k] || t("空", "Empty")}</del>
-              <ins>{fields[k] || t("空", "Empty")}</ins>
+              <del>{displayValue(k, row.fields[k])}</del>
+              <ins>{displayValue(k, fields[k])}</ins>
             </div>
           ))}
         </div>
@@ -387,6 +497,198 @@ function Edit({
     </WorkDialog>
   );
 }
+function SourceSelect({
+  view,
+  value,
+  change,
+  disabled,
+}: {
+  view: View;
+  value?: number | null;
+  change: (value?: number) => void;
+  disabled: boolean;
+}) {
+  if (!view.sources?.length) return null;
+  return (
+    <label className="wc-source-choice">
+      {t("关联依据", "Linked source")}
+      <select
+        value={value ?? ""}
+        disabled={disabled}
+        onChange={(e) =>
+          change(e.target.value === "" ? undefined : Number(e.target.value))
+        }
+      >
+        <option value="">{t("不指定", "Unassigned")}</option>
+        {view.sources.map((s, i) => (
+          <option value={i} key={i}>
+            {s.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function Bind({
+  choices,
+  view,
+  send,
+  close,
+}: {
+  choices: Candidate[];
+  view: View;
+  send: Send;
+  close: () => void;
+}) {
+  const [query, search] = useState("");
+  const [kind, filter] = useState<Candidate["kind"] | "all">("all");
+  const [selected, select] = useState<Candidate>();
+  const [source, assign] = useState<number | undefined>(
+    view.sources?.length === 1 ? 0 : undefined,
+  );
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const [limit, more] = useState(40);
+  const rows = choices.filter(
+    (c) =>
+      (kind === "all" || c.kind === kind) &&
+      [c.title, c.start, c.key]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  function reset() {
+    select(undefined);
+    fail("");
+    more(40);
+  }
+  async function bind() {
+    if (!selected || busy) return;
+    wait(true);
+    fail("");
+    try {
+      await send({
+        action: "bind",
+        key: selected.key,
+        hash: selected.hash,
+        source,
+      });
+      close();
+    } catch (e) {
+      fail(errorMessage(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <WorkDialog
+      title={t("关联已有事项", "Link a personal item")}
+      close={close}
+      busy={busy}
+    >
+      <p>
+        {t(
+          "在本机选择未完成的个人任务或单次日程。只建立关联，修改时另行确认。",
+          "Choose an open personal task or a single event on this device. Linking makes no edits.",
+        )}
+      </p>
+      <div className="work-choice">
+        {(["all", "task", "event"] as const).map((k) => (
+          <button
+            key={k}
+            disabled={busy}
+            aria-pressed={kind === k}
+            onClick={() => {
+              filter(k);
+              reset();
+            }}
+          >
+            {k === "all" ? t("全部", "All") : rowName(k)}
+          </button>
+        ))}
+      </div>
+      <label className="wc-search">
+        <Search size={15} />
+        <input
+          type="search"
+          value={query}
+          disabled={busy}
+          placeholder={t("按标题或日期查找", "Find a title or date")}
+          aria-label={t("查找已有事项", "Find a personal item")}
+          onChange={(e) => {
+            search(e.target.value);
+            reset();
+          }}
+        />
+      </label>
+      <div className="work-options wc-choices">
+        {rows.slice(0, limit).map((c) => {
+          const Icon = c.kind === "task" ? ListChecks : AlarmClock;
+          return (
+            <button
+              key={c.key}
+              disabled={busy}
+              aria-pressed={selected?.key === c.key}
+              onClick={() => {
+                select(c);
+                fail("");
+              }}
+            >
+              <Icon size={16} />
+              <span>
+                <strong>{c.title}</strong>
+                <small>
+                  {[
+                    rowName(c.kind),
+                    c.start.replace("T", " ") || t("无截止日", "No due date"),
+                    c.zone,
+                    "#" + c.key.split(":").at(-1)?.slice(0, 8),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              </span>
+              {selected?.key === c.key && <Check size={15} />}
+            </button>
+          );
+        })}
+        {limit < rows.length && (
+          <button disabled={busy} onClick={() => more(limit + 40)}>
+            {t("显示更多", "Show more")} · {rows.length - limit}
+          </button>
+        )}
+        {!rows.length && (
+          <p className="wc-empty">
+            {t(
+              "没有可关联的事项。已关联、已完成和重复事项不在列表中。",
+              "No matches. Linked, completed and recurring items are excluded.",
+            )}
+          </p>
+        )}
+      </div>
+      <SourceSelect
+        view={view}
+        disabled={busy}
+        value={source}
+        change={assign}
+      />
+      {error && <p role="alert">{error}</p>}
+      <div className="work-buttons work-end">
+        <button disabled={busy} onClick={close}>
+          {t("取消", "Cancel")}
+        </button>
+        <button
+          className="work-primary"
+          disabled={!selected || busy}
+          onClick={() => void bind()}
+        >
+          <Link2 size={14} />
+          {t("关联所选事项", "Link selected item")}
+        </button>
+      </div>
+    </WorkDialog>
+  );
+}
 function Pick({
   watch,
   scope,
@@ -400,6 +702,9 @@ function Pick({
   send: Send;
   close: () => void;
 }) {
+  const [source, assign] = useState<number | undefined>(
+    view.sources?.length === 1 ? 0 : undefined,
+  );
   const [paths] = useState(
     () =>
       scope?.documents().filter((p) => /\.(md|txt|markdown)$/i.test(p)) ?? [],
@@ -433,6 +738,8 @@ function Pick({
       if (!scope?.sameSpace())
         throw new Error(t("请重新打开原空间。", "Reopen the original space."));
       if (!file) {
+        if (scope.dirtyPath === path)
+          throw new Error(t("请先保存这篇文档。", "Save this document first."));
         const current = await workApi.document(path, scope.root);
         if (
           !scope.sameSpace() ||
@@ -464,6 +771,7 @@ function Pick({
           root: scope.root,
           path: file.path,
           hash: file.hash,
+          source,
           line,
         });
         close();
@@ -495,6 +803,14 @@ function Pick({
               "Choose one plain line in a saved note. Edits require separate confirmation.",
             )}
       </p>
+      {!watch && (
+        <SourceSelect
+          view={view}
+          value={source}
+          change={assign}
+          disabled={busy}
+        />
+      )}
       {watch && !!view.files.length && (
         <div className="work-options">
           {view.files.length > 1 && (
@@ -582,8 +898,19 @@ export default function WorkChanges({
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const [notice, report] = useState("");
+  const [affectedOnly, filter] = useState(false);
   const close = () => open(undefined);
   const send: Send = async (request) => {
+    if (["apply", "undo", "suggest"].includes(request.action)) {
+      const target = view?.rows.find((r) => r.key === request.key);
+      if (
+        target?.kind === "note" &&
+        workspace?.dirtyPath &&
+        target.path === workspace.dirtyPath
+      ) {
+        throw new Error(t("请先保存这篇文档。", "Save this document first."));
+      }
+    }
     const result = await ask(run.id, { ...request, version: view?.version });
     if (result.run) {
       show(result);
@@ -597,17 +924,22 @@ export default function WorkChanges({
             )
           : request.action === "undo"
             ? t("已撤销这一项。", "This edit was undone.")
-            : "",
+            : request.action === "bind" || request.action === "link"
+              ? t(
+                  "已关联，原件未改动。",
+                  "Linked. The original was not edited.",
+                )
+              : "",
       );
     }
     return result;
   };
-  async function act(action: Request["action"]) {
+  async function act(action: Request["action"], key?: string, source?: number) {
     if (busy) return;
     wait(true);
     fail("");
     try {
-      await send({ action });
+      await send({ action, key, source });
       close();
     } catch (e) {
       fail(errorMessage(e));
@@ -615,7 +947,32 @@ export default function WorkChanges({
       wait(false);
     }
   }
-  const linked = view?.rows.some((r) => r.kind === "note");
+  async function choose(mode: "bind" | "link") {
+    if (busy) return;
+    wait(true);
+    fail("");
+    try {
+      const latest = view ?? (await send({ action: "inspect" }));
+      if (latest.pending) return;
+      if (mode === "link") {
+        open({ mode: "link" });
+        return;
+      }
+      const response = await ask(run.id, {
+        action: "discover",
+        version: latest.version,
+      });
+      open({ mode: "bind", choices: response.candidates ?? [] });
+    } catch (e) {
+      fail(errorMessage(e));
+    } finally {
+      wait(false);
+    }
+  }
+  const affected = view?.rows.filter((r) => r.affected) ?? [];
+  const filtered = affectedOnly && affected.length > 0;
+  const linkItem = t("关联已有事项", "Link a personal item");
+  const linkNote = t("关联笔记段落", "Link a paragraph");
   return (
     <section className="wc-panel">
       <div className="work-buttons">
@@ -625,6 +982,7 @@ export default function WorkChanges({
           onClick={() => {
             if (view) {
               show(undefined);
+              filter(false);
               fail("");
             } else void act("inspect");
           }}
@@ -634,6 +992,26 @@ export default function WorkChanges({
             ? t("更新原件与跟踪", "Corrections and tracking")
             : t("更新原件", "Update originals")}
         </button>
+        {!view && run.skillId === "reschedule" && (
+          <button
+            className="work-secondary"
+            disabled={busy}
+            onClick={() => void choose("bind")}
+          >
+            <Link2 size={14} />
+            {linkItem}
+          </button>
+        )}
+        {!view && run.skillId === "revise" && workspace && (
+          <button
+            className="work-secondary"
+            disabled={busy}
+            onClick={() => void choose("link")}
+          >
+            <FilePenLine size={14} />
+            {linkNote}
+          </button>
+        )}
         {view && (
           <button disabled={busy} onClick={() => void act("inspect")}>
             <RefreshCw size={13} />
@@ -693,7 +1071,22 @@ export default function WorkChanges({
                   <blockquote className="wc-quote">{view.excerpt}</blockquote>
                 </details>
               )}
-              {view.rows.map((row) => {
+              {affected.length > 0 && affected.length < view.rows.length && (
+                <div className="work-buttons">
+                  <button
+                    aria-pressed={filtered}
+                    disabled={busy}
+                    onClick={() => filter(!filtered)}
+                  >
+                    {t(
+                      "仅看依据有变化的原件",
+                      "Only items with changed sources",
+                    )}{" "}
+                    · {affected.length}
+                  </button>
+                </div>
+              )}
+              {(filtered ? affected : view.rows).map((row) => {
                 const Icon =
                   row.kind === "task"
                     ? ListChecks
@@ -710,6 +1103,16 @@ export default function WorkChanges({
                           {t("依据已更新", "Source changed")}
                         </span>
                       )}
+                      {row.linked && (
+                        <SourceSelect
+                          view={view}
+                          value={row.source}
+                          disabled={busy}
+                          change={(source) =>
+                            void act("assign", row.key, source)
+                          }
+                        />
+                      )}
                       {row.original && (
                         <details className="wc-snapshot">
                           <summary>
@@ -725,6 +1128,18 @@ export default function WorkChanges({
                               .filter(Boolean)
                               .join("\n")}
                           </blockquote>
+                          {row.basis && (
+                            <small title={row.basis.version}>
+                              {t("上次更正时的来源", "Source at the last edit")}{" "}
+                              · {row.basis.label} ·{" "}
+                              {row.basis.version.slice(0, 8)}
+                            </small>
+                          )}
+                          {row.basis?.quote && (
+                            <blockquote className="wc-quote">
+                              {row.basis.quote}
+                            </blockquote>
+                          )}
                         </details>
                       )}
                       <small>
@@ -738,6 +1153,9 @@ export default function WorkChanges({
                             : [
                                 rowName(row.kind),
                                 row.fields.start.replace("T", " "),
+                                row.kind === "note"
+                                  ? row.fields.body.slice(0, 80)
+                                  : row.zone,
                               ]
                                 .filter(Boolean)
                                 .join(" · ")}
@@ -762,10 +1180,10 @@ export default function WorkChanges({
                         {t("撤销更正", "Undo edit")}
                       </button>
                     )}
-                    {row.kind === "note" && (
+                    {(row.kind === "note" || row.linked) && (
                       <button
                         disabled={busy}
-                        onClick={() => open({ mode: "unlink" })}
+                        onClick={() => open({ mode: "unlink", target: row })}
                       >
                         {t("解除关联", "Unlink")}
                       </button>
@@ -776,13 +1194,17 @@ export default function WorkChanges({
               {!view.rows.length && (
                 <p>
                   {t(
-                    "本次未创建任务或日程。可关联已有笔记，逐段核对。",
-                    "No tasks or events were created. Link a paragraph to review it.",
+                    "关联已有事项或笔记，核对差异后再更新。",
+                    "Link an existing item or paragraph and review the changes before editing.",
                   )}
                 </p>
               )}
               <div className="work-buttons">
-                {workspace && !linked && (
+                <button disabled={busy} onClick={() => void choose("bind")}>
+                  <Link2 size={14} />
+                  {linkItem}
+                </button>
+                {workspace && (
                   <button
                     disabled={busy}
                     onClick={() => open({ mode: "link" })}
@@ -814,24 +1236,35 @@ export default function WorkChanges({
                 model={model}
                 close={close}
               />
+            ) : dialog.mode === "bind" ? (
+              <Bind
+                choices={dialog.choices}
+                view={view}
+                send={send}
+                close={close}
+              />
             ) : dialog.mode === "unlink" ? (
               <WorkDialog
-                title={t("解除笔记关联？", "Unlink note?")}
+                title={t("解除关联？", "Unlink original?")}
                 busy={busy}
                 close={close}
               >
+                <strong>{dialog.target.label}</strong>
                 <p>
                   {t(
-                    "原文保留。解除后将无法从这里撤销此前的笔记更正。",
-                    "The text will remain. Previous edits to this note can no longer be undone here.",
+                    "保留原件。解除后将无法从这里撤销此前的更正。",
+                    "The original will remain. Previous edits can no longer be undone here.",
                   )}
                 </p>
                 <div className="work-buttons work-end">
                   <button disabled={busy} onClick={close}>
                     {t("取消", "Cancel")}
                   </button>
-                  <button disabled={busy} onClick={() => void act("unlink")}>
-                    {t("确认解除", "Unlink note")}
+                  <button
+                    disabled={busy}
+                    onClick={() => void act("unlink", dialog.target.key)}
+                  >
+                    {t("确认解除", "Confirm unlink")}
                   </button>
                 </div>
               </WorkDialog>

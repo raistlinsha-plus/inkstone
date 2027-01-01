@@ -39,7 +39,12 @@ impl Estimate {
     }
 }
 
+#[cfg(test)]
 fn estimate(data: &Path) -> Result<Estimate, String> {
+    estimate_selection(data, Default::default())
+}
+
+fn estimate_selection(data: &Path, work: portable_work::Options) -> Result<Estimate, String> {
     let mut report = Estimate {
         location: library::base(data).display().to_string(),
         max_total: MAX_TOTAL,
@@ -47,6 +52,9 @@ fn estimate(data: &Path) -> Result<Estimate, String> {
         max_file: MAX_FILE,
         ..Default::default()
     };
+    if let Some(bytes) = portable_work::export(data, work)? {
+        report.add(portable_work::ENTRY, bytes.len() as u64);
+    }
     let mut paths = vec![];
     add_source(&mut paths, data, &data.join("library/projects"))?;
     add_source(&mut paths, data, &data.join("library/history"))?;
@@ -112,11 +120,14 @@ fn estimate(data: &Path) -> Result<Estimate, String> {
 #[tauri::command]
 pub async fn library_backup_estimate(
     state: tauri::State<'_, crate::AppState>,
+    work: Option<portable_work::Options>,
 ) -> Result<Estimate, String> {
     let data = state.data_dir.clone();
-    tauri::async_runtime::spawn_blocking(move || estimate(&data))
-        .await
-        .map_err(err)?
+    tauri::async_runtime::spawn_blocking(move || {
+        estimate_selection(&data, work.unwrap_or_default())
+    })
+    .await
+    .map_err(err)?
 }
 
 #[derive(Default, Serialize)]
@@ -133,6 +144,8 @@ pub(super) struct Coverage {
     companion: bool,
     wiki: bool,
     chunk_rules: bool,
+    work_runs: Option<usize>,
+    work_templates: Option<usize>,
     desks: usize,
     desk_refs: usize,
     desk_missing: usize,
@@ -160,7 +173,10 @@ pub(super) fn coverage(stage: &Path, manifest: &Manifest) -> Result<Coverage, St
     };
     let (desks, desk_refs, desk_missing) = crate::desks::coverage(stage, &c)?;
     let store = |name: &str| manifest.stores.iter().any(|s| s.path == name);
+    let (work_runs, work_templates) = portable_work::counts(stage, manifest)?;
     let mut out = Coverage {
+        work_runs,
+        work_templates,
         projects: count("projects")?,
         versions: count("document_history")?,
         personal_tasks: count("personal_tasks_v1")?,

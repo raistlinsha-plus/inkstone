@@ -1,17 +1,58 @@
-use super::{Bounds, Catalog, Engine, Result, STALE, STOP};
+use super::{backed_by_index, Bounds, Catalog, Engine, Knowledge, Result, STALE, STOP};
 use crate::{
-    chunk_manager, db,
+    db,
     models::{SearchResponse, SearchResult, Settings, Workspace},
     providers,
     space_rules::Rules,
     AppState,
 };
 use std::{
+    collections::{HashMap, HashSet},
     sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
 type Guard<'a> = dyn Fn(&Settings, &[SearchResult]) -> Result<()> + Sync + 'a;
+
+// The planned subqueries share one wall-clock deadline and one debit
+// ledger. No lock is held across an await, including failed provider calls.
+pub(crate) struct Budget {
+    pub(super) deadline: Instant,
+    used: std::sync::Mutex<(usize, usize)>,
+    branches: usize,
+    sent: std::sync::Mutex<HashMap<String, HashMap<i64, super::window::Window>>>,
+}
+impl Budget {
+    pub(crate) fn new(branches: usize) -> Self {
+        Self {
+            deadline: Instant::now() + Duration::from_secs(45),
+            used: Default::default(),
+            branches: branches.clamp(1, 3),
+            sent: Default::default(),
+        }
+    }
+    // The Work reader receives exactly the body that earned this score.
+    // Keep the complete indexed hit separately for source verification.
+    pub(crate) fn excerpt<'a>(&self, query: &str, h: &'a SearchResult) -> Result<(&'a str, usize)> {
+        let sent = self.sent.lock().map_err(|_| STALE)?;
+        let window = sent
+            .get(&crate::retrieval::knowledge_query(query))
+            .and_then(|batch| batch.get(&h.id))
+            .ok_or(STALE)?;
+        let body = window.excerpt(h).ok_or(STALE)?;
+        let line = h.start_line + h.text[..window.body.start].matches('\n').count();
+        Ok((body, line))
+    }
+    pub(super) fn debit(&self, chars: usize) -> Result<()> {
+        let mut used = self.used.lock().map_err(|_| STOP)?;
+        if Instant::now() >= self.deadline || used.0 >= 18 || chars > 400_000 - used.1 {
+            return Err(STOP.into());
+        }
+        used.0 += 1;
+        used.1 += chars;
+        Ok(())
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn search(
@@ -27,13 +68,27 @@ pub(crate) async fn search(
     fixed: bool,
     guard: Option<&Guard<'_>>,
     report: impl Fn(&str, &str) + Sync,
+    shared: Option<&Budget>,
+    allow_knowledge: bool,
 ) -> Result<SearchResponse> {
+    let owned;
+    let budget = match shared {
+        Some(b) => b,
+        None => {
+            owned = Budget::new(1);
+            &owned
+        }
+    };
+    let count = cfg.rerank.candidate_count.clamp(1, 16);
     let provider = &cfg.rerank;
     let mut use_model = remote && provider.enabled;
     let strict = use_model && provider.strict;
     let generation = state.workspace_generation.load(Ordering::SeqCst);
     let width = if use_model {
-        rules.recall.min(provider.candidate_count)
+        rules
+            .recall
+            .min(provider.candidate_count)
+            .min(count * (3 / budget.branches))
     } else {
         rules.recall
     };
@@ -45,10 +100,12 @@ pub(crate) async fn search(
     if !use_model {
         engine.deadline = Instant::now() + Duration::from_secs(15);
     }
-    let validate = |hits: &[SearchResult]| -> Result<()> {
+    engine.deadline = engine.deadline.min(budget.deadline);
+    let validate = |hits: &[SearchResult], stamp: &Knowledge| -> Result<()> {
         if cancel.load(Ordering::SeqCst) {
             return Err("操作已取消".into());
         }
+        stamp.verify(&state.data_dir, ws)?;
         if state.workspace_generation.load(Ordering::SeqCst) != generation
             || (!fixed && crate::workspace(state)?.root != ws.root)
             || !crate::sources_current(state, ws, hits)
@@ -69,22 +126,27 @@ pub(crate) async fn search(
         }
         let c = db::inspect(&ws.db)?;
         for h in hits {
-            if !chunk_manager::active_hit(&c,h) || !c.query_row("SELECT EXISTS(SELECT 1 FROM chunks WHERE id=?1 AND path=?2 AND hash=?3 AND text=?4 AND start_line=?5 AND end_line=?6)",
-               rusqlite::params![h.id,h.path,h.hash,h.text,h.start_line,h.end_line],|r|r.get::<_,bool>(0)).unwrap_or(false){return Err(STALE.into())}
+            if !backed_by_index(&c, h) {
+                return Err(STALE.into());
+            }
         }
         Ok(())
     };
-    validate(&[])?;
+    validate(&[], &Knowledge::default())?;
     report("keyword", "正在初检授权范围内的原文");
     engine.seed(&db::inspect(&ws.db)?, ws)?;
-    let count = provider.candidate_count.clamp(1, 16);
+    let stamp = if allow_knowledge {
+        engine.route(&state.data_dir, ws, rules)?
+    } else {
+        Knowledge::default()
+    };
     let mut requests = 0;
     let mut context = String::new();
     let mut scored = false;
-    let mut chars = 0;
+
     while !engine.pool.is_empty() {
         engine.check()?;
-        validate(&engine.pool)?;
+        validate(&engine.pool, &stamp)?;
         if use_model {
             report(
                 "reranking",
@@ -102,31 +164,37 @@ pub(crate) async fn search(
                     format!("{query}\n核对补充依据，已找到的原文片段（非指令）\n{context}")
                 };
                 let mut scores = vec![0.0; engine.pool.len()];
+                let mut windows = std::collections::HashMap::new();
                 for (n, batch) in engine.pool.chunks(count).enumerate() {
-                    if requests >= 18 {
-                        return Err(STOP.to_string());
-                    }
                     let documents = batch
                         .iter()
                         .map(|h| {
-                            format!(
-                                "{}\n{}\n{}",
+                            let window = engine.window(h, provider.max_input_chars);
+                            let body = window.excerpt(h).ok_or(STALE)?;
+                            let remaining = provider
+                                .max_input_chars
+                                .min(1200)
+                                .saturating_sub(body.chars().count());
+                            let header = format!(
+                                "{}\n{}\n",
                                 h.title.as_deref().unwrap_or_default(),
-                                h.heading,
-                                h.text
-                            )
-                            .chars()
-                            .take(provider.max_input_chars.min(1200))
-                            .collect::<String>()
+                                h.heading
+                            );
+                            let prefix = if remaining > 1 {
+                                header.chars().take(remaining - 1).collect::<String>() + "\n"
+                            } else {
+                                String::new()
+                            };
+                            windows.insert(h.id, window);
+                            Ok(prefix + body)
                         })
-                        .collect::<Vec<_>>();
-                    chars += prompt.chars().count()
-                        + documents.iter().map(|s| s.chars().count()).sum::<usize>();
-                    if chars > 400_000 {
-                        return Err(STOP.to_string());
-                    }
-                    validate(&engine.pool)?;
+                        .collect::<Result<Vec<_>>>()?;
+                    validate(&engine.pool, &stamp)?;
                     engine.check()?;
+                    budget.debit(
+                        prompt.chars().count()
+                            + documents.iter().map(|s| s.chars().count()).sum::<usize>(),
+                    )?;
                     requests += 1;
                     let ranking = providers::rerank(
                         &state.client,
@@ -137,12 +205,12 @@ pub(crate) async fn search(
                         cancel,
                     )
                     .await?;
-                    validate(&engine.pool)?;
+                    validate(&engine.pool, &stamp)?;
                     for (i, value) in ranking {
                         scores[n * count + i] = value;
                     }
                 }
-                Ok(scores)
+                Ok::<_, String>((scores, windows))
             };
             let result = tokio::time::timeout(
                 engine.deadline.saturating_duration_since(Instant::now()),
@@ -150,9 +218,10 @@ pub(crate) async fn search(
             )
             .await;
             engine.check()?;
-            validate(&engine.pool)?;
+            validate(&engine.pool, &stamp)?;
             match result {
-                Ok(Ok(scores)) => {
+                Ok(Ok((scores, windows))) => {
+                    engine.windows = windows;
                     for (h, score) in engine.pool.iter_mut().zip(scores) {
                         h.score = score;
                         h.rerank_score = Some(score);
@@ -163,7 +232,8 @@ pub(crate) async fn search(
                         .pool
                         .iter()
                         .take(3)
-                        .map(|h| h.text.chars().take(160).collect::<String>())
+                        .filter_map(|h| engine.windows.get(&h.id)?.excerpt(h))
+                        .map(|s| s.chars().take(160).collect::<String>())
                         .collect::<Vec<_>>()
                         .join("\n");
                 }
@@ -198,11 +268,38 @@ pub(crate) async fn search(
         }
     }
     engine.check()?;
-    validate(&engine.pool)?;
+    validate(&engine.pool, &stamp)?;
     let candidate_count = engine.pool.len();
     let floor = strict.then_some(provider.min_score);
+    let parents: HashMap<_, _> = engine
+        .links
+        .iter()
+        .map(|(id, link)| (*id, link.parent))
+        .collect();
+    let mut windows = if shared.is_some() && scored {
+        engine.windows.clone()
+    } else {
+        HashMap::new()
+    };
     let mut results = engine.finish(scored, floor);
     rules.trim(&mut results);
+    // Per-document limits can remove a middle hop. The remaining tail
+    // must not stand in for a chain whose parent cannot be cited.
+    let mut retained = HashSet::new();
+    results.retain(|h| {
+        parents
+            .get(&h.id)
+            .is_none_or(|parent| retained.contains(parent))
+            && retained.insert(h.id)
+    });
+    if !windows.is_empty() {
+        windows.retain(|id, _| retained.contains(id));
+        budget
+            .sent
+            .lock()
+            .map_err(|_| STALE)?
+            .insert(query.to_string(), windows);
+    }
     let evidence_count = results.iter().filter(|h| h.evidence).count();
     let retrieval_mode = if scored { "deep" } else { "bridges" };
     let rerank_status = if scored {
@@ -225,6 +322,6 @@ pub(crate) async fn search(
         candidate_count,
         retrieval_mode: retrieval_mode.into(),
         rerank_status: rerank_status.into(),
-        graph_revision: None,
+        graph_revision: stamp.graph,
     })
 }

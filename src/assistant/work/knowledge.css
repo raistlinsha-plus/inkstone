@@ -1,0 +1,307 @@
+/* Keep the rail and editor independent. All geometry is relative to the Work pane. */
+.workspace-shell .work-sidebar .work-knowledge-launch:not(.work-answer *) {
+  justify-content: flex-start;
+  flex: none;
+  color: var(--ui-accent);
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--ui-accent) 8%, transparent);
+  font-weight: 560;
+}
+.wk-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.wk-bar,
+.wk-filter,
+.wk-tabs,
+.wk-receipt,
+.wk-row,
+.wk-item label,
+.wk-chip,
+.wk-slash,
+.wk-intro p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wk-stage .wk-bar {
+  justify-content: space-between;
+  padding: 10px clamp(12px, 4cqw, 36px);
+  border-bottom: 1px solid var(--ui-line);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.wk-stage .wk-bar > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+}
+.wk-stage footer.wk-bar {
+  border-top: 1px solid var(--ui-line);
+  border-bottom: none;
+  min-height: 56px;
+}
+.wk-stage footer.wk-bar > span {
+  text-align: start;
+  white-space: normal;
+}
+.wk-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.wk-inner {
+  width: min(100%, 780px);
+  margin: auto;
+  padding: clamp(16px, 4cqw, 40px) clamp(16px, 5cqw, 40px);
+  overflow-wrap: anywhere;
+}
+.wk-inner h2 {
+  margin: 0;
+  font-size: clamp(19px, 4cqw, 25px);
+  font-weight: 620;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+.wk-inner p,
+.wk-chip small,
+.work-receipts {
+  font-size: 13px;
+  color: var(--ui-muted);
+  margin: 7px 0 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.wk-inner p[role="status"],
+.wk-inner [role="alert"],
+.wk-notice,
+.wk-next {
+  border-radius: 12px;
+  background: var(--ui-surface);
+  padding: 13px 16px;
+  margin: 12px 0;
+}
+.wk-inner [role="alert"] {
+  color: var(--ui-danger);
+}
+.wk-filter {
+  flex-wrap: nowrap;
+  margin: 22px 0 8px;
+  border-bottom: 1px solid var(--ui-line);
+  padding-bottom: 8px;
+  color: var(--ui-muted);
+}
+.wk-filter input[type="search"] {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-text);
+  font: inherit;
+  padding: 6px;
+}
+.wk-row {
+  gap: 10px;
+  padding: 9px;
+  border-radius: 8px;
+  cursor: pointer;
+  flex-wrap: nowrap;
+}
+.wk-row:hover,
+.wk-row:has(:checked) {
+  background: color-mix(in srgb, var(--ui-accent) 9%, transparent);
+}
+.wk-row span {
+  flex: 1;
+  min-width: 0;
+}
+.wk-row small {
+  max-width: 35%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-muted);
+}
+.wk-row svg,
+.wk-cite svg,
+.wk-intro svg {
+  color: var(--ui-accent);
+  flex: none;
+}
+.wk-inner input[type="checkbox"] {
+  accent-color: var(--ui-accent);
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+.wk-tabs {
+  border-bottom: 1px solid var(--ui-line);
+  gap: 4px;
+  padding: 8px 0;
+  position: sticky;
+  top: 0;
+  background: var(--ui-paper);
+  z-index: 1;
+}
+.workspace-shell
+  .work-panel
+  :is(.wk-tabs, .wk-slash)
+  button[aria-pressed="true"]:not(.work-answer *),
+.workspace-shell
+  .work-panel
+  .wk-slash
+  button[aria-selected="true"]:not(.work-answer *),
+.workspace-shell .work-panel .wk-chip button:not(.work-answer *) {
+  background: var(--ui-selected);
+  color: var(--ui-accent);
+}
+.wk-item {
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.wk-item label {
+  cursor: pointer;
+  gap: 10px;
+}
+.wk-item > p {
+  margin: 8px 0 8px 25px;
+}
+.wk-node,
+.wk-receipt span {
+  background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+  color: var(--ui-accent);
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.wk-cite {
+  margin: 6px 0 0 25px;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.wk-cite summary,
+.work-receipts summary {
+  cursor: pointer;
+  padding: 3px 0;
+}
+.wk-cite summary svg {
+  vertical-align: middle;
+  margin-inline-end: 5px;
+}
+.wk-cite blockquote {
+  margin: 7px 0;
+  border-inline-start: 2px solid var(--ui-accent);
+  padding: 5px 12px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  color: var(--ui-text);
+}
+.wk-chip,
+.wk-slash {
+  margin: 4px 0;
+  max-height: 135px;
+  overflow: auto;
+  gap: 4px;
+}
+.wk-chip small {
+  margin: 0 5px;
+  max-height: 62px;
+  overflow: auto;
+}
+.wk-stage :is(button, summary, input):focus-visible,
+.wk-slash button:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 1px;
+}
+@container (max-width:410px) {
+  .wk-bar:not(footer) > span {
+    display: none;
+  }
+  .wk-filter {
+    gap: 0;
+  }
+  .wk-tabs {
+    position: static;
+  }
+  .wk-row small {
+    display: none;
+  }
+  .wk-item label {
+    gap: 6px;
+  }
+}
+
+.wk-policy,
+.wk-progress {
+  margin: 18px 0;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--ui-accent) 5%, var(--ui-surface));
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 14%, transparent);
+  font-size: 13px;
+}
+.wk-policy label,
+.wk-queue-title,
+.wk-queue-actions,
+.wk-pages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wk-policy label {
+  cursor: pointer;
+}
+.wk-policy small,
+.wk-queue-title span,
+.wk-pages,
+.wk-cite small {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.wk-cite small {
+  font:
+    11px ui-monospace,
+    monospace;
+  margin-inline-start: 6px;
+}
+.wk-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--ui-accent);
+}
+.wk-queue-title {
+  justify-content: space-between;
+}
+.wk-queue-title strong {
+  font-size: 14px;
+}
+.wk-pages {
+  justify-content: center;
+  margin-top: 14px;
+}
+.wk-queue-actions button {
+  min-height: 30px;
+}
+.wk-queue-actions:empty {
+  display: none;
+}
+.wk-progress p[role="status"] {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}

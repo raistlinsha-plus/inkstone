@@ -9,6 +9,22 @@ use chrono::NaiveDateTime;
 use serde::Deserialize;
 use std::collections::HashSet;
 
+const ITEMS: usize = 12;
+const TITLE: usize = 120;
+const DESKTOP: usize = 10000;
+const REPORT: usize = 60000;
+const EVENT: usize = 2000;
+pub(super) fn contract() -> String {
+    format!(
+        include_str!("contract.zh.txt"),
+        items = ITEMS,
+        title = TITLE,
+        desktop = DESKTOP,
+        event = EVENT,
+        report = REPORT
+    )
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
@@ -38,7 +54,7 @@ impl Proposal {
         let title = self.title.trim();
         let len = self.body.chars().count();
         if title.is_empty()
-            || title.chars().count() > 120
+            || title.chars().count() > TITLE
             || title.chars().any(char::is_control)
             || self
                 .body
@@ -52,11 +68,16 @@ impl Proposal {
                 if !self.body.trim().is_empty()
                     && self.start.is_empty()
                     && self.end.is_empty()
-                    && len <= if self.kind == "desktop" { 10000 } else { 60000 } =>
+                    && len
+                        <= if self.kind == "desktop" {
+                            DESKTOP
+                        } else {
+                            REPORT
+                        } =>
             {
                 ()
             }
-            "event" if len <= 2000 && datetime(&self.start)? < datetime(&self.end)? => (),
+            "event" if len <= EVENT && datetime(&self.start)? < datetime(&self.end)? => (),
             "task"
                 if self.body.is_empty()
                     && self.end.is_empty()
@@ -122,8 +143,8 @@ pub(super) fn finish(text: &str, corpus: &Corpus, read_only: bool) -> Result<Dra
     let mut items = Vec::new();
     let mut seen = HashSet::new();
     if !read_only {
-        if plan.items.len() > 12 {
-            return Err("一次最多 12 项，请合并同类条目。");
+        if plan.items.len() > ITEMS {
+            return Err("条目过多，请合并同类条目。");
         }
         for proposal in plan.items {
             let mut item = proposal
@@ -150,7 +171,7 @@ pub(super) fn finish(text: &str, corpus: &Corpus, read_only: bool) -> Result<Dra
         }
     }
     Ok(Draft {
-        outcome:"answered",
+        outcome: "answered",
         answer: answer.to_owned(),
         items,
         sources,

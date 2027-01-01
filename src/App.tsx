@@ -469,7 +469,7 @@ export default function App() {
   const [draftContext, setDraftContext] = useState<AssistantDraftContext>({});
   const draftContextRef = useRef(draftContext);
   const [rulesEpoch,setRulesEpoch] = useState(0);
-  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;initialIds?:string[];fromTopics?:boolean;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
+  const [spacePanel,setSpacePanel] = useState<{tab:SpaceTab;initialSheet?:"graph";initialIds?:string[];fromTopics?:boolean;path?:string;line?:number;hash?:string;trialQuery?:string;question?:string;baseline?:string}>();
   const spaceData = useSpaceRules(isTauri(),workspace?.root,undefined,rulesEpoch);
   const selectedProject = generalAsk ? draftContext.sources?.projectId : undefined;
   const selectedData = useSpaceRules(isTauri() && !!selectedProject,undefined,selectedProject??undefined,rulesEpoch);
@@ -2370,6 +2370,11 @@ export default function App() {
       if (!navigationBlocked()) setScopedWriting({ kind: "compose", projectId, ids });
     } : undefined,
     onManage: native ? manageSpace : undefined,
+    onKnowledge: native ? async(ids:string[])=>{
+      const project=workspaceRef.current?.managedProjectId;
+      if(!project||!ids.length||work.starting||navigationBlocked()||citationReturn)return;
+      if(await openGeneralAsk() && workspaceRef.current?.managedProjectId===project)work.openKnowledge(project,ids);
+    } : undefined,
     onOrganize: native ? (ids: string[]) => setSpacePanel({tab:"organize", initialIds:ids}) : undefined,
     onChunks: native ? (path:string)=>setSpacePanel({tab:"chunks",path}) : undefined,
     browseFolder: currentFolder,
@@ -6728,7 +6733,13 @@ export default function App() {
                   sources={workspace?.managedProjectId ? {
                     root:workspace.root,
                     name:workspace.name,
-                    sameSpace:()=>workspaceRef.current?.root===workspace.root,
+                    project:workspace.managedProjectId,
+                    dirtyPath:dirty||document?.conflict?document?.path:undefined,
+                    advanced:(ids:string[])=>setSpacePanel({tab:"organize",initialIds:ids}),
+                    topics:()=>{openTopics();setTopicSession(prev=>prev&&{...prev,reviewRequest:Date.now()})},
+                    graph:()=>setSpacePanel({tab:"overview",initialSheet:"graph"}),
+                    openDocument:(path:string,line:number)=>openFromManager(path,line),
+                    sameSpace:()=>workspaceRef.current?.root===workspace.root&&workspaceRef.current?.managedProjectId===workspace.managedProjectId,
                     describe:path=>libraryView.documents.find(d=>d.projectId===workspace.managedProjectId&&d.path===path&&d.status==="ready"),
                     services:settings && (settings.embedding.enabled||settings.rerank.enabled)?{
                       embedding:settings.embedding.enabled?settings.embedding.baseUrl:"",
@@ -7472,7 +7483,7 @@ export default function App() {
           }}
         />
       )}
-      {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialIds={spacePanel.initialIds} onTryQuestion={trySpaceQuestion} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
+      {spacePanel && workspace && <SpaceSettings library={libraryProps} key={JSON.stringify([workspace.root, spacePanel.tab, spacePanel.path, spacePanel.line])} workspace={workspace} initialTab={spacePanel.tab} initialSheet={spacePanel.initialSheet} initialIds={spacePanel.initialIds} onTryQuestion={trySpaceQuestion} initialPath={spacePanel.path} initialLine={spacePanel.line} hitHash={spacePanel.hash}
         trialQuestion={spacePanel.trialQuery} onReturnToTrial={()=>setSpacePanel(previous=>previous && ({...previous,tab:"retrieval",path:undefined,line:undefined,hash:undefined}))}
         wikiProvider={settings?.chat.enabled?settings.chat:undefined}
         onWikiSaved={spacePanel.fromTopics?()=>setSpacePanel(undefined):undefined}

@@ -21,6 +21,8 @@ import { translate as t } from "./i18n";
 import { type ModelService, type ModelUse, useNames } from "./modelCatalog";
 import {
   buildLibrary,
+  deniedUses,
+  MODELS_PER_SERVICE,
   searchKey,
   type Batch,
   type DirectorySnapshot,
@@ -95,10 +97,14 @@ export function ModelChoiceList({
         const declared = Object.hasOwn(directory.declared, row.id)
           ? directory.declared[row.id]
           : [];
+        const denied = deniedUses(directory, row.id);
         return {
           ...row,
           declared,
-          caps: [...new Set([...row.uses, ...declared, ...row.suggestions])],
+          denied,
+          caps: [
+            ...new Set([...row.uses, ...declared, ...row.suggestions]),
+          ].filter((u) => !denied.includes(u)),
         };
       }),
     [directory, service.models, original],
@@ -152,7 +158,8 @@ export function ModelChoiceList({
 
   const matches = useMemo(() => groups.flatMap(([, items]) => items), [groups]);
   const assigned = (r: Row) => r.uses.includes(usage);
-  const selectable = (r: Row) => !r.missing && !assigned(r);
+  const selectable = (r: Row) =>
+    !r.missing && !assigned(r) && !r.denied.includes(usage);
   const selected = (r: Row) => !!picks.get(r.id)?.includes(usage);
   const filtered = matches.filter(selectable);
   const filteredOut =
@@ -162,7 +169,17 @@ export function ModelChoiceList({
     [service.models],
   );
   const additions = [...picks.keys()].filter((id) => !saved.has(id)).length;
-  const overflow = Math.max(service.models.length + additions - 512, 0);
+  const overflow = Math.max(
+    service.models.length + additions - MODELS_PER_SERVICE,
+    0,
+  );
+  const conflicts = new Set(
+    [...picks]
+      .filter(([id, roles]) =>
+        roles.some((u) => deniedUses(directory, id).includes(u)),
+      )
+      .map(([id]) => id),
+  );
   const unknown = useMemo(() => {
     const current = new Set(directory.ids);
     return new Set([...picks.keys()].filter((id) => !current.has(id)));
@@ -176,7 +193,11 @@ export function ModelChoiceList({
   function toggle(batch: Row[]) {
     if (!batch.length || busy) return;
     if (firstUse) {
-      if (service.models.length >= 512 && !saved.has(batch[0].id)) return;
+      if (
+        service.models.length >= MODELS_PER_SERVICE &&
+        !saved.has(batch[0].id)
+      )
+        return;
       confirm(new Map([[batch[0].id, ["chat"]]]));
       return;
     }
@@ -255,7 +276,9 @@ export function ModelChoiceList({
           {part.map((row) => {
             const disabled =
               !selectable(row) ||
-              (firstUse && service.models.length >= 512 && !saved.has(row.id));
+              (firstUse &&
+                service.models.length >= MODELS_PER_SERVICE &&
+                !saved.has(row.id));
             return (
               <button
                 key={row.id}
@@ -277,6 +300,14 @@ export function ModelChoiceList({
                         : row.fresh
                           ? t("新上架", "New")
                           : "",
+                      ...row.denied
+                        .filter((u) => u === usage || row.uses.includes(u))
+                        .map(
+                          (u) =>
+                            t("服务声明不支持", "Unavailable from provider") +
+                            " · " +
+                            labelFor(u),
+                        ),
                       ...row.added.map((u) => "+ " + labelFor(u)),
                       ...row.removed.map((u) => "− " + labelFor(u)),
                       ...(picks.get(row.id) ?? []).map(
@@ -490,6 +521,15 @@ export function ModelChoiceList({
                       directory.duplicates}
                 </small>
               )}
+              {!!directory.invalidIds && (
+                <small className="mc-notice">
+                  {t(
+                    "已跳过无效模型 ID（最多 256 个 UTF-8 字节）",
+                    "Invalid IDs skipped (limit 256 UTF-8 bytes)",
+                  )}{" "}
+                  · {directory.invalidIds}
+                </small>
+              )}
               {error && <small role="alert">{error}</small>}
             </>
           )}
@@ -516,6 +556,11 @@ export function ModelChoiceList({
                     {id}
                     <small>
                       {uses.map(labelFor).join(" · ")}
+                      {conflicts.has(id) &&
+                        t(
+                          " · 服务已声明不支持，请移除",
+                          " · Provider no longer supports this use. Remove it.",
+                        )}
                       {unknown.has(id)
                         ? t(
                             " · 同步后未列出，请移除或手动添加",
@@ -584,7 +629,8 @@ export function ModelChoiceList({
                     {" · "}
                   </>
                 )}
-                {t("已添加", "Added")} {service.models.length} / 512
+                {t("已添加", "Added")} {service.models.length} /{" "}
+                {MODELS_PER_SERVICE}
                 {overflow > 0 &&
                   " · " + t("超出上限", "Over limit by") + " " + overflow}
               </span>
@@ -616,7 +662,10 @@ export function ModelChoiceList({
                     disabled={
                       busy ||
                       !picks.size ||
-                      (mode === "preview" && (overflow > 0 || unknown.size > 0))
+                      (mode === "preview" &&
+                        (overflow > 0 ||
+                          unknown.size > 0 ||
+                          conflicts.size > 0))
                     }
                     onClick={() =>
                       mode === "list" ? view("preview") : confirm(picks)

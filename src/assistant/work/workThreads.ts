@@ -48,22 +48,10 @@ export type QueuedGoal = {
 // Retry only a simple measurement. A failed request to move or clean files
 // must never be replayed by the one-click disk action.
 export function retryStorage(run: Run) {
-  if (run.outcome !== "unverified" || run.external || run.items.length)
-    return false;
-  if (
-    run.error.includes("旧版没有读取磁盘") ||
-    run.log.includes("未能读取本机容量")
-  )
-    return true;
-  const text = run.goal;
   return (
-    text.length <= 110 &&
-    !/(移动|删除|文件|清理|写入|复制|打开|命令|脚本|报告|保存|导出|上传|发送|整理|move|delete|write|file|clean|report|script|copy)/i.test(
-      text,
-    ) &&
-    /(磁盘|硬盘|硬碟|存储空间|本机|电脑|disk|volume|storage)/i.test(text) &&
-    /(容量|空间|多大|剩余|还剩|可用|space|capacity|usage|free|storage)/i.test(
-      text,
-    )
+    !!run.canRetryStorage &&
+    !run.external &&
+    !run.computerAction &&
+    !run.items.length
   );
 }

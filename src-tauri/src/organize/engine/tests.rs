@@ -222,3 +222,35 @@ fn duplicate_wiki_titles_and_late_opposition_are_preserved() {
         .iter()
         .any(|t| t.sections.len() == 10 && t.sections.iter().any(|s| s.heading == "反对意见")));
 }
+
+#[test]
+fn project_registry_matches_require_explicit_ids_and_preserve_each_source() {
+    let mut a = String::from("# 项目：春游\n项目编号：SP-0708\n");
+    for index in 0..14 {
+        a.push_str(&format!("地点候选：公园{index}\n"));
+    }
+    let mut docs = vec![
+        doc("idea", &a),
+        doc(
+            "plan",
+            "# 项目：春游\nProject ID: SP-0708\n集合时间：上午八点",
+        ),
+    ];
+    let group = generate(&docs, &HashMap::new(), &all());
+    assert_eq!(group.topics.len(), 1);
+    assert_eq!(group.topics[0].sections.len(), 10);
+    assert!(group.topics[0]
+        .sections
+        .iter()
+        .any(|s| s.doc == "plan" && s.quote.contains("八点")));
+    docs.push(doc(
+        "foreign",
+        "# 项目：冬令营\n项目编号：SP-0708\n地点：广场",
+    ));
+    let split = generate(&docs, &HashMap::new(), &all());
+    assert_eq!(split.topics.len(), 3);
+    assert!(split
+        .topics
+        .iter()
+        .all(|t| t.sections.iter().all(|s| s.doc == t.sections[0].doc)));
+}

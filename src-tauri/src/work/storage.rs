@@ -12,252 +12,279 @@ pub(crate) struct Storage {
     sampled_at: u64,
     scope: String,
 }
-fn any(s: &str, words: &[&str]) -> bool {
-    words.iter().any(|x| s.contains(x))
+use regex::Regex;
+use std::sync::LazyLock;
+static AMOUNT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+    r"(?i)(?:(\d+|一|二|两|三|四|五|六|七|八|九|十|two|three)\s*(?:个|份|部|张|段|[x×*]|files? of)\s*(?:每(?:个|份))?\s*)?(\d+(?:\.\d+)?)\s*(tib|gib|mib|tb|gb|mb|g|兆|吉)"
+).unwrap()
+});
+#[derive(PartialEq, Debug)]
+enum Amount {
+    Unknown,
+    None,
+    Bytes(f64),
 }
-fn size(s: &str) -> Option<f64> {
-    let units = [
-        ("gib", 1_073_741_824.),
-        ("tib", 1_099_511_627_776.),
-        ("gb", 1e9),
-        ("tb", 1e12),
-        ("mb", 1e6),
-        ("g", 1e9),
-        ("兆", 1e6),
-    ];
-    for (suffix, scale) in units {
-        if let Some((l, _)) = s.split_once(suffix) {
-            let n = l.trim_end_matches(|c: char| !c.is_ascii_digit() && c != '.');
-            if n.len() != l.len() {
-                continue;
-            }
-            let v = n
-                .rsplit(|c: char| !c.is_ascii_digit() && c != '.')
-                .next()?
-                .parse::<f64>()
-                .ok()?;
-            if v > 0.0 && v <= 1e9 {
-                return Some(v * scale);
-            }
+fn size(s: &str) -> Amount {
+    let mut total = 0.;
+    let mut start = 0;
+    let mut rest = String::new();
+    for c in AMOUNT.captures_iter(s) {
+        let m = c.get(0).unwrap();
+        let gap = &s[start..m.start()];
+        if s[m.end()..].starts_with(|c: char| c.is_ascii_alphanumeric())
+            || gap.ends_with(['-', '.', '~', '～', ',']) && start == 0
+            || start > 0
+                && !matches!(
+                    gap.trim(),
+                    "加" | "加上" | "和" | "+" | "＋" | "及" | "再加" | "and" | "plus" | "、"
+                )
+        {
+            return Amount::Unknown;
         }
+        let count = match c.get(1).map(|x| x.as_str()) {
+            None | Some("一") => 1.,
+            Some("两" | "二" | "two") => 2.,
+            Some("三" | "three") => 3.,
+            Some("四") => 4.,
+            Some("五") => 5.,
+            Some("六") => 6.,
+            Some("七") => 7.,
+            Some("八") => 8.,
+            Some("九") => 9.,
+            Some("十") => 10.,
+            Some(n) => n.parse::<f64>().unwrap_or(0.),
+        };
+        let scale = match c[3].to_lowercase().as_str() {
+            "tib" => 1099511627776.,
+            "gib" => 1073741824.,
+            "mib" => 1048576.,
+            "tb" => 1e12,
+            "mb" | "兆" => 1e6,
+            _ => 1e9,
+        };
+        let bytes = c[2].parse::<f64>().unwrap_or(0.) * count * scale;
+        if bytes <= 0. || !bytes.is_finite() || total + bytes > u64::MAX as f64 {
+            return Amount::Unknown;
+        }
+        total += bytes;
+        rest.push_str(gap);
+        start = m.end();
     }
-    None
+    rest.push_str(&s[start..]);
+    if rest.contains(|c: char| c.is_ascii_digit())
+        || [
+            "几个",
+            "若干",
+            "多份",
+            "几份",
+            "左右",
+            "每个",
+            "each",
+            "或者",
+            "或是",
+            " to ",
+            " or ",
+            "一共几",
+        ]
+        .iter()
+        .any(|v| rest.contains(v))
+    {
+        Amount::Unknown
+    } else if total > 0. {
+        Amount::Bytes(total)
+    } else {
+        Amount::None
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Query {
+    Disk,
+    Battery,
+    Both,
+}
+static EXCLUDE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+    r"如何|怎么|为什么|什么是|教程|解释|不要|不用查|别查|可用性|工作空间|[档识云]空间|外接|外置|移动硬盘|分区|网盘|云盘|内存|远程|手机|另一台|电量|充电|脚本|命令|清理|删除|保存|整理|生成|报告|备忘录|写入|文件夹|目录|复制|发送|打开|上传|下载目录|搜索|比较|购买|扩容|推荐|[/:]|localstorage|\b(how (to|do|can)|what is a|explain|external|memory|remote|script|folder|server|partition|clean|delete|write|report|compare|save|upload|windows|linux|icloud)\b"
+).unwrap()
+});
+static DISK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+    r"(磁盘|硬盘|硬碟|系统盘|启动盘|存储)(的|当前|还|使用|总|可用|剩余|空间|有|实际|到底|还剩|已用)*(容量|空间|多大|还剩|剩余|多少|占用|可用|够不够|放下|装下)|(?:本机|这台|电脑|我的|mac|本地).{0,12}(?:剩余空间|可用空间|空间还剩|空间还有|剩多少空间|空间有多大|剩多少\s*(?:个\s*)?g)|\b(?:disk (?:space|usage|capacity|free)|free disk|df -h|(?:my|this|available|free|remaining|much) storage|storage (?:space|usage|capacity|left)|(?:this mac|my computer).{0,25}(?:space|gb))\b"
+).unwrap()
+});
+static FOLLOW: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+    r"^(?:那|再|还|这个|这样|帮我|有|能|能否|可以|可不可以|存入|存下|装下|存|放|装|放得下|装得下|得下|下|够不够|够|不|吗|呢|了|的|文件|视频|照片|剩|空间|多少|可用|差|几个|个|每个|若干|或|或者|加上|加|再加|和|及|兆|两|二|一|三|四|五|六|七|八|九|十|份|[0-9\s+.×*、，,?？!！]|gib|tib|mib|gb|tb|mb|g|will|it|i|can|another|fit|files?|of|enough|for|have|left|there|is|space|do|and|plus|or|two|three)+$"
+).unwrap()
+});
+static JOIN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"并且|然后|顺便|以及|同时| and then ").unwrap());
+pub(super) fn query(goal: &str, follow: bool) -> Option<Query> {
+    let lower = goal.trim().to_lowercase();
+    let s = lower
+        .rsplit_once(['，', '。', '！'])
+        .filter(|(p, v)| {
+            !v.is_empty()
+                && ["请", "麻烦", "只想", "只需要"]
+                    .iter()
+                    .any(|k| v.trim_start().starts_with(k))
+                && ![
+                    "并且", "同时", "顺便", "发送", "打开", "写入", "删除", "外接", "远程", "另外",
+                ]
+                .iter()
+                .any(|k| p.contains(k))
+        })
+        .map_or(lower.as_str(), |(_, v)| v);
+    if EXCLUDE.is_match(s) {
+        return None;
+    }
+    // Every clause must be a supported observation. Never complete a partial request.
+    if JOIN.is_match(s) {
+        let mut clauses = JOIN
+            .split(s)
+            .map(|part| observation(part.trim_matches([' ', '，', ',']), false));
+        let first = clauses.next()??;
+        return clauses.try_fold(first, |a, b| Some(if a == b? { a } else { Query::Both }));
+    }
+    observation(s, follow)
+}
+fn observation(s: &str, follow: bool) -> Option<Query> {
+    // An observation may answer only a supported goal. Leave cross-domain requests
+    // to the Work planner instead of completing the disk-only part silently.
+    if [
+        "开机时长",
+        "调整",
+        "开机时间",
+        "日历",
+        "日程",
+        "账单",
+        "余额",
+        "电量",
+        "健康报告",
+        "速度",
+        "发给",
+        "运行",
+        "复制",
+        "移动到",
+    ]
+    .iter()
+    .any(|k| s.contains(k))
+    {
+        return None;
+    }
+    let battery = s.contains("电池健康") || s.contains("battery health");
+    let disk = DISK.is_match(s)
+        || follow
+            && (matches!(
+                s.trim_end_matches(['?', '？', '。', '!', '！']),
+                "再查"
+                    | "刷新"
+                    | "重新查询"
+                    | "再查一次"
+                    | "还剩多少"
+                    | "剩余多少"
+                    | "用了多少"
+                    | "refresh"
+            ) || AMOUNT.is_match(s) && FOLLOW.is_match(s));
+    if !battery
+        && (s.contains("和") || s.contains(" and "))
+        && AMOUNT.find_iter(s).count() < 2
+        && !s.contains("已用")
+        && !s.contains("used")
+    {
+        return None;
+    }
+    if !battery && (s.contains("电池") || s.contains("battery")) {
+        return None;
+    }
+    match (disk, battery) {
+        (true, true) => Some(Query::Both),
+        (true, false) => Some(Query::Disk),
+        (false, true) if !s.contains(['和', '及', '并']) && !s.contains(" and ") => {
+            Some(Query::Battery)
+        }
+        _ => None,
+    }
 }
 pub(super) fn intent(goal: &str, follow: bool) -> bool {
-    let s = goal.to_lowercase().replace([' ', '\n'], "");
-    if s.chars().count() > 110
-        || any(
-            &s,
-            &[
-                "为什么",
-                "怎么",
-                "哪些",
-                "如何处理",
-                "建议",
-                "扩容",
-                "帮我写",
-                "写到",
-                "发送",
-                "发给",
-                "并且",
-                "然后",
-                "接着",
-                "顺便",
-                "同时",
-                "备忘录",
-                "记录",
-                "复制",
-                "打开",
-                "发到",
-                "任务",
-                "日程",
-                "文件大小",
-                "可用性",
-                "空间设置",
-                "工作空间",
-                "空间管理",
-                "空间里",
-                "分区",
-                "内存",
-                "云盘",
-                "icloud",
-                "linux",
-                "windows",
-                "另一台",
-                "购买",
-                "推荐",
-                "下单",
-                "升级",
-                "andthen",
-                "howdo",
-                "howcan",
-                "whatisa",
-                "compare",
-                "memory",
-                "mail",
-                "partition",
-                "save",
-                "upload",
-                "如何",
-                "什么是",
-                "解释",
-                "教程",
-                "区别",
-                "示例",
-                "不要查",
-                "不用查",
-                "命令",
-                "外接",
-                "移动硬盘",
-                "u盘",
-                "网络盘",
-                "网盘",
-                "文件夹",
-                "目录",
-                "清理",
-                "删除",
-                "整理",
-                "找出",
-                "查找",
-                "保存",
-                "写入",
-                "生成",
-                "报告",
-                "记到",
-                "最大的",
-                "大文件",
-                "列出",
-                "比较",
-                "搜索",
-                "上传",
-                "下载目录",
-                "/",
-                "http",
-                "代码",
-                "脚本",
-                "服务器",
-                "远程",
-                "其他电脑",
-                "别人",
-                "手机",
-                "howto",
-                "explain",
-                "external",
-                "folder",
-                "delete",
-                "clean",
-                "script",
-                "write",
-                "summary",
-                "report",
-                "listfiles",
-                "remote",
-                "server",
-                "演示",
-                "操作步骤",
-            ],
-        )
-    {
-        return false;
+    query(goal, follow) == Some(Query::Disk)
+}
+
+#[cfg(target_os = "macos")]
+fn battery_info() -> Option<(u64, u64, u64)> {
+    let out = Command::new("/usr/sbin/ioreg")
+        .args(["-r", "-c", "AppleSmartBattery", "-a"])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
     }
-    let disk = any(
-        &s,
-        &[
-            "磁盘",
-            "硬盘",
-            "存储空间",
-            "diskspace",
-            "diskusage",
-            "diskcapacity",
-            "storage",
-            "diskfree",
-            "df-h",
-            "freedisk",
-            "硬碟",
-        ],
-    );
-    let here = any(
-        &s,
-        &["本机", "这台", "电脑", "mac", "我的", "系统盘", "本地"],
-    );
-    let capacity = any(
-        &s,
-        &[
-            "容量",
-            "空间",
-            "还剩",
-            "多大",
-            "可用",
-            "占用",
-            "剩余",
-            "可放",
-            "装下",
-            "够不够",
-            "存下",
-            "放下",
-            "能存",
-            "能装",
-            "多少g",
-            "多少gb",
-            "多少个g",
-            "diskspace",
-            "diskusage",
-            "diskcapacity",
-            "storage",
-            "diskfree",
-            "freedisk",
-            "df-h",
-        ],
-    );
-    (disk && capacity)
-        || (here
-            && any(
-                &s,
-                &[
-                    "剩多少空间",
-                    "剩余空间",
-                    "空间还剩",
-                    "可用空间",
-                    "空间还有",
-                    "空间有多大",
-                ],
+    let s = std::str::from_utf8(&out.stdout).ok()?;
+    let design = plist_num(s, "DesignCapacity")?;
+    let nominal = plist_num(s, "NominalChargeCapacity")?;
+    (design > 0 && nominal > 0).then_some((nominal, design, plist_num(s, "CycleCount")?))
+}
+#[cfg(not(target_os = "macos"))]
+fn battery_info() -> Option<(u64, u64, u64)> {
+    None
+}
+pub(super) fn measure(mut r: Record, q: Query) -> Record {
+    let en = if r.locale.is_empty() {
+        r.run.goal.is_ascii()
+    } else {
+        !r.locale.starts_with("zh")
+    };
+    r.run.local_query = match q {
+        Query::Disk => "disk",
+        Query::Both => "both",
+        Query::Battery => "battery",
+    }
+    .into();
+    let mut errors = Vec::new();
+    let mut answers = Vec::new();
+    if q != Query::Battery {
+        match read() {
+            Ok(d) => {
+                answers.push(d.localized(&r.run.goal, en));
+                r.run.storage = Some(d);
+            }
+            Err(e) => errors.push(e),
+        }
+    }
+    if q != Query::Disk {
+        if let Some((n, d, c)) = battery_info() {
+            let pct = n as f64 / d as f64 * 100.;
+            answers.push(if en{format!("**Battery health ≈ {pct:.1}%** · {c} cycles. Estimated from nominal and design capacity.")}else{format!("**电池健康度约 {pct:.1}%** · 已循环 {c} 次。按当前满充容量与设计容量估算。")});
+        } else {
+            errors.push(
+                if en {
+                    "Could not read battery health."
+                } else {
+                    "未能读取电池健康度。此项需要可读取电池信息的 Mac。 "
+                }
+                .into(),
             )
-            && !s.contains("文档空间")
-            && !s.contains("知识空间")
-            && capacity)
-        || (follow
-            && (disk && capacity
-                || any(
-                    &s,
-                    &[
-                        "放得下",
-                        "能放",
-                        "装下",
-                        "能装",
-                        "能存",
-                        "存下",
-                        "还剩多少",
-                        "多少g",
-                        "用了多少",
-                        "剩余多少",
-                        "放下",
-                        "够不够",
-                    ],
-                )
-                || any(
-                    &s,
-                    &[
-                        "够吗",
-                        "还差",
-                        "装得下",
-                        "再查",
-                        "刷新",
-                        "重新查询",
-                        "enough",
-                        "fit",
-                    ],
-                )
-                || size(&s).is_some() && s.chars().count() <= 16))
+        }
+    }
+    r.run.answer = answers.join("\n\n");
+    r.run
+        .finish(if errors.is_empty() { "done" } else { "failed" });
+    r.run.outcome = if errors.is_empty() {
+        "verified"
+    } else if answers.is_empty() {
+        "unverified"
+    } else {
+        "partial"
+    }
+    .into();
+    r.run.error = errors.join("\n");
+    r.run.note(if en {
+        "Local read · No model calls"
+    } else {
+        "本机查询 · 未调用模型"
+    });
+    r
 }
 impl Storage {
     fn checked(total: u64, free: u64, scope: &str) -> Res<Self> {
@@ -272,17 +299,27 @@ impl Storage {
             scope: scope.into(),
         })
     }
-    pub(super) fn answer(&self, goal: &str) -> String {
+    #[cfg(test)]
+    fn answer(&self, goal: &str) -> String {
+        self.localized(goal, goal.is_ascii())
+    }
+    fn localized(&self, goal: &str, en: bool) -> String {
+        let amount = size(&goal.to_lowercase());
         let gb = |n: u64| n as f64 / 1e9;
-        if goal.is_ascii() {
+        if en {
             let mut output=format!("**{:.1} GB available ({:.1}%).**\n\nStartup storage has {:.1} GB in total, with {:.1} GB used.",gb(self.free),self.free as f64 * 100. / self.total as f64,gb(self.total),gb(self.used));
-            if let Some(bytes) = size(&goal.to_lowercase().replace(' ', "")) {
+            if let Amount::Bytes(bytes) = amount {
                 let diff = self.free as f64 - bytes;
                 output.push_str(&format!(
                     "\n\nAbout {:.2} GB {}. Leave some headroom for the system.",
                     diff.abs() / 1e9,
                     if diff < 0. { "short" } else { "would remain" }
                 ));
+            }
+            if amount == Amount::Unknown {
+                output.push_str(
+                    "\n\nHow many files, and what size is each? Include a unit for each size.",
+                )
             }
             return output;
         }
@@ -294,7 +331,7 @@ impl Storage {
             gb(self.total),
             gb(self.used)
         );
-        if let Some(bytes) = size(&goal.to_lowercase().replace(' ', "")) {
+        if let Amount::Bytes(bytes) = amount {
             let diff = self.free as f64 - bytes;
             text.push_str(&format!(
                 "\n\n按当前空闲空间计算，{}约 {:.2} GB。建议为系统运行留出余量。",
@@ -305,6 +342,9 @@ impl Storage {
                 },
                 diff.abs() / 1e9
             ));
+        }
+        if amount == Amount::Unknown {
+            text.push_str("\n\n请确认文件数量和每个文件的大小，并分别标明单位，方便计算能否存下。")
         }
         text
     }
@@ -446,6 +486,61 @@ mod tests {
         assert!(Storage::checked(3, 4, "").is_err());
     }
     #[test]
+    fn quantities_and_topics() {
+        let d = Storage::checked(100_000_000_000, 40_000_000_000, "测试").unwrap();
+        for (goal, expected) in [
+            (
+                "硬盘还剩多少，能装下 2 个 30 GB 的文件吗",
+                "还差约 20.00 GB",
+            ),
+            ("30 GB 加 20 GB 呢？", "还差约 10.00 GB"),
+            ("两个30GB", "还差约 20.00 GB"),
+            ("20 GiB + 1.5 GB", "17.03 GB"),
+            ("30 GB 或 20 GB", "请确认"),
+            ("几个30GB", "请确认"),
+        ] {
+            assert!(intent(goal, true), "{goal}");
+            assert!(d.answer(goal).contains(expected), "{}", d.answer(goal));
+        }
+        for goal in [
+            "还剩多少张票？",
+            "刷新日历",
+            "Tell me about fitness.",
+            "如何查看电脑的磁盘容量？",
+            "检查本机工作空间的剩余容量",
+            "What is localStorage?",
+            "我的流量包还剩30GB",
+        ] {
+            assert_eq!(query(goal, true), None, "{goal}");
+        }
+        for n in [109, 110, 111] {
+            assert!(intent(
+                &format!("{}这台 Mac 还剩多少 GB？", "啊".repeat(n)),
+                false
+            ))
+        }
+        assert_eq!(
+            query("磁盘容量和电池健康度分别是多少？", false),
+            Some(Query::Both)
+        );
+        assert_eq!(query("只查电池健康度", true), Some(Query::Battery));
+        for s in [
+            "查看磁盘容量以及电池健康状况",
+            "电池健康度，然后看本机剩余空间",
+            "disk space and then battery health",
+        ] {
+            assert_eq!(query(s, false), Some(Query::Both), "{s}");
+        }
+        for s in [
+            "查磁盘容量然后查假期",
+            "磁盘容量并且看电池健康度同时看我的日历",
+            "电池健康度顺便删除旧报告",
+            "disk space and then email my team",
+        ] {
+            assert_eq!(query(s, true), None, "{s}");
+        }
+    }
+    #[test]
     fn legacy_status() {
         let mut r = Run {
             goal: "本机的磁盘容量情况".into(),
@@ -463,6 +558,13 @@ mod tests {
         correct_legacy(&mut r);
         assert_eq!(r.status, "failed");
         assert_eq!(r.outcome, "unverified");
+    }
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_battery_if_present() {
+        if let Some((n, d, _)) = battery_info() {
+            assert!(d > 0 && n > 0);
+        }
     }
     #[cfg(target_os = "macos")]
     #[test]

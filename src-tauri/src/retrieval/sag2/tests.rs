@@ -85,6 +85,7 @@ fn a_bad_judgment_never_authorizes_a_downstream_passage() {
         );
         e.seed(&c, &ws).unwrap();
         while e.expand(&c, &ws).unwrap() {}
+        e.windows = e.pool.iter().map(|h| (h.id, e.window(h, 1200))).collect();
         for h in &mut e.pool {
             h.score = match h.path.as_str() {
                 "b.md" => score,
@@ -100,5 +101,165 @@ fn a_bad_judgment_never_authorizes_a_downstream_passage() {
             "{hits:?}"
         );
         assert!(!hits.iter().any(|h| h.evidence && h.path == "f.md"));
+    }
+}
+
+#[test]
+fn budget_is_shared_and_declined_debits_do_not_count() {
+    let b = Budget::new(3);
+    std::thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| {
+                for _ in 0..6 {
+                    b.debit(1).unwrap();
+                }
+            });
+        }
+    });
+    assert!(b.debit(0).is_err());
+    let mut b = Budget::new(3);
+    b.debit(399_999).unwrap();
+    assert!(b.debit(2).is_err());
+    b.debit(1).unwrap();
+    b.deadline = Instant::now();
+    assert!(b.debit(0).is_err());
+}
+
+#[test]
+fn long_body_edges_must_be_in_both_actual_scored_windows() {
+    for place in [1199, 1200, 1201, 1500] {
+        for separated in [true, false] {
+            let (_d, ws, c, catalog) = fixture();
+            let cancel = AtomicBool::new(false);
+            let mut e = Engine::new(
+                "发布",
+                Bounds::new(None, Some(catalog)).unwrap(),
+                &cancel,
+                48,
+            );
+            e.seed(&c, &ws).unwrap();
+            e.expand(&c, &ws).unwrap();
+            for h in &mut e.pool {
+                h.title = Some("很长的标题 INC047 ".repeat(200));
+                if h.path == "a.md" {
+                    h.text = if separated {
+                        format!("发布{} INC-047", "甲".repeat(place))
+                    } else {
+                        format!("{}发布 INC-047", "甲".repeat(place))
+                    };
+                }
+                if h.path == "b.md" {
+                    h.text = format!("{} INC047 复测。", "乙".repeat(place));
+                }
+                h.score = 0.99;
+                h.rerank_score = Some(0.99);
+            }
+            e.windows = e.pool.iter().map(|h| (h.id, e.window(h, 1200))).collect();
+            let b = e.pool.iter().find(|h| h.path == "b.md").unwrap();
+            let body = e.windows[&b.id].excerpt(b).unwrap();
+            assert!(body.chars().count() <= 1200 && body.contains("INC047"));
+            let hits = e.finish(true, Some(0.5));
+            assert_eq!(
+                hits.iter().find(|h| h.path == "b.md").unwrap().evidence,
+                !separated,
+                "position {place}"
+            );
+        }
+    }
+}
+
+// This is a local chain retrieval benchmark, not a factual-answer or model score.
+// Set INKSTONE_PROBE_REPORT to a new private path for per-query measurements.
+#[test]
+fn offline_chain_probes_496() {
+    #[derive(serde::Deserialize)]
+    struct Probe {
+        id: usize,
+        query: String,
+        kind: String,
+        split: String,
+        required: Vec<usize>,
+        docs: Vec<String>,
+    }
+    let cases: Vec<Probe> =
+        serde_json::from_str(include_str!("../../../../evals/v4.9.6/probes.json")).unwrap();
+    assert_eq!(cases.iter().filter(|q| q.split == "test").count(), 120);
+    let mut report = String::from(
+        "id,split,kind,mode,all_found,found,required,returned,neighbor_in_top10,microseconds\n",
+    );
+    for group in cases.chunks(10) {
+        let root = tempfile::tempdir().unwrap();
+        let ws = Workspace {
+            root: root.path().canonicalize().unwrap(),
+            db: root.path().join("index.sqlite3"),
+        };
+        let mut c = db::open(&ws.db).unwrap();
+        let mut scope = Catalog::new();
+        for p in group {
+            for (n, text) in p.docs.iter().enumerate() {
+                let path = format!("n{}_{n}.md", p.id);
+                std::fs::write(ws.root.join(&path), text).unwrap();
+                db::index_text(
+                    &mut c,
+                    &path,
+                    &files::hash(text),
+                    &db::local_chunks(text, &path, 1024),
+                )
+                .unwrap();
+                scope.insert(path.clone(), (path.clone(), path));
+            }
+        }
+        for p in group {
+            for expand in [false, true] {
+                let cancel = AtomicBool::new(false);
+                let start = Instant::now();
+                let mut e = Engine::new(
+                    &p.query,
+                    Bounds::new(None, Some(scope.clone())).unwrap(),
+                    &cancel,
+                    NEW_PER_HOP,
+                );
+                e.seed(&c, &ws).unwrap();
+                if expand {
+                    while e.expand(&c, &ws).unwrap() {}
+                }
+                let hits = e.finish(false, None);
+                let us = start.elapsed().as_micros();
+                assert!(
+                    hits.len() <= RESULT_LIMIT && hits.iter().all(|h| scope.contains_key(&h.path))
+                );
+                let has = |n| hits.iter().any(|h| h.path == format!("n{}_{n}.md", p.id));
+                let found = p.required.iter().filter(|n| has(**n)).count();
+                if expand {
+                    assert_eq!(
+                        found,
+                        p.required.len(),
+                        "missing evidence for probe {}",
+                        p.id
+                    );
+                    assert!(!has(3), "confusable identifier for probe {}", p.id);
+                }
+                report += &format!(
+                    "{},{},{},{},{},{},{},{},{},{}\n",
+                    p.id,
+                    p.split,
+                    p.kind,
+                    if expand { "local" } else { "seed" },
+                    u8::from(found == p.required.len()),
+                    found,
+                    p.required.len(),
+                    hits.len(),
+                    u8::from(has(3)),
+                    us
+                );
+            }
+        }
+    }
+    if let Some(path) = std::env::var_os("INKSTONE_PROBE_REPORT") {
+        use std::io::Write;
+        std::fs::File::create_new(path)
+            .unwrap()
+            .write_all(report.as_bytes())
+            .unwrap();
     }
 }

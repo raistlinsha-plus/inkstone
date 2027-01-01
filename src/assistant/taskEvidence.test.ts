@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { proposals, renderPlan } from "./studyPlan";
-import { assessTask } from "./taskEvidence";
+import { assessTask, taskAssessment } from "./taskEvidence";
 const cases: [string, string, string, string, number[]][] = [
   ["E01", "请通知参会人。", "通知参会人", "通知参会人", [1]],
   ["E02", "请预订茶水。", "通知参会人", "通知参会人", [1]],
@@ -82,3 +82,22 @@ it.each(cases)(
     }
   },
 );
+
+import evidenceCases from "./taskEvidenceCases.json";
+it.each(evidenceCases)(
+  "%s uses the same decision as the host",
+  (_, task, quote, source, code) => {
+    expect(assessTask(task, quote, source).code).toBe(code);
+  },
+);
+
+it("requires unique model quotes and still accepts an explicit user line", () => {
+  const text = "核对退款。\n核对退款。";
+  const refs = [{ text, total: [...text].length, start: 0 }];
+  expect(taskAssessment("核对退款", "核对退款", 1, 2, refs, "model").code).toBe(
+    "quote",
+  );
+  expect(
+    taskAssessment("核对退款", "核对退款", 1, 2, refs, "manual").code,
+  ).toBe("ready");
+});

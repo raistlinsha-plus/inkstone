@@ -3,7 +3,7 @@
 use super::*;
 
 impl Watch {
-    fn read(&self, ctx: &Context, r: &Record) -> Res<String> {
+    pub(super) fn read(&self, ctx: &Context, r: &Record) -> Res<String> {
         if let Some(doc) = &self.doc {
             return doc.read(ctx);
         }
@@ -33,7 +33,14 @@ pub(super) fn choices(ctx: &Context, r: &Record) -> Vec<Watch> {
             input: Some(i),
             doc: None,
             seen: s.hash.clone(),
-            references: r.changes.local_refs.get(i).copied().flatten().into_iter().collect(),
+            references: r
+                .changes
+                .local_refs
+                .get(i)
+                .copied()
+                .flatten()
+                .into_iter()
+                .collect(),
         })
         .collect();
     let Some(ws) = &ctx.ws else { return choices };
@@ -52,7 +59,7 @@ pub(super) fn choices(ctx: &Context, r: &Record) -> Vec<Watch> {
             || ws.root != Path::new(root)
             || version.len() != 64
             || path.is_empty()
-            || r.changes.note.as_ref().is_some_and(|n| &n.doc.path == path)
+            || r.changes.notes().any(|n| &n.doc.path == path)
         {
             continue;
         }
@@ -91,11 +98,7 @@ pub(super) fn enable(ctx: &Context, r: &mut Record, q: &Request) -> Res<()> {
     } else {
         ctx.check_path(q)?;
         let doc = Doc::from_path(ctx, q.path.clone())?;
-        if r.changes
-            .note
-            .as_ref()
-            .is_some_and(|n| n.doc.path == doc.path)
-        {
+        if r.changes.notes().any(|n| n.doc.path == doc.path) {
             return Err("请选择另一篇来源文档。".into());
         }
         if files::hash(doc.read(ctx)?) != q.hash {
@@ -129,9 +132,31 @@ pub(super) fn scan(ctx: &Context, r: &Record, preview: bool) -> (Vec<String>, Vi
         let Ok(text) = w.read(ctx, r) else {
             hashes.push("missing".into());
             v.unavailable = true;
+            if preview {
+                v.sources.push(SourceVersion {
+                    label,
+                    before: w.seen.clone(),
+                    current: String::new(),
+                    changed: false,
+                    excerpt: String::new(),
+                });
+            }
             continue;
         };
         let hash = files::hash(&text);
+        if preview {
+            v.sources.push(SourceVersion {
+                label: label.clone(),
+                before: w.seen.clone(),
+                current: hash.clone(),
+                changed: hash != w.seen,
+                excerpt: if hash != w.seen {
+                    text.chars().take(4000 / r.changes.watch.len()).collect()
+                } else {
+                    String::new()
+                },
+            });
+        }
         if hash != w.seen {
             v.changed = true;
             v.count += 1;

@@ -120,7 +120,12 @@ export interface Commands {
   return_quick_capture_focus: Command<{ stay: boolean }, boolean>;
   desk_groups: Command<{ projectId: string; query?: string }, import("../space/deskGroups").DeskState>;
   desk_update: Command<{ projectId: string; revision: number; groups: import("../space/deskGroups").DeskGroup[] }, import("../space/deskGroups").DeskState>;
-  library_backup_estimate: Command<undefined, import("../library/DataCoverage").Estimate>;
+  library_backup_estimate: Command<undefined | {work: {history:boolean;templates:boolean}}, import("../library/DataCoverage").Estimate>;
+  library_backup_work: Command<{
+    archive?: {path:string;manifestHash:string};
+    templates:boolean;
+    index:number;
+  }, import("../library/WorkArchive").WorkArchivePage>;
   library_scan_page: Command<{ documentId: string; page: number }, { text: string; jpeg: string }>;
   quick_search_passages: Command<QuickSearchQuery & { withBudget: true; requestId: string },
     SearchResult[] | { results: SearchResult[]; warning: string | null }>;
@@ -139,6 +144,11 @@ export interface Commands {
   >;
   local_lookup_question: Command<{question:string;gapLookup?:boolean},boolean>;
   local_version_question: Command<{question:string},boolean>;
+  // The read-only excerpt preview returns facts and topics without a job token.
+  organize: Command<
+    { request: { project: string; action: "excerptPreview"; excerpts: string[] } },
+    NonNullable<import("../space/organizeApi").Job["result"]>
+  >;
   wiki_active_run: Command<{ projectId: string }, string | null>;
   wiki_cancel: Command<{ projectId: string; runId: string }, void>;
   office_link_result: Command<{ jobId: string; kind: "tasks" | "cover"; documentId: string }, unknown>;
@@ -360,7 +370,8 @@ export interface Commands {
 }
 export function invoke<K extends keyof Commands>(
   command: K,
-  ...args: Commands[K]["args"] extends undefined ? [] : [Commands[K]["args"]]
+  ...args: Commands[K]["args"] extends undefined ? [] :
+    undefined extends Commands[K]["args"] ? [Commands[K]["args"]?] : [Commands[K]["args"]]
 ): Promise<Commands[K]["result"]> {
   return transport<Commands[K]["result"]>(command, args[0]);
 }

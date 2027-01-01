@@ -93,12 +93,12 @@
 .wc-quote,
 .wc-diff {
   margin: 0;
-  max-height: 22vh;
-  overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .wc-quote {
+  max-height: 22vh;
+  overflow: auto;
   border-inline-start: 2px solid var(--ui-accent);
   background: transparent;
   border-radius: 0;
@@ -119,6 +119,18 @@
 }
 .wc-diff > div + div {
   margin-top: 10px;
+}
+.wc-diff .wc-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wc-dates ins::before {
+  content: "→";
+  margin-inline-end: 8px;
+  color: var(--ui-muted);
 }
 .wc-diff :is(ins, del) {
   display: block;
@@ -143,4 +155,78 @@
 .wc-snapshot summary {
   font-size: 12px;
   margin: 3px 0;
+}
+
+/* Linked records keep their source and dates visible at narrow widths. */
+.workspace-shell .work-dialog .wc-search,
+.workspace-shell .wc-panel .wc-source-choice,
+.workspace-shell .work-dialog .wc-source-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.workspace-shell .work-dialog .wc-search {
+  flex-wrap: nowrap;
+}
+.wc-search input,
+.wc-source-choice select {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+.wc-row .wc-source-choice,
+.wc-assist .wc-source-choice {
+  margin: 4px 0;
+}
+.wc-source-choice select {
+  color: var(--ui-text);
+  background: var(--ui-field);
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+  font: inherit;
+  text-overflow: ellipsis;
+  max-width: min(100%, 25em);
+  min-height: 28px;
+}
+.workspace-shell .work-dialog .wc-choices button:not(.work-answer *) {
+  padding: 8px 10px;
+  gap: 12px;
+}
+.wc-choices strong,
+.wc-choices small {
+  display: block;
+  font-weight: 500;
+}
+.wc-choices small,
+.wc-origin small {
+  font-size: 12px;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wc-choices span {
+  min-width: 0;
+}
+.wc-origin {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 13px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--ui-accent);
+}
+.wc-origin .wc-quote {
+  border: 0;
+  padding: 0;
+  flex-basis: 100%;
+  max-height: 12vh;
+}
+.wc-empty {
+  padding: 12px;
+  text-align: center;
 }

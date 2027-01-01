@@ -1,34 +1,33 @@
 # Get started with Inkstone on Mac
 
-**[Download 4.9.4 for Mac · Build 10358](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)** · [Release notes](DELIVERY-v4.9.4.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
+**[Download 4.9.6 for Mac · Build 10360](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6)** · [Release notes](DELIVERY-v4.9.6.en.md) · [User guide](USER-MANUAL.en.md) · [简体中文](QUICKSTART.md)
 
 Inkstone is a local study for reading, writing and planning. Start with a note, quote a passage and schedule a task offline. Connect a model only when you want help with a question or draft.
 
-[Install](#install-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Read a link](#read-a-public-link) · [Run from source](#run-the-493-source) · [Project history](HISTORY.md)
+[Install](#install-mac) · [Write your first note](#write-your-first-note) · [Ask AI](#ask-your-own-question) · [Read a link](#read-a-public-link) · [Run from source](#run-the-496-source) · [Project history](HISTORY.md)
 
-<a id="install-inkstone-400-for-mac"></a>
 [Try reading, two panes and personal planning](USER-MANUAL.en.md#new-in-49) · [Try a card, annotate a photo or compare replies](USER-MANUAL.en.md#new-in-48)
 
+<a id="install-inkstone-400-for-mac"></a>
 <a id="install-mac"></a>
 
 <a id="install-inkstone-471-for-mac"></a>
 
 <a id="install-inkstone-480-for-mac"></a>
 
+<a id="install-inkstone-494-for-mac"></a>
 
-## Inkstone 4.9.4 · A follow-up can lead to action
+## Install Inkstone 4.9.6 for Mac
 
-Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
+Requires **Apple Silicon and macOS 13 or later**. Homebrew and GitHub use the same Developer ID–signed, Apple-notarized disk image. Windows support is experimental and source only.
 
-## Install Inkstone 4.9.4 for Mac
-
-Requires **Apple Silicon and macOS 13 or later**. This release includes two disk images. The one ending in `-notarized.dmg` is signed with Developer ID and notarized by Apple. The original ad hoc image remains available for verifying earlier downloads. Windows support is experimental and source only.
+**Upgrading?** Save edits and quick notes. [Verify a full library backup](USER-MANUAL.en.md#my-data) and rehearse a restore in a separate folder. Quit with ⌘Q. Keep the old app, a matching copy of the entire library data folder and separate copies of external originals. Closing the window can leave Inkstone running.
 
 ### Install with Homebrew
 
-The [Inkstone tap](https://github.com/raistlinsha-plus/homebrew-tap) downloads the same notarized image as the website. Homebrew verifies the checksum for you.
+The [Inkstone tap](https://github.com/raistlinsha-plus/homebrew-tap) points to the current release. Homebrew verifies its checksum for you.
 
-If you installed manually, check the available version with `brew info --cask raistlinsha-plus/tap/inkstone`. Wait if your copy is newer. Save your work, verify a library backup, quit with ⌘Q and move the old Inkstone.app out of Applications. Keep that copy until you have checked your library.
+If you installed manually, check the available version with `brew info --cask raistlinsha-plus/tap/inkstone`. Wait if your copy is newer. After backing up and quitting, move the old Inkstone.app out of Applications. Keep it until you have checked your library.
 
 ```sh
 brew install --cask raistlinsha-plus/tap/inkstone
@@ -43,10 +42,15 @@ brew upgrade --cask raistlinsha-plus/tap/inkstone
 
 ### Install from a disk image
 
-1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4), download the image ending in `-notarized.dmg` and `SHA256SUMS-notarized.txt` to the same folder.
-2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS-notarized.txt`. Check that the exact disk image above is marked `OK`. If it fails, stop and check both downloads.
-3. If upgrading, save edits and quick notes, [verify a library backup](USER-MANUAL.en.md#my-data), keep a copy of the previous app and quit with ⌘Q. Closing the window can leave Inkstone running.
-4. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. After upgrading from the ad hoc build, macOS may ask for Accessibility or Automation access again. Grant only the permissions you need. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
+1. Under **Assets** on the [release page](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6), download the image ending in `-notarized.dmg` and `SHA256SUMS-notarized.txt` to the same folder.
+2. Open Terminal in that folder and run `shasum -a 256 -c SHA256SUMS-notarized.txt`. Check that the downloaded 4.9.6 disk image is marked `OK`. If it fails, stop and check both downloads.
+3. Open the disk image, drag Inkstone to Applications, then launch it there. Check the version and build before resuming work. After upgrading from the ad hoc build, macOS may ask for Accessibility or Automation access again. Grant only the permissions you need. If macOS blocks the app, consult [Apple’s guidance for the alert](https://support.apple.com/en-us/102445).
+
+### After installing or upgrading
+
+Check **4.9.6 · build 10360** in Applications, then open a familiar note and attachment. To roll back, save any new work separately and verify a fresh backup before quitting. Restore the previous app together with its pre-upgrade data. Keep the older app away from the upgraded database.
+
+Try **AI Assistant → Work → Organize notes** to review saved texts offline. With a model connected, try **Plans changed** to update one existing event. [Follow the 4.9.6 examples](DELIVERY-v4.9.6.en.md)
 
 Want a preview first? Try the [weekend photo walk](https://raistlinsha-plus.github.io/inkstone/?lang=en#photo) in your browser. It uses prepared answers and needs no installation or key.
 
@@ -198,15 +202,17 @@ For a reproducible issue, include the tag, macOS version, chip, steps and a smal
 
 <a id="run-the-480-source"></a>
 
-## Run the 4.9.4 source
+<a id="run-the-494-source"></a>
+
+## Run the 4.9.6 source
 
 Install Xcode Command Line Tools, Node 24.14.0, npm 11.9.0 and Rust 1.99.1. The initial installation downloads dependencies. [Pinned toolchain](../toolchain.json)
 
 ```sh
-git clone --branch v4.9.4 https://github.com/raistlinsha-plus/inkstone.git
+git clone --branch v4.9.6 https://github.com/raistlinsha-plus/inkstone.git
 cd inkstone
 npm ci --registry=https://registry.npmjs.org
 npm run desktop
 ```
 
-Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4)
+Leave the command running while you try Inkstone. For a standalone local build, run `npm run bundle`. The app is created at `src-tauri/target/release/bundle/macos/Inkstone.app` using local ad hoc signing. [GitHub release](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6)

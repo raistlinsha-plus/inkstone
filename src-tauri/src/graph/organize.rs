@@ -5,15 +5,22 @@ use crate::organize::engine::Fact as Candidate;
 use std::collections::BTreeMap;
 
 const CHANGED: &str = "图谱或原文已更新，请重新整理。 / Graph or sources changed.";
-#[derive(Clone, Default)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Undo {
     before: Option<Graph>,
     created: bool,
     revision: String,
+    #[serde(skip)]
     workspace: Option<Workspace>,
     sources: Vec<Source>,
 }
+pub(crate) fn saved_revision(c: &Connection, space: &str) -> Result<String, String> {
+    store::revision(c, space)
+}
 impl Undo {
+    pub(crate) fn bind(&mut self, ws: &Workspace) {
+        self.workspace = Some(ws.clone());
+    }
     pub(crate) fn changed(&self) -> bool {
         self.before.is_some()
     }

@@ -450,7 +450,7 @@ fn storage_thread_uses_new_reading_without_a_provider_or_a_grant() {
         )
         .unwrap()
     };
-    let first = measure(query("本机的磁盘容量情况", String::new()));
+    let first = storage::measure(query("本机的磁盘容量情况", String::new()), storage::Query::Disk);
     assert_eq!(first.run.outcome, "verified");
     assert!(first.run.destination.is_none() && first.run.storage.is_some());
     insert(data, &first).unwrap();
@@ -459,7 +459,7 @@ fn storage_thread_uses_new_reading_without_a_provider_or_a_grant() {
     assert!(storage::intent(&child.run.goal, true));
     assert_eq!(child.run.thread_id, first.run.id);
     assert!(child.lease.is_none() && child.run.storage.is_none());
-    let second = measure(child);
+    let second = storage::measure(child, storage::Query::Disk);
     insert(data, &second).unwrap();
     let saved = get(&db(data).unwrap(), &second.run.id).unwrap();
     assert_eq!(saved.run.status, "done");

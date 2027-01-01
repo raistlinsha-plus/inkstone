@@ -241,21 +241,24 @@ pub async fn chat_key(
         &config.base_url,
     )
 }
+const MODEL_ID_BYTES: usize = 256;
+const MODELS_PER_SERVICE: usize = 512;
+
+fn valid_model_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= MODEL_ID_BYTES && id.trim() == id && !id.chars().any(char::is_control)
+}
 fn check_service(s: &Service) -> Result<(), String> {
     if s.name.trim().is_empty()
         || s.name.len() > 192
         || s.address.len() > 2048
-        || s.models.len() > 512
+        || s.models.len() > MODELS_PER_SERVICE
     {
         return Err("检查服务名称、地址与模型数量".into());
     }
     providers::same_service_origin(&s.address, &s.address)?;
     let mut seen = BTreeSet::new();
     for m in &s.models {
-        if m.id.is_empty()
-            || m.id.len() > 256
-            || m.id.chars().any(char::is_control)
-            || m.id.trim() != m.id
+        if !valid_model_id(&m.id)
             || !seen.insert(&m.id)
             || m.uses.is_empty()
             || m.uses.iter().any(|u| !USES.contains(&u.as_str()))
@@ -423,6 +426,8 @@ pub struct ProbeReceipt {
     partial: bool,
     duplicates: usize,
     declared: BTreeMap<String, Vec<String>>,
+    denied: BTreeMap<String, Vec<String>>,
+    invalid_ids: usize,
 }
 
 fn directory_receipt(value: &serde_json::Value) -> Result<ProbeReceipt, String> {
@@ -439,35 +444,43 @@ fn directory_receipt(value: &serde_json::Value) -> Result<ProbeReceipt, String> 
         ..Default::default()
     };
     let mut ids = BTreeSet::new();
-    for (index, (id, item)) in items
-        .iter()
-        .filter_map(|item| item["id"].as_str().map(|id| (id, item)))
-        .filter(|(id, _)| {
-            !id.is_empty() && id.trim() == *id && id.len() <= 256 && !id.chars().any(char::is_control)
-        })
-        .enumerate()
-    {
-        if index == 2000 {
+    let mut valid_count = 0;
+    for item in items {
+        let Some(id) = item["id"].as_str().filter(|id| valid_model_id(id)) else {
+            result.invalid_ids += 1;
+            continue;
+        };
+        if valid_count == 2000 {
             result.partial = true;
             break;
         }
+        valid_count += 1;
         if !ids.insert(id.to_owned()) {
             result.duplicates += 1;
-            continue;
         }
-        // Explicit capability names only. Neither a service claim nor a
-        // guessed capability is a successful probe or an enabled use.
+        // Absence means unknown, never denied. Explicit false prevails even
+        // when a provider sends contradictory duplicate rows for the same ID.
         let caps = &item["capabilities"];
-        let uses: Vec<_> = USES
-            .iter()
-            .filter(|&&u| {
-                caps[u].as_bool() == Some(true)
-                    || caps.as_array().is_some_and(|a| a.iter().any(|v| v.as_str() == Some(u)))
-            })
-            .map(|&u| u.to_owned())
-            .collect();
-        if !uses.is_empty() {
-            result.declared.insert(id.to_owned(), uses);
+        for usage in USES {
+            let flag = caps[usage].as_bool().or_else(|| {
+                caps.as_array().filter(|a| a.iter().any(|v| v.as_str() == Some(usage))).map(|_| true)
+            });
+            let Some(flag) = flag else { continue; };
+            if flag && result.denied.get(id).is_some_and(|v| v.iter().any(|u| u == usage)) {
+                continue;
+            }
+            let fields = if flag {
+                &mut result.declared
+            } else {
+                if let Some(roles) = result.declared.get_mut(id) {
+                    roles.retain(|u| u != usage);
+                }
+                &mut result.denied
+            };
+            let roles = fields.entry(id.to_owned()).or_default();
+            if !roles.iter().any(|u| u == usage) {
+                roles.push(usage.to_owned());
+            }
         }
     }
     result.ids = ids.into_iter().collect();
@@ -616,6 +629,31 @@ mod tests {
         key: Option<String>,
     ) -> Result<Vec<String>, String> {
         Ok(probe_with_receipt(state, service, model, usage, key).await?.ids)
+    }
+
+    #[test]
+    fn discovery_distinguishes_false_and_unknown_and_counts_bytes() {
+        let limit = format!("{}a", "模".repeat(85));
+        assert!(valid_model_id(&limit));
+        let long = format!("{limit}a");
+        assert!(!valid_model_id(&long));
+        let page = serde_json::json!({"data":[
+            {"id":"gpt-5-textonly","capabilities":{"chat":true,"vision":false}},
+            {"id":"gpt-5-textonly","capabilities":{"vision":true}},
+            {"id":"acme-vl","capabilities":{"vision":true}},
+            {"id":"acme-vl","capabilities":{"vision":false}},
+            {"id":"acme-new-visionless","capabilities":{"vision":false}},
+            {"id":"unknown"}, {"id":limit}, {"id":long}
+        ]});
+        let result = directory_receipt(&page).unwrap();
+        assert_eq!(result.invalid_ids, 1);
+        assert!(result.ids.contains(&limit));
+        assert!(!result.ids.contains(&long));
+        assert!(!result.denied.contains_key("unknown"));
+        for id in ["gpt-5-textonly","acme-vl","acme-new-visionless"] {
+            assert_eq!(result.denied[id], ["vision"]);
+            assert!(!result.declared.get(id).is_some_and(|v| v.iter().any(|u| u == "vision")));
+        }
     }
 
     #[test]

@@ -96,8 +96,8 @@ fn fingerprint(m: &fs::Metadata) -> Res<String> {
 }
 fn dest(p: &Path) -> Res<String> {
     no_links(p)?;
-    if fs::symlink_metadata(p).is_ok() {
-        return Err("目标已存在，没有覆盖。".into());
+    if !vacant(p) {
+        return Err("目标已存在或无法核对，没有覆盖。".into());
     }
     let dir = p
         .parent()
@@ -111,6 +111,38 @@ fn validate(p: &Path, expected: &str) -> Res<()> {
     }
     Ok(())
 }
+/// A rejection precedes any side effect. After dispatch we conservatively
+/// require verification, regardless of language or child stdout/stderr.
+#[derive(Debug)]
+pub(super) enum Fault {
+    Rejected(String),
+    Unknown(String),
+}
+impl From<String> for Fault {
+    fn from(s: String) -> Self {
+        Self::Rejected(s)
+    }
+}
+impl From<&str> for Fault {
+    fn from(s: &str) -> Self {
+        Self::Rejected(s.into())
+    }
+}
+impl Fault {
+    fn unknown(s: impl Into<String>) -> Self {
+        Self::Unknown(s.into())
+    }
+    pub(super) fn message(self) -> String {
+        match self {
+            Self::Rejected(s) | Self::Unknown(s) => s,
+        }
+    }
+    pub(super) fn uncertain(&self) -> bool {
+        matches!(self, Self::Unknown(_))
+    }
+}
+type Attempt<T> = Result<T, Fault>;
+
 pub(super) enum Operation {
     List(PathBuf),
     Read(PathBuf),
@@ -195,7 +227,33 @@ impl Operation {
             Self::Native(n,v)=>work_computer::describe(n,v,key)?
         })
     }
-    pub(super) fn execute(self, key: &str, cancel: &AtomicBool) -> Res<(String, Option<Move>)> {
+    pub(super) fn prepare(&mut self) -> Res<Option<Move>> {
+        if let Self::Move(m) = self {
+            m.stamp = stamp(&m.from)?;
+            if !m.from.is_file() {
+                return Err("只能移动普通文件。".into());
+            }
+            dest(&m.to)?;
+            return Ok(Some(m.clone()));
+        }
+        Ok(None)
+    }
+    pub(super) fn target(&self) -> String {
+        match self {
+            Self::Create(p, _) => name(p),
+            Self::Move(m) => format!("{} → {}", name(&m.from), name(&m.to)),
+            Self::Command(dir, _) => name(dir),
+            Self::Native(n, v) if n == "browser_open" => {
+                reqwest::Url::parse(v["url"].as_str().unwrap_or(""))
+                    .ok()
+                    .and_then(|u| u.host_str().map(String::from))
+                    .unwrap_or_default()
+            }
+            _ => self.label().to_string(),
+        }
+    }
+    pub(super) fn execute(self, key: &str, cancel: &AtomicBool) -> Attempt<(String, Option<Move>)> {
+        let write = self.writes();
         if cancel.load(Ordering::SeqCst) {
             return Err(DENIED.into());
         }
@@ -277,7 +335,7 @@ impl Operation {
                     .map_err(|_| "无法新建文件，未覆盖已有内容。")?;
                 f.write_all(text.as_bytes())
                     .and_then(|_| f.sync_all())
-                    .map_err(|_| "结果待核对，文件可能只写入了一部分。")?;
+                    .map_err(|_| Fault::unknown("结果待核对，文件可能只写入了一部分。"))?;
                 let mut bytes = Vec::new();
                 let same_file = f
                     .metadata()
@@ -291,19 +349,19 @@ impl Operation {
                         .is_err()
                     || bytes != text.as_bytes()
                 {
-                    return Err("结果待核对，文本回读不一致。".into());
+                    return Err(Fault::unknown("结果待核对，文本回读不一致。"));
                 }
                 format!("已新建并回读核对 {}", p.display())
             }
-            Self::Move(mut m) => {
-                m.stamp = stamp(&m.from)?;
+            Self::Move(m) => {
+                validate(&m.from, &m.stamp)?;
                 if !m.from.is_file() {
                     return Err("只能移动普通文件。".into());
                 }
                 if cancel.load(Ordering::Acquire) {
                     return Err(DENIED.into());
                 }
-                move_exclusive(&m.from, &m.to, &m.stamp)?;
+                move_exclusive(&m.from, &m.to, &m.stamp, Some(cancel))?;
                 return Ok((format!("已移动并核对 {}", m.to.display()), Some(m)));
             }
             Self::Command(dir, cmd) => {
@@ -313,13 +371,24 @@ impl Operation {
                 }
                 shell(&dir, &cmd, cancel)?
             }
-            Self::Native(n, v) => work_computer::execute(&n, &v, cancel, key)?,
+            Self::Native(n, v) => work_computer::execute(&n, &v, cancel, key).map_err(|s| {
+                if write {
+                    Fault::Unknown(s)
+                } else {
+                    Fault::Rejected(s)
+                }
+            })?,
         };
         Ok((output, None))
     }
 }
 #[cfg(target_os = "macos")]
-fn move_exclusive(from: &Path, to: &Path, expected: &str) -> Res<()> {
+fn move_exclusive(
+    from: &Path,
+    to: &Path,
+    expected: &str,
+    cancel: Option<&AtomicBool>,
+) -> Attempt<()> {
     use std::{ffi::CString, os::unix::ffi::OsStrExt};
     extern "C" {
         fn renamex_np(
@@ -334,19 +403,29 @@ fn move_exclusive(from: &Path, to: &Path, expected: &str) -> Res<()> {
     let b = CString::new(to.as_os_str().as_bytes()).map_err(|_| CHANGED)?;
     // RENAME_EXCL prevents replacement even if the destination appears after the check.
     // RENAME_NOFOLLOW_ANY also rejects a symlink introduced after validation.
+    if cancel.is_some_and(|c| c.load(Ordering::SeqCst)) {
+        return Err(DENIED.into());
+    }
     if unsafe { renamex_np(a.as_ptr(), b.as_ptr(), 0x4 | 0x10) } != 0 {
         return Err("无法移动，目标已存在、跨卷或没有权限。".into());
     }
     if from.exists() || validate(to, expected).is_err() {
-        return Err("结果待核对，移动后文件状态发生变化。".into());
+        return Err(Fault::unknown("结果待核对，移动后文件状态发生变化。"));
     }
     Ok(())
 }
 #[cfg(not(target_os = "macos"))]
-fn move_exclusive(_: &Path, _: &Path, _: &str) -> Res<()> {
+fn move_exclusive(_: &Path, _: &Path, _: &str, _: Option<&AtomicBool>) -> Attempt<()> {
     Err("当前平台不支持可撤销移动。".into())
 }
-pub(super) fn undo(moves: &[Move]) -> Res<()> {
+pub(super) fn matches_file(p: &Path, signature: &str) -> bool {
+    validate(p, signature).is_ok() && p.is_file()
+}
+pub(super) fn vacant(p: &Path) -> bool {
+    no_links(p).is_ok()
+        && fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+}
+pub(super) fn can_undo(moves: &[Move]) -> Res<()> {
     if moves.is_empty() {
         return Err(CHANGED.into());
     }
@@ -354,12 +433,16 @@ pub(super) fn undo(moves: &[Move]) -> Res<()> {
         validate(&m.to, &m.stamp)?;
         dest(&m.from)?;
     }
+    Ok(())
+}
+pub(super) fn undo(moves: &[Move]) -> Res<()> {
+    can_undo(moves)?;
     for m in moves.iter().rev() {
-        move_exclusive(&m.to, &m.from, &m.stamp)?
+        move_exclusive(&m.to, &m.from, &m.stamp, None).map_err(Fault::message)?
     }
     Ok(())
 }
-fn shell(dir: &Path, cmd: &str, cancel: &AtomicBool) -> Res<String> {
+fn shell(dir: &Path, cmd: &str, cancel: &AtomicBool) -> Attempt<String> {
     if cancel.load(Ordering::Acquire) {
         return Err(DENIED.into());
     }
@@ -446,17 +529,23 @@ fn shell(dir: &Path, cmd: &str, cancel: &AtomicBool) -> Res<String> {
     if !exited {
         let _ = child.kill();
     }
-    let status = child.wait().map_err(|_| "结果待核对，无法获取退出状态。")?;
+    let status = child
+        .wait()
+        .map_err(|_| Fault::unknown("结果待核对，无法获取退出状态。"))?;
     if !exited {
-        return Err("结果待核对，命令中断，已提交的更改或脱离进程组的任务可能保留。".into());
+        return Err(Fault::unknown(
+            "结果待核对，命令中断，已提交的更改或脱离进程组的任务可能保留。",
+        ));
     }
     let read = |rx: std::sync::mpsc::Receiver<String>| {
         rx.recv_timeout(Duration::from_millis(500))
-            .map_err(|_| "结果待核对，输出流尚未关闭，请检查后台进程。")
+            .map_err(|_| Fault::unknown("结果待核对，输出流尚未关闭，请检查后台进程。"))
     };
     let text = format!("退出状态 {status}\n{}\n{}", read(stdout)?, read(stderr)?);
     if !status.success() {
-        return Err(format!("命令未正常完成，部分更改可能保留。{text}"));
+        return Err(Fault::unknown(format!(
+            "命令未正常完成，部分更改可能保留。{text}"
+        )));
     }
     Ok(text)
 }
@@ -508,7 +597,8 @@ mod tests {
         let from = dir.join("A");
         let to = dir.join("B");
         fs::write(&from, "original").unwrap();
-        let op = Operation::parse("fs_move", &json!({"from":from,"to":to}), "x").unwrap();
+        let mut op = Operation::parse("fs_move", &json!({"from":from,"to":to}), "x").unwrap();
+        op.prepare().unwrap();
         let receipt = op.execute("x", &AtomicBool::new(false)).unwrap().1.unwrap();
         fs::write(&from, "collision").unwrap();
         assert!(undo(std::slice::from_ref(&receipt)).is_err());
@@ -524,7 +614,13 @@ mod tests {
         assert!(shell(&dir, "printf inkstone", &flag)
             .unwrap()
             .contains("inkstone"));
-        assert!(shell(&dir, "exit 9", &flag).is_err());
+        for cmd in [
+            "exit 9",
+            "printf 结果待核对 >&2; exit 9",
+            "printf failed >&2; exit 9",
+        ] {
+            assert!(shell(&dir, cmd, &flag).unwrap_err().uncertain());
+        }
         std::thread::scope(|s| {
             s.spawn(|| {
                 std::thread::sleep(Duration::from_millis(125));

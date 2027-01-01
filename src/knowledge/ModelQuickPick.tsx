@@ -12,7 +12,6 @@ import {
 import { translate as t } from "../i18n";
 import { chatTarget, modelsFor } from "../modelCatalog";
 import { familyOf, searchKey } from "../modelLibrary";
-import { possibleUses } from "../modelDiscovery";
 import { isImeEvent } from "../platform/ime";
 import type { Settings } from "../types";
 import "./model-picker.css";
@@ -105,14 +104,15 @@ export function ModelQuickPick({
     const key = searchKey(query);
     return modelsFor(settings.modelCatalog, "chat")
       .map(({ service, model: m }) => {
-        const visual = m.uses.includes("vision"),
-          suggested = possibleUses(m.id).includes("vision");
+        // An inference belongs in discovery only. This picker has no
+        // provider receipt, so rank only explicitly configured vision uses.
+        const visual = m.uses.includes("vision");
         const starred = stars.includes(m.reference),
           last = recent.indexOf(m.reference);
         const rank =
-          (vision ? (visual ? 0 : suggested ? 1 : 2) * 100 : 0) +
+          (vision && !visual ? 100 : 0) +
           (starred ? 0 : last === -1 ? 20 : last + 1);
-        return { m, service, visual, suggested, starred, last, rank };
+        return { m, service, visual, starred, last, rank };
       })
       .filter(
         ({ m, service, starred }) =>
@@ -301,7 +301,7 @@ export function ModelQuickPick({
               )}
               {list
                 .slice(0, limit)
-                .map(({ m, service, starred, visual, suggested, last }, i) => (
+                .map(({ m, service, starred, visual, last }, i) => (
                   <div
                     key={m.reference}
                     className="mq-row"
@@ -326,9 +326,7 @@ export function ModelQuickPick({
                           {visual
                             ? t(" · 可读图", " · Vision")
                             : vision
-                              ? suggested
-                                ? t(" · 可能读图", " · Suggested vision")
-                                : t(" · 未标注读图", " · Vision unknown")
+                              ? t(" · 未标注读图", " · Vision unknown")
                               : ""}
                         </small>
                       </span>

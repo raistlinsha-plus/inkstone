@@ -165,16 +165,37 @@ pub(super) fn question(text: &str) -> Vec<Term> {
     terms
 }
 
-pub(super) fn contains(text: &str, t: &Term) -> bool {
-    if t.code || t.key.is_ascii() {
-        return words(text).iter().any(|word| {
-            word.trim_matches(|c: char| !c.is_alphanumeric())
-                .to_ascii_lowercase()
-                .replace(['-', '－', '–', '—', '‑', '_'], "")
-                == t.key
+pub(super) fn positions<'a>(
+    text: &'a str,
+    t: &'a Term,
+) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
+    let latin = t.code || t.key.is_ascii();
+    let offset = move |word: &str| word.as_ptr() as usize - text.as_ptr() as usize;
+    let is_latin =
+        |ch: char| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '－' | '–' | '—' | '‑');
+    let ascii = text
+        .split(move |ch: char| !is_latin(ch))
+        .filter_map(move |word| {
+            let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+            (!word.is_empty()
+                && word
+                    .to_ascii_lowercase()
+                    .replace(['-', '－', '–', '—', '‑', '_'], "")
+                    == t.key)
+                .then(|| offset(word)..offset(word) + word.len())
         });
-    }
-    text.contains(&t.key)
+    let unicode = text
+        .match_indices(t.key.as_str())
+        .map(|(n, s)| n..n + s.len());
+    latin
+        .then_some(ascii)
+        .into_iter()
+        .flatten()
+        .chain((!latin).then_some(unicode).into_iter().flatten())
+}
+
+pub(super) fn contains(text: &str, t: &Term) -> bool {
+    positions(text, t).next().is_some()
 }
 
 #[derive(Debug)]

@@ -1,0 +1,96 @@
+.work-panel .work-welcome {
+  padding-block-start: clamp(15px, 14vh, 142px);
+}
+.work-panel .work-starters {
+  width: min(100%, 640px);
+  margin: 28px auto 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.workspace-shell .work-panel .work-starters button:not(.work-answer *) {
+  position: relative;
+  align-items: start;
+  justify-content: start;
+  flex-direction: column;
+  gap: 18px;
+  border: 1px solid color-mix(in srgb, var(--ui-line) 74%, transparent);
+  border-radius: 14px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ui-surface) 52%, transparent);
+}
+.work-starters button > svg:first-child,
+.work-trail strong {
+  color: var(--ui-accent);
+}
+.work-starters button > svg:last-child {
+  position: absolute;
+  right: 14px;
+  top: 16px;
+  opacity: 0.64;
+}
+.workspace-shell
+  .work-panel
+  .work-starters
+  button:not(.work-answer *):is(:hover, :focus-visible) {
+  background: var(--ui-selected);
+  border-color: color-mix(in srgb, var(--ui-accent) 40%, transparent);
+}
+.work-panel .work-starters strong {
+  font-size: 14px;
+  color: var(--ui-text);
+  font-weight: 600;
+}
+.work-panel .work-starters small {
+  display: block;
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.work-trail,
+.work-trail span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.work-trail {
+  color: var(--ui-muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.work-trail span::before {
+  content: "";
+  height: 3px;
+  width: 3px;
+  background: currentColor;
+  border-radius: 100%;
+}
+.work-review-filter {
+  margin-bottom: 5px;
+}
+@container work-body (max-width:570px) {
+  .work-panel .work-welcome {
+    padding-block-start: 12px;
+  }
+  .work-panel .work-starters {
+    grid-template-columns: 1fr;
+    margin-top: 18px;
+    gap: 7px;
+  }
+  .workspace-shell .work-panel .work-starters button:not(.work-answer *) {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 30px 10px 15px;
+    gap: 14px;
+  }
+  .work-panel .work-starters small {
+    margin: 0;
+  }
+}
+@media (max-height: 600px) {
+  .work-panel .work-welcome {
+    padding-block-start: 0;
+  }
+}

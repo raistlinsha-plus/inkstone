@@ -12,6 +12,7 @@ import { setLanguagePreference } from "../../i18n";
 import { type Run, type WorkItem } from "./api";
 import { useWork } from "./useWork";
 import { ModeSwitch, WorkSidebar } from "./WorkNavigation";
+import { ThreadView } from "./ThreadView";
 import WorkPanel from "./WorkPanel";
 
 const ipc = vi.hoisted(() => vi.fn());
@@ -56,7 +57,13 @@ const button = (name: string) => screen.getByRole("button", { name });
 const click = (name: string) => fireEvent.click(button(name));
 const planning = vi.fn();
 const sameSpace = vi.fn(() => true);
-function Harness({ offline = false }: { offline?: boolean }) {
+function Harness({
+  offline = false,
+  knowledge = false,
+}: {
+  offline?: boolean;
+  knowledge?: boolean;
+}) {
   const work = useWork(true);
   return (
     <>
@@ -82,6 +89,9 @@ function Harness({ offline = false }: { offline?: boolean }) {
             }
             sources={{
               root: "root",
+              ...(knowledge
+                ? { project: "p", describe: () => ({ id: "a", title: "方案" }) }
+                : {}),
               name: "阅读",
               documents: () => ["方案.md"],
               sameSpace,
@@ -222,6 +232,8 @@ test("new work shares only deliberately chosen file tokens and editable text, pr
   await screen.findByText("暂停");
   expect(calls("work_create")[0][1].input).toEqual({
     goal: "阅读建议",
+    locale: "zh-CN",
+    builtInOnly: false,
     destination: { model: "test", address: "https://example.invalid" },
     files: ["token"],
     context: "只发送这一段",
@@ -251,12 +263,14 @@ test("one-run authorization lists automatic actions and supports immediate withd
   click("整理会议纪要");
   click("确认后执行");
   click("授权自动执行");
-  fireEvent.click(screen.getByLabelText("填入文本编辑"));
+  expect(screen.queryByLabelText("填入文本编辑")).toBeNull();
+  expect(screen.queryByRole("button", { name: "完全授权" })).toBeNull();
   click("完成");
   click("开始工作");
   await screen.findByText("撤回自动执行");
   expect(calls("work_create")[0][1].input).toMatchObject({
     full: true,
+    skillId: "minutes",
     auto: ["task", "event", "report"],
   });
   click("撤回自动执行");
@@ -497,6 +511,7 @@ test("old unverified disk runs offer a fresh read-only turn without replaying pe
       outcome: "unverified",
       goal: "本机的磁盘容量情况",
       error: "未读取本机磁盘",
+      canRetryStorage: true,
     }),
   );
   expect(screen.queryByText("已完成")).toBeNull();
@@ -642,4 +657,153 @@ test("a queued turn advances after success without elevated permissions or attac
   } finally {
     focus.mockRestore();
   }
+});
+
+test("knowledge review keeps sources local. A receipt distinguishes drafts from a graph and a follow-up is editable", async () => {
+  const previous = ipc.getMockImplementation()!;
+  const a = { doc: "a", line: 1, quote: "周五提交。" };
+  const result = {
+    topics: [{ id: "t", title: "评审", summary: "约定", sections: [a] }],
+    facts: [],
+    warnings: [],
+  };
+  ipc.mockImplementation(async (name: string, args: any) => {
+    if (name !== "organize") return previous(name, args);
+    const { action } = args.request;
+    const applied = action === "apply";
+    return {
+      docs:
+        action === "status"
+          ? []
+          : [
+              {
+                id: "a",
+                title: "方案",
+                hash: "f".repeat(64),
+                text: "周五提交。",
+              },
+            ],
+      token: action === "status" ? "" : action,
+      result,
+      skipped: 0,
+      applied,
+      notes: [],
+      saved: applied ? ["wiki"] : [],
+      canUndo: applied,
+      goals: ["wiki", "graph", "fields"],
+      selected: applied ? ["t"] : [],
+    };
+  });
+  render(<Harness offline knowledge />);
+  click("工作");
+  fireEvent.change(screen.getByLabelText("工作目标"), {
+    target: { value: "保留原始要求" },
+  });
+  click("整理知识库");
+  fireEvent.click(await screen.findByLabelText("方案"));
+  click("一键整理");
+  await screen.findByText("评审");
+  expect(calls("organize").map(([, a]) => a.request.action)).toEqual([
+    "status",
+    "preview",
+    "run",
+  ]);
+  expect(calls("organize")[2][1].request).toMatchObject({
+    remote: false,
+    ids: ["a"],
+    token: "preview",
+    previousToken: "",
+  });
+  click("保存所选 · 1");
+  await screen.findByText("Wiki 草稿待审核");
+  expect(screen.queryByText("图谱已更新")).toBeNull();
+  click("生成简报");
+  expect(screen.getByDisplayValue("保留原始要求")).toBeTruthy();
+  expect(calls("work_create")).toHaveLength(0);
+});
+test("slash menu keeps IME composition and a local request has no model choice", async () => {
+  render(<Harness />);
+  click("工作");
+  const input = screen.getByLabelText("工作目标");
+  fireEvent.change(input, { target: { value: "/" } });
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  expect(screen.getByRole("listbox")).toBeTruthy();
+  expect(calls("work_create")).toHaveLength(0);
+  fireEvent.keyDown(input, { key: "Escape" });
+  click("确认后执行");
+  fireEvent.click(screen.getByText("仅本机查询"));
+  fireEvent.change(input, { target: { value: "本机磁盘容量" } });
+  click("本机查询");
+  await waitFor(() => expect(calls("work_create")).toHaveLength(1));
+  expect(calls("work_create")[0][1].input.builtInOnly).toBe(true);
+  expect(calls("work_create")[0][1].input).not.toHaveProperty("destination");
+});
+
+test("a reschedule workflow never inherits automation or silently creates an event", async () => {
+  render(<Harness />);
+  click("工作");
+  fireEvent.click(screen.getByText("收到改期通知"));
+  expect(
+    (screen.getByRole("textbox", { name: "工作目标" }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("");
+  expect(
+    (screen.getByRole("button", { name: "开始工作" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(calls("work_create")).toHaveLength(0);
+  click("确认后执行");
+  expect(screen.queryByRole("button", { name: "完全授权" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "授权自动执行" })).toBeNull();
+  click("完成");
+  typeGoal("场馆通知，周五下午改到周六上午，先核对原安排");
+  click("开始工作");
+  await waitFor(() => expect(calls("work_create")).toHaveLength(1));
+  expect(calls("work_create")[0][1].input).toMatchObject({
+    skillId: "reschedule",
+    full: false,
+    readOnly: false,
+    auto: [],
+    web: false,
+  });
+});
+
+test("review filter finds a pending turn even if the latest turn finished", async () => {
+  data = [
+    run({ id: "s", threadId: "a", goal: "需要核对", status: "review" }),
+    run({ id: "later", threadId: "a", created: 2000, status: "done" }),
+    run({ id: "other", status: "done", goal: "已归档的说明" }),
+  ];
+  render(<Harness />);
+  click("工作");
+  await screen.findByText("已归档的说明");
+  fireEvent.click(screen.getByText("待我处理"));
+  expect(screen.queryByText("已归档的说明")).toBeNull();
+  expect(screen.getByText("需要核对")).toBeTruthy();
+  fireEvent.click(screen.getByText("待我处理"));
+  expect(screen.getByText("已归档的说明")).toBeTruthy();
+});
+
+test("a new queued turn leaves an earlier receipt in view, including on a thread switch", () => {
+  const positions = new Map<string, number>();
+  const view = (id: string, turn: string) => (
+    <ThreadView id={id} positions={positions} last={run({ id: turn })}>
+      note
+    </ThreadView>
+  );
+  const { container, rerender } = render(view("a", "1"));
+  const scroll = container.querySelector(".work-scroll")!;
+  Object.defineProperties(scroll, {
+    scrollHeight: { value: 1000 },
+    clientHeight: { value: 400 },
+  });
+  scroll.scrollTop = 165;
+  fireEvent.scroll(scroll);
+  rerender(view("a", "2"));
+  expect(scroll.scrollTop).toBe(165);
+  rerender(view("b", "3"));
+  rerender(view("a", "2"));
+  expect(scroll.scrollTop).toBe(165);
+  click("回到最新");
+  expect(scroll.scrollTop).toBe(1000);
 });

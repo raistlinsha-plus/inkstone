@@ -200,6 +200,7 @@ export function renderPlan(
         i.source,
         i.line,
         sources,
+        i.origin,
       );
       if (assessment.status !== "ready") throw Error(assessment.reason);
       if (i.text.length > 120)

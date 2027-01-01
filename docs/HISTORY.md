@@ -1,6 +1,6 @@
 # How Inkstone grew
 
-**[GitHub release 4.9.4](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.4) · Mac build 10358** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
+**[GitHub release 4.9.6](https://github.com/raistlinsha-plus/inkstone/releases/tag/v4.9.6) · Mac build 10360** · [中文](HISTORY.zh-CN.md) · [User guide](USER-MANUAL.en.md) · [Changelog](../CHANGELOG.md) · [Roadmap](ROADMAP.md)
 
 An event notice changes three times. First you need the correct start time. A week later, someone asks why the venue changed and who still needs to be notified. Inkstone began as a way to write and search notes on a Mac. Its development has followed what happens next, from checking a sentence in the original to rescheduling the work it set in motion.
 
@@ -94,7 +94,7 @@ If the new notice is on a public website, paste its HTTPS address into chat. You
 
 **[4.7.2 · GitHub release · Mac build 10352](DELIVERY-v4.7.2.en.md).** The original question asked about Saturday, but the event now takes place on Sunday. Edit the question in place and keep Saturday’s discussion on its original branch. Rename the conversation in the list so it is easy to find, or delete it there. A Mermaid flowchart in a reply can display a line break in a label while the preview continues to block active content.
 
-The Mac download requires **Apple Silicon and macOS 13 or later**. It is ad hoc signed and has no Apple notarization. Review the [installation notes](QUICKSTART.en.md) and keep a verified backup before upgrading.
+The 4.7.2 Mac download required **Apple Silicon and macOS 13 or later**. That build was ad hoc signed without Apple notarization. Review the [installation notes](QUICKSTART.en.md) and keep a verified backup before upgrading.
 
 
 ## 4.8.0 · One change, several uses
@@ -137,3 +137,9 @@ Check the evidence and dates. Edit a title, select just the task and event, then
 ## 4.9.4 · Work threads and Mac actions
 
 [4.9.4](DELIVERY-v4.9.4.en.md) · GitHub 10358 · Open **AI Assistant → Work**. Ask “Free disk space?” and then “Will 30 GB fit?” Both turns read the startup disk again, even without a model. The storage bar shows the measurement time and space available.
+
+## 4.9.5–4.9.6 · Resuming work after a change
+
+[Local build 4.9.5](DELIVERY-v4.9.5.en.md) · 10359 · Review saved notes offline, trace a fact to the original line and bring selected passages into Work. The skill picker, receipts and search cancellation arrived in this build.
+
+[GitHub release 4.9.6](DELIVERY-v4.9.6.en.md) · 10360 · Return to the same local batch after restarting. When a notice changes, link an existing event or report paragraph, compare the values and confirm a correction. Optionally include a read-only Work archive in a backup. This release includes 4.9.5, which had no separate download.

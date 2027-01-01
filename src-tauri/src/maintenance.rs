@@ -206,7 +206,8 @@ impl Drop for SnapshotGuard {
 }
 pub mod note;
 pub mod portable_data;
-const FORMAT: u32 = 4;
+pub mod portable_work;
+const FORMAT: u32 = 5;
 const STORES: [&str; 3] = ["assistant.sqlite3", "companion.sqlite3", "wiki.sqlite3"];
 const MAX_TOTAL: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_FILE: u64 = 128 * 1024 * 1024;
@@ -316,6 +317,11 @@ fn manifest_warnings(manifest: &Manifest) -> Vec<String> {
             result.push(format!("此备份不包含{label}；恢复预演不会补建这些数据。"));
         }
     }
+    if manifest.files.iter().any(|e| e.path == portable_work::ENTRY) {
+        result.push("所选工作资料以只读存档保存，可能包含私人文字。不会恢复电脑授权、提醒、连接或执行队列。".into());
+    } else {
+        result.push("未包含本机工作历史和个人工作模板。".into());
+    }
     result
 }
 fn validate_name(name: &str) -> Result<(), String> {
@@ -329,6 +335,7 @@ fn validate_name(name: &str) -> Result<(), String> {
         return Err("备份条目路径不安全".into());
     }
     if name != "library/catalog.sqlite3"
+        && name != portable_work::ENTRY
         && name != crate::chunk_manager::portable::ENTRY
         && !name.starts_with("library/projects/")
         && !crate::epub::backup_entry(name)
@@ -604,11 +611,30 @@ fn snapshot_drafts(
 }
 
 pub fn create_backup(data: &Path, target: &Path) -> Result<BackupReport, String> {
-    create_backup_with_hook(data, target, |_| Ok(()))
+    create_backup_with_options(data, target, Default::default())
 }
+
+pub fn create_backup_with_options(
+    data: &Path,
+    target: &Path,
+    work: portable_work::Options,
+) -> Result<BackupReport, String> {
+    snapshot(data, target, work, |_| Ok(()))
+}
+
+#[cfg(test)]
 fn create_backup_with_hook(
     data: &Path,
     target: &Path,
+    copied_hook: impl FnMut(&Path) -> Result<(), String>,
+) -> Result<BackupReport, String> {
+    snapshot(data, target, Default::default(), copied_hook)
+}
+
+fn snapshot(
+    data: &Path,
+    target: &Path,
+    selection: portable_work::Options,
     mut copied_hook: impl FnMut(&Path) -> Result<(), String>,
 ) -> Result<BackupReport, String> {
     let target = parent_target(target)?;
@@ -646,6 +672,17 @@ fn create_backup_with_hook(
         let catalog_hash = catalog_digest(&catalog)?;
         let members = source_members(data)?;
         let mut sources = vec![("library/catalog.sqlite3".to_string(), catalog)];
+        // Hold only a digest while collecting and verifying the other stores.
+        let work_hash = if let Some(bytes) = portable_work::export(data, selection)? {
+            let path = stage.join(portable_work::ENTRY);
+            let mut output = private_file(&path)?;
+            output.write_all(&bytes).map_err(err)?;
+            output.sync_all().map_err(err)?;
+            sources.push((portable_work::ENTRY.into(), path));
+            Some(files::hash(&bytes))
+        } else {
+            None
+        };
         let auxiliary_names = auxiliary_members(data)?;
         let mut auxiliary_digests = vec![];
         let mut stores = vec![];
@@ -712,8 +749,10 @@ fn create_backup_with_hook(
             });
         }
         let manifest = Manifest {
-            format: if rules.is_some() {
+            format: if work_hash.is_some() {
                 FORMAT
+            } else if rules.is_some() {
+                4
             } else if auxiliary_names.contains("wiki.sqlite3") {
                 3
             } else {
@@ -762,6 +801,9 @@ fn create_backup_with_hook(
         recheck_sources(data, &sources, &manifest, &members, &catalog_hash)?;
         if crate::chunk_manager::portable::export(data, &library::list_from_catalog(&c)?)? != rules {
             return Err("备份期间切片规则发生变化，请重试".into());
+        }
+        if portable_work::export(data, selection)?.map(files::hash) != work_hash {
+            return Err("备份期间工作记录已变化，请稍后重试。".into());
         }
         if auxiliary_members(data)? != auxiliary_names {
             return Err("备份期间会话或角色数据库清单变化".into());
@@ -822,7 +864,12 @@ fn inspect(zip: &mut ZipArchive<File>, manifest: &Manifest) -> Result<(), String
     if !known.contains_key("library/catalog.sqlite3") {
         return Err("清单缺少目录数据库".into());
     }
-    if known.contains_key(crate::chunk_manager::portable::ENTRY) != (manifest.format >= 4) {
+    if known.contains_key(portable_work::ENTRY) != (manifest.format == 5) {
+        return Err("工作存档清单与备份版本不一致".into());
+    }
+    if manifest.format < 5
+        && known.contains_key(crate::chunk_manager::portable::ENTRY) != (manifest.format == 4)
+    {
         return Err("切片规则清单与备份版本不一致".into());
     }
     let mut store_paths = HashSet::new();
